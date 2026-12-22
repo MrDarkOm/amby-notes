@@ -19,12 +19,14 @@ use crate::project::model::{
     EnsurePlotLinksRequest, EnsuredPlotLinks, InitWorkshopRequest, MoveTextPageRequest,
     MovedTextPage, NotebookCatalog, ProjectCatalog, ProjectError, RemoveWorkshopSectionRequest,
     RemovedWorkshopSection, ReorderWorkshopSectionsRequest, ReorderedWorkshopSections,
-    UpdateDossierTemplateRequest, UpdateTextLevelsRequest, UpdateWorkshopRequest,
-    UpdatedDossierTemplate, UpdatedTextLevels, UpdatedWorkshop,
+    RestoreStoryFileRequest, RestoredStoryFile, StoryRestorePreview, UpdateDossierTemplateRequest,
+    UpdateTextLevelsRequest, UpdateWorkshopRequest, UpdatedDossierTemplate, UpdatedTextLevels,
+    UpdatedWorkshop,
 };
 use crate::project::notebooks;
 use crate::project::references::{self, NoteReference};
 use crate::project::settings;
+use crate::project::story_restore;
 use crate::project::text;
 use crate::project::text_stats::{self, TextPageStat};
 use crate::project::workshop_import::{self, WorkshopImportRequest, WorkshopImportResult};
@@ -546,6 +548,51 @@ pub fn add_text_status(
         refresh_after_write(active, &runtime, generation, &mut added.warnings);
     }
     Ok(added)
+}
+
+/// What rebuilding the lost `amby-story.json` of a story folder would write, or why it is not safe.
+/// Writes nothing.
+#[tauri::command]
+#[specta::specta]
+pub fn preview_story_restore(
+    context: tauri::State<'_, VaultContext>,
+    runtime: tauri::State<'_, DatabaseRuntimeState>,
+    watcher: tauri::State<'_, WatcherState>,
+    expected_generation: u64,
+    folder_path: String,
+) -> Result<StoryRestorePreview, ProjectError> {
+    let _mutation_guard = context.mutation_gate.lock_or_recover();
+    let generation = check_generation(&context, expected_generation)?;
+    require_enabled(&runtime, generation)?;
+    let active = context.conn.lock_or_recover();
+    let active = active.as_ref().ok_or(ProjectError::VaultNotOpen)?;
+    let env = Env {
+        vault: &active.root,
+        watcher: &watcher.self_writes,
+    };
+    story_restore::preview(&env, &active.connection, &folder_path)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn restore_story_file(
+    context: tauri::State<'_, VaultContext>,
+    runtime: tauri::State<'_, DatabaseRuntimeState>,
+    watcher: tauri::State<'_, WatcherState>,
+    request: RestoreStoryFileRequest,
+) -> Result<RestoredStoryFile, ProjectError> {
+    let _mutation_guard = context.mutation_gate.lock_or_recover();
+    let generation = check_generation(&context, request.expected_generation)?;
+    require_enabled(&runtime, generation)?;
+    let active = context.conn.lock_or_recover();
+    let active = active.as_ref().ok_or(ProjectError::VaultNotOpen)?;
+    let env = Env {
+        vault: &active.root,
+        watcher: &watcher.self_writes,
+    };
+    let mut restored = story_restore::restore(&env, &active.connection, &request)?;
+    refresh_after_write(active, &runtime, generation, &mut restored.warnings);
+    Ok(restored)
 }
 
 #[tauri::command]

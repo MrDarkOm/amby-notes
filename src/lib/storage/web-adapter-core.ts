@@ -138,6 +138,9 @@ import type {
   AddTextStatusRequest,
   AddedStoryLinks,
   AddedTextStatus,
+  RestoreStoryFileRequest,
+  RestoredStoryFile,
+  StoryRestorePreview,
   CreateStoryRequest,
   CreateWorkshopEntityRequest,
   CompleteWorkshopRequest,
@@ -718,6 +721,17 @@ export class WebAdapterCore implements StoragePort {
 
   async addTextStatus(_request: AddTextStatusRequest): Promise<AddedTextStatus> {
     throw new ProjectOperationError("failed", "Adding text status requires the desktop runtime")
+  }
+
+  async previewStoryRestore(
+    _expectedGeneration: number,
+    _folderPath: string,
+  ): Promise<StoryRestorePreview> {
+    throw new ProjectOperationError("failed", "Restoring a story requires the desktop runtime")
+  }
+
+  async restoreStoryFile(_request: RestoreStoryFileRequest): Promise<RestoredStoryFile> {
+    throw new ProjectOperationError("failed", "Restoring a story requires the desktop runtime")
   }
 
   async addStoryLinks(_request: AddStoryLinksRequest): Promise<AddedStoryLinks> {

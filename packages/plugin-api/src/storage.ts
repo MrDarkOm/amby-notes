@@ -725,6 +725,49 @@ export interface AddedTextStatus {
   warnings: string[]
 }
 
+/** A name of the text database: `key` is a level option ID, a format kind or a property key. */
+export interface StoryRestoreName {
+  key: string
+  name: string
+}
+
+export interface StoryRestoreBlocker {
+  /**
+   * `storyFileExists`, `storyFolderNotFound`, `storyIdMissing`, `storyIdCollision`,
+   * `storyDatabaseUnreadable`, `storySchemaUnclear` or `storyLevelsUnclear`.
+   */
+  code: string
+  paths: string[]
+}
+
+/** What rebuilding a lost `amby-story.json` would write. With a blocker there is no revision. */
+export interface StoryRestorePreview {
+  folderPath: string
+  name: string
+  storyId: string | null
+  source: "history" | "database"
+  levels: StoryRestoreName[]
+  formats: StoryRestoreName[]
+  properties: StoryRestoreName[]
+  otherProperties: string[]
+  revision: string | null
+  blockers: StoryRestoreBlocker[]
+}
+
+export interface RestoreStoryFileRequest {
+  expectedGeneration: number
+  folderPath: string
+  /** `revision` of the preview the person agreed to. */
+  expectedRevision: string
+}
+
+export interface RestoredStoryFile {
+  storyId: string
+  storyRevision: string
+  replayed: boolean
+  warnings: string[]
+}
+
 export interface AddStoryLinksRequest {
   expectedGeneration: number
   operationId: string

@@ -240,7 +240,7 @@ amby-story-id: "01JAY000000000000000000001" # storyId from amby-story.json
 ```
 
 `amby-story-id` links the card to the settings file in the same folder; at present only story creation
-writes it, and the module does not read it or check it against anything during discovery — the key is needed for future restoration
+writes it, and the module does not read it or check it against anything during discovery; only the rebuild of a lost settings file (below) reads it. It is also needed for future restoration
 of the card (`storyMissingMainFile`) and must not be changed by hand. The card's bytes are entered in the
 operation log, and on resumption the same bytes are written. A story's title is the name of its folder and files,
 so it goes through the same name check as a section's title (§3). The catalog shows the title
@@ -251,6 +251,25 @@ A story is found if the folder `Истории/<Name>/` contains three files: `<
 (`storyMissingMainFile`); without `amby-story.json`, likewise (`storyMissingConfigFile`); a text database manifest that is missing or
 cannot be parsed leaves the story in the catalog without a text database (`brokenManifest`, §9). Hidden folders
 and files in the «Истории» (Stories) folder (names starting with a dot) are skipped.
+
+**Rebuilding a lost `amby-story.json`** (`preview_story_restore`, `restore_story_file`;
+`project/story_restore.rs`). Offered for a folder with `storyMissingConfigFile`; the preview writes nothing:
+
+- `storyId` comes from the card. The whole vault is searched for another note with the same `amby-story-id` or
+  another settings file with the same `storyId`; any of them refuses the rebuild (`storyIdCollision`).
+- The base is the newest saved version of the file in history that has this ID and whose properties are still in
+  the text database, so icons and unknown fields come back. Without one, the system properties are recognized by how
+  a story is made: level, parent, order and format created within two seconds, standing in this order. Anything
+  else refuses (`storySchemaUnclear`); names are never used as evidence.
+- Levels follow the order of the options in the database. If a page lies under a page of the same or a deeper
+  level, that order is wrong and the rebuild refuses (`storyLevelsUnclear`).
+- `status`, `anchors`, `arcs`, `characters`, `pov` and `places` are recorded when exactly one property can be it.
+  `storyTime` returns only from history: it is a plain text property.
+- The restore names the revision that was previewed, creates one new file and never replaces one. An interrupted
+  restore leaves no file or the finished one; the same request again answers `replayed`.
+
+When the database is the only source and no page is nested, a manual exchange of the level and format properties
+cannot be detected, so the preview lists the names for the author to check.
 
 ### Contents of `amby-story.json`
 

@@ -1088,8 +1088,22 @@ fn snapshots_for_source(manifest: HistoryManifest, relative: &str) -> Vec<Snapsh
     snapshots
 }
 
+/// The saved versions of a vault-relative path whose file may be gone, newest first.
+pub(crate) fn saved_versions_of_path(vault: &Path, relative: &str) -> Vec<Vec<u8>> {
+    let Ok(manifest) = manifest_read_only(vault) else {
+        return Vec::new();
+    };
+    snapshots_for_source(manifest, relative)
+        .into_iter()
+        .filter_map(|entry| read_snapshot_of(vault, relative, &entry.id).ok())
+        .collect()
+}
+
 pub(crate) fn read_note_snapshot(vault: &Path, source: &Path, id: &str) -> Result<Vec<u8>, String> {
-    let relative = source_relative(vault, source)?;
+    read_snapshot_of(vault, &source_relative(vault, source)?, id)
+}
+
+fn read_snapshot_of(vault: &Path, relative: &str, id: &str) -> Result<Vec<u8>, String> {
     let metadata = manifest_read_only(vault)?
         .snapshots
         .into_iter()

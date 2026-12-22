@@ -44,7 +44,7 @@ pub struct WorkshopDiscovery {
     pub diagnostics: Vec<ProjectDiagnostic>,
 }
 
-fn should_visit(entry: &DirEntry) -> bool {
+pub(super) fn should_visit(entry: &DirEntry) -> bool {
     if entry.depth() == 0 || !entry.file_type().is_dir() {
         return true;
     }
@@ -52,7 +52,7 @@ fn should_visit(entry: &DirEntry) -> bool {
     !name.starts_with('.') && !crate::vault::scan::is_service_directory(name.as_ref())
 }
 
-fn relative(vault: &Path, path: &Path) -> String {
+pub(super) fn relative(vault: &Path, path: &Path) -> String {
     path.strip_prefix(vault)
         .map(|relative| relative.to_string_lossy().replace('\\', "/"))
         .unwrap_or_default()

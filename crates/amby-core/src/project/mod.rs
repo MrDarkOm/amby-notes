@@ -19,6 +19,7 @@ mod props;
 pub mod recovery;
 pub mod references;
 pub mod settings;
+pub mod story_restore;
 pub mod text;
 mod text_schema;
 pub mod text_stats;
@@ -54,6 +55,9 @@ mod preset_test;
 #[cfg(test)]
 #[path = "scene_links_test.rs"]
 mod scene_links_test;
+#[cfg(test)]
+#[path = "story_restore_test.rs"]
+mod story_restore_test;
 #[cfg(test)]
 #[path = "text_test.rs"]
 mod text_test;

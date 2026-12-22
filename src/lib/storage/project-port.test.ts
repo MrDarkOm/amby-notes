@@ -5,6 +5,8 @@ import { DesktopAdapter } from "./desktop-adapter"
 import {
   addStoryLinks,
   addTextStatus,
+  previewStoryRestore,
+  restoreStoryFile,
   createStory,
   createWorkshopEntity,
   ensurePlotLinks,
@@ -300,6 +302,24 @@ describe("DesktopAdapter project delegation (mocked commands, not a live contrac
       expectedStoryRevision: "r1",
     })
     expect(addStat).toHaveBeenCalledWith(expect.objectContaining({ labels: {} }))
+
+    const look = vi.spyOn(commands, "previewStoryRestore").mockResolvedValue({
+      status: "error",
+      error: { kind: "failed", code: "readCard", message: "x" },
+    })
+    await expect(previewStoryRestore(3, "Saga/Истории/Дом")).rejects.toBeInstanceOf(
+      ProjectOperationError,
+    )
+    expect(look).toHaveBeenCalledWith(3, "Saga/Истории/Дом")
+    const restored = { storyId: "st1", storyRevision: "r1", replayed: false, warnings: [] }
+    vi.spyOn(commands, "restoreStoryFile").mockResolvedValue({ status: "ok", data: restored })
+    await expect(
+      restoreStoryFile({
+        expectedGeneration: 3,
+        folderPath: "Saga/Истории/Дом",
+        expectedRevision: "r1",
+      }),
+    ).resolves.toEqual(restored)
 
     const links = vi.spyOn(commands, "addStoryLinks").mockResolvedValue({
       status: "ok",
@@ -605,6 +625,10 @@ describe("WebAdapter projects", () => {
         storyId: "s",
         expectedStoryRevision: "r",
       }),
+    ).rejects.toBeInstanceOf(ProjectOperationError)
+    await expect(previewStoryRestore(0, "A")).rejects.toBeInstanceOf(ProjectOperationError)
+    await expect(
+      restoreStoryFile({ expectedGeneration: 0, folderPath: "A", expectedRevision: "r" }),
     ).rejects.toBeInstanceOf(ProjectOperationError)
     await expect(
       addStoryLinks({

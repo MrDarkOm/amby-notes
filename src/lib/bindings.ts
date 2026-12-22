@@ -301,6 +301,12 @@ export const commands = {
 	reorderWorkshopSections: (request: ReorderWorkshopSectionsRequest, options?: InvokeOptions) => typedError<ReorderedWorkshopSections, ProjectError>(__TAURI_INVOKE("reorder_workshop_sections", { request }, options)),
 	updateTextLevels: (request: UpdateTextLevelsRequest, options?: InvokeOptions) => typedError<UpdatedTextLevels, ProjectError>(__TAURI_INVOKE("update_text_levels", { request }, options)),
 	addTextStatus: (request: AddTextStatusRequest, options?: InvokeOptions) => typedError<AddedTextStatus, ProjectError>(__TAURI_INVOKE("add_text_status", { request }, options)),
+	/**
+	 *  What rebuilding the lost `amby-story.json` of a story folder would write, or why it is not safe.
+	 *  Writes nothing.
+	 */
+	previewStoryRestore: (expectedGeneration: number, folderPath: string, options?: InvokeOptions) => typedError<StoryRestorePreview, ProjectError>(__TAURI_INVOKE("preview_story_restore", { expectedGeneration, folderPath }, options)),
+	restoreStoryFile: (request: RestoreStoryFileRequest, options?: InvokeOptions) => typedError<RestoredStoryFile, ProjectError>(__TAURI_INVOKE("restore_story_file", { request }, options)),
 	addStoryLinks: (request: AddStoryLinksRequest, options?: InvokeOptions) => typedError<AddedStoryLinks, ProjectError>(__TAURI_INVOKE("add_story_links", { request }, options)),
 	ensurePlotLinks: (request: EnsurePlotLinksRequest, options?: InvokeOptions) => typedError<EnsuredPlotLinks, ProjectError>(__TAURI_INVOKE("ensure_plot_links", { request }, options)),
 	/**  The page template of a section with its dossier layout, read from its manifest. Read-only. */
@@ -2887,6 +2893,13 @@ export type RestoreFileStatus =
  */
 "notRestorable";
 
+export type RestoreStoryFileRequest = {
+	expectedGeneration: number,
+	folderPath: string,
+	/**  `revision` of the preview the person agreed to. */
+	expectedRevision: string,
+};
+
 /**  The answer to "Вернуть" for a version (И6). */
 export type RestoreVersionOutcome = {
 	/**  How it went. */
@@ -2910,6 +2923,13 @@ export type RestoreVersionStatus =
 
 export type RestoredBackup = {
 	path: string,
+};
+
+export type RestoredStoryFile = {
+	storyId: string,
+	storyRevision: string,
+	replayed: boolean,
+	warnings: string[],
 };
 
 /**
@@ -3219,6 +3239,49 @@ export type StorageView = {
 	 */
 	boundFolder: string | null,
 };
+
+/**
+ *  Why a story is not safe to rebuild. Codes: `storyFileExists`, `storyFolderNotFound`,
+ *  `storyIdMissing`, `storyIdCollision`, `storyDatabaseUnreadable`, `storySchemaUnclear`,
+ *  `storyLevelsUnclear`.
+ */
+export type StoryRestoreBlocker = {
+	code: string,
+	/**  Vault-relative paths of the files it is about. */
+	paths: string[],
+};
+
+/**
+ *  A name of the text database and what the settings use it for: the option ID for a level, the
+ *  kind for a format, the key of `text.properties` for a property.
+ */
+export type StoryRestoreName = {
+	key: string,
+	name: string,
+};
+
+export type StoryRestorePreview = {
+	folderPath: string,
+	name: string,
+	storyId: string | null,
+	source: StoryRestoreSource,
+	/**  Outermost first. */
+	levels: StoryRestoreName[],
+	formats: StoryRestoreName[],
+	properties: StoryRestoreName[],
+	/**  Properties of the text database the settings will not name; they stay as they are. */
+	otherProperties: string[],
+	/**  Revision of the file a restore writes. Absent when there is a blocker. */
+	revision: string | null,
+	blockers: StoryRestoreBlocker[],
+};
+
+/**  Where the rebuilt settings of a story come from. */
+export type StoryRestoreSource = 
+/**  A saved version of `amby-story.json`, brought up to the text database. */
+"history" | 
+/**  The text database alone. */
+"database";
 
 export type StorySummary = {
 	storyId: string,

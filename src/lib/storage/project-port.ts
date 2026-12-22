@@ -6,6 +6,9 @@ import {
   type AddTextStatusRequest,
   type AddedStoryLinks,
   type AddedTextStatus,
+  type RestoreStoryFileRequest,
+  type RestoredStoryFile,
+  type StoryRestorePreview,
   type CreateStoryRequest,
   type CreateWorkshopEntityRequest,
   type CompleteWorkshopRequest,
@@ -83,6 +86,10 @@ export interface ProjectPort {
   updateTextLevels(request: UpdateTextLevelsRequest): Promise<UpdatedTextLevels>
   /** Adds the optional `status` property to an existing story's text database. */
   addTextStatus(request: AddTextStatusRequest): Promise<AddedTextStatus>
+  /** What rebuilding a lost `amby-story.json` would write, or why it is not safe. Writes nothing. */
+  previewStoryRestore(expectedGeneration: number, folderPath: string): Promise<StoryRestorePreview>
+  /** Writes the previewed file, only when it does not exist. */
+  restoreStoryFile(request: RestoreStoryFileRequest): Promise<RestoredStoryFile>
   /**
    * Links a section of an older workshop: a world section to stories, or the stories section to
    * universes. Adopts a relation the section already has, else adds one.

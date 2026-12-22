@@ -27,15 +27,15 @@ use crate::database::mutations::{
 use crate::database::projection::rebuild_database_projection;
 use crate::index::schema::init_schema;
 
-struct Text {
-    fixture: Fixture,
-    created_ws: CreatedWorkshop,
-    created: CreatedStory,
-    connection: Connection,
+pub(super) struct Text {
+    pub(super) fixture: Fixture,
+    pub(super) created_ws: CreatedWorkshop,
+    pub(super) created: CreatedStory,
+    pub(super) connection: Connection,
 }
 
 impl Text {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let fixture = Fixture::new();
         let created_ws = fixture.create_workshop(&workshop("Saga")).unwrap();
         let created = fixture
@@ -53,7 +53,7 @@ impl Text {
         text
     }
 
-    fn from_levels(levels: &[&str]) -> Self {
+    pub(super) fn from_levels(levels: &[&str]) -> Self {
         let fixture = Fixture::new();
         let created_ws = fixture.create_workshop(&workshop("Saga")).unwrap();
         let mut story_req = story(&created_ws.workshop_id, "Глава 1");
@@ -71,7 +71,7 @@ impl Text {
         text
     }
 
-    fn refresh(&self) {
+    pub(super) fn refresh(&self) {
         // The projection only holds pages the note index knows, as in the running app.
         crate::index::sync::sync_vault(&self.connection, &self.fixture.vault).unwrap();
         rebuild_database_projection(&self.connection, &self.fixture.vault).unwrap();
@@ -84,12 +84,12 @@ impl Text {
         doc["text"].clone()
     }
 
-    fn manifest(&self) -> crate::database::format::DatabaseManifest {
+    pub(super) fn manifest(&self) -> crate::database::format::DatabaseManifest {
         let path = self.fixture.vault.join("Saga/Истории/Глава 1/Глава 1.json");
         parse_manifest(&fs::read(path).unwrap()).unwrap().value
     }
 
-    fn level(&self, index: usize) -> String {
+    pub(super) fn level(&self, index: usize) -> String {
         self.block()["levels"][index]["id"]
             .as_str()
             .unwrap()
@@ -108,7 +108,13 @@ impl Text {
             .to_owned()
     }
 
-    fn page(&self, title: &str, parent: Option<&str>, level: usize, key: &str) -> String {
+    pub(super) fn page(
+        &self,
+        title: &str,
+        parent: Option<&str>,
+        level: usize,
+        key: &str,
+    ) -> String {
         let created = create_page(
             &self.fixture.env(),
             &self.connection,

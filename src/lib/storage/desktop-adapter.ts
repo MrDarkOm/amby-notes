@@ -19,6 +19,9 @@ import type {
   AddTextStatusRequest,
   AddedStoryLinks,
   AddedTextStatus,
+  RestoreStoryFileRequest,
+  RestoredStoryFile,
+  StoryRestorePreview,
   CreateStoryRequest,
   CreateWorkshopEntityRequest,
   CompleteWorkshopRequest,
@@ -617,6 +620,17 @@ export class DesktopAdapter implements StoragePort {
         labels: request.labels ?? {},
       }),
     )
+  }
+
+  async previewStoryRestore(
+    expectedGeneration: number,
+    folderPath: string,
+  ): Promise<StoryRestorePreview> {
+    return unwrapProjectCommand(await commands.previewStoryRestore(expectedGeneration, folderPath))
+  }
+
+  async restoreStoryFile(request: RestoreStoryFileRequest): Promise<RestoredStoryFile> {
+    return unwrapProjectCommand(await commands.restoreStoryFile(request))
   }
 
   async addStoryLinks(request: AddStoryLinksRequest): Promise<AddedStoryLinks> {

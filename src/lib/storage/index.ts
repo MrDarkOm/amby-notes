@@ -53,6 +53,7 @@ import type {
   EnsurePlotLinksRequest,
   UpdateDossierTemplateRequest,
   AddTextStatusRequest,
+  RestoreStoryFileRequest,
   CreateStoryRequest,
   CreateWorkshopEntityRequest,
   CompleteWorkshopRequest,
@@ -647,6 +648,12 @@ export const addTextStatus = (request: AddTextStatusRequest) => {
     operationId: request.operationId,
   })
   return getAdapter().addTextStatus(request)
+}
+export const previewStoryRestore = (expectedGeneration: number, folderPath: string) =>
+  getAdapter().previewStoryRestore(expectedGeneration, folderPath)
+export const restoreStoryFile = (request: RestoreStoryFileRequest) => {
+  logger.info("storage.restore_story_file")
+  return getAdapter().restoreStoryFile(request)
 }
 export const addStoryLinks = (request: AddStoryLinksRequest) => {
   logger.info("storage.add_story_links", {

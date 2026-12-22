@@ -248,5 +248,4 @@ check by eye in `npm run tauri dev` and record the result in
 3. C after the terminology and Arc level decisions. H after approval of link-in-place import.
 4. Item 16 (level removal) remains outside these batches.
 
-Not in this plan: the screenplay editor and comic layout, and restoring a lost `amby-story.json` from
-the card's `amby-story-id` (both in [creative-format.md](../creative-format.md)).
+Not in this plan: the screenplay editor and comic layout (in [creative-format.md](../creative-format.md)).

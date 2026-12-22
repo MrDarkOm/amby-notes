@@ -691,6 +691,72 @@ pub struct AddedTextStatus {
     pub warnings: Vec<String>,
 }
 
+/// Where the rebuilt settings of a story come from.
+#[derive(Clone, Copy, Debug, Serialize, PartialEq, Eq, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum StoryRestoreSource {
+    /// A saved version of `amby-story.json`, brought up to the text database.
+    History,
+    /// The text database alone.
+    Database,
+}
+
+/// A name of the text database and what the settings use it for: the option ID for a level, the
+/// kind for a format, the key of `text.properties` for a property.
+#[derive(Clone, Debug, Serialize, PartialEq, Eq, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct StoryRestoreName {
+    pub key: String,
+    pub name: String,
+}
+
+/// Why a story is not safe to rebuild. Codes: `storyFileExists`, `storyFolderNotFound`,
+/// `storyIdMissing`, `storyIdCollision`, `storyDatabaseUnreadable`, `storySchemaUnclear`,
+/// `storyLevelsUnclear`.
+#[derive(Clone, Debug, Serialize, PartialEq, Eq, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct StoryRestoreBlocker {
+    pub code: String,
+    /// Vault-relative paths of the files it is about.
+    pub paths: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize, PartialEq, Eq, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct StoryRestorePreview {
+    pub folder_path: String,
+    pub name: String,
+    pub story_id: Option<String>,
+    pub source: StoryRestoreSource,
+    /// Outermost first.
+    pub levels: Vec<StoryRestoreName>,
+    pub formats: Vec<StoryRestoreName>,
+    pub properties: Vec<StoryRestoreName>,
+    /// Properties of the text database the settings will not name; they stay as they are.
+    pub other_properties: Vec<String>,
+    /// Revision of the file a restore writes. Absent when there is a blocker.
+    pub revision: Option<String>,
+    pub blockers: Vec<StoryRestoreBlocker>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct RestoreStoryFileRequest {
+    pub expected_generation: u64,
+    pub folder_path: String,
+    /// `revision` of the preview the person agreed to.
+    pub expected_revision: String,
+}
+
+#[derive(Clone, Debug, Serialize, PartialEq, Eq, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct RestoredStoryFile {
+    pub story_id: String,
+    pub story_revision: String,
+    pub replayed: bool,
+    pub warnings: Vec<String>,
+}
+
 /// Links a section to stories (a world section) or a story to universes (the stories section).
 /// Which one is decided by the section's role.
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq, specta::Type)]

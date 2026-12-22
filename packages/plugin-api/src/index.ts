@@ -28,6 +28,9 @@ import type {
   AddTextStatusRequest,
   AddedStoryLinks,
   AddedTextStatus,
+  RestoreStoryFileRequest,
+  RestoredStoryFile,
+  StoryRestorePreview,
   CompleteWorkshopRequest,
   CompletedWorkshop,
   CreateDatabasePropertyRequest,
@@ -388,6 +391,20 @@ export function updateTextLevels(request: UpdateTextLevelsRequest): Promise<Upda
 
 export function addTextStatus(request: AddTextStatusRequest): Promise<AddedTextStatus> {
   return getHostExport<typeof addTextStatus>("addTextStatus")(request)
+}
+
+export function previewStoryRestore(
+  expectedGeneration: number,
+  folderPath: string,
+): Promise<StoryRestorePreview> {
+  return getHostExport<typeof previewStoryRestore>("previewStoryRestore")(
+    expectedGeneration,
+    folderPath,
+  )
+}
+
+export function restoreStoryFile(request: RestoreStoryFileRequest): Promise<RestoredStoryFile> {
+  return getHostExport<typeof restoreStoryFile>("restoreStoryFile")(request)
 }
 
 export function addStoryLinks(request: AddStoryLinksRequest): Promise<AddedStoryLinks> {

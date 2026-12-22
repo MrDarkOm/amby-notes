@@ -30,7 +30,7 @@ index, and the journaled creation of workshops, sections, and stories. The contr
 **Discovery.** Any `amby-workshop.json` outside hidden/service folders is a workshop. Peer
 databases (`stories`, `characters`, `locations`, `universes`, `arcs`, `anchors`, `notes`) live
 under the workshop folder; a story is a folder `<Workshop>/Истории/<Name>/` holding `<Name>.md` (card),
-`<Name>.json` (text manifest) and `amby-story.json`. Former v2 markers are ignored. Diagnostics: [format §9](../../../../docs/creative-format.md).
+`<Name>.json` (text manifest) and `amby-story.json`. Lost story file: [story_restore.rs](story_restore.rs). Diagnostics: [format §9](../../../../docs/creative-format.md).
 Section `path` is only a hint: the catalog matches a section to its database by `databaseId` through
 `db_databases` (`moved` still works, a gone one is `missing`).
 
@@ -38,8 +38,7 @@ Section `path` is only a hint: the catalog matches a section to its database by 
 `refresh_projects`, every creation). The watcher emits `project:changed`, debounced by the renderer.
 
 **Names.** A story title, a section name and the labels of the base sections become folder and file
-names, so they go through `names::normalize_entry_name` (no `/ \ : * ? " < > |`, no leading or trailing dot,
-no reserved names) before the journal exists; the other labels (property and option names) go through
+names, so they go through `names::normalize_entry_name` (no reserved characters or names, no edge dots) before the journal exists; the other labels (property and option names) go through
 `normalize_title`. The story card (`create::story_card_bytes`) writes `amby-id`, `amby-title` and
 `amby-story-id` as JSON-escaped strings kept in the journal, so a resume writes the same bytes. A relation to
 a database the same operation creates (`PropertyBuilder::with_pending_databases`) is not looked up on disk;

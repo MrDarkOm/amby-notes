@@ -328,6 +328,8 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::project::reorder_workshop_sections,
             commands::project::update_text_levels,
             commands::project::add_text_status,
+            commands::project::preview_story_restore,
+            commands::project::restore_story_file,
             commands::project::add_story_links,
             commands::project::ensure_plot_links,
             commands::project::get_dossier_template,
