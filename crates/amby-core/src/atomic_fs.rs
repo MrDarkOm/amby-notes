@@ -180,6 +180,15 @@ fn hard_link_is_unsupported(error: &std::io::Error) -> bool {
     )
 }
 
+/// Test only: the filesystem refuses hard links, which selects the copying fallback.
+#[cfg(target_os = "macos")]
+fn hard_link_failure_is_forced() -> bool {
+    #[cfg(test)]
+    return FORCE_HARD_LINK_UNSUPPORTED.with(|forced| forced.get());
+    #[cfg(not(test))]
+    false
+}
+
 fn create_hard_link(source: &Path, target: &Path) -> std::io::Result<()> {
     #[cfg(test)]
     if FORCE_HARD_LINK_UNSUPPORTED.with(|forced| forced.get()) {
@@ -306,13 +315,23 @@ fn publish_staging_check_then_rename(staging: &Path, target: &Path) -> std::io::
 }
 
 /// Publish a fully prepared sibling file without replacing an existing target.
-/// Hard links give an all-or-nothing publish where supported. Filesystems that
+/// The target gets `temp` itself or a copy of it; callers remove `temp` afterwards if it is left.
+/// macOS renames exclusively; elsewhere hard links give an all-or-nothing publish where supported. Filesystems that
 /// reject them use a create_new reservation plus streamed, synced copy; the
 /// reservation preserves the no-overwrite guarantee even under a collision.
 pub fn publish_prepared_no_replace(temp: &Path, target: &Path) -> Result<(), AtomicCreateError> {
     #[cfg(test)]
     if let Some(content) = CREATE_TARGET_AT_PUBLISH.with(|pending| pending.borrow_mut().take()) {
         fs::write(target, content).map_err(atomic_create_error)?;
+    }
+    // macOS reports no file event when a file published as a hard link is deleted later, so the
+    // watcher would miss it. Its exclusive rename gives the same no-overwrite guarantee.
+    #[cfg(target_os = "macos")]
+    if !hard_link_failure_is_forced() {
+        match rename_no_replace_kernel(temp, target) {
+            Err(error) if rename_flag_is_unsupported(&error) => {}
+            other => return other.map_err(atomic_create_error),
+        }
     }
     match retry_windows_io(|| create_hard_link(temp, target)) {
         Ok(()) => Ok(()),
@@ -572,6 +591,12 @@ where
 
 pub fn atomic_rename_with_retry(from: &Path, to: &Path) -> std::io::Result<()> {
     rename_with_retry(|| fs::rename(from, to))
+}
+
+/// Test only: another program creates the target right before the next no-replace publication.
+#[cfg(test)]
+pub(crate) fn create_target_at_publish(content: &[u8]) {
+    CREATE_TARGET_AT_PUBLISH.with(|pending| pending.replace(Some(content.to_vec())));
 }
 
 /// Create a new directory, retrying transient Windows ACCESS_DENIED / SHARING_VIOLATION

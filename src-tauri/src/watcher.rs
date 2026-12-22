@@ -681,4 +681,48 @@ mod event_batch_tests {
         assert_eq!(changes.len(), 1);
         assert_eq!(queue.lock().unwrap().len(), 1);
     }
+
+    /// macOS sends no event for the deletion of a file that was published as a hard link, so a
+    /// file Amby created could vanish unnoticed.
+    #[test]
+    fn deleting_a_file_amby_created_is_reported() {
+        use notify::Watcher;
+        use std::time::Duration;
+        let root = std::env::temp_dir()
+            .canonicalize()
+            .unwrap()
+            .join(format!("amby-watch-new-file-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let (sender, events) = std::sync::mpsc::channel();
+        let mut watcher = notify::recommended_watcher(move |event| {
+            let _ = sender.send(event);
+        })
+        .unwrap();
+        watcher
+            .watch(&root, notify::RecursiveMode::Recursive)
+            .unwrap();
+        let file = root.join("amby-story.json");
+        amby_core::atomic_fs::atomic_write_bytes_new(&file, b"{}").unwrap();
+        // The events of the creation come first; the deletion has to be a separate batch.
+        while events.recv_timeout(Duration::from_millis(1500)).is_ok() {}
+
+        std::fs::remove_file(&file).unwrap();
+
+        let mut reported = false;
+        while let Ok(event) = events.recv_timeout(Duration::from_secs(3)) {
+            let event: notify::Event = event.unwrap();
+            if event
+                .paths
+                .iter()
+                .any(|path| path.ends_with("amby-story.json"))
+                && watched_event_kind(&event.kind) == Some("remove")
+            {
+                reported = true;
+                break;
+            }
+        }
+        drop(watcher);
+        std::fs::remove_dir_all(&root).unwrap();
+        assert!(reported, "the deletion was not reported");
+    }
 }
