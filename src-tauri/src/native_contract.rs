@@ -86,11 +86,50 @@ fn run_native_ui(root: std::path::PathBuf) {
                         .map_err(std::io::Error::other)?,
                 )
                 .map_err(std::io::Error::other)?;
-            crate::state::show_and_focus_main_window(app.handle())
+            crate::state::show_and_focus_main_window(app.handle())?;
+            if std::env::var_os("AMBY_NATIVE_KEEP_VISIBLE").is_some() {
+                keep_a_strip_visible(app.handle().clone());
+            }
+            Ok(())
         })
         .build(context)
         .expect("native UI startup")
         .run(crate::state::handle_run_event);
+}
+
+/// macOS stops drawing a window that other windows cover completely, so a check driven in the
+/// background would wait forever. The window floats above the others with only a narrow strip on
+/// the screen; the application centres it once at startup, so the place is kept, not set once.
+fn keep_a_strip_visible(app: tauri::AppHandle) {
+    use tauri::Manager;
+    const STRIP: f64 = 12.0;
+    const SIZE: tauri::LogicalSize<f64> = tauri::LogicalSize::new(1280.0, 820.0);
+    std::thread::spawn(move || {
+        let mut prepared = false;
+        loop {
+            std::thread::sleep(Duration::from_secs(1));
+            let Some(window) = app.get_webview_window("main") else {
+                continue;
+            };
+            // Once only: a repeated call makes the page close its open menus.
+            if !prepared {
+                let _ = window.set_always_on_top(true);
+                // Input events stretch a window that is mostly off the screen.
+                let _ = window.set_min_size(Some(SIZE));
+                let _ = window.set_max_size(Some(SIZE));
+                prepared = true;
+            }
+            if let (Ok(Some(monitor)), Ok(position)) =
+                (window.primary_monitor(), window.outer_position())
+            {
+                let scale = monitor.scale_factor();
+                let x = monitor.position().x + monitor.size().width as i32 - (STRIP * scale) as i32;
+                if (position.x - x).abs() > 2 {
+                    let _ = window.set_position(tauri::PhysicalPosition::new(x, position.y));
+                }
+            }
+        }
+    });
 }
 
 // The real CLI runs outside the webview and writes directly to the disposable

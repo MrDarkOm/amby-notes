@@ -27,6 +27,14 @@ await mkdir(vault)
 await writeFile(path.join(vault, "Lifecycle.md"), "# Smoke A\n\nInitial saved content.\n")
 await writeFile(path.join(vault, "director-config.json"), JSON.stringify({ language }))
 await writeFile(path.join(vault, "shot-ack.json"), JSON.stringify({ step: 0 }))
+// Without this the first-run screen waits for a person and no vault opens.
+await writeFile(
+  path.join(root, ".app-data", "settings.json"),
+  JSON.stringify({
+    schemaVersion: 1,
+    prefs: { onboarding: { completed: true, starter: "standard", syncOfferPending: false } },
+  }),
+)
 await writeFile(
   path.join(root, ".app-data", "workspaces.json"),
   JSON.stringify({

@@ -6,9 +6,17 @@ import path from "node:path"
 // application plus a fixed list of steps. It has its own output folder, so it never replaces the
 // other native builds.
 const root = path.resolve(import.meta.dirname, "../..")
+const devPlugins = "virtual:amby-dev-plugins"
 export default defineConfig({
   root,
-  plugins: [react()],
+  plugins: [
+    react(),
+    {
+      name: "native-task-board-no-dev-plugins",
+      resolveId: (id) => (id === devPlugins ? "\0" + id : undefined),
+      load: (id) => (id === "\0" + devPlugins ? "export const devPlugins = new Map()" : undefined),
+    },
+  ],
   resolve: { alias: { "@": path.join(root, "src") } },
   build: {
     outDir: ".release-evidence/native-task-board-dist",

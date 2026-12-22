@@ -20,6 +20,14 @@ if (process.argv[2]) {
   await cp("tests/fixtures/compatibility-vault", path.join(root, "Compatibility"), {
     recursive: true,
   })
+  // Without this the first-run screen waits for a person and no vault opens.
+  await writeFile(
+    path.join(root, ".app-data", "settings.json"),
+    JSON.stringify({
+      schemaVersion: 1,
+      prefs: { onboarding: { completed: true, starter: "standard", syncOfferPending: false } },
+    }),
+  )
   await writeFile(
     path.join(root, ".app-data", "workspaces.json"),
     JSON.stringify({

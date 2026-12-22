@@ -35,6 +35,10 @@ Repeat with a detached note open and request Settings from it with the main
 window minimized and then closed. On Windows, repeat against a normal build
 and verify a second launch after closing and while minimized.
 
+On macOS a window that other windows cover completely is not drawn, and a check waits forever. Set
+`AMBY_NATIVE_KEEP_VISIBLE=1` to keep the test window above the others with a narrow strip on the
+right edge of the screen.
+
 ## Task board
 
 `npm run test:native:task-board -- en` (or `ru`) opens the real application on a disposable vault and

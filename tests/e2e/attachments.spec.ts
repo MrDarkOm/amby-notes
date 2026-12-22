@@ -195,7 +195,7 @@ test("text typed beside a picture alone on its line goes to a new line", async (
     .toBe(NOTE.replace("![photo](assets/photo.png)\n", "![photo](assets/photo.png)\n\nTyped.\n"))
 })
 
-test("a click beside a picture alone on its line does nothing; a click on it selects it", async ({
+test("a click beside a picture alone on its line places the caret there; a click on it selects it", async ({
   page,
 }) => {
   await serveFiles(page, [])
@@ -211,12 +211,13 @@ test("a click beside a picture alone on its line does nothing; a click on it sel
   await picture.scrollIntoViewIfNeeded()
   const box = (await picture.locator("img").boundingBox())!
   await page.mouse.click(box.x + box.width + 120, box.y + box.height / 2)
-  expect(await anchorText()).toBe("Intro line.")
+  await expect(editor.locator(".amby-image-line--caret-after")).toHaveCount(1)
+  expect(await anchorText()).not.toBe("Intro line.")
   await expect(picture).not.toHaveClass(/is-selected/)
 
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
   await expect(picture).toHaveClass(/is-selected/)
-  // The selection is seen, and neither the picture nor the room beside it shows a text pointer.
+  // The selection is seen, the picture shows no text pointer and the room beside it does.
   const style = (property: "cursor") =>
     picture.locator("img").evaluate((img, name) => getComputedStyle(img)[name], property)
   // Selected like selected text: one tinted layer with rounded corners, no outline.
@@ -230,9 +231,7 @@ test("a click beside a picture alone on its line does nothing; a click on it sel
     "none",
   )
   expect(await style("cursor")).toBe("default")
-  expect(await picture.evaluate((wrap) => getComputedStyle(wrap.closest("p")!).cursor)).toBe(
-    "default",
-  )
+  expect(await picture.evaluate((wrap) => getComputedStyle(wrap.closest("p")!).cursor)).toBe("text")
   await waitForAutosaveWindow(page)
   expect(await storedMarkdown(page, "Files")).toBe(NOTE)
 })
