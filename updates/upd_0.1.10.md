@@ -69,6 +69,9 @@ A first-launch wizard, a plugin store, 11 new interface languages and a refreshe
 - **Databases:** if Amby stops while creating a two-way relation or changing related rows, the same action can be repeated afterwards instead of failing.
 - **Folders:** a new folder's name can no longer contain `/` or `..`, so it is always created where you asked, including through plugins.
 - **File tree:** changing only the letter case of a name outside Amby no longer shows the file twice, and the keyboard works in the tree: `Tab` enters it once, the arrow keys move between folders and files.
+- **Pasting:** a pasted link keeps its address even when its text looks like another address, and pictures copied from a browser or a screenshot tool can be pasted on Windows.
+- **Pictures:** click beside a picture to put the cursor there and keep typing.
+- **Recovery:** a draft restored after a crash is not offered again once it is saved.
 
 ## Security
 
