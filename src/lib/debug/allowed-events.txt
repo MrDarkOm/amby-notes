@@ -65,6 +65,7 @@ database.delete_view
 database.duplicate_row
 database.duplicate_row_failed
 database.duplicate_view
+database.export_references_failed
 database.layout_scan_failed
 database.layout_upgrade_failed
 database.module_disable_failed
