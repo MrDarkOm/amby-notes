@@ -121,7 +121,9 @@ The rules on top of it:
   bar, not under it and not flush with its width. No cards — no pill.
 - **Collapsed** — a pill as wide as its content (with a limit, a long title is truncated): the icon of the most
   severe level, the title of its card on one line, "+N" for the others, and a "expand" chevron. One button
-  (`aria-expanded`). **Expanded** — a panel rounded on all sides on the popup menu surface (background,
+  (`aria-expanded`). The title is said for 6 seconds when a notice appears; then the pill **rests** as a circle with only
+  the icon of the level, and the mouse or keyboard focus shows the title again (owner's decision, 2026-12-22). A new
+  notice speaks again; after the panel is closed the circle returns at once. **Expanded** — a panel rounded on all sides on the popup menu surface (background,
   border, soft shadow, like the stack at the bell), about 24rem wide, but no wider than the note area: a
   title row (level icon, "Уведомления заметки · N" (Note notices · N), "collapse" chevron) and under it the cards as separate
   tiles; with many cards — scrolling inside, height limited. The panel does not cover the buttons of the bottom bar.

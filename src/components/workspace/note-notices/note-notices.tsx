@@ -21,6 +21,9 @@ import { usePropertyNotices } from "./property-notices"
 import { usePropertyMoveRetryStore } from "../file-actions/property-move-retry-store"
 import { useNoteNoticesStore } from "./use-note-notices-store"
 
+/** How long the pill says the title of a new notice before it rests as a circle, in milliseconds. */
+export const NOTICE_TITLE_MS = 6_000
+
 export interface NoteNoticesProps {
   document: {
     id: string
@@ -501,6 +504,38 @@ function NoteNoticesOf({
     seen.current = urgent
   }, [urgentKey])
 
+  // A new notice says its title for a while; then the pill rests as a circle with the icon of the level.
+  // Opening the cards counts as reading them. The mouse or keyboard focus shows the title again.
+  const [speaking, setSpeaking] = React.useState(true)
+  const [round, setRound] = React.useState(0)
+  const [pointed, setPointed] = React.useState(false)
+  const [focused, setFocused] = React.useState(false)
+  const announced = React.useRef<Set<string>>(new Set())
+  const noticeKey = notices.map((notice) => notice.id).join("\u0000")
+  React.useEffect(() => {
+    const current = new Set(noticeKey ? noticeKey.split("\u0000") : [])
+    const fresh = [...current].some((id) => !announced.current.has(id))
+    announced.current = current
+    if (current.size === 0) {
+      // The button is gone and will not report that the pointer or the focus left it.
+      setPointed(false)
+      setFocused(false)
+    }
+    if (!fresh) return
+    setSpeaking(true)
+    setRound((value) => value + 1)
+  }, [noticeKey])
+  // Apart from the effect above: a notice that goes away must not stop the clock of the others.
+  React.useEffect(() => {
+    if (!speaking) return
+    const timer = setTimeout(() => setSpeaking(false), NOTICE_TITLE_MS)
+    return () => clearTimeout(timer)
+  }, [speaking, round])
+  React.useEffect(() => {
+    if (open) setSpeaking(false)
+  }, [open, noticeKey])
+  const resting = !open && !speaking && !pointed && !focused
+
   // The panel never grows wider than the note's own area (a narrow column beside the side panels): the
   // bar sits 1rem from its right edge, so the room to the left of that edge is the width minus 2rem.
   const [rootEl, setRootEl] = React.useState<HTMLElement | null>(null)
@@ -521,6 +556,9 @@ function NoteNoticesOf({
   const top = notices.find((notice) => notice.card.props.level === topLevel)!
   const more = notices.length - 1
   const frameStyle = room === null ? undefined : { maxWidth: `min(${room}px, calc(100vw - 3rem))` }
+  // The inline width replaces the one of the class, so the pill repeats its own cap.
+  const pillStyle =
+    room === null ? undefined : { maxWidth: `min(${room}px, 20rem, calc(100vw - 3rem))` }
   const Chevron = open ? ChevronDown : ChevronUp
   const toggle = {
     type: "button" as const,
@@ -528,9 +566,21 @@ function NoteNoticesOf({
     "data-urgent": noticeIsUrgent(topLevel),
     "data-level": topLevel,
     "aria-label": t("noteNotices.stripLabel", { count: notices.length }),
-    title: t(open ? "noteNotices.stripCollapse" : "noteNotices.stripExpand"),
+    title: resting
+      ? top.card.props.title
+      : t(open ? "noteNotices.stripCollapse" : "noteNotices.stripExpand"),
     "aria-expanded": open,
-    onClick: () => setOpen((value) => !value),
+    onClick: () => {
+      setOpen((value) => !value)
+      // The button moves away from the mouse, and the browser does not always report it.
+      setPointed(false)
+    },
+    // A finger leaves no hover behind, so only a mouse counts.
+    onPointerEnter: (event: React.PointerEvent) => setPointed(event.pointerType === "mouse"),
+    onPointerLeave: () => setPointed(false),
+    onFocus: (event: React.FocusEvent<HTMLElement>) =>
+      setFocused(event.currentTarget.matches(":focus-visible")),
+    onBlur: () => setFocused(false),
   }
   return (
     <div
@@ -572,23 +622,31 @@ function NoteNoticesOf({
       ) : (
         <div
           data-testid="note-notices-frame"
-          style={frameStyle}
+          style={pillStyle}
           className="note-notices-pill pointer-events-auto w-fit max-w-[min(20rem,calc(100vw-3rem))] shrink-0 overflow-hidden rounded-full border border-line bg-surface-overlay text-fg shadow-2"
         >
           <Button
             variant="row"
             size={null}
             {...toggle}
-            className="h-7 gap-1.5 rounded-none pr-2 pl-2.5 text-xs/[inherit] select-none hover:bg-surface-hover/40"
+            data-resting={resting}
+            className="h-7 gap-0 rounded-none px-1.75 text-xs/[inherit] select-none hover:bg-surface-hover/40"
           >
             <NoticeLevelIcon level={topLevel} className="size-3.5 shrink-0" />
-            <span className="min-w-0 truncate font-medium">{top.card.props.title}</span>
-            {more > 0 && (
-              <span className="shrink-0 text-2xs text-fg-muted">
-                {t("noteNotices.stripMore", { count: more })}
-              </span>
-            )}
-            <Chevron className="size-3.5 shrink-0 text-fg-muted" aria-hidden="true" />
+            <motion.span
+              className="flex min-w-0 items-center gap-1.5 overflow-hidden"
+              initial={false}
+              animate={resting ? { width: 0, opacity: 0 } : { width: "auto", opacity: 1 }}
+              transition={reducedMotion ? motionTransitions.instant : motionTransitions.panel}
+            >
+              <span className="min-w-0 truncate pl-1.5 font-medium">{top.card.props.title}</span>
+              {more > 0 && (
+                <span className="shrink-0 text-2xs text-fg-muted">
+                  {t("noteNotices.stripMore", { count: more })}
+                </span>
+              )}
+              <Chevron className="size-3.5 shrink-0 text-fg-muted" aria-hidden="true" />
+            </motion.span>
           </Button>
         </div>
       )}
