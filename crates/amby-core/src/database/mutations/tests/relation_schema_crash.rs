@@ -407,7 +407,8 @@ fn relation_schema_survives_real_process_abort_at_each_write() {
             if let Err(ref err) = retry_same {
                 let lower = err.to_string().to_lowercase();
                 assert!(
-                    err.reason == crate::database::failure::FailureReason::RecoveryRequired
+                    crate::database::failure::classify(err)
+                        == crate::database::failure::FailureReason::RecoveryRequired
                         || lower.contains("recovery")
                         || lower.contains("rolled back")
                         || lower.contains("already")
