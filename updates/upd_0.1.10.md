@@ -74,6 +74,7 @@ A first-launch wizard, a plugin store, 11 new interface languages and a refreshe
 - **Pasting:** a pasted link keeps its address even when its text looks like another address, and pictures copied from a browser or a screenshot tool can be pasted on Windows.
 - **Pictures:** click beside a picture to put the cursor there and keep typing.
 - **Recovery:** a draft restored after a crash is not offered again once it is saved.
+- **Recovery:** text typed without a pause now reaches the recovery draft about once a second, so a crash no longer loses everything since the last pause.
 
 ## Security
 
