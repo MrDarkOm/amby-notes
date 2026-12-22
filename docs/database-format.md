@@ -286,6 +286,12 @@ an out-of-list value (the validation warning
 lose data; recreating an option with the same name or restoring the manifest
 from the snapshot makes the value ordinary again.
 
+The Workshop level editor (`update_text_levels`) edits the level property's options
+under the same rules (aliases, refused names, unknown fields); options that are no
+level stay. A stored color that is not `#rrggbb` (older builds wrote `blue` for levels)
+is accepted as long as the option keeps it, and is replaced only when that option is
+renamed (or its Status group changes); there is no migration.
+
 ### YAML binding
 
 ```ts

@@ -35,8 +35,13 @@ use super::model::{
 };
 use super::names::{normalize_entry_name, normalize_icon, normalize_tags, normalize_title};
 use super::text_schema::{resolve_status_labels, MAX_TEXT_LEVELS};
+use crate::database::failure::Refusal;
 use crate::database::format::{
     parse_manifest, raw_revision, DatabaseManifest, PropertyDefinition, SelectOption,
+};
+use crate::database::mutations::{
+    ensure_rows_keep_their_options, next_option_color, normalize_option_inputs,
+    plan_select_options, DatabaseOptionInput,
 };
 use crate::durable;
 use crate::frontmatter;
@@ -525,6 +530,12 @@ fn normalize_level_updates(
     Ok(result)
 }
 
+/// A refusal of the database option editor, under the same code.
+fn option_refusal(refusal: Refusal) -> ProjectError {
+    let code = refusal.tool_code().unwrap_or("levelOptions");
+    ProjectError::failed(code, refusal.message)
+}
+
 pub fn update_text_levels(
     env: &Env,
     _conn: Option<&Connection>,
@@ -603,37 +614,78 @@ pub fn update_text_levels(
         .cloned()
         .ok_or(ProjectError::TextNotConfigured)?;
 
-    let mut next_options = Vec::new();
-    let mut next_level_tuples = Vec::new();
-    let mut next_level_ids = Vec::new();
-
     let existing_select_options = match &level_prop_def {
         PropertyDefinition::Select(fields) => fields.config.options.clone(),
         _ => Vec::new(),
     };
 
-    for input in &normalized {
-        let (id, color) = match &input.id {
-            Some(existing_id) => {
-                let existing_opt = existing_select_options
-                    .iter()
-                    .find(|o| o.id == *existing_id);
-                let col = existing_opt
-                    .map(|o| o.color.clone())
-                    .unwrap_or_else(|| "blue".to_owned());
-                (existing_id.clone(), col)
+    // The options follow the database option editor. A level without an option (new, or deleted
+    // in the database) gets one; an option that is no level stays.
+    let existing: Vec<Option<&SelectOption>> = normalized
+        .iter()
+        .map(|input| {
+            existing_select_options
+                .iter()
+                .find(|option| Some(&option.id) == input.id.as_ref())
+        })
+        .collect();
+    let others: Vec<&SelectOption> = existing_select_options
+        .iter()
+        .filter(|option| !existing_level_ids.contains(&option.id))
+        .collect();
+    let mut used_colors: Vec<&str> = existing_select_options
+        .iter()
+        .map(|option| option.color.as_str())
+        .collect();
+    let colors: Vec<&str> = existing
+        .iter()
+        .map(|option| match option {
+            Some(option) => option.color.as_str(),
+            None => {
+                let color = next_option_color(&used_colors);
+                used_colors.push(color);
+                color
             }
-            None => (ulid::Ulid::generate().to_string(), "blue".to_owned()),
-        };
-        next_options.push(SelectOption {
-            id: id.clone(),
+        })
+        .collect();
+    let option_inputs: Vec<DatabaseOptionInput> = normalized
+        .iter()
+        .zip(&existing)
+        .zip(&colors)
+        .map(|((input, option), color)| DatabaseOptionInput {
+            id: option.map(|option| option.id.clone()),
             name: input.name.clone(),
-            color,
-            aliases: Vec::new(),
-            extra: BTreeMap::new(),
-        });
-        next_level_tuples.push((id.clone(), input.icon.clone()));
-        next_level_ids.push(id);
+            color: (*color).to_owned(),
+            group: None,
+            is_default: false,
+        })
+        .chain(others.iter().map(|option| DatabaseOptionInput {
+            id: Some(option.id.clone()),
+            name: option.name.clone(),
+            color: option.color.clone(),
+            group: None,
+            is_default: false,
+        }))
+        .collect();
+    let option_inputs = normalize_option_inputs(&option_inputs).map_err(option_refusal)?;
+    let entries: Vec<_> = existing
+        .iter()
+        .copied()
+        .chain(others.iter().map(|option| Some(*option)))
+        .zip(&option_inputs)
+        .map(|(option, input)| (option, input.name.as_str(), input.color.as_str()))
+        .collect();
+    let mut next_options = plan_select_options(&entries);
+
+    let mut next_level_tuples = Vec::new();
+    let mut next_level_ids = Vec::new();
+    for (input, option) in normalized.iter().zip(&mut next_options) {
+        // A level whose option was deleted keeps the ID its pages and the story file know.
+        if let Some(id) = &input.id {
+            option.id = id.clone();
+        }
+        next_level_tuples.push((option.id.clone(), input.icon.clone()));
+        next_level_ids.push(option.id.clone());
     }
 
     if let PropertyDefinition::Select(ref mut fields) = level_prop_def {
@@ -648,6 +700,18 @@ pub fn update_text_levels(
         .find(|p| p.id() == Some(level_property_id.as_str()))
     {
         *slot = level_prop_def;
+    }
+    let property_of = |manifest: &DatabaseManifest| {
+        manifest
+            .properties
+            .iter()
+            .find(|p| p.id() == Some(level_property_id.as_str()))
+            .cloned()
+    };
+    if let (Some(before), Some(after)) = (property_of(&found.manifest), property_of(&next_manifest))
+    {
+        ensure_rows_keep_their_options(env.vault, &found.manifest.database_id, &before, &after)
+            .map_err(option_refusal)?;
     }
 
     let mut manifest_bytes =

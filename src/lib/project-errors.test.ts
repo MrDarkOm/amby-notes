@@ -74,6 +74,16 @@ describe("projectErrorText", () => {
     ).toMatch(/повреждён|не читается/i)
   })
 
+  it("words the refusals of an option name as the database editor does", () => {
+    for (const [code, reason] of [
+      ["optionNameInUse", "former_name_in_use"],
+      ["optionExists", "name_taken"],
+    ]) {
+      const text = projectErrorText(t, failure({ kind: "failed", code, message: "x" }))
+      expect(text).toBe(t(`databaseErrors.reason.${reason}`))
+    }
+  })
+
   it("answers any other failed code in general with the code, small", () => {
     const text = projectErrorText(
       t,

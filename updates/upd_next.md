@@ -209,3 +209,4 @@
 - **Headings and lists from Word** — headings and nested lists pasted from Word for the web keep their levels and numbering.
 - **Bold, italic and strikethrough beside a letter** — such text is kept on save when it begins or ends with a quote, a bracket or a link (`word**"x"**`). The letter next to it is written in the file as a code (`&#100;`), which every Markdown program shows as the letter; search still finds the word.
 - **Saving on Windows** — a file Amby had just created could not be replaced for about a second ("access denied"), so creating Workshop sections, stories and links failed now and then and was rolled back. New files are now made in a way that Windows lets replace at once.
+- **Workshop levels** — renaming a level no longer detaches the pages that use its old name, a rename that would move pages to another level is refused, and options can be added to the level property after new levels are created.

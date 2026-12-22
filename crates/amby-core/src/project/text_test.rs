@@ -2196,3 +2196,287 @@ fn a_story_and_a_section_link_wait_for_the_database_they_would_write_into() {
     fixture.create_story(&story_request).unwrap();
     fixture.add_section(&universes).unwrap();
 }
+
+// ---------------------------------------------------------------------------
+// The level editor follows the rules of the database option editor
+// ---------------------------------------------------------------------------
+
+const STORY_MANIFEST: &str = "Saga/Истории/Глава 1/Глава 1.json";
+
+fn level_option(text: &Text, level: usize) -> Value {
+    let manifest: Value =
+        serde_json::from_slice(&fs::read(text.fixture.vault.join(STORY_MANIFEST)).unwrap())
+            .unwrap();
+    let id = text.level(level);
+    level_property_json(text, &manifest)["config"]["options"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|option| option["id"] == id.as_str())
+        .unwrap()
+        .clone()
+}
+
+fn level_property_json<'a>(text: &Text, manifest: &'a Value) -> &'a Value {
+    let block = text.block();
+    manifest["properties"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|property| property["id"] == block["properties"]["level"])
+        .unwrap()
+}
+
+/// Rewrites the level options the way another build or a person could have left them.
+fn edit_level_options(text: &Text, edit: impl FnOnce(&mut Vec<Value>)) {
+    let path = text.fixture.vault.join(STORY_MANIFEST);
+    let mut manifest: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    let level = text.block()["properties"]["level"].clone();
+    let property = manifest["properties"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|property| property["id"] == level)
+        .unwrap();
+    edit(property["config"]["options"].as_array_mut().unwrap());
+    fs::write(path, serde_json::to_vec_pretty(&manifest).unwrap()).unwrap();
+}
+
+fn resolved_level(text: &Text, name: &str) -> Option<String> {
+    let block = text.block();
+    text.manifest()
+        .properties
+        .iter()
+        .find(|p| p.id() == block["properties"]["level"].as_str())
+        .unwrap()
+        .find_option_id(name)
+        .map(str::to_owned)
+}
+
+/// Saves the four default levels under `names`, against the story as it is now.
+fn save_levels(
+    text: &Text,
+    operation: &str,
+    names: &[&str],
+) -> Result<super::model::UpdatedTextLevels, ProjectError> {
+    let mut request = levels_request(text, operation, level_inputs_for(text, names));
+    request.expected_story_revision =
+        raw_revision(&text.fixture.story_bytes("Saga/Истории/Глава 1"));
+    update_text_levels(&text.fixture.env(), Some(&text.connection), &request)
+}
+
+/// Like `level_inputs`; a name past the existing levels is a new level.
+fn level_inputs_for(text: &Text, names: &[&str]) -> Vec<TextLevelUpdateInput> {
+    let count = text.block()["levels"].as_array().unwrap().len();
+    names
+        .iter()
+        .enumerate()
+        .map(|(index, name)| TextLevelUpdateInput {
+            id: (index < count).then(|| text.level(index)),
+            name: (*name).to_owned(),
+            icon: None,
+        })
+        .collect()
+}
+
+fn assert_name_in_use(result: Result<super::model::UpdatedTextLevels, ProjectError>) {
+    assert!(
+        matches!(&result, Err(ProjectError::Failed { code, .. }) if code == "optionNameInUse"),
+        "{result:?}"
+    );
+}
+
+fn add_level_option(
+    text: &Text,
+    name: &str,
+) -> Result<crate::database::mutations::DatabaseOptionResult, crate::database::failure::Refusal> {
+    let manifest_bytes = fs::read(text.fixture.vault.join(STORY_MANIFEST)).unwrap();
+    crate::database::mutations::add_database_property_option(
+        &text.fixture.vault,
+        text.fixture.env().watcher,
+        &text.manifest().database_id,
+        text.block()["properties"]["level"].as_str().unwrap(),
+        &raw_revision(&manifest_bytes),
+        name,
+        None,
+        None,
+    )
+}
+
+fn rename_in_database_editor(text: &Text, option_id: &str, name: &str) {
+    use crate::database::mutations::{DatabaseOptionInput, UpdateDatabasePropertyOptionsRequest};
+    let manifest_bytes = fs::read(text.fixture.vault.join(STORY_MANIFEST)).unwrap();
+    let manifest: Value = serde_json::from_slice(&manifest_bytes).unwrap();
+    let property = level_property_json(text, &manifest);
+    let options = property["config"]["options"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|option| DatabaseOptionInput {
+            id: option["id"].as_str().map(str::to_owned),
+            name: if option["id"] == option_id {
+                name.to_owned()
+            } else {
+                option["name"].as_str().unwrap().to_owned()
+            },
+            color: option["color"].as_str().unwrap().to_owned(),
+            group: None,
+            is_default: false,
+        })
+        .collect();
+    crate::database::mutations::update_database_property_options(
+        &text.fixture.vault,
+        text.fixture.env().watcher,
+        &UpdateDatabasePropertyOptionsRequest {
+            expected_generation: 0,
+            database_id: text.manifest().database_id,
+            property_id: property["id"].as_str().unwrap().to_owned(),
+            expected_manifest_revision: raw_revision(&manifest_bytes),
+            options,
+        },
+    )
+    .unwrap();
+}
+
+fn is_hex(color: &Value) -> bool {
+    let color = color.as_str().unwrap();
+    color.len() == 7 && color.starts_with('#') && color[1..].bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+#[test]
+fn renamed_levels_keep_their_old_names_and_pages_stay_on_them() {
+    let text = Text::new();
+    let book = text.page("Первая", None, 0, "a0");
+    let chapter = text.page("Вторая", None, 2, "a1");
+    let notes = (text.note_text(&book), text.note_text(&chapter));
+
+    save_levels(&text, "op-r1", &["Роман", "Том", "Эпизод", "Страница"]).unwrap();
+
+    assert_eq!(resolved_level(&text, "Книга"), Some(text.level(0)));
+    assert_eq!(resolved_level(&text, "Глава"), Some(text.level(2)));
+    assert_eq!(resolved_level(&text, "Роман"), Some(text.level(0)));
+    assert_eq!((text.note_text(&book), text.note_text(&chapter)), notes);
+
+    // A second rename keeps both former names.
+    save_levels(&text, "op-r2", &["Сага", "Том", "Эпизод", "Страница"]).unwrap();
+    assert_eq!(level_option(&text, 0)["aliases"], json!(["Книга", "Роман"]));
+}
+
+#[test]
+fn a_swap_of_level_names_that_pages_use_is_refused_and_writes_nothing() {
+    let text = Text::new();
+    text.page("Первая", None, 0, "a0");
+    let before = text.fixture.tree();
+
+    assert_name_in_use(save_levels(
+        &text,
+        "op-s1",
+        &["Том", "Книга", "Глава", "Страница"],
+    ));
+    assert_eq!(text.fixture.tree(), before, "nothing was written");
+}
+
+#[test]
+fn a_former_level_name_that_pages_use_cannot_be_taken() {
+    let text = Text::new();
+    text.page("Первая", None, 0, "a0");
+    save_levels(&text, "op-f1", &["Роман", "Том", "Глава", "Страница"]).unwrap();
+    let before = text.fixture.tree();
+
+    // By another level, and by a new one.
+    assert_name_in_use(save_levels(
+        &text,
+        "op-f2",
+        &["Роман", "Книга", "Глава", "Страница"],
+    ));
+    assert_name_in_use(save_levels(
+        &text,
+        "op-f3",
+        &["Роман", "Том", "Глава", "Страница", "Книга"],
+    ));
+    assert_eq!(text.fixture.tree(), before, "nothing was written");
+}
+
+#[test]
+fn level_names_that_no_page_uses_can_be_swapped() {
+    let text = Text::new();
+    save_levels(&text, "op-w1", &["Том", "Книга", "Глава", "Страница"]).unwrap();
+    assert_eq!(resolved_level(&text, "Книга"), Some(text.level(1)));
+}
+
+#[test]
+fn a_new_level_has_a_hex_color_and_options_can_still_be_added() {
+    let text = Text::new();
+    save_levels(
+        &text,
+        "op-c1",
+        &["Книга", "Том", "Глава", "Страница", "Сцена"],
+    )
+    .unwrap();
+    assert!(is_hex(&level_option(&text, 4)["color"]));
+    add_level_option(&text, "Реплика").unwrap();
+}
+
+#[test]
+fn saving_levels_keeps_aliases_unknown_fields_colors_and_other_options() {
+    let text = Text::new();
+    edit_level_options(&text, |options| {
+        options[0]["aliases"] = json!(["Фолиант"]);
+        options[0]["x-future"] = json!({"a": 1});
+        options[0]["color"] = json!("#123456");
+        options.push(json!({"id": "01OTHER", "name": "Прочее", "color": "#654321", "x-other": 2}));
+    });
+
+    save_levels(&text, "op-k1", &["Роман", "Том", "Глава", "Страница"]).unwrap();
+
+    let book = level_option(&text, 0);
+    assert_eq!(book["aliases"], json!(["Фолиант", "Книга"]));
+    assert_eq!(book["x-future"], json!({"a": 1}));
+    assert_eq!(book["color"], "#123456");
+    let manifest: Value =
+        serde_json::from_slice(&fs::read(text.fixture.vault.join(STORY_MANIFEST)).unwrap())
+            .unwrap();
+    let options = level_property_json(&text, &manifest)["config"]["options"]
+        .as_array()
+        .unwrap();
+    assert!(
+        options.contains(
+            &json!({"id": "01OTHER", "name": "Прочее", "color": "#654321", "x-other": 2})
+        ),
+        "{options:?}"
+    );
+}
+
+#[test]
+fn a_stored_named_color_is_repaired_only_when_its_level_is_renamed() {
+    let text = Text::new();
+    edit_level_options(&text, |options| {
+        options[0]["color"] = json!("blue");
+        options[1]["color"] = json!("blue");
+    });
+
+    save_levels(&text, "op-b1", &["Роман", "Том", "Глава", "Страница"]).unwrap();
+
+    assert!(is_hex(&level_option(&text, 0)["color"]));
+    assert_eq!(level_option(&text, 1)["color"], "blue");
+    // The untouched named color does not stop the database option editor.
+    add_level_option(&text, "Реплика").unwrap();
+    assert_eq!(level_option(&text, 1)["color"], "blue");
+    // Renaming it there writes the option, so there its color is repaired too.
+    rename_in_database_editor(&text, &text.level(1), "Свиток");
+    assert!(is_hex(&level_option(&text, 1)["color"]));
+}
+
+#[test]
+fn a_level_cannot_take_the_name_of_another_option_of_its_property() {
+    let text = Text::new();
+    add_level_option(&text, "Прочее").unwrap();
+    let before = text.fixture.tree();
+
+    let refused = save_levels(&text, "op-d1", &["Прочее", "Том", "Глава", "Страница"]);
+    assert!(
+        matches!(&refused, Err(ProjectError::Failed { code, .. }) if code == "optionExists"),
+        "{refused:?}"
+    );
+    assert_eq!(text.fixture.tree(), before, "nothing was written");
+}

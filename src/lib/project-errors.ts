@@ -30,6 +30,9 @@ const FAILED_TEXTS: Record<string, string> = {
   missingStoriesSection: "creative.errors.fileDamaged",
   missingStoriesDir: "creative.errors.fileDamaged",
   projectJournal: "creative.errors.journalProblem",
+  // the level editor refuses a name as the database option editor does
+  optionExists: "databaseErrors.reason.name_taken",
+  optionNameInUse: "databaseErrors.reason.former_name_in_use",
 }
 
 /** The last part of a path: the name a person knows the item by. */
