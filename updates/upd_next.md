@@ -197,3 +197,4 @@
 - **Test tooling** — the WebKit browser job in CI may run for 35 minutes; the grown suite no longer fitted in 20.
 - **Properties** — a new or converted vault no longer shows "Properties converted to the new format" in every note. The notice appears only when values differed and you may want the old ones.
 - **Crash while typing** — on the desktop, text typed in Live Preview without a pause reached neither the file nor the recovery draft, so a crash lost everything since the last pause. The draft now follows nonstop typing about once a second, without slowing it in a note of 10,000 blocks.
+- **Note notices** — a notice above the bottom bar says its title for a few seconds and then folds into a small circle with the icon of its level. Point at it to read the title again, click it to open the cards.
