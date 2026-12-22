@@ -1,5 +1,5 @@
 import MarkdownIt, { type MarkdownIt as MarkdownItInstance, type StateInline } from "markdown-it"
-import { INLINE_TOKEN_RE, SAFE_UNDERLINE_RE, parseSafeStyle, unescapeHtml } from "./constants"
+import { INLINE_TOKEN_RE, SAFE_UNDERLINE_RE, parseSafeStyle, readInnerEmphasis } from "./constants"
 
 // markdown-it 15 no longer exposes its rule modules, so the stock rule is read from a default instance.
 const linkRule = new MarkdownIt().inline.ruler.__rules__.find((rule) => rule.name === "link")!.fn
@@ -79,9 +79,19 @@ export function markdownHighlight(md: MarkdownItInstance): void {
   })
 }
 
-function pushText(state: StateInline, content: string) {
-  const token = state.push("text", "", 0)
-  token.content = content
+const INNER_TOKENS = {
+  strike: ["s", "s", "~~"],
+  bold: ["strong", "strong", "**"],
+  italic: ["em", "em", "*"],
+} as const
+
+function pushInner(state: StateInline, content: string) {
+  const { emphasis, text } = readInnerEmphasis(content)
+  const tokens = emphasis.map((name) => INNER_TOKENS[name])
+  for (const [type, tag, markup] of tokens) state.push(`${type}_open`, tag, 1).markup = markup
+  state.push("text", "", 0).content = text
+  for (const [type, tag, markup] of [...tokens].reverse())
+    state.push(`${type}_close`, tag, -1).markup = markup
 }
 
 export function ambyInlineRule(state: StateInline, silent: boolean): boolean {
@@ -98,10 +108,10 @@ export function ambyInlineRule(state: StateInline, silent: boolean): boolean {
         const underline = SAFE_UNDERLINE_RE.exec(spanMatch[2])
         if (underline) {
           state.push("amby_u_open", "u", 1)
-          pushText(state, unescapeHtml(underline[1]))
+          pushInner(state, underline[1])
           state.push("amby_u_close", "u", -1)
         } else {
-          pushText(state, unescapeHtml(spanMatch[2]))
+          pushInner(state, spanMatch[2])
         }
         state.push("amby_span_close", "span", -1)
       }
@@ -114,7 +124,7 @@ export function ambyInlineRule(state: StateInline, silent: boolean): boolean {
   if (uMatch) {
     if (!silent) {
       state.push("amby_u_open", "u", 1)
-      pushText(state, unescapeHtml(uMatch[1]))
+      pushInner(state, uMatch[1])
       state.push("amby_u_close", "u", -1)
     }
     state.pos += uMatch[0].length
