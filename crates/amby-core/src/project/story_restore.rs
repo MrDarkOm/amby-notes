@@ -231,6 +231,28 @@ fn story_id_of(content: &str) -> Option<String> {
         .map(str::to_owned)
 }
 
+/// Whether a note says it is this story. A header that is not YAML is read line by line: an
+/// `amby-story-id` line there still counts, so that a damaged copy is not taken for no copy.
+fn claims_story(content: &str, story_id: &str) -> bool {
+    if let Ok(Some(mapping)) = frontmatter_yaml_mapping(content) {
+        return mapping.get(CARD_KEY).and_then(|value| value.as_str()) == Some(story_id);
+    }
+    let content = content.strip_prefix('\u{feff}').unwrap_or(content);
+    let mut lines = content.lines();
+    lines.next() == Some("---")
+        && lines.take_while(|line| *line != "---").any(|line| {
+            line.strip_prefix(CARD_KEY)
+                .and_then(|rest| rest.trim_start().strip_prefix(':'))
+                .is_some_and(|value| {
+                    let value = value.trim_start().trim_start_matches(['"', '\'']);
+                    value
+                        .split(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | '#'))
+                        .next()
+                        == Some(story_id)
+                })
+        })
+}
+
 /// Every other card or settings file in the vault that says it is this story.
 fn other_claims(
     vault: &Path,
@@ -267,7 +289,7 @@ fn other_claims(
         } else {
             // The text check keeps a large vault from parsing the YAML of every note.
             let text = String::from_utf8_lossy(&bytes);
-            text.contains(CARD_KEY) && story_id_of(&text).as_deref() == Some(story_id)
+            text.contains(CARD_KEY) && claims_story(&text, story_id)
         };
         if claimed {
             claims.push(path);

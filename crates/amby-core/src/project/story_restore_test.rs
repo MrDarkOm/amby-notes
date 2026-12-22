@@ -204,6 +204,98 @@ fn a_card_without_the_id_and_an_id_claimed_twice_are_refused() {
 }
 
 #[test]
+fn a_second_claim_in_a_header_that_is_not_yaml_is_refused() {
+    let text = Text::new();
+    lose(&text);
+    let id = &text.created.story_id;
+    let copy = path(&text, "Copy.md");
+    for (case, note) in [
+        (
+            "quoted",
+            format!("---\namby-story-id: \"{id}\"\nbad: [\n---\n"),
+        ),
+        (
+            "single quoted",
+            format!("---\namby-story-id: '{id}'\nbad: [\n---\n"),
+        ),
+        (
+            "unquoted",
+            format!("---\nbad: [\namby-story-id: {id} # copy\n---\n"),
+        ),
+        (
+            "CRLF",
+            format!("---\r\namby-story-id: {id}\r\nbad: [\r\n---\r\n"),
+        ),
+        (
+            "BOM",
+            format!("\u{feff}---\namby-story-id: \"{id}\"\nbad: [\n---\n"),
+        ),
+        (
+            "BOM and CRLF",
+            format!("\u{feff}---\r\namby-story-id: \"{id}\"\r\nbad: [\r\n---\r\n"),
+        ),
+        ("open quote", format!("---\namby-story-id: \"{id}\n---\n")),
+        (
+            "key twice",
+            format!("---\namby-story-id: {id}\namby-story-id: other\n---\n"),
+        ),
+        ("not closed", format!("---\namby-story-id: {id}\n")),
+    ] {
+        fs::write(&copy, note).unwrap();
+        assert_eq!(
+            blocked(&text),
+            ("storyIdCollision".to_owned(), vec!["Copy.md".to_owned()]),
+            "{case}"
+        );
+    }
+}
+
+#[test]
+fn a_broken_header_without_this_id_claims_nothing() {
+    let text = Text::new();
+    lose(&text);
+    let id = &text.created.story_id;
+    let copy = path(&text, "Copy.md");
+    for (case, note) in [
+        ("no line", "---\nbad: [\n---\n".to_owned()),
+        (
+            "another ID",
+            format!("---\namby-story-id: {id}X\nbad: [\n---\n"),
+        ),
+        (
+            "nested",
+            format!("---\nold:\n  amby-story-id: {id}\nbad: [\n---\n"),
+        ),
+        (
+            "comment",
+            format!("---\n# amby-story-id: {id}\nbad: [\n---\n"),
+        ),
+        ("body", format!("---\nbad: [\n---\namby-story-id: {id}\n")),
+    ] {
+        fs::write(&copy, note).unwrap();
+        assert!(look(&text).blockers.is_empty(), "{case}");
+    }
+}
+
+/// A note that cannot be read may be the second claim, so nothing is offered.
+#[cfg(unix)]
+#[test]
+fn a_note_that_cannot_be_read_stops_the_preview() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let text = Text::new();
+    lose(&text);
+    let copy = path(&text, "Copy.md");
+    fs::write(&copy, "---\n---\n").unwrap();
+    fs::set_permissions(&copy, fs::Permissions::from_mode(0o000)).unwrap();
+    let looked = preview(&text.fixture.env(), &text.connection, FOLDER);
+    let restored = restore(&text.fixture.env(), &text.connection, &request("any"));
+    fs::set_permissions(&copy, fs::Permissions::from_mode(0o644)).unwrap();
+    assert!(looked.is_err() && restored.is_err());
+    assert!(!path(&text, FILE).exists());
+}
+
+#[test]
 fn an_unclear_database_is_refused_instead_of_guessed() {
     let text = Text::new();
     lose(&text);

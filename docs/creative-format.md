@@ -256,7 +256,9 @@ and files in the «Истории» (Stories) folder (names starting with a dot)
 `project/story_restore.rs`). Offered for a folder with `storyMissingConfigFile`; the preview writes nothing:
 
 - `storyId` comes from the card. The whole vault is searched for another note with the same `amby-story-id` or
-  another settings file with the same `storyId`; any of them refuses the rebuild (`storyIdCollision`).
+  another settings file with the same `storyId`; any of them refuses the rebuild (`storyIdCollision`). A note
+  whose frontmatter is not valid YAML (or is not closed) still counts when it has an `amby-story-id` line with this
+  ID; a note or folder that cannot be read fails the preview with an error.
 - The base is the newest saved version of the file in history that has this ID and whose properties are still in
   the text database, so icons and unknown fields come back. Without one, the system properties are recognized by how
   a story is made: level, parent, order and format created within two seconds, standing in this order. Anything
