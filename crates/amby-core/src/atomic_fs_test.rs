@@ -244,6 +244,48 @@ fn temp_name_keeps_the_recognised_shape_and_stays_short() {
     assert!(name.len() <= 120, "{} bytes", name.len());
 }
 
+// Windows refused to replace a file that was published as a hard link (os error 5) for longer than
+// the retries last.
+#[cfg(windows)]
+#[test]
+fn a_new_file_is_the_prepared_file_itself_and_not_a_second_link_to_it() {
+    let dir = std::env::temp_dir().join(format!(
+        "amby-publish-{}-{}",
+        std::process::id(),
+        TEMP_FILE_COUNTER.fetch_add(1, Ordering::Relaxed)
+    ));
+    fs::create_dir(&dir).unwrap();
+    let (prepared, target) = (dir.join("prepared"), dir.join("target"));
+    fs::write(&prepared, "first").unwrap();
+    publish_prepared_no_replace(&prepared, &target).unwrap();
+    assert!(!prepared.exists());
+    assert_eq!(fs::read_to_string(&target).unwrap(), "first");
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn a_new_file_with_a_long_path_is_published_and_never_replaced() {
+    let root = std::env::temp_dir().join(format!(
+        "amby-long-{}-{}",
+        std::process::id(),
+        TEMP_FILE_COUNTER.fetch_add(1, Ordering::Relaxed)
+    ));
+    let mut dir = root.clone();
+    while dir.as_os_str().len() < 300 {
+        dir = dir.join("a folder with a rather long name");
+    }
+    fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("note.md");
+    atomic_write_new(&path, "first").unwrap();
+    assert_eq!(
+        atomic_write_new(&path, "second"),
+        Err(AtomicCreateError::AlreadyExists)
+    );
+    assert_eq!(fs::read_to_string(&path).unwrap(), "first");
+    assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
+    fs::remove_dir_all(root).unwrap();
+}
+
 #[test]
 fn rename_no_replace_moves_to_a_free_name_and_refuses_a_taken_one() {
     let dir = std::env::temp_dir().join(format!(

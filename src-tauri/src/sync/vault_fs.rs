@@ -568,11 +568,17 @@ impl LocalFs for VaultFs {
             fs::create_dir_all(parent).map_err(|error| map_io(to, &error))?;
         }
         if source_kind.is_file() {
-            // A file is linked under the new name and then unlinked: `link` never replaces, so
+            // A file is linked under the new name and then unlinked (Windows: renamed): neither replaces, so
             // a file that appeared at the target in the meantime is never overwritten (Д17).
             match frontmatter::publish_prepared_no_replace(&source, &target) {
                 Ok(()) => {
-                    fs::remove_file(&source).map_err(|error| map_io(from, &error))?;
+                    // On Windows the file itself was renamed, so no first name is left.
+                    match fs::remove_file(&source) {
+                        Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+                            return Err(map_io(from, &error));
+                        }
+                        _ => {}
+                    }
                     self.record_amby_change(from);
                     self.record_amby_change(to);
                     Ok(())

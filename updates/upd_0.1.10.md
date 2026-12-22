@@ -64,6 +64,7 @@ A first-launch wizard, a plugin store, 11 new interface languages and a refreshe
 - **Properties:** a new vault no longer says in every note that its properties were converted to a new format; the notice appears only when values differed.
 - **Note notices:** a notice says its title for a few seconds and then folds into a small circle with the icon of its level; point at it to read it again, click it to open the cards.
 - **Tabs:** an open folder tab follows its folder when you rename the folder, instead of showing an empty page.
+- **Windows:** a file Amby had just created could not be replaced for about a second ("access denied"), so creating Workshop sections, stories and links failed now and then and was rolled back. This no longer happens.
 - **Sync:** moving a folder keeps all of its files together when another folder sorts between its old and new names, and the command line's temporary files from a letter-case rename are never synced.
 - **Sync:** "Save both" for a conflict no longer adds another copy on every try when the first file is gone.
 - **Large vaults:** vaults with more than 32,766 notes are indexed completely, and many changed notes are refreshed in seconds instead of half a minute.

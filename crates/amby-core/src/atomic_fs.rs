@@ -1,5 +1,5 @@
 //! Atomic file publication: temp sibling + fsync + rename, no-replace creation
-//! (hard link with a `create_new` copy fallback), rename retry on Windows sharing
+//! (exclusive rename on Windows, hard link elsewhere, with a `create_new` copy fallback), rename retry on Windows sharing
 //! violations, and the test-only fault injection that makes every boundary
 //! observable. Text conventions (BOM, line endings) stay in `frontmatter.rs`.
 
@@ -164,6 +164,15 @@ fn hard_link_is_unsupported(error: &std::io::Error) -> bool {
     )
 }
 
+/// Test only: the filesystem refuses hard links, which selects the copying fallback.
+#[cfg(windows)]
+fn hard_link_failure_is_forced() -> bool {
+    #[cfg(test)]
+    return FORCE_HARD_LINK_UNSUPPORTED.with(|forced| forced.get());
+    #[cfg(not(test))]
+    false
+}
+
 fn create_hard_link(source: &Path, target: &Path) -> std::io::Result<()> {
     #[cfg(test)]
     if FORCE_HARD_LINK_UNSUPPORTED.with(|forced| forced.get()) {
@@ -200,13 +209,21 @@ fn fallback_copy_temp_new(source: &Path, target: &Path) -> Result<(), AtomicCrea
 }
 
 /// Publish a fully prepared sibling file without replacing an existing target.
-/// Hard links give an all-or-nothing publish where supported. Filesystems that
+/// The target gets `temp` itself or a copy of it; callers remove `temp` afterwards if it is left.
+/// Windows renames exclusively; elsewhere hard links give an all-or-nothing publish where supported. Filesystems that
 /// reject them use a create_new reservation plus streamed, synced copy; the
 /// reservation preserves the no-overwrite guarantee even under a collision.
 pub fn publish_prepared_no_replace(temp: &Path, target: &Path) -> Result<(), AtomicCreateError> {
     #[cfg(test)]
     if let Some(content) = CREATE_TARGET_AT_PUBLISH.with(|pending| pending.borrow_mut().take()) {
         fs::write(target, content).map_err(atomic_create_error)?;
+    }
+    // Windows may refuse to replace a file published as a hard link (os error 5) for a second or
+    // more after it was made, longer than the retries last, though nothing holds it open. The
+    // exclusive rename gives the same no-overwrite guarantee.
+    #[cfg(windows)]
+    if !hard_link_failure_is_forced() {
+        return rename_no_replace_strict(temp, target).map_err(atomic_create_error);
     }
     match retry_windows_io(|| create_hard_link(temp, target)) {
         Ok(()) => Ok(()),
@@ -303,12 +320,33 @@ fn rename_no_replace_os(from: &Path, to: &Path) -> std::io::Result<()> {
     }
 }
 
+/// A path for a direct Windows call. The standard library makes long paths verbatim by itself; a
+/// direct call has to do it, or it fails from 260 characters on.
+#[cfg(windows)]
+fn windows_api_path(path: &Path) -> std::io::Result<Vec<u16>> {
+    use std::os::windows::ffi::OsStrExt;
+    const SHORT_ENOUGH: usize = 240;
+    let units = |text: &str| -> Vec<u16> { text.encode_utf16().collect() };
+    let mut wide: Vec<u16> = path.as_os_str().encode_wide().collect();
+    if wide.len() >= SHORT_ENOUGH && !wide.starts_with(&units(r"\\?\")) {
+        wide = std::path::absolute(path)?
+            .as_os_str()
+            .encode_wide()
+            .collect();
+        wide = if wide.starts_with(&units(r"\\")) {
+            [units(r"\\?\UNC\"), wide[2..].to_vec()].concat()
+        } else {
+            [units(r"\\?\"), wide].concat()
+        };
+    }
+    wide.push(0);
+    Ok(wide)
+}
+
 #[cfg(windows)]
 fn rename_no_replace_os(from: &Path, to: &Path) -> std::io::Result<()> {
-    use std::os::windows::ffi::OsStrExt;
     use windows_sys::Win32::Storage::FileSystem::MoveFileExW;
-    let wide = |path: &Path| -> Vec<u16> { path.as_os_str().encode_wide().chain([0]).collect() };
-    let (from, to) = (wide(from), wide(to));
+    let (from, to) = (windows_api_path(from)?, windows_api_path(to)?);
     // Flags 0: no MOVEFILE_REPLACE_EXISTING, so an existing target is an error
     // (ERROR_ALREADY_EXISTS / ERROR_FILE_EXISTS, both mapped to AlreadyExists).
     // Retry transient Windows ACCESS_DENIED (5) / SHARING_VIOLATION (32) errors
