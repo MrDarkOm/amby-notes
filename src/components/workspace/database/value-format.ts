@@ -312,7 +312,14 @@ function chipsFor(
     case "files":
       return Array.isArray(value.items)
         ? value.items.flatMap((item, index) => {
-            const name = item && typeof item === "object" ? (item as { name?: unknown }).name : null
+            const file = (item && typeof item === "object" ? item : {}) as {
+              name?: unknown
+              relativePath?: unknown
+            }
+            // A file stored without a name is still a file: name it by its path.
+            const name =
+              file.name ||
+              (typeof file.relativePath === "string" ? file.relativePath.split("/").pop() : null)
             return typeof name === "string" && name
               ? [{ key: `${id}-${index}`, kind: "file" as const, label: name, color: null }]
               : []

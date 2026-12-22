@@ -2,6 +2,8 @@
 
 ## What's new
 
+- **Files in database tables** — A filled Files property now shows the file names in Table instead of a dash.
+
 - **Complete database exports** — CSV and SQLite files now include checkboxes, select, status and multi-select options, the end of a date range, files, related pages and formula and rollup results. Files and related pages are written as paths inside your vault. A cell whose formula or rollup has failed is written as `#ERROR`.
 
 - **SQLite export with similar property names** — A property called "Title", or two properties that differ only in letter case, no longer produce a file that SQLite refuses to load.

@@ -15,7 +15,8 @@ import {
   readDatabaseCellValue,
   sanitizeNumberDraft,
 } from "./database-cell-value"
-import { formatComputedValue } from "./value-format"
+import { formatComputedValue, formatRowProperties } from "./value-format"
+import { PropertyValue } from "./property-value"
 import { DateCell } from "./date-cell"
 import { OptionCell } from "./option-cell"
 import { RelationChip } from "./relation-chip"
@@ -320,6 +321,18 @@ export function DatabaseCell({
           : (text ?? (value === null ? "—" : t("databaseRollup.noData")))}
       </div>
     )
+  }
+
+  if (property.propertyType === "files") {
+    // Read only: the same file names a card shows.
+    const [files] = formatRowProperties(valuesJson, [property])
+    if (files) {
+      return (
+        <div className="flex h-full min-w-0 items-center justify-start overflow-hidden px-1">
+          <PropertyValue property={files} className={wrap ? undefined : "flex-nowrap"} />
+        </div>
+      )
+    }
   }
 
   const supported = ["text", "url", "number"].includes(property.propertyType)

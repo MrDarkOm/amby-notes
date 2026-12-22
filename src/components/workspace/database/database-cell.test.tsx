@@ -52,6 +52,51 @@ describe("DatabaseCell", () => {
     expect(markup).toContain('aria-label="Refused"')
   })
 
+  describe("files cells", () => {
+    const files = {
+      propertyId: "f",
+      name: "Attachments",
+      propertyType: "files",
+      configJson: "{}",
+      options: [],
+    }
+    const render = (valuesJson: string, wrap = false) =>
+      renderToStaticMarkup(
+        <DatabaseCell
+          property={files}
+          valuesJson={valuesJson}
+          wrap={wrap}
+          pending={false}
+          onCommit={async () => undefined}
+        />,
+      )
+    const filled = (items: unknown[]) => JSON.stringify({ f: { type: "files", items } })
+
+    it("names the stored files, read only", () => {
+      const html = render(filled([{ name: "map.png" }, { name: "notes.pdf" }]))
+      expect(html).toContain("map.png")
+      expect(html).toContain("notes.pdf")
+      expect(html).not.toContain("—")
+      expect(html).not.toContain("<input")
+      expect(html).not.toContain("<button")
+    })
+
+    it("names a file without a stored name by its path", () => {
+      expect(render(filled([{ name: "", relativePath: "assets/c.png" }]))).toContain("c.png")
+    })
+
+    it("keeps one line unless the column wraps", () => {
+      const value = filled([{ name: "map.png" }])
+      expect(render(value)).toContain("flex-nowrap")
+      expect(render(value, true)).not.toContain("flex-nowrap")
+    })
+
+    it("shows a dash for no files", () => {
+      expect(render("{}")).toContain("—")
+      expect(render(filled([]))).toContain("—")
+    })
+  })
+
   describe("computed cells", () => {
     const rollup = {
       propertyId: "r",
