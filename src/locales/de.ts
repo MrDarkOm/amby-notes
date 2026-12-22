@@ -2345,6 +2345,10 @@ export const de = {
   notices: {
     app: {
       nothingChanged: "Ihre Daten sind nicht betroffen.",
+      pastedPicturesLine:
+        "Der übrige Text wurde eingefügt. Fügen Sie die fehlenden Bilder aus ihren Dateien hinzu.",
+      pasteDroppedLine:
+        "Die Notiz wurde geschlossen, gewechselt oder gesperrt, während ihre Bilder gespeichert wurden. Fügen Sie erneut ein.",
       vaultOpenFailed: {
         title: "Der Vault „{{name}}“ konnte nicht geöffnet werden",
         line: "Ihre Notizen sind unberührt. Versuchen Sie es erneut oder wählen Sie einen anderen Vault.",
@@ -3112,6 +3116,8 @@ export const de = {
     imageResetSize: "Originalgröße",
     imageDelete: "Bild löschen",
     imageFailed: "Das Bild konnte nicht gelesen werden.",
+    pastedPicturesFailed: "Nicht alle Bilder wurden eingefügt",
+    pasteDropped: "Nichts wurde eingefügt",
     imageOpen: "Bild öffnen",
     imageCaption: "Bildunterschrift",
     imageCaptionPlaceholder: "Bildunterschrift unter dem Bild",

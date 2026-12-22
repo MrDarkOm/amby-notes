@@ -2318,6 +2318,9 @@ export const pl = {
   notices: {
     app: {
       nothingChanged: "Twoje dane nie zostały naruszone.",
+      pastedPicturesLine: "Reszta tekstu została wklejona. Dodaj brakujące obrazy z ich plików.",
+      pasteDroppedLine:
+        "Notatkę zamknięto, zmieniono lub zablokowano podczas zapisywania jej obrazów. Wklej ponownie.",
       vaultOpenFailed: {
         title: "Nie udało się otworzyć sejfu „{{name}}”",
         line: "Twoje notatki są nietknięte. Spróbuj ponownie lub wybierz inny sejf.",
@@ -3068,6 +3071,8 @@ export const pl = {
     imageResetSize: "Rozmiar oryginalny",
     imageDelete: "Usuń obraz",
     imageFailed: "Nie udało się odczytać obrazu.",
+    pastedPicturesFailed: "Nie wszystkie obrazy zostały wklejone",
+    pasteDropped: "Nic nie wklejono",
     imageOpen: "Otwórz obraz",
     imageCaption: "Podpis",
     imageCaptionPlaceholder: "Podpis pod obrazem",

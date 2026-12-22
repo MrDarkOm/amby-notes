@@ -2324,6 +2324,10 @@ export const it = {
   notices: {
     app: {
       nothingChanged: "I tuoi dati non sono interessati.",
+      pastedPicturesLine:
+        "Il resto del testo è stato incollato. Aggiungi le immagini mancanti dai rispettivi file.",
+      pasteDroppedLine:
+        "La nota è stata chiusa, cambiata o bloccata durante il salvataggio delle immagini. Incolla di nuovo.",
       vaultOpenFailed: {
         title: "Impossibile aprire il vault “{{name}}”",
         line: "Le tue note non sono state toccate. Riprova o scegli un altro vault.",
@@ -3081,6 +3085,8 @@ export const it = {
     imageResetSize: "Dimensione originale",
     imageDelete: "Elimina immagine",
     imageFailed: "Impossibile leggere l'immagine.",
+    pastedPicturesFailed: "Non tutte le immagini sono state incollate",
+    pasteDropped: "Non è stato incollato nulla",
     imageOpen: "Apri immagine",
     imageCaption: "Didascalia",
     imageCaptionPlaceholder: "Didascalia sotto l'immagine",

@@ -2290,6 +2290,10 @@ export const ja = {
   notices: {
     app: {
       nothingChanged: "データには影響ありません。",
+      pastedPicturesLine:
+        "残りのテキストは貼り付けました。足りない画像はファイルから追加してください。",
+      pasteDroppedLine:
+        "画像の保存中にノートが閉じられたか、切り替えられたか、ロックされました。もう一度貼り付けてください。",
       vaultOpenFailed: {
         title: "ボールト「{{name}}」を開けませんでした",
         line: "ノートには影響ありません。もう一度お試しいただくか、別のボールトを選択してください。",
@@ -3030,6 +3034,8 @@ export const ja = {
     imageResetSize: "元のサイズ",
     imageDelete: "画像を削除",
     imageFailed: "画像を読み取れませんでした。",
+    pastedPicturesFailed: "貼り付けられなかった画像があります",
+    pasteDropped: "何も貼り付けられませんでした",
     imageOpen: "画像を開く",
     imageCaption: "キャプション",
     imageCaptionPlaceholder: "画像の下のキャプション",

@@ -2277,6 +2277,10 @@ export const tr = {
   notices: {
     app: {
       nothingChanged: "Verileriniz etkilenmedi.",
+      pastedPicturesLine:
+        "Metnin geri kalanı yapıştırıldı. Eksik görselleri dosyalarından ekleyin.",
+      pasteDroppedLine:
+        "Görseller kaydedilirken not kapatıldı, değiştirildi veya kilitlendi. Yeniden yapıştırın.",
       vaultOpenFailed: {
         title: "“{{name}}” kasası açılamadı",
         line: "Notlarınıza dokunulmadı. Yeniden deneyin veya başka bir kasa seçin.",
@@ -3016,6 +3020,8 @@ export const tr = {
     imageResetSize: "Özgün boyut",
     imageDelete: "Görseli sil",
     imageFailed: "Görsel okunamadı.",
+    pastedPicturesFailed: "Görsellerin tümü yapıştırılamadı",
+    pasteDropped: "Hiçbir şey yapıştırılmadı",
     imageOpen: "Görseli aç",
     imageCaption: "Alt yazı",
     imageCaptionPlaceholder: "Görselin altındaki yazı",

@@ -2290,6 +2290,9 @@ export const ru = {
   notices: {
     app: {
       nothingChanged: "Данные не затронуты.",
+      pastedPicturesLine: "Остальной текст вставлен. Добавьте недостающие изображения из файлов.",
+      pasteDroppedLine:
+        "Пока изображения сохранялись, заметку закрыли, сменили или заблокировали. Вставьте ещё раз.",
       vaultOpenFailed: {
         title: "Не удалось открыть хранилище «{{name}}»",
         line: "Заметки не тронуты. Попробуйте ещё раз или выберите другое хранилище.",
@@ -3034,6 +3037,8 @@ export const ru = {
     imageResetSize: "Исходный размер",
     imageDelete: "Удалить изображение",
     imageFailed: "Не удалось прочитать изображение.",
+    pastedPicturesFailed: "Вставлены не все изображения",
+    pasteDropped: "Ничего не вставлено",
     imageOpen: "Открыть изображение",
     imageCaption: "Подпись",
     imageCaptionPlaceholder: "Подпись под изображением",

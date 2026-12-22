@@ -2258,6 +2258,9 @@ export const ko = {
   notices: {
     app: {
       nothingChanged: "데이터에는 영향이 없습니다.",
+      pastedPicturesLine: "나머지 텍스트는 붙여넣었습니다. 빠진 이미지는 파일에서 추가하세요.",
+      pasteDroppedLine:
+        "이미지를 저장하는 동안 노트가 닫히거나 바뀌거나 잠겼습니다. 다시 붙여넣으세요.",
       vaultOpenFailed: {
         title: "보관함 “{{name}}”을(를) 열 수 없습니다",
         line: "노트는 그대로입니다. 다시 시도하거나 다른 보관함을 선택하세요.",
@@ -2991,6 +2994,8 @@ export const ko = {
     imageResetSize: "원래 크기",
     imageDelete: "이미지 삭제",
     imageFailed: "이미지를 읽을 수 없습니다.",
+    pastedPicturesFailed: "일부 이미지를 붙여넣지 못했습니다",
+    pasteDropped: "아무것도 붙여넣지 않았습니다",
     imageOpen: "이미지 열기",
     imageCaption: "캡션",
     imageCaptionPlaceholder: "이미지 아래 캡션",

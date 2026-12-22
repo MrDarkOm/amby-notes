@@ -2312,6 +2312,9 @@ export const uk = {
   notices: {
     app: {
       nothingChanged: "Ваші дані не зачеплено.",
+      pastedPicturesLine: "Решту тексту вставлено. Додайте відсутні зображення з файлів.",
+      pasteDroppedLine:
+        "Поки зображення зберігалися, нотатку закрили, змінили або заблокували. Вставте ще раз.",
       vaultOpenFailed: {
         title: "Не вдалося відкрити сховище «{{name}}»",
         line: "Ваші нотатки не зачеплено. Спробуйте ще раз або виберіть інше сховище.",
@@ -3057,6 +3060,8 @@ export const uk = {
     imageResetSize: "Початковий розмір",
     imageDelete: "Видалити зображення",
     imageFailed: "Не вдалося прочитати зображення.",
+    pastedPicturesFailed: "Вставлено не всі зображення",
+    pasteDropped: "Нічого не вставлено",
     imageOpen: "Відкрити зображення",
     imageCaption: "Підпис",
     imageCaptionPlaceholder: "Підпис під зображенням",

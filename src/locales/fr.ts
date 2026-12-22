@@ -2341,6 +2341,10 @@ export const fr = {
   notices: {
     app: {
       nothingChanged: "Vos données ne sont pas affectées.",
+      pastedPicturesLine:
+        "Le reste du texte a été collé. Ajoutez les images manquantes à partir de leurs fichiers.",
+      pasteDroppedLine:
+        "La note a été fermée, changée ou verrouillée pendant l’enregistrement de ses images. Collez à nouveau.",
       vaultOpenFailed: {
         title: "Impossible d’ouvrir le coffre « {{name}} »",
         line: "Vos notes sont intactes. Réessayez ou choisissez un autre coffre.",
@@ -3106,6 +3110,8 @@ export const fr = {
     imageResetSize: "Taille d’origine",
     imageDelete: "Supprimer l’image",
     imageFailed: "L’image n’a pas pu être lue.",
+    pastedPicturesFailed: "Toutes les images n’ont pas été collées",
+    pasteDropped: "Rien n’a été collé",
     imageOpen: "Ouvrir l’image",
     imageCaption: "Légende",
     imageCaptionPlaceholder: "Légende sous l’image",

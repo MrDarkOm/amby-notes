@@ -50,13 +50,14 @@ New serializer rules require a lossless fixture and an unsupported-input case.
 
 Markdown paste uses the note parser and creates new blocks without kept source,
 rebuilt for the editor's schema. Behaviour that depends on
-real typing, focus or the clipboard also has a case in
+real typing, focus or the clipboard has a case in
 [the browser suite](../../../../tests/e2e/).
+Pasted pictures: [store](pasted-pictures.ts).
 
 Tag and wikilink decorations are kept between transactions: a cursor move reuses the
 set, an edit maps it and looks again only at the text blocks it touched
 (`changedTextRanges`). A decoration therefore outlives the position it was made at:
-never write a position into its DOM or a closure, ask `inlineTokenRange` / `getPos`
+never keep a position in its DOM or a closure, ask `inlineTokenRange` / `getPos`
 when it is needed, and check the text before replacing it.
 
 A GFM table has exactly one header row and keeps column alignment in its delimiter
@@ -72,7 +73,7 @@ Tests: [markdown.test.ts](markdown.test.ts) and [fixtures/](fixtures/).
 The no-edit and edit invariants live in
 [markdown-block-source.test.ts](markdown-block-source.test.ts). Link titles ([markdown-link-title.test.ts](markdown-link-title.test.ts)), ordered-list
 numbers ([markdown-ordered-list.test.ts](markdown-ordered-list.test.ts)), typed text,
-columns and media have focused colocated tests. The shared indexing corpus is
+columns and media have colocated tests. The indexing corpus is
 [markdown-compatibility.json](../../../../tests/fixtures/markdown-compatibility.json).
 For mode policy follow [the editor map](../editor/MAP.md); for saves follow
 [the autosave map](../autosave/MAP.md).

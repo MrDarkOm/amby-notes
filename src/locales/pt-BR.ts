@@ -2316,6 +2316,10 @@ export const ptBR = {
   notices: {
     app: {
       nothingChanged: "Seus dados não foram afetados.",
+      pastedPicturesLine:
+        "O restante do texto foi colado. Adicione as imagens que faltam a partir dos arquivos.",
+      pasteDroppedLine:
+        "A nota foi fechada, trocada ou bloqueada enquanto as imagens eram salvas. Cole novamente.",
       vaultOpenFailed: {
         title: "Não foi possível abrir o cofre “{{name}}”",
         line: "Suas notas não foram alteradas. Tente novamente ou escolha outro cofre.",
@@ -3070,6 +3074,8 @@ export const ptBR = {
     imageResetSize: "Tamanho original",
     imageDelete: "Excluir imagem",
     imageFailed: "Não foi possível ler a imagem.",
+    pastedPicturesFailed: "Nem todas as imagens foram coladas",
+    pasteDropped: "Nada foi colado",
     imageOpen: "Abrir imagem",
     imageCaption: "Legenda",
     imageCaptionPlaceholder: "Legenda abaixo da imagem",
