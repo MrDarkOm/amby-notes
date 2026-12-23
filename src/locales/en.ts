@@ -4648,6 +4648,10 @@ export const en = {
     retry: "Try again",
   },
   mobile: {
+    hints: {
+      favorites: 'Touch and hold a note and choose "Add to bookmarks"',
+      databases: "Databases are created on your computer.",
+    },
     navigation: {
       label: "Bottom navigation",
       history: "Navigation history",

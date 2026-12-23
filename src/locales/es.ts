@@ -4872,6 +4872,10 @@ export const es = {
     retry: "Reintentar",
   },
   mobile: {
+    hints: {
+      favorites: "Mantén pulsada una nota y elige «Añadir a marcadores»",
+      databases: "Las bases de datos se crean en el ordenador.",
+    },
     navigation: {
       label: "Navegación inferior",
       history: "Historial de navegación",

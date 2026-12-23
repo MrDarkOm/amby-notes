@@ -4532,6 +4532,10 @@ export const zhCN = {
     retry: "重试",
   },
   mobile: {
+    hints: {
+      favorites: "长按笔记，然后选择“添加到书签”",
+      databases: "数据库需在电脑上创建。",
+    },
     navigation: {
       label: "底部导航",
       history: "浏览历史",

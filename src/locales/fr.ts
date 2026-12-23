@@ -4909,6 +4909,10 @@ export const fr = {
     retry: "Réessayer",
   },
   mobile: {
+    hints: {
+      favorites: "Maintenez le doigt sur une note et choisissez « Ajouter aux signets »",
+      databases: "Les bases de données se créent sur l’ordinateur.",
+    },
     navigation: {
       label: "Navigation inférieure",
       history: "Historique de navigation",

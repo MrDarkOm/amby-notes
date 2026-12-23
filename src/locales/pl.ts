@@ -4827,6 +4827,10 @@ export const pl = {
     retry: "Spróbuj ponownie",
   },
   mobile: {
+    hints: {
+      favorites: "Przytrzymaj notatkę i wybierz „Dodaj do zakładek”",
+      databases: "Bazy danych tworzy się na komputerze.",
+    },
     navigation: {
       label: "Dolna nawigacja",
       history: "Historia nawigacji",

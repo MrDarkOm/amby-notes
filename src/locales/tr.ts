@@ -4763,6 +4763,10 @@ export const tr = {
     retry: "Yeniden dene",
   },
   mobile: {
+    hints: {
+      favorites: 'Bir nota basılı tutun ve "Yer imlerine ekle" seçeneğini seçin',
+      databases: "Veritabanları bilgisayarda oluşturulur.",
+    },
     navigation: {
       label: "Alt gezinme",
       history: "Gezinme geçmişi",

@@ -4727,6 +4727,10 @@ export const ko = {
     retry: "다시 시도",
   },
   mobile: {
+    hints: {
+      favorites: '노트를 길게 누른 다음 "북마크에 추가"을(를) 선택하세요',
+      databases: "데이터베이스는 컴퓨터에서 만듭니다.",
+    },
     navigation: {
       label: "하단 탐색",
       history: "탐색 기록",

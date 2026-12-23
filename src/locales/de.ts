@@ -4933,6 +4933,10 @@ export const de = {
     retry: "Erneut versuchen",
   },
   mobile: {
+    hints: {
+      favorites: "Halten Sie eine Notiz gedrückt und wählen Sie „Zu Lesezeichen hinzufügen“",
+      databases: "Datenbanken werden auf dem Computer erstellt.",
+    },
     navigation: {
       label: "Untere Navigation",
       history: "Verlauf",

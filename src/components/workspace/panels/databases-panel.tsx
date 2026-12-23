@@ -1,4 +1,5 @@
 import { Spinner } from "@/components/ui/primitives"
+import { isMobileShell } from "@/lib/platform"
 import * as React from "react"
 import { AlertTriangle, ChevronDown, Database, Ellipsis, FileText, RefreshCw } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -170,7 +171,9 @@ export function DatabasesPanel({
         <div className="flex flex-1 flex-col items-center justify-center gap-2 px-5 text-center">
           <RefreshCw className="size-7 text-fg-muted" />
           <p className="text-xs font-medium">{t("databasePanel.empty")}</p>
-          <p className="text-2xs text-fg-muted">{t("databasePanel.emptyHint")}</p>
+          <p className="text-2xs text-fg-muted">
+            {t(isMobileShell() ? "mobile.hints.databases" : "databasePanel.emptyHint")}
+          </p>
         </div>
       ) : visibleDatabases.length === 0 ? (
         <div className="flex flex-1 items-center justify-center px-5 text-center">
