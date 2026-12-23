@@ -1,5 +1,6 @@
 import {
   codeFolding,
+  foldEffect,
   foldGutter,
   foldKeymap,
   foldNodeProp,
@@ -83,16 +84,52 @@ const openTouched = EditorState.transactionExtender.of((tr) => {
   return effects.length ? { effects } : null
 })
 
-/** Backspace after a fold, or Delete before it, first shows what it would remove. */
-function openInsteadOfDeleting(view: EditorView, direction: "back" | "forward"): boolean {
-  const { main } = view.state.selection
-  if (!main.empty) return false
-  const effects = touchedFolds(view.state, main.head, main.head, (a, b) =>
-    direction === "back" ? b === main.head : a === main.head,
-  )
-  if (effects.length) view.dispatch({ effects })
-  return effects.length > 0
-}
+/**
+ * A key press that would remove hidden text first shows it. CodeMirror takes a fold for a part of
+ * the line it stands in, so "delete to the end of the line" inside a heading means the section too.
+ * A selection made across a fold is deleted with what it hides.
+ */
+const openInsteadOfDeleting = EditorState.transactionFilter.of((tr) => {
+  const { startState } = tr
+  if (!tr.docChanged || !tr.isUserEvent("delete") || !startState.selection.main.empty) return tr
+  const effects: StateEffect<unknown>[] = []
+  tr.changes.iterChangedRanges((from, to) => {
+    if (to > from) effects.push(...touchedFolds(startState, from, to, (a, b) => from < b && to > a))
+  })
+  return effects.length ? { effects } : tr
+})
+
+/** A caret in a section that is being folded goes to the end of what stays visible. */
+const caretOutOfFold = EditorState.transactionFilter.of((tr) => {
+  if (tr.docChanged) return tr
+  const { anchor, head } = tr.newSelection.main
+  for (const effect of tr.effects) {
+    if (!effect.is(foldEffect)) continue
+    const { from, to } = effect.value
+    if ([anchor, head].some((at) => at > from && at <= to)) {
+      return [tr, { selection: EditorSelection.cursor(from) }]
+    }
+  }
+  return tr
+})
+
+/** A triple click on a folded heading selects the heading, not the section behind it. */
+const selectFoldedLine = EditorView.domEventHandlers({
+  mousedown(event, view) {
+    if (event.button !== 0 || event.detail !== 3 || event.shiftKey) return false
+    const pos = view.posAtCoords({ x: event.clientX, y: event.clientY })
+    if (pos === null) return false
+    const line = view.state.doc.lineAt(view.lineBlockAt(pos).from)
+    if (!touchedFolds(view.state, line.from, line.to, (a) => a === line.to).length) return false
+    event.preventDefault()
+    view.focus()
+    view.dispatch({
+      selection: EditorSelection.single(line.from, line.to),
+      userEvent: "select.pointer",
+    })
+    return true
+  },
+})
 
 /** Puts the caret on a line and scrolls to it, opening whatever hides it. */
 export function revealSourceLine(view: EditorView, number: number): void {
@@ -115,14 +152,9 @@ export function sourceFolding() {
     codeFolding(),
     foldGutter({ openText: "⌄", closedText: "›" }),
     openTouched,
-    Prec.high(
-      keymap.of([
-        ...foldKeymap,
-        { key: "Backspace", run: (view) => openInsteadOfDeleting(view, "back") },
-        { key: "Mod-Backspace", run: (view) => openInsteadOfDeleting(view, "back") },
-        { key: "Delete", run: (view) => openInsteadOfDeleting(view, "forward") },
-        { key: "Mod-Delete", run: (view) => openInsteadOfDeleting(view, "forward") },
-      ]),
-    ),
+    openInsteadOfDeleting,
+    caretOutOfFold,
+    selectFoldedLine,
+    Prec.high(keymap.of(foldKeymap)),
   ]
 }

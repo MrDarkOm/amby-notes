@@ -140,7 +140,9 @@ schema or changes mode. Notes open unfolded, whatever `<details open>` says.
   folding there is by pointer or touch.
 - **Nothing is edited out of sight.** A fold opens when the caret, a selection end or the
   current search match lands in it, and when anything it hides changes. Backspace right after
-  a fold and Delete right before it only open it. Deleting, moving or duplicating a folded
+  a fold and Delete right before it only open it. In Source, so does any deletion from a caret
+  that would reach hidden text, such as Ctrl+K inside a folded heading; a triple click selects
+  the heading alone, and a caret in a section that is being folded moves to the heading. Deleting, moving or duplicating a folded
   heading acts on that block alone and opens the section. A selection that runs across a fold
   includes the hidden text, as it includes the text between its ends.
 - **Outline.** The info panel lists the note's headings, nested by level. An entry goes to

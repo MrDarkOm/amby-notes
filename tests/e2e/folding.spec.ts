@@ -136,6 +136,30 @@ test("Source: folding, deletion guard and the outline", async ({ page }) => {
   expect(await storedMarkdown(page, "Trip")).toBe(NOTE)
 })
 
+test("Source: a key or a triple click on a folded heading never takes the hidden text", async ({
+  page,
+}) => {
+  await switchMode(page, "source")
+  const source = sourceEditor(page)
+  const heading = source.locator(".cm-line", { hasText: "## Day" }).first()
+  await heading.click()
+  await page.keyboard.press(foldKey)
+  await expect(source.locator(".cm-foldPlaceholder")).toHaveCount(1)
+  // The placeholder at the end of the line belongs to the fold.
+  await heading.click({ clickCount: 3, position: { x: 20, y: 8 } })
+  await page.keyboard.type("## Friday")
+  await expect(source.locator(".cm-foldPlaceholder")).toHaveCount(1)
+  const renamed = NOTE.replace("## Day", "## Friday")
+  await expect.poll(() => storedMarkdown(page, "Trip")).toBe(renamed)
+
+  await page.keyboard.press("ArrowLeft")
+  await page.keyboard.press("Control+k")
+  await expect(source.locator(".cm-foldPlaceholder")).toHaveCount(0)
+  await expect(source.locator(".cm-line", { hasText: "First day body." })).toBeVisible()
+  await page.waitForTimeout(600)
+  expect(await storedMarkdown(page, "Trip")).toBe(renamed)
+})
+
 test("Live: Backspace after a fold shows it first, and the fold keys open and close", async ({
   page,
 }) => {

@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
 
 import { afterEach, describe, expect, it } from "vitest"
-import { history, undoDepth } from "@codemirror/commands"
+import { defaultKeymap, history, undoDepth } from "@codemirror/commands"
 import { foldEffect, foldable, foldedRanges } from "@codemirror/language"
 import { EditorState } from "@codemirror/state"
-import { EditorView, runScopeHandlers } from "@codemirror/view"
+import { EditorView, keymap, runScopeHandlers } from "@codemirror/view"
 
 import { markdownHeadings, outlineDepths } from "./outline/markdown-headings"
 import { revealSourceLine, sourceFolding } from "./source-folding"
@@ -41,7 +41,7 @@ function mount(doc = NOTE) {
     state: EditorState.create({
       doc,
       // As in the editor: the file's line breaks are CodeMirror's.
-      extensions: [history(), sourceFolding()],
+      extensions: [history(), sourceFolding(), keymap.of(defaultKeymap)],
     }),
   })
   return view
@@ -113,6 +113,56 @@ describe("folding in Source", () => {
     expect(target.state.doc.length).toBe(length)
   })
 
+  // One key press inside the heading reaches the end of its visual line, which is the end of the fold.
+  it.each(["delete.forward", "delete.line", "delete.cut"])(
+    "opens the section when %s would take it along with the heading",
+    (userEvent) => {
+      const target = mount()
+      fold(target, 4)
+      const doc = target.state.doc
+      const heading = doc.line(4)
+      target.dispatch({ selection: { anchor: heading.from + 4 } })
+      target.dispatch({
+        changes: { from: heading.from + 4, to: doc.line(10).to },
+        selection: { anchor: heading.from + 4 },
+        userEvent,
+      })
+      expect(target.state.doc.eq(doc)).toBe(true)
+      expect(folds(target)).toEqual([])
+    },
+  )
+
+  it("still deletes a selection that was made across a fold", () => {
+    const target = mount()
+    fold(target, 4)
+    const doc = target.state.doc
+    const range = { from: doc.line(3).from, to: doc.line(12).from }
+    target.dispatch({ selection: { anchor: range.from, head: range.to } })
+    target.dispatch({ changes: range, userEvent: "delete.selection" })
+    expect(target.state.doc.toString()).not.toContain("hidden")
+  })
+
+  it("moves a caret out of the section that is folded over it", () => {
+    const target = mount()
+    target.dispatch({ selection: { anchor: target.state.doc.line(9).from + 2 } })
+    fold(target, 4)
+    expect(folds(target)).toHaveLength(1)
+    expect(target.state.selection.main.head).toBe(target.state.doc.line(4).to)
+  })
+
+  it("selects only the heading with a triple click on a folded one", () => {
+    const target = mount()
+    fold(target, 4)
+    const heading = target.state.doc.line(4)
+    target.posAtCoords = (() => heading.from + 4) as typeof target.posAtCoords
+    target.contentDOM.dispatchEvent(
+      new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0, detail: 3 }),
+    )
+    const { from, to } = target.state.selection.main
+    expect([from, to]).toEqual([heading.from, heading.to])
+    expect(folds(target)).toHaveLength(1)
+  })
+
   it("goes to the second of two equal headings and opens what hides it", () => {
     const target = mount()
     fold(target, 1)
@@ -133,5 +183,22 @@ describe("folding in Source", () => {
         "---\ntitle: x\n---\nSetext **one**\n===\n> # quoted\n- # listed\n<!--\n# gone\n-->\n## [[a|Shown]] ##",
       ).map(({ level, text }) => `${level} ${text}`),
     ).toEqual(["1 Setext one", "2 Shown"])
+  })
+
+  it("shows a letter that is written as a code", () => {
+    expect(markdownHeadings('# слов&#1086;**"x"**')[0]!.text).toBe('слово"x"')
+  })
+
+  it.each([
+    ["a fence in a list item", "- ```sh\n  # comment\n  ```\n\n# Real"],
+    ["a fence in a numbered item", "10. ```sh\n    # comment\n    ```\n# Real"],
+    ["a fence in a nested item", "- a\n    - ```sh\n      # comment\n      ```\n# Real"],
+    ["a fence that its list item ends", "- ```sh\n  # comment\n\n# Real"],
+    ["inline code in three backticks", "```npm i``` installs it\n\n# Real"],
+    ["empty lines in <pre>", "<pre>\na\n\n# comment\n</pre>\n# Real"],
+    ["empty lines in <script>", "<script>\n\n# comment\n</script>\n# Real"],
+    ["a heading that belongs to a list item", "- item\n\n  # inside\n\n# Real"],
+  ])("lists only the real heading after %s", (_, source) => {
+    expect(markdownHeadings(source).map(({ text }) => text)).toEqual(["Real"])
   })
 })
