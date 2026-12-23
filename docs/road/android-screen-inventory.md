@@ -117,3 +117,81 @@ After reviewing the prototype the owner changed the navigation. This supersedes 
   its bottom. There is no Trash; Archive is a panel section.
 - Keyboard toolbar order for now: Undo, Bold, List, Task, Link, Photo, Heading, /, Indent, Redo; Hide on the right.
 - More detail will be agreed before shell code. The Д.8 approval point still applies.
+
+## Shell inventory · 23 December 2026
+
+What the shell built from the decisions above actually offers. **Available** means it works on the
+phone, **read-only** that content is shown and cannot be changed, **hidden** that no control for it is
+drawn. Evidence: phone browser tests in [tests/e2e/mobile](../../tests/e2e/mobile) (`e2e:` below, run with
+`npm run test:browser:phone`), unit tests (`unit:`) and code. None of it was run on an emulator or a
+phone for this inventory.
+
+### Notes
+
+| Action                                                  | State     | Evidence                                                                         |
+| ------------------------------------------------------- | --------- | -------------------------------------------------------------------------------- |
+| Create a note, folder, template note or daily note      | Available | `create` sheet in `mobile-layout.tsx`; e2e: `shell-smoke` (two notes, undo/redo) |
+| Edit by tapping the text, undo/redo, keyboard toolbar   | Available | e2e: `shell-smoke` (undo/redo), `keyboard-toolbar`                               |
+| Reading lock in the note menu; links still open         | Available | e2e: `shell-smoke` (search, then reading switch)                                 |
+| Favorite, open in new tab, rename, archive (note menu)  | Available | `phoneActions` in `mobile-layout.tsx`; unit: `mobile-islands`                    |
+| Source mode, split, export, move, merge, layers, delete | Hidden    | `phoneActions` allow-list; e2e: `shell-smoke` (no `view-source`)                 |
+| Rename, clone, archive, delete from a Files row         | Available | long press in the Files panel; `tree-row.tsx`                                    |
+| Attach a canvas, sketch, database or note layer         | Hidden    | `side-panel.tsx` passes no handler; e2e: `inventory` (no canvas or sketch)       |
+| Search by name and text, filters, recent queries        | Available | e2e: `shell-smoke`; unit: `mobile-search-screen`                                 |
+| Properties, links, history, attachments (right panel)   | Available | `mobile-panels.ts`; e2e: `shell-smoke` (move a section)                          |
+| Note text size (Settings, Editor)                       | Available | `note-text-size.ts`; e2e: `inventory` (applies and survives a relaunch)          |
+| Scroll position and caret after tabs, rotation, restart | Available | e2e: `position`                                                                  |
+
+### Databases
+
+| Action                                                   | State     | Evidence                                                                  |
+| -------------------------------------------------------- | --------- | ------------------------------------------------------------------------- |
+| List databases, open one, switch views, search, scroll   | Read-only | `databases-panel.tsx`; e2e: `inventory`                                   |
+| Open a record as a note page (title or card)             | Available | unit: `database-workspace` (phone)                                        |
+| Edit cells and cards, rename or delete records, drag     | Hidden    | `readOnly` in `database-workspace.tsx`, `linked-view-pane.tsx`; unit, e2e |
+| New record, view management, filter, sort, view settings | Hidden    | same; unit: `database-workspace` (phone); e2e: `inventory`                |
+| Database rename, icon and lock                           | Hidden    | same                                                                      |
+| Create a database                                        | Hidden    | `side-panel.tsx` passes no `onNewDatabase`; `files-panel.tsx`             |
+| Record property values in the note's Properties panel    | Available | "simple property fields" of the screen map; `info-database-rows.tsx`      |
+
+Saved filters and sorts of a view still apply. A table row keeps the desktop row menu and selection
+box, which appear only on hover.
+
+### Canvas, sketch and Workshop
+
+| Action                                          | State  | Evidence                                                                                            |
+| ----------------------------------------------- | ------ | --------------------------------------------------------------------------------------------------- |
+| Open a canvas, sketch or plugin (Workshop) item | Hidden | desktop-only card with copy-link and back; e2e: `shell-smoke` (sketch); unit: `single-pane-content` |
+| Create a canvas or sketch                       | Hidden | e2e: `inventory`; the New tab screen shows an inactive "Desktop" row                                |
+
+Known gap: a note whose saved active layer is a canvas or sketch would still mount that editor. The
+phone offers no control that sets such a layer.
+
+### Graph
+
+| Action                                      | State     | Evidence                                                                   |
+| ------------------------------------------- | --------- | -------------------------------------------------------------------------- |
+| Open from the section switcher, open a note | Available | `side-panel.tsx` (only when the Graph module is on); `single-pane-content` |
+| Graph without the module                    | Hidden    | same                                                                       |
+
+### Plugins
+
+| Action                             | State  | Evidence                                                             |
+| ---------------------------------- | ------ | -------------------------------------------------------------------- |
+| Install, update, remove, configure | Hidden | Settings, Plugins is one explanatory card (`mobile-settings-screen`) |
+| Tabs contributed by a plugin       | Hidden | desktop-only card; unit: `single-pane-content`                       |
+| Built-in module switches           | Hidden | Settings, Built-in modules is one explanatory card                   |
+
+### Shell behavior
+
+| Check                                             | Evidence                                                                 |
+| ------------------------------------------------- | ------------------------------------------------------------------------ |
+| 360 × 640 and 412 × 915 screens                   | e2e: `inventory`, `shell-smoke` (320, 360 and 390 wide)                  |
+| Menus, sheets and settings fit in all 13 locales  | e2e: `inventory`                                                         |
+| System bar insets                                 | unit: `native-insets`; screenshots with a simulated 32/48 bridge         |
+| On-screen keyboard (imitated by a shorter window) | e2e: `keyboard-toolbar`                                                  |
+| Back order, never finishing the activity          | unit: `back-stack`, `use-android-back` (the browser has no Android Back) |
+| Drawers, tab strip and tab grid                   | e2e: `shell-smoke`                                                       |
+
+Not provable in a browser: real system bars and keyboard, the Android Back gesture, the launcher icon,
+opening the documentation link, TalkBack and performance.
