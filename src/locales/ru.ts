@@ -1171,6 +1171,11 @@ export const ru = {
     },
   },
   startup: {
+    oldWebView: {
+      title: "Обновите Android System WebView",
+      line: "Amby не может запуститься: этот системный компонент на телефоне устарел. Откройте Google Play, обновите Android System WebView и Google Chrome, затем снова запустите Amby.",
+      safe: "Ваши заметки не изменены.",
+    },
     recover: "Amby нужно восстановиться",
     title: "Не удалось завершить запуск приложения.",
     description:

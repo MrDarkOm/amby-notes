@@ -1154,6 +1154,11 @@ export const ko = {
     },
   },
   startup: {
+    oldWebView: {
+      title: "Android System WebView를 업데이트하세요",
+      line: "휴대폰의 이 시스템 구성 요소가 오래되어 Amby를 시작할 수 없습니다. Google Play를 열어 Android System WebView와 Google Chrome을 업데이트한 다음 Amby를 다시 시작하세요.",
+      safe: "노트는 변경되지 않았습니다.",
+    },
     recover: "Amby를 복구해야 합니다",
     title: "앱 시작을 완료하지 못했습니다.",
     description:

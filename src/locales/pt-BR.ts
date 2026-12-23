@@ -1184,6 +1184,11 @@ export const ptBR = {
     },
   },
   startup: {
+    oldWebView: {
+      title: "Atualize o Android System WebView",
+      line: "O Amby não pode ser iniciado porque este componente do sistema está desatualizado no celular. Abra o Google Play, atualize o Android System WebView e o Google Chrome e inicie o Amby novamente.",
+      safe: "Suas notas não foram alteradas.",
+    },
     recover: "O Amby precisa se recuperar",
     title: "O app não conseguiu terminar de iniciar.",
     description:

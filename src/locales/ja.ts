@@ -1172,6 +1172,11 @@ export const ja = {
     },
   },
   startup: {
+    oldWebView: {
+      title: "Android System WebView を更新してください",
+      line: "スマートフォンのこのシステムコンポーネントが古いため、Amby を起動できません。Google Play を開き、Android System WebView と Google Chrome を更新してから、もう一度 Amby を起動してください。",
+      safe: "ノートは変更されていません。",
+    },
     recover: "Amby の復旧が必要です",
     title: "アプリの起動を完了できませんでした。",
     description:

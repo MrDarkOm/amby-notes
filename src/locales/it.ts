@@ -1189,6 +1189,11 @@ export const it = {
     },
   },
   startup: {
+    oldWebView: {
+      title: "Aggiorna Android System WebView",
+      line: "Amby non può avviarsi perché questo componente di sistema del telefono non è aggiornato. Apri Google Play, aggiorna Android System WebView e Google Chrome, poi avvia di nuovo Amby.",
+      safe: "Le tue note non sono state modificate.",
+    },
     recover: "Amby deve ripristinarsi",
     title: "Non è stato possibile completare l'avvio dell'app.",
     description:

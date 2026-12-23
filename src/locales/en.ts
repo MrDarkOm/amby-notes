@@ -1162,6 +1162,11 @@ export const en = {
     },
   },
   startup: {
+    oldWebView: {
+      title: "Update Android System WebView",
+      line: "Amby cannot start because this system component on the phone is out of date. Open Google Play, update Android System WebView and Google Chrome, then start Amby again.",
+      safe: "Your notes were not changed.",
+    },
     recover: "Amby needs to recover",
     title: "The app could not finish starting.",
     description:

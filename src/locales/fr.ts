@@ -1200,6 +1200,11 @@ export const fr = {
     },
   },
   startup: {
+    oldWebView: {
+      title: "Mettez à jour Android System WebView",
+      line: "Amby ne peut pas démarrer, car ce composant système du téléphone est obsolète. Ouvrez Google Play, mettez à jour Android System WebView et Google Chrome, puis relancez Amby.",
+      safe: "Vos notes n'ont pas été modifiées.",
+    },
     recover: "Amby doit se rétablir",
     title: "L’application n’a pas pu finir de démarrer.",
     description:

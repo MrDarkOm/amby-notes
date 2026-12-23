@@ -1,4 +1,4 @@
-import { defineConfig, normalizePath, type Plugin } from "vite"
+import { defineConfig, normalizePath, runnerImport, type Plugin } from "vite"
 import react from "@vitejs/plugin-react"
 import { existsSync } from "node:fs"
 import { readFile } from "node:fs/promises"
@@ -125,11 +125,34 @@ function devPlugins(checkouts: DevPluginCheckout[]): Plugin {
   }
 }
 
+/** The Android build explains a system web view that is too old instead of staying black. */
+function oldWebViewScreen(): Plugin {
+  const fileName = "old-webview.js"
+  return {
+    name: "amby-old-webview-screen",
+    apply: "build",
+    async generateBundle() {
+      // Loaded here and not imported above, so that the texts stay out of every other build.
+      const { module } = await runnerImport<{ oldWebViewScript: () => string }>(
+        path.resolve(import.meta.dirname, "src/lib/old-webview-screen.ts"),
+      )
+      this.emitFile({ type: "asset", fileName, source: module.oldWebViewScript() })
+    },
+    // A classic script after #root runs before the application modules, which are deferred.
+    transformIndexHtml: () => [{ tag: "script", attrs: { src: `/${fileName}` }, injectTo: "body" }],
+  }
+}
+
 export default defineConfig(({ command }) => {
   const checkouts =
     command === "serve" ? resolveDevPluginCheckouts(import.meta.dirname, process.env) : []
   return {
-    plugins: [react(), devPlugins(checkouts)],
+    plugins: [
+      react(),
+      devPlugins(checkouts),
+      // @ts-expect-error process is a Node.js global
+      process.env.TAURI_ENV_PLATFORM === "android" && oldWebViewScreen(),
+    ],
     define: {
       "import.meta.env.AMBY_SHELL_PLATFORM": JSON.stringify(
         // @ts-expect-error process is a Node.js global

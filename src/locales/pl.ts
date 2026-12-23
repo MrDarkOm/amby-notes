@@ -1181,6 +1181,11 @@ export const pl = {
     },
   },
   startup: {
+    oldWebView: {
+      title: "Zaktualizuj Android System WebView",
+      line: "Amby nie może się uruchomić, ponieważ ten składnik systemu w telefonie jest nieaktualny. Otwórz Google Play, zaktualizuj Android System WebView i Google Chrome, a potem ponownie uruchom Amby.",
+      safe: "Twoje notatki nie zostały zmienione.",
+    },
     recover: "Amby wymaga odzyskania",
     title: "Nie udało się dokończyć uruchamiania aplikacji.",
     description:

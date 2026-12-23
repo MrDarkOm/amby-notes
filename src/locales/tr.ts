@@ -1165,6 +1165,11 @@ export const tr = {
     },
   },
   startup: {
+    oldWebView: {
+      title: "Android System WebView'u güncelleyin",
+      line: "Telefondaki bu sistem bileşeni eski olduğu için Amby başlatılamıyor. Google Play'i açın, Android System WebView ve Google Chrome uygulamalarını güncelleyin, ardından Amby'yi yeniden başlatın.",
+      safe: "Notlarınız değiştirilmedi.",
+    },
     recover: "Amby'nin kurtarılması gerekiyor",
     title: "Uygulama başlatılamadı.",
     description:

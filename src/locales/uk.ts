@@ -1175,6 +1175,11 @@ export const uk = {
     },
   },
   startup: {
+    oldWebView: {
+      title: "Оновіть Android System WebView",
+      line: "Amby не може запуститися: цей системний компонент на телефоні застарів. Відкрийте Google Play, оновіть Android System WebView і Google Chrome, а потім знову запустіть Amby.",
+      safe: "Ваші нотатки не змінено.",
+    },
     recover: "Amby потрібно відновитися",
     title: "Не вдалося завершити запуск застосунку.",
     description:

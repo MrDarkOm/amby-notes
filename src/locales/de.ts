@@ -1203,6 +1203,11 @@ export const de = {
     },
   },
   startup: {
+    oldWebView: {
+      title: "Android System WebView aktualisieren",
+      line: "Amby kann nicht starten, weil diese Systemkomponente auf dem Smartphone veraltet ist. Öffnen Sie Google Play, aktualisieren Sie Android System WebView und Google Chrome und starten Sie Amby dann erneut.",
+      safe: "Ihre Notizen wurden nicht verändert.",
+    },
     recover: "Amby muss sich wiederherstellen",
     title: "Die App konnte den Start nicht abschließen.",
     description:

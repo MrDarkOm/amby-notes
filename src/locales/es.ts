@@ -1193,6 +1193,11 @@ export const es = {
     },
   },
   startup: {
+    oldWebView: {
+      title: "Actualiza Android System WebView",
+      line: "Amby no puede iniciarse porque este componente del sistema está desactualizado en el teléfono. Abre Google Play, actualiza Android System WebView y Google Chrome, y vuelve a iniciar Amby.",
+      safe: "Tus notas no han cambiado.",
+    },
     recover: "Amby necesita recuperarse",
     title: "La aplicación no pudo terminar de iniciarse.",
     description:

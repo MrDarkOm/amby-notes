@@ -1111,6 +1111,11 @@ export const zhCN = {
     },
   },
   startup: {
+    oldWebView: {
+      title: "请更新 Android System WebView",
+      line: "手机上的此系统组件版本过旧，Amby 无法启动。请打开 Google Play，更新 Android System WebView 和 Google Chrome，然后重新启动 Amby。",
+      safe: "您的笔记未被更改。",
+    },
     recover: "Amby 需要恢复",
     title: "应用未能完成启动。",
     description: "你的文件未被更改。请重启 Amby 再试一次，或导出一份安全的诊断报告以便排查问题。",
