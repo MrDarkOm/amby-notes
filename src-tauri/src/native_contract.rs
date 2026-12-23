@@ -13,6 +13,8 @@ use tauri::Manager;
 
 #[path = "native_contract_ai.rs"]
 mod fake_ai;
+#[path = "native_contract_web.rs"]
+mod web_probe;
 
 pub(crate) struct NativeAppDataRoot(pub std::path::PathBuf);
 
@@ -49,6 +51,12 @@ fn run_native_ui(root: std::path::PathBuf) {
         .plugin(tauri_plugin_updater::Builder::new().build());
     #[cfg(target_os = "windows")]
     let builder = builder.plugin(crate::state::webview_accelerators_plugin());
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    let builder = builder.on_window_event(|window, event| {
+        if window.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
+            crate::web_view::host::close(None);
+        }
+    });
     builder
         .manage(NativeAppDataRoot(root.join(".app-data")))
         .manage(crate::vault_context::VaultContext::new())
@@ -88,6 +96,7 @@ fn run_native_ui(root: std::path::PathBuf) {
                         .map_err(std::io::Error::other)?,
                 )
                 .map_err(std::io::Error::other)?;
+            web_probe::install(app);
             crate::state::show_and_focus_main_window(app.handle())?;
             if std::env::var_os("AMBY_NATIVE_KEEP_VISIBLE").is_some() {
                 keep_a_strip_visible(app.handle().clone());
