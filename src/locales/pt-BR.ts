@@ -2093,6 +2093,7 @@ export const ptBR = {
       "# Boas-vindas ao Amby\n\nEsta é uma prévia na web. Abra o app para computador para salvar notas no seu sistema de arquivos.\n\nComece a escrever seus pensamentos aqui…",
   },
   infoPanel: {
+    outline: "Estrutura",
     groups: {
       dormantTitle: "Fora do cabeçalho",
       restore: "Trazer de volta",
@@ -3092,6 +3093,10 @@ export const ptBR = {
     unlink: "Remover link",
     placeholder: "Comece a escrever...",
     slashHint: "Pressione / para ver os comandos",
+    fold: {
+      collapse: "Recolher seção",
+      expand: "Expandir seção",
+    },
     find: {
       placeholder: "Buscar na nota",
       count: "{{current}} de {{total}}",

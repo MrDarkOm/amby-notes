@@ -2115,6 +2115,7 @@ export const fr = {
       "# Bienvenue dans Amby\n\nCeci est un aperçu web. Ouvrez l’application de bureau pour enregistrer vos notes sur votre système de fichiers.\n\nCommencez à écrire vos pensées ici…",
   },
   infoPanel: {
+    outline: "Plan",
     groups: {
       dormantTitle: "Hors de l’en-tête",
       restore: "Rétablir",
@@ -3127,6 +3128,10 @@ export const fr = {
     unlink: "Supprimer le lien",
     placeholder: "Commencez à écrire...",
     slashHint: "Appuyez sur / pour les commandes",
+    fold: {
+      collapse: "Replier la section",
+      expand: "Déplier la section",
+    },
     find: {
       placeholder: "Rechercher dans la note",
       count: "{{current}} sur {{total}}",

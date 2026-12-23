@@ -2047,6 +2047,7 @@ export const ko = {
       "# Amby에 오신 것을 환영합니다\n\n웹 미리보기입니다. 노트를 파일 시스템에 저장하려면 데스크톱 앱을 여세요.\n\n여기에 생각을 적어 보세요…",
   },
   infoPanel: {
+    outline: "개요",
     groups: {
       dormantTitle: "머리글에 없음",
       restore: "복원",
@@ -3010,6 +3011,10 @@ export const ko = {
     unlink: "링크 해제",
     placeholder: "작성을 시작하세요...",
     slashHint: "/ 를 눌러 명령 보기",
+    fold: {
+      collapse: "섹션 접기",
+      expand: "섹션 펼치기",
+    },
     find: {
       placeholder: "노트에서 찾기",
       count: "{{total}}개 중 {{current}}번째",

@@ -2106,6 +2106,7 @@ export const es = {
       "# Te damos la bienvenida a Amby\n\nEsta es una vista previa web. Abre la aplicación de escritorio para guardar notas en tu sistema de archivos.\n\nEmpieza a escribir tus ideas aquí…",
   },
   infoPanel: {
+    outline: "Esquema",
     groups: {
       dormantTitle: "No están en el encabezado",
       restore: "Recuperar",
@@ -3107,6 +3108,10 @@ export const es = {
     unlink: "Quitar enlace",
     placeholder: "Empieza a escribir...",
     slashHint: "Pulsa / para ver los comandos",
+    fold: {
+      collapse: "Contraer sección",
+      expand: "Expandir sección",
+    },
     find: {
       placeholder: "Buscar en la nota",
       count: "{{current}} de {{total}}",

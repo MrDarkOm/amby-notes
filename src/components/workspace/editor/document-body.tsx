@@ -15,6 +15,7 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu"
 import type { EditorViewSession } from "./editor-view-session"
+import { REVEAL_ANCHOR_EVENT } from "../anchor-navigation"
 import { TiptapEditor } from "../tiptap/TiptapEditor"
 import { StableEditorFrame } from "./stable-editor-frame"
 import { useScrollbarCompensation } from "./use-scrollbar-compensation"
@@ -195,6 +196,8 @@ export function DocumentBody({
     const headings = contentRef.current?.querySelectorAll<HTMLElement>(
       ".ProseMirror h1, .ProseMirror h2, .ProseMirror h3, .ProseMirror h4, .ProseMirror h5, .ProseMirror h6",
     )
+    // Opens a folded section or another page that holds the heading.
+    headings?.[index]?.dispatchEvent(new CustomEvent(REVEAL_ANCHOR_EVENT, { bubbles: true }))
     headings?.[index]?.scrollIntoView({ behavior: "smooth", block: "start" })
   }, [])
   const lastScrollTopRef = React.useRef(scrollPosition ?? 0)

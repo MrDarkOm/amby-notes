@@ -2125,6 +2125,7 @@ export const de = {
       "# Willkommen bei Amby\n\nDies ist eine Web-Vorschau. Öffnen Sie die Desktop-App, um Notizen in Ihrem Dateisystem zu speichern.\n\nBeginnen Sie hier, Ihre Gedanken aufzuschreiben…",
   },
   infoPanel: {
+    outline: "Gliederung",
     groups: {
       dormantTitle: "Nicht im Kopf",
       restore: "Zurückholen",
@@ -3139,6 +3140,10 @@ export const de = {
     unlink: "Link entfernen",
     placeholder: "Schreiben Sie los...",
     slashHint: "Mit / Befehle aufrufen",
+    fold: {
+      collapse: "Abschnitt einklappen",
+      expand: "Abschnitt ausklappen",
+    },
     find: {
       placeholder: "In Notiz suchen",
       count: "{{current}} von {{total}}",

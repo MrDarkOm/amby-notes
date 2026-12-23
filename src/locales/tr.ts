@@ -2061,6 +2061,7 @@ export const tr = {
       "# Amby'ye hoş geldiniz\n\nBu bir web önizlemesidir. Notları dosya sisteminize kaydetmek için masaüstü uygulamasını açın.\n\nDüşüncelerinizi buraya yazmaya başlayın…",
   },
   infoPanel: {
+    outline: "Ana hat",
     groups: {
       dormantTitle: "Başlıkta değil",
       restore: "Geri getir",
@@ -3035,6 +3036,10 @@ export const tr = {
     unlink: "Bağlantıyı kaldır",
     placeholder: "Yazmaya başlayın...",
     slashHint: "Komutlar için / tuşuna basın",
+    fold: {
+      collapse: "Bölümü daralt",
+      expand: "Bölümü genişlet",
+    },
     find: {
       placeholder: "Notta bul",
       count: "{{current}} / {{total}}",

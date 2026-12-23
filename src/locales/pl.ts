@@ -2092,6 +2092,7 @@ export const pl = {
       "# Witaj w Amby\n\nTo jest podgląd w przeglądarce. Otwórz aplikację na komputer, aby zapisywać notatki w systemie plików.\n\nZacznij tutaj zapisywać swoje myśli…",
   },
   infoPanel: {
+    outline: "Konspekt",
     groups: {
       dormantTitle: "Poza nagłówkiem",
       restore: "Przywróć",
@@ -3088,6 +3089,10 @@ export const pl = {
     unlink: "Usuń link",
     placeholder: "Zacznij pisać...",
     slashHint: "Naciśnij /, aby zobaczyć polecenia",
+    fold: {
+      collapse: "Zwiń sekcję",
+      expand: "Rozwiń sekcję",
+    },
     find: {
       placeholder: "Szukaj w notatce",
       count: "{{current}} z {{total}}",

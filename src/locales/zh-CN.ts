@@ -1969,6 +1969,7 @@ export const zhCN = {
       "# 欢迎使用 Amby\n\n这是网页预览版。请打开桌面应用，将笔记保存到你的文件系统。\n\n在这里开始写下你的想法…",
   },
   infoPanel: {
+    outline: "大纲",
     groups: {
       dormantTitle: "不在头部中",
       restore: "恢复",
@@ -2886,6 +2887,10 @@ export const zhCN = {
     unlink: "取消链接",
     placeholder: "开始写作…",
     slashHint: "按 / 调出命令",
+    fold: {
+      collapse: "折叠章节",
+      expand: "展开章节",
+    },
     find: {
       placeholder: "在笔记中查找",
       count: "第 {{current}} 个，共 {{total}} 个",

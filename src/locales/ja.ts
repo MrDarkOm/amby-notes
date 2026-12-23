@@ -2072,6 +2072,7 @@ export const ja = {
       "# Amby へようこそ\n\nこれはウェブプレビューです。ノートをファイルシステムに保存するには、デスクトップアプリを開いてください。\n\nここに思いを書き始めましょう…",
   },
   infoPanel: {
+    outline: "アウトライン",
     groups: {
       dormantTitle: "ヘッダーにないもの",
       restore: "元に戻す",
@@ -3050,6 +3051,10 @@ export const ja = {
     unlink: "リンクを解除",
     placeholder: "書き始めましょう…",
     slashHint: "/ を押すとコマンドを表示",
+    fold: {
+      collapse: "セクションを折りたたむ",
+      expand: "セクションを展開",
+    },
     find: {
       placeholder: "ノート内を検索",
       count: "{{total}}件中{{current}}件目",

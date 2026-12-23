@@ -29,6 +29,7 @@ import { Button } from "@/components/ui/button"
 import { PanelHeader } from "./panel-header"
 import { errorType, logger } from "@/lib/logger"
 import { PropertyDormantList } from "./property-dormant-list"
+import { NoteOutline } from "../outline/note-outline"
 
 const DatabasePropertyRow = React.lazy(() =>
   import("./info-database-rows").then((m) => ({ default: m.DatabasePropertyRow })),
@@ -287,6 +288,7 @@ export function InfoPanelBody({
           {(propertyError || noteDbSchemaError) && (
             <NoticeLine text={propertyError || noteDbSchemaError || ""} />
           )}
+          <NoteOutline noteId={properties.id} />
           <PropertyDormantList noteId={properties.id} />
           {hasNoteProperties ? (
             <section>

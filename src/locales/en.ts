@@ -2046,6 +2046,7 @@ export const en = {
       "# Welcome to Amby\n\nThis is a web preview. Open the desktop app to save notes to your filesystem.\n\nStart writing your thoughts here…",
   },
   infoPanel: {
+    outline: "Outline",
     groups: {
       dormantTitle: "Not in the header",
       restore: "Bring back",
@@ -3015,6 +3016,10 @@ export const en = {
     unlink: "Unlink",
     placeholder: "Start writing...",
     slashHint: "Press / for commands",
+    fold: {
+      collapse: "Collapse section",
+      expand: "Expand section",
+    },
     find: {
       placeholder: "Find in note",
       count: "{{current}} of {{total}}",
