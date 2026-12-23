@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 
 /**
- * Time vault open, indexing and queries on generated vaults under target/scale/.
+ * Time vault open, indexing and queries on generated vaults under target/scale-vaults.noindex/.
+ * Spotlight skips a folder with that ending, and `caffeinate` keeps the Mac awake: both spoiled runs.
  * Each phase is one ignored amby-core test in its own process under `/usr/bin/time -l` (macOS).
  *
  * Usage: npm run scale:benchmark -- --sizes 1000,10000 [--profile scale|test] [--phases a,b]
@@ -25,6 +26,25 @@ export const PHASES = [
   "tree_build",
   "db_query",
 ]
+
+/** Spotlight does not index a `.noindex` folder; indexing 50k new notes competes with the run. */
+export const FIXTURES = "scale-vaults.noindex"
+
+/** The command of one phase. An idle Mac may otherwise sleep inside it, and the wall time counts it. */
+export function phaseCommand(binary, phase) {
+  return [
+    "/usr/bin/caffeinate",
+    "-i",
+    "/usr/bin/time",
+    "-l",
+    binary,
+    "--exact",
+    `scale_bench_tests::${phase}`,
+    "--ignored",
+    "--nocapture",
+    "--test-threads=1",
+  ]
+}
 
 export function parseArguments(argv) {
   const options = { sizes: [1000, 10000], profile: "scale", phases: PHASES }
@@ -114,24 +134,13 @@ function buildTestBinary(root, profile) {
   return artifact.executable
 }
 
-function runPhase(binary, size, phase) {
-  const result = spawnSync(
-    "/usr/bin/time",
-    [
-      "-l",
-      binary,
-      "--exact",
-      `scale_bench_tests::${phase}`,
-      "--ignored",
-      "--nocapture",
-      "--test-threads=1",
-    ],
-    {
-      encoding: "utf8",
-      maxBuffer: 64 * 1024 * 1024,
-      env: { ...process.env, AMBY_SCALE_SIZE: String(size) },
-    },
-  )
+function runPhase(binary, size, phase, fixtures) {
+  const [command, ...args] = phaseCommand(binary, phase)
+  const result = spawnSync(command, args, {
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
+    env: { ...process.env, AMBY_SCALE_SIZE: String(size), AMBY_SCALE_ROOT: fixtures },
+  })
   if (result.status !== 0)
     throw new Error(`${result.stdout}\n${result.stderr}`.split("\n").slice(-60).join("\n"))
   return { ...parseScaleLine(result.stdout), process: parseTimeOutput(result.stderr) }
@@ -141,6 +150,7 @@ async function main() {
   const options = parseArguments(process.argv.slice(2))
   const root = resolve(fileURLToPath(new globalThis.URL("..", import.meta.url)))
   const output = join(root, "target", "scale")
+  const fixtures = join(root, "target", FIXTURES)
   await mkdir(output, { recursive: true })
   const disk = await statfs(output)
   const free = disk.bavail * disk.bsize
@@ -157,14 +167,14 @@ async function main() {
     for (const phase of ["scale_generate", ...options.phases]) {
       console.log(`${size} ${phase}`)
       try {
-        results.push(runPhase(binary, size, phase))
+        results.push(runPhase(binary, size, phase, fixtures))
       } catch (error) {
         failure = { size, phase, error: error.message }
         break
       }
     }
     if (failure) break
-    fixtureBytes[size] = await directoryBytes(join(output, String(size)))
+    fixtureBytes[size] = await directoryBytes(join(fixtures, String(size)))
   }
 
   const report = {

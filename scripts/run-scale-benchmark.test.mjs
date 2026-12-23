@@ -1,10 +1,12 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import {
+  FIXTURES,
   PHASES,
   parseArguments,
   parseScaleLine,
   parseTimeOutput,
+  phaseCommand,
   requiredFreeBytes,
 } from "./run-scale-benchmark.mjs"
 
@@ -41,6 +43,19 @@ test("time -l output gives bytes and seconds", () => {
     peakRssBytes: 10485760,
   })
   assert.throws(() => parseTimeOutput(""))
+})
+
+test("a phase runs awake, and Spotlight skips its vaults", () => {
+  assert.deepEqual(phaseCommand("/b", "search").slice(0, 6), [
+    "/usr/bin/caffeinate",
+    "-i",
+    "/usr/bin/time",
+    "-l",
+    "/b",
+    "--exact",
+  ])
+  assert.ok(phaseCommand("/b", "search").includes("scale_bench_tests::search"))
+  assert.match(FIXTURES, /\.noindex$/u)
 })
 
 test("the largest size needs more free space", () => {

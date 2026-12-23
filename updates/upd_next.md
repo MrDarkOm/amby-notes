@@ -225,3 +225,4 @@
 - **Database tables** — the title column is now as wide as the longest title (up to its limit), so short titles are no longer cut off. A width you set yourself stays.
 - **Deleting in a network folder** — when the system trash does not accept a file, the message under the tree says why and offers the archive. Nothing is deleted.
 - **Focus ring on a Mac** — moving through the buttons with Option+Tab shows the focus ring, as Tab does.
+- **Test tooling** — the large-vault benchmark keeps the Mac awake while it measures and hides its test vaults from Spotlight, which used to distort the results.
