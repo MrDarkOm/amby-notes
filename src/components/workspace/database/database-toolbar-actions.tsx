@@ -60,6 +60,8 @@ interface DatabaseToolbarActionsProps {
   requestedFilterField: string | null
   setRequestedFilterField: React.Dispatch<React.SetStateAction<string | null>>
   updateViewSettings: (patch: SettingsPatch) => void
+  /** Phone: no control that changes the database. */
+  readOnly?: boolean
 }
 
 export function DatabaseToolbarActions({
@@ -82,6 +84,7 @@ export function DatabaseToolbarActions({
   requestedFilterField,
   setRequestedFilterField,
   updateViewSettings,
+  readOnly = false,
 }: DatabaseToolbarActionsProps) {
   const { t } = useTranslation()
   return (
@@ -107,40 +110,48 @@ export function DatabaseToolbarActions({
               >
                 {searchOpen ? <X className="size-4" /> : <Search className="size-4" />}
               </Button>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                className={cn(
-                  "relative text-fg-muted hover:text-fg",
-                  settingsOpen && "bg-surface-hover text-fg",
-                )}
-                aria-label={t("databaseWorkspace.settings")}
-                aria-pressed={settingsOpen}
-                title={t("databaseWorkspace.settings")}
-                onClick={toggleSettings}
-              >
-                <SlidersHorizontal className="size-4" />
-                {(filterCount > 0 || viewSettings.sorts.length > 0) && (
-                  <span className="absolute right-1 top-1 size-1.5 rounded-full bg-accent" />
-                )}
-              </Button>
+              {readOnly ? null : (
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className={cn(
+                    "relative text-fg-muted hover:text-fg",
+                    settingsOpen && "bg-surface-hover text-fg",
+                  )}
+                  aria-label={t("databaseWorkspace.settings")}
+                  aria-pressed={settingsOpen}
+                  title={t("databaseWorkspace.settings")}
+                  onClick={toggleSettings}
+                >
+                  <SlidersHorizontal className="size-4" />
+                  {(filterCount > 0 || viewSettings.sorts.length > 0) && (
+                    <span className="absolute right-1 top-1 size-1.5 rounded-full bg-accent" />
+                  )}
+                </Button>
+              )}
             </>
           ) : (
             <>
-              <QueryPanelButton
-                icon={<Filter className="size-4" />}
-                label={t("databaseWorkspace.filter")}
-                count={filterCount}
-                active={queryPanel === "filter"}
-                onClick={() => setQueryPanel((current) => (current === "filter" ? null : "filter"))}
-              />
-              <QueryPanelButton
-                icon={<ArrowDownUp className="size-4" />}
-                label={t("databaseWorkspace.sort")}
-                count={viewSettings.sorts.length}
-                active={queryPanel === "sort"}
-                onClick={() => setQueryPanel((current) => (current === "sort" ? null : "sort"))}
-              />
+              {readOnly ? null : (
+                <>
+                  <QueryPanelButton
+                    icon={<Filter className="size-4" />}
+                    label={t("databaseWorkspace.filter")}
+                    count={filterCount}
+                    active={queryPanel === "filter"}
+                    onClick={() =>
+                      setQueryPanel((current) => (current === "filter" ? null : "filter"))
+                    }
+                  />
+                  <QueryPanelButton
+                    icon={<ArrowDownUp className="size-4" />}
+                    label={t("databaseWorkspace.sort")}
+                    count={viewSettings.sorts.length}
+                    active={queryPanel === "sort"}
+                    onClick={() => setQueryPanel((current) => (current === "sort" ? null : "sort"))}
+                  />
+                </>
+              )}
               <Button
                 variant="ghost"
                 size="icon-sm"
@@ -151,75 +162,79 @@ export function DatabaseToolbarActions({
               >
                 {searchOpen ? <X className="size-4" /> : <Search className="size-4" />}
               </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                className={cn(
-                  "size-8 p-0 text-fg-muted hover:text-fg",
-                  settingsOpen && "bg-surface-hover text-fg",
-                )}
-                aria-label={t("databaseWorkspace.settings")}
-                aria-pressed={settingsOpen}
-                title={t("databaseWorkspace.settings")}
-                onClick={toggleSettings}
-              >
-                <SlidersHorizontal className="size-4" />
-              </Button>
-              <div className="ml-2 inline-flex items-stretch">
-                <Button
-                  size="sm"
-                  className="h-8 rounded-l-md rounded-r-none bg-accent px-3 text-xs text-fg-on-accent shadow-1 hover:bg-accent/90"
-                  disabled={isDatabaseLocked || vaultGeneration === null}
-                  onClick={() => openRowDialog({ kind: "default" })}
-                >
-                  <Plus className="size-4" />
-                  {t("databaseWorkspace.newPageButton")}
-                </Button>
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      size="icon-sm"
-                      className="h-8 w-8 rounded-l-none rounded-r-md border-l border-fg-on-accent/25 bg-accent text-fg-on-accent shadow-1 hover:bg-accent/90"
-                      disabled={isDatabaseLocked || vaultGeneration === null}
-                      aria-label={t("databaseWorkspace.chooseTemplate")}
-                      title={t("databaseWorkspace.chooseTemplate")}
-                    >
-                      <ChevronDown className="size-3.5" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-56">
-                    <DropdownMenuLabel>{t("databaseWorkspace.templates")}</DropdownMenuLabel>
-                    <DropdownMenuItem onSelect={() => openRowDialog({ kind: "default" })}>
-                      <Database className="size-4" />
-                      {t("databaseWorkspace.defaultTemplate")}
-                    </DropdownMenuItem>
-                    {database?.templates.map((template) => (
-                      <DropdownMenuItem
-                        key={template.templateId}
-                        onSelect={() =>
-                          openRowDialog({
-                            kind: "template",
-                            templateId: template.templateId,
-                          })
-                        }
-                      >
-                        <FileText className="size-4 shrink-0 text-accent" />
-                        <span className="truncate">{template.name}</span>
-                      </DropdownMenuItem>
-                    ))}
-                    {(!database || database.templates.length === 0) && (
-                      <DropdownMenuItem disabled>
-                        {t("databaseWorkspace.noTemplates")}
-                      </DropdownMenuItem>
+              {readOnly ? null : (
+                <>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className={cn(
+                      "size-8 p-0 text-fg-muted hover:text-fg",
+                      settingsOpen && "bg-surface-hover text-fg",
                     )}
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem onSelect={() => openRowDialog({ kind: "empty" })}>
-                      <File className="size-4" />
-                      {t("databaseWorkspace.emptyPage")}
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
+                    aria-label={t("databaseWorkspace.settings")}
+                    aria-pressed={settingsOpen}
+                    title={t("databaseWorkspace.settings")}
+                    onClick={toggleSettings}
+                  >
+                    <SlidersHorizontal className="size-4" />
+                  </Button>
+                  <div className="ml-2 inline-flex items-stretch">
+                    <Button
+                      size="sm"
+                      className="h-8 rounded-l-md rounded-r-none bg-accent px-3 text-xs text-fg-on-accent shadow-1 hover:bg-accent/90"
+                      disabled={isDatabaseLocked || vaultGeneration === null}
+                      onClick={() => openRowDialog({ kind: "default" })}
+                    >
+                      <Plus className="size-4" />
+                      {t("databaseWorkspace.newPageButton")}
+                    </Button>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          size="icon-sm"
+                          className="h-8 w-8 rounded-l-none rounded-r-md border-l border-fg-on-accent/25 bg-accent text-fg-on-accent shadow-1 hover:bg-accent/90"
+                          disabled={isDatabaseLocked || vaultGeneration === null}
+                          aria-label={t("databaseWorkspace.chooseTemplate")}
+                          title={t("databaseWorkspace.chooseTemplate")}
+                        >
+                          <ChevronDown className="size-3.5" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-56">
+                        <DropdownMenuLabel>{t("databaseWorkspace.templates")}</DropdownMenuLabel>
+                        <DropdownMenuItem onSelect={() => openRowDialog({ kind: "default" })}>
+                          <Database className="size-4" />
+                          {t("databaseWorkspace.defaultTemplate")}
+                        </DropdownMenuItem>
+                        {database?.templates.map((template) => (
+                          <DropdownMenuItem
+                            key={template.templateId}
+                            onSelect={() =>
+                              openRowDialog({
+                                kind: "template",
+                                templateId: template.templateId,
+                              })
+                            }
+                          >
+                            <FileText className="size-4 shrink-0 text-accent" />
+                            <span className="truncate">{template.name}</span>
+                          </DropdownMenuItem>
+                        ))}
+                        {(!database || database.templates.length === 0) && (
+                          <DropdownMenuItem disabled>
+                            {t("databaseWorkspace.noTemplates")}
+                          </DropdownMenuItem>
+                        )}
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem onSelect={() => openRowDialog({ kind: "empty" })}>
+                          <File className="size-4" />
+                          {t("databaseWorkspace.emptyPage")}
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
+                </>
+              )}
             </>
           )}
         </div>
