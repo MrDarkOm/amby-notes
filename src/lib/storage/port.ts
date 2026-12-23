@@ -30,7 +30,7 @@ import type {
   TrashEntry,
   TrashPreview,
   TreeItem,
-  VaultPreflight,
+  OpenVaultOptions,
   VaultTagEntry,
   WriteNoteOutcome,
   DeleteMode,
@@ -54,7 +54,7 @@ export interface StoragePort
   openVault(): Promise<string | null>
   startVaultWatcher(vaultPath: string): Promise<void>
   stopVaultWatcher(): Promise<void>
-  loadVaultData(vaultPath: string): Promise<LoadVaultResult>
+  loadVaultData(vaultPath: string, options?: OpenVaultOptions): Promise<LoadVaultResult>
   loadActiveVaultData(): Promise<LoadVaultResult>
   reindexActiveVaultData(): Promise<LoadVaultResult>
   /**
@@ -62,7 +62,6 @@ export interface StoragePort
    * so the caller has to run `loadActiveVaultData`.
    */
   refreshVaultPaths(paths: string[]): Promise<PathsRefresh | null>
-  preflightVault(vaultPath: string): Promise<VaultPreflight>
   applyIdMigration(vaultPath: string, onProgress?: IdMigrationProgress): Promise<void>
   inspectIdMigrations(vaultPath: string): Promise<IdMigrationRecovery[]>
   recoverIdMigration(

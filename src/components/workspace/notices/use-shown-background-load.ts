@@ -1,8 +1,5 @@
 import * as React from "react"
-import {
-  useBackgroundLoadsStore,
-  type BackgroundLoad,
-} from "@/lib/notices/use-background-loads-store"
+import { useBackgroundLoadsStore, type ShownLoad } from "@/lib/notices/use-background-loads-store"
 
 /** Loads shorter than this are not worth a word. */
 const SHOW_AFTER_MS = 400
@@ -10,9 +7,11 @@ const SHOW_AFTER_MS = 400
 const SHOW_AT_LEAST_MS = 800
 
 /** The load to name now, or null: late to appear, never a flash. */
-export function useShownBackgroundLoad(): BackgroundLoad | null {
-  const current = useBackgroundLoadsStore((state) => state.loads[0]?.kind ?? null)
-  const [shown, setShown] = React.useState<BackgroundLoad | null>(null)
+export function useShownBackgroundLoad(): ShownLoad | null {
+  const current = useBackgroundLoadsStore(
+    (state) => state.opening?.stage ?? state.loads[0]?.kind ?? null,
+  )
+  const [shown, setShown] = React.useState<ShownLoad | null>(null)
   const shownAt = React.useRef(0)
   const visible = shown !== null
   React.useEffect(() => {

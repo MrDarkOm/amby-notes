@@ -2656,6 +2656,7 @@ export const es = {
     draftDiscard: "Descartar",
   },
   backgroundLoads: {
+    notes: "Leyendo notas: {{done}} de {{total}}",
     databases: "Cargando las bases de datos…",
     links: "Creando el grafo de enlaces…",
   },

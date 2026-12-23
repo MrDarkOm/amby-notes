@@ -2576,6 +2576,7 @@ export const en = {
     draftDiscard: "Discard",
   },
   backgroundLoads: {
+    notes: "Reading notes: {{done}} of {{total}}",
     databases: "Loading databases…",
     links: "Building the graph of links…",
   },

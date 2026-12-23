@@ -2614,6 +2614,7 @@ export const ru = {
     draftDiscard: "Отклонить",
   },
   backgroundLoads: {
+    notes: "Читаю заметки: {{done}} из {{total}}",
     databases: "Загружаю базы данных…",
     links: "Строю граф связей…",
   },

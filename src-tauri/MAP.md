@@ -20,7 +20,9 @@ write commands (`write_note`, `write_file` in `src-tauri/src/commands/notes.rs`)
 `spawn_blocking`, never on the main thread; `WriteSequencer` there keeps writes to one note or path in
 IPC arrival order. Reads that walk the whole vault (`list_databases`, `database_layout_status`,
 `get_link_graph`) also run there and hold no lock while they walk, see
-[whole_vault_reads.rs](src/commands/whole_vault_reads.rs). The main
+[whole_vault_reads.rs](src/commands/whole_vault_reads.rs). `load_vault` runs there too: one pass over the
+notes that refuses with `vaultNeedsIds` before any write when a note has no ID (the renderer then runs the ID
+migration, [open-vault.ts](../src/components/workspace/open-vault.ts)), and tells its stage by `amby:vault-opening`. The main
 window lifecycle (restore or recreate on a Dock click, a second launch or a Settings request from a detached note) lives in `src/state.rs`. The isolated
 native UI harness in `src/native_contract.rs` uses the same `handle_run_event` and restore path. On Windows both install `webview_accelerators_plugin`
 (`src/state.rs`) to disable Edge WebView2's built-in browser accelerator keys (`Ctrl+P` print, etc.). On macOS both also install `app_menu`: the default menu with

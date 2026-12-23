@@ -9,7 +9,7 @@ pub mod refactor;
 pub mod schema;
 pub mod snapshot;
 pub mod sync;
-pub(crate) use sync::load_vault_with_policy;
+pub(crate) use sync::{load_vault_to_open, load_vault_with_policy};
 pub mod sync_paths;
 pub mod tags;
 

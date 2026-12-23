@@ -150,7 +150,6 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::vault::load_active_vault,
             commands::vault::refresh_vault_paths,
             commands::vault::reindex_vault,
-            commands::vault::preflight_vault,
             commands::vault::apply_id_migration,
             commands::vault::apply_note_id_migration,
             commands::vault::inspect_id_migrations,

@@ -2593,6 +2593,7 @@ export const tr = {
     draftDiscard: "At",
   },
   backgroundLoads: {
+    notes: "Notlar okunuyor: {{done}} / {{total}}",
     databases: "Veritabanları yükleniyor…",
     links: "Bağlantı grafiği oluşturuluyor…",
   },

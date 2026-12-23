@@ -2568,6 +2568,7 @@ export const ko = {
     draftDiscard: "버리기",
   },
   backgroundLoads: {
+    notes: "노트를 읽는 중: {{done}} / {{total}}",
     databases: "데이터베이스를 불러오는 중…",
     links: "링크 그래프를 만드는 중…",
   },

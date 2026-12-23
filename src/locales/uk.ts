@@ -2636,6 +2636,7 @@ export const uk = {
     draftDiscard: "Відхилити",
   },
   backgroundLoads: {
+    notes: "Читаю нотатки: {{done}} із {{total}}",
     databases: "Завантажую бази даних…",
     links: "Будую граф посилань…",
   },

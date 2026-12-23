@@ -130,16 +130,17 @@ export interface LoadVaultResult {
   sync: SyncReport
 }
 
-export interface VaultPreflight {
-  notes: number
-  attachments: number
-  malformedFrontmatter: string[]
-  userManagedIds: string[]
-  duplicateIds: string[]
-  plannedIdWrites: string[]
-  unfinishedMigrations: IdMigrationRecovery[]
-  /** Notes that could not be read (not UTF-8, no access): left out and never written. */
-  unreadableNotes: string[]
+/** What the opening of a vault is busy with. `notes` is counted, only while its index is built. */
+export type VaultOpeningStage =
+  { stage: "notes"; done: number; total: number } | { stage: "databases" }
+
+export interface OpenVaultOptions {
+  /**
+   * False: a note without an `amby-id` refuses the opening with the code `vaultNeedsIds`, before
+   * anything is written into a note. True by default.
+   */
+  assignIds?: boolean
+  onProgress?: (stage: VaultOpeningStage) => void
 }
 
 type IdMigrationStatus = "planned" | "inProgress" | "completed" | "rolledBack"

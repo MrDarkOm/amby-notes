@@ -504,7 +504,7 @@ pub fn sync_vault_with_changes(
     vault: &Path,
     changed_paths: &HashSet<PathBuf>,
 ) -> Result<SyncReport, String> {
-    sync_vault_inner(conn, vault, changed_paths, true)
+    sync_vault_inner(conn, vault, changed_paths, true, &mut |_, _| {})
 }
 
 /// The error of a read-only load that would have had to write an `amby-id` into a note.
@@ -550,6 +550,9 @@ fn index_has_notes(conn: &Connection) -> Result<bool, String> {
         .map_err(|e| e.to_string())
 }
 
+/// Told after each note that a build from nothing has put into the index: done, total.
+pub(crate) type IndexProgress<'a> = &'a mut dyn FnMut(usize, usize);
+
 /// With no previous owner or history move to detect, path order alone determines
 /// identity precedence. Keep only paths during the walk and one body during insertion.
 /// After a missing ID, buffer a bounded suffix in order until preflight finishes.
@@ -558,6 +561,7 @@ pub(super) fn rebuild_empty_index(
     conn: &Connection,
     vault: &Path,
     allow_writes: bool,
+    progress: IndexProgress<'_>,
 ) -> Result<Option<SyncReport>, String> {
     let entries = WalkDir::new(vault).into_iter().filter_entry(should_descend);
     let mut paths = markdown_paths(vault, entries).collect::<Result<Vec<_>, _>>()?;
@@ -577,6 +581,7 @@ pub(super) fn rebuild_empty_index(
     let mut path_to_id = HashMap::with_capacity(paths.len());
     let mut warnings = Vec::new();
     let mut identity_warnings = Vec::new();
+    let total = paths.len();
     let mut inserted = 0;
     let mut insert = |note: ScannedNote| -> Result<(), String> {
         let (id, _) = resolve_scanned_id(vault, &note, &seen, &mut identity_warnings);
@@ -584,6 +589,7 @@ pub(super) fn rebuild_empty_index(
         seen.insert(id.clone());
         path_to_id.insert(path_string(&note.path), id);
         inserted += 1;
+        progress(inserted, total);
         Ok(())
     };
     let mut pending = Vec::new();
@@ -658,12 +664,13 @@ fn sync_vault_inner(
     vault: &Path,
     changed_paths: &HashSet<PathBuf>,
     allow_writes: bool,
+    progress: IndexProgress<'_>,
 ) -> Result<SyncReport, String> {
     if !vault.is_dir() {
         return Err(format!("Not a directory: {}", path_string(vault)));
     }
     if !index_has_notes(conn)? {
-        if let Some(report) = rebuild_empty_index(conn, vault, allow_writes)? {
+        if let Some(report) = rebuild_empty_index(conn, vault, allow_writes, progress)? {
             return Ok(report);
         }
     }
@@ -822,7 +829,27 @@ pub(crate) fn load_vault_with_policy(
     changed_paths: &HashSet<PathBuf>,
     assign_ids: bool,
 ) -> Result<LoadVaultResult, String> {
-    let sync = sync_vault_inner(conn, vault, changed_paths, assign_ids)?;
+    let sync = sync_vault_inner(conn, vault, changed_paths, assign_ids, &mut |_, _| {})?;
+    loaded_vault(conn, vault, sync)
+}
+
+/// The load of a vault that is being opened. Without `assign_ids` it fails with [`NEEDS_IDENTITY`]
+/// instead of writing an `amby-id` into a note.
+pub(crate) fn load_vault_to_open(
+    conn: &Connection,
+    vault: &Path,
+    assign_ids: bool,
+    progress: IndexProgress<'_>,
+) -> Result<LoadVaultResult, String> {
+    let sync = sync_vault_inner(conn, vault, &HashSet::new(), assign_ids, progress)?;
+    loaded_vault(conn, vault, sync)
+}
+
+fn loaded_vault(
+    conn: &Connection,
+    vault: &Path,
+    sync: SyncReport,
+) -> Result<LoadVaultResult, String> {
     let notes = list_notes(conn, vault)?;
     let tree = build_tree(vault, &notes)?;
     Ok(LoadVaultResult {
@@ -838,16 +865,8 @@ pub(crate) fn load_vault_with_policy(
 /// would give a note an `amby-id` it fails with [`NEEDS_IDENTITY`] instead. For comparing the
 /// index against a fresh read of the disk.
 pub fn load_vault_read_only(conn: &Connection, vault: &Path) -> Result<LoadVaultResult, String> {
-    let sync = sync_vault_inner(conn, vault, &HashSet::new(), false)?;
-    let notes = list_notes(conn, vault)?;
-    let tree = build_tree(vault, &notes)?;
-    Ok(LoadVaultResult {
-        generation: 0,
-        vault_path: path_string(vault),
-        tree,
-        notes,
-        sync,
-    })
+    let sync = sync_vault_inner(conn, vault, &HashSet::new(), false, &mut |_, _| {})?;
+    loaded_vault(conn, vault, sync)
 }
 
 #[cfg(test)]

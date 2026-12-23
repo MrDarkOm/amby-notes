@@ -70,6 +70,22 @@ describe("the notice of what is loading", () => {
     expect(notice()?.querySelector("button")).toBeNull()
   })
 
+  it("counts the notes while a vault is opened, then names the next stage", async () => {
+    const open = useBackgroundLoadsStore.getState().setOpening
+    act(() => open({ stage: "notes", done: 1200, total: 100000 }))
+    await tick(500)
+    expect(notice()?.textContent).toBe("Reading notes: 1,200 of 100,000")
+    expect(notice()?.getAttribute("role")).toBe("progressbar")
+    act(() => open({ stage: "notes", done: 34000, total: 100000 }))
+    expect(notice()?.textContent).toBe("Reading notes: 34,000 of 100,000")
+    act(() => open({ stage: "databases" }))
+    expect(notice()?.textContent).toBe("Loading databases…")
+    await tick(1000)
+    act(() => open(null))
+    await tick(0)
+    expect(notice()).toBeNull()
+  })
+
   it("goes also when a load fails, and the failure reaches the caller", async () => {
     let reject = (_: Error) => {}
     const work = new Promise<void>((_, no) => (reject = no))

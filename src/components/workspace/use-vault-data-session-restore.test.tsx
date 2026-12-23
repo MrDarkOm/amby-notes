@@ -30,7 +30,7 @@ vi.mock("./app-config", async (original) => ({
 vi.mock("@/lib/storage", async (original) => ({
   ...(await original<typeof import("@/lib/storage")>()),
   isTauri: () => true,
-  preflightVault: vi.fn(async () => ({ unfinishedMigrations: [], plannedIdWrites: [] })),
+  inspectIdMigrations: vi.fn(async () => []),
   loadVaultData: vi.fn(),
   loadActiveVaultData: vi.fn(),
   startVaultWatcher: vi.fn(async () => {}),

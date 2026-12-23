@@ -10,8 +10,10 @@ const source = bindings["./bindings.ts"]
 
 describe("vault-scoped IPC bindings", () => {
   it("keeps candidate roots only on activation commands", () => {
-    expect(source).toContain("loadVault: (vaultPath: string, options?: InvokeOptions) =>")
-    expect(source).toContain("preflightVault: (vaultPath: string, options?: InvokeOptions) =>")
+    expect(source).toContain(
+      "loadVault: (vaultPath: string, assignIds: boolean, options?: InvokeOptions) =>",
+    )
+    expect(source).toContain("inspectIdMigrations: (vaultPath: string, options?: InvokeOptions) =>")
     expect(source).toContain("applyIdMigration: (vaultPath: string, options?: InvokeOptions) =>")
 
     for (const command of [

@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import i18n from "@/lib/i18n"
 import { confirm } from "@/lib/confirm"
 import * as storage from "@/lib/storage"
+import { StorageOperationError } from "@/lib/storage/operation-error"
 import { flushBeforeLeaving } from "./autosave/autosave-lifecycle"
 import { useVaultData } from "./use-vault-data"
 import { useVaultStore } from "./use-vault-store"
@@ -46,7 +47,7 @@ vi.mock("./autosave/autosave-lifecycle", async (original) => ({
 vi.mock("@/lib/storage", async (original) => ({
   ...(await original<typeof import("@/lib/storage")>()),
   isTauri: () => true,
-  preflightVault: vi.fn(),
+  inspectIdMigrations: vi.fn(),
   applyIdMigration: vi.fn(),
   recoverIdMigration: vi.fn(),
   loadVaultData: vi.fn(),
@@ -62,11 +63,8 @@ const loaded = (warnings: string[] = []) =>
     generation: 2,
     sync: { pathToId: {}, warnings },
   }) as never
-const clean = { unfinishedMigrations: [], plannedIdWrites: [] } as never
-const unfinished = {
-  unfinishedMigrations: [{ files: ["a", "b", "c"], journalPath: "journal.json" }],
-  plannedIdWrites: [],
-} as never
+const clean: never[] = []
+const unfinished = [{ files: ["a", "b", "c"], journalPath: "journal.json" }] as never
 
 async function load(path: string | null = "/new") {
   const hook = renderHook(() => useVaultData())
@@ -83,7 +81,7 @@ beforeEach(async () => {
   window.localStorage.clear()
   await i18n.changeLanguage("ru")
   vi.mocked(confirm).mockReset()
-  vi.mocked(storage.preflightVault).mockReset().mockResolvedValue(clean)
+  vi.mocked(storage.inspectIdMigrations).mockReset().mockResolvedValue(clean)
   vi.mocked(storage.applyIdMigration).mockReset()
   vi.mocked(storage.recoverIdMigration)
     .mockReset()
@@ -123,14 +121,14 @@ describe("switching a vault after a failed save", () => {
   it("opens the other vault after yes", async () => {
     vi.mocked(confirm).mockResolvedValue(true)
     await load()
-    expect(storage.loadVaultData).toHaveBeenCalledWith("/new")
+    expect(storage.loadVaultData).toHaveBeenCalledWith("/new", expect.anything())
   })
 
   it("does not ask when everything was saved", async () => {
     vi.mocked(flushBeforeLeaving).mockResolvedValue({ flushed: true, participants: 1, safe: true })
     await load()
     expect(confirm).not.toHaveBeenCalled()
-    expect(storage.loadVaultData).toHaveBeenCalledWith("/new")
+    expect(storage.loadVaultData).toHaveBeenCalledWith("/new", expect.anything())
   })
 
   // SAVE-02: the draft could not be written either, so the question must not promise one.
@@ -153,10 +151,9 @@ describe("switching a vault after a failed save", () => {
 })
 
 it("shows how far the first opening is, and stops showing it when it fails", async () => {
-  vi.mocked(storage.preflightVault).mockResolvedValue({
-    unfinishedMigrations: [],
-    plannedIdWrites: ["A.md"],
-  } as never)
+  vi.mocked(storage.loadVaultData).mockRejectedValueOnce(
+    new StorageOperationError("vaultNeedsIds", "vaultNeedsIds"),
+  )
   let during: unknown
   vi.mocked(storage.applyIdMigration).mockImplementation(async (_path, onProgress) => {
     onProgress?.(64, 3000)
@@ -171,7 +168,9 @@ it("shows how far the first opening is, and stops showing it when it fails", asy
 
 describe("an unfinished migration of ids", () => {
   it("asks to resume with the number of files, then opens the vault once it is finished", async () => {
-    vi.mocked(storage.preflightVault).mockResolvedValueOnce(unfinished).mockResolvedValue(clean)
+    vi.mocked(storage.inspectIdMigrations)
+      .mockResolvedValueOnce(unfinished)
+      .mockResolvedValue(clean)
     vi.mocked(confirm).mockResolvedValue(true)
     await load()
     const question = vi.mocked(confirm).mock.calls[0][0]
@@ -182,11 +181,11 @@ describe("an unfinished migration of ids", () => {
       "resume",
       expect.any(Function),
     )
-    expect(storage.loadVaultData).toHaveBeenCalledWith("/new")
+    expect(storage.loadVaultData).toHaveBeenCalledWith("/new", expect.anything())
   })
 
   it("rolls back when resuming is declined and the rollback is accepted, and still does not open the vault", async () => {
-    vi.mocked(storage.preflightVault).mockResolvedValue(unfinished)
+    vi.mocked(storage.inspectIdMigrations).mockResolvedValue(unfinished)
     vi.mocked(confirm).mockResolvedValueOnce(false).mockResolvedValueOnce(true)
     await load()
     expect(confirm).toHaveBeenCalledTimes(2)
@@ -197,7 +196,7 @@ describe("an unfinished migration of ids", () => {
   })
 
   it("is inspect-only when both questions are declined: nothing is changed, the vault is not loaded", async () => {
-    vi.mocked(storage.preflightVault).mockResolvedValue(unfinished)
+    vi.mocked(storage.inspectIdMigrations).mockResolvedValue(unfinished)
     vi.mocked(confirm).mockResolvedValue(false)
     await load()
     expect(confirm).toHaveBeenCalledTimes(2)

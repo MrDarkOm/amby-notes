@@ -2651,6 +2651,7 @@ export const it = {
     draftDiscard: "Scarta",
   },
   backgroundLoads: {
+    notes: "Lettura delle note: {{done}} di {{total}}",
     databases: "Caricamento dei database…",
     links: "Creazione del grafo dei link…",
   },

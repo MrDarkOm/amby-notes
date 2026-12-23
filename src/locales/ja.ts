@@ -2600,6 +2600,7 @@ export const ja = {
     draftDiscard: "破棄",
   },
   backgroundLoads: {
+    notes: "ノートを読み込んでいます: {{done}} / {{total}}",
     databases: "データベースを読み込んでいます…",
     links: "リンクのグラフを作成しています…",
   },

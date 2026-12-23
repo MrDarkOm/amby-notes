@@ -149,7 +149,7 @@ import type {
   TrashEntry,
   TrashPreview,
   TreeItem,
-  VaultPreflight,
+  OpenVaultOptions,
   VaultTagEntry,
   WriteNoteOutcome,
   ImportFilesResult,
@@ -285,11 +285,21 @@ async function withIdMigrationProgress<T>(
   onProgress: IdMigrationProgress | undefined,
   work: () => Promise<T>,
 ): Promise<T> {
+  return withProgressEvents<T, { done: number; total: number }>(
+    "amby:id-migration-progress",
+    onProgress && (({ done, total }) => onProgress(done, total)),
+    work,
+  )
+}
+
+async function withProgressEvents<T, P>(
+  name: string,
+  onProgress: ((payload: P) => void) | undefined,
+  work: () => Promise<T>,
+): Promise<T> {
   const stop = onProgress
-    ? await listen<{ done: number; total: number }>("amby:id-migration-progress", (event) =>
-        onProgress(event.payload.done, event.payload.total),
-      ).catch((error) => {
-        // Without the listener only the progress is missing; the migration itself still runs.
+    ? await listen<P>(name, (event) => onProgress(event.payload)).catch((error) => {
+        // Without the listener only the progress is missing; the work itself still runs.
         logger.warn("id_migration.progress_listen_failed", { errorType: errorType(error) })
         return undefined
       })
@@ -835,8 +845,13 @@ export class DesktopAdapter implements StoragePort {
     return unwrapCommand(commands.stopVaultWatcher())
   }
 
-  async loadVaultData(vaultPath: string): Promise<LoadVaultResult> {
-    return unwrapCommand(commands.loadVault(vaultPath))
+  async loadVaultData(
+    vaultPath: string,
+    { assignIds = true, onProgress }: OpenVaultOptions = {},
+  ): Promise<LoadVaultResult> {
+    return withProgressEvents("amby:vault-opening", onProgress, () =>
+      unwrapCommand(commands.loadVault(vaultPath, assignIds)),
+    )
   }
 
   async loadActiveVaultData(): Promise<LoadVaultResult> {
@@ -849,10 +864,6 @@ export class DesktopAdapter implements StoragePort {
 
   async refreshVaultPaths(paths: string[]): Promise<PathsRefresh | null> {
     return unwrapCommand(commands.refreshVaultPaths(paths)) as Promise<PathsRefresh | null>
-  }
-
-  async preflightVault(vaultPath: string): Promise<VaultPreflight> {
-    return unwrapCommand(commands.preflightVault(vaultPath))
   }
 
   async applyIdMigration(vaultPath: string, onProgress?: IdMigrationProgress): Promise<void> {

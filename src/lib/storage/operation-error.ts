@@ -6,6 +6,8 @@ export type StorageOperationErrorCode =
   | "operationFailed"
   | "vaultBusy"
   | "vaultRecoveryRequired"
+  /** A note has no `amby-id`: the ID migration runs before the vault is opened. */
+  | "vaultNeedsIds"
   | "recoveryRequired"
   | "undoItemMoved"
   | "undoNoteChanged"
@@ -57,6 +59,7 @@ export function desktopOperationError(message: string): StorageOperationError {
 
 function legacyCode(message: string): StorageOperationErrorCode {
   if (message === "vaultBusy") return "vaultBusy"
+  if (message === "vaultNeedsIds") return "vaultNeedsIds"
   if (message === "recoveryRequired") return "recoveryRequired"
   if (message.startsWith("vaultRecoveryRequired: ")) return "vaultRecoveryRequired"
   // Rust io::Error includes a locale-independent OS code even on localized Windows.

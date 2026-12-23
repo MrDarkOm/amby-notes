@@ -2473,6 +2473,7 @@ export const zhCN = {
     draftDiscard: "丢弃",
   },
   backgroundLoads: {
+    notes: "正在读取笔记：{{done}} / {{total}}",
     databases: "正在加载数据库…",
     links: "正在构建链接图谱…",
   },

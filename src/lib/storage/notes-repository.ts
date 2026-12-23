@@ -12,7 +12,7 @@ import type {
   NoteReadOutcome,
   NoteProperties,
   SearchResult,
-  VaultPreflight,
+  OpenVaultOptions,
   VaultTagEntry,
   WriteNoteOutcome,
 } from "./types"
@@ -32,8 +32,8 @@ export class NotesRepository {
     return this.port().stopVaultWatcher()
   }
 
-  async loadVaultData(vaultPath: string): Promise<LoadVaultResult> {
-    return this.port().loadVaultData(vaultPath)
+  async loadVaultData(vaultPath: string, options?: OpenVaultOptions): Promise<LoadVaultResult> {
+    return this.port().loadVaultData(vaultPath, options)
   }
 
   async loadActiveVaultData(): Promise<LoadVaultResult> {
@@ -48,8 +48,8 @@ export class NotesRepository {
     return this.port().reindexActiveVaultData()
   }
 
-  async preflightVault(vaultPath: string): Promise<VaultPreflight> {
-    return this.port().preflightVault(vaultPath)
+  async inspectIdMigrations(vaultPath: string): Promise<IdMigrationRecovery[]> {
+    return this.port().inspectIdMigrations(vaultPath)
   }
 
   async applyIdMigration(vaultPath: string, onProgress?: IdMigrationProgress): Promise<void> {

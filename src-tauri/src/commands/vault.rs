@@ -88,43 +88,94 @@ fn mobile_vault_base(app: &tauri::AppHandle) -> Result<std::path::PathBuf, Strin
         .join("vaults"))
 }
 
+const VAULT_OPENING_EVENT: &str = "amby:vault-opening";
+/// Often enough to look alive, seldom enough to cost nothing.
+const OPENING_EVENT_EVERY: std::time::Duration = std::time::Duration::from_millis(100);
+
+/// What a vault that is being opened is busy with; `total` is 0 where nothing is counted.
+#[derive(serde::Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+struct VaultOpeningProgress {
+    stage: &'static str,
+    done: usize,
+    total: usize,
+}
+
+/// Open a vault away from the main thread: a first opening builds the index and can take long.
+/// Without `assign_ids` a note that has no `amby-id` refuses the opening with `vaultNeedsIds`
+/// before any note is written; the renderer then runs the ID migration and opens again.
 #[tauri::command]
 #[specta::specta]
-pub fn load_vault(
+pub async fn load_vault(
     app: tauri::AppHandle,
-    context: tauri::State<'_, vault_context::VaultContext>,
-    runtime: tauri::State<'_, crate::database::runtime_state::DatabaseRuntimeState>,
-    grants: tauri::State<'_, PathGrants>,
     vault_path: String,
+    assign_ids: bool,
 ) -> Result<vault_index::LoadVaultResult, String> {
-    let canonical = trusted_vault_folder(&app, &context, &grants, &vault_path)?;
-    let loaded = context.activate(
-        canonical.to_str().ok_or("Invalid vault path encoding")?,
-        |root| grant_vault_scopes(&app, root),
-        |mut loaded, generation| {
-            if context
-                .active_desktop_lease()
-                .is_some_and(|(previous, _)| previous != canonical)
-            {
-                crate::sync::deactivate_for_closed_vault(&app);
+    tauri::async_runtime::spawn_blocking(move || load_vault_blocking(&app, &vault_path, assign_ids))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+fn load_vault_blocking(
+    app: &tauri::AppHandle,
+    vault_path: &str,
+    assign_ids: bool,
+) -> Result<vault_index::LoadVaultResult, String> {
+    use vault_context::OpeningStage;
+    let context = app.state::<vault_context::VaultContext>();
+    let grants = app.state::<PathGrants>();
+    let canonical = trusted_vault_folder(app, &context, &grants, vault_path)?;
+    let mut told = std::time::Instant::now();
+    let mut progress = |stage| {
+        let stage = match stage {
+            OpeningStage::Notes { done, total } => {
+                if told.elapsed() < OPENING_EVENT_EVERY {
+                    return;
+                }
+                told = std::time::Instant::now();
+                VaultOpeningProgress {
+                    stage: "notes",
+                    done,
+                    total,
+                }
             }
-            loaded.generation = generation;
-            loaded
-        },
-    )?;
+            OpeningStage::Databases => VaultOpeningProgress {
+                stage: "databases",
+                done: 0,
+                total: 0,
+            },
+        };
+        let _ = app.emit(VAULT_OPENING_EVENT, stage);
+    };
+    let loaded = context
+        .activate_with(
+            canonical.to_str().ok_or("Invalid vault path encoding")?,
+            vault_context::Opening {
+                assign_ids,
+                progress: &mut progress,
+            },
+            |root| grant_vault_scopes(app, root),
+            |mut loaded, generation| {
+                if context
+                    .active_desktop_lease()
+                    .is_some_and(|(previous, _)| previous != canonical)
+                {
+                    crate::sync::deactivate_for_closed_vault(app);
+                }
+                loaded.generation = generation;
+                loaded
+            },
+        )
+        .map_err(|error| {
+            if error == vault_index::NEEDS_IDENTITY {
+                "vaultNeedsIds".to_owned()
+            } else {
+                error
+            }
+        })?;
     // What was picked for the old vault (folders, files to import) does not carry over.
     grants.forget_all();
-    let active = context.conn.lock_or_recover();
-    if let Some(active) = active.as_ref() {
-        if let Ok(Some(projection)) =
-            crate::database::projection::cached_projection_version(&active.connection, &active.root)
-        {
-            runtime.set_enabled(loaded.generation, true);
-            runtime.set_projection(loaded.generation, Some(projection));
-        } else {
-            runtime.reset_for_generation(Some(loaded.generation));
-        }
-    }
+    publish_database_state(&context, &app.state(), loaded.generation);
     if let Some(history) = app.try_state::<crate::database::history::DatabaseHistoryState>() {
         history.clear(None);
     }
@@ -134,6 +185,30 @@ pub fn load_vault(
         &loaded.tree,
     );
     Ok(loaded)
+}
+
+/// Tell the database module what the opened vault holds. Nothing is told when another vault was
+/// opened in between: that would reset the state of the newer one.
+fn publish_database_state(
+    context: &vault_context::VaultContext,
+    runtime: &crate::database::runtime_state::DatabaseRuntimeState,
+    generation: u64,
+) {
+    let active = context.conn.lock_or_recover();
+    let Some(active) = active
+        .as_ref()
+        .filter(|active| active.generation == generation)
+    else {
+        return;
+    };
+    if let Ok(Some(projection)) =
+        crate::database::projection::cached_projection_version(&active.connection, &active.root)
+    {
+        runtime.set_enabled(generation, true);
+        runtime.set_projection(generation, Some(projection));
+    } else {
+        runtime.reset_for_generation(Some(generation));
+    }
 }
 
 /// Read the vault that another window has already activated without replacing
@@ -218,18 +293,6 @@ pub fn reindex_vault(
     Ok(loaded)
 }
 
-#[tauri::command]
-#[specta::specta]
-pub fn preflight_vault(
-    app: tauri::AppHandle,
-    context: tauri::State<'_, vault_context::VaultContext>,
-    grants: tauri::State<'_, PathGrants>,
-    vault_path: String,
-) -> Result<vault_index::VaultPreflight, String> {
-    let canonical = trusted_vault_folder(&app, &context, &grants, &vault_path)?;
-    vault_index::preflight_vault(&canonical)
-}
-
 const ID_MIGRATION_PROGRESS_EVENT: &str = "amby:id-migration-progress";
 
 #[derive(serde::Serialize, Clone)]
@@ -306,11 +369,12 @@ pub fn apply_note_id_migration(
 #[tauri::command]
 #[specta::specta]
 pub fn inspect_id_migrations(
+    app: tauri::AppHandle,
+    context: tauri::State<'_, vault_context::VaultContext>,
+    grants: tauri::State<'_, PathGrants>,
     vault_path: String,
 ) -> Result<Vec<vault_index::IdMigrationRecovery>, String> {
-    let canonical = Path::new(&vault_path)
-        .canonicalize()
-        .map_err(|error| format!("Vault not accessible: {error}"))?;
+    let canonical = trusted_vault_folder(&app, &context, &grants, &vault_path)?;
     vault_index::unfinished_id_migrations(&canonical)
 }
 
@@ -463,4 +527,45 @@ pub fn stop_vault_watcher(
         .store(0, Ordering::Release);
     context.set_watcher_identity(None)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::publish_database_state;
+    use crate::database::runtime_state::DatabaseRuntimeState;
+    use crate::vault_context::VaultContext;
+
+    #[test]
+    fn a_vault_opened_later_keeps_its_database_state() {
+        let folders = [0, 1].map(|index| {
+            let id = ulid::Ulid::generate();
+            let folder = std::env::temp_dir().join(format!("amby-open-{index}-{id}"));
+            std::fs::create_dir_all(&folder).unwrap();
+            folder
+        });
+        let context = VaultContext::new();
+        let runtime = DatabaseRuntimeState::default();
+        let [first, second] = folders.each_ref().map(|folder| {
+            context
+                .activate(
+                    folder.to_str().unwrap(),
+                    |_| Ok(()),
+                    |_, generation| generation,
+                )
+                .unwrap()
+        });
+        publish_database_state(&context, &runtime, second);
+        assert!(runtime.state(Some(second)).enabled);
+        // The end of the first opening arrives late.
+        publish_database_state(&context, &runtime, first);
+        assert!(runtime.state(Some(second)).enabled);
+        for folder in folders {
+            std::fs::remove_dir_all(folder).unwrap();
+        }
+    }
+
+    #[test]
+    fn a_vault_is_never_opened_on_the_main_thread() {
+        assert!(include_str!("vault.rs").contains("pub async fn load_vault("));
+    }
 }

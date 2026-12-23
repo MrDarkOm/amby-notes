@@ -14,7 +14,12 @@ export const commands = {
 	/**  Check one fixed channel. Arbitrary URLs and downgrade flags are not accepted. */
 	checkAppUpdate: (channel: UpdateChannel, timeoutMs: number, options?: InvokeOptions) => typedError<AppUpdateInfo | null, string>(__TAURI_INVOKE("check_app_update", { channel, timeoutMs }, options)),
 	takeCliOpen: (options?: InvokeOptions) => __TAURI_INVOKE<CliOpenNote | null>("take_cli_open", undefined, options),
-	loadVault: (vaultPath: string, options?: InvokeOptions) => typedError<LoadVaultResult, string>(__TAURI_INVOKE("load_vault", { vaultPath }, options)),
+	/**
+	 *  Open a vault away from the main thread: a first opening builds the index and can take long.
+	 *  Without `assign_ids` a note that has no `amby-id` refuses the opening with `vaultNeedsIds`
+	 *  before any note is written; the renderer then runs the ID migration and opens again.
+	 */
+	loadVault: (vaultPath: string, assignIds: boolean, options?: InvokeOptions) => typedError<LoadVaultResult, string>(__TAURI_INVOKE("load_vault", { vaultPath, assignIds }, options)),
 	/**
 	 *  Read the vault that another window has already activated without replacing
 	 *  the process-wide backend context a second time.
@@ -27,7 +32,6 @@ export const commands = {
 	 */
 	refreshVaultPaths: (paths: string[], options?: InvokeOptions) => typedError<PathsRefresh | null, string>(__TAURI_INVOKE("refresh_vault_paths", { paths }, options)),
 	reindexVault: (options?: InvokeOptions) => typedError<LoadVaultResult, string>(__TAURI_INVOKE("reindex_vault", undefined, options)),
-	preflightVault: (vaultPath: string, options?: InvokeOptions) => typedError<VaultPreflight, string>(__TAURI_INVOKE("preflight_vault", { vaultPath }, options)),
 	applyIdMigration: (vaultPath: string, options?: InvokeOptions) => typedError<IdMigrationResult, string>(__TAURI_INVOKE("apply_id_migration", { vaultPath }, options)),
 	/**  Opening one note: gives it an `amby-id` if it has none, without walking the vault (CORE-04). */
 	applyNoteIdMigration: (noteId: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("apply_note_id_migration", { noteId }, options)),
@@ -3733,21 +3737,6 @@ export type UsageView = {
 };
 
 export type Value = null | boolean | number | string | Value[] | { [key in string]: Value };
-
-export type VaultPreflight = {
-	notes: number,
-	attachments: number,
-	malformedFrontmatter: string[],
-	userManagedIds: string[],
-	duplicateIds: string[],
-	plannedIdWrites: string[],
-	unfinishedMigrations: IdMigrationRecovery[],
-	/**
-	 *  Notes that could not be read (not UTF-8, no access). They are left out of the migration
-	 *  and never written; one such file must not stop the vault from opening (CORE-02).
-	 */
-	unreadableNotes: string[],
-};
 
 /**  The state of the sync of the open vault. No secrets. */
 export type VaultSyncStatus = {

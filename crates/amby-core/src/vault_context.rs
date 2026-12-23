@@ -137,6 +137,25 @@ impl PreparedVault {
 /// The only managed backend state for an open vault. Root and SQLite
 /// connection are always read under one mutex, so a command cannot observe a
 /// new root paired with the prior vault's index connection.
+/// What an opening of a vault is busy with, for the person who waits.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OpeningStage {
+    /// The index is built from nothing: `done` of `total` notes are in it.
+    Notes {
+        done: usize,
+        total: usize,
+    },
+    Databases,
+}
+
+/// How a vault is opened.
+pub struct Opening<'a> {
+    /// False: a note without an `amby-id` refuses the opening with [`vault_index::NEEDS_IDENTITY`]
+    /// before any note is written. The caller then runs the ID migration, which keeps a backup.
+    pub assign_ids: bool,
+    pub progress: &'a mut dyn FnMut(OpeningStage),
+}
+
 #[derive(Default)]
 pub struct VaultContext {
     /// Kept as `conn` during the transition so all database command call sites
@@ -230,12 +249,26 @@ impl VaultContext {
     pub(crate) fn prepare_activation(candidate: &str) -> Result<PreparedVault, String> {
         let root = Self::canonical_vault(candidate)?;
         let _lease = crate::structural::try_lease(&root).map_err(str::to_owned)?;
-        Self::prepare_root(root)
+        Self::prepare_root(
+            root,
+            Opening {
+                assign_ids: true,
+                progress: &mut |_| {},
+            },
+        )
     }
 
-    fn prepare_root(root: PathBuf) -> Result<PreparedVault, String> {
+    fn prepare_root(root: PathBuf, opening: Opening<'_>) -> Result<PreparedVault, String> {
+        let Opening {
+            assign_ids,
+            progress,
+        } = opening;
         let (connection, recovery_notices) = recover_before_load(&root)?;
-        let mut loaded = vault_index::load_vault(&connection, &root)?;
+        let mut loaded =
+            vault_index::load_vault_to_open(&connection, &root, assign_ids, &mut |done, total| {
+                progress(OpeningStage::Notes { done, total })
+            })?;
+        progress(OpeningStage::Databases);
         loaded.sync.warnings.extend(recovery_notices);
         let _ = crate::database::projection::rebuild_database_projection(&connection, &root);
         // Files may have changed while the vault was closed.
@@ -284,10 +317,24 @@ impl VaultContext {
         update_scopes: impl FnOnce(&Path) -> Result<(), String>,
         result: impl FnOnce(vault_index::LoadVaultResult, u64) -> T,
     ) -> Result<T, String> {
+        let opening = Opening {
+            assign_ids: true,
+            progress: &mut |_| {},
+        };
+        self.activate_with(candidate, opening, update_scopes, result)
+    }
+
+    pub fn activate_with<T>(
+        &self,
+        candidate: &str,
+        opening: Opening<'_>,
+        update_scopes: impl FnOnce(&Path) -> Result<(), String>,
+        result: impl FnOnce(vault_index::LoadVaultResult, u64) -> T,
+    ) -> Result<T, String> {
         let _mutation_guard = self.mutation_gate.lock_or_recover();
         let root = Self::canonical_vault(candidate)?;
         let lease = self.reserve_desktop(&root)?;
-        let prepared = Self::prepare_root(root.clone())?;
+        let prepared = Self::prepare_root(root.clone(), opening)?;
         let (loaded, generation) =
             self.commit_activation_locked(prepared, |active| update_scopes(&active.root))?;
         // The desktop finishes the old sync session here, after the connection
@@ -434,6 +481,8 @@ pub(crate) fn recover_before_load(root: &Path) -> Result<(Connection, Vec<String
     Ok((connection, recovery_notices))
 }
 
+#[cfg(test)]
+mod opening_tests;
 #[cfg(test)]
 mod tests {
     use super::*;

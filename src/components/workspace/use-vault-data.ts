@@ -11,6 +11,7 @@ import { useVaultStore } from "./use-vault-store"
 import { deduplicateVaultRecords, reconcileVaultRecord } from "./vault-records"
 import { useDocStore } from "./use-doc-store"
 import { useTabsStore, type Tab } from "./use-tabs-store"
+import { openVault } from "./open-vault"
 import { afterOpenNote } from "./after-open-note"
 import { trackBackgroundLoad } from "@/lib/notices/use-background-loads-store"
 import { flushIconsFavorites, useViewStateStore } from "./use-view-state-store"
@@ -51,12 +52,10 @@ import {
   isTauri,
   readFile,
   readNote,
-  loadVaultData,
   loadActiveVaultData,
   refreshVaultPaths,
   reindexActiveVaultData,
-  preflightVault,
-  applyIdMigration,
+  inspectIdMigrations,
   recoverIdMigration,
   getLinkGraph,
   startVaultWatcher,
@@ -363,16 +362,14 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
       if (desktop && activateBackend && path) {
         const showPreparing = (done: number, total: number) =>
           useVaultStore.setState({ preparing: { done, total } })
-        let preflight = await preflightVault(path)
-        let unfinished = preflight.unfinishedMigrations[0]
+        let [unfinished] = await inspectIdMigrations(path)
         while (unfinished) {
           const resume = await confirm(
             confirmations.resumeMigration({ files: unfinished.files.length }),
           )
           if (resume) {
             await recoverIdMigration(path, unfinished.journalPath, "resume", showPreparing)
-            preflight = await preflightVault(path)
-            unfinished = preflight.unfinishedMigrations[0]
+            ;[unfinished] = await inspectIdMigrations(path)
           } else {
             const rollback = await confirm(confirmations.rollbackMigration())
             if (rollback) {
@@ -383,12 +380,9 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
             return
           }
         }
-        if (preflight.plannedIdWrites.length > 0) {
-          await applyIdMigration(path, showPreparing)
-        }
       }
       await flushIconsFavorites()
-      const loaded = activateBackend ? await loadVaultData(path!) : await loadActiveVaultData()
+      const loaded = activateBackend ? await openVault(path!) : await loadActiveVaultData()
       if (switchRef.current.requestId !== requestId) return
       const activePath = loaded.vaultPath
       const tree = loaded.tree

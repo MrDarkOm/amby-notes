@@ -59,7 +59,6 @@ import type {
   TrashEntry,
   TrashPreview,
   TreeItem,
-  VaultPreflight,
   VaultTagEntry,
   WriteNoteOutcome,
 } from "./types"
@@ -956,19 +955,6 @@ export class WebAdapterCore implements StoragePort {
   // The browser fallback has no watcher and no index to update by path: the caller reloads.
   async refreshVaultPaths(_paths: string[]): Promise<PathsRefresh | null> {
     return null
-  }
-
-  async preflightVault(_vaultPath: string): Promise<VaultPreflight> {
-    return {
-      notes: 0,
-      attachments: 0,
-      malformedFrontmatter: [],
-      userManagedIds: [],
-      duplicateIds: [],
-      plannedIdWrites: [],
-      unfinishedMigrations: [],
-      unreadableNotes: [],
-    }
   }
 
   async applyIdMigration(_vaultPath: string): Promise<void> {}

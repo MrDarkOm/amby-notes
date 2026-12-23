@@ -2672,6 +2672,7 @@ export const fr = {
     draftDiscard: "Abandonner",
   },
   backgroundLoads: {
+    notes: "Lecture des notes : {{done}} sur {{total}}",
     databases: "Chargement des bases de données…",
     links: "Construction du graphe des liens…",
   },

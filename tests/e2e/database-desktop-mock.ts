@@ -28,7 +28,6 @@ import type {
   ResolvedDatabaseAssetPaths,
   ResolvedRecordReferences,
   UpdateDatabaseViewConfigRequest,
-  VaultPreflight,
 } from "../../src/lib/bindings"
 
 /**
@@ -475,16 +474,7 @@ export async function openWideDatabase(
           vaultMeta.set("workspace.json", a.contents as string)
           return true
         },
-        preflight_vault: (): VaultPreflight => ({
-          notes: 0,
-          attachments: 0,
-          malformedFrontmatter: [],
-          userManagedIds: [],
-          duplicateIds: [],
-          plannedIdWrites: [],
-          unfinishedMigrations: [],
-          unreadableNotes: [],
-        }),
+        inspect_id_migrations: () => [],
         load_vault: (): LoadVaultResult => ({
           generation: 1,
           vaultPath,

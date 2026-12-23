@@ -102,7 +102,7 @@ import type {
   StagingRecoveryEntry,
   TrashEntry,
   TrashPreview,
-  VaultPreflight,
+  OpenVaultOptions,
   VaultTagEntry,
   WriteNoteOutcome,
 } from "./types"
@@ -181,8 +181,11 @@ export const startVaultWatcher = (vaultPath: string): Promise<void> =>
   traceOperation("watcher.start", {}, () => notesRepository.startVaultWatcher(vaultPath))
 export const stopVaultWatcher = (): Promise<void> =>
   traceOperation("watcher.stop", {}, () => notesRepository.stopVaultWatcher())
-export const loadVaultData = (vaultPath: string): Promise<LoadVaultResult> =>
-  traceOperation("index.load", {}, () => notesRepository.loadVaultData(vaultPath))
+export const loadVaultData = (
+  vaultPath: string,
+  options?: OpenVaultOptions,
+): Promise<LoadVaultResult> =>
+  traceOperation("index.load", {}, () => notesRepository.loadVaultData(vaultPath, options))
 export const loadActiveVaultData = (): Promise<LoadVaultResult> =>
   traceOperation("index.refresh", {}, () => notesRepository.loadActiveVaultData())
 export const refreshVaultPaths = (paths: string[]): Promise<PathsRefresh | null> =>
@@ -191,8 +194,9 @@ export const refreshVaultPaths = (paths: string[]): Promise<PathsRefresh | null>
   )
 export const reindexActiveVaultData = (): Promise<LoadVaultResult> =>
   traceOperation("index.rebuild", {}, () => notesRepository.reindexActiveVaultData())
-export const preflightVault = (vaultPath: string): Promise<VaultPreflight> =>
-  notesRepository.preflightVault(vaultPath)
+/** The ID migrations of a vault that were interrupted: they are finished or rolled back first. */
+export const inspectIdMigrations = (vaultPath: string): Promise<IdMigrationRecovery[]> =>
+  notesRepository.inspectIdMigrations(vaultPath)
 export const applyIdMigration = (
   vaultPath: string,
   onProgress?: IdMigrationProgress,

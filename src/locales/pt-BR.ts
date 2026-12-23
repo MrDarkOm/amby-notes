@@ -2642,6 +2642,7 @@ export const ptBR = {
     draftDiscard: "Descartar",
   },
   backgroundLoads: {
+    notes: "Lendo as notas: {{done}} de {{total}}",
     databases: "Carregando os bancos de dados…",
     links: "Montando o grafo de links…",
   },

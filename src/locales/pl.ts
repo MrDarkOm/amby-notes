@@ -2647,6 +2647,7 @@ export const pl = {
     draftDiscard: "Odrzuć",
   },
   backgroundLoads: {
+    notes: "Czytanie notatek: {{done}} z {{total}}",
     databases: "Wczytywanie baz danych…",
     links: "Tworzenie grafu linków…",
   },
