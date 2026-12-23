@@ -16,7 +16,8 @@ import type { HeaderTab } from "../header-tabs"
 import { CLOSE_BLOCK_MENUS_EVENT, CLOSE_EDITOR_MENUS_EVENT } from "../tiptap/floating-menu-events"
 import type { TreeItem } from "../sidebar-tree"
 import type { NoteProperties } from "@/lib/storage"
-import { flattenTree, relativeToVault } from "./document-breadcrumbs-utils"
+import { relativeToVault } from "./document-breadcrumbs-utils"
+import { useFilePickerItems } from "./use-file-picker-items"
 import { FilePickerModal, LayerConfirmDialog, type LayerKind } from "./document-actions"
 import { DocumentHeader, type NoteTrailProps } from "./document-header"
 import { EmptyTab } from "./empty-tab"
@@ -359,22 +360,13 @@ export function DocumentEditor({
     isLocked || editingPolicy.readOnly || blockedByOtherSurface || draftPending
   const effectiveViewMode = editingPolicy.sourceOnly ? "source" : viewMode
 
-  const flatTreeItems = React.useMemo(() => flattenTree(treeItems ?? []), [treeItems])
-  const pickerQuery = filePickerQuery.trim().toLocaleLowerCase()
-  const pickerItems = React.useMemo(() => {
-    const candidates = flatTreeItems.filter((item) =>
-      filePickerMode === "move"
-        ? item.type === "folder"
-        : item.type === "file" && item.id !== document?.id,
-    )
-    return candidates.filter((item) => {
-      if (!pickerQuery) return true
-      const relativePath = vault ? relativeToVault(item.path, vault) : item.path
-      return [item.name, relativePath].some((value) =>
-        value.toLocaleLowerCase().includes(pickerQuery),
-      )
-    })
-  }, [document?.id, filePickerMode, flatTreeItems, pickerQuery, vault])
+  const pickerItems = useFilePickerItems({
+    mode: filePickerMode,
+    query: filePickerQuery,
+    treeItems,
+    documentId: document?.id,
+    vault,
+  })
 
   const copyPath = React.useCallback(
     async (kind: "app" | "vault" | "absolute") => {

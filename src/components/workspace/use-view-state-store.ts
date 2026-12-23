@@ -319,13 +319,17 @@ function createViewStateStore() {
       closedTreeIds?: string[]
       viewPositions?: unknown
     }) =>
-      set({
+      set((state) => ({
         viewPositions: sanitizeViewPositions(viewPositions),
         closedTreeIds: new Set(closedTreeIds),
         viewModes: viewModes as Record<string, DocumentViewMode>,
-        primaryLayers: Object.fromEntries(
-          Object.entries(primaryLayers).filter((entry): entry is [string, EditorLayer] =>
-            ["editor", "canvas", "sketch", "database"].includes(entry[1]),
+        // The tree is rebuilt for a new map, so one that says the same is not taken.
+        primaryLayers: keepIfSame(
+          state.primaryLayers,
+          Object.fromEntries(
+            Object.entries(primaryLayers).filter((entry): entry is [string, EditorLayer] =>
+              ["editor", "canvas", "sketch", "database"].includes(entry[1]),
+            ),
           ),
         ),
         contentWidths: Object.fromEntries(
@@ -349,7 +353,7 @@ function createViewStateStore() {
         // activeLayers and linkedLayersByDoc are not persisted — start fresh.
         activeLayers: {},
         linkedLayersByDoc: {},
-      }),
+      })),
   }))
 }
 
@@ -435,6 +439,18 @@ function reportMetadataFailure(id: string, operation: "load" | "save", error: un
   })
 }
 
+/** `current` when `next` holds the same entries, so that what is derived from the map is kept. */
+function keepIfSame<Value>(
+  current: Record<string, Value>,
+  next: Record<string, Value>,
+): Record<string, Value> {
+  const keys = Object.keys(next)
+  const same =
+    keys.length === Object.keys(current).length &&
+    keys.every((key) => key in current && current[key] === next[key])
+  return same ? current : next
+}
+
 export function refreshIconsFavorites(): Promise<void> {
   const scope = currentScope()
   if (!scope) return Promise.resolve()
@@ -445,9 +461,13 @@ export function refreshIconsFavorites(): Promise<void> {
     try {
       const data = await loadIconsFavorites(scope.generation)
       if (!scope.isCurrent() || revision !== editRevision) return
+      const held = useViewStateStore.getState()
+      const favorites = new Set(data.favorites)
       useViewStateStore.setState({
-        iconOverrides: data.icons,
-        favorites: new Set(data.favorites),
+        iconOverrides: keepIfSame(held.iconOverrides, data.icons),
+        // The same bookmarks in the same order, or the new ones.
+        favorites:
+          [...held.favorites].join("\n") === [...favorites].join("\n") ? held.favorites : favorites,
       })
       useAppNoticesStore.getState().dismiss(notice)
     } catch (error) {

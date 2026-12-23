@@ -128,6 +128,9 @@
 - **Databases are ready sooner when a vault opens** — Amby no longer reads every note a second time to find the rows; only changed notes are read.
 - **First opening of a large vault without a freeze** — the window no longer freezes while Amby reads the notes for the first time: a line at the bottom counts them. Every opening reads the notes once instead of twice, so later openings are faster too.
 - **Opening a large vault** — the note you left open no longer waits for the check of the database format, and the window no longer freezes for about two seconds after it opens while the list of databases and the link graph are read (measured with 100,000 notes).
+- **Faster start with a large vault** — the note you left open is ready to edit about a third sooner (100,000 notes: 4.0 → 2.7 seconds). The window no longer goes through every note to look for layer settings that are not there, or prepares the list of the move and merge dialog before you open it, and it gets a smaller answer from the core.
+- **List of databases** — Amby reads only the notes inside database folders to build it, so in a large vault with few database notes it is ready almost at once after opening.
+- **Move and merge dialog** — while it closes, it keeps the list it showed instead of switching to another one for a moment.
 
 ## For developers
 

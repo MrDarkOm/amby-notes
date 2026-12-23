@@ -80,3 +80,16 @@ it("rereads icons and favorites after the app renames or moves an item", async (
     expect([...useViewStateStore.getState().favorites]).toEqual(["note"])
   })
 })
+
+it("keeps the icons and favorites it holds when the vault says the same", async () => {
+  load.mockImplementation(async () => ({ icons: { note: "🌿" }, favorites: ["note"] }))
+  renderHook(() => useVaultData())
+  await waitFor(() => expect(useViewStateStore.getState().iconOverrides).toEqual({ note: "🌿" }))
+  const { iconOverrides, favorites } = useViewStateStore.getState()
+  const calls = load.mock.calls.length
+  act(() => listeners.get("amby:icons-favorites-changed")?.({ payload: 7 }))
+  await waitFor(() => expect(load.mock.calls.length).toBeGreaterThan(calls))
+  await act(async () => {})
+  expect(useViewStateStore.getState().iconOverrides).toBe(iconOverrides)
+  expect(useViewStateStore.getState().favorites).toBe(favorites)
+})
