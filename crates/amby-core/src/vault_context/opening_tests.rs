@@ -92,6 +92,26 @@ fn a_file_changed_while_the_vault_was_closed_is_read_again() {
     );
 }
 
+/// A rename made in Finder while Amby was closed is first seen by the ordinary opening.
+#[test]
+fn a_note_renamed_while_the_vault_was_closed_keeps_its_history() {
+    let vault = Vault::new();
+    vault.note("Ideas.md", Some(FIRST));
+    vault.open(&VaultContext::new(), false).unwrap();
+    let (old, new) = (vault.0.join("Ideas.md"), vault.0.join("Renamed.md"));
+    crate::history::snapshot_before_write(&vault.0, &old, b"new text", "edit").unwrap();
+    fs::rename(&old, &new).unwrap();
+
+    vault.open(&VaultContext::new(), false).unwrap();
+
+    assert_eq!(
+        crate::history::list_snapshots(&vault.0, &new)
+            .unwrap()
+            .len(),
+        1
+    );
+}
+
 #[test]
 fn broken_and_duplicate_notes_do_not_stop_the_opening() {
     let vault = Vault::new();

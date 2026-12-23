@@ -31,11 +31,18 @@ pub struct Outcome {
 pub fn try_lease(root: &Path) -> Result<File, &'static str> {
     let file =
         crate::paths::open_vault_lock(root, ".amby/operation.lock").map_err(|_| "unavailable")?;
-    match file.try_lock() {
-        Ok(()) => Ok(file),
-        Err(TryLockError::WouldBlock) => Err("vaultBusy"),
-        Err(TryLockError::Error(_)) => Err("unavailable"),
+    // A process that is being started holds a copy of every open file for a moment, so a lease that
+    // was just given back can still look taken.
+    for _ in 0..5 {
+        match file.try_lock() {
+            Ok(()) => return Ok(file),
+            Err(TryLockError::WouldBlock) => {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            Err(TryLockError::Error(_)) => return Err("unavailable"),
+        }
     }
+    Err("vaultBusy")
 }
 
 /// Used by desktop activation while holding the vault's process lease.
