@@ -445,6 +445,11 @@ watcher.start
 watcher.start_failed
 watcher.stop
 watcher.stop_failed
+web_tab.call_failed
+web_view_call_failed
+web_view_create_failed
+web_view_focus_return_failed
+web_view_popup_open_failed
 webview_access_failed
 webview_disable_browser_accelerators_failed
 window_close.autosave_flush_failed

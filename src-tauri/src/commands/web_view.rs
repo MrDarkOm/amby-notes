@@ -1,0 +1,223 @@
+//! Commands of the web page tab prototype. They carry only a tab id, an address that is checked
+//! here, and the rectangle of the page. Only the main window of a development build may call them.
+
+// Elsewhere the commands only refuse, so much of what they describe is never used.
+#![cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
+
+use serde::{Deserialize, Serialize};
+
+use crate::state::MAIN_WINDOW_LABEL;
+
+pub const ERR_UNAVAILABLE: &str = "WebViewUnavailable";
+
+/// The rectangle of the page in the main window, in CSS pixels of the application.
+#[derive(Debug, Clone, Copy, Deserialize, specta::Type)]
+pub struct WebViewBounds {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(tag = "action", rename_all = "camelCase")]
+pub enum WebViewNavigation {
+    Load { address: String },
+    Back,
+    Reload,
+}
+
+#[derive(Debug, Clone, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct WebViewStatus {
+    pub address: Option<String>,
+    pub loading: bool,
+    pub failed: bool,
+    pub can_go_back: bool,
+}
+
+fn check_caller(window: &tauri::WebviewWindow) -> Result<(), String> {
+    if crate::web_view::ENABLED && window.label() == MAIN_WINDOW_LABEL {
+        Ok(())
+    } else {
+        Err(ERR_UNAVAILABLE.into())
+    }
+}
+
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+mod desktop {
+    use super::{WebViewBounds, ERR_UNAVAILABLE};
+    use crate::web_view::host;
+    pub use host::{back, close, load, open, place, reload, status};
+    use tauri::Manager;
+
+    impl From<WebViewBounds> for host::Bounds {
+        fn from(b: WebViewBounds) -> Self {
+            Self {
+                x: b.x,
+                y: b.y,
+                width: b.width,
+                height: b.height,
+            }
+        }
+    }
+
+    /// Runs `f` on the main thread, where the views live.
+    pub async fn on_main<T: Send + 'static>(
+        window: &tauri::WebviewWindow,
+        f: impl FnOnce(&tauri::WebviewWindow) -> T + Send + 'static,
+    ) -> Result<T, String> {
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        let target = window.clone();
+        window
+            .app_handle()
+            .run_on_main_thread(move || {
+                let _ = tx.send(f(&target));
+            })
+            .map_err(|_| ERR_UNAVAILABLE.to_string())?;
+        rx.await.map_err(|_| ERR_UNAVAILABLE.to_string())
+    }
+
+    /// A hidden or destroyed page must not keep the keyboard: hand it back to the application.
+    /// Only the first responder moves; the window is not activated.
+    pub fn focus_application(window: &tauri::WebviewWindow) {
+        let webview: &tauri::Webview = window.as_ref();
+        if let Err(error) = webview.set_focus() {
+            tracing::warn!(event = "web_view_focus_return_failed", error = %error);
+        }
+    }
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn web_view_open(
+    window: tauri::WebviewWindow,
+    tab_id: String,
+    address: String,
+    bounds: WebViewBounds,
+    visible: bool,
+) -> Result<(), String> {
+    check_caller(&window)?;
+    let address = crate::web_view::allowed_address(&address).map_err(str::to_string)?;
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    {
+        desktop::on_main(&window, move |window| {
+            desktop::open(window, tab_id, &address, bounds.into(), visible)
+        })
+        .await?
+        .map_err(str::to_string)
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    {
+        let _ = (tab_id, address, bounds, visible);
+        Err(ERR_UNAVAILABLE.into())
+    }
+}
+
+/// Moves the page to `bounds`; without bounds it is hidden.
+#[tauri::command]
+#[specta::specta]
+pub async fn web_view_place(
+    window: tauri::WebviewWindow,
+    tab_id: String,
+    bounds: Option<WebViewBounds>,
+) -> Result<(), String> {
+    check_caller(&window)?;
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    {
+        desktop::on_main(&window, move |window| {
+            let result = desktop::place(&tab_id, bounds.map(Into::into));
+            if bounds.is_none() {
+                desktop::focus_application(window);
+            }
+            result
+        })
+        .await?
+        .map_err(str::to_string)
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    {
+        let _ = (tab_id, bounds);
+        Err(ERR_UNAVAILABLE.into())
+    }
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn web_view_navigate(
+    window: tauri::WebviewWindow,
+    tab_id: String,
+    navigation: WebViewNavigation,
+) -> Result<(), String> {
+    check_caller(&window)?;
+    let navigation = match navigation {
+        WebViewNavigation::Load { address } => WebViewNavigation::Load {
+            address: crate::web_view::allowed_address(&address).map_err(str::to_string)?,
+        },
+        other => other,
+    };
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    {
+        desktop::on_main(&window, move |_| match navigation {
+            WebViewNavigation::Load { address } => desktop::load(&tab_id, &address),
+            WebViewNavigation::Back => desktop::back(&tab_id),
+            WebViewNavigation::Reload => desktop::reload(&tab_id),
+        })
+        .await?
+        .map_err(str::to_string)
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    {
+        let _ = (tab_id, navigation);
+        Err(ERR_UNAVAILABLE.into())
+    }
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn web_view_status(
+    window: tauri::WebviewWindow,
+    tab_id: String,
+) -> Result<Option<WebViewStatus>, String> {
+    check_caller(&window)?;
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    {
+        desktop::on_main(&window, move |_| {
+            desktop::status(&tab_id).map(|s| WebViewStatus {
+                address: s.address,
+                loading: s.loading,
+                failed: s.failed,
+                can_go_back: s.can_go_back,
+            })
+        })
+        .await
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    {
+        let _ = tab_id;
+        Err(ERR_UNAVAILABLE.into())
+    }
+}
+
+/// Destroys the page of one tab, or every page (vault switch, reload of the application).
+#[tauri::command]
+#[specta::specta]
+pub async fn web_view_close(
+    window: tauri::WebviewWindow,
+    tab_id: Option<String>,
+) -> Result<(), String> {
+    check_caller(&window)?;
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    {
+        desktop::on_main(&window, move |window| {
+            desktop::close(tab_id.as_deref());
+            desktop::focus_application(window);
+        })
+        .await
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    {
+        let _ = tab_id;
+        Err(ERR_UNAVAILABLE.into())
+    }
+}

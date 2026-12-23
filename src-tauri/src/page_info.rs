@@ -137,7 +137,7 @@ pub(crate) fn is_public_ip(ip: IpAddr) -> bool {
 }
 
 /// Names that mean "this computer" or "the network I am in", whatever they resolve to.
-fn is_local_name(host: &str) -> bool {
+pub(crate) fn is_local_name(host: &str) -> bool {
     let host = host.trim_end_matches('.').to_ascii_lowercase();
     host == "localhost"
         || !host.contains('.')

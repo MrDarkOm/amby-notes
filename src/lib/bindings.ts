@@ -500,6 +500,13 @@ export const commands = {
 	getDebugHistory: (options?: InvokeOptions) => typedError<DebugEvent[], string>(__TAURI_INVOKE("get_debug_history", undefined, options)),
 	clearDebugLogs: (options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("clear_debug_logs", undefined, options)),
 	flushDebugLogs: (options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("flush_debug_logs", undefined, options)),
+	webViewOpen: (tabId: string, address: string, bounds: WebViewBounds, visible: boolean, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("web_view_open", { tabId, address, bounds, visible }, options)),
+	/**  Moves the page to `bounds`; without bounds it is hidden. */
+	webViewPlace: (tabId: string, bounds: WebViewBounds | null, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("web_view_place", { tabId, bounds }, options)),
+	webViewNavigate: (tabId: string, navigation: WebViewNavigation, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("web_view_navigate", { tabId, navigation }, options)),
+	webViewStatus: (tabId: string, options?: InvokeOptions) => typedError<WebViewStatus | null, string>(__TAURI_INVOKE("web_view_status", { tabId }, options)),
+	/**  Destroys the page of one tab, or every page (vault switch, reload of the application). */
+	webViewClose: (tabId: string | null, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("web_view_close", { tabId }, options)),
 };
 
 /* Types */
@@ -3803,6 +3810,23 @@ export type VersionDevice =
 "thisDevice" | 
 /**  Made on another device. */
 "otherDevice";
+
+/**  The rectangle of the page in the main window, in CSS pixels of the application. */
+export type WebViewBounds = {
+	x: number | null,
+	y: number | null,
+	width: number | null,
+	height: number | null,
+};
+
+export type WebViewNavigation = { action: "load"; address: string } | { action: "back" } | { action: "reload" };
+
+export type WebViewStatus = {
+	address: string | null,
+	loading: boolean,
+	failed: boolean,
+	canGoBack: boolean,
+};
 
 export type WorkshopImportRequest = {
 	expectedGeneration: number,

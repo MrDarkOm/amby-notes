@@ -156,6 +156,7 @@ dependencies = [
  "walkdir",
  "webview2-com",
  "windows-core",
+ "wry",
  "zeroize",
  "zxcvbn",
 ]
