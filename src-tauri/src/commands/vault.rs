@@ -564,6 +564,8 @@ mod tests {
         // The end of the first opening arrives late.
         publish_database_state(&context, &runtime, first);
         assert!(runtime.state(Some(second)).enabled);
+        // Windows does not delete the folder of an index that is still open.
+        drop(context);
         for folder in folders {
             std::fs::remove_dir_all(folder).unwrap();
         }

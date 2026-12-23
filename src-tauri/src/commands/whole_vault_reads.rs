@@ -247,6 +247,8 @@ mod tests {
             it.runtime.state(Some(now)).enabled,
             "the state of the new vault is untouched"
         );
+        // Windows does not delete the folder of an index that is still open.
+        drop(it);
         fs::remove_dir_all(other).unwrap();
     }
 
