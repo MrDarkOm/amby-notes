@@ -15,8 +15,8 @@ use serde_json::Value;
 use ulid::Ulid;
 
 use super::discovery::{
-    discover_vault, DiagnosticCode, DiagnosticSeverity, DiscoveredDatabase, DiscoveredNote,
-    DiscoveryDiagnostic, DiscoveryResult,
+    discover_indexed_vault, discover_vault, DiagnosticCode, DiagnosticSeverity, DiscoveredDatabase,
+    DiscoveredNote, DiscoveryDiagnostic, DiscoveryResult,
 };
 use super::format::{
     parse_manifest, parse_record, parse_template, parse_view, raw_revision, view_bytes,
@@ -59,6 +59,15 @@ pub fn rebuild_database_projection(
     vault: &Path,
 ) -> Result<ProjectionReport, String> {
     rebuild_projection(conn, vault, None)
+}
+
+/// [`rebuild_database_projection`] for the opening of a vault, right after its index was compared
+/// with the disk: a note that did not change is not read to learn its ID and title again.
+pub(crate) fn rebuild_after_index_sync(
+    conn: &Connection,
+    vault: &Path,
+) -> Result<ProjectionReport, String> {
+    rebuild_indexed(conn, vault)
 }
 
 /// Rebuild only the databases in `changed` and the databases tied to them by relations

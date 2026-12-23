@@ -383,6 +383,7 @@ fn parallel_reads_keep_serial_order_and_diagnostics_across_chunks() {
             &vault,
             &mut batch,
             workers,
+            &HashMap::new(),
             &mut candidates,
             &mut diagnostics,
         )
@@ -415,9 +416,90 @@ fn a_queued_note_replaced_by_a_symlink_is_not_read() {
     write_note(&file, FIRST_NOTE_ID, "Outside");
     let queued = vault.join("Queued.md");
     std::os::unix::fs::symlink(file, &queued).unwrap();
-    let (notes, diagnostics) = read_candidates(&vault, &mut [queued]);
+    let (notes, diagnostics) = read_candidates(&vault, &mut [queued], &HashMap::new());
     assert!(notes.is_empty());
     assert_eq!(diagnostics[0].code, DiagnosticCode::SymlinkEscape);
     fs::remove_dir_all(vault).unwrap();
     fs::remove_dir_all(outside).unwrap();
+}
+
+/// Indexes the vault, then compares discovery from the index with a full read.
+fn assert_index_changes_nothing(vault: &Path, conn: &rusqlite::Connection) -> DiscoveryResult {
+    let indexed = crate::index::indexed_notes(conn).unwrap();
+    let full = discover_vault(vault).unwrap();
+    assert_eq!(discover_indexed_vault(vault, &indexed).unwrap(), full);
+    full
+}
+
+#[test]
+fn discovery_from_the_index_equals_a_full_read_whatever_happened_to_the_notes() {
+    let vault = temp_vault("indexed");
+    let id = |index: usize| format!("01J000000000000000000001{index:02}");
+    write_manifest(&vault.join("Outer"), OUTER_ID, "Outer");
+    write_manifest(&vault.join("Outer/Inner"), INNER_ID, "Inner");
+    for index in 0..12 {
+        let folder = ["Outer", "Outer/Inner", "Outer/Row 1", "Loose"][index % 4];
+        let path = vault.join(folder).join(format!("Row {index}.md"));
+        write_note(&path, &id(index), &format!("Heading {index}"));
+    }
+    write_note(&vault.join("Outer/Same A.md"), FIRST_NOTE_ID, "Same");
+    write_note(&vault.join("Outer/Same B.md"), FIRST_NOTE_ID, "Same");
+    let text = |name: &str, content: &[u8]| fs::write(vault.join(name), content).unwrap();
+    text(
+        "Outer/Titled.md",
+        format!("---\namby-id: {}\ntitle: Named\n---\n# Other\n", id(20)).as_bytes(),
+    );
+    text("Outer/Malformed.md", b"---\n: [\n---\ntext\n");
+    text("Outer/Bad id.md", b"---\namby-id: not-an-id\n---\ntext\n");
+    text("Outer/Bytes.md", &[0xff, 0xfe]);
+    let conn = crate::index::open_connection(&vault).unwrap();
+    crate::index::sync_vault(&conn, &vault).unwrap();
+    let before = assert_index_changes_nothing(&vault, &conn);
+    assert!(has_code(&before, DiagnosticCode::InvalidNoteId));
+    assert!(has_code(&before, DiagnosticCode::DuplicateNoteId));
+    assert!(has_code(&before, DiagnosticCode::BrokenNote));
+
+    // The files move on, the index does not.
+    write_note(
+        &vault.join("Outer/Row 0.md"),
+        SECOND_NOTE_ID,
+        "A new longer heading",
+    );
+    fs::rename(vault.join("Loose/Row 3.md"), vault.join("Outer/Row 3.md")).unwrap();
+    fs::remove_file(vault.join("Outer/Row 4.md")).unwrap();
+    fs::remove_file(vault.join("Outer/Same A.md")).unwrap();
+    write_note(&vault.join("Outer/Fresh.md"), &id(30), "Fresh");
+    let after = assert_index_changes_nothing(&vault, &conn);
+    assert_eq!(
+        note(&after, "Outer/Row 0.md").note_id.as_deref(),
+        Some(SECOND_NOTE_ID)
+    );
+    drop(conn);
+    fs::remove_dir_all(vault).unwrap();
+}
+
+#[test]
+fn an_unchanged_note_is_not_read_again() {
+    let vault = temp_vault("not-read");
+    write_note(&vault.join("A.md"), FIRST_NOTE_ID, "Heading");
+    let conn = crate::index::open_connection(&vault).unwrap();
+    crate::index::sync_vault(&conn, &vault).unwrap();
+    // A title that only the index knows shows where it was taken from.
+    conn.execute("UPDATE notes SET title = 'From the index'", [])
+        .unwrap();
+    let title = || {
+        let indexed = crate::index::indexed_notes(&conn).unwrap();
+        let found = discover_indexed_vault(&vault, &indexed).unwrap();
+        note(&found, "A.md").title.clone()
+    };
+    assert_eq!(title(), "From the index");
+    // Written under older rules, the index is not trusted.
+    conn.execute(
+        "UPDATE index_metadata SET value = '3' WHERE key = 'identity_version'",
+        [],
+    )
+    .unwrap();
+    assert_ne!(title(), "From the index");
+    drop(conn);
+    fs::remove_dir_all(vault).unwrap();
 }

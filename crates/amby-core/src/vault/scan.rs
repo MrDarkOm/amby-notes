@@ -119,16 +119,21 @@ pub struct FileStamp {
 }
 
 pub fn metadata_stamp(path: &Path) -> Result<FileStamp, String> {
-    let meta = fs::metadata(path).map_err(|e| e.to_string())?;
+    fs::metadata(path)
+        .map(|meta| stamp_of(&meta))
+        .map_err(|e| e.to_string())
+}
+
+pub fn stamp_of(meta: &fs::Metadata) -> FileStamp {
     let modified = meta
         .modified()
         .ok()
         .and_then(|t| t.duration_since(UNIX_EPOCH).ok());
-    Ok(FileStamp {
+    FileStamp {
         mtime: modified.map(|d| d.as_secs() as i64).unwrap_or(0),
         mtime_ns: modified.and_then(|d| i64::try_from(d.as_nanos()).ok()),
         size: meta.len() as i64,
-    })
+    }
 }
 
 pub fn word_count(content: &str) -> usize {

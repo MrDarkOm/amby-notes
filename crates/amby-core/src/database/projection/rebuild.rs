@@ -37,7 +37,22 @@ pub(super) fn rebuild_projection(
     changed: Option<&[&str]>,
 ) -> Result<ProjectionReport, String> {
     init_schema(conn)?;
-    let discovery = discover_vault(vault)?;
+    publish_discovery(conn, vault, discover_vault(vault)?, changed)
+}
+
+/// The full rebuild of a vault whose index was just compared with the disk.
+pub(super) fn rebuild_indexed(conn: &Connection, vault: &Path) -> Result<ProjectionReport, String> {
+    init_schema(conn)?;
+    let indexed = crate::index::indexed_notes(conn)?;
+    publish_discovery(conn, vault, discover_indexed_vault(vault, &indexed)?, None)
+}
+
+fn publish_discovery(
+    conn: &Connection,
+    vault: &Path,
+    discovery: DiscoveryResult,
+    changed: Option<&[&str]>,
+) -> Result<ProjectionReport, String> {
     let manifests = read_manifests(&discovery)?;
     // An error freezes only the database whose container holds the faulty file.
     // Errors outside every database container (an unreadable note elsewhere in

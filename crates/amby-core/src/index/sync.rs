@@ -61,6 +61,50 @@ pub fn db_snapshot(conn: &Connection) -> Result<DbSnapshot, String> {
     Ok((by_id, by_path))
 }
 
+/// The ID and title of every note that the index may be trusted about while its file has the same
+/// time and size, by path. Notes without an ID of their own are left out: their text says why.
+pub(crate) fn indexed_notes(conn: &Connection) -> Result<HashMap<String, KnownNote>, String> {
+    let identity_version: Option<String> = conn
+        .query_row(
+            "SELECT value FROM index_metadata WHERE key = 'identity_version'",
+            [],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(|error| error.to_string())?;
+    if identity_version.as_deref() != Some("4") {
+        return Ok(HashMap::new());
+    }
+    let mut stamps = db_path_stamps(conn)?;
+    let mut statement = conn
+        .prepare("SELECT path, title FROM notes")
+        .map_err(|e| e.to_string())?;
+    let rows = statement
+        .query_map([], |row| Ok((row.get::<_, String>(0)?, row.get(1)?)))
+        .map_err(|e| e.to_string())?;
+    let mut notes = HashMap::with_capacity(stamps.len());
+    for row in rows {
+        let (path, title) = row.map_err(|e| e.to_string())?;
+        if let Some((note_id, mtime_ns, size)) = stamps.remove(&path) {
+            let note = KnownNote {
+                note_id,
+                title,
+                mtime_ns,
+                size,
+            };
+            notes.insert(path, note);
+        }
+    }
+    Ok(notes)
+}
+
+pub(crate) struct KnownNote {
+    pub(crate) note_id: String,
+    pub(crate) title: String,
+    pub(crate) mtime_ns: i64,
+    pub(crate) size: i64,
+}
+
 pub fn db_path_stamps(conn: &Connection) -> Result<HashMap<String, (String, i64, i64)>, String> {
     let mut map = HashMap::new();
     let mut conflicted_ids = HashSet::new();

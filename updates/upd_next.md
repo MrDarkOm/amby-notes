@@ -125,6 +125,7 @@
 
 - **Notices after switching vaults** — Recovery and read-only notices of the previous vault no longer stay in the list, and long words in a notice wrap whole.
 - **First opening of a large vault is about twice as fast** — Amby reads the notes on several processor cores and prepares the search once at the end.
+- **Databases are ready sooner when a vault opens** — Amby no longer reads every note a second time to find the rows; only changed notes are read.
 - **First opening of a large vault without a freeze** — the window no longer freezes while Amby reads the notes for the first time: a line at the bottom counts them. Every opening reads the notes once instead of twice, so later openings are faster too.
 - **Opening a large vault** — the note you left open no longer waits for the check of the database format, and the window no longer freezes for about two seconds after it opens while the list of databases and the link graph are read (measured with 100,000 notes).
 

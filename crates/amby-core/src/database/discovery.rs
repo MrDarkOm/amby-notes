@@ -17,6 +17,7 @@ use super::format::{
 };
 use super::validation::{validate_manifest, validate_record};
 use crate::frontmatter;
+use crate::index::KnownNote;
 use crate::paths;
 
 pub const DATABASE_MANIFEST: &str = "ambd.json";
@@ -194,13 +195,30 @@ struct NoteCandidate {
 /// Scan a vault for database manifests, notes and diagnostics without writing
 /// either source files or rebuildable indexes.
 pub fn discover_vault(vault: &Path) -> Result<DiscoveryResult, Refusal> {
+    discover(vault, &HashMap::new())
+}
+
+/// [`discover_vault`] that does not read a note whose file still has the time and size it had when
+/// it was indexed. Only for an index that was just compared with the disk.
+pub(crate) fn discover_indexed_vault(
+    vault: &Path,
+    indexed: &HashMap<String, KnownNote>,
+) -> Result<DiscoveryResult, Refusal> {
+    discover(vault, indexed)
+}
+
+fn discover(
+    vault: &Path,
+    indexed: &HashMap<String, KnownNote>,
+) -> Result<DiscoveryResult, Refusal> {
     #[cfg(test)]
     test_seam::DISCOVER_VAULT_CALLS.with(|calls| calls.set(calls.get() + 1));
     let vault = canonical_vault(vault)?;
     let mut diagnostics = Vec::new();
     let boundaries = sorted_boundaries(&vault, &mut diagnostics)?;
 
-    let notes = discover_notes(&vault, &boundaries, &mut diagnostics).map_err(Refusal::storage)?;
+    let notes =
+        discover_notes(&vault, &boundaries, indexed, &mut diagnostics).map_err(Refusal::storage)?;
     diagnose_database_duplicates(&vault, &boundaries, &mut diagnostics);
     diagnose_note_duplicates(&notes, &mut diagnostics);
     diagnose_shards(&vault, &boundaries, &notes, &mut diagnostics);
@@ -432,6 +450,7 @@ fn discover_boundaries(
 fn read_candidates(
     vault: &Path,
     paths: &mut [PathBuf],
+    indexed: &HashMap<String, KnownNote>,
 ) -> (Vec<NoteCandidate>, Vec<DiscoveryDiagnostic>) {
     let mut candidates = Vec::with_capacity(paths.len());
     let mut diagnostics = Vec::new();
@@ -462,7 +481,22 @@ fn read_candidates(
                 diagnose_symlink(vault, &path, &mut diagnostics);
                 continue;
             }
-            Ok(meta) if meta.is_file() => frontmatter::read_markdown(&path),
+            Ok(meta) if meta.is_file() => {
+                let stamp = crate::vault::scan::stamp_of(&meta);
+                let known = indexed.get(&relative_path).filter(|known| {
+                    stamp.mtime_ns == Some(known.mtime_ns) && stamp.size == known.size
+                });
+                if let Some(known) = known {
+                    candidates.push(NoteCandidate {
+                        relative_path,
+                        note_id: Some(known.note_id.clone()),
+                        title: known.title.clone(),
+                        path,
+                    });
+                    continue;
+                }
+                frontmatter::read_markdown(&path)
+            }
             Ok(_) => Err("Expected a regular Markdown file".to_owned()),
             Err(error) => Err(error.to_string()),
         };
@@ -509,12 +543,13 @@ fn read_note_batch(
     vault: &Path,
     paths: &mut Vec<PathBuf>,
     workers: usize,
+    indexed: &HashMap<String, KnownNote>,
     candidates: &mut Vec<NoteCandidate>,
     diagnostics: &mut Vec<DiscoveryDiagnostic>,
 ) -> Result<(), String> {
     let chunk = paths.len().div_ceil(workers).max(256);
     if paths.len() <= chunk {
-        let (notes, warnings) = read_candidates(vault, paths);
+        let (notes, warnings) = read_candidates(vault, paths, indexed);
         candidates.extend(notes);
         diagnostics.extend(warnings);
     } else {
@@ -523,7 +558,7 @@ fn read_note_batch(
                 .chunks_mut(chunk)
                 .map(|part| {
                     std::thread::Builder::new()
-                        .spawn_scoped(scope, move || read_candidates(vault, part))
+                        .spawn_scoped(scope, move || read_candidates(vault, part, indexed))
                         .map_err(|error| format!("Cannot start note discovery: {error}"))
                 })
                 .collect::<Result<Vec<_>, _>>()?;
@@ -544,6 +579,7 @@ fn read_note_batch(
 fn discover_notes(
     vault: &Path,
     boundaries: &[ContainerBoundary],
+    indexed: &HashMap<String, KnownNote>,
     diagnostics: &mut Vec<DiscoveryDiagnostic>,
 ) -> Result<Vec<DiscoveredNote>, String> {
     let mut candidates = Vec::new();
@@ -558,7 +594,14 @@ fn discover_notes(
         let entry = entry.map_err(|error| format!("Cannot scan vault: {error}"))?;
         let path = entry.path();
         if entry.file_type().is_symlink() {
-            read_note_batch(vault, &mut paths, workers, &mut candidates, diagnostics)?;
+            read_note_batch(
+                vault,
+                &mut paths,
+                workers,
+                indexed,
+                &mut candidates,
+                diagnostics,
+            )?;
             diagnose_symlink(vault, path, diagnostics);
             continue;
         }
@@ -571,10 +614,24 @@ fn discover_notes(
 
         paths.push(entry.into_path());
         if paths.len() == BATCH_SIZE {
-            read_note_batch(vault, &mut paths, workers, &mut candidates, diagnostics)?;
+            read_note_batch(
+                vault,
+                &mut paths,
+                workers,
+                indexed,
+                &mut candidates,
+                diagnostics,
+            )?;
         }
     }
-    read_note_batch(vault, &mut paths, workers, &mut candidates, diagnostics)?;
+    read_note_batch(
+        vault,
+        &mut paths,
+        workers,
+        indexed,
+        &mut candidates,
+        diagnostics,
+    )?;
     candidates.sort_by(|left, right| left.relative_path.cmp(&right.relative_path));
 
     let candidate_by_path = candidates
