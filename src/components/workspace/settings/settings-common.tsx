@@ -23,7 +23,7 @@ export function Row({
       className="settings-row flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4"
     >
       {/* A control too wide to leave this much room for the text moves under it. */}
-      <div className="min-w-32 flex-1">
+      <div className="min-w-0 flex-[1_1_13rem]">
         <div id={labelId} className="flex items-center gap-2 text-ui text-fg">
           {label}
           {badge && <Badge className="shrink-0 rounded px-1.5 text-3xs">{badge}</Badge>}

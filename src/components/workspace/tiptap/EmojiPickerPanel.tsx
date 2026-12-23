@@ -265,7 +265,12 @@ export function EmojiPickerPanel({
       if (event.key !== "Escape" || event.isComposing) return
       event.preventDefault()
       event.stopPropagation()
-      if (ref.current?.contains(document.activeElement)) triggerRef?.current?.focus()
+      const trigger = triggerRef?.current
+      if (trigger && ref.current?.contains(document.activeElement)) {
+        // Some callers anchor the picker to the slot around the button.
+        const button = trigger.matches("button") ? trigger : trigger.querySelector("button")
+        ;(button ?? trigger).focus()
+      }
       onClose()
     }
     window.addEventListener("keydown", handleEscape, true)

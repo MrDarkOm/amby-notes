@@ -619,7 +619,7 @@ export function LinkedViewPane({
           </PopoverAnchor>
           <PopoverContent
             align="end"
-            className="w-md max-w-[calc(100vw-2rem)] p-3"
+            className="max-h-(--radix-popover-content-available-height) w-md max-w-[calc(100vw-2rem)] overflow-y-auto p-3"
             aria-label={queryPanel === "sort" ? t("databaseSort.title") : t("databaseFilter.title")}
             onKeyDown={(event) => event.stopPropagation()}
           >
