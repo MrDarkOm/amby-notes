@@ -36,6 +36,9 @@ pub struct LoadVaultResult {
     pub generation: u64,
     pub vault_path: String,
     pub tree: Vec<TreeItem>,
+    /// Not sent to the window: the tree has what it needs, and in a large vault this is a third of
+    /// the answer.
+    #[serde(skip)]
     pub notes: Vec<IndexedNote>,
     pub sync: SyncReport,
 }

@@ -126,7 +126,6 @@ export interface LoadVaultResult {
   generation: number
   vaultPath: string
   tree: TreeItem[]
-  notes: IndexedNote[]
   sync: SyncReport
 }
 

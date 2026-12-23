@@ -122,6 +122,24 @@ fn an_unfinished_migration_still_stops_the_opening() {
 }
 
 #[test]
+fn the_answer_to_the_window_leaves_out_the_list_that_it_does_not_use() {
+    let vault = Vault::new();
+    vault.note("A.md", Some(FIRST));
+    let root = vault.0.to_str().unwrap();
+    let answer = VaultContext::new()
+        .activate(
+            root,
+            |_| Ok(()),
+            |loaded, _| serde_json::to_value(&loaded).unwrap(),
+        )
+        .unwrap();
+    let mut keys: Vec<_> = answer.as_object().unwrap().keys().cloned().collect();
+    keys.sort();
+    assert_eq!(keys, ["generation", "sync", "tree", "vaultPath"]);
+    assert_eq!(answer["tree"][0]["id"], FIRST);
+}
+
+#[test]
 fn building_the_index_tells_how_many_notes_are_read() {
     let vault = Vault::new();
     for index in 0..5 {

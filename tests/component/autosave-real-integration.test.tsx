@@ -81,7 +81,6 @@ const loaded = {
   vaultPath: "/vault",
   generation: 7,
   tree,
-  notes: [],
   sync: { inserted: 0, updated: 0, deleted: 0, warnings: [], pathToId: {} },
 }
 

@@ -7,7 +7,7 @@ import i18n from "@/lib/i18n"
 import type { StoragePort } from "./port"
 import type { DailyNote, NoteTemplate } from "./note-modules-port"
 import { NoteRevisionConflictError } from "./types"
-import { FILE_PREFIX, TREE_KEY, WEB_VAULT, flattenWebNotes } from "./web-tree"
+import { FILE_PREFIX, TREE_KEY, WEB_VAULT } from "./web-tree"
 import {
   removeWebFrontmatterProperty,
   splitWebFrontmatter,
@@ -929,17 +929,10 @@ export class WebAdapterCore implements StoragePort {
 
   async loadVaultData(_vaultPath: string): Promise<LoadVaultResult> {
     const tree = webGetTree()
-    const notes = flattenWebNotes(tree).map((item) => ({
-      id: item.id,
-      path: item.path ?? item.id,
-      title: item.name,
-      wordCount: (webGet(FILE_PREFIX + item.id) ?? "").split(/\s+/).filter(Boolean).length,
-    }))
     return {
       generation: 0,
       vaultPath: WEB_VAULT,
       tree: webTreeWithBundleMembers(tree),
-      notes,
       sync: { inserted: 0, updated: 0, deleted: 0, warnings: [], pathToId: {} },
     }
   }

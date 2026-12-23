@@ -9,6 +9,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window"
 import { FileRevisionConflictError, NoteRevisionConflictError } from "../../src/lib/storage/types"
 import { StorageOperationError } from "../../src/lib/storage/operation-error"
 import { joinStoragePath } from "../../src/lib/storage/storage-path"
+import { flattenWebNotes } from "../../src/lib/storage/web-tree"
 import {
   saveRecoveryDraft,
   scheduleRecoveryDraft,
@@ -844,7 +845,7 @@ export const nativeNoteCases: Array<{
       )
       const refreshed = await adapter.loadActiveVaultData()
       check(
-        refreshed.notes.some((indexed) => indexed.id === note.primaryId),
+        flattenWebNotes(refreshed.tree).some((indexed) => indexed.id === note.primaryId),
         "Failed deletion leaves the note visible in the index",
       )
     },
