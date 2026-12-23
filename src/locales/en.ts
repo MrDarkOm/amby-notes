@@ -3689,6 +3689,8 @@ export const en = {
     identityReadOnly: "Could not determine amby-id: fix the YAML or the ID conflict.",
     losslessSourceOnly:
       "This note is open in Source mode: it contains Markdown the visual editor cannot save without loss (for example, link definitions or mixed line endings).",
+    tooLargeForPhone:
+      "This note is open in Source mode: it is too large for the visual editor on a phone. The text can be edited.",
     invalidFrontmatter: "Invalid YAML: properties are unavailable, the text can be edited.",
     unterminatedFrontmatter:
       "The YAML closing “---” is missing. The source is shown; properties are unavailable.",

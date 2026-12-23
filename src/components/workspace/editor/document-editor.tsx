@@ -28,7 +28,9 @@ import type { DocumentMenuArgs } from "./document-menu"
 import {
   hasMixedLineEndings,
   inspectMarkdownCompatibility,
+  type MarkdownCompatibility,
   noteEditingPolicy,
+  tooLargeForPhone,
 } from "./note-editing-policy"
 import { requestSourceRewriteSnapshot } from "../autosave/source-rewrite"
 import type { DocumentViewMode, EditorLayer } from "./use-document-view-mode"
@@ -323,10 +325,17 @@ export function DocumentEditor({
   )
   const undo = React.useCallback(() => editorRef.current?.undo(), [])
   const redo = React.useCallback(() => editorRef.current?.redo(), [])
+  const checkForLive = React.useCallback(
+    (body: string, source?: string): MarkdownCompatibility =>
+      touch && tooLargeForPhone(body)
+        ? { ok: false, reason: "too_large_for_phone" }
+        : inspectMarkdownCompatibility(body, source),
+    [touch],
+  )
   // Compatibility of the note as loaded decides whether Live Preview is forced off.
   const loadedCompatibility = React.useMemo(
-    () => inspectMarkdownCompatibility(currentAdmission.content, currentAdmission.source),
-    [currentAdmission.content, currentAdmission.source],
+    () => checkForLive(currentAdmission.content, currentAdmission.source),
+    [checkForLive, currentAdmission.content, currentAdmission.source],
   )
   // Compatibility of the current text only gates the user's own switch back to Live. It
   // reads the whole note several times, so it is checked when the switch is asked for,
@@ -476,15 +485,19 @@ export function DocumentEditor({
         // frontmatter envelope has no safe body and never allows it.
         const unterminated = document?.noteProperties?.frontmatterStatus === "unterminated"
         const current = currentTextRef.current
-        if (unterminated || !inspectMarkdownCompatibility(current.content, current.source).ok)
-          return
+        if (unterminated || !checkForLive(current.content, current.source).ok) return
         if (editingPolicy.sourceOnly) setAdmission((current) => ({ ...current, unlocked: true }))
       }
       editorRef.current?.flush()
       setEditorSelection(editorRef.current?.getMarkdownSelection() ?? editorSelectionRef.current)
       onViewModeChange?.(mode)
     },
-    [onViewModeChange, editingPolicy.sourceOnly, document?.noteProperties?.frontmatterStatus],
+    [
+      onViewModeChange,
+      checkForLive,
+      editingPolicy.sourceOnly,
+      document?.noteProperties?.frontmatterStatus,
+    ],
   )
 
   const notePagesFlag = readNotePagesFlag(document?.noteProperties?.properties)

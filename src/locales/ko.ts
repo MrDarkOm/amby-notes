@@ -3771,6 +3771,8 @@ export const ko = {
     identityReadOnly: "amby-id를 확인할 수 없습니다. YAML 또는 ID 충돌을 수정하세요.",
     losslessSourceOnly:
       "이 노트는 소스 모드로 열려 있습니다. 시각 편집기가 손실 없이 저장할 수 없는 Markdown(예: 링크 정의, 혼합된 줄바꿈)이 포함되어 있습니다.",
+    tooLargeForPhone:
+      "이 노트는 소스 모드로 열려 있습니다. 휴대폰의 시각 편집기에는 너무 큽니다. 텍스트는 편집할 수 있습니다.",
     invalidFrontmatter: "올바르지 않은 YAML: 속성을 사용할 수 없으며 텍스트는 편집할 수 있습니다.",
     unterminatedFrontmatter:
       "YAML 닫는 “---”가 없습니다. 소스를 표시하며 속성은 사용할 수 없습니다.",

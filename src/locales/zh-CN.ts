@@ -3643,6 +3643,7 @@ export const zhCN = {
     identityReadOnly: "无法确定 amby-id：请修复 YAML 或 ID 冲突。",
     losslessSourceOnly:
       "此笔记已在源码模式下打开：其中包含可视化编辑器无法无损保存的 Markdown（例如链接定义或混合换行符）。",
+    tooLargeForPhone: "此笔记已在源码模式下打开：它对手机上的可视化编辑器来说太大。文本可以编辑。",
     invalidFrontmatter: "YAML 无效：属性不可用，但可以编辑文本。",
     unterminatedFrontmatter: "缺少 YAML 结尾的“---”。显示的是源码，属性不可用。",
   },

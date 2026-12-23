@@ -3906,6 +3906,8 @@ export const de = {
       "amby-id konnte nicht ermittelt werden: Beheben Sie das YAML oder den ID-Konflikt.",
     losslessSourceOnly:
       "Diese Notiz ist im Quelltextmodus geöffnet: Sie enthält Markdown, das der visuelle Editor nicht verlustfrei speichern kann (zum Beispiel Link-Definitionen oder gemischte Zeilenenden).",
+    tooLargeForPhone:
+      "Diese Notiz ist im Quelltextmodus geöffnet: Für den visuellen Editor auf dem Smartphone ist sie zu groß. Der Text kann bearbeitet werden.",
     invalidFrontmatter:
       "Ungültiges YAML: Eigenschaften sind nicht verfügbar, der Text kann bearbeitet werden.",
     unterminatedFrontmatter:

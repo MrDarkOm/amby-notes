@@ -3851,6 +3851,8 @@ export const pl = {
     identityReadOnly: "Nie udało się ustalić amby-id: popraw YAML lub konflikt identyfikatorów.",
     losslessSourceOnly:
       "Ta notatka jest otwarta w trybie Źródło: zawiera Markdown, którego edytor wizualny nie może zapisać bez strat (na przykład definicje linków lub różne zakończenia wierszy).",
+    tooLargeForPhone:
+      "Ta notatka jest otwarta w trybie Źródło: jest za duża dla edytora wizualnego na telefonie. Tekst można edytować.",
     invalidFrontmatter: "Nieprawidłowy YAML: właściwości są niedostępne, tekst można edytować.",
     unterminatedFrontmatter:
       "Brak zamykającego „---” w YAML. Pokazano źródło; właściwości są niedostępne.",

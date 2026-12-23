@@ -3872,6 +3872,8 @@ export const es = {
     identityReadOnly: "No se pudo determinar amby-id: corrige el YAML o el conflicto de ID.",
     losslessSourceOnly:
       "Esta nota está abierta en modo Código fuente: contiene Markdown que el editor visual no puede guardar sin pérdidas (por ejemplo, definiciones de enlaces o saltos de línea mixtos).",
+    tooLargeForPhone:
+      "Esta nota está abierta en modo Código fuente: es demasiado grande para el editor visual en un teléfono. El texto se puede editar.",
     invalidFrontmatter:
       "YAML no válido: las propiedades no están disponibles, pero el texto se puede editar.",
     unterminatedFrontmatter:

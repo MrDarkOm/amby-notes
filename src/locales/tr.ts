@@ -3796,6 +3796,8 @@ export const tr = {
     identityReadOnly: "amby-id belirlenemedi: YAML’yi veya kimlik çakışmasını düzeltin.",
     losslessSourceOnly:
       "Bu not Kaynak modunda açık: görsel düzenleyicinin kayıpsız kaydedemeyeceği Markdown içeriyor (örneğin bağlantı tanımları veya karışık satır sonları).",
+    tooLargeForPhone:
+      "Bu not Kaynak modunda açık: telefondaki görsel düzenleyici için çok büyük. Metin düzenlenebilir.",
     invalidFrontmatter: "Geçersiz YAML: özellikler kullanılamıyor, metin düzenlenebilir.",
     unterminatedFrontmatter:
       "YAML kapanış “---” satırı eksik. Kaynak gösteriliyor; özellikler kullanılamıyor.",

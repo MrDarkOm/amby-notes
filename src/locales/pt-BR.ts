@@ -3856,6 +3856,8 @@ export const ptBR = {
     identityReadOnly: "Não foi possível determinar o amby-id: corrija o YAML ou o conflito de ID.",
     losslessSourceOnly:
       "Esta nota está aberta no modo Código-fonte: ela contém Markdown que o editor visual não consegue salvar sem perdas (por exemplo, definições de links ou finais de linha mistos).",
+    tooLargeForPhone:
+      "Esta nota está aberta no modo Código-fonte: ela é grande demais para o editor visual no celular. O texto pode ser editado.",
     invalidFrontmatter:
       "YAML inválido: as propriedades estão indisponíveis, mas o texto pode ser editado.",
     unterminatedFrontmatter:

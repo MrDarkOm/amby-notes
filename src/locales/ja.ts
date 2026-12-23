@@ -3812,6 +3812,8 @@ export const ja = {
     identityReadOnly: "amby-idを特定できませんでした。YAMLまたはIDの競合を修正してください。",
     losslessSourceOnly:
       "このノートはソースモードで開いています。ビジュアルエディターでは損失なしに保存できないMarkdown（リンク定義や混在した改行コードなど）が含まれています。",
+    tooLargeForPhone:
+      "このノートはソースモードで開いています。スマートフォンのビジュアルエディターには大きすぎます。テキストは編集できます。",
     invalidFrontmatter:
       "YAMLが正しくありません。プロパティは利用できませんが、テキストは編集できます。",
     unterminatedFrontmatter:

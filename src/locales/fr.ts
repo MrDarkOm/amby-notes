@@ -3893,6 +3893,8 @@ export const fr = {
     identityReadOnly: "Impossible de déterminer amby-id : corrigez le YAML ou le conflit d'ID.",
     losslessSourceOnly:
       "Cette note est ouverte en mode Source : elle contient du Markdown que l'éditeur visuel ne peut pas enregistrer sans perte (par exemple des définitions de liens ou des fins de ligne mixtes).",
+    tooLargeForPhone:
+      "Cette note est ouverte en mode Source : elle est trop volumineuse pour l'éditeur visuel sur un téléphone. Le texte reste modifiable.",
     invalidFrontmatter:
       "YAML non valide : les propriétés sont indisponibles, le texte reste modifiable.",
     unterminatedFrontmatter:
