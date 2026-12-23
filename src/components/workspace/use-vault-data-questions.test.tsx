@@ -7,6 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import i18n from "@/lib/i18n"
 import { confirm } from "@/lib/confirm"
 import * as storage from "@/lib/storage"
+import { emit, listen } from "@tauri-apps/api/event"
+import { VAULT_LEAVING_EVENT } from "./windows/vault-window-lifecycle"
 import { StorageOperationError } from "@/lib/storage/operation-error"
 import { flushBeforeLeaving } from "./autosave/autosave-lifecycle"
 import { useVaultData } from "./use-vault-data"
@@ -23,6 +25,11 @@ vi.mock("@tauri-apps/api/event", () => ({
 const closeWindow = vi.hoisted(() => ({
   handler: null as null | ((event: { preventDefault: () => void }) => Promise<void>),
   destroy: vi.fn(async () => {}),
+}))
+const otherWindows = vi.hoisted(() => ({ save: vi.fn(async () => true) }))
+vi.mock("@/lib/flush-all-windows", () => ({
+  answerFlushRequests: vi.fn(async () => () => {}),
+  flushEditingWindows: otherWindows.save,
 }))
 vi.mock("@tauri-apps/api/window", () => ({
   getCurrentWindow: () => ({
@@ -95,6 +102,58 @@ beforeEach(async () => {
   useNoticeToastStore.setState(useNoticeToastStore.getInitialState())
 })
 afterEach(cleanup)
+
+describe("other windows while the vault is switched", () => {
+  const leaving = () =>
+    vi
+      .mocked(emit)
+      .mock.calls.filter(([name]) => name === VAULT_LEAVING_EVENT)
+      .map(([, payload]) => (payload as { leaving: boolean }).leaving)
+  beforeEach(() => {
+    vi.mocked(emit).mockClear()
+    otherWindows.save.mockReset().mockResolvedValue(true)
+    useVaultStore.setState({ vault: "/old", generation: 1 })
+  })
+
+  it("stop editing and save before the other vault is opened", async () => {
+    otherWindows.save.mockImplementation(async () => {
+      expect(leaving()).toEqual([true])
+      expect(storage.loadVaultData).not.toHaveBeenCalled()
+      return true
+    })
+    await load()
+    expect(otherWindows.save).toHaveBeenCalledTimes(1)
+    expect(useVaultStore.getState().vault).toBe("/new")
+    expect(leaving()).toEqual([true])
+  })
+
+  it("asks when one of them could not keep its text, and lets them edit again on Cancel", async () => {
+    otherWindows.save.mockResolvedValue(false)
+    vi.mocked(confirm).mockResolvedValue(false)
+    await load()
+    expect(storage.loadVaultData).not.toHaveBeenCalled()
+    expect(leaving()).toEqual([true, false])
+  })
+
+  it("lets them edit again when the opening failed", async () => {
+    vi.mocked(storage.loadVaultData).mockRejectedValue(new Error("no"))
+    await load()
+    expect(leaving()).toEqual([true, false])
+  })
+
+  it("follows a switch that another window makes", async () => {
+    await load("/old")
+    const heard = vi.mocked(listen).mock.calls.filter(([name]) => name === VAULT_LEAVING_EVENT)
+    const send = (leaves: boolean) =>
+      act(() =>
+        heard[heard.length - 1][1]({ payload: { leaving: leaves, from: "note-1" } } as never),
+      )
+    send(true)
+    expect(useVaultStore.getState().switching).toBe(true)
+    send(false)
+    expect(useVaultStore.getState().switching).toBe(false)
+  })
+})
 
 describe("switching a vault after a failed save", () => {
   beforeEach(() => {

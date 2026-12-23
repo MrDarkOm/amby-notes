@@ -33,7 +33,7 @@ import {
 import { requestSourceRewriteSnapshot } from "../autosave/source-rewrite"
 import type { DocumentViewMode, EditorLayer } from "./use-document-view-mode"
 import { NoteNotices } from "../note-notices/note-notices"
-import { useVaultStore } from "../use-vault-store"
+import { isLeavingVault, useVaultStore } from "../use-vault-store"
 import { useNoteNoticesStore } from "../note-notices/use-note-notices-store"
 import { editorSurfaceLeases, type EditorSurface } from "../database/peek/editor-surface-lease"
 import { WorkspaceSurfacePortalContext } from "./workspace-surface-context"
@@ -359,7 +359,7 @@ export function DocumentEditor({
   )
   // The text was saved when the change to another vault began. What would be typed while that vault
   // is read could no longer be saved.
-  const leavingVault = useVaultStore((state) => state.switching && state.vault !== null)
+  const leavingVault = useVaultStore(isLeavingVault)
   const effectiveLocked =
     isLocked || editingPolicy.readOnly || blockedByOtherSurface || draftPending || leavingVault
   const effectiveViewMode = editingPolicy.sourceOnly ? "source" : viewMode

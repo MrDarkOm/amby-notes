@@ -31,7 +31,7 @@ import { confirmations } from "@/lib/confirmations"
 import { useTreeMessageStore } from "./tree/use-tree-message-store"
 import { useAppNoticesStore } from "./notices/use-app-notices-store"
 import { adoptAsyncDisposer } from "@/lib/async-disposable"
-import { answerFlushRequests } from "@/lib/flush-all-windows"
+import { answerFlushRequests, flushEditingWindows } from "@/lib/flush-all-windows"
 import {
   applySessionRemap,
   sessionPathIds,
@@ -86,7 +86,9 @@ import {
   ownsVaultWatcher,
   planVaultStartup,
   VAULT_ACTIVATED_EVENT,
+  VAULT_LEAVING_EVENT,
   type VaultActivatedPayload,
+  type VaultLeavingPayload,
 } from "./windows/vault-window-lifecycle"
 import { findArchivedCopy, isArchivePath } from "./sync/restore-archived-note"
 import {
@@ -293,6 +295,15 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
 
   // ── loadVault ───────────────────────────────────────────────────────────────
 
+  async function announceLeaving(leaving: boolean) {
+    await emit(VAULT_LEAVING_EVENT, {
+      leaving,
+      from: windowLabel,
+    } satisfies VaultLeavingPayload).catch((error) =>
+      logger.warn("vault_switch.broadcast_failed", { errorType: errorType(error) }),
+    )
+  }
+
   async function loadVault(path: string | null, activateBackend = true) {
     const currentVault = useVaultStore.getState().vault
     if (switchRef.current.inFlight) return
@@ -312,6 +323,8 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
     switchRef.current = { inFlight: true, requestId }
     useVaultStore.setState({ switching: true })
     const oldGeneration = useVaultStore.getState().generation
+    let announced = false
+    let acceptedLoss = false
     try {
       if (currentVault) {
         // A failed save keeps its recovery draft, so a switch may go on after a question. When the draft
@@ -322,6 +335,7 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
             failureCode: "recovery_draft_failed",
           })
           if (!(await confirm(confirmations.switchWithUnsavedText()))) return
+          acceptedLoss = true
         } else if (!flush.flushed && !(await confirm(confirmations.switchAfterSaveFailure()))) {
           return
         }
@@ -381,6 +395,15 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
             return
           }
         }
+      }
+      if (desktop && activateBackend && currentVault) {
+        // The other windows stop editing and save first: afterwards neither a save nor a draft of
+        // the old vault is accepted.
+        announced = true
+        await announceLeaving(true)
+        const saved = await flushEditingWindows().catch(() => false)
+        if (!saved && !acceptedLoss && !(await confirm(confirmations.switchWithUnsavedText())))
+          return
       }
       await flushIconsFavorites()
       const loaded = activateBackend ? await openVault(path!) : await loadActiveVaultData()
@@ -554,6 +577,7 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
         })
       }
     } finally {
+      if (announced && useVaultStore.getState().vault === currentVault) await announceLeaving(false)
       if (switchRef.current.requestId === requestId) {
         switchRef.current = { ...switchRef.current, inFlight: false }
         useVaultStore.setState({ switching: false, preparing: null })
@@ -572,6 +596,7 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
       listen<VaultActivatedPayload>(VAULT_ACTIVATED_EVENT, (event) => {
         if (activationMatchesCurrentVault(event.payload, useVaultStore.getState().vault)) {
           setBackendGeneration(event.payload.generation)
+          if (!switchRef.current.inFlight) useVaultStore.setState({ switching: false })
           return
         }
         void loadVaultRef.current(event.payload.path, false)
@@ -580,6 +605,18 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
         logger.warn("vault_switch.broadcast_listen_failed", { errorType: errorType(error) }),
     )
   }, [desktop, setBackendGeneration])
+
+  React.useEffect(() => {
+    if (!desktop) return
+    return adoptAsyncDisposer(
+      listen<VaultLeavingPayload>(VAULT_LEAVING_EVENT, ({ payload }) => {
+        if (payload.from === windowLabel || switchRef.current.inFlight) return
+        useVaultStore.setState({ switching: payload.leaving })
+      }),
+      (error) =>
+        logger.warn("vault_switch.broadcast_listen_failed", { errorType: errorType(error) }),
+    )
+  }, [desktop, windowLabel])
 
   // A backgrounded renderer may be suspended before Tiptap's 200 ms serializer
   // timer fires. Run the same ordered editor → autosave flush used by close and

@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/context-menu"
 import type { EditorViewSession } from "./editor-view-session"
 import { REVEAL_ANCHOR_EVENT } from "../anchor-navigation"
+import { isLeavingVault, useVaultStore } from "../use-vault-store"
 import { TiptapEditor } from "../tiptap/TiptapEditor"
 import { StableEditorFrame } from "./stable-editor-frame"
 import { useScrollbarCompensation } from "./use-scrollbar-compensation"
@@ -400,8 +401,12 @@ export function DocumentBody({
   // A canvas or sketch whose draft question was closed without an answer is read only until it is answered.
   const canvasHeld = useHeldDraftGate(canvasLayerPath(docPath), activeLayer === "canvas")
   const sketchHeld = useHeldDraftGate(sketchLayerPath(docPath), activeLayer === "sketch")
-  const canvasLocked = isLayerLocked(lockedFileIds, viewModes, docId, "canvas") || canvasHeld
-  const sketchLocked = isLayerLocked(lockedFileIds, viewModes, docId, "sketch") || sketchHeld
+  // As for the text of the note: what is drawn while another vault is read could not be saved.
+  const leavingVault = useVaultStore(isLeavingVault)
+  const canvasLocked =
+    isLayerLocked(lockedFileIds, viewModes, docId, "canvas") || canvasHeld || leavingVault
+  const sketchLocked =
+    isLayerLocked(lockedFileIds, viewModes, docId, "sketch") || sketchHeld || leavingVault
 
   const activeLayerMeta =
     LAYER_OPTIONS.find((option) => option.id === activeLayer) ?? LAYER_OPTIONS[0]
