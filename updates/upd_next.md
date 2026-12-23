@@ -227,3 +227,4 @@
 - **Focus ring on a Mac** — moving through the buttons with Option+Tab shows the focus ring, as Tab does.
 - **What's new** — after an update Amby opens a page about the new version once, in its own tab, and leaves your other tabs as they were. A new installation does not show it. Releases you skipped are unfolded on it. Settings → About opens the page at any time. It works offline, in all 13 languages and in your theme.
 - **Test tooling** — the large-vault benchmark keeps the Mac awake while it measures and hides its test vaults from Spotlight, which used to distort the results.
+- **French interface** — plugins are called "plugins" everywhere; some texts said "extensions".

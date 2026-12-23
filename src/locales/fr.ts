@@ -335,7 +335,7 @@ export const fr = {
       editor: "Éditeur",
       shortcuts: "Raccourcis clavier",
       modules: "Modules intégrés",
-      plugins: "Extensions",
+      plugins: "Plugins",
       sync: "Synchronisation",
       about: "À propos",
     },
@@ -411,7 +411,7 @@ export const fr = {
     plugins: {
       store: "Parcourir",
       officialBadge: "Officiel",
-      search: "Rechercher des extensions",
+      search: "Rechercher des plugins",
       officialOnly: "Officiels uniquement",
       storeBack: "Retour aux plugins",
       installedOnly: "Installés uniquement",
@@ -434,48 +434,47 @@ export const fr = {
       disablePlugin: "Désactiver",
       shareLink: "Partager le lien",
       linkCopied: "Lien copié",
-      noSearchResults: "Aucune extension ne correspond à la recherche.",
+      noSearchResults: "Aucun plugin ne correspond à la recherche.",
       checkUpdates: "Rechercher des mises à jour",
       checkingUpdates: "Recherche de mises à jour…",
       autoUpdate: "Mise à jour automatique des plugins",
-      upToDate: "Toutes les extensions sont à jour.",
-      checkIncomplete: "Certaines extensions n’ont pas pu être vérifiées. Réessayez.",
+      upToDate: "Tous les plugins sont à jour.",
+      checkIncomplete: "Certains plugins n’ont pas pu être vérifiés. Réessayez.",
       currentVersion: "Version {{version}}",
       updatesFound: "{{count}} mises à jour disponibles",
       updatesFound_one: "{{count}} mise à jour disponible",
       updatesFound_many: "{{count}} mises à jour disponibles",
-      storeDescription: "Extensions disponibles",
+      storeDescription: "Plugins disponibles",
       storeMetadata: "{{author}} · v{{version}}",
-      storeCommunityEmptyTitle: "Aucune extension de la communauté pour le moment",
-      storeCommunitySubmitLink: "Comment proposer une extension",
-      empty: "Aucune extension installée.",
+      storeCommunityEmptyTitle: "Aucun plugin de la communauté pour le moment",
+      storeCommunitySubmitLink: "Comment proposer un plugin",
+      empty: "Aucun plugin installé.",
       install: "Installer",
       installing: "Installation…",
-      installed: "Installée",
+      installed: "Installé",
       update: "Mettre à jour",
       updating: "Mise à jour…",
       incompatible: "Incompatible",
       download: "Télécharger",
       downloading: "Téléchargement…",
       needsDownload: "Téléchargement requis",
-      needsDownloadTitle: "« {{name}} » doit être téléchargée",
+      needsDownloadTitle: "« {{name}} » doit être téléchargé",
       needsDownloadDescription:
-        "Cette extension est désormais distribuée séparément. Vos fichiers sont intacts. Cliquez sur « Télécharger » pour l’installer et l’activer.",
+        "Ce plugin est désormais distribué séparément. Vos fichiers sont intacts. Cliquez sur « Télécharger » pour l’installer et l’activer.",
       remove: "Retirer",
-      disabledTitle: "Extension désactivée",
-      disabledDescription: "Activez l’extension pour ouvrir ses réglages.",
-      loadFailed: "Impossible de charger les extensions. Rouvrez cette section.",
-      enableAfterInstallFailed:
-        "L’extension est installée. Activez-la dans les réglages des extensions.",
-      toggleFailed: "Impossible de modifier l’état de l’extension. Réessayez.",
-      removeFailed: "Impossible de supprimer l’extension. Réessayez.",
+      disabledTitle: "Plugin désactivé",
+      disabledDescription: "Activez le plugin pour ouvrir ses réglages.",
+      loadFailed: "Impossible de charger les plugins. Rouvrez cette section.",
+      enableAfterInstallFailed: "Le plugin est installé. Activez-le dans les réglages des plugins.",
+      toggleFailed: "Impossible de modifier l’état du plugin. Réessayez.",
+      removeFailed: "Impossible de supprimer le plugin. Réessayez.",
       presetMissingTitle: "Installation requise",
-      presetMissingDescription: "Le préréglage « {{name}} » nécessite les extensions suivantes.",
+      presetMissingDescription: "Le préréglage « {{name}} » nécessite les plugins suivants.",
       presetInstallAction: "Tout installer",
       presetInstallProgress: "Installation ({{current}}/{{total}})…",
-      addOwn: "Ajouter votre extension",
+      addOwn: "Ajouter votre plugin",
       addOwnDescription:
-        "Installez une extension à partir d’une archive ZIP, d’un fichier .amby-pkg ou d’un dépôt GitHub.",
+        "Installez un plugin à partir d’une archive ZIP, d’un fichier .amby-pkg ou d’un dépôt GitHub.",
       addOwnTabFile: "Fichier ZIP ou paquet",
       addOwnTabGithub: "Lien GitHub",
       chooseFile: "Choisir un fichier…",
@@ -489,22 +488,21 @@ export const fr = {
       checkAndInstall: "Installer",
       checking: "Vérification…",
       developerMode: "Mode développeur",
-      loadDevelopmentFolder: "Charger un dossier d’extension…",
+      loadDevelopmentFolder: "Charger un dossier de plugin…",
       developmentBadge: "Développement",
       reloadDevelopment: "Recharger",
       disconnectDevelopment: "Déconnecter",
       developmentOverridesInstalled:
-        "Ce dossier a priorité sur l’extension installée. Déconnectez-le pour réutiliser la version installée.",
+        "Ce dossier a priorité sur le plugin installé. Déconnectez-le pour réutiliser la version installée.",
       developmentFolderFailed:
-        "Impossible de charger le dossier de l’extension. Vérifiez le manifeste et les fichiers compilés, puis sélectionnez à nouveau le dossier.",
+        "Impossible de charger le dossier du plugin. Vérifiez le manifeste et les fichiers compilés, puis sélectionnez à nouveau le dossier.",
       developmentAlreadyConnected:
-        "Ce dossier ou une extension portant cet identifiant est déjà connecté. Déconnectez-le avant de le reconnecter.",
+        "Ce dossier ou un plugin portant cet identifiant est déjà connecté. Déconnectez-le avant de le reconnecter.",
       developmentListFailed:
-        "Impossible de lire les dossiers d’extensions connectés. Rouvrez cette page pour réessayer.",
-      developmentReloadFailed: "Impossible de recharger l’extension. Réessayez.",
-      developmentDisconnectFailed:
-        "Impossible de déconnecter le dossier de l’extension. Réessayez.",
-      thirdPartyBadge: "Tierce",
+        "Impossible de lire les dossiers de plugins connectés. Rouvrez cette page pour réessayer.",
+      developmentReloadFailed: "Impossible de recharger le plugin. Réessayez.",
+      developmentDisconnectFailed: "Impossible de déconnecter le dossier du plugin. Réessayez.",
+      thirdPartyBadge: "Tiers",
       safeMode: "Mode sans échec",
       safeModeHint:
         "Désactive tous les plugins sans les désinstaller. Utile si un plugin pose problème.",
@@ -513,9 +511,9 @@ export const fr = {
       thirdPartyOffDescription:
         "Ce plugin n’est pas créé par Amby. Autorisez les plugins tiers pour l’exécuter. Ses réglages et les fichiers de votre coffre sont conservés.",
       enableThirdPartyAction: "Autoriser les plugins tiers",
-      communityEnabledTitle: "Extension activée",
-      communityEnabledDescription: "Cette extension n’a pas de réglages supplémentaires.",
-      sourceZip: "Installée depuis un fichier",
+      communityEnabledTitle: "Plugin activé",
+      communityEnabledDescription: "Ce plugin n’a pas de réglages supplémentaires.",
+      sourceZip: "Installé depuis un fichier",
       sourceGithub: "GitHub : {{repo}}",
       authorLink: "Site de l’auteur",
       updateAvailable: "Mise à jour disponible : v{{version}}",
@@ -550,13 +548,13 @@ export const fr = {
         "Ce module n’a pas d’options supplémentaires. Utilisez le commutateur ci-dessus pour le gérer.",
       packages: {
         failures: {
-          CATALOG_ERROR: "L’extension ou sa version précédente est introuvable. Rien n’a changé.",
+          CATALOG_ERROR: "Le plugin ou sa version précédente est introuvable. Rien n’a changé.",
           INCOMPATIBLE_VERSION:
-            "L’extension n’est pas compatible avec cette version d’Amby et n’a donc pas été installée. Mettez Amby à jour ou choisissez une autre version de l’extension.",
+            "Le plugin n’est pas compatible avec cette version d’Amby et n’a donc pas été installé. Mettez Amby à jour ou choisissez une autre version du plugin.",
           UNSATISFIED_DEPENDENCIES:
-            "Cette extension nécessite d’autres extensions qui sont absentes ou incompatibles. Installez des versions compatibles, puis réessayez. Rien n’a changé.",
+            "Ce plugin nécessite d’autres plugins qui sont absents ou incompatibles. Installez des versions compatibles, puis réessayez. Rien n’a changé.",
           PATH_TRAVERSAL:
-            "Le paquet contient des chemins non autorisés et n’a donc pas été installé. Vos notes et vos extensions sont intactes.",
+            "Le paquet contient des chemins non autorisés et n’a donc pas été installé. Vos notes et vos plugins sont intacts.",
           CHECKSUM_MISMATCH:
             "Les fichiers du paquet sont endommagés (la somme de contrôle ne correspond pas). Rien n’a été installé ; téléchargez à nouveau le paquet.",
           INVALID_SIGNATURE:
@@ -564,27 +562,27 @@ export const fr = {
           STAGING_FAILED:
             "Le paquet n’a pas pu être récupéré ou vérifié. Vérifiez le fichier et la connexion, puis réessayez ; rien n’a changé.",
           PUBLISH_FAILED:
-            "Le paquet a été vérifié mais n’a pas pu être installé. La version précédente de l’extension est conservée. Réessayez.",
+            "Le paquet a été vérifié mais n’a pas pu être installé. La version précédente du plugin est conservée. Réessayez.",
           UNINSTALL_FAILED:
-            "L’extension n’a pas pu être supprimée. Vos notes et les données de l’extension sont intactes. Réessayez.",
+            "Le plugin n’a pas pu être supprimé. Vos notes et les données du plugin sont intactes. Réessayez.",
           INVALID_PACKAGE:
-            "Ce n’est pas un paquet d’extension Amby : le fichier ne contient aucune description d’extension. Rien n’a été installé.",
+            "Ce n’est pas un paquet de plugin Amby : le fichier ne contient aucune description de plugin. Rien n’a été installé.",
           NOT_FOR_AMBY:
-            "Cette extension n’est pas conçue pour Amby (apiVersion manque dans manifest.json). Les extensions Obsidian sont incompatibles avec Amby. Rien n’a été installé.",
+            "Ce plugin n’est pas conçu pour Amby (apiVersion manque dans manifest.json). Les plugins Obsidian sont incompatibles avec Amby. Rien n’a été installé.",
           RESERVED_ID:
-            "Cet identifiant est réservé par Amby. Une extension tierce ne peut pas l’utiliser. Rien n’a été installé.",
+            "Cet identifiant est réservé par Amby. Un plugin tiers ne peut pas l’utiliser. Rien n’a été installé.",
           INVALID_ARCHIVE:
-            "L’archive ne respecte pas le format des extensions Amby. Elle doit contenir uniquement manifest.json, main.js et éventuellement styles.css. Rien n’a été installé.",
+            "L’archive ne respecte pas le format des plugins Amby. Elle doit contenir uniquement manifest.json, main.js et éventuellement styles.css. Rien n’a été installé.",
           INVALID_GITHUB_REPO:
             "Saisissez un lien de dépôt GitHub valide (owner/name ou https://github.com/owner/name).",
           RELEASE_NOT_FOUND:
-            "Aucune version compatible de l’extension n’a été trouvée dans ce dépôt GitHub. Vérifiez le lien et la connexion. Rien n’a été installé.",
+            "Aucune version compatible du plugin n’a été trouvée dans ce dépôt GitHub. Vérifiez le lien et la connexion. Rien n’a été installé.",
           THIRD_PARTY_DISABLED:
-            "Les extensions tierces sont désactivées. Activez-les dans les réglages des extensions pour les utiliser.",
+            "Les plugins tiers sont désactivés. Activez-les dans les réglages des plugins pour les utiliser.",
           VERSION_NOT_NEWER:
             "Cette version ou une version plus récente est déjà installée. Rien n’a changé.",
           general:
-            "L’action sur l’extension a échoué. Rien n’a changé. Réessayez ; si l’échec persiste, signalez le code : {{code}}.",
+            "L’action sur le plugin a échoué. Rien n’a changé. Réessayez ; si l’échec persiste, signalez le code : {{code}}.",
         },
       },
       tags: "Tags",
@@ -948,15 +946,15 @@ export const fr = {
   },
   confirmations: {
     removePlugin: {
-      title: "Supprimer l’extension « {{name}} » ?",
+      title: "Supprimer le plugin « {{name}} » ?",
       description:
-        "Vos fichiers restent dans le coffre et réapparaissent dans l’extension après sa réinstallation.",
+        "Vos fichiers restent dans le coffre et réapparaissent dans le plugin après sa réinstallation.",
       confirm: "Retirer",
     },
     installCommunityPlugin: {
-      title: "Installer l’extension tierce « {{name}} » ?",
+      title: "Installer le plugin tiers « {{name}} » ?",
       description:
-        "Cette extension de {{author}} n’a pas été vérifiée par Amby. Elle aura un accès complet à votre coffre. Installez uniquement des extensions d’auteurs en qui vous avez confiance.",
+        "Ce plugin de {{author}} n’a pas été vérifié par Amby. Il aura un accès complet à votre coffre. Installez uniquement des plugins d’auteurs en qui vous avez confiance.",
       confirm: "Installer",
     },
     enableThirdPartyPlugins: {
@@ -1025,7 +1023,7 @@ export const fr = {
       backupsHint:
         "Copies des coffres dans le dossier backups/ (supprimées automatiquement après 14 jours).",
       vaultsStay:
-        "Vos coffres, vos notes, vos pièces jointes, le dossier .amby de chaque coffre et les extensions installées restent intactes.",
+        "Vos coffres, vos notes, vos pièces jointes, le dossier .amby de chaque coffre et les plugins installés restent intacts.",
       confirm: "Supprimer et redémarrer",
     },
     connectMcpClient: {
@@ -2466,20 +2464,20 @@ export const fr = {
         line: "La connexion est supprimée ; vous pouvez retirer la clé du trousseau à la main.",
       },
       pluginDevelopmentFailedLine:
-        "Vos fichiers sont intacts. Recompilez l’extension ou rechargez-la dans les paramètres des extensions.",
+        "Vos fichiers sont intacts. Recompilez le plugin ou rechargez-le dans les paramètres des plugins.",
       themeMigration: {
         title: "Certains thèmes nécessitent votre attention",
         line: "Conversion partielle : {{partial}}. Échecs : {{failed}}. Les originaux figurent dans la sauvegarde des paramètres. Importez un fichier corrigé depuis Apparence.",
       },
       pluginFailed: {
-        title: "Impossible de charger l’extension « {{name}} »",
-        line: "Vos fichiers sont intacts. Essayez de réinstaller l’extension dans Réglages → Extensions.",
+        title: "Impossible de charger le plugin « {{name}} »",
+        line: "Vos fichiers sont intacts. Essayez de réinstaller le plugin dans Réglages → Plugins.",
       },
       pluginNeedsDownload: {
-        title: "L’extension « {{name}} » doit être téléchargée",
-        line: "Vos fichiers sont en sécurité et n’ont pas changé. Téléchargez l’extension pour continuer à l’utiliser.",
+        title: "Le plugin « {{name}} » doit être téléchargé",
+        line: "Vos fichiers sont en sécurité et n’ont pas changé. Téléchargez le plugin pour continuer à l’utiliser.",
         failedLine:
-          "Impossible de télécharger l’extension. Vos fichiers sont intacts. Réessayez ou ouvrez Réglages → Extensions.",
+          "Impossible de télécharger le plugin. Vos fichiers sont intacts. Réessayez ou ouvrez Réglages → Plugins.",
         action: "Télécharger",
       },
     },
@@ -4194,15 +4192,15 @@ export const fr = {
   },
   moduleRequired: {
     title: "Ce fichier nécessite le module « {{name}} »",
-    pluginTitle: "Ce fichier nécessite l’extension « {{name}} »",
+    pluginTitle: "Ce fichier nécessite le plugin « {{name}} »",
     description:
       "Le fichier est conservé intact. Activez le module pour une édition enrichie ou affichez le texte source brut.",
     pluginMissingDescription:
-      "Le fichier est intact. Installez l’extension pour travailler dessus ou consultez le texte source.",
+      "Le fichier est intact. Installez le plugin pour travailler dessus ou consultez le texte source.",
     pluginDisabledDescription:
-      "Le fichier est intact. Activez l’extension pour travailler dessus ou consultez le texte source.",
+      "Le fichier est intact. Activez le plugin pour travailler dessus ou consultez le texte source.",
     pluginFailedDescription:
-      "L’extension n’a pas pu être chargée. Le fichier est intact. Essayez de réinstaller l’extension ou consultez le texte source.",
+      "Le plugin n’a pas pu être chargé. Le fichier est intact. Essayez de réinstaller le plugin ou consultez le texte source.",
     enableModule: "Activer le module",
     enablePlugin: "Activer",
     installPlugin: "Installer",
@@ -4248,7 +4246,7 @@ export const fr = {
       journalProblem:
         "Le journal d'une opération inachevée est illisible. Fermez et rouvrez le coffre, puis réessayez ; si cela ne suffit pas, contactez le support.",
       folderNotEmpty:
-        "Ce dossier n'est pas vide et n'est pas un atelier. Un atelier ne se mélange pas à d'autres fichiers : choisissez un autre dossier dans les réglages de l’extension.",
+        "Ce dossier n'est pas vide et n'est pas un atelier. Un atelier ne se mélange pas à d'autres fichiers : choisissez un autre dossier dans les réglages du plugin.",
       sectionNotFound: "La section est introuvable dans l'atelier.",
       cannotRemoveTextSection:
         "La section de texte de l'histoire ne peut pas être retirée de l'atelier.",
@@ -5026,7 +5024,7 @@ export const fr = {
       storageAndFiles: "Stockage et fichiers",
       modulesMeta: "Notes quotidiennes, Modèles, Graphe",
       modulesHeading: "Disponible sur mobile",
-      modulesDesktopNote: "Canevas, Croquis et extensions se configurent sur ordinateur.",
+      modulesDesktopNote: "Canevas, Croquis et plugins se configurent sur ordinateur.",
       diagnostics: "Diagnostic",
       diagnosticsMeta: "Journaux et réinitialisation du stockage sécurisé",
       interfaceMeta: "Îlots, panneaux, affichage",
@@ -5045,7 +5043,7 @@ export const fr = {
       keyboardEmpty: "Aucun bouton sélectionné",
       pluginsMeta: "Géré sur ordinateur",
       pluginsDesktopNote:
-        "Les extensions installées sont synchronisées avec votre coffre. Le mobile affiche uniquement les écrans compatibles tactile.",
+        "Les plugins installés sont synchronisés avec votre coffre. Le mobile affiche uniquement les écrans compatibles tactile.",
     },
   },
   whatsNew: {
