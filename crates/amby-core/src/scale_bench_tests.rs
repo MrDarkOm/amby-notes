@@ -120,6 +120,17 @@ fn open_vault(mut run: Run) {
     run.time("cachedProjectionCheck", || {
         cached_projection_version(&connection, &vault).unwrap()
     });
+    // Also outside the total: what the window asks for before the open, and the size of the answer.
+    run.time("preflight", || {
+        crate::vault_index::preflight_vault(&vault).unwrap()
+    });
+    let answer = run.time("serializeAnswer", || {
+        [
+            serde_json::to_vec(&tree).unwrap().len(),
+            serde_json::to_vec(&notes).unwrap().len(),
+            serde_json::to_vec(&report).unwrap().len(),
+        ]
+    });
 
     // A fixture the app does not read as intended would measure nothing.
     assert_eq!(notes.len(), run.size);
@@ -143,6 +154,9 @@ fn open_vault(mut run: Run) {
         "inserted": report.inserted,
         "updated": report.updated,
         "warnings": report.warnings.len(),
+        "answerBytesTree": answer[0],
+        "answerBytesNotes": answer[1],
+        "answerBytesSync": answer[2],
         "treeRoots": tree.len(),
         "links": count(&connection, "SELECT COUNT(*) FROM links"),
         "tags": count(&connection, "SELECT COUNT(*) FROM tags"),
