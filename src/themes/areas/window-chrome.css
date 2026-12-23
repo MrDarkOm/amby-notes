@@ -437,11 +437,31 @@ html[data-density="compact"]
   border-top-right-radius: 0;
 }
 
-/* The floating panel covers the frame's top and bottom edges, so it draws them itself. */
+/* The floating panel covers the frame's edges, and beside split notes the frame has none, so the
+   panel draws the outline itself. The strip covers its part of the side line. */
 html[data-density="compact"]:not([data-native-glass="true"])
-  :is(.amby-sidebar-overlay--compact-left, .amby-sidebar-overlay--compact-right)
-  .amby-panel-host {
-  border-block: 1px solid var(--color-panel-line);
+  :is(
+    .amby-sidebar-overlay--compact-left,
+    .amby-sidebar-overlay--compact-right,
+    .amby-workspace-frame[data-split]
+  )
+  .amby-panel-shell[data-panel-side]
+  > .amby-panel-host {
+  border: 1px solid var(--color-panel-line);
+}
+
+html[data-density="compact"]:not([data-native-glass="true"])
+  :is(.amby-sidebar-overlay--compact-left, .amby-workspace-frame[data-split])
+  .amby-panel-shell[data-panel-side="left"]
+  > .amby-panel-host {
+  border-bottom-left-radius: 0.9rem;
+}
+
+html[data-density="compact"]:not([data-native-glass="true"])
+  :is(.amby-sidebar-overlay--compact-right, .amby-workspace-frame[data-split])
+  .amby-panel-shell[data-panel-side="right"]
+  > .amby-panel-host {
+  border-bottom-right-radius: 0.9rem;
 }
 
 /* In a narrow window the pinned panel floats above the note. Its rail stays above it, as in the
