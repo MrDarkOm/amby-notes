@@ -82,12 +82,23 @@ impl AndroidKeystoreSecrets {
         if slot.is_some() {
             return Err(SecretFault::Unavailable);
         }
-        let configuration = HashMap::from([("name", self.store_name)]);
-        catch_unwind(AssertUnwindSafe(|| Store::delete(&configuration)))
-            .map_err(|_| SecretFault::Unavailable)?
-            .map_err(|_| SecretFault::Unavailable)?;
+        catch_unwind(AssertUnwindSafe(|| self.delete_store(false)))
+            .map_err(|_| SecretFault::Unavailable)??;
         *slot = None;
         Ok(())
+    }
+
+    /// Deletes a store that is not open. The crate finds a store by the settings in its file, so when
+    /// the file is lost or unreadable it reports "nothing to delete" and leaves the Keystore key,
+    /// and that key then stops every new store. No entry can be read without the file, so the
+    /// remains are removed here. `damaged` also covers a file whose settings are not readable.
+    fn delete_store(&self, damaged: bool) -> Result<(), SecretFault> {
+        match Store::delete(&HashMap::from([("name", self.store_name)])) {
+            Ok(true) => Ok(()),
+            Ok(false) => remove_remains(self.store_name),
+            Err(Error::BadStoreFormat(_)) if damaged => remove_remains(self.store_name),
+            Err(_) => Err(SecretFault::Unavailable),
+        }
     }
 
     fn try_set(&self, name: &str, value: &str) -> Result<(), SecretFault> {
@@ -100,6 +111,57 @@ impl AndroidKeystoreSecrets {
             _ => Err(SecretFault::Unavailable),
         }
     }
+}
+
+/// Deletes the Keystore key and the SharedPreferences file of a store, whatever is left of them.
+fn remove_remains(store_name: &str) -> Result<(), SecretFault> {
+    let name = format!("keyring-{store_name}");
+    let context = ndk_context::android_context();
+    // SAFETY: tao initialises ndk-context with the process-wide VM and a global reference to the
+    // activity before any command runs; `android_context` panics when it has not.
+    let vm = unsafe { jni::JavaVM::from_raw(context.vm().cast()) }
+        .map_err(|_| SecretFault::Unavailable)?;
+    let activity = unsafe { jni::objects::JObject::from_raw(context.context().cast()) };
+    let mut env = vm
+        .attach_current_thread()
+        .map_err(|_| SecretFault::Unavailable)?;
+    let removed = env.with_local_frame(16, |env| -> jni::errors::Result<()> {
+        let provider = env.new_string("AndroidKeyStore")?;
+        let name = env.new_string(&name)?;
+        let keystore = env
+            .call_static_method(
+                "java/security/KeyStore",
+                "getInstance",
+                "(Ljava/lang/String;)Ljava/security/KeyStore;",
+                &[(&provider).into()],
+            )?
+            .l()?;
+        let no_parameters = jni::objects::JObject::null();
+        env.call_method(
+            &keystore,
+            "load",
+            "(Ljava/security/KeyStore$LoadStoreParameter;)V",
+            &[(&no_parameters).into()],
+        )?;
+        env.call_method(
+            &keystore,
+            "deleteEntry",
+            "(Ljava/lang/String;)V",
+            &[(&name).into()],
+        )?;
+        env.call_method(
+            &activity,
+            "deleteSharedPreferences",
+            "(Ljava/lang/String;)Z",
+            &[(&name).into()],
+        )?;
+        Ok(())
+    });
+    if removed.is_err() {
+        // A Java exception left pending would break the next call on this thread.
+        let _ = env.exception_clear();
+    }
+    removed.map_err(|_| SecretFault::Unavailable)
 }
 
 /// What a keyring-core error means; the mapping itself is [`classify_failure`].
@@ -162,9 +224,8 @@ impl SecretStore for AndroidKeystoreSecrets {
                     return Err(SecretError);
                 }
             } else {
-                // A missing Keystore key prevents opening the store in the first place.
-                Store::delete(&HashMap::from([("name", self.store_name)]))
-                    .map_err(|_| SecretError)?;
+                // A missing key, a missing file or a damaged one prevents opening the store at all.
+                self.delete_store(true).map_err(|_| SecretError)?;
             }
             Ok(())
         }))

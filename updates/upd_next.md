@@ -228,6 +228,7 @@
 - **Restoring from the archive** — an item whose old folder can no longer be used (a file or a link has its name, or its letter case differs) comes back beside it instead of being refused.
 - **Settings and filters in small windows** — wide controls move under their text again instead of squeezing it, and a long list of filters scrolls. After Escape in the icon picker the focus returns to its button, and the focus mark stays when you come back from another application.
 - **First screens on the phone** keep clear of the clock and the navigation bar: the welcome steps and the choice of a vault.
+- **"Reset secure storage" on the phone** now also repairs a storage whose file is lost or damaged while its Android key remains. It reported success, but no key or sync sign-in could be saved until the app was reinstalled, which removes the notes.
 - **The bell on the phone** opens the notices themselves, with their buttons and the journal. It showed only their number, so the reason a picture was not added could not be read.
 - **Very large notes on the phone** (over 1.5 million characters or 40,000 lines) open in Source mode with an explanation. The visual editor used up the memory of the phone, and Amby hung at every start because it opened the same note again.
 - **Databases on the phone** are read-only in the Properties panel and inside notes too: columns and views can no longer be changed or deleted there. The values of a record stay editable in its Properties.

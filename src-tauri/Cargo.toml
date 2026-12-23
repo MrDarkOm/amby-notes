@@ -75,6 +75,9 @@ keyring = { version = "3", features = ["apple-native", "windows-native", "sync-s
 # instead (sync/secrets_android.rs, credentials.rs).
 [target.'cfg(target_os = "android")'.dependencies]
 android-native-keyring-store = "2.0.0"
+# Same versions as inside the store crate: only to remove a half-lost store it cannot see.
+jni = "0.21"
+ndk-context = "0.1"
 tauri-plugin-fs = "2"
 tempfile = "3"
 percent-encoding = "2"
