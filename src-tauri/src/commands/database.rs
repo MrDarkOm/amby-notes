@@ -1372,7 +1372,7 @@ pub async fn list_databases(app: tauri::AppHandle) -> Result<Vec<DatabaseSummary
         whole_vault_reads::list(
             &app.state::<VaultContext>(),
             &app.state::<DatabaseRuntimeState>(),
-            discovery::discover_vault,
+            discovery::discover_database_listing,
         )
     })
     .await

@@ -195,7 +195,19 @@ struct NoteCandidate {
 /// Scan a vault for database manifests, notes and diagnostics without writing
 /// either source files or rebuildable indexes.
 pub fn discover_vault(vault: &Path) -> Result<DiscoveryResult, Refusal> {
-    discover(vault, &HashMap::new())
+    discover(vault, &HashMap::new(), NoteScope::Vault)
+}
+
+/// What the list of databases needs: the databases and every diagnostic filed under one of them,
+/// exactly as [`discover_vault`] reports them. A note outside every database folder cannot add to
+/// these, so it is not read. No notes are returned, and diagnostics about the rest of the vault
+/// are incomplete: use it for that list only.
+pub fn discover_database_listing(vault: &Path) -> Result<DiscoveryResult, Refusal> {
+    // A database folder that moves between the two walks fails the narrow one.
+    let mut found = discover(vault, &HashMap::new(), NoteScope::Databases)
+        .or_else(|_| discover_vault(vault))?;
+    found.notes = Vec::new();
+    Ok(found)
 }
 
 /// [`discover_vault`] that does not read a note whose file still has the time and size it had when
@@ -204,12 +216,20 @@ pub(crate) fn discover_indexed_vault(
     vault: &Path,
     indexed: &HashMap<String, KnownNote>,
 ) -> Result<DiscoveryResult, Refusal> {
-    discover(vault, indexed)
+    discover(vault, indexed, NoteScope::Vault)
+}
+
+/// Which folders are searched for notes.
+#[derive(Clone, Copy)]
+enum NoteScope {
+    Vault,
+    Databases,
 }
 
 fn discover(
     vault: &Path,
     indexed: &HashMap<String, KnownNote>,
+    scope: NoteScope,
 ) -> Result<DiscoveryResult, Refusal> {
     #[cfg(test)]
     test_seam::DISCOVER_VAULT_CALLS.with(|calls| calls.set(calls.get() + 1));
@@ -217,8 +237,12 @@ fn discover(
     let mut diagnostics = Vec::new();
     let boundaries = sorted_boundaries(&vault, &mut diagnostics)?;
 
-    let notes =
-        discover_notes(&vault, &boundaries, indexed, &mut diagnostics).map_err(Refusal::storage)?;
+    let roots = match scope {
+        NoteScope::Vault => vec![vault.as_path()],
+        NoteScope::Databases => database_roots(&boundaries),
+    };
+    let notes = discover_notes(&vault, &roots, &boundaries, indexed, &mut diagnostics)
+        .map_err(Refusal::storage)?;
     diagnose_database_duplicates(&vault, &boundaries, &mut diagnostics);
     diagnose_note_duplicates(&notes, &mut diagnostics);
     diagnose_shards(&vault, &boundaries, &notes, &mut diagnostics);
@@ -260,6 +284,19 @@ fn sorted_boundaries(
         relative_path(vault, &left.root).cmp(&relative_path(vault, &right.root))
     });
     Ok(boundaries)
+}
+
+/// The folders of the usable databases, without those inside another of them.
+fn database_roots(boundaries: &[ContainerBoundary]) -> Vec<&Path> {
+    let mut roots: Vec<&Path> = Vec::new();
+    for boundary in boundaries.iter().filter(|boundary| boundary.is_usable()) {
+        let root = boundary.root.as_path();
+        if !roots.iter().any(|outer| root.starts_with(outer)) {
+            roots.retain(|inner| !inner.starts_with(root));
+            roots.push(root);
+        }
+    }
+    roots
 }
 
 fn databases_of(vault: &Path, boundaries: &[ContainerBoundary]) -> Vec<DiscoveredDatabase> {
@@ -578,6 +615,7 @@ fn read_note_batch(
 
 fn discover_notes(
     vault: &Path,
+    roots: &[&Path],
     boundaries: &[ContainerBoundary],
     indexed: &HashMap<String, KnownNote>,
     diagnostics: &mut Vec<DiscoveryDiagnostic>,
@@ -586,11 +624,13 @@ fn discover_notes(
     const BATCH_SIZE: usize = 4096;
     let workers = std::thread::available_parallelism().map_or(1, |count| count.get().min(4));
     let mut paths = Vec::new();
-    for entry in WalkDir::new(vault)
-        .follow_links(false)
-        .into_iter()
-        .filter_entry(should_visit)
-    {
+    let entries = roots.iter().flat_map(|root| {
+        WalkDir::new(root)
+            .follow_links(false)
+            .into_iter()
+            .filter_entry(should_visit)
+    });
+    for entry in entries {
         let entry = entry.map_err(|error| format!("Cannot scan vault: {error}"))?;
         let path = entry.path();
         if entry.file_type().is_symlink() {

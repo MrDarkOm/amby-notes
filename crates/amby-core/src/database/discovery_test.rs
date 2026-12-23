@@ -503,3 +503,114 @@ fn an_unchanged_note_is_not_read_again() {
     drop(conn);
     fs::remove_dir_all(vault).unwrap();
 }
+
+/// What `list_databases` answers from a discovery, as the window receives it.
+fn listed(discovery: DiscoveryResult) -> serde_json::Value {
+    let conn = rusqlite::Connection::open_in_memory().unwrap();
+    let summaries = crate::database::summary::list_database_summaries(&conn, discovery);
+    serde_json::to_value(summaries).unwrap()
+}
+
+fn assert_listing_equals_a_full_read(vault: &Path) -> serde_json::Value {
+    let full = listed(discover_vault(vault).unwrap());
+    assert_eq!(listed(discover_database_listing(vault).unwrap()), full);
+    full
+}
+
+#[test]
+fn the_database_listing_equals_a_full_read() {
+    let vault = temp_vault("listing");
+    let id = |index: usize| format!("01J000000000000000000001{index:02}");
+    write_manifest(&vault.join("Outer"), OUTER_ID, "Outer");
+    write_manifest(&vault.join("Outer/Inner"), INNER_ID, "Inner");
+    write_manifest(&vault.join("Outer copy"), OUTER_ID, "Outer");
+    write_manifest(&vault.join("Zed/Late"), &id(90), "Late");
+    fs::create_dir_all(vault.join("Outer/Broken")).unwrap();
+    fs::write(vault.join("Outer/Broken/ambd.json"), b"{").unwrap();
+    let note = |path: &str, note_id: &str, title: &str| {
+        write_note(&vault.join(path), note_id, title);
+    };
+    let text = |path: &str, content: &[u8]| {
+        let path = vault.join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, content).unwrap();
+    };
+    note("Outer/Outer.md", &id(0), "Outer");
+    note("Outer/Inner/Inner.md", &id(1), "Inner");
+    note("Outer/Inner/Deep/Row.md", &id(2), "Row");
+    note("Outer/Same A.md", FIRST_NOTE_ID, "Same");
+    note("Outer/Same B.md", FIRST_NOTE_ID, "Same");
+    note("Outer copy/Same (conflict).md", FIRST_NOTE_ID, "Same");
+    note("Zed/Late/Row.md", "not-an-id", "Row");
+    note("Outer/Broken/Behind.md", &id(3), "Behind");
+    note("Loose/Same A.md", FIRST_NOTE_ID, "Same");
+    note("Outer other/Bad.md", "not-an-id", "Bad");
+    text("Outer/No id.md", b"text\n");
+    text("Outer/Malformed.md", b"---\n: [\n---\ntext\n");
+    text("Outer/Bytes.md", &[0xff, 0xfe]);
+    text("Outer/Metadata.md", &[0xff]);
+    text("Outer/.hidden/Bytes.md", &[0xff]);
+    text("Loose/Bytes.md", &[0xff]);
+    text("Bytes.md", &[0xff]);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::{symlink, PermissionsExt};
+        symlink("/etc/hosts", vault.join("Outer/Away.md")).unwrap();
+        symlink("/etc/hosts", vault.join("Loose/Away.md")).unwrap();
+        note("Outer/Closed.md", &id(4), "Closed");
+        fs::set_permissions(
+            vault.join("Outer/Closed.md"),
+            fs::Permissions::from_mode(0o000),
+        )
+        .unwrap();
+    }
+    let listing = assert_listing_equals_a_full_read(&vault).to_string();
+    for code in [
+        "BrokenNote",
+        "InvalidNoteId",
+        "DuplicateNoteId",
+        "DuplicateNoteTitle",
+        "NestedBoundary",
+    ] {
+        assert!(listing.contains(code), "{code}");
+    }
+
+    // Renamed, removed and new files between two listings.
+    fs::rename(vault.join("Loose/Same A.md"), vault.join("Outer/Moved.md")).unwrap();
+    fs::remove_file(vault.join("Outer/Bytes.md")).unwrap();
+    note("Outer/Inner/New.md", "not-an-id", "New");
+    assert_listing_equals_a_full_read(&vault);
+    fs::remove_dir_all(vault).unwrap();
+}
+
+#[test]
+fn the_listing_of_a_database_at_the_vault_root_equals_a_full_read() {
+    let vault = temp_vault("listing-root");
+    write_manifest(&vault, OUTER_ID, "Root");
+    write_manifest(&vault.join("Copy"), OUTER_ID, "Copy");
+    write_note(&vault.join("A.md"), FIRST_NOTE_ID, "A");
+    write_note(&vault.join("Copy/B.md"), FIRST_NOTE_ID, "B");
+    let listing = assert_listing_equals_a_full_read(&vault).to_string();
+    assert!(listing.contains("DuplicateNoteId"));
+    fs::remove_dir_all(vault).unwrap();
+}
+
+#[test]
+fn the_database_listing_does_not_read_notes_outside_databases() {
+    let vault = temp_vault("listing-not-read");
+    write_manifest(&vault.join("Db"), OUTER_ID, "Db");
+    fs::write(vault.join("Db/Inside.md"), [0xff]).unwrap();
+    fs::create_dir_all(vault.join("Loose")).unwrap();
+    fs::write(vault.join("Loose/Outside.md"), [0xff]).unwrap();
+    // A note that is read and is not text shows up as a diagnostic.
+    let found = discover_database_listing(&vault).unwrap();
+    assert_eq!(
+        found
+            .diagnostics
+            .iter()
+            .map(|diagnostic| diagnostic.path.as_str())
+            .collect::<Vec<_>>(),
+        ["Db/Inside.md"]
+    );
+    fs::remove_dir_all(vault).unwrap();
+}
