@@ -131,6 +131,8 @@
 - **Faster start with a large vault** — the note you left open is ready to edit almost twice as fast (100,000 notes: 4.0 → 2.3 seconds). The window no longer goes through every note to look for layer settings that are not there, or prepares the list of the move and merge dialog before you open it, and it gets a smaller answer from the core. The file tree and the databases are now prepared at the same time. While another vault is being opened, the note of the old one is read only, so nothing can be typed that could no longer be saved.
 - **List of databases** — Amby reads only the notes inside database folders to build it, so in a large vault with few database notes it is ready almost at once after opening.
 - **Move and merge dialog** — while it closes, it keeps the list it showed instead of switching to another one for a moment.
+- **Narrow windows** — a settings row with wide buttons moves them below its text, plugin details fit the window, and long plugin and module names wrap instead of being cut.
+- **Focus and Escape** — the accent border on tabs, buttons, switches and selects appears only while you move with Tab. Escape closes the emoji and icon picker wherever the focus is.
 
 ## For developers
 
