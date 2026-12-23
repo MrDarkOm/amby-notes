@@ -375,7 +375,8 @@ describe("the connect wizard", () => {
       expect(page).toMatch(/потеряете и пароль, и этот код/)
       expect(page).toMatch(/не вернёт никто/)
       expect(screen.getByRole("button", { name: "Сохранить в файл" })).toBeTruthy()
-      expect(screen.getByRole("button", { name: "Напечатать" })).toBeTruthy()
+      expect(screen.getByRole("button", { name: "Скопировать" })).toBeTruthy()
+      expect(screen.queryByRole("button", { name: "Напечатать" })).toBeNull()
     })
 
     it("asks to type back the groups the application chose", async () => {
@@ -569,17 +570,6 @@ describe("the connect wizard", () => {
       await reachRecoveryStep(port)
       click("Сохранить в файл")
       expect((await screen.findByRole("alert")).textContent).toMatch(/Не удалось сохранить/)
-    })
-
-    it("prints the code", async () => {
-      // happy-dom has no `print`: a stand-in is put there
-      const print = vi.fn()
-      window.print = print as unknown as typeof window.print
-      const port = createFakePort()
-      renderWizard(port)
-      await reachRecoveryStep(port)
-      click("Напечатать")
-      expect(print).toHaveBeenCalledTimes(1)
     })
 
     it("forgets the prepared account when the person goes back", async () => {

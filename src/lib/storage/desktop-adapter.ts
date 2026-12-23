@@ -1,6 +1,7 @@
 import { commands, type DatabaseSummary as BindingDatabaseSummary } from "@/lib/bindings"
 import { unwrapCommand } from "./ipc-result"
-import { desktopOperationError } from "./operation-error"
+import { isValidItemName } from "./item-name"
+import { desktopOperationError, StorageOperationError } from "./operation-error"
 import { joinStoragePath } from "./storage-path"
 import type { StoragePort, WriteNoteOptions } from "./port"
 import { FileRevisionConflictError, NoteRevisionConflictError } from "./types"
@@ -51,6 +52,8 @@ import type {
   DatabaseFilterNode,
   DatabaseModuleState,
   CreateDatabaseRequest,
+  CreateDatabaseOfKindRequest,
+  DatabaseAgentGuide,
   CreatedDatabase,
   CreateDatabasePropertyRequest,
   ChangeDatabasePropertyTypeRequest,
@@ -297,6 +300,31 @@ export class DesktopAdapter implements StoragePort {
         parentPath: request.parentPath ?? null,
         notePath: request.notePath ?? null,
         name: request.name,
+      }),
+    )
+  }
+
+  readonly supportsAgentGuide = true
+
+  async getDatabaseAgentGuide(
+    databaseId: string,
+    expectedGeneration: number,
+  ): Promise<DatabaseAgentGuide> {
+    return unwrapDatabaseCommand(
+      await commands.getDatabaseAgentGuide(expectedGeneration, databaseId),
+    )
+  }
+
+  readonly supportsDatabaseKinds = true
+
+  async createDatabaseOfKind(request: CreateDatabaseOfKindRequest): Promise<CreatedDatabase> {
+    return unwrapDatabaseCommand(
+      await commands.createDatabaseOfKind({
+        expectedGeneration: request.expectedGeneration,
+        parentPath: request.parentPath,
+        name: request.name,
+        kind: request.kind,
+        labels: request.labels ?? {},
       }),
     )
   }
@@ -735,8 +763,14 @@ export class DesktopAdapter implements StoragePort {
     return unwrapDatabaseCommand(await commands.setDefaultDatabaseView(request))
   }
 
-  async undoDatabaseMutation(databaseId: string): Promise<DatabaseUndoRedoResult> {
-    return unwrapDatabaseCommand(await commands.undoDatabaseMutation(databaseId))
+  async undoDatabaseMutation(
+    databaseId: string,
+    deleteMode: "system" | "archive" | "permanent",
+    unsavedPaths: string[],
+  ): Promise<DatabaseUndoRedoResult> {
+    return unwrapDatabaseCommand(
+      await commands.undoDatabaseMutation(databaseId, deleteMode, unsavedPaths),
+    )
   }
 
   async redoDatabaseMutation(databaseId: string): Promise<DatabaseUndoRedoResult> {
@@ -935,6 +969,11 @@ export class DesktopAdapter implements StoragePort {
   }
 
   async createFolder(_vaultPath: string, name: string): Promise<string> {
+    // The native command receives a full path. Refuse separators before joining so
+    // a name cannot select a different parent, including through the plugin API.
+    if (!isValidItemName(name)) {
+      throw new StorageOperationError("invalidPath", "Invalid folder name")
+    }
     const path = _vaultPath ? joinStoragePath(_vaultPath, name) : name
     await unwrapCommand(commands.createFolder(path))
     return path
@@ -1232,6 +1271,16 @@ export class DesktopAdapter implements StoragePort {
     return unwrapCommand(commands.compareWriteAppData(file, expected, contents))
   }
 
+  async compareWriteWorkspaceConfig(
+    expected: string | null,
+    contents: string,
+    expectedGeneration: number | null,
+  ): Promise<boolean> {
+    return unwrapCommand(
+      commands.compareWriteWorkspaceConfig(expected, contents, expectedGeneration),
+    )
+  }
+
   async readVaultRaw(rel: string): Promise<string | null> {
     return unwrapCommand(commands.readVaultMeta(rel))
   }
@@ -1244,8 +1293,8 @@ export class DesktopAdapter implements StoragePort {
     return unwrapCommand(commands.writeVaultMeta(rel, contents, expectedGeneration ?? null))
   }
 
-  async deleteVaultMeta(rel: string): Promise<void> {
-    await unwrapCommand(commands.deleteVaultMeta(rel, null))
+  async deleteVaultMeta(rel: string, expectedGeneration: number): Promise<void> {
+    await unwrapCommand(commands.deleteVaultMeta(rel, expectedGeneration))
   }
 
   async storeAiCredential(credentialId: string, secret: string): Promise<void> {

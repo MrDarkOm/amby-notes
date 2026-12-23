@@ -11,7 +11,7 @@ import { useNoticesCentreStore } from "../notices/use-notices-centre-store"
 import { useNoteNoticesStore } from "../note-notices/use-note-notices-store"
 import { useDocStore } from "../use-doc-store"
 import { useVaultStore } from "../use-vault-store"
-import { SyncCompareDialog } from "./sync-compare-dialog"
+import { LazySyncCompareDialog } from "./lazy-sync-compare-dialog"
 import { conflictName } from "./conflict-outcome"
 import { limitNoticesOf } from "./limit-notices"
 import {
@@ -297,6 +297,6 @@ export function SyncNoticesHost({ port: given }: { port?: SyncPort }) {
   const comparing = conflicts.find((item) => item.id === compareId)
 
   return comparing && vault ? (
-    <SyncCompareDialog port={port} conflict={comparing} onClose={closeCompare} />
+    <LazySyncCompareDialog port={port} conflict={comparing} onClose={closeCompare} />
   ) : null
 }

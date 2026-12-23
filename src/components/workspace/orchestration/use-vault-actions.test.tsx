@@ -20,6 +20,7 @@ vi.mock("@tauri-apps/api/window", () => ({
   }),
 }))
 vi.mock("@/lib/storage", () => ({ isTauri: () => true, openVault: vi.fn() }))
+import { openVault } from "@/lib/storage"
 import { useVaultActions } from "./use-vault-actions"
 import { useVaultStore } from "../use-vault-store"
 beforeEach(() => {
@@ -29,39 +30,35 @@ beforeEach(() => {
   useVaultStore.setState({ vaults: [] })
 })
 afterEach(cleanup)
-it("asks for a profile before opening an unknown restored vault", async () => {
+it("opens a picked folder through the normal loader", async () => {
+  vi.mocked(openVault).mockResolvedValue("/picked")
   const loadVault = vi.fn(async () => {})
-  const select = vi.fn()
-  renderHook(() =>
-    useVaultActions({
-      loadVault,
-      setVaults: vi.fn(),
-      vault: "/old",
-      vaults: [],
-      onRequestProfileSelection: select,
-    }),
+  const { result } = renderHook(() =>
+    useVaultActions({ loadVault, setVaults: vi.fn(), vault: null, vaults: [] }),
   )
-  await waitFor(() => expect(native.listener).not.toBeNull())
-  act(() => native.listener!({ payload: { path: "/verified-restored/vault" } }))
-  expect(select).toHaveBeenCalledWith("/verified-restored/vault")
-  expect(loadVault).not.toHaveBeenCalled()
+  await act(() => result.current.handleOpenVault())
+  expect(loadVault).toHaveBeenCalledWith("/picked")
 })
-it("uses the normal save-aware loader for a known restored vault and disposes its listener", async () => {
-  const loadVault = vi.fn(async () => {})
-  useVaultStore.setState({
-    vaults: [{ id: "restored", name: "Restored", path: "/verified-restored/vault" }],
-  })
-  const view = renderHook(() =>
-    useVaultActions({
-      loadVault,
-      setVaults: vi.fn(),
-      vault: "/old",
-      vaults: useVaultStore.getState().vaults,
-    }),
-  )
-  await waitFor(() => expect(native.listener).not.toBeNull())
-  act(() => native.listener!({ payload: { path: "/verified-restored/vault" } }))
-  await waitFor(() => expect(loadVault).toHaveBeenCalledWith("/verified-restored/vault"))
-  view.unmount()
-  expect(native.stop).toHaveBeenCalledTimes(1)
-})
+
+it.each([false, true])(
+  "loads a restored vault (known: %s) and disposes its listener",
+  async (known) => {
+    const loadVault = vi.fn(async () => {})
+    useVaultStore.setState({
+      vaults: known ? [{ id: "restored", name: "Restored", path: "/verified-restored/vault" }] : [],
+    })
+    const view = renderHook(() =>
+      useVaultActions({
+        loadVault,
+        setVaults: vi.fn(),
+        vault: "/old",
+        vaults: useVaultStore.getState().vaults,
+      }),
+    )
+    await waitFor(() => expect(native.listener).not.toBeNull())
+    act(() => native.listener!({ payload: { path: "/verified-restored/vault" } }))
+    await waitFor(() => expect(loadVault).toHaveBeenCalledWith("/verified-restored/vault"))
+    view.unmount()
+    expect(native.stop).toHaveBeenCalledTimes(1)
+  },
+)

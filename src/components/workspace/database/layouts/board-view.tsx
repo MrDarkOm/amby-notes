@@ -1,9 +1,11 @@
+import { Button } from "@/components/ui/button"
 import * as React from "react"
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { Plus } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import type { DatabaseFieldRef, DatabasePropertySummary, DatabaseRow } from "@/lib/storage"
 import { createPortal } from "react-dom"
+import { userColorStyle } from "@/themes/user-color-style"
 import { AnimatePresence, motion } from "motion/react"
 import { motionTransition, motionTransitions } from "@/lib/motion-config"
 import { cardSpring } from "../database-motion"
@@ -142,13 +144,23 @@ export function BoardView({
   return (
     <div
       ref={scrollRef}
-      className="min-h-0 min-w-0 flex-1 overflow-x-auto overflow-y-hidden p-5"
+      // The whole board scrolls as one, both ways; the lanes grow with their cards.
+      className="amby-board-scroll min-h-0 min-w-0 flex-1 overflow-auto pt-5"
       onScroll={handleScroll}
     >
-      <div className="flex h-full min-w-full gap-4">
+      {/* The side padding sits on the content, so it scrolls with the lanes (see --amby-db-inset
+          in database-workspace.tsx) and counts at the right end too. */}
+      <div
+        className="flex min-h-full w-max min-w-full gap-4"
+        style={{
+          paddingInline: "max(var(--amby-db-inset, 0px), 1.25rem)",
+          paddingBottom: "calc(var(--amby-db-bottom, 0px) + 1.25rem)",
+        }}
+      >
         {lanes.map((lane, index) => (
           <BoardLane
             key={lane.key}
+            boardRef={scrollRef}
             laneKey={lane.key}
             label={laneLabel(lane)}
             color={lane.color}
@@ -179,7 +191,7 @@ export function BoardView({
         createPortal(
           <motion.div
             aria-hidden="true"
-            className="pointer-events-none fixed left-0 top-0 z-[200] rounded-xl border border-primary/50 bg-card px-3 py-2.5 text-xs shadow-2xl"
+            className="pointer-events-none fixed left-0 top-0 z-drag rounded-xl border border-accent/50 bg-surface-raised px-3 py-2.5 text-xs shadow-4"
             initial={{ scale: 1, rotate: 0 }}
             animate={{ scale: 1.04, rotate: 2 }}
             transition={motionTransition(cardSpring)}
@@ -195,13 +207,19 @@ export function BoardView({
       {(loading || error) && (
         <div
           role={error ? "alert" : undefined}
-          className="mt-3 flex items-center justify-center gap-2 text-xs text-muted-foreground"
+          className="mt-3 flex items-center justify-center gap-2 text-xs text-fg-muted"
         >
           <span>{error ?? t("databaseTable.loading")}</span>
           {error && (
-            <button type="button" className="underline" onClick={onRetry}>
+            <Button
+              variant="link"
+              size={null}
+              type="button"
+              className="text-xs font-normal text-inherit underline"
+              onClick={onRetry}
+            >
               {t("databaseTable.retry")}
-            </button>
+            </Button>
           )}
         </div>
       )}
@@ -210,6 +228,8 @@ export function BoardView({
 }
 
 interface BoardLaneProps {
+  /** The board's scroller: the lanes have no scroll of their own. */
+  boardRef: React.RefObject<HTMLDivElement | null>
   laneKey: string
   label: string
   color: string | null
@@ -240,6 +260,7 @@ interface BoardLaneProps {
 }
 
 function BoardLane({
+  boardRef,
   laneKey,
   label,
   color,
@@ -280,33 +301,69 @@ function BoardLane({
       : null
   // A card held over a lane other than its own: the lane shows where it would land.
   const dropTarget = drag !== null && drag.overLane === laneKey && drag.sourceLane !== laneKey
-  const parentRef = React.useRef<HTMLDivElement>(null)
+  const listRef = React.useRef<HTMLDivElement>(null)
   const laneNextPagePendingRef = React.useRef(false)
   const lastLanePageTriggerRef = React.useRef(0)
+  // Where this lane's cards start inside the board's scrolled content.
+  const [scrollMargin, setScrollMargin] = React.useState(0)
+  React.useLayoutEffect(() => {
+    const board = boardRef.current
+    const list = listRef.current
+    if (!board || !list) return
+    const top =
+      list.getBoundingClientRect().top - board.getBoundingClientRect().top + board.scrollTop
+    setScrollMargin((current) => (Math.abs(current - top) > 0.5 ? top : current))
+  }, [boardRef, rows.length, count])
   const virtualizer = useVirtualizer({
     count: rows.length,
-    getScrollElement: () => parentRef.current,
+    getScrollElement: () => boardRef.current,
     estimateSize: () => 96,
     overscan: 5,
+    scrollMargin,
   })
 
   React.useEffect(() => {
     if (!loading) laneNextPagePendingRef.current = false
   }, [loading])
 
+  // The next page of a lane loads when its end comes near the bottom of the board.
+  React.useEffect(() => {
+    const board = boardRef.current
+    if (!board || !hasNextPage) return
+    const onScroll = () => {
+      const list = listRef.current
+      const now = Date.now()
+      if (
+        !list ||
+        loading ||
+        laneNextPagePendingRef.current ||
+        now - lastLanePageTriggerRef.current < 350 ||
+        board.scrollTop <= 0
+      )
+        return
+      if (list.getBoundingClientRect().bottom <= board.getBoundingClientRect().bottom + 240) {
+        laneNextPagePendingRef.current = true
+        lastLanePageTriggerRef.current = now
+        onLoadNextPage?.()
+      }
+    }
+    board.addEventListener("scroll", onScroll, { passive: true })
+    return () => board.removeEventListener("scroll", onScroll)
+  }, [boardRef, hasNextPage, loading, onLoadNextPage])
+
   return (
     <motion.section
       aria-label={label}
       data-lane-drop={laneKey}
       className={cn(
-        "group/lane flex h-full w-72 shrink-0 flex-col rounded-2xl",
-        !tint && "bg-muted/40",
-        dropTarget && "bg-primary/10 ring-2 ring-primary/30",
+        "group/lane flex w-72 shrink-0 flex-col rounded-2xl",
+        !tint && "bg-surface-sunken/40",
+        dropTarget && "bg-accent/10 ring-2 ring-accent/30",
       )}
       // The column takes a light tint of its option's colour.
       style={
         tint && !dropTarget
-          ? { backgroundColor: `color-mix(in srgb, ${tint} 12%, transparent)` }
+          ? userColorStyle({ backgroundColor: `color-mix(in srgb, ${tint} 12%, transparent)` })
           : undefined
       }
       initial={{ opacity: 0, y: 12 }}
@@ -322,41 +379,23 @@ function BoardLane({
           <span
             aria-hidden="true"
             className="size-2 shrink-0 rounded-full"
-            style={{ backgroundColor: color }}
+            style={userColorStyle({ backgroundColor: color })}
           />
         )}
         <span className="truncate">{label}</span>
-        <span className="shrink-0 rounded-full bg-background/70 px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-muted-foreground">
+        <span className="shrink-0 rounded-full bg-surface/70 px-1.5 py-0.5 text-3xs font-medium tabular-nums text-fg-muted">
           {count}
         </span>
         {recolor && (
-          <span className="ml-auto">
+          // Pulled into the header's line: the menu button is taller than the label and must not
+          // push the cards of a coloured column lower than those of a plain one.
+          <span className="-my-1.5 ml-auto">
             <LaneColorMenu color={color} onChange={(hex) => recolor(hex)} />
           </span>
         )}
       </header>
-      <div
-        ref={parentRef}
-        className="min-h-0 flex-1 overflow-y-auto p-2"
-        onScroll={(event) => {
-          const element = event.currentTarget
-          const now = Date.now()
-          if (
-            hasNextPage &&
-            !loading &&
-            !laneNextPagePendingRef.current &&
-            now - lastLanePageTriggerRef.current >= 350 &&
-            element.scrollHeight > element.clientHeight &&
-            element.scrollTop > 0 &&
-            element.scrollTop + element.clientHeight >= element.scrollHeight - 240
-          ) {
-            laneNextPagePendingRef.current = true
-            lastLanePageTriggerRef.current = now
-            onLoadNextPage?.()
-          }
-        }}
-      >
-        <div className="relative" style={{ height: virtualizer.getTotalSize() }}>
+      <div className="flex-1 p-2">
+        <div ref={listRef} className="relative" style={{ height: virtualizer.getTotalSize() }}>
           {virtualizer.getVirtualItems().map((virtualRow) => {
             const row = rows[virtualRow.index]
             const isPending = pending.has(row.noteId)
@@ -366,7 +405,9 @@ function BoardLane({
                 ref={virtualizer.measureElement}
                 data-index={virtualRow.index}
                 className="absolute left-0 w-full pb-2"
-                style={{ transform: `translateY(${virtualRow.start}px)` }}
+                style={{
+                  transform: `translateY(${Math.round(virtualRow.start - scrollMargin)}px)`,
+                }}
               >
                 <BoardCard
                   row={row}
@@ -395,7 +436,7 @@ function BoardLane({
             <motion.div
               key="drop-placeholder"
               aria-hidden="true"
-              className="flex items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-primary/50 bg-primary/5 text-xs text-primary"
+              className="flex items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-accent/50 bg-accent/5 text-xs text-accent"
               initial={{ height: 0, opacity: 0, marginTop: 0 }}
               animate={{ height: 56, opacity: 1, marginTop: 4 }}
               exit={{ height: 0, opacity: 0, marginTop: 0 }}
@@ -406,23 +447,28 @@ function BoardLane({
           )}
         </AnimatePresence>
         {onCreateCard && (
-          <button
+          <Button
+            variant={null}
+            size={null}
             type="button"
             onClick={() => onCreateCard(laneKey)}
             // A quiet dashed card right under the last card, in the lane's own colour.
-            className="mt-1 flex h-10 w-full items-center gap-2 rounded-xl border border-dashed px-3 text-sm text-muted-foreground outline-none hover:bg-background/60 focus-visible:ring-1 focus-visible:ring-ring"
+            className="mt-1 h-10 w-full justify-start rounded-xl border border-dashed px-3 font-normal text-fg-muted hover:bg-surface/60 focus-visible:ring-focus"
             style={
               tint
-                ? { color: tint, borderColor: `color-mix(in srgb, ${tint} 45%, transparent)` }
+                ? userColorStyle({
+                    color: tint,
+                    borderColor: `color-mix(in srgb, ${tint} 45%, transparent)`,
+                  })
                 : undefined
             }
           >
             <Plus className="size-4" />
             {t("databaseWorkspace.newPage")}
-          </button>
+          </Button>
         )}
         {rows.length === 0 && !dropTarget && !onCreateCard && (
-          <p className="px-3 py-6 text-center text-xs text-muted-foreground">
+          <p className="px-3 py-6 text-center text-xs text-fg-muted">
             {t("databaseBoard.emptyLane")}
           </p>
         )}

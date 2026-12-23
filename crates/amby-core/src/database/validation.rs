@@ -320,7 +320,7 @@ pub fn validate_view(
         );
     }
     match view.open_mode.as_str() {
-        "sidePeek" | "centerPeek" | "fullPage" => {}
+        "sidePeek" | "centerPeek" | "fullPage" | "newTab" => {}
         // DB-10 briefly generated this alias. Keep those app-owned files
         // readable without rewriting user data; new views are created with `centerPeek`.
         "inline" => report.warning(
@@ -1783,6 +1783,21 @@ mod tests {
         let report = validate_view(&view, None);
         assert!(report.errors.is_empty());
         assert_eq!(report.warnings.len(), 3);
+    }
+
+    #[test]
+    fn accepts_new_tab_open_mode() {
+        let raw = serde_json::json!({
+          "format":"amby-database-view","formatVersion":1,
+          "databaseId":"01J00000000000000000000000","viewId":"01J00000000000000000000002","name":"Table",
+          "layout":"table","openMode":"newTab","subitemsMode":"nested","density":null,
+          "fields":[{"field":{"kind":"system","field":"title"},"visible":true,"width":null,"frozen":true}],
+          "filter":null,"sorts":[],"group":null,"manualOrder":[],"aggregates":[],"layoutConfig":{}
+        });
+        let view: DatabaseViewFile = serde_json::from_value(raw).unwrap();
+        let report = validate_view(&view, None);
+        assert!(report.errors.is_empty(), "{:?}", report.errors);
+        assert!(report.warnings.is_empty(), "{:?}", report.warnings);
     }
 
     #[test]

@@ -108,7 +108,7 @@ describe("Composer layout", () => {
     show({ input: "hi" })
     const send = screen.getByRole("button", { name: "Отправить" })
     expect(send.className).not.toContain("rounded-full")
-    expect(send.className).not.toContain("bg-primary")
+    expect(send.className).not.toContain("bg-accent")
   })
 
   it("puts the model, approval mode and search vault switch below the writing box in that order", () => {

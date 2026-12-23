@@ -243,6 +243,7 @@ export function GalleryView({
     <div
       ref={parentRef}
       className="min-h-0 min-w-0 flex-1 overflow-auto p-5"
+      style={{ paddingBottom: "calc(var(--amby-db-bottom, 0px) + 1.25rem)" }}
       onScroll={handleScroll}
     >
       {dragItems ? (
@@ -257,25 +258,27 @@ export function GalleryView({
                 layout
                 aria-hidden="true"
                 data-slot-id={draggedId ?? undefined}
-                className="min-h-36 rounded-2xl border-2 border-dashed border-primary/50 bg-primary/5"
+                className="min-h-36 rounded-2xl border-2 border-dashed border-accent/50 bg-accent/5"
                 transition={{ layout: motionTransition(motionTransitions.reorder) }}
               />
             ) : item === CREATE_TILE ? (
-              <button
+              <Button
+                variant="outline"
+                size={null}
                 key="create-card"
                 type="button"
                 onClick={onCreateCard}
-                className="flex min-h-[5.5rem] items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-card text-sm text-muted-foreground outline-none"
+                className="min-h-22 rounded-2xl border-dashed border-line bg-surface-raised font-normal text-fg-muted shadow-none hover:bg-surface-hover/30 dark:border-line dark:bg-surface-raised dark:hover:bg-surface-hover/30 focus-visible:ring-focus"
               >
                 <Plus className="size-4" />
                 {t("databaseWorkspace.newPage")}
-              </button>
+              </Button>
             ) : (
               <motion.div
                 key={item.noteId}
                 layout
                 data-slot-id={item.noteId}
-                className="flex min-w-0 flex-col [&>*]:flex-1"
+                className="flex min-w-0 flex-col *:flex-1"
                 transition={{ layout: motionTransition(motionTransitions.reorder) }}
               >
                 <GalleryCard
@@ -305,20 +308,22 @@ export function GalleryView({
                 className="absolute left-0 grid w-full gap-4 pb-4"
                 style={{
                   gridTemplateColumns: `repeat(${columnCount}, minmax(0, 1fr))`,
-                  transform: `translateY(${virtualRow.start}px)`,
+                  transform: `translateY(${Math.round(virtualRow.start)}px)`,
                 }}
               >
                 {items.slice(start, start + columnCount).map((item, offset) =>
                   item === CREATE_TILE ? (
-                    <button
+                    <Button
+                      variant="outline"
+                      size={null}
                       key="create-card"
                       type="button"
                       onClick={onCreateCard}
-                      className="flex min-h-[5.5rem] items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-card text-sm text-muted-foreground outline-none hover:bg-accent/30 hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
+                      className="min-h-22 rounded-2xl border-dashed border-line bg-surface-raised font-normal text-fg-muted shadow-none hover:bg-surface-hover/30 dark:border-line dark:bg-surface-raised dark:hover:bg-surface-hover/30 focus-visible:ring-focus"
                     >
                       <Plus className="size-4" />
                       {t("databaseWorkspace.newPage")}
-                    </button>
+                    </Button>
                   ) : (
                     <GalleryCard
                       key={item.noteId}
@@ -401,10 +406,10 @@ export function GalleryCard({
         reorder.begin(event, row.noteId, { lift: event.currentTarget, skipInteractive: true })
       }}
       className={cn(
-        "relative flex min-h-36 flex-col rounded-2xl border bg-card p-3.5 text-left shadow-sm",
+        "relative flex min-h-36 flex-col rounded-2xl border bg-surface-raised p-3.5 text-left shadow-1",
         editing
-          ? "cursor-default border-primary/40 ring-2 ring-primary/20"
-          : "cursor-pointer border-border/60 hover:border-border hover:shadow-md",
+          ? "cursor-default border-accent/40 ring-2 ring-accent/20"
+          : "cursor-pointer border-line/60 hover:border-line hover:shadow-2",
       )}
       onOpen={
         editing
@@ -457,16 +462,11 @@ function LayoutStatus({
 }: Pick<GalleryViewProps, "loading" | "error" | "onRetry">) {
   const { t } = useTranslation()
   if (loading) {
-    return (
-      <p className="py-4 text-center text-xs text-muted-foreground">{t("databaseTable.loading")}</p>
-    )
+    return <p className="py-4 text-center text-xs text-fg-muted">{t("databaseTable.loading")}</p>
   }
   if (!error) return null
   return (
-    <div
-      role="alert"
-      className="flex items-center justify-center gap-2 py-4 text-xs text-destructive"
-    >
+    <div role="alert" className="flex items-center justify-center gap-2 py-4 text-xs text-danger">
       <span>{error}</span>
       <Button variant="ghost" size="sm" onClick={onRetry}>
         {t("databaseTable.retry")}

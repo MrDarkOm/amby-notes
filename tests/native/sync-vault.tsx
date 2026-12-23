@@ -7,13 +7,14 @@ import React from "react"
 import ReactDOM from "react-dom/client"
 import { listen } from "@tauri-apps/api/event"
 import "@/lib/i18n"
-import "@/themes/app.css"
+import "@/themes/index.css"
 import { DesktopAdapter } from "../../src/lib/storage/desktop-adapter"
 import { joinStoragePath } from "../../src/lib/storage/storage-path"
 import { SyncSettings } from "@/components/workspace/sync/sync-settings"
 import { createDesktopSyncPort } from "@/lib/sync/sync-port"
 import { commands } from "@/lib/bindings"
 import { ConfirmDialogHost } from "@/components/confirm-dialog-host"
+import { waitUntil, waitForUpload } from "./sync-wait"
 
 interface Config {
   url: string | null
@@ -41,29 +42,21 @@ const ONE = "# Первая заметка\nТекст первой заметк
 const TWO = "Вторая заметка, которую потом удалят\n"
 const EDITED = "# Первая заметка\nПравка на втором компьютере\n"
 
-async function waitFor<T>(what: string, find: () => T | null | undefined | false, ms = 90000) {
-  const started = Date.now()
-  for (;;) {
-    const found = find()
-    if (found) return found as T
-    if (Date.now() - started > ms)
-      throw new Error(`Timed out waiting for ${what}. Page text: ${text().slice(0, 700)}`)
-    await sleep(100)
-  }
+// Deadlines are monotonic (sync-wait.ts): a sleep or a wall-clock step cannot expire a wait.
+function waitFor<T>(what: string, find: () => T | null | undefined | false, ms = 90000) {
+  return waitUntil(what, find, {
+    ms,
+    intervalMs: 100,
+    context: () => `Page text: ${text().slice(0, 700)}`,
+  })
 }
 
-async function waitForAsync<T>(
+function waitForAsync<T>(
   what: string,
   find: () => Promise<T | null | undefined | false>,
   ms = 90000,
 ): Promise<T> {
-  const started = Date.now()
-  for (;;) {
-    const found = await find().catch(() => null)
-    if (found) return found as T
-    if (Date.now() - started > ms) throw new Error(`Timed out waiting for ${what}`)
-    await sleep(150)
-  }
+  return waitUntil(what, find, { ms, intervalMs: 150, retryErrors: true })
 }
 
 function button(name: string): HTMLButtonElement | null {
@@ -108,16 +101,19 @@ async function step(name: string, run: () => Promise<void>) {
 
 /** Waits until the file holds `expected`; a different content is told in full. */
 async function expectFile(path: string, expected: string, what: string) {
-  const started = Date.now()
-  for (;;) {
-    const last = await readOrNull(path)
-    if (last === expected) return
-    if (Date.now() - started > 90000)
-      throw new Error(
-        `${what}: expected ${JSON.stringify(expected)}, found ${last === null ? "nothing" : JSON.stringify(last)}`,
-      )
-    await sleep(150)
-  }
+  let last: string | null = null
+  await waitUntil(
+    what,
+    async () => {
+      last = await readOrNull(path)
+      return last === expected
+    },
+    {
+      intervalMs: 150,
+      context: () =>
+        `expected ${JSON.stringify(expected)}, found ${last === null ? "nothing" : JSON.stringify(last)}`,
+    },
+  )
 }
 
 const readOrNull = async (path: string) => {
@@ -153,6 +149,15 @@ async function connect(isFirst: boolean) {
 
 const heard: string[] = []
 
+// Files can already be readable while AppHooks is still holding the notification batch.
+async function expectNotified(...paths: string[]) {
+  await waitUntil(
+    "watcher notifications for " + paths.join(", "),
+    () => paths.every((path) => heard.some((item) => item.endsWith("/" + path))),
+    { ms: 10_000, context: () => `events=${heard.length}` },
+  )
+}
+
 async function openVault(name: string): Promise<string> {
   await adapter.loadVaultData(root)
   const vault = await adapter.createFolder(root, name)
@@ -180,27 +185,10 @@ async function untilIdle(what: string) {
   })
 }
 
-/**
- * Waits for a pass that ended after `since` and sent something: the change made at `since` is on
- * the server. (An older "idle" state does not count, and a pass that found nothing does not.)
- */
-async function untilSentSince(since: number, what: string) {
-  await waitForAsync(what, async () => {
-    const status = await port.vaultStatus()
-    return (
-      status.enabled &&
-      status.phase === "idle" &&
-      status.lastSyncMs !== null &&
-      status.lastSyncMs > since &&
-      (status.last?.uploaded ?? 0) >= 1
-    )
-  })
-}
-
 async function run() {
   const first = config.role === "a"
   const unlisten = await listen<{ kind: string; path: string }>("vault-file-changed", (event) => {
-    heard.push(event.payload.path)
+    heard.push(event.payload.path.replace(/\\/g, "/"))
   })
   void unlisten
   await step("this computer signs in to the account", () => connect(first))
@@ -264,6 +252,18 @@ async function run() {
     if (status.spaceName !== config.spaceName) throw new Error(`name: ${status.spaceName}`)
   })
 
+  // Opening a vault gives a note without an identity its `amby-id` (the index does that on every
+  // open); that header is not a change made by the deletion.
+  const withoutId = (body: string | null) =>
+    body?.replace(/^---\namby-id: [0-9A-Z]+\n---\n/, "") ?? null
+
+  // The upload summary cannot identify the written file. Require its exact contents on A.
+  const expectPeerNote = (name: string, expected: string) =>
+    waitForAsync(
+      name,
+      async () => withoutId(await readOrNull(joinStoragePath(vault, name))) === expected,
+    )
+
   if (first) {
     await step("the first pass uploaded the notes of A", async () => {
       // The vault has two notes; the pass that follows switching on must have sent them.
@@ -278,15 +278,9 @@ async function run() {
 
   if (first) {
     await step("what B edits and creates arrives; the arrival is an external change", async () => {
-      await waitForAsync(
-        "the file of B",
-        async () => (await readOrNull(joinStoragePath(vault, "from-b.md"))) !== null,
-      )
+      await expectPeerNote("from-b.md", "B has the vault\n")
       await expectFile(joinStoragePath(vault, "Notes/one.md"), EDITED, "the edit of B")
-      if (!heard.some((path) => path.endsWith("from-b.md")))
-        throw new Error(`the editor would not hear of the file of B: ${heard.join(", ")}`)
-      if (!heard.some((path) => path.endsWith("Notes/one.md")))
-        throw new Error("the editor would not hear of the edit of B")
+      await expectNotified("from-b.md", "Notes/one.md")
     })
 
     await step("the version replaced by the edit of B is in the history", async () => {
@@ -299,24 +293,20 @@ async function run() {
 
     await step("a note deleted here goes to the trash of the other computer", async () => {
       await adapter.deleteItem(vault, joinStoragePath(vault, "Notes/two.md"), "permanent")
-      await waitForAsync(
-        "the answer of B",
-        async () => (await readOrNull(joinStoragePath(vault, "b-saw-delete.md"))) !== null,
-      )
+      await expectPeerNote("b-saw-delete.md", "seen\n")
     })
   } else {
     await step("the vault of A arrives with the same text", async () => {
       await expectFile(joinStoragePath(vault, "Notes/one.md"), ONE, "one.md")
       await expectFile(joinStoragePath(vault, "Notes/two.md"), TWO, "two.md")
-      if (!heard.some((path) => path.endsWith("Notes/one.md")))
-        throw new Error("the arrival of a file was hidden from the watcher")
+      await expectNotified("Notes/one.md")
     })
 
     await step("an edit and a new note go to A without a button", async () => {
-      const since = Date.now()
-      await adapter.writeFile(joinStoragePath(vault, "Notes/one.md"), EDITED)
-      await adapter.writeFile(joinStoragePath(vault, "from-b.md"), "B has the vault\n")
-      await untilSentSince(since, "the pass after the edit")
+      await waitForUpload(port, "the pass after the edit", async () => {
+        await adapter.writeFile(joinStoragePath(vault, "Notes/one.md"), EDITED)
+        await adapter.writeFile(joinStoragePath(vault, "from-b.md"), "B has the vault\n")
+      })
     })
 
     await step("a deletion from A reaches B and goes to a trash", async () => {
@@ -329,9 +319,9 @@ async function run() {
       const trash = await adapter.listTrash()
       if (trash.some((entry) => entry.originalPath !== "Notes/two.md"))
         throw new Error(`unexpected trash entries: ${JSON.stringify(trash)}`)
-      const since = Date.now()
-      await adapter.writeFile(joinStoragePath(vault, "b-saw-delete.md"), "seen\n")
-      await untilSentSince(since, "the last pass")
+      await waitForUpload(port, "the last pass", () =>
+        adapter.writeFile(joinStoragePath(vault, "b-saw-delete.md"), "seen\n"),
+      )
     })
   }
 
@@ -348,14 +338,10 @@ async function run() {
   // An unsaved text of an open note, kept by the same command the editor uses.
   const DRAFT = "# Первая заметка\nТекст, который ещё не сохранён\n"
   const readDraft = async () => {
-    const found = await commands.readRecovery("native-draft", null, null)
+    const found = await commands.readRecovery("native-draft", null, null, null)
     return found.status === "ok" ? (found.data?.content ?? null) : null
   }
   const notePath = joinStoragePath(vault, "Notes/one.md")
-  // Opening a vault gives a note without an identity its `amby-id` (the index does that on every
-  // open); that header is not a change made by the deletion.
-  const withoutId = (body: string | null) =>
-    body?.replace(/^---\namby-id: [0-9A-Z]+\n---\n/, "") ?? null
   let before: Record<string, string | null> = {}
   const keep = async () => {
     const saved = await commands.saveRecovery(
@@ -363,6 +349,7 @@ async function run() {
       "markdown",
       "Notes/one.md",
       DRAFT,
+      null,
       null,
       null,
     )
@@ -397,14 +384,11 @@ async function run() {
 
   if (first) {
     await step("A waits until B is calm before deleting the server copy", async () => {
-      await waitForAsync(
-        "the ready note of B",
-        async () => (await readOrNull(joinStoragePath(vault, "b-ready.md"))) !== null,
-      )
+      await expectPeerNote("b-ready.md", "ready\n")
       await keep()
     })
 
-    await step("A deletes the server copy through the row menu and the exact name", async () => {
+    await step("A deletes the server copy with the exact name and current password", async () => {
       const row = await waitFor("the row of the space", () =>
         [...document.querySelectorAll('[data-testid="storage-row"]')].find(
           (candidate) =>
@@ -429,10 +413,16 @@ async function run() {
         throw new Error(`the confirmation does not promise local files: ${box.textContent}`)
       const action = await waitFor("the delete button", () => button("Удалить с сервера"))
       if (!action.disabled) throw new Error("the delete button works before the name is typed")
-      const input = box.querySelector("input") as HTMLInputElement
+      const input = box.querySelector<HTMLInputElement>('input:not([type="password"])')
+      const password = box.querySelector<HTMLInputElement>('input[type="password"]')
+      if (!input || !password) throw new Error("the confirmation needs both name and password")
       const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!
       setter.call(input, config.spaceName!)
       input.dispatchEvent(new Event("input", { bubbles: true }))
+      await sleep(0)
+      if (!action.disabled) throw new Error("the name alone allowed deletion")
+      setter.call(password, config.password!)
+      password.dispatchEvent(new Event("input", { bubbles: true }))
       await press("Удалить с сервера")
       await waitFor("the result line", () =>
         /Копия на сервере удалена. Локальные файлы остались/.test(text()),
@@ -447,9 +437,9 @@ async function run() {
   } else {
     await step("B is calm and tells A so", async () => {
       await keep()
-      const since = Date.now()
-      await adapter.writeFile(joinStoragePath(vault, "b-ready.md"), "ready\n")
-      await untilSentSince(since, "the ready note")
+      await waitForUpload(port, "the ready note", () =>
+        adapter.writeFile(joinStoragePath(vault, "b-ready.md"), "ready\n"),
+      )
     })
 
     await step("B finds its space gone and switches the exchange off by itself", async () => {

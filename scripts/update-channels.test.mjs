@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import test from "node:test"
@@ -10,6 +10,7 @@ import process from "node:process"
 import {
   applyReleaseToFeeds,
   parseReleaseTag,
+  signedVersion,
   windowsInstallerVersion,
 } from "./update-channels.mjs"
 
@@ -46,7 +47,7 @@ function manifest(version = rootVersion, signedVersion = version) {
       target,
       {
         signature: signature(target, signedVersion),
-        url: `https://github.com/${owner}/${repo}/releases/download/v0.1.9/asset-${index}`,
+        url: `https://github.com/${owner}/${repo}/releases/download/v${version}/asset-${index}`,
       },
     ]),
   )
@@ -104,7 +105,7 @@ test("beta feed uses SemVer ordering, including beta.2 before beta.10", () => {
   assert.equal(result.beta.release_tag, "v0.1.9-beta.10")
 })
 
-test("stable publish advances both feeds and a later older beta cannot roll them back", () => {
+test("stable publish advances every feed and a later older beta cannot roll them back", () => {
   const betaFeeds = applyReleaseToFeeds(currentFeeds(null, "0.1.9-beta.2"), manifest(), "v0.1.9", {
     rootVersion,
     owner,
@@ -122,7 +123,7 @@ test("stable publish advances both feeds and a later older beta cannot roll them
   assert.equal(lateBeta.beta.version, "0.1.9")
 })
 
-test("beta publish changes only beta and keeps stable manifest intact", () => {
+test("beta publish advances beta and dev and keeps the stable manifest intact", () => {
   const feeds = currentFeeds("0.1.8", "0.1.9-beta.1")
   const result = applyReleaseToFeeds(feeds, manifest("0.1.9-beta.2"), "v0.1.9-beta.2", {
     rootVersion,
@@ -132,6 +133,7 @@ test("beta publish changes only beta and keeps stable manifest intact", () => {
 
   assert.deepEqual(result.stable, feeds.stable)
   assert.equal(result.beta.version, "0.1.9-beta.2")
+  assert.equal(result.dev, result.beta)
 })
 
 test("manifest validation preserves signatures and rejects missing, unsigned, or foreign URLs", () => {
@@ -241,30 +243,49 @@ test("every signature must be bound to the version the feed announces", () => {
   assert.equal(stable.stable.version, "0.1.9")
 })
 
-test("feeds CLI accepts --feed-dir and writes the beta feed", (context) => {
+const [major, minor, patch] = packageVersion.split(".").map(Number)
+
+test("feeds CLI writes only the eligible feeds that advance", (context) => {
   const directory = mkdtempSync(join(tmpdir(), "amby update feeds "))
   context.after(() => rmSync(directory, { recursive: true, force: true }))
   const manifestPath = join(directory, "latest manifest.json")
   const feedDirectory = join(directory, "feed files")
-  writeFileSync(manifestPath, JSON.stringify(manifest(`${packageVersion}-beta.2`)), "utf8")
+  const publish = (version) => {
+    writeFileSync(manifestPath, JSON.stringify(manifest(version)), "utf8")
+    execFileSync(
+      process.execPath,
+      [
+        resolve("scripts/update-channels.mjs"),
+        "feeds",
+        "--tag",
+        `v${version}`,
+        "--manifest",
+        manifestPath,
+        "--feed-dir",
+        feedDirectory,
+      ],
+      { env: { ...process.env, GITHUB_REPOSITORY: `${owner}/${repo}` } },
+    )
+  }
+  mkdirSync(feedDirectory)
+  const betaPath = join(feedDirectory, "beta.json")
+  const beta = `${JSON.stringify({ ...manifest(`${packageVersion}-beta.1`), release_tag: `v${packageVersion}-beta.1` })}\n`
+  writeFileSync(betaPath, beta)
+  publish(`${packageVersion}-dev.123`)
+  assert.deepEqual(readdirSync(feedDirectory).sort(), ["beta.json", "dev.json"])
+  assert.equal(readFileSync(betaPath, "utf8"), beta)
+  const dev = readFileSync(join(feedDirectory, "dev.json"), "utf8")
+  const devFeed = JSON.parse(dev)
+  assert.equal(devFeed.version, `${packageVersion}-dev.123`)
+  assert.equal(devFeed.release_tag, `v${packageVersion}-dev.123`)
+  for (const asset of Object.values(devFeed.platforms)) {
+    assert.equal(signedVersion(asset.signature), devFeed.version)
+    assert.ok(asset.url.includes(`/download/${devFeed.release_tag}/`))
+  }
 
-  execFileSync(
-    process.execPath,
-    [
-      resolve("scripts/update-channels.mjs"),
-      "feeds",
-      "--tag",
-      `v${packageVersion}-beta.2`,
-      "--manifest",
-      manifestPath,
-      "--feed-dir",
-      feedDirectory,
-    ],
-    { env: { ...process.env, GITHUB_REPOSITORY: `${owner}/${repo}` } },
-  )
-
-  const feed = JSON.parse(readFileSync(join(feedDirectory, "beta.json"), "utf8"))
-  assert.equal(feed.version, `${packageVersion}-beta.2`)
+  publish(`${packageVersion}-beta.2`)
+  assert.equal(JSON.parse(readFileSync(betaPath, "utf8")).version, `${packageVersion}-beta.2`)
+  assert.equal(readFileSync(join(feedDirectory, "dev.json"), "utf8"), dev)
 })
 
 test("validates every installer-qualified asset in latest.json", () => {
@@ -332,4 +353,88 @@ test("config CLI versions a stable build with its plain version", (context) => {
     config.bundle.windows.wix.version,
     windowsInstallerVersion(packageVersion, `v${packageVersion}`),
   )
+})
+
+test("dev tags preserve the full numeric identifier and have no MSI version", () => {
+  const tag = "v256.0.655-dev.18446744073709551616"
+  assert.deepEqual(parseReleaseTag(tag, "256.0.655"), {
+    tag,
+    version: tag.slice(1),
+    baseVersion: "256.0.655",
+    channel: "dev",
+    betaNumber: null,
+  })
+  assert.equal(windowsInstallerVersion("256.0.655", tag), null)
+  assert.equal(parseReleaseTag("v0.1.9-dev.1").baseVersion, "0.1.9")
+  for (const tag of ["v0.1.8-dev.1", "v0.1.10-dev.1"]) {
+    assert.throws(() => parseReleaseTag(tag, rootVersion), /version/i)
+  }
+  for (const invalid of ["dev.0", "dev.01", "dev.1.extra", "nightly.1", "dev.1\n"]) {
+    assert.throws(() => parseReleaseTag(`v0.1.9-${invalid}`, rootVersion), /tag/i)
+  }
+})
+
+test("feeds follow stable, beta, dev eligibility and never roll back", () => {
+  const apply = (feeds, version) =>
+    applyReleaseToFeeds(feeds, manifest(version), `v${version}`, {
+      rootVersion: version.split("-")[0],
+      owner,
+      repo,
+    })
+  const stable = currentFeeds("0.1.8", null).stable
+  const beta = apply({ stable }, "0.1.9-beta.1")
+  assert.equal(beta.stable, stable)
+  assert.equal(beta.beta.version, "0.1.9-beta.1")
+  assert.equal(beta.dev, beta.beta)
+
+  const dev = apply(beta, "0.1.10-dev.9007199254740992")
+  assert.equal(dev.stable, stable)
+  assert.equal(dev.beta, beta.beta)
+  assert.equal(dev.dev.version, "0.1.10-dev.9007199254740992")
+  const next = apply(dev, "0.1.10-dev.9007199254740993")
+  assert.equal(next.dev.version, "0.1.10-dev.9007199254740993")
+  const lateBeta = apply(next, "0.1.9-beta.2")
+  assert.equal(lateBeta.dev, next.dev)
+  assert.equal(lateBeta.beta.version, "0.1.9-beta.2")
+
+  const newerBeta = apply(lateBeta, "0.1.11-beta.1")
+  assert.equal(newerBeta.dev, newerBeta.beta)
+  const final = apply(newerBeta, "0.1.11")
+  assert.equal(final.stable.version, "0.1.11")
+  assert.equal(final.beta, final.stable)
+  assert.equal(final.dev, final.stable)
+  assert.deepEqual(apply(final, "0.1.10-dev.999"), final)
+})
+
+test("config CLI generates dev signing config without a WiX override", (context) => {
+  const directory = mkdtempSync(join(tmpdir(), "amby release config "))
+  context.after(() => rmSync(directory, { recursive: true, force: true }))
+  const outputPath = join(directory, "dev.json")
+  execFileSync(process.execPath, [
+    resolve("scripts/update-channels.mjs"),
+    "config",
+    "--tag",
+    `v${packageVersion}-dev.123`,
+    "--output",
+    outputPath,
+  ])
+  assert.deepEqual(JSON.parse(readFileSync(outputPath, "utf8")), {
+    version: `${packageVersion}-dev.123`,
+    bundle: { createUpdaterArtifacts: true },
+  })
+})
+
+test("version check accepts canonical dev tags and rejects malformed prereleases", () => {
+  const check = (suffix, base = packageVersion) =>
+    execFileSync(process.execPath, ["scripts/check-version-sync.mjs"], {
+      env: { ...process.env, RELEASE_TAG: `v${base}${suffix}` },
+      stdio: "pipe",
+    })
+  check("-dev.100")
+  assert.throws(() => check("-dev.100", `${major}.${minor}.${patch + 1}`), /version/i)
+  check("-beta.2")
+  check("")
+  for (const suffix of ["-beta.0", "-beta.01", "-dev.0", "-dev.01", "-nightly.1", "-dev.1\n"]) {
+    assert.throws(() => check(suffix), /invalid release tag/i)
+  }
 })

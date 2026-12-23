@@ -1,7 +1,5 @@
 // @vitest-environment happy-dom
-// MOD-06: what the module list does when a module or a preset needs a download. These pin the
-// behaviour of the install dialogs (success, cancel, already installed) before and after the flow
-// moved into `useModuleInstallFlow`.
+// MOD-06: what the module list does when built-in modules are toggled or a preset needs a plugin.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import i18n from "@/lib/i18n"
@@ -13,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   install: vi.fn(),
   catalog: vi.fn(),
   registry: vi.fn(),
+  installPlugin: vi.fn(),
   save: vi.fn(),
   config: vi.fn(),
 }))
@@ -26,6 +25,7 @@ vi.mock("../app-config", async (importOriginal) => ({
 }))
 vi.mock("@/lib/modules/global-registry", () => ({
   loadGlobalModulesRegistry: mocks.registry,
+  installBundledPlugin: mocks.installPlugin,
 }))
 vi.mock("@/lib/modules/package-manager/catalog", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/modules/package-manager/catalog")>()),
@@ -59,11 +59,19 @@ beforeEach(async () => {
   await i18n.changeLanguage("en")
   mocks.catalog.mockReset().mockResolvedValue(null)
   mocks.install.mockReset().mockResolvedValue({ success: true, moduleId: "x" })
+  mocks.installPlugin.mockReset().mockResolvedValue(true)
   mocks.registry.mockReset().mockResolvedValue({ installed: {} })
   mocks.save.mockReset().mockResolvedValue(undefined)
   mocks.config.mockReset().mockResolvedValue({
     customPresets: [
       { id: "mine", label: "Mine", builtin: false, locked: false, activeModules: [] },
+      {
+        id: "big",
+        label: "Big",
+        builtin: false,
+        locked: false,
+        activeModules: STANDARD_MODULES.map(toShortModuleId),
+      },
     ],
     layout: { activePresetId: "mine" },
     profile: { id: "custom" },
@@ -74,90 +82,181 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe("MOD-06: install dialogs of the module list", () => {
-  it("download and enable installs one module, closes the dialog and switches it on", async () => {
+describe("MOD-06: built-in modules and preset plugin install dialogs", () => {
+  it("built-in modules switch on directly without any install dialog", async () => {
     const { onModuleEnabledChange } = renderTab()
     await ready()
     fireEvent.click((await screen.findAllByRole("switch"))[0])
-    fireEvent.click(await screen.findByRole("button", { name: "Download and Enable" }))
 
     await waitFor(() => expect(onModuleEnabledChange).toHaveBeenCalledTimes(1))
     expect(onModuleEnabledChange.mock.calls[0][1]).toBe(true)
-    expect(mocks.install).toHaveBeenCalledTimes(1)
-    await waitFor(() =>
-      expect(screen.queryByRole("button", { name: "Download and Enable" })).toBeNull(),
-    )
-  })
-
-  it("cancel in the not-installed dialog installs nothing and switches nothing", async () => {
-    const { onModuleEnabledChange } = renderTab()
-    await ready()
-    fireEvent.click((await screen.findAllByRole("switch"))[0])
-    await screen.findByRole("button", { name: "Download and Enable" })
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
-
-    await waitFor(() =>
-      expect(screen.queryByRole("button", { name: "Download and Enable" })).toBeNull(),
-    )
     expect(mocks.install).not.toHaveBeenCalled()
-    expect(onModuleEnabledChange).not.toHaveBeenCalled()
+    expect(mocks.installPlugin).not.toHaveBeenCalled()
   })
 
-  it("a module that is already installed switches on without a dialog", async () => {
-    const all = Object.fromEntries(
-      [...STANDARD_MODULES, "tags"].map((id) => [toCanonicalModuleId(id), {}]),
-    )
-    mocks.registry.mockResolvedValue({ installed: all })
-    const { onModuleEnabledChange } = renderTab()
-    await ready()
-    await waitFor(() => expect(mocks.registry).toHaveBeenCalled())
-    fireEvent.click((await screen.findAllByRole("switch"))[0])
-
-    await waitFor(() => expect(onModuleEnabledChange).toHaveBeenCalledTimes(1))
-    expect(screen.queryByRole("button", { name: "Download and Enable" })).toBeNull()
-    expect(mocks.install).not.toHaveBeenCalled()
-  })
-
-  it("download all installs every missing module of the preset and then applies it", async () => {
+  it("switching to a preset with only built-in modules applies immediately without downloading", async () => {
     const { onPresetChange } = renderTab()
     await ready()
-    await chooseOption("Module Presets", /Standard/)
-    fireEvent.click(await screen.findByRole("button", { name: "Download All" }))
+    await chooseOption("Module Presets", /Big/)
 
-    await waitFor(() => expect(onPresetChange).toHaveBeenCalledWith("standard"))
-    expect(mocks.install.mock.calls.length).toBeGreaterThan(0)
+    await waitFor(() => expect(onPresetChange).toHaveBeenCalledWith("big"))
+    expect(mocks.install).not.toHaveBeenCalled()
     expect(mocks.save).toHaveBeenCalledWith(
-      expect.objectContaining({ profile: { id: "standard" } }),
+      expect.objectContaining({
+        profile: { id: "custom" },
+        layout: expect.objectContaining({ activePresetId: "big" }),
+      }),
     )
-    await waitFor(() => expect(screen.queryByRole("button", { name: "Download All" })).toBeNull())
   })
 
-  it("cancel in the missing-modules dialog applies nothing", async () => {
+  it("offers a local install when a preset needs the Workshop", async () => {
+    mocks.config.mockResolvedValue({
+      customPresets: [
+        { id: "mine", label: "Mine", activeModules: [] },
+        { id: "workshop", label: "Workshop", activeModules: ["creative"] },
+      ],
+      layout: { activePresetId: "mine" },
+      profile: { id: "custom" },
+    })
+    const { onPresetChange, onModuleEnabledChange } = renderTab()
+    await ready()
+    expect(screen.queryByRole("switch", { name: "Creative Studio" })).toBeNull()
+    await chooseOption("Module Presets", /Workshop/)
+    fireEvent.click(await screen.findByRole("button", { name: "Install All" }))
+    await waitFor(() => expect(onPresetChange).toHaveBeenCalledWith("workshop"))
+    expect(mocks.installPlugin).toHaveBeenCalledWith("amby.creative")
+    expect(mocks.install).not.toHaveBeenCalled()
+    expect(onModuleEnabledChange).toHaveBeenCalledWith("creative", true)
+  })
+
+  it("cancel in the missing-plugins dialog applies nothing", async () => {
+    mocks.config.mockResolvedValue({
+      customPresets: [
+        { id: "mine", label: "Mine", activeModules: [] },
+        { id: "workshop", label: "Workshop", activeModules: ["creative"] },
+      ],
+      layout: { activePresetId: "mine" },
+      profile: { id: "custom" },
+    })
     const { onPresetChange } = renderTab()
     await ready()
-    await chooseOption("Module Presets", /Standard/)
-    await screen.findByRole("button", { name: "Download All" })
+    await chooseOption("Module Presets", /Workshop/)
+    await screen.findByRole("button", { name: "Install All" })
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
 
-    await waitFor(() => expect(screen.queryByRole("button", { name: "Download All" })).toBeNull())
-    expect(mocks.install).not.toHaveBeenCalled()
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Install All" })).toBeNull())
+    expect(mocks.installPlugin).not.toHaveBeenCalled()
     expect(onPresetChange).not.toHaveBeenCalled()
   })
 
-  it("a built-in preset asks for a custom copy before a module is switched", async () => {
+  it("lists only the person's presets and edits My preset directly without prompts", async () => {
     mocks.config.mockResolvedValue({
       customPresets: [],
       layout: { activePresetId: "standard" },
       profile: { id: "standard" },
     })
-    const { onModuleEnabledChange, onPresetChange } = renderTab({
+    const all = Object.fromEntries(STANDARD_MODULES.map((id) => [toCanonicalModuleId(id), {}]))
+    mocks.registry.mockResolvedValue({ installed: all })
+    const { onModuleEnabledChange } = renderTab({
       activeModules: STANDARD_MODULES.map(toShortModuleId),
     })
     await ready()
+    await waitFor(() =>
+      expect(mocks.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          customPresets: [expect.objectContaining({ label: "My preset" })],
+          layout: expect.objectContaining({ activePresetId: expect.stringMatching(/^custom-/) }),
+        }),
+      ),
+    )
+    expect(screen.queryByRole("option", { name: /Standard/ })).toBeNull()
+    // A switch goes straight into the person's preset: no copy is asked for.
     fireEvent.click((await screen.findAllByRole("switch"))[0])
-    fireEvent.click(await screen.findByRole("button", { name: "Create Custom Preset" }))
 
     await waitFor(() => expect(onModuleEnabledChange).toHaveBeenCalledTimes(1))
-    expect(onPresetChange.mock.calls[0][0]).toMatch(/^custom-/)
+    expect(screen.queryByRole("button", { name: "Create Custom Preset" })).toBeNull()
+  })
+
+  it("labels an uninstalled or not-downloaded plugin in a preset as Needs download and installs it", async () => {
+    await i18n.changeLanguage("ru")
+    mocks.registry.mockResolvedValue({
+      installed: {
+        "amby.creative": {
+          id: "amby.creative",
+          version: "1.0.0",
+          activeVersion: "1.0.0",
+          signatureStatus: "signed",
+          source: "catalog",
+          installedAt: 1,
+          needsDownload: true,
+        },
+      },
+    })
+    mocks.config.mockResolvedValue({
+      customPresets: [
+        { id: "mine", label: "Мой", activeModules: [] },
+        { id: "workshop", label: "Писательский", activeModules: ["creative"] },
+      ],
+      layout: { activePresetId: "mine" },
+      profile: { id: "custom" },
+    })
+
+    const { onPresetChange, onModuleEnabledChange } = renderTab()
+    await waitFor(() =>
+      expect(screen.getByRole("combobox", { name: "Пресеты модулей" })).toBeTruthy(),
+    )
+    await chooseOption("Пресеты модулей", /Писательский.*Нужно скачать/)
+
+    expect(await screen.findByText("Нужно скачать")).toBeTruthy()
+    fireEvent.click(await screen.findByRole("button", { name: "Установить всё" }))
+
+    await waitFor(() => expect(onPresetChange).toHaveBeenCalledWith("workshop"))
+    expect(mocks.installPlugin).toHaveBeenCalledWith("amby.creative")
+    expect(onModuleEnabledChange).toHaveBeenCalledWith("creative", true)
+  })
+
+  it("shows Needs download and a Download button when the active preset names an uninstalled plugin", async () => {
+    await i18n.changeLanguage("ru")
+    mocks.registry.mockResolvedValue({ installed: {} })
+    mocks.config.mockResolvedValue({
+      customPresets: [{ id: "workshop", label: "Писательский", activeModules: ["creative"] }],
+      layout: { activePresetId: "workshop" },
+      profile: { id: "custom" },
+    })
+
+    const { onPresetChange, onModuleEnabledChange } = renderTab()
+    expect(await screen.findByText("Нужно скачать")).toBeTruthy()
+    fireEvent.click(await screen.findByRole("button", { name: "Скачать" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Установить всё" }))
+
+    await waitFor(() => expect(onPresetChange).toHaveBeenCalledWith("workshop"))
+    expect(mocks.installPlugin).toHaveBeenCalledWith("amby.creative")
+    expect(onModuleEnabledChange).toHaveBeenCalledWith("creative", true)
+  })
+
+  it("creating a preset from the Writer starting set prompts to install the Workshop plugin and applies it", async () => {
+    const { onPresetChange, onModuleEnabledChange } = renderTab()
+    await ready()
+
+    // Open preset selector and click the "Create preset" action
+    await chooseOption("Module Presets", "Create preset")
+
+    fireEvent.change(await screen.findByPlaceholderText("My Preset"), {
+      target: { value: "Novel" },
+    })
+    await chooseOption("Start from", /Writer/)
+    fireEvent.click(screen.getByRole("button", { name: "Create" }))
+
+    // Writer includes amby.creative, which is not installed: the missing-plugins dialog opens.
+    expect(await screen.findByText("Needs download")).toBeTruthy()
+    expect(screen.getByText("Creative Studio")).toBeTruthy()
+    expect(onPresetChange).not.toHaveBeenCalled()
+
+    fireEvent.click(await screen.findByRole("button", { name: "Install All" }))
+    await waitFor(() =>
+      expect(onPresetChange).toHaveBeenCalledWith(expect.stringMatching(/^custom-/)),
+    )
+    expect(mocks.installPlugin).toHaveBeenCalledWith("amby.creative")
+    expect(onModuleEnabledChange).toHaveBeenCalledWith("creative", true)
   })
 })

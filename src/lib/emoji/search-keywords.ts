@@ -1,5 +1,5 @@
 import type { EmojiMartData } from "@emoji-mart/data"
-import { emojiSearchLocales, type EmojiSearchLocale } from "@/locales/emoji-search"
+import type { EmojiSearchLocale } from "@/locales/emoji-search"
 
 // Qualification aliases share vocabulary; VS15, skin tones and ZWJ remain distinct.
 const sequenceKey = (value: string) =>
@@ -12,7 +12,7 @@ const sequenceKey = (value: string) =>
 export function withEmojiSearchKeywords(
   data: EmojiMartData,
   language: string,
-  locales: readonly EmojiSearchLocale[] = emojiSearchLocales,
+  locales: readonly EmojiSearchLocale[],
 ): EmojiMartData {
   const parts = language.toLowerCase().replace(/_/gu, "-").split("-")
   const languages = new Set(["en", ...parts.map((_, index) => parts.slice(0, index + 1).join("-"))])

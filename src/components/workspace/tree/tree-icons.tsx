@@ -1,8 +1,10 @@
 "use client"
 
+import * as React from "react"
 import { Database, FileText, Folder, LayoutGrid, PanelsTopLeft, PenLine, Star } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { pulseFavoriteIcon } from "@/lib/press-hold"
 import { CompositeNoteIcon } from "@/themes/composite-note-icon"
 import { EmojiGlyph } from "@/components/ui/emoji-glyph"
 import { IconValue } from "../icon-value"
@@ -46,7 +48,7 @@ export function TreeIcon({ icon, className }: { icon?: string; className?: strin
   if (isRichIconValue(icon)) return <IconValue value={icon} className={cls} />
   if (icon && !KNOWN_ICONS.has(icon)) {
     return (
-      <span className={cn(cls, "flex items-center justify-center text-[14px] leading-4")}>
+      <span className={cn(cls, "flex items-center justify-center text-sm leading-4")}>
         <EmojiGlyph value={icon} />
       </span>
     )
@@ -139,6 +141,14 @@ export function TreeItemStatusIcon({
 }) {
   const isFavoriteItem = isFavorite
   const isInteractive = !!onActivate
+  const statusRef = React.useRef<HTMLSpanElement>(null)
+  const prevFavoriteRef = React.useRef(isFavoriteItem)
+  React.useEffect(() => {
+    if (prevFavoriteRef.current !== isFavoriteItem) {
+      prevFavoriteRef.current = isFavoriteItem
+      pulseFavoriteIcon(statusRef.current, isFavoriteItem)
+    }
+  }, [isFavoriteItem])
   const Icon =
     item.type === "folder"
       ? Folder
@@ -154,6 +164,7 @@ export function TreeItemStatusIcon({
 
   return (
     <span
+      ref={statusRef}
       aria-hidden={isInteractive ? undefined : true}
       data-tree-file-status={isFavoriteItem ? "favorite" : item.type}
       role={isInteractive ? "button" : undefined}
@@ -182,10 +193,10 @@ export function TreeItemStatusIcon({
           : undefined
       }
       className={cn(
-        "ml-auto inline-flex size-3.5 shrink-0",
-        isFavoriteItem ? "text-primary" : "text-muted-foreground/40",
+        "ml-auto inline-flex size-5 -mr-0.5 shrink-0 items-center justify-center",
+        isFavoriteItem ? "text-accent" : "text-fg-muted/40",
         isInteractive &&
-          "cursor-pointer rounded-sm hover:text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+          "cursor-pointer rounded-sm hover:bg-surface-hover/80 hover:text-accent focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-focus",
         className,
       )}
     >

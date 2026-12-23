@@ -28,7 +28,7 @@ asset path. Rendering does not write user data.
   retained picker moves into the popover. Older engines use a same-origin
   stylesheet link after the initial root appears and refresh it on picker moves.
   Both routes use the packaged CSS and the existing security policy.
-- `src/themes/app.css` and `emoji-mart-base.css`: visual definitions. The picker's
+- `src/themes/areas/emoji.css`, `src/themes/components/primitives.css`, and `emoji-mart-base.css`: visual definitions. The picker's
   hardcoded loupe is replaced by a local mask matching the installed Lucide Search
   geometry, with its ISC notice. Search font, field size and transparent focused
   background match the Icons tab; a regression test compares computed styles.

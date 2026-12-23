@@ -20,6 +20,23 @@ export class SettingsRepository {
     return this.port().compareWriteGlobalRaw(file, expected, contents)
   }
 
+  async compareWriteWorkspaceConfig(
+    expected: string | null,
+    config: unknown,
+    expectedGeneration: number | null,
+  ): Promise<boolean> {
+    let contents = JSON.stringify(config, null, 2)
+    if (expected?.startsWith("\uFEFF")) contents = "\uFEFF" + contents
+    if (expected?.endsWith("\n")) contents += "\n"
+    const crlf = expected?.match(/\r\n/g)?.length ?? 0
+    const lf = expected?.match(/\n/g)?.length ?? 0
+    if (crlf > lf / 2) contents = contents.replace(/\n/g, "\r\n")
+    return (
+      contents === expected ||
+      (await this.port().compareWriteWorkspaceConfig(expected, contents, expectedGeneration))
+    )
+  }
+
   async readVaultRaw(rel: string): Promise<string | null> {
     return this.port().readVaultRaw(rel)
   }
@@ -57,21 +74,34 @@ export class SettingsRepository {
     }
     if (raw === null) return { status: "missing" }
     try {
-      const data = JSON.parse(raw) as T
+      const data = JSON.parse(raw.replace(/^\uFEFF/, "")) as T
       return { status: "found", data }
     } catch (err) {
       return { status: "corrupt", raw, error: String(err) }
     }
   }
 
-  async backupCorruptSettings(file: string, raw: string, scope: "global" | "vault"): Promise<void> {
+  async backupGlobalSettings(file: string, raw: string): Promise<string> {
     const timestamp = Date.now()
-    const backupName = `${file}.corrupt-${timestamp}.json`
+    for (let offset = 0; offset < 10; offset++) {
+      const name = `${file}.corrupt-${timestamp + offset}.json`
+      if (await this.compareWriteGlobalRaw(name, null, raw)) return name
+    }
+    throw new Error("settingsBackupUnavailable")
+  }
+
+  async backupCorruptSettings(
+    file: string,
+    raw: string,
+    backup: { scope: "global" } | { scope: "vault"; expectedGeneration: number | null },
+  ): Promise<void> {
     try {
-      if (scope === "global") {
-        await this.writeGlobalRaw(backupName, raw)
+      if (backup.scope === "global") {
+        // Global settings live in app data, independently of the active vault.
+        await this.backupGlobalSettings(file, raw)
       } else {
-        await this.writeVaultRaw(backupName, raw)
+        const backupName = `${file}.corrupt-${Date.now()}.json`
+        await this.writeVaultRaw(backupName, raw, backup.expectedGeneration)
       }
     } catch {
       // Best-effort backup
@@ -83,7 +113,7 @@ export class SettingsRepository {
     if (res.status === "found") return res.data
     if (res.status === "missing") return fallback
     if (res.status === "corrupt") {
-      await this.backupCorruptSettings(file, res.raw, "global")
+      await this.backupCorruptSettings(file, res.raw, { scope: "global" })
       return fallback
     }
     throw new Error(`Failed to load global settings file ${file}: ${res.error}`)
@@ -93,12 +123,12 @@ export class SettingsRepository {
     await this.writeGlobalRaw(file, JSON.stringify(data, null, 2))
   }
 
-  async loadVaultJSON<T>(rel: string, fallback: T): Promise<T> {
+  async loadVaultJSON<T>(rel: string, fallback: T, expectedGeneration: number | null): Promise<T> {
     const res = await this.readVaultSettingsResult<T>(rel)
     if (res.status === "found") return res.data
     if (res.status === "missing") return fallback
     if (res.status === "corrupt") {
-      await this.backupCorruptSettings(rel, res.raw, "vault")
+      await this.backupCorruptSettings(rel, res.raw, { scope: "vault", expectedGeneration })
       return fallback
     }
     throw new Error(`Failed to load vault settings file ${rel}: ${res.error}`)

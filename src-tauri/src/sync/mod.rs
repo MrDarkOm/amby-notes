@@ -3,8 +3,8 @@
 //!
 //! - [`types`]: what crosses the IPC border (Specta types, `SyncError` with a machine code);
 //! - [`password`]: the length and the strength rule of the password (Р5, `zxcvbn`);
-//! - [`secrets`]: AK and the device token live only in the system key store
-//!   (`com.ambynotes.sync`, like [`crate::credentials`]);
+//! - [`secrets`]: AK and the device token live in the system key store
+//!   (`com.ambynotes.sync`) for regular profiles and in memory for isolated profiles;
 //! - [`connection`]: the server address and the user name in the app data (not a secret);
 //! - [`service`]: the flows — check a server, create an account (the recovery code is confirmed
 //!   before anything is sent), sign in, recover, devices, sign out.
@@ -63,9 +63,19 @@ pub fn activate_for_open_vault(app: &tauri::AppHandle, vault: PathBuf) {
     let Some(runtime) = app.try_state::<runtime::SyncRuntime>() else {
         return;
     };
+    let Some((active, lease)) = app
+        .state::<crate::vault_context::VaultContext>()
+        .active_desktop_lease()
+    else {
+        return;
+    };
+    if active != vault {
+        return;
+    }
     let token = runtime.next_epoch();
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
+        let _lease = lease;
         if let Some(runtime) = app.try_state::<runtime::SyncRuntime>() {
             if let Err(error) = runtime.activate_with(&vault, token).await {
                 tracing::warn!(event = "sync_activation_failed", code = %error.code);
@@ -133,6 +143,6 @@ mod space_tests;
 #[cfg(test)]
 mod state_db_tests;
 #[cfg(test)]
-mod test_support;
+pub(crate) mod test_support;
 #[cfg(test)]
 mod vault_fs_tests;

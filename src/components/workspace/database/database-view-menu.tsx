@@ -21,7 +21,7 @@ export function QueryPanelButton({
     <Button
       variant="ghost"
       size="sm"
-      className="relative size-8 p-0 text-muted-foreground hover:text-foreground"
+      className="relative size-8 p-0 text-fg-muted hover:text-fg"
       aria-label={label}
       aria-pressed={active}
       title={label}
@@ -29,7 +29,7 @@ export function QueryPanelButton({
     >
       {icon}
       {count > 0 && (
-        <span className="absolute -right-0.5 -top-0.5 flex min-w-3.5 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-medium leading-3.5 text-primary-foreground">
+        <span className="absolute -right-0.5 -top-0.5 flex min-w-3.5 items-center justify-center rounded-full bg-accent px-1 text-3xs font-medium leading-3.5 text-fg-on-accent">
           {count}
         </span>
       )}

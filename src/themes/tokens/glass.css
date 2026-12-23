@@ -1,0 +1,65 @@
+/* Glass styles (Settings, Appearance, Glass). One value set per style, read by the single rule
+   set in areas/window-chrome.css (native material) and components/overlays.css (CSS glass).
+   `data-glass-style` on the root picks the set; the unmarked :root block is the liquid style.
+     --glass-frame-mix    share of the frame surface colour painted over the native material
+     --glass-panel-mix    share of the panel colour that stays opaque over the material
+     --glass-overlay-mix  share of the overlay colour kept by menus, dialogs and floating docks
+     --glass-filter       backdrop filter of those floating layers
+     --glass-edge         specular highlight along the top edge of a floating layer
+     --glass-ring         faint inner glow ring around a floating layer
+     --glass-shade        share of black mixed into the native-glass coats (darker, same see-through) */
+:root {
+  --glass-shade: 0%;
+  --glass-frame-mix: 0%;
+  --glass-panel-mix: 45%;
+  --glass-overlay-mix: 78%;
+  --glass-filter: blur(12px) saturate(1.8);
+  --glass-edge: color-mix(in oklch, var(--palette-white) 70%, transparent);
+  --glass-ring: color-mix(in oklch, var(--palette-white) 30%, transparent);
+}
+
+:root.dark {
+  --glass-shade: 45%;
+  /* Over the dark window material (the window takes the page's appearance, use-window-glass.ts)
+     the theme colour is a light coat: the material already darkens what is behind and keeps its
+     hue, as Apple's dark glass does. */
+  --glass-frame-mix: 62%;
+  --glass-panel-mix: 45%;
+  --glass-overlay-mix: 86%;
+  --glass-edge: color-mix(in oklch, var(--palette-white) 22%, transparent);
+  --glass-ring: color-mix(in oklch, var(--palette-white) 7%, transparent);
+}
+
+:root[data-glass-style="frosted"] {
+  --glass-frame-mix: 12%;
+  --glass-panel-mix: 60%;
+  --glass-overlay-mix: 80%;
+  --glass-filter: blur(30px) saturate(1.1);
+  --glass-edge: color-mix(in oklch, var(--palette-white) 40%, transparent);
+  --glass-ring: transparent;
+}
+
+:root.dark[data-glass-style="frosted"] {
+  --glass-frame-mix: 72%;
+  --glass-panel-mix: 58%;
+  --glass-overlay-mix: 88%;
+  --glass-edge: color-mix(in oklch, var(--palette-white) 10%, transparent);
+}
+
+:root[data-glass-style="clear"] {
+  --glass-frame-mix: 0%;
+  --glass-panel-mix: 30%;
+  /* Panels and the frame stay see-through; menus and dialogs are dense enough to hide the text
+     under them. */
+  --glass-overlay-mix: 90%;
+  --glass-filter: blur(16px) saturate(1.1);
+  --glass-edge: color-mix(in oklch, var(--palette-white) 30%, transparent);
+  --glass-ring: transparent;
+}
+
+:root.dark[data-glass-style="clear"] {
+  --glass-frame-mix: 48%;
+  --glass-panel-mix: 32%;
+  --glass-overlay-mix: 92%;
+  --glass-edge: color-mix(in oklch, var(--palette-white) 10%, transparent);
+}

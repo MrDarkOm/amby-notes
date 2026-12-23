@@ -68,11 +68,17 @@ pub fn check_old_version_on_open(conn: &Connection, vault: &Path) {
     if !in_groups(vault) {
         return;
     }
-    if let Ok(report) = super::legacy::check_old_version_edits(conn, vault) {
-        if !report.transferred.is_empty() || !report.conflicts.is_empty() {
-            if let Ok(mut pending) = PENDING_OLD_VERSION.lock() {
-                *pending = Some(report);
+    match super::legacy::check_old_version_edits(conn, vault) {
+        Ok(report) => {
+            if !report.transferred.is_empty() || !report.conflicts.is_empty() {
+                if let Ok(mut pending) = PENDING_OLD_VERSION.lock() {
+                    *pending = Some(report);
+                }
             }
+        }
+        Err(error) => {
+            // The warning stays; the owner can answer it with «Понятно» (see `legacy`).
+            tracing::warn!(event = "property.old_version_check_on_open_failed", %error);
         }
     }
 }

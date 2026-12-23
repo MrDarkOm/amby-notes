@@ -1,6 +1,6 @@
 [package]
 name = "amby-notes"
-version = "0.1.9"
+version = "0.1.10"
 description = "Local-first desktop knowledge workspace"
 authors = ["Amby Authors"]
 license = "AGPL-3.0-only"
@@ -17,6 +17,7 @@ name = "amby_notes_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
+semver = "1"
 tauri-build = { version = "2", features = [] }
 
 [features]
@@ -25,7 +26,7 @@ native-contract = []
 
 [dependencies]
 amby-core = { path = "../crates/amby-core" }
-tauri = { version = "2", features = ["protocol-asset", "devtools"] }
+tauri = { version = "2", features = ["macos-private-api", "protocol-asset", "devtools"] }
 tauri-plugin-dialog = "2"
 tauri-plugin-single-instance = "2"
 tauri-plugin-updater = { version = "2", default-features = false, features = ["rustls-tls", "system-proxy"] }
@@ -39,6 +40,7 @@ serde_yaml = { package = "serde_yaml_ng", version = "0.10" }
 tokio = { version = "1", features = ["sync", "macros", "net", "time", "rt", "io-util", "process"] }
 url = "2"
 base64 = "0.22"
+regex = "1"
 reqwest = { version = "0.13", features = ["json", "rustls", "stream", "webpki-roots"], default-features = false }
 rfd = { version = "0.17", default-features = false, features = ["gtk3"] }
 futures-util = "0.3"
@@ -48,11 +50,13 @@ walkdir = "2"
 notify = "8"
 # keyring 3 has no default backend; without these features it silently uses mock storage.
 keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust", "vendored"] }
-specta = { version = "=2.0.0-rc.22", features = ["derive", "serde_json"] }
-specta-typescript = "0.0.9"
-tauri-specta = { version = "=2.0.0-rc.21", features = ["derive", "typescript"] }
+specta = { version = "=2.0.0-rc.28", features = ["derive", "serde_json"] }
+specta-typescript = "0.0.15"
+tauri-specta = { version = "=2.0.0-rc.29", features = ["derive", "typescript"] }
 sha2 = "0.10"
 ring = "0.17"
+flate2 = "1"
+crc32fast = "1"
 # Encrypted sync (docs/sync-plan.md, stage Э4): the sign-in client, the cryptography and the wire constants.
 amby-sync-client = { path = "../sync/client" }
 amby-sync-core = { path = "../sync/core" }
@@ -67,6 +71,10 @@ security-framework = "3.7"
 objc2 = "0.6"
 objc2-app-kit = { version = "0.3", default-features = false, features = ["NSApplication", "NSImage"] }
 objc2-foundation = { version = "0.3", default-features = false, features = ["NSData", "NSError", "NSFileManager", "NSString", "NSURL"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+webview2-com = "0.39"
+windows-core = "0.62"
 
 [dev-dependencies]
 amby-core = { path = "../crates/amby-core", features = ["test-support"] }

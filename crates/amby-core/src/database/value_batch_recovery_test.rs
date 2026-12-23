@@ -60,6 +60,8 @@ impl Fixture {
                 database_id: created.database_id.clone(),
                 title: "First".to_owned(),
                 template: DatabaseRowTemplate::Default,
+
+                lane: None,
             },
         )
         .unwrap();
@@ -147,7 +149,7 @@ fn backup_failure_stops_the_batch_before_any_note_changes() {
 #[test]
 fn journal_publication_failure_stops_the_batch_before_any_note_changes() {
     let fixture = Fixture::new();
-    inject_nth_atomic_write_failure(2, false);
+    inject_nth_atomic_write_failure(atomic_writes_of_a_batch() - 2, false);
     let error = fixture
         .apply(&fixture.request("op-journal", "done"))
         .unwrap_err();
@@ -308,4 +310,94 @@ fn failed_note_write_rolls_back_and_completed_batches_clean_up() {
         "completed"
     );
     assert!(!ok.backup_dir("op-ok").exists());
+}
+
+#[test]
+fn failed_history_snapshot_leaves_no_pending_batch_and_retry_works() {
+    let fixture = Fixture::new();
+    let request = fixture.request("op-history", "done");
+    // Prevent history publication without obstructing recovery or note writes.
+    let root = fixture.vault.join(".amby/history");
+    fs::create_dir_all(&root).unwrap();
+    let manifest = root.join("manifest.json");
+    let previous = fs::read(&manifest).ok();
+    fs::write(&manifest, b"broken").unwrap();
+    assert!(fixture.apply(&request).is_err());
+    assert_eq!(fs::read(&fixture.note_path).unwrap(), fixture.original);
+    fixture.assert_no_recovery_state("op-history");
+    match previous {
+        Some(bytes) => fs::write(&manifest, bytes).unwrap(),
+        None => fs::remove_file(&manifest).unwrap(),
+    }
+    fixture.apply(&request).unwrap();
+    assert_eq!(
+        read_batch_journal(&fixture.journal_path("op-history"))
+            .unwrap()
+            .status,
+        "completed"
+    );
+}
+
+#[test]
+fn failure_after_journal_publication_retains_recoverable_backups() {
+    let fixture = Fixture::new();
+    let op = "op-published";
+    inject_nth_atomic_write_failure(atomic_writes_of_a_batch() - 2, true);
+    let result = fixture.apply(&fixture.request(op, "done"));
+    clear_atomic_write_failure();
+    assert!(result.is_err());
+    let path = fixture.journal_path(op);
+    let journal = read_batch_journal(&path).unwrap();
+    assert_eq!(journal.status, "inProgress");
+    assert_eq!(
+        fs::read(fixture.vault.join(&journal.steps[0].backup_path)).unwrap(),
+        fixture.original
+    );
+    rollback_batch_journal(&fixture.vault, &path, journal).unwrap();
+    assert_eq!(fs::read(&fixture.note_path).unwrap(), fixture.original);
+    assert_eq!(read_batch_journal(&path).unwrap().status, "rolledBack");
+}
+
+#[test]
+fn quarantine_batch_journal_uses_shared_dot_suffixes_for_collisions() {
+    let fixture = Fixture::new();
+    let root = recovery_root(&fixture.vault);
+    let quarantine = root.join("quarantine");
+    let stem = "same-batch";
+
+    for (index, label) in ["first", "second", "third"].iter().enumerate() {
+        let journal = root.join(format!("{stem}.json"));
+        let backup_dir = root.join(stem);
+        fs::create_dir_all(&backup_dir).unwrap();
+        fs::write(&journal, format!("journal-{index}-{label}")).unwrap();
+        fs::write(backup_dir.join("0.bin"), format!("backup-{index}-{label}")).unwrap();
+        quarantine_batch_journal(&root, &journal).unwrap();
+        assert!(!journal.exists());
+        assert!(!backup_dir.exists());
+    }
+
+    assert_eq!(
+        fs::read_to_string(quarantine.join("same-batch.json")).unwrap(),
+        "journal-0-first"
+    );
+    assert_eq!(
+        fs::read_to_string(quarantine.join("same-batch").join("0.bin")).unwrap(),
+        "backup-0-first"
+    );
+    assert_eq!(
+        fs::read_to_string(quarantine.join("same-batch.1.json")).unwrap(),
+        "journal-1-second"
+    );
+    assert_eq!(
+        fs::read_to_string(quarantine.join("same-batch.1").join("0.bin")).unwrap(),
+        "backup-1-second"
+    );
+    assert_eq!(
+        fs::read_to_string(quarantine.join("same-batch.2.json")).unwrap(),
+        "journal-2-third"
+    );
+    assert_eq!(
+        fs::read_to_string(quarantine.join("same-batch.2").join("0.bin")).unwrap(),
+        "backup-2-third"
+    );
 }

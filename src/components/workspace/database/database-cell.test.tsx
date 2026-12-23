@@ -29,6 +29,51 @@ describe("DatabaseCell", () => {
     expect(html).toContain("<button")
   })
 
+  describe("files cells", () => {
+    const files = {
+      propertyId: "f",
+      name: "Attachments",
+      propertyType: "files",
+      configJson: "{}",
+      options: [],
+    }
+    const render = (valuesJson: string, wrap = false) =>
+      renderToStaticMarkup(
+        <DatabaseCell
+          property={files}
+          valuesJson={valuesJson}
+          wrap={wrap}
+          pending={false}
+          onCommit={async () => undefined}
+        />,
+      )
+    const filled = (items: unknown[]) => JSON.stringify({ f: { type: "files", items } })
+
+    it("names the stored files, read only", () => {
+      const html = render(filled([{ name: "map.png" }, { name: "notes.pdf" }]))
+      expect(html).toContain("map.png")
+      expect(html).toContain("notes.pdf")
+      expect(html).not.toContain("—")
+      expect(html).not.toContain("<input")
+      expect(html).not.toContain("<button")
+    })
+
+    it("names a file without a stored name by its path", () => {
+      expect(render(filled([{ name: "", relativePath: "assets/c.png" }]))).toContain("c.png")
+    })
+
+    it("keeps one line unless the column wraps", () => {
+      const value = filled([{ name: "map.png" }])
+      expect(render(value)).toContain("flex-nowrap")
+      expect(render(value, true)).not.toContain("flex-nowrap")
+    })
+
+    it("shows a dash for no files", () => {
+      expect(render("{}")).toContain("—")
+      expect(render(filled([]))).toContain("—")
+    })
+  })
+
   describe("computed cells", () => {
     const rollup = {
       propertyId: "r",
@@ -60,6 +105,41 @@ describe("DatabaseCell", () => {
     it("shows an error only when the calculation failed, not for an unset cell", () => {
       expect(render("{}", "overflow")).toContain("Ошибка вычисления")
       expect(render("{}")).not.toContain("Ошибка")
+    })
+  })
+
+  describe("text cells", () => {
+    const text = {
+      propertyId: "t",
+      name: "Notes",
+      propertyType: "text",
+      configJson: "{}",
+      options: [],
+    }
+    const render = (props: { wrap?: boolean; compact?: boolean; flush?: boolean }) =>
+      renderToStaticMarkup(
+        <DatabaseCell
+          property={text}
+          valuesJson={JSON.stringify({ t: { type: "text", text: "A long note" } })}
+          pending={false}
+          onCommit={async () => undefined}
+          {...props}
+        />,
+      )
+
+    it("ends a single-line text cell with an ellipsis, not mid-letter", () => {
+      expect(render({})).toContain("text-ellipsis")
+    })
+
+    it("lets a wrapped text cell wrap instead", () => {
+      expect(render({ wrap: true })).not.toContain("text-ellipsis")
+    })
+
+    it("starts a flush compact wrapped value at the same inset as the other values", () => {
+      const flush = render({ wrap: true, compact: true, flush: true })
+      expect(flush).toContain("px-0")
+      expect(flush).not.toContain("py-0.5")
+      expect(render({ wrap: true, compact: true })).toContain("py-0.5")
     })
   })
 })

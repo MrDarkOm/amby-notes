@@ -1,4 +1,3 @@
-import { OFFICIAL_ED25519_KEY_ID } from "./package-manager/validator"
 import {
   toCanonicalModuleId,
   type ModulePermission,
@@ -35,9 +34,63 @@ export const STANDARD_MODULES: string[] = [
   "amby.supernotes",
 ]
 
-export const STANDARD_PROFILE_SIGNATURE = {
-  keyId: OFFICIAL_ED25519_KEY_ID,
-  sig: "ed25519:6c9bf88d5e87a2d9c0e2a3456789abcdef0123456789abcdef0123456789abcdef",
+/** The creative workshop and what writing a book needs around it; no graph, AI or drawing. */
+export const WRITER_MODULES: string[] = [
+  "amby.creative",
+  "amby.databases",
+  "amby.templates",
+  "amby.history",
+  "amby.tags",
+  "amby.links",
+  "amby.favorites",
+]
+
+/**
+ * The starting sets of modules offered by the welcome wizard and when a new folder becomes a
+ * vault. Single source of truth for which modules each set contains.
+ */
+export type StarterId = "minimal" | "standard" | "writer"
+
+export interface StarterPreset {
+  id: StarterId
+  labelKey: string
+  descriptionKey: string
+  /** Canonical module ids (`amby.*`). */
+  modules: string[]
+  /** The module profile recorded in workspace.json (governs catalogue revisions). */
+  profile: ProfileId
+}
+
+export const STARTER_PRESETS: StarterPreset[] = [
+  {
+    id: "minimal",
+    labelKey: "starters.minimal.title",
+    descriptionKey: "starters.minimal.description",
+    modules: [],
+    profile: "minimal",
+  },
+  {
+    id: "standard",
+    labelKey: "starters.standard.title",
+    descriptionKey: "starters.standard.description",
+    modules: [...STANDARD_MODULES],
+    profile: "standard",
+  },
+  {
+    id: "writer",
+    labelKey: "starters.writer.title",
+    descriptionKey: "starters.writer.description",
+    modules: [...WRITER_MODULES],
+    profile: "custom",
+  },
+]
+
+export const DEFAULT_STARTER_ID: StarterId = "standard"
+
+export const STARTER_IDS: StarterId[] = STARTER_PRESETS.map((starter) => starter.id)
+
+export function findStarter(id: string | null | undefined): StarterPreset {
+  return STARTER_PRESETS.find((starter) => starter.id === id) ?? STARTER_PRESETS[1]
 }
 
 const STANDARD_PERMISSIONS: ModulePermission[] = [
@@ -62,10 +115,6 @@ export const PROFILES: Record<ProfileId, ProfileDefinition> = {
       estimatedInstalledSizeBytes: 0,
       permissions: [],
       dependencies: [],
-      signature: {
-        keyId: OFFICIAL_ED25519_KEY_ID,
-        sig: "ed25519:minimal-v1-core-verified",
-      },
     },
   },
   standard: {
@@ -80,7 +129,6 @@ export const PROFILES: Record<ProfileId, ProfileDefinition> = {
       estimatedInstalledSizeBytes: 8_200_000,
       permissions: STANDARD_PERMISSIONS,
       dependencies: [],
-      signature: STANDARD_PROFILE_SIGNATURE,
     },
   },
   custom: {
@@ -100,17 +148,6 @@ export const PROFILES: Record<ProfileId, ProfileDefinition> = {
 }
 
 /**
- * Verify profile signature against official public keys.
- */
-export function verifyProfileSignature(profile: ProfileDefinition): boolean {
-  if (profile.id === "custom") return true
-  if (!profile.metadata.signature) return false
-  const { keyId, sig } = profile.metadata.signature
-  if (keyId !== OFFICIAL_ED25519_KEY_ID) return false
-  return typeof sig === "string" && sig.startsWith("ed25519:")
-}
-
-/**
  * Create a frozen snapshot of a profile when applied to a workspace.
  */
 export function createProfileSnapshot(profileId: ProfileId, modules: string[]): ProfileSnapshot {
@@ -120,7 +157,6 @@ export function createProfileSnapshot(profileId: ProfileId, modules: string[]): 
     catalogRevision: profile.metadata.catalogRevision,
     appliedAt: new Date().toISOString(),
     modules: [...modules],
-    signature: profile.metadata.signature,
   }
 }
 

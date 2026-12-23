@@ -57,32 +57,53 @@ describe("board model", () => {
       },
     ]
 
-    it("shows every option as a lane in schema order, including empty ones", () => {
+    it("shows every option as a lane in schema order, including empty ones, and no no-value lane", () => {
       const lanes = groupBoardRows([row("c", "done")], field, properties)
       expect(lanes.map((lane) => [lane.key, lane.label, lane.rows.length])).toEqual([
         ["todo", "To do", 0],
         ["doing", "Doing", 0],
         ["done", "Done", 1],
-        [EMPTY_BOARD_LANE, null, 0],
       ])
-      expect(lanes.map((lane) => lane.color)).toEqual(["#94a3b8", null, "#22c55e", null])
+      expect(lanes.map((lane) => lane.color)).toEqual(["#94a3b8", null, "#22c55e"])
     })
 
-    it("keeps rows with a removed option in their own lane before the no-value lane", () => {
-      const lanes = groupBoardRows([row("a", "gone"), row("b")], field, properties)
-      expect(lanes.map((lane) => lane.key)).toEqual([
-        "todo",
-        "doing",
-        "done",
-        "gone",
-        EMPTY_BOARD_LANE,
-      ])
+    it("keeps rows with a removed option in their own lane after the schema lanes", () => {
+      const lanes = groupBoardRows([row("a", "gone")], field, properties)
+      expect(lanes.map((lane) => lane.key)).toEqual(["todo", "doing", "done", "gone"])
       expect(lanes[3]).toMatchObject({ label: null, rows: [row("a", "gone")] })
-      expect(lanes[4].rows).toEqual([row("b")])
+    })
+
+    it("never hides a row that arrives without a value: it shows in the first lane", () => {
+      const lanes = groupBoardRows([row("b")], field, properties)
+      expect(lanes.map((lane) => lane.key)).toEqual(["todo", "doing", "done"])
+      expect(lanes[0].rows).toEqual([row("b")])
     })
 
     it("does not depend on the loaded page: no rows still gives all lanes", () => {
-      expect(groupBoardRows([], field, properties)).toHaveLength(4)
+      expect(groupBoardRows([], field, properties)).toHaveLength(3)
+    })
+
+    it("a Status without options keeps the no-value lane (nothing can be its default)", () => {
+      const lanes = groupBoardRows([row("b")], field, [{ ...properties[0], options: [] }])
+      expect(lanes.map((lane) => lane.key)).toEqual([EMPTY_BOARD_LANE])
+    })
+  })
+
+  describe("with a Select schema", () => {
+    const properties = [
+      {
+        propertyId: "status",
+        name: "Kind",
+        propertyType: "select",
+        configJson: "{}",
+        options: [{ optionId: "bug", name: "Bug", color: "#ef4444" }],
+      },
+    ]
+
+    it("keeps the no-value lane as before: an empty value stays legitimate there", () => {
+      const lanes = groupBoardRows([row("b")], field, properties)
+      expect(lanes.map((lane) => lane.key)).toEqual(["bug", EMPTY_BOARD_LANE])
+      expect(lanes[1].rows).toEqual([row("b")])
     })
   })
 })

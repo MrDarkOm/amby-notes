@@ -5,6 +5,7 @@
 
 use std::path::Path;
 
+use pulldown_cmark::{CodeBlockKind, Event, Options, Parser, Tag, TagEnd};
 use serde_json::{json, Value};
 
 use crate::frontmatter;
@@ -16,7 +17,7 @@ pub const MAX_SECTION_BYTES: usize = 256 * 1024;
 #[derive(Debug, PartialEq, Eq)]
 struct Heading {
     level: usize,
-    text: String,
+    text: Option<String>,
     /// 0-based index of the heading line.
     line: usize,
 }
@@ -60,43 +61,98 @@ fn fence(line: &str) -> Option<(char, usize)> {
     (run >= 3).then_some((mark, run))
 }
 
-/// The lines of the source (each with its line break) and the index of the first body line.
-fn lines(source: &str) -> (Vec<&str>, usize) {
-    let lines: Vec<&str> = source.split_inclusive('\n').collect();
-    let body_start = frontmatter::split_frontmatter_envelope(source)
-        .map_or(0, |(envelope, _)| envelope.matches('\n').count());
-    (lines, body_start)
+struct Scan<'a> {
+    lines: Vec<&'a str>,
+    offsets: Vec<usize>,
+    headings: Vec<Heading>,
+    tasks: Vec<usize>,
+    unclosed_block: Option<usize>,
 }
 
-fn headings(lines: &[&str], body_start: usize) -> Vec<Heading> {
-    let mut found = Vec::new();
-    let mut open: Option<(char, usize)> = None;
-    for (index, line) in lines.iter().enumerate().skip(body_start) {
-        if let Some((mark, run)) = fence(line) {
-            match open {
-                None => open = Some((mark, run)),
-                Some((open_mark, open_run))
-                    if open_mark == mark
-                        && run >= open_run
-                        && line.trim().trim_start_matches(mark).is_empty() =>
-                {
-                    open = None
+fn has_closing_fence(block: &str) -> bool {
+    let mut lines = block.lines();
+    let Some((mark, width)) = lines.next().and_then(fence) else {
+        return false;
+    };
+    lines.last().is_some_and(|line| {
+        fence(line).is_some_and(|closing| closing.0 == mark && closing.1 >= width)
+            && line.trim().trim_start_matches(mark).is_empty()
+    })
+}
+
+fn scan(source: &str) -> Scan<'_> {
+    let lines: Vec<_> = source.split_inclusive('\n').collect();
+    let mut offsets = Vec::with_capacity(lines.len() + 1);
+    offsets.push(0);
+    for line in &lines {
+        offsets.push(offsets.last().copied().unwrap_or_default() + line.len());
+    }
+    let bom_len = if source.starts_with('\u{feff}') {
+        '\u{feff}'.len_utf8()
+    } else {
+        0
+    };
+    let body_start =
+        frontmatter::split_frontmatter_envelope(source).map_or(bom_len, |(header, _)| header.len());
+    let body = &source[body_start..];
+    let mut headings = Vec::new();
+    let mut tasks = Vec::new();
+    let mut unclosed_block = None;
+    let mut depth = 0;
+    let mut quotes = 0;
+
+    for (event, range) in Parser::new_ext(body, Options::ENABLE_TASKLISTS).into_offset_iter() {
+        let start = body_start + range.start;
+        match event {
+            Event::Start(tag) => {
+                match tag {
+                    Tag::Heading { level, .. } if depth == 0 => {
+                        let line = offsets.partition_point(|offset| *offset <= start) - 1;
+                        let heading_line = if line == 0 {
+                            &lines[line][bom_len..]
+                        } else {
+                            lines[line]
+                        };
+                        headings.push(Heading {
+                            level: level as usize,
+                            text: heading(heading_line).map(|(_, text)| text),
+                            line,
+                        });
+                    }
+                    Tag::BlockQuote(_) => quotes += 1,
+                    Tag::CodeBlock(CodeBlockKind::Fenced(_)) if depth == 0 => {
+                        if !has_closing_fence(&body[range]) {
+                            unclosed_block = Some(start);
+                        }
+                    }
+                    Tag::HtmlBlock if depth == 0 => {
+                        let block = body[range].trim_start();
+                        if block.starts_with("<!--") && !block.contains("-->") {
+                            unclosed_block = Some(start);
+                        }
+                    }
+                    _ => {}
                 }
-                Some(_) => {}
+                depth += 1;
             }
-            continue;
-        }
-        if open.is_none() {
-            if let Some((level, text)) = heading(line) {
-                found.push(Heading {
-                    level,
-                    text,
-                    line: index,
-                });
+            Event::End(tag) => {
+                depth -= 1;
+                if matches!(tag, TagEnd::BlockQuote(_)) {
+                    quotes -= 1;
+                }
             }
+            Event::TaskListMarker(_) if quotes == 0 => tasks.push(start + 1),
+            _ => {}
         }
     }
-    found
+
+    Scan {
+        lines,
+        offsets,
+        headings,
+        tasks,
+        unclosed_block,
+    }
 }
 
 fn source(root: &Path, relative: &str) -> Result<(String, String), &'static str> {
@@ -111,34 +167,66 @@ fn source(root: &Path, relative: &str) -> Result<(String, String), &'static str>
 
 pub fn outline(root: &Path, relative: &str) -> Result<Value, &'static str> {
     let (relative, text) = source(root, relative)?;
-    let (lines, body_start) = lines(&text);
-    let found = headings(&lines, body_start);
-    let total = found.len();
-    let items: Vec<Value> = found
-        .into_iter()
+    let scanned = scan(&text);
+    let headings = scanned.headings.iter().filter(|h| h.text.is_some());
+    let total = headings.clone().count();
+    let items: Vec<Value> = headings
         .take(MAX_HEADINGS)
         .map(|h| json!({ "level": h.level, "text": h.text, "line": h.line + 1 }))
         .collect();
-    Ok(json!({ "path": relative, "headings": items, "total": total, "lines": lines.len() }))
+    Ok(json!({ "path": relative, "headings": items, "total": total, "lines": scanned.lines.len() }))
 }
 
-/// The heading line and everything under it up to the next heading of the same or a higher level.
-/// The heading text is compared without case; `occurrence` (1-based) picks one of several equal
-/// headings, which are otherwise refused as ambiguous.
-pub fn section(
-    root: &Path,
-    relative: &str,
+/// A heading section found in a source text.
+pub(crate) struct Located<'a> {
+    /// The lines of the whole source, each with its line break.
+    pub lines: Vec<&'a str>,
+    /// Byte offsets of the check-state characters in this section.
+    pub tasks: Vec<usize>,
+    pub has_unclosed_block: bool,
+    /// 0-based index of the heading line.
+    pub start: usize,
+    /// 0-based index after the last line of the section.
+    pub end: usize,
+    pub level: usize,
+    pub text: String,
+}
+
+/// Finds the first visible heading accepted by the caller, in document order.
+pub(crate) fn first_matching_heading(
+    source: &str,
+    matches: impl Fn(&str) -> bool,
+) -> Option<String> {
+    scan(source)
+        .headings
+        .into_iter()
+        .filter_map(|heading| heading.text)
+        .find(|heading| matches(heading))
+}
+
+/// Finds the section of a heading: the heading text is compared without case, `occurrence`
+/// (1-based) picks one of several equal headings, which are otherwise `headingNotUnique`.
+pub(crate) fn locate<'a>(
+    source: &'a str,
     wanted: &str,
     occurrence: Option<usize>,
-) -> Result<Value, &'static str> {
-    let (relative, text) = source(root, relative)?;
-    let (lines, body_start) = lines(&text);
-    let found = headings(&lines, body_start);
+) -> Result<Located<'a>, &'static str> {
+    let Scan {
+        lines,
+        offsets,
+        headings: found,
+        tasks,
+        unclosed_block,
+    } = scan(source);
     let wanted = wanted.trim().trim_start_matches('#').trim().to_lowercase();
     let matches: Vec<usize> = found
         .iter()
         .enumerate()
-        .filter(|(_, h)| h.text.to_lowercase() == wanted)
+        .filter(|(_, h)| {
+            h.text
+                .as_ref()
+                .is_some_and(|text| text.to_lowercase() == wanted)
+        })
         .map(|(index, _)| index)
         .collect();
     let index = match (matches.len(), occurrence) {
@@ -154,16 +242,49 @@ pub fn section(
         .iter()
         .find(|h| h.level <= start.level)
         .map_or(lines.len(), |h| h.line);
-    let content: String = lines[start.line..end].concat();
+    let body = offsets[start.line + 1]..offsets[end];
+    let tasks = tasks
+        .into_iter()
+        .filter(|offset| body.contains(offset))
+        .collect();
+    let has_unclosed_block = unclosed_block.is_some_and(|offset| body.contains(&offset));
+    let (level, text, start) = (
+        start.level,
+        start.text.clone().ok_or("headingNotFound")?,
+        start.line,
+    );
+    Ok(Located {
+        lines,
+        tasks,
+        has_unclosed_block,
+        start,
+        end,
+        level,
+        text,
+    })
+}
+
+/// The heading line and everything under it up to the next heading of the same or a higher level.
+/// The heading text is compared without case; `occurrence` (1-based) picks one of several equal
+/// headings, which are otherwise refused as ambiguous.
+pub fn section(
+    root: &Path,
+    relative: &str,
+    wanted: &str,
+    occurrence: Option<usize>,
+) -> Result<Value, &'static str> {
+    let (relative, text) = source(root, relative)?;
+    let found = locate(&text, wanted, occurrence)?;
+    let content: String = found.lines[found.start..found.end].concat();
     if content.len() > MAX_SECTION_BYTES {
         return Err("resultTooLarge");
     }
     Ok(json!({
         "path": relative,
-        "heading": start.text,
-        "level": start.level,
-        "startLine": start.line + 1,
-        "endLine": end,
+        "heading": found.text,
+        "level": found.level,
+        "startLine": found.start + 1,
+        "endLine": found.end,
         "content": content,
     }))
 }
@@ -244,6 +365,43 @@ mod tests {
             Err("headingNotFound")
         );
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn outline_and_section_skip_headings_inside_html_comments() {
+        let root = vault("# Plan\nold\n<!--\n# Hidden\n-->\nvisible content\n# Next\nkeep\n");
+        let result = outline(&root, "Note.md").unwrap();
+        assert_eq!(result["total"], 2);
+        assert_eq!(result["headings"][1]["text"], "Next");
+        assert_eq!(
+            section(&root, "Note.md", "Plan", None).unwrap()["content"],
+            "# Plan\nold\n<!--\n# Hidden\n-->\nvisible content\n",
+        );
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn first_heading_after_bom_is_visible_and_editable_without_frontmatter() {
+        use crate::note_section_edit::{apply, SectionEdit};
+
+        let original = "\u{feff}# First\r\nKeep\r\n\r\n# Second\r\nAlso keep\r\n";
+        let root = vault(original);
+        let result = outline(&root, "Note.md").unwrap();
+        let first = section(&root, "Note.md", "First", None);
+        fs::remove_dir_all(root).unwrap();
+        assert_eq!(
+            result["headings"][0],
+            json!({"level": 1, "line": 1, "text": "First"})
+        );
+        assert_eq!(first.unwrap()["content"], "\u{feff}# First\r\nKeep\r\n\r\n");
+        assert_eq!(
+            apply(original, "First", None, &SectionEdit::Append("more")).unwrap(),
+            "\u{feff}# First\r\nKeep\r\nmore\r\n\r\n# Second\r\nAlso keep\r\n",
+        );
+        assert_eq!(
+            apply(original, "First", None, &SectionEdit::Replace("new")).unwrap(),
+            "\u{feff}# First\r\nnew\r\n\r\n# Second\r\nAlso keep\r\n",
+        );
     }
 
     #[test]

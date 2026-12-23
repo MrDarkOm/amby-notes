@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { describe, expect, it } from "vitest"
-import { localeResources } from "./resources"
+import { SUPPORTED_LANGUAGES, localeResources } from "./resources"
 
 const sourceRoot = fileURLToPath(new URL("../", import.meta.url))
 
@@ -31,19 +31,19 @@ const manualDynamicPrefixes: readonly string[] = []
 
 const pluralSuffix = /_(?:zero|one|two|few|many|other)$/u
 
+/** A language's dictionary: `src/locales/<code>.ts` for a supported language. */
+const isDictionary = (path: string) =>
+  SUPPORTED_LANGUAGES.some(({ code }) => path.endsWith(`/locales/${code}.ts`))
+
 describe("localization resources", () => {
   it("have no key that nothing in the code uses", () => {
     const keys = leafKeys(localeResources.ru.translation)
     const roots = new Set(Object.keys(localeResources.ru.translation))
-    const resourcesSource = readFileSync(`${sourceRoot}locales/resources.ts`, "utf8")
-    // The part of the resources file before the dictionaries holds real references
-    // (the language names of SUPPORTED_LANGUAGES).
-    const text = [
-      ...sourceFiles(sourceRoot)
-        .filter((path) => !path.endsWith("/locales/resources.ts"))
-        .map((path) => readFileSync(path, "utf8")),
-      resourcesSource.slice(0, resourcesSource.indexOf("const ru = {")),
-    ].join("\n")
+    // The dictionaries themselves are not users of their keys.
+    const text = sourceFiles(sourceRoot)
+      .filter((path) => !isDictionary(path))
+      .map((path) => readFileSync(path, "utf8"))
+      .join("\n")
 
     const dynamicPrefixes = [
       // `foo.bar.${x}`, `foo.bar_${x}`

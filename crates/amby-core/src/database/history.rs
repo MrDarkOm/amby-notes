@@ -19,13 +19,47 @@ pub struct DatabaseHistoryFile {
     pub post_revision: String,
 }
 
+/// A row the app created: the exact bytes its creation published, where, and under which ID.
+/// Undo removes the row only while the file is still byte for byte this; redo puts exactly
+/// these bytes back at the same path.
+#[derive(Clone, Debug, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DatabaseCreatedRow {
+    pub path: PathBuf,
+    pub note_id: String,
+    pub bytes: Vec<u8>,
+    pub revision: String,
+}
+
+/// One step of a database's history. In memory only: nothing here is written to the vault.
 #[derive(Clone, Debug, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct DatabaseHistoryEntry {
     pub database_id: String,
     pub description: String,
+    /// Value and relation changes (empty for a creation).
     pub files: Vec<DatabaseHistoryFile>,
+    /// Set when the step is the creation of a row (then `files` is empty).
+    #[serde(default)]
+    pub created: Option<DatabaseCreatedRow>,
 }
+
+/// What the next undo or redo would act on.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum HistoryTop {
+    Empty,
+    /// A value or relation change: `undo`/`redo` handle it.
+    Values,
+    /// The creation of a row: the command removes or restores the file (`row_undo`).
+    Created(DatabaseCreatedRow),
+}
+
+impl PartialEq for DatabaseCreatedRow {
+    fn eq(&self, other: &Self) -> bool {
+        self.path == other.path && self.note_id == other.note_id && self.revision == other.revision
+    }
+}
+impl Eq for DatabaseCreatedRow {}
 
 #[derive(Clone, Debug, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
@@ -34,6 +68,37 @@ pub struct DatabaseUndoRedoResult {
     pub can_undo: bool,
     pub can_redo: bool,
     pub affected_notes: Vec<String>,
+    /// Set when the step was refused and nothing was changed (a created row that was edited,
+    /// moved, removed, linked from another row or has unsaved edits). A refused creation that
+    /// can never be undone is dropped from the history; see `RowUndoRefusal::keeps_entry`.
+    #[serde(default)]
+    #[specta(optional)]
+    pub refusal: Option<RowUndoRefusal>,
+}
+
+/// Why undoing or redoing the creation of a row was refused. Stable codes for the interface.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum RowUndoRefusal {
+    /// The file is not where it was created (renamed, moved or deleted).
+    Missing,
+    /// The file's bytes differ from what creation published.
+    Changed,
+    /// Another row holds the new row's ID (a relation), so removing it would break that row.
+    Referenced,
+    /// The page is open with unsaved edits.
+    Unsaved,
+    /// Redo only: the path or the ID is taken again.
+    Occupied,
+}
+
+impl RowUndoRefusal {
+    /// A refusal that can pass by itself (the person saves the page) keeps the entry on the
+    /// stack; every other one is permanent, so the entry is dropped and the next press reaches
+    /// the earlier step knowingly (the notice says so). Never fall through silently.
+    pub fn keeps_entry(self) -> bool {
+        matches!(self, Self::Unsaved)
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, Type)]
@@ -78,6 +143,98 @@ impl DatabaseHistoryState {
             .unwrap_or(false)
     }
 
+    /// Records the creation of a row the app made. The entry comes from the bytes the creation
+    /// itself published, never from a later read of the file.
+    pub fn push_created(&self, database_id: &str, row: DatabaseCreatedRow) {
+        self.push(DatabaseHistoryEntry {
+            database_id: database_id.to_owned(),
+            description: "Create row".to_owned(),
+            files: Vec::new(),
+            created: Some(row),
+        });
+    }
+
+    fn top_of(
+        stacks: &Mutex<HashMap<String, Vec<DatabaseHistoryEntry>>>,
+        database_id: &str,
+    ) -> HistoryTop {
+        match stacks
+            .lock_or_recover()
+            .get(database_id)
+            .and_then(|stack| stack.last())
+        {
+            None => HistoryTop::Empty,
+            Some(entry) => match &entry.created {
+                Some(row) => HistoryTop::Created(row.clone()),
+                None => HistoryTop::Values,
+            },
+        }
+    }
+
+    pub fn top_undo(&self, database_id: &str) -> HistoryTop {
+        Self::top_of(&self.undo_stacks, database_id)
+    }
+
+    pub fn top_redo(&self, database_id: &str) -> HistoryTop {
+        Self::top_of(&self.redo_stacks, database_id)
+    }
+
+    /// The row creation on top of the undo stack was undone: it becomes the next redo.
+    pub fn finish_row_undo(&self, database_id: &str) {
+        let entry = self
+            .undo_stacks
+            .lock_or_recover()
+            .get_mut(database_id)
+            .and_then(Vec::pop);
+        if let Some(entry) = entry {
+            self.redo_stacks
+                .lock_or_recover()
+                .entry(database_id.to_owned())
+                .or_default()
+                .push(entry);
+        }
+    }
+
+    /// A refused creation that can never be undone is dropped, so the next Undo reaches the
+    /// earlier step on purpose (the refusal notice said so) and is not stuck forever.
+    pub fn drop_undo_top(&self, database_id: &str) {
+        if let Some(stack) = self.undo_stacks.lock_or_recover().get_mut(database_id) {
+            stack.pop();
+        }
+    }
+
+    /// The row creation on top of the redo stack was redone: it is an undo step again.
+    pub fn finish_row_redo(&self, database_id: &str) {
+        let entry = self
+            .redo_stacks
+            .lock_or_recover()
+            .get_mut(database_id)
+            .and_then(Vec::pop);
+        if let Some(entry) = entry {
+            self.undo_stacks
+                .lock_or_recover()
+                .entry(database_id.to_owned())
+                .or_default()
+                .push(entry);
+        }
+    }
+
+    /// The result of an undo or redo that touched `affected_notes` (or was refused).
+    pub fn result(
+        &self,
+        database_id: &str,
+        affected_notes: Vec<String>,
+        refusal: Option<RowUndoRefusal>,
+    ) -> DatabaseUndoRedoResult {
+        DatabaseUndoRedoResult {
+            database_id: database_id.to_owned(),
+            can_undo: self.can_undo(database_id),
+            can_redo: self.can_redo(database_id),
+            affected_notes,
+            refusal,
+        }
+    }
+
     pub fn status(&self, database_id: &str) -> DatabaseHistoryStatus {
         DatabaseHistoryStatus {
             database_id: database_id.to_owned(),
@@ -114,6 +271,15 @@ impl DatabaseHistoryState {
                 .pop()
                 .ok_or_else(|| "No mutations to undo".to_owned())?
         };
+        if entry.created.is_some() {
+            // A creation is undone by the command that can remove a file restorably.
+            self.undo_stacks
+                .lock_or_recover()
+                .entry(database_id.to_owned())
+                .or_default()
+                .push(entry);
+            return Err("The creation of a row is undone through the row path".to_owned());
+        }
 
         // 0. Confinement check: all files must belong to active vault
         for file in &entry.files {
@@ -180,12 +346,7 @@ impl DatabaseHistoryState {
             redo.entry(database_id.to_owned()).or_default().push(entry);
         }
 
-        Ok(DatabaseUndoRedoResult {
-            database_id: database_id.to_owned(),
-            can_undo: self.can_undo(database_id),
-            can_redo: self.can_redo(database_id),
-            affected_notes,
-        })
+        Ok(self.result(database_id, affected_notes, None))
     }
 
     pub fn redo(
@@ -203,6 +364,14 @@ impl DatabaseHistoryState {
                 .pop()
                 .ok_or_else(|| "No mutations to redo".to_owned())?
         };
+        if entry.created.is_some() {
+            self.redo_stacks
+                .lock_or_recover()
+                .entry(database_id.to_owned())
+                .or_default()
+                .push(entry);
+            return Err("The creation of a row is redone through the row path".to_owned());
+        }
 
         // 0. Confinement check: all files must belong to active vault
         for file in &entry.files {
@@ -269,12 +438,7 @@ impl DatabaseHistoryState {
             undo.entry(database_id.to_owned()).or_default().push(entry);
         }
 
-        Ok(DatabaseUndoRedoResult {
-            database_id: database_id.to_owned(),
-            can_undo: self.can_undo(database_id),
-            can_redo: self.can_redo(database_id),
-            affected_notes,
-        })
+        Ok(self.result(database_id, affected_notes, None))
     }
 }
 
@@ -308,6 +472,7 @@ mod tests {
         history.push(DatabaseHistoryEntry {
             database_id: db_id.to_owned(),
             description: "Edit status".to_owned(),
+            created: None,
             files: vec![DatabaseHistoryFile {
                 path: file_path.clone(),
                 note_id: "01J00000000000000000000001".to_owned(),
@@ -355,6 +520,7 @@ mod tests {
         history.push(DatabaseHistoryEntry {
             database_id: db_id.to_owned(),
             description: "Batch edit".to_owned(),
+            created: None,
             files: vec![
                 DatabaseHistoryFile {
                     path: f1.clone(),
@@ -402,6 +568,7 @@ mod tests {
         history.push(DatabaseHistoryEntry {
             database_id: db_id.to_owned(),
             description: "Link relation".to_owned(),
+            created: None,
             files: vec![
                 DatabaseHistoryFile {
                     path: source_path.clone(),
@@ -446,6 +613,7 @@ mod tests {
         history.push(DatabaseHistoryEntry {
             database_id: db_id.to_owned(),
             description: "Edit v".to_owned(),
+            created: None,
             files: vec![DatabaseHistoryFile {
                 path: file_path.clone(),
                 note_id: "01J00000000000000000000001".to_owned(),

@@ -1,0 +1,268 @@
+/* Sync authentication follows the same groups and rows as the settings. */
+.sync-settings-page:has(.sync-auth-card, .sync-auth-recovery) {
+  max-width: none;
+  margin: 0;
+}
+.sync-auth-card,
+.sync-auth-recovery {
+  width: 100%;
+  min-width: 0;
+}
+.sync-auth-card {
+  display: grid;
+  gap: 24px;
+  container-type: inline-size;
+}
+.dark .sync-auth-card {
+  color-scheme: dark;
+}
+.sync-auth-tabs {
+  width: 320px;
+  max-width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--color-surface-sunken) 65%, transparent);
+}
+.sync-auth-tabs > button {
+  min-height: 34px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-fg-muted);
+}
+.sync-auth-tabs > button[aria-pressed="true"] {
+  background: var(--color-surface);
+  color: var(--color-fg);
+  box-shadow: var(--shadow-1);
+}
+.sync-auth-tabs > button:focus-visible,
+.sync-auth-link:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.sync-auth-tabs > button:disabled,
+.sync-auth-link:disabled {
+  opacity: 0.5;
+}
+.sync-auth-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+.sync-auth-fields,
+.sync-auth-server {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.sync-auth-fields > div,
+.sync-auth-server > div:not(.sync-auth-http) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(160px, 320px);
+  align-items: center;
+  column-gap: 24px;
+  row-gap: 6px;
+  padding: 12px 16px;
+}
+.sync-auth-fields > div,
+.sync-auth-server > * + * {
+  border-top: 1px solid var(--color-line);
+}
+.sync-auth-fields > div > label,
+.sync-auth-server > div > label {
+  grid-column: 1;
+  grid-row: 1;
+  font-size: 13px;
+  font-weight: 400;
+}
+.sync-auth-fields > div > :not(label),
+.sync-auth-server > div > :not(label) {
+  grid-column: 2;
+  margin-block: 0;
+}
+.sync-auth-fields > div:has(> .sync-auth-forgot) {
+  row-gap: 2px;
+}
+.sync-auth-fields > div:has(> .sync-auth-forgot) > label {
+  margin-block: 0;
+}
+.sync-auth-fields > div > .sync-auth-forgot {
+  grid-column: 1;
+  grid-row: 2;
+  font-size: 11px;
+  line-height: 1.2;
+}
+.sync-auth-fields > div:has(> .sync-auth-forgot) > input {
+  grid-row: 1 / span 2;
+}
+.sync-auth-card input[data-slot="input"] {
+  min-height: 32px;
+}
+.sync-auth-invitation,
+.sync-auth-http {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  font-size: 13px;
+}
+.sync-auth-invitation {
+  flex-direction: row-reverse;
+}
+.sync-auth-invitation input {
+  accent-color: var(--color-accent);
+}
+.sync-auth-http > button {
+  order: 1;
+}
+.sync-auth-link {
+  justify-self: start;
+  width: fit-content;
+  font-size: 12px;
+  color: var(--color-accent);
+  cursor: pointer;
+  text-align: start;
+}
+.sync-auth-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.sync-auth-submit {
+  display: flex;
+  justify-content: flex-end;
+}
+.sync-auth-submit > button {
+  min-width: 140px;
+  min-height: 32px;
+}
+.sync-auth-aux {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+}
+.sync-auth-aux:empty {
+  display: none;
+}
+.sync-auth-card section > div > .sync-auth-title {
+  padding: 12px 16px;
+}
+.sync-auth-server-control {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.sync-auth-server-control > [role="combobox"] {
+  flex: 1;
+  min-width: 0;
+}
+.sync-auth-server > .sync-auth-link,
+.sync-auth-server-error,
+.sync-auth-http-warning {
+  display: block;
+  padding: 12px 16px;
+}
+
+.sync-identity-form {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 12px;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--color-surface-sunken) 18%, transparent);
+}
+.sync-identity-fields {
+  display: grid;
+  gap: 10px;
+}
+.sync-identity-fields > div {
+  display: grid;
+  gap: 5px;
+}
+.sync-identity-fields label {
+  font-size: 12px;
+  color: var(--color-fg-muted);
+}
+.sync-identity-form > [role="alert"] {
+  font-size: 12px;
+  color: var(--color-danger);
+}
+.sync-identity-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.sync-account-strip > .sync-identity-form,
+.sync-device-row > .sync-identity-form {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.sync-device-row > .sync-identity-form {
+  grid-column: 1 / -1;
+}
+.sync-auth-health {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  max-width: 100%;
+  font-size: 11px;
+  color: var(--color-fg-muted);
+}
+.sync-auth-health > svg {
+  flex-shrink: 0;
+}
+.sync-auth-health[data-state="available"] > svg {
+  color: var(--color-success-fg);
+}
+.sync-auth-health[data-state="unavailable"] > svg {
+  color: var(--color-warning-fg);
+}
+.sync-auth-server-error,
+.sync-auth-http-warning {
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--color-warning-fg);
+}
+@container (max-width: 480px) {
+  .sync-auth-fields > div:has(> .sync-auth-forgot) > input {
+    grid-row: 3;
+  }
+
+  .sync-auth-fields > div,
+  .sync-auth-server > div:not(.sync-auth-http) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .sync-auth-fields > div > :not(label),
+  .sync-auth-server > div > :not(label) {
+    grid-column: 1;
+  }
+  .sync-auth-card .settings-row {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
+    padding-block: 12px;
+  }
+  .sync-auth-card .settings-row > div:last-child,
+  .sync-auth-tabs {
+    width: 100%;
+  }
+  .sync-auth-server-control {
+    flex-wrap: wrap;
+  }
+  .sync-auth-server-control > [role="combobox"] {
+    flex-basis: 150px;
+  }
+}

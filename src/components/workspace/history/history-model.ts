@@ -11,6 +11,7 @@ export function historyReasonKey(reason: string): string {
     "ai-edit": "beforeAiEdit",
     "sync-overwrite": "beforeSyncOverwrite",
     "id-assignment": "metadataUpdated",
+    delete: "beforeDelete",
   }
   return `historyPanel.${reasons[reason] ?? "savedVersion"}`
 }

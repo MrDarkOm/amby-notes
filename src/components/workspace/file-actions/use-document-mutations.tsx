@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button"
 import * as React from "react"
 import { useDatabaseStore } from "../database/database-store"
 import i18n from "@/lib/i18n"
@@ -48,6 +49,7 @@ import { concatTreePatches } from "../tree-patch"
 import { beginLocalTreeMutation, recordLocalTreePaths } from "../watcher-tree-reconciliation"
 import type { MarkdownAutosaveActions, UseFileActionsParams } from "./types"
 import type { RenameOutcome } from "./rename-outcome"
+import { dispatchArchiveChanged } from "../use-archive-tree-refresh"
 import { announceUndoable, registerUndoApplier, type UndoOutcome } from "./undo-operation"
 
 type Params = Pick<
@@ -74,7 +76,9 @@ function displayName(path: string): string {
 
 /** The notes an undo writes back: open ones must have nothing unsaved first. */
 function undoTouchedPaths(record: UndoRecord): string[] {
-  return record.kind === "merge" ? [record.target.path] : record.rewritten.map((note) => note.path)
+  if (record.kind === "merge") return [record.target.path]
+  if (record.kind === "archive" || record.kind === "deleteSnapshot") return []
+  return record.rewritten.map((note) => note.path)
 }
 
 const UNDO_REFUSALS = new Set(["undoItemMoved", "undoNoteChanged", "undoUnavailable"])
@@ -238,7 +242,21 @@ export function useDocumentMutations({
           useVaultStore.getState().generation,
           path,
         )
-        const result = await renameItem(vault ?? "", path, newName)
+        const renamed = await renameItem(vault ?? "", path, newName)
+        // A folder rename reports the files it moved, not the folder: add it, as a move does, so
+        // its tab, icon and other folder-keyed state follow it.
+        const result =
+          item.type === "folder" &&
+          renamed.primaryPath &&
+          !renamed.pathChanges.some((change) => change.oldPath === path)
+            ? {
+                ...renamed,
+                pathChanges: [
+                  ...renamed.pathChanges,
+                  { oldPath: path, newPath: renamed.primaryPath },
+                ],
+              }
+            : renamed
         newPathOf = (oldPath) => pathAfterMutation(result, oldPath)
         handleApplyMutation(result)
         // A page that databases list changed its title: their lists read it again.
@@ -587,8 +605,14 @@ export function useDocumentMutations({
       const finishLocalMutation = beginLocalTreeMutation()
       try {
         const result = await undoMutation(record)
-        handleApplyMutation(result)
+        const treeUpdated = handleApplyMutation(result)
         finishLocalMutation()
+        if (record.kind === "archive" || record.kind === "merge") {
+          dispatchArchiveChanged({
+            paths: result.primaryPath ? [result.primaryPath] : [],
+            treeUpdated,
+          })
+        }
         useDatabaseStore.getState().invalidateHosts()
         if (record.kind === "rename" && result.primaryPath) {
           const name = displayName(result.primaryPath)
@@ -641,20 +665,24 @@ export function useDocumentMutations({
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <button
+          <Button
+            variant="outline"
+            size={null}
             type="button"
-            className="h-9 rounded-md border border-border px-3 text-sm text-foreground hover:bg-accent"
+            className="h-auto min-w-0 shrink text-left whitespace-normal min-h-9 border-line bg-transparent px-3 py-1.5 font-normal shadow-none dark:border-line dark:bg-transparent dark:hover:bg-surface-hover"
             onClick={() => finishPropertyMigration("backup")}
           >
             {t("infoPanel.databasePropertyMoveBackup")}
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="default"
+            size={null}
             type="button"
-            className="h-9 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:opacity-90"
+            className="h-auto min-w-0 shrink text-left whitespace-normal min-h-9 px-3 py-1.5"
             onClick={() => finishPropertyMigration("database")}
           >
             {t("infoPanel.databasePropertyMoveDatabase")}
-          </button>
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

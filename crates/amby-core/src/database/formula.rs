@@ -844,7 +844,7 @@ fn evaluate_call(
 
 pub fn topological_formula_order<'a>(
     formulas: &[(&'a str, &'a str)],
-    name_to_id: Option<&HashMap<String, String>>,
+    references: Option<&HashMap<&str, Option<&str>>>,
 ) -> Result<Vec<&'a str>, FormulaError> {
     let mut graph: HashMap<&'a str, Vec<&'a str>> = HashMap::new();
     let mut in_degree: HashMap<&'a str, usize> = HashMap::new();
@@ -860,14 +860,18 @@ pub fn topological_formula_order<'a>(
         let deps = extract_dependencies(expr)?;
         let mut resolved_deps = HashSet::new();
         for dep in deps {
-            let resolved_id: Option<&'a str> =
-                formula_ids.get(dep.as_str()).copied().or_else(|| {
-                    name_to_id
-                        .and_then(|map| map.get(&dep))
-                        .and_then(|mapped_id| formula_ids.get(mapped_id.as_str()).copied())
-                });
+            let reference = match references.and_then(|map| map.get(dep.as_str())) {
+                Some(Some(id)) => *id,
+                Some(None) => {
+                    return Err(FormulaError::new(
+                        "ambiguousProperty",
+                        format!("property {dep} matches multiple display names"),
+                    ));
+                }
+                None => dep.as_str(),
+            };
 
-            if let Some(dep_id) = resolved_id {
+            if let Some(&dep_id) = formula_ids.get(reference) {
                 if dep_id == id {
                     return Err(FormulaError::new(
                         "cycleDetected",
@@ -1030,14 +1034,23 @@ fn compute_formula_values(
         return Ok(());
     }
 
-    let mut name_to_id = HashMap::new();
+    let mut references = HashMap::new();
     for prop in &manifest.properties {
         if let (Some(id), Some(name)) = (prop.id(), prop.name()) {
-            name_to_id.insert(name.to_owned(), id.to_owned());
+            references
+                .entry(name)
+                .and_modify(|reference| *reference = None)
+                .or_insert(Some(id));
+        }
+    }
+    // Reserve IDs even when the current note has no value for that property.
+    for prop in &manifest.properties {
+        if let Some(id) = prop.id() {
+            references.insert(id, Some(id));
         }
     }
 
-    let order = match topological_formula_order(&formulas, Some(&name_to_id)) {
+    let order = match topological_formula_order(&formulas, Some(&references)) {
         Ok(order) => order,
         Err(err) => return Err(format!("{}: {}", err.code, err.message)),
     };
@@ -1100,9 +1113,13 @@ fn compute_formula_values(
                 }
             }
 
-            for (name, id) in &name_to_id {
-                if let Some(val) = prop_values.get(id).cloned() {
-                    prop_values.insert(name.clone(), val);
+            for (&name, &id) in &references {
+                let value = id
+                    .filter(|&id| id != name)
+                    .and_then(|id| prop_values.get(id))
+                    .cloned();
+                if let Some(value) = value {
+                    prop_values.insert(name.to_owned(), value);
                 }
             }
 

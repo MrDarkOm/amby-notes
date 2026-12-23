@@ -14,8 +14,17 @@ use similar::TextDiff;
 use crate::note_edit::{Edit, EditKind};
 use crate::vault_tools::{properties, Mutation};
 
+mod tool;
+pub use tool::{
+    apply_tool, approval_kind as tool_approval_kind, definitions as tool_definitions,
+    generic_tool_names, is_engine_tool, policy_of as tool_policy_of, propose_tool,
+    supports_dry_run, Bound, Policy, POLICIES as TOOL_POLICIES,
+};
+
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tool_tests;
 
 /// Where the panel may write: the notes and folders in the context, or the whole vault when the
 /// conversation's switch is on. The model never widens it.
@@ -45,6 +54,18 @@ impl WriteScope {
                 .iter()
                 .any(|folder| !folder.is_empty() && relative.starts_with(&format!("{folder}/")))
     }
+}
+
+/// How the approval mode treats a change: `Content` applies at once under Automatic and
+/// Without stops; `Structural` (moves, renames, archives, bulk and schema changes) only under
+/// Without stops; `Always` waits for the user in every mode (deletions, recovery, anything
+/// unknown).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum ApprovalClass {
+    Content,
+    Structural,
+    Always,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -114,9 +135,35 @@ pub enum ProposalOp {
         expected_revision: String,
         operation_id: String,
     },
+    /// Any other shared write tool (the generic path, [`tool`]): its name and arguments.
+    Tool {
+        tool: String,
+        arguments: Value,
+    },
 }
 
 impl ProposalOp {
+    /// How the approval mode treats this change.
+    pub fn approval_kind(&self) -> ApprovalClass {
+        match self {
+            Self::Delete { .. } => ApprovalClass::Always,
+            Self::Move { .. } | Self::Rename { .. } | Self::Archive { .. } => {
+                ApprovalClass::Structural
+            }
+            Self::Tool { tool, .. } => tool::approval_kind(tool),
+            _ => ApprovalClass::Content,
+        }
+    }
+
+    /// Whether applying this change goes through change requests that take the desktop's gate
+    /// themselves, so the caller must not hold it.
+    pub fn runs_through_engine(&self) -> bool {
+        match self {
+            Self::Tool { tool, .. } => tool::is_engine_tool(tool),
+            _ => self.is_structural() || self.is_engine_change(),
+        }
+    }
+
     /// The path of an existing note a text or property change names; `None` for other changes.
     fn existing_note_path(&mut self) -> Option<&mut String> {
         match self {
@@ -143,6 +190,10 @@ impl ProposalOp {
             | Self::Delete { path } => path,
             Self::CreateDatabaseRow { title, .. } => title,
             Self::SetDatabaseValue { note_id, .. } => note_id,
+            Self::Tool { tool, arguments } => arguments
+                .get("path")
+                .and_then(Value::as_str)
+                .unwrap_or(tool),
         }
     }
 
@@ -281,7 +332,8 @@ pub struct Applied {
     /// What undoes a structural change.
     #[serde(default)]
     pub inverse: Option<Inverse>,
-    /// A deletion to the system trash: it cannot be undone from here.
+    /// A deletion to the system trash, or a generic tool change that keeps no inverse: it cannot
+    /// be undone from here.
     #[serde(default)]
     pub removed: bool,
     /// The files the change touched, for the unsaved-notes check before an undo.
@@ -579,7 +631,16 @@ fn propose_property(
             ..
         } => {
             let old = existing(name);
-            let new = shown_input(value);
+            let file = crate::index::read_only::visible_note(root, &path)?;
+            let new = match crate::vault_tools::database_values::row_property(root, &file, name)? {
+                // A property of the row's database takes only values that database accepts.
+                Some((_, property)) => {
+                    let checked =
+                        crate::vault_tools::database_values::shown_write_input(&property, value)?;
+                    shown_input(&checked)
+                }
+                None => shown_input(value),
+            };
             if old.is_some_and(|p| shown(p) == new && property_type.is_none()) {
                 return Err("noChange");
             }
@@ -650,20 +711,25 @@ fn propose_database(
             expected_revision,
             operation_id,
         } => {
-            let path = database::row_path(root, root, database_id, note_id)?;
-            if !scope.allows(&path) {
-                return Err("outsideWriteScope");
-            }
+            // The proposal carries IDs and the checked value, so applying it later means the same.
+            let cell = crate::vault_tools::database_values::check(
+                root,
+                &|path| scope.allows(path),
+                database_id,
+                note_id,
+                property_id,
+                value,
+            )?;
+            let path = cell.path;
             let file = crate::index::read_only::visible_note(root, &path)?;
             let bytes = std::fs::read(file).map_err(|_| "unavailable")?;
             *expected_revision = crate::database::format::raw_revision(&bytes);
             *operation_id = ulid::Ulid::generate().to_string();
-            let name = database::read(root, database_id)?["properties"]
-                .as_array()
-                .and_then(|all| all.iter().find(|p| p["id"] == *property_id))
-                .and_then(|p| p["name"].as_str().map(str::to_owned))
-                .unwrap_or_else(|| property_id.clone());
-            let shown = cell_text(value);
+            (*database_id, *note_id, *property_id) =
+                (cell.database_id, cell.note_id, cell.property_id);
+            *value = cell.value;
+            let name = cell.property_name;
+            let shown = cell_text(&cell.shown);
             let diff = format!("--- {path}\n+++ {path}\n@@ database cell @@\n+{name}: {shown}\n");
             (path, Some(digest(&String::from_utf8_lossy(&bytes))), diff)
         }
@@ -768,6 +834,11 @@ pub fn apply_deleting(
     mode: crate::recycle_bin::DeleteMode,
     run: &dyn Fn(&Mutation) -> Result<Value, &'static str>,
 ) -> Result<Applied, &'static str> {
+    if matches!(proposal.op, ProposalOp::Tool { .. }) {
+        return apply_tool(root, proposal, run, &|| {
+            crate::structural::recover(root).map_err(|_| "recoveryRequired")
+        });
+    }
     if proposal.op.is_structural() {
         return apply_structural(root, scope, proposal, mode, run);
     }

@@ -92,7 +92,7 @@ describe("the buttons of a bookmark card", () => {
     expect(docToMarkdown(editor.state.doc)).toBe(before)
     const { notices } = useAppNoticesStore.getState()
     expect(notices).toHaveLength(1)
-    expect(i18n.t(notices[0].titleKey, notices[0].params)).toMatch(/локальной сети/u)
+    expect(i18n.t(notices[0].titleKey, notices[0].params ?? {})).toMatch(/локальной сети/u)
   })
 
   it("does not write the answer into text that was edited while it was on its way", async () => {

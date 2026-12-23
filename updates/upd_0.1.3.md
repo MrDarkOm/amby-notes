@@ -1,24 +1,32 @@
-# Amby 0.1.3 — 2026-09-11
+# Amby 0.1.3 — September 11, 2026
 
-### Новое
+Deleted files now go to the system trash, and you can order the file tree by hand.
 
-- Удаление файлов, папок и слоёв теперь перемещает их в системную корзину Windows, macOS или Linux, откуда их можно восстановить привычными средствами операционной системы. Архив Amby сохранён как отдельное действие для локального хранения удалённых материалов внутри хранилища.
-- В дереве файлов появился ручной порядок: элементы можно перетаскивать до или после соседей, в том числе группой, а выбранная последовательность сохраняется отдельно для каждого хранилища.
-- Добавлены настраиваемые линии вложенности и градиентная окраска ветвей дерева на основе текущего акцентного цвета.
+## ✨ Highlights
 
-### Улучшения
+- **System trash.** Deleting a file, folder or layer moves it to the Windows, macOS or Linux trash, where you can restore it. The Amby archive stays a separate action.
+- **Manual order in the file tree.** Drag items, one or several, before or after their neighbours; the order is saved per vault.
+- **Tree guides.** Optional nesting lines and branch colours based on the accent colour.
 
-- Перетаскивание в дереве стало нагляднее: точная линия вставки и анимированный призрак показывают, куда попадут выбранные элементы.
-- Дерево стало компактнее и информативнее: кнопка раскрытия появляется поверх значка папки при наведении, а подсказка обрезанного названия папки показывает количество вложенных файлов и папок.
-- Панель эмодзи и иконок открывается и прокручивается быстрее, сохраняет состояние вкладок и надёжно использует встроенные стили без внешней загрузки.
-- Масштаб текста теперь применяется последовательно, не изменяя геометрию элементов управления и компоновку интерфейса.
-- Боковые панели меняют ширину без задержки и пустой полосы, а тяжёлые области рабочего пространства получают более адресные обновления.
-- Длинные заголовки заметок переносятся на несколько строк, а вики-ссылки с путём по умолчанию показывают только имя конечной заметки.
-- Фоны диалогов, панелей, меню и редактора лучше согласованы с активной темой; также уточнено оформление Gruvbox.
-- Обозначения избранного приведены к единой звезде, а значки строк свойств выровнены по вертикали.
+## 🗂 File tree
 
-### Исправления
+- A precise insertion line and a drag preview show where dragged items will land.
+- The expand arrow appears over the folder icon on hover, and a truncated folder name's tooltip shows how many files and folders it holds.
 
-- Ручка перетаскивания Markdown-разделителя теперь расположена точно на уровне линии, поэтому за разделитель удобнее браться и перемещать его.
-- Устранена гонка при начальной загрузке активного документа, из-за которой содержимое могло не появиться сразу после запуска.
-- Начальный фон окна берётся из выбранной темы, поэтому при открытии приложения больше не возникает лишней цветовой вспышки.
+## ✏️ Editor
+
+- Long note titles wrap onto several lines, and a wiki link with a path shows only the note's name.
+- The drag handle of a Markdown divider sits exactly on the line.
+
+## 🗂 Interface
+
+- The emoji and icon picker opens and scrolls faster, remembers its tab and no longer loads styles from the network.
+- Text size scales text only, without changing control sizes or layout.
+- Side panels resize without lag or an empty strip.
+- Dialogs, panels, menus and the editor use backgrounds that match the theme; the Gruvbox theme is refined.
+- Favorites use one star icon everywhere, and property row icons are aligned.
+
+## 🛠 Fixes
+
+- The open note could fail to appear right after launch.
+- The window no longer flashes a different colour on start: its first background comes from the chosen theme.

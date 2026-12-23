@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button"
 import type { RenameOutcome } from "../file-actions/rename-outcome"
 import { isTauri } from "@/lib/storage"
 import type { AttachmentItem, PanelRenderProps } from "../panel-registry"
@@ -5,7 +6,7 @@ import type { CustomProperty, NoteLayers, NoteProperties } from "@/lib/storage/t
 import { type DatabaseSummary, readFile, readNote } from "@/lib/storage"
 import { showInFileManager } from "../show-in-file-manager"
 import type { MoveOutcome } from "../file-actions/use-document-mutations"
-import type { Tab } from "../use-tabs-store"
+import type { Tab, TabTarget } from "../use-tabs-store"
 import { type VaultRecord, WorkspacePicker } from "../workspace-picker"
 import type { DeleteMode } from "../file-actions/use-document-crud"
 import type { Document } from "../use-doc-store"
@@ -60,9 +61,10 @@ interface UsePanelRenderPropsParams {
   canvasEnabled: boolean
   sketchEnabled: boolean
   favoritesEnabled: boolean
+  creativeEnabled: boolean
   openDatabaseTab: (databaseId: string, title: string, inNewTab?: boolean) => void
-  openCreativeTab: (projectId: string, sectionId?: string, inNewTab?: boolean) => void
-  refreshAfterCreativeWrite: () => Promise<void>
+  openTab: (target: TabTarget, options?: { newTab?: boolean; inPlace?: boolean }) => void
+  refreshAfterWorkspaceWrite: () => Promise<void>
   openSettings: (target?: SettingsNavigationTarget | null) => void
   currentProperties:
     | {
@@ -149,9 +151,10 @@ export function usePanelRenderProps({
   canvasEnabled,
   sketchEnabled,
   favoritesEnabled,
+  creativeEnabled,
   openDatabaseTab,
-  openCreativeTab,
-  refreshAfterCreativeWrite,
+  openTab,
+  refreshAfterWorkspaceWrite,
   openSettings,
   currentProperties,
   propertyError,
@@ -220,9 +223,10 @@ export function usePanelRenderProps({
       canvasEnabled,
       sketchEnabled,
       favoritesEnabled,
+      creativeEnabled,
       onOpenDatabase: openDatabaseTab,
-      onOpenCreativeProject: openCreativeTab,
-      onCreativeChanged: refreshAfterCreativeWrite,
+      onOpenTab: openTab,
+      onRefreshWorkspace: refreshAfterWorkspaceWrite,
       onOpenSettings: openSettings,
       properties: currentProperties,
       propertyError,
@@ -271,18 +275,23 @@ export function usePanelRenderProps({
           onAdd={handleOpenVault}
           onManage={() => useOverlaysStore.getState().setVaultManagerOpen(true)}
         >
-          <button className="flex w-full items-center gap-2 rounded-lg border border-border bg-background/70 px-3 py-2.5 text-left outline-none hover:bg-accent">
-            <FolderOpen className="size-4 shrink-0 text-muted-foreground" />
+          <Button
+            variant="outline"
+            size={null}
+            type="button"
+            className="h-auto w-full min-w-0 shrink justify-start rounded-lg border-line bg-surface/70 px-3 py-2.5 text-left whitespace-normal shadow-none dark:border-line dark:bg-surface/70 dark:hover:bg-surface-hover"
+          >
+            <FolderOpen className="size-4 shrink-0 text-fg-muted" />
             <span className="min-w-0 flex-1 leading-tight">
-              <span className="block whitespace-nowrap text-[8px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+              <span className="block whitespace-nowrap text-3xs font-medium uppercase tracking-[0.12em] text-fg-muted">
                 {t("vaultPicker.workspaceLabel")}
               </span>
-              <span className="block truncate text-sm font-medium text-foreground">
+              <span className="block truncate text-sm font-medium text-fg">
                 {vaultName ?? t("workspace.name")}
               </span>
             </span>
-            <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
-          </button>
+            <ChevronDown className="size-4 shrink-0 text-fg-muted" />
+          </Button>
         </WorkspacePicker>
       ),
     }),
@@ -332,9 +341,10 @@ export function usePanelRenderProps({
       canvasEnabled,
       sketchEnabled,
       favoritesEnabled,
+      creativeEnabled,
       openDatabaseTab,
-      openCreativeTab,
-      refreshAfterCreativeWrite,
+      openTab,
+      refreshAfterWorkspaceWrite,
       openSettings,
       handleUpsertCustomProperty,
       handleDeleteCustomProperty,

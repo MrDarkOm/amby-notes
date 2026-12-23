@@ -5,6 +5,8 @@ import * as React from "react"
 
 import type { EditorHandle } from "../tiptap/constants"
 import type { MarkdownSelection } from "../tiptap/markdown-selection"
+import type { EmptyTabActionContext } from "@/lib/modules/host"
+import type { TabTarget } from "../use-tabs-store"
 import type { HeaderTab } from "../header-tabs"
 import { CLOSE_BLOCK_MENUS_EVENT, CLOSE_EDITOR_MENUS_EVENT } from "../tiptap/floating-menu-events"
 import type { TreeItem } from "../sidebar-tree"
@@ -14,7 +16,6 @@ import { FilePickerModal, LayerConfirmDialog, type LayerKind } from "./document-
 import { DocumentHeader, type NoteTrailProps } from "./document-header"
 import { EmptyTab } from "./empty-tab"
 import { DocumentBody, type EditorFrameProps } from "./document-body"
-import { NotePdfExport, NotePdfExportDialog, type PdfExportOptions } from "./note-pdf-export"
 import {
   hasMixedLineEndings,
   inspectMarkdownCompatibility,
@@ -25,8 +26,10 @@ import type { DocumentViewMode, EditorLayer } from "./use-document-view-mode"
 import { NoteNotices } from "../note-notices/note-notices"
 import { useNoteNoticesStore } from "../note-notices/use-note-notices-store"
 import { editorSurfaceLeases, type EditorSurface } from "../database/peek/editor-surface-lease"
+import { WorkspaceSurfacePortalContext } from "./workspace-surface-context"
 import type { ContentWidth } from "../app-config"
 import { readNotePagesFlag } from "../tiptap/note-pages"
+import type { EditorViewSession } from "./editor-view-session"
 
 export interface Document {
   id: string
@@ -54,6 +57,10 @@ export interface DocumentEditorProps {
   vault?: string
   isFocusMode?: boolean
   hideNavigation?: boolean
+  showHistory?: boolean
+  headerLeftControls?: React.ReactNode
+  headerTrailingControls?: React.ReactNode
+  compactFocusChrome?: boolean
   onToggleFocusMode?: () => void
   focusTabs?: HeaderTab[]
   activeTabKey?: string
@@ -67,6 +74,8 @@ export interface DocumentEditorProps {
   onNewCanvas?: () => void
   onNewSketch?: () => void
   onQuickOpen?: () => void
+  /** Context handed to plugin-contributed empty-tab actions. */
+  emptyTabActionContext?: EmptyTabActionContext
   /** Creative actions the empty tab offers; absent while the creative module is off. */
   creativeActions?: {
     onNewStory: () => void
@@ -75,7 +84,7 @@ export interface DocumentEditorProps {
   }
   onOpenVault?: () => void
   onTagClick?: (tag: string) => void
-  onWikiLinkClick?: (target: string) => void
+  onWikiLinkClick?: (target: string, options?: { newTab?: boolean }) => void
   resolveWikiLinkTarget?: (target: string) => string | null
   fetchTransclusion?: (target: string) => Promise<string | null>
   activeLayer?: EditorLayer
@@ -93,6 +102,7 @@ export interface DocumentEditorProps {
   onToggleLock?: () => void
   onExportCsv?: () => void
   onExportSqlite?: () => void
+  onCopyAgentGuide?: () => void
   onExportImage?: (format: "png" | "jpg") => void
   isFavorite?: boolean
   onToggleFavorite?: () => void
@@ -126,12 +136,16 @@ export interface DocumentEditorProps {
   editorFrame?: React.ComponentType<EditorFrameProps>
   /** The module's path for a note in the header, in place of its folders (the workshop's). */
   noteTrail?: React.ComponentType<NoteTrailProps>
+  onOpenTab?: (target: TabTarget, options?: { newTab?: boolean; inPlace?: boolean }) => void
   onOpenWorkshopPage?: (projectId: string, sectionId?: string) => void
   editorSurfaceOwner?: EditorSurface
+  /** Optional content rendered directly below the document title inside the scroll canvas (e.g. database peek properties). */
+  afterTitle?: React.ReactNode
   scrollPositionKey?: string
   scrollPosition?: number
   onScrollPositionChange?: (position: number) => void
   onCloseTab?: () => void
+  viewSession?: EditorViewSession
 }
 
 export function DocumentEditor({
@@ -148,6 +162,10 @@ export function DocumentEditor({
   vault,
   isFocusMode = false,
   hideNavigation = false,
+  showHistory = true,
+  headerLeftControls,
+  headerTrailingControls,
+  compactFocusChrome = false,
   onToggleFocusMode,
   focusTabs = [],
   activeTabKey,
@@ -161,6 +179,7 @@ export function DocumentEditor({
   onNewCanvas,
   onNewSketch,
   onQuickOpen,
+  emptyTabActionContext,
   creativeActions,
   onOpenVault,
   onTagClick,
@@ -182,6 +201,7 @@ export function DocumentEditor({
   onToggleLock,
   onExportCsv,
   onExportSqlite,
+  onCopyAgentGuide,
   onExportImage,
   isFavorite = false,
   onToggleFavorite,
@@ -213,10 +233,13 @@ export function DocumentEditor({
   databaseBody,
   editorFrame,
   noteTrail,
+  onOpenTab,
   onOpenWorkshopPage,
   editorSurfaceOwner = "document",
+  afterTitle,
   scrollPositionKey,
   scrollPosition,
+  viewSession,
   onScrollPositionChange,
   onCloseTab,
 }: DocumentEditorProps) {
@@ -271,11 +294,6 @@ export function DocumentEditor({
   const [filePickerQuery, setFilePickerQuery] = React.useState("")
   const [layerConfirm, setLayerConfirm] = React.useState<EditorLayer | null>(null)
   const [editorSelection, setEditorSelection] = React.useState<MarkdownSelection | null>(null)
-  const [pdfExportDialogOpen, setPdfExportDialogOpen] = React.useState(false)
-  const [pdfExportRequest, setPdfExportRequest] = React.useState<{
-    id: number
-    options: PdfExportOptions
-  } | null>(null)
   const editorSelectionRef = React.useRef<MarkdownSelection | null>(null)
   const editorRef = React.useRef<EditorHandle>(null as unknown as EditorHandle)
   // Compatibility of the note as loaded decides whether Live Preview is forced off.
@@ -404,13 +422,6 @@ export function DocumentEditor({
     editorSelectionRef.current = next
   }, [])
 
-  const requestPdfExport = React.useCallback(() => setPdfExportDialogOpen(true), [])
-  const startPdfExport = React.useCallback((options: PdfExportOptions) => {
-    setPdfExportDialogOpen(false)
-    setPdfExportRequest((current) => ({ id: (current?.id ?? 0) + 1, options }))
-  }, [])
-  const finishPdfExport = React.useCallback(() => setPdfExportRequest(null), [])
-
   const handleEditorViewModeChange = React.useCallback(
     (mode: DocumentViewMode) => {
       if (mode !== "source") {
@@ -433,6 +444,7 @@ export function DocumentEditor({
   const headerElement = (
     <DocumentHeader
       NoteTrail={noteTrail}
+      onOpenTab={onOpenTab}
       onOpenWorkshopPage={onOpenWorkshopPage}
       hasDocument={Boolean(document)}
       docId={document?.id}
@@ -446,6 +458,10 @@ export function DocumentEditor({
       canGoForward={canGoForward}
       isFocusMode={isFocusMode}
       hideNavigation={hideNavigation}
+      showHistory={showHistory}
+      headerLeftControls={headerLeftControls}
+      headerTrailingControls={headerTrailingControls}
+      compactFocusChrome={compactFocusChrome}
       onToggleFocusMode={onToggleFocusMode}
       focusTabs={focusTabs}
       activeTabKey={activeTabKey}
@@ -497,9 +513,9 @@ export function DocumentEditor({
           : undefined
       }
       onCopyPath={copyPath}
-      onExportPdf={requestPdfExport}
       onExportCsv={onExportCsv}
       onExportSqlite={onExportSqlite}
+      onCopyAgentGuide={onCopyAgentGuide}
       onExportImage={onExportImage}
       onShowInExplorer={onShowInExplorer}
       onRequestRename={onRenameTitle ? () => setEditingTitle(true) : undefined}
@@ -515,31 +531,20 @@ export function DocumentEditor({
     !document?.path.endsWith(".canvas") &&
     !document?.path.endsWith(".excalidraw")
 
-  const pdfExportDialog = document ? (
-    <NotePdfExportDialog
-      open={pdfExportDialogOpen}
-      title={document.title}
-      onOpenChange={setPdfExportDialogOpen}
-      onExport={startPdfExport}
-    />
-  ) : null
-
-  const pdfExport =
-    pdfExportRequest !== null && document ? (
-      <NotePdfExport
-        key={pdfExportRequest.id}
-        title={document.title}
-        content={content}
-        vaultPath={vault}
-        notePath={document.path}
-        options={pdfExportRequest.options}
-        onFinished={finishPdfExport}
-      />
-    ) : null
-
+  const isPeekSurface = editorSurfaceOwner === "databasePeek"
+  const [surfaceElement, setSurfaceElement] = React.useState<HTMLDivElement | null>(null)
+  const surfacePortal = React.useMemo(
+    () => ({
+      surfaceElement,
+      isDatabaseLayerActive: activeLayer === "database",
+      isFocusMode,
+      onToggleFocusMode,
+    }),
+    [activeLayer, isFocusMode, onToggleFocusMode, surfaceElement],
+  )
   if (!document) {
     return (
-      <div className="flex h-full flex-1 flex-col bg-background">
+      <div data-glass-frame="" className="flex h-full flex-1 flex-col bg-surface">
         {/* A tab with no file needs no back/forward or menu; focus mode keeps it for its tabs. */}
         {isFocusMode ? headerElement : null}
         <EmptyTab
@@ -548,6 +553,7 @@ export function DocumentEditor({
           onNewDatabase={databasesEnabled ? onNewDatabase : undefined}
           onNewCanvas={canvasEnabled ? onNewCanvas : undefined}
           onNewSketch={sketchEnabled ? onNewSketch : undefined}
+          pluginActionContext={emptyTabActionContext}
           creative={creativeActions}
           onQuickOpen={onQuickOpen}
           onOpenVault={onOpenVault}
@@ -556,75 +562,93 @@ export function DocumentEditor({
     )
   }
 
+  const editorBody = (
+    <DocumentBody
+      docId={document.id}
+      embedded={isPeekSurface}
+      afterTitle={afterTitle}
+      docTitle={document.title}
+      docPath={document.path}
+      docModified={document.modified}
+      content={content}
+      onContentChange={handleContentChange}
+      onContentDirty={handleContentDirty}
+      onContentClean={handleContentClean}
+      activeLayer={activeLayer}
+      viewMode={effectiveViewMode}
+      onViewModeChange={handleEditorViewModeChange}
+      contentWidth={contentWidth}
+      onContentWidthChange={onContentWidthChange}
+      isLocked={effectiveLocked}
+      onToggleLock={onToggleLock}
+      fileIcon={fileIcon}
+      onFileIconChange={onFileIconChange}
+      editingTitle={editingTitle}
+      onEditingTitleChange={setEditingTitle}
+      onRenameTitle={onRenameTitle}
+      nestedNotes={nestedNotes}
+      notePagesFlag={notePagesFlag}
+      nestedNotesPlacement={nestedNotesPlacement}
+      onNestedNotesPlacementChange={onNestedNotesPlacementChange}
+      onOpenItem={onOpenItem}
+      onOpenNestedNoteInNewTab={onOpenNestedNoteInNewTab}
+      onTagClick={onTagClick}
+      onWikiLinkClick={onWikiLinkClick}
+      resolveWikiLinkTarget={resolveWikiLinkTarget}
+      fetchTransclusion={fetchTransclusion}
+      vault={vault}
+      treeItems={treeItems}
+      canvasValue={canvasValue}
+      canvasEnabled={canvasEnabled}
+      onCanvasChange={onCanvasChange}
+      onOpenCanvasNote={onOpenCanvasNote}
+      sketchValue={sketchValue}
+      sketchEnabled={sketchEnabled}
+      onSketchChange={onSketchChange}
+      onEnableModule={onEnableModule}
+      databaseBody={databaseBody}
+      editorFrame={editorFrame}
+      hasUnterminatedFrontmatter={document.noteProperties?.frontmatterStatus === "unterminated"}
+      editorSelection={editorSelection}
+      onEditorSelectionChange={handleEditorSelectionChange}
+      editorRef={editorRef}
+      viewSession={viewSession}
+      scrollPositionKey={scrollPositionKey}
+      scrollPosition={scrollPosition}
+      onScrollPositionChange={onScrollPositionChange}
+      viewModeMenuOpen={viewModeMenuOpen}
+      onViewModeMenuOpenChange={(open) => setExclusiveMenu("view", open)}
+      notices={
+        <NoteNotices
+          document={document}
+          warningKey={editingPolicy.warningKey}
+          canRestoreDeleted={canRestoreDeleted}
+          onRestoreDeleted={onRestoreDeleted}
+          onCloseTab={onCloseTab}
+        />
+      }
+    />
+  )
+
   return (
     <div className="relative flex h-full min-w-0 flex-1 flex-col">
       <div
-        className={`amby-workspace-surface relative ${isFocusMode ? "" : "mb-2"} mt-0 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-border/80 bg-[var(--note-surface)]`}
-        style={{ boxShadow: "var(--note-surface-shadow)" }}
+        ref={isPeekSurface ? undefined : setSurfaceElement}
+        className={
+          isPeekSurface
+            ? "amby-workspace-surface relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-transparent"
+            : `amby-workspace-surface relative ${isFocusMode ? "" : "mb-2"} mt-0 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-line/80 bg-editor-bg`
+        }
+        style={isPeekSurface ? undefined : { boxShadow: "var(--shadow-editor-surface)" }}
       >
         {headerElement}
-        <DocumentBody
-          docId={document.id}
-          docTitle={document.title}
-          docPath={document.path}
-          docModified={document.modified}
-          content={content}
-          onContentChange={handleContentChange}
-          onContentDirty={handleContentDirty}
-          onContentClean={handleContentClean}
-          activeLayer={activeLayer}
-          viewMode={effectiveViewMode}
-          onViewModeChange={handleEditorViewModeChange}
-          contentWidth={contentWidth}
-          onContentWidthChange={onContentWidthChange}
-          isLocked={effectiveLocked}
-          onToggleLock={onToggleLock}
-          fileIcon={fileIcon}
-          onFileIconChange={onFileIconChange}
-          editingTitle={editingTitle}
-          onEditingTitleChange={setEditingTitle}
-          onRenameTitle={onRenameTitle}
-          nestedNotes={nestedNotes}
-          notePagesFlag={notePagesFlag}
-          nestedNotesPlacement={nestedNotesPlacement}
-          onNestedNotesPlacementChange={onNestedNotesPlacementChange}
-          onOpenItem={onOpenItem}
-          onOpenNestedNoteInNewTab={onOpenNestedNoteInNewTab}
-          onTagClick={onTagClick}
-          onWikiLinkClick={onWikiLinkClick}
-          resolveWikiLinkTarget={resolveWikiLinkTarget}
-          fetchTransclusion={fetchTransclusion}
-          vault={vault}
-          treeItems={treeItems}
-          canvasValue={canvasValue}
-          canvasEnabled={canvasEnabled}
-          onCanvasChange={onCanvasChange}
-          onOpenCanvasNote={onOpenCanvasNote}
-          sketchValue={sketchValue}
-          sketchEnabled={sketchEnabled}
-          onSketchChange={onSketchChange}
-          onEnableModule={onEnableModule}
-          databaseBody={databaseBody}
-          editorFrame={editorFrame}
-          hasUnterminatedFrontmatter={document.noteProperties?.frontmatterStatus === "unterminated"}
-          editorSelection={editorSelection}
-          onEditorSelectionChange={handleEditorSelectionChange}
-          editorRef={editorRef}
-          scrollPositionKey={scrollPositionKey}
-          scrollPosition={scrollPosition}
-          onScrollPositionChange={onScrollPositionChange}
-          viewModeMenuOpen={viewModeMenuOpen}
-          onViewModeMenuOpenChange={(open) => setExclusiveMenu("view", open)}
-          notices={
-            <NoteNotices
-              document={document}
-              warningKey={editingPolicy.warningKey}
-              canRestoreDeleted={canRestoreDeleted}
-              onRestoreDeleted={onRestoreDeleted}
-              onCloseTab={onCloseTab}
-            />
-          }
-        />
+        {isPeekSurface ? (
+          editorBody
+        ) : (
+          <WorkspaceSurfacePortalContext.Provider value={surfacePortal}>
+            {editorBody}
+          </WorkspaceSurfacePortalContext.Provider>
+        )}
       </div>
 
       <LayerConfirmDialog
@@ -650,8 +674,6 @@ export function DocumentEditor({
         onCreateFolder={onCreateFolder}
         onMergeFile={onMergeFile}
       />
-      {pdfExportDialog}
-      {pdfExport}
     </div>
   )
 }

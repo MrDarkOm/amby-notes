@@ -9,10 +9,11 @@ import {
   type EditorLayer,
   getLayerViewMode,
   isLayerLocked,
+  useViewStateStore,
 } from "../use-view-state-store"
 import type { NoteLayers } from "@/lib/storage/types"
 import type { PanelId } from "../panel-registry"
-import type { SplitPaneOptions, Tab } from "../use-tabs-store"
+import type { SplitPaneOptions, Tab, TabTarget } from "../use-tabs-store"
 import type { ViewModePref, ContentWidth } from "../app-config"
 import { isLayerDocument, visibleDocumentLayer } from "../layer-documents"
 import * as React from "react"
@@ -27,6 +28,8 @@ import { hasUnsavedAutosave } from "../autosave/autosave-lifecycle"
 import { useVaultStore } from "../use-vault-store"
 import type { DocumentViewMode } from "../document-editor"
 import {
+  ActiveDatabaseHostRegistry,
+  activeDatabaseHostScopeKey,
   exportDatabaseCsv,
   exportDatabaseSqlite,
   exportActiveLayerImage,
@@ -40,13 +43,12 @@ import {
   wsPathDir,
 } from "../workspace-tree-utils"
 import type { TreeItem } from "../sidebar-tree"
-import { DossierFrame } from "../creative/dossier/dossier-frame"
-import { CreativeNoteTrail } from "../creative/note-trail-header"
-import { useCreativeNavStore } from "../creative/creative-nav-store"
+import { useEditorExtensions } from "@/lib/modules/host"
 import type { DatabaseRowActions } from "../database/use-row-menu"
 import { ModuleRequiredFallback } from "../editor/module-required-fallback"
 import type { DatabaseSummary } from "@/lib/storage/database-types"
-import { readNote, type DatabaseRow } from "@/lib/storage"
+import { agentGuideSupported, readNote, type DatabaseRow } from "@/lib/storage"
+import { copyDatabaseAgentGuide } from "../database/copy-agent-guide"
 import { showInFileManager } from "../show-in-file-manager"
 import { workspaceRelativePath } from "../vault/use-vault-session"
 import { useOverlaysStore } from "../use-overlays-store"
@@ -62,6 +64,7 @@ interface UsePaneEditorPropsParams {
   activeLayers: Record<string, EditorLayer>
   contentWidths: Record<string, ContentWidth>
   defaultContentWidth: ContentWidth
+  defaultDatabaseContentWidth: ContentWidth
   vault: string | null
   handleContentChange: (fileId: string, content: string) => void
   handleContentDirty: (fileId: string) => void
@@ -80,13 +83,12 @@ interface UsePaneEditorPropsParams {
   handleNewSketchIn: (parentId: string | null) => Promise<void>
   supernotesEnabled: boolean
   databasesEnabled: boolean
-  creativeEnabled: boolean
   activatePanelAnywhere: (panelId: PanelId) => void
   handleNewDatabase: (parentId: string | null, name: string) => Promise<void>
   displayTreeItems: TreeItem[]
   handleOpenVault: () => Promise<void>
   showTagInPanel: (tag: string) => void
-  handleWikiLinkClick: (rawLink: string) => Promise<void>
+  handleWikiLinkClick: (rawLink: string, options?: { newTab?: boolean }) => Promise<void>
   treeItems: TreeItem[]
   handleLayerChange: (layer: EditorLayer) => Promise<void>
   handleRestoreDeleted: (fileId: string) => Promise<void>
@@ -125,7 +127,7 @@ interface UsePaneEditorPropsParams {
   setModuleEnabled: (id: string, enabled: boolean, ctx: ModuleContext) => Promise<boolean>
   handleOpenCanvasNote: (file: string) => void
   scrollPositionsRef: React.RefObject<Record<string, number>>
-  stableOpenCreativeTab: (projectId: string, sectionId?: string) => void
+  stableOpenTab: (target: TabTarget, options?: { newTab?: boolean; inPlace?: boolean }) => void
   databaseTitleLabels: Record<string, string>
   setDatabaseTitleLabel: (id: string, label: string) => void
   handleRenameDatabaseTab: (tabKey: string, title: string) => void
@@ -149,6 +151,7 @@ export function usePaneEditorProps({
   activeLayers,
   contentWidths,
   defaultContentWidth,
+  defaultDatabaseContentWidth,
   vault,
   handleContentChange,
   handleContentDirty,
@@ -163,7 +166,6 @@ export function usePaneEditorProps({
   handleNewSketchIn,
   supernotesEnabled,
   databasesEnabled,
-  creativeEnabled,
   activatePanelAnywhere,
   handleNewDatabase,
   displayTreeItems,
@@ -208,7 +210,7 @@ export function usePaneEditorProps({
   setModuleEnabled,
   handleOpenCanvasNote,
   scrollPositionsRef,
-  stableOpenCreativeTab,
+  stableOpenTab,
   databaseTitleLabels,
   setDatabaseTitleLabel,
   handleRenameDatabaseTab,
@@ -221,6 +223,27 @@ export function usePaneEditorProps({
   loadDoc,
 }: UsePaneEditorPropsParams) {
   const { t } = useTranslation()
+  const editorExtensionContributions = useEditorExtensions()
+  const activeEditorFrame =
+    editorExtensionContributions.find((entry) => entry.EditorFrame)?.EditorFrame ?? undefined
+  const activeNoteTrail =
+    editorExtensionContributions.find((entry) => entry.NoteTrail)?.NoteTrail ?? undefined
+  const emptyTabActionContext = React.useMemo(
+    () => ({
+      activatePanel: activatePanelAnywhere,
+      openTab: stableOpenTab,
+    }),
+    [activatePanelAnywhere, stableOpenTab],
+  )
+  const activeDatabaseHostRegistryRef = React.useRef<ActiveDatabaseHostRegistry>(
+    new ActiveDatabaseHostRegistry(),
+  )
+  const setActiveDatabaseHostKey = React.useCallback(
+    (scopeKey: string, owner: symbol, hostKey: string | null) => {
+      activeDatabaseHostRegistryRef.current.set(scopeKey, owner, hostKey)
+    },
+    [],
+  )
   // Build editor props for a given tab. The primary pane (active tab) keeps full
   // functionality; split panes also get independent navigation, editing, view-mode,
   // and autosave.
@@ -308,9 +331,13 @@ export function usePaneEditorProps({
       pageLayer === "database" && attachedDatabase
         ? databaseContentWidthKey(attachedDatabase.databaseId)
         : tab?.fileId
+    const pageDefaultWidth =
+      pageLayer === "database" && attachedDatabase
+        ? defaultDatabaseContentWidth
+        : defaultContentWidth
     const pageContentWidth = contentWidthKey
-      ? (contentWidths[contentWidthKey] ?? defaultContentWidth)
-      : defaultContentWidth
+      ? (contentWidths[contentWidthKey] ?? pageDefaultWidth)
+      : pageDefaultWidth
     const baseScrollKey = doc ? `${vault ?? "browser"}:${doc.id}` : undefined
     const scrollPositionKey = doc
       ? tab && isMultiPane
@@ -362,20 +389,7 @@ export function usePaneEditorProps({
       onNewFile: () => handleNewFileIn(null),
       onNewCanvas: () => handleNewCanvasIn(null),
       onNewSketch: () => handleNewSketchIn(null),
-      creativeActions:
-        databasesEnabled && creativeEnabled
-          ? {
-              onNewStory: () => {
-                activatePanelAnywhere("creative")
-                useCreativeNavStore.getState().requestCreate("story")
-              },
-              onNewUniverse: () => {
-                activatePanelAnywhere("creative")
-                useCreativeNavStore.getState().requestCreate("universe")
-              },
-              onOpenWorkshop: () => activatePanelAnywhere("creative"),
-            }
-          : undefined,
+      emptyTabActionContext,
       onNewDatabase: () =>
         void handleNewDatabase(
           null,
@@ -481,14 +495,39 @@ export function usePaneEditorProps({
       onUnlinkLayer: handleUnlinkLayer,
       onDeleteLayer: handleDeleteLayer,
       onExportCsv: () => {
-        void exportDatabaseCsv(attachedDatabase?.databaseId, attachedDatabase?.title || doc?.title)
+        const scopeKey = doc ? activeDatabaseHostScopeKey(paneId, doc.id) : null
+        void exportDatabaseCsv(
+          attachedDatabase?.databaseId,
+          attachedDatabase?.title || doc?.title,
+          doc && scopeKey
+            ? {
+                hostKind: "layer",
+                hostId: doc.id,
+                hostKey: activeDatabaseHostRegistryRef.current.get(scopeKey),
+              }
+            : undefined,
+        )
       },
       onExportSqlite: () => {
+        const scopeKey = doc ? activeDatabaseHostScopeKey(paneId, doc.id) : null
         void exportDatabaseSqlite(
           attachedDatabase?.databaseId,
           attachedDatabase?.title || doc?.title,
+          doc && scopeKey
+            ? {
+                hostKind: "layer",
+                hostId: doc.id,
+                hostKey: activeDatabaseHostRegistryRef.current.get(scopeKey),
+              }
+            : undefined,
         )
       },
+      onCopyAgentGuide:
+        attachedDatabase && databasesEnabled && agentGuideSupported()
+          ? () => {
+              void copyDatabaseAgentGuide(attachedDatabase.databaseId)
+            }
+          : undefined,
       onExportImage: (format: "png" | "jpg") => {
         if (pageLayer === "canvas" || pageLayer === "sketch") {
           void exportActiveLayerImage(pageLayer, format, doc?.title || "canvas")
@@ -533,25 +572,27 @@ export function usePaneEditorProps({
             }
           }
         : undefined,
-      editorFrame: creativeEnabled ? DossierFrame : undefined,
-      noteTrail: creativeEnabled ? CreativeNoteTrail : undefined,
-      onOpenWorkshopPage: creativeEnabled ? stableOpenCreativeTab : undefined,
+      editorFrame: activeEditorFrame,
+      noteTrail: activeNoteTrail,
+      onOpenTab: stableOpenTab,
       databaseBody:
         canRenderLayer && doc && attachedDatabase ? (
           databasesEnabled ? (
-            <React.Suspense fallback={<LazyEditorFallback />}>
+            <React.Suspense fallback={<LazyEditorFallback bare />}>
               <DatabaseWorkspace
                 databaseId={attachedDatabase.databaseId}
                 title={attachedDatabase.title}
                 icon={treeItem?.icon ?? attachedDatabase.icon}
                 hostKind="layer"
                 hostId={doc.id}
+                hostScopeKey={activeDatabaseHostScopeKey(paneId, doc.id)}
+                onActiveHostKeyChange={setActiveDatabaseHostKey}
                 isNavigationTarget={tab?.key === activeTabKey}
                 isLocked={isLayerLocked(lockedFileIds, viewModes, doc.id, "database")}
                 onToggleLock={() => handleToggleLayerLock(doc.id, "database")}
                 contentWidth={
                   contentWidths[databaseContentWidthKey(attachedDatabase.databaseId)] ??
-                  defaultContentWidth
+                  defaultDatabaseContentWidth
                 }
                 onContentWidthChange={(width: ContentWidth) =>
                   setContentWidth(databaseContentWidthKey(attachedDatabase.databaseId), width)
@@ -570,11 +611,138 @@ export function usePaneEditorProps({
                   openDatabaseTab(attachedDatabase.databaseId, attachedDatabase.title, true)
                 }
                 onOpenNote={(id) => handleSelect(id)}
-                onOpenRowFullPage={(row) => handleSelect(row.noteId, row.title)}
+                onOpenRowFullPage={(row) => handleOpenInNewTab(row.noteId)}
                 rowActions={databaseRowActions}
                 onRenameRow={handleRenameDatabaseRow}
                 onLoadRowDocument={handleLoadRowDocument}
                 onRowContentChange={handleContentChange}
+                getPeekDocumentProps={(peekDoc) => {
+                  const peekTreeItem = treeItemById.get(peekDoc.id) ?? null
+                  const peekLayers = supernotesEnabled
+                    ? peekTreeItem
+                      ? treeItemLayers(peekTreeItem, linkedLayersByDoc[peekDoc.id])
+                      : (linkedLayersByDoc[peekDoc.id] ?? EMPTY_LAYERS)
+                    : EMPTY_LAYERS
+                  const peekLayer = visibleDocumentLayer(
+                    { kind: "document" },
+                    peekDoc.path,
+                    activeLayers[peekDoc.id] ?? "editor",
+                    supernotesEnabled,
+                    databasesEnabled,
+                  )
+                  const peekViewMode = getLayerViewMode(
+                    viewModes,
+                    peekDoc.id,
+                    peekLayer,
+                    defaultViewMode,
+                  )
+                  const peekWidthKey = peekDoc.id
+                  return {
+                    treeItems: displayTreeItems,
+                    onOpenItem: handleSelect,
+                    fileIcon: peekTreeItem?.icon ?? iconOverrides[peekDoc.id],
+                    onFileIconChange: (emoji) => handleSetIcon(peekDoc.id, emoji),
+                    activeLayer: peekLayer,
+                    onLayerChange: (nextLayer) => {
+                      useViewStateStore.getState().setActiveLayer(peekDoc.id, nextLayer)
+                    },
+                    linkedLayers: peekLayers,
+                    supernotesEnabled,
+                    databasesEnabled,
+                    canvasEnabled,
+                    sketchEnabled,
+                    canCreateDatabaseLayer: DATABASE_LAYER_CREATION_AVAILABLE && databasesEnabled,
+                    viewMode: peekViewMode,
+                    onViewModeChange: (mode: DocumentViewMode) => {
+                      const key = `${peekDoc.id}:${peekLayer}`
+                      setViewMode(key, mode)
+                      if (peekLayer === "editor") setViewMode(peekDoc.id, mode)
+                      if (mode === "read") {
+                        if (!lockedFileIds.has(key)) toggleLock(key)
+                        if (peekLayer === "editor" && !lockedFileIds.has(peekDoc.id)) {
+                          toggleLock(peekDoc.id)
+                        }
+                      } else {
+                        if (lockedFileIds.has(key)) toggleLock(key)
+                        if (peekLayer === "editor" && lockedFileIds.has(peekDoc.id)) {
+                          toggleLock(peekDoc.id)
+                        }
+                      }
+                    },
+                    contentWidth: contentWidths[peekWidthKey] ?? defaultContentWidth,
+                    onContentWidthChange: (width: ContentWidth) =>
+                      setContentWidth(peekWidthKey, width),
+                    isLocked: isLayerLocked(lockedFileIds, viewModes, peekDoc.id, peekLayer),
+                    onToggleLock: () => handleToggleLayerLock(peekDoc.id, peekLayer),
+                    isFavorite: favorites.has(peekDoc.id),
+                    onToggleFavorite: () => handleToggleFavorite(peekDoc.id),
+                    onOpenInNewTab: () => handleOpenInNewTab(peekDoc.id),
+                    onMoveFile: !peekTreeItem?.bundleMember
+                      ? (targetFolderId: string | null) =>
+                          handleMoveItem([peekDoc.id], targetFolderId)
+                      : undefined,
+                    onCreateFolder: vault
+                      ? (parentId: string | null, name: string) => handleNewFolderIn(parentId, name)
+                      : undefined,
+                    onMergeFile: !peekTreeItem?.bundleMember
+                      ? (targetId: string) => handleMergeFile(peekDoc.id, targetId)
+                      : undefined,
+                    onShowInExplorer: () => void showInFileManager(peekDoc.path),
+                    onDeleteFile: (mode?: "archive") => handleDeleteFile(peekDoc.id, mode),
+                    onTagClick: showTagInPanel,
+                    onWikiLinkClick: handleWikiLinkClick,
+                    resolveWikiLinkTarget: (target: string): string | null => {
+                      if (!vault) return target
+                      const item = findWikiLinkItem(treeItems, target, vault)
+                      return item?.path
+                        ? workspaceRelativePath(item.path, vault)
+                        : (item?.name ?? target)
+                    },
+                    fetchTransclusion: async (target: string): Promise<string | null> => {
+                      if (!vault) return null
+                      const item = findWikiLinkItem(treeItems, target, vault)
+                      if (!item) return null
+                      try {
+                        return (await readNote(vault, item.id)).content
+                      } catch {
+                        return null
+                      }
+                    },
+                    canvasValue:
+                      openCanvases[
+                        peekDoc.path.endsWith(".canvas")
+                          ? peekDoc.path
+                          : canvasLayerPath(peekDoc.path)
+                      ] ??
+                      openCanvases[peekDoc.path] ??
+                      CANONICAL_EMPTY_CANVAS,
+                    onCanvasChange: (json: string) => {
+                      const savePath = peekDoc.path.endsWith(".canvas")
+                        ? peekDoc.path
+                        : canvasLayerPath(peekDoc.path)
+                      handleCanvasSave(savePath, json)
+                    },
+                    sketchValue:
+                      openSketches[
+                        peekDoc.path.endsWith(".excalidraw")
+                          ? peekDoc.path
+                          : sketchLayerPath(peekDoc.path)
+                      ] ??
+                      openSketches[peekDoc.path] ??
+                      defaultSketchJson(),
+                    onSketchChange: (json: string) => {
+                      const savePath = peekDoc.path.endsWith(".excalidraw")
+                        ? peekDoc.path
+                        : sketchLayerPath(peekDoc.path)
+                      handleSketchSave(savePath, json)
+                    },
+                    onOpenCanvasNote: handleOpenCanvasNote,
+                    onEnableModule: (modId: string) => {
+                      void setModuleEnabled(modId, true, { vault })
+                    },
+                    onContentDirty: (id) => handleContentDirty(id),
+                  }
+                }}
                 vault={vault ?? undefined}
                 onCatalogChanged={refreshDatabaseCatalog}
                 onRowCreated={async (row) => {

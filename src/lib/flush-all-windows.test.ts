@@ -4,8 +4,8 @@ type Handler = (event: { payload: unknown }) => void
 
 const bus = vi.hoisted(() => ({
   handlers: new Map<string, Set<(event: { payload: unknown }) => void>>(),
-  labels: ["main", "settings", "note-a"] as string[],
-  own: "settings",
+  labels: ["main", "note-a"] as string[],
+  own: "main",
 }))
 
 vi.mock("@tauri-apps/api/event", () => ({
@@ -28,7 +28,8 @@ vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn() }, errorType: () => "Er
 beforeEach(() => {
   vi.resetModules()
   bus.handlers.clear()
-  bus.own = "settings"
+  bus.labels = ["main", "note-a"]
+  bus.own = "main"
 })
 
 describe("flushing the edits of every window", () => {
@@ -63,11 +64,58 @@ describe("flushing the edits of every window", () => {
     }
   })
 
-  it("does not wait for the settings window, which holds no edits", async () => {
-    bus.labels = ["main", "settings"]
+  it("runs the local flush when in-app Settings asks and there are no other windows", async () => {
+    bus.labels = ["main"]
     const { answerFlushRequests, flushEditingWindows } = await import("./flush-all-windows")
-    await answerFlushRequests("main", async () => true)
+    const flush = vi.fn(async () => true)
+    await answerFlushRequests("main", flush)
     expect(await flushEditingWindows()).toBe(true)
-    bus.labels = ["main", "settings", "note-a"]
+    expect(flush).toHaveBeenCalledOnce()
+  })
+
+  it("disk flush refuses when a window only saved to recovery and not to disk", async () => {
+    const mod = await import("./flush-all-windows")
+    await mod.answerFlushRequests("main", async () => true, {
+      flushToDisk: async () => false,
+    })
+    await mod.answerFlushRequests("note-a", async () => true, {
+      flushToDisk: async () => true,
+    })
+    expect(await mod.flushEditingWindowsToDisk()).toBe(false)
+  })
+
+  it("disk flush succeeds only when every editing window saves to disk", async () => {
+    const mod = await import("./flush-all-windows")
+    await mod.answerFlushRequests("main", async () => true, {
+      flushToDisk: async () => true,
+    })
+    await mod.answerFlushRequests("note-a", async () => true, {
+      flushToDisk: async () => true,
+    })
+    expect(await mod.flushEditingWindowsToDisk()).toBe(true)
+  })
+
+  it("answers start-over clean verification requests from in-memory state", async () => {
+    const mod = await import("./flush-all-windows")
+    const replies: unknown[] = []
+    bus.handlers.set(
+      "amby:start-over-verify-reply",
+      new Set([(event) => replies.push(event.payload)]),
+    )
+    await mod.answerFlushRequests("main", async () => true, {
+      flushToDisk: async () => true,
+      isClean: () => true,
+    })
+    await mod.answerFlushRequests("note-a", async () => true, {
+      flushToDisk: async () => true,
+      isClean: () => false,
+    })
+    for (const handler of [...(bus.handlers.get("amby:start-over-verify-clean") ?? [])]) {
+      handler({ payload: { id: "req-1" } })
+    }
+    expect(replies).toEqual([
+      { id: "req-1", label: "main", clean: true },
+      { id: "req-1", label: "note-a", clean: false },
+    ])
   })
 })

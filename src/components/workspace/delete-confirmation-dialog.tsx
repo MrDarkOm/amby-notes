@@ -1,5 +1,6 @@
 "use client"
 
+import { Button } from "@/components/ui/button"
 import * as React from "react"
 import i18n from "@/lib/i18n"
 import type { TreeItem } from "@/lib/storage"
@@ -48,7 +49,7 @@ export function DeleteConfirmationDialog({
       <Dialog open onOpenChange={(open) => !open && onCancel()}>
         <DialogContent
           showCloseButton={false}
-          className="w-96 border-border bg-popover p-5 text-foreground"
+          className="w-96 border-line bg-surface-overlay p-5 text-fg"
         >
           <DialogHeader>
             <DialogTitle className="text-base">
@@ -62,28 +63,34 @@ export function DeleteConfirmationDialog({
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="flex-wrap gap-2">
-            <button
+            <Button
+              variant="outline"
+              size={null}
               type="button"
-              className="rounded-md border border-border px-3 py-1.5 text-xs hover:bg-accent"
+              className="border-line bg-surface shadow-none dark:border-line dark:bg-surface dark:hover:bg-surface-hover h-auto min-w-0 shrink px-3 py-1.5 text-left text-xs font-normal whitespace-normal"
               onClick={onCancel}
             >
               {t("docEditor.cancel")}
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="destructive"
+              size={null}
               type="button"
-              className="rounded-md bg-destructive px-3 py-1.5 text-xs font-medium text-destructive-foreground hover:bg-destructive/90"
+              className="h-auto min-w-0 shrink px-3 py-1.5 text-left text-xs whitespace-normal dark:bg-danger"
               onClick={onDiscard}
             >
               {t("workspace.deleteDiscard")}
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="default"
+              size={null}
               type="button"
               autoFocus
-              className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+              className="h-auto min-w-0 shrink px-3 py-1.5 text-left text-xs whitespace-normal"
               onClick={onKeepRecovery}
             >
               {t("workspace.deleteKeepRecovery")}
-            </button>
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -94,7 +101,7 @@ export function DeleteConfirmationDialog({
     <Dialog open onOpenChange={(open) => !open && onCancel()}>
       <DialogContent
         showCloseButton={false}
-        className="w-80 border-border bg-popover p-5 text-foreground"
+        className="w-80 border-line bg-surface-overlay p-5 text-fg"
       >
         <DialogHeader>
           <DialogTitle className="text-base">
@@ -110,39 +117,45 @@ export function DeleteConfirmationDialog({
             )}
           </DialogDescription>
         </DialogHeader>
-        <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+        <label className="flex cursor-pointer items-center gap-2 text-xs text-fg-muted">
           <input
             type="checkbox"
             checked={dontAskAgain}
             onChange={(event) => setDontAskAgain(event.target.checked)}
-            className="size-3.5 accent-primary"
+            className="size-3.5 accent-accent"
           />
           {t("workspace.dontAskAgain")}
         </label>
         <DialogFooter>
-          <button
+          <Button
+            variant="outline"
+            size={null}
             type="button"
-            className="rounded-md border border-border px-3 py-1.5 text-xs hover:bg-accent"
+            className="border-line bg-surface shadow-none dark:border-line dark:bg-surface dark:hover:bg-surface-hover h-auto min-w-0 shrink px-3 py-1.5 text-left text-xs font-normal whitespace-normal"
             onClick={onCancel}
           >
             {t("docEditor.cancel")}
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="destructive"
+            size={null}
             type="button"
             autoFocus
-            className="rounded-md bg-destructive px-3 py-1.5 text-xs font-medium text-destructive-foreground hover:bg-destructive/90"
+            className="h-auto min-w-0 shrink px-3 py-1.5 text-left text-xs whitespace-normal dark:bg-danger"
             onClick={() => onConfirm(dontAskAgain)}
           >
             {t("docEditor.delete")}
-          </button>
+          </Button>
           {onArchive && !isBulk && (
-            <button
+            <Button
+              variant="outline"
+              size={null}
               type="button"
-              className="rounded-md border border-border px-3 py-1.5 text-xs hover:bg-accent"
+              className="border-line bg-surface shadow-none dark:border-line dark:bg-surface dark:hover:bg-surface-hover h-auto min-w-0 shrink px-3 py-1.5 text-left text-xs font-normal whitespace-normal"
               onClick={onArchive}
             >
               {t("workspace.archive")}
-            </button>
+            </Button>
           )}
         </DialogFooter>
       </DialogContent>

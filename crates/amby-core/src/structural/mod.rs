@@ -63,6 +63,11 @@ pub fn recover(root: &Path) -> Result<bool, &'static str> {
     Ok(pending)
 }
 
+/// Check for a structural journal without opening a lock or resuming recovery.
+pub fn recovery_pending(root: &Path) -> Result<bool, &'static str> {
+    journal::present(root).map_err(|_| "recoveryRequired")
+}
+
 pub fn archive_list(root: &Path) -> Result<Vec<crate::archive::ArchiveEntry>, &'static str> {
     crate::paths::confine_rel_no_symlinks(root, ".amby/archive/.meta")
         .map_err(|_| "accessDenied")?;

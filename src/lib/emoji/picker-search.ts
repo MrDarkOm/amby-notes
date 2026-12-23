@@ -1,6 +1,6 @@
 import type { EmojiMartData } from "@emoji-mart/data"
 import { Data, SearchIndex } from "emoji-mart"
-import { emojiSearchLocales, type EmojiSearchLocale } from "@/locales/emoji-search"
+import type { EmojiSearchLocale } from "@/locales/emoji-search"
 import { withEmojiSearchKeywords } from "./search-keywords"
 
 interface Catalog {
@@ -17,7 +17,7 @@ const catalogs = new WeakMap<EmojiMartData, Catalog>()
 export function configurePickerSearch(
   data: EmojiMartData,
   language: string,
-  locales: readonly EmojiSearchLocale[] = emojiSearchLocales,
+  locales: readonly EmojiSearchLocale[],
 ): void {
   const target = (Data as EmojiMartData | undefined) ?? data
   let catalog = catalogs.get(target)

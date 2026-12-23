@@ -33,6 +33,45 @@ it("publishes pending Source text during a global flush without blur", async () 
   expect(onChange).toHaveBeenCalledWith("latest unsaved source")
 })
 
+it("materializes only the latest Source document at the publish boundary", () => {
+  vi.useFakeTimers()
+  const onChange = vi.fn()
+  const onLocalEdit = vi.fn()
+  const { container } = render(
+    <SourceEditor value="original" onChange={onChange} onLocalEdit={onLocalEdit} />,
+  )
+  const view = EditorView.findFromDOM(container.querySelector(".cm-editor")!)!
+  const stringify = vi.spyOn(Object.getPrototypeOf(view.state.doc), "toString")
+  try {
+    act(() => view.dispatch({ changes: { from: 8, insert: " first" } }))
+    act(() => view.dispatch({ changes: { from: 14, insert: " last" } }))
+    expect(onLocalEdit).toHaveBeenCalledTimes(2)
+    expect(stringify).not.toHaveBeenCalled()
+    expect(onChange).not.toHaveBeenCalled()
+    act(() => vi.advanceTimersByTime(150))
+    expect(stringify).toHaveBeenCalledTimes(1)
+    expect(onChange).toHaveBeenCalledExactlyOnceWith("original first last")
+  } finally {
+    stringify.mockRestore()
+  }
+})
+
+it("flushes the pending Source document on unmount despite a changed upstream value", () => {
+  vi.useFakeTimers()
+  const onChange = vi.fn()
+  const { container, rerender, unmount } = render(
+    <SourceEditor value="original" onChange={onChange} />,
+  )
+  const view = EditorView.findFromDOM(container.querySelector(".cm-editor")!)!
+  act(() => view.dispatch({ changes: { from: 8, insert: " edit" } }))
+  rerender(<SourceEditor value="external" onChange={onChange} />)
+  expect(onChange).not.toHaveBeenCalled()
+  unmount()
+  expect(onChange).toHaveBeenCalledExactlyOnceWith("original edit")
+  act(() => vi.runOnlyPendingTimers())
+  expect(onChange).toHaveBeenCalledTimes(1)
+})
+
 it("Tab types a tab character and Shift+Tab takes it back", () => {
   const { container } = render(<SourceEditor value="word" onChange={vi.fn()} />)
   const view = EditorView.findFromDOM(container.querySelector(".cm-editor")!)!

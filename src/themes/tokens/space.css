@@ -1,0 +1,21 @@
+/* Base radius and layout geometry / density spacing tokens. */
+
+:root {
+  --radius: 0.65rem;
+  /* Interface spacing scale; compact density sets this to 0.5 below. */
+  --amby-dock-width: 48px;
+  /* Square dock buttons; the open section's tab is as tall as its button. */
+  --amby-dock-button-size: 2rem;
+  /* One inline inset for the body text and the page title, so their left edges line up. */
+  --amby-editor-inline-pad: clamp(0.5rem, 1.5vw, 0.75rem);
+  --app-density-spacing-scale: 1;
+  --app-density-padding-min: 0.25rem;
+  --app-density-gap-min: 0.25rem;
+  --app-density-margin-min: 0.125rem;
+}
+
+html[data-density="compact"] {
+  --amby-dock-width: 32px;
+  --amby-dock-button-size: 2rem;
+  --app-density-spacing-scale: 0.5;
+}

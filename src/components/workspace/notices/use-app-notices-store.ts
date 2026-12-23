@@ -22,12 +22,14 @@ export interface AppNotice {
     busy: boolean
     run: () => Promise<void>
   }
+  /** Called only when the person explicitly dismisses the notice from the notification centre. */
+  onDismiss?: () => void
 }
 
 interface AppNoticesState {
   notices: AppNotice[]
   post: (notice: AppNotice) => void
-  dismiss: (id: string) => void
+  dismiss: (id: string, options?: { byUser?: boolean }) => void
 }
 
 /** The id of the toast that announces a notice. */
@@ -35,7 +37,7 @@ function toastId(id: string): string {
   return `app:${id}`
 }
 
-export const useAppNoticesStore = create<AppNoticesState>((set) => ({
+export const useAppNoticesStore = create<AppNoticesState>((set, get) => ({
   notices: [],
   post: (notice) => {
     set((state) => ({
@@ -52,8 +54,10 @@ export const useAppNoticesStore = create<AppNoticesState>((set) => ({
       target: { kind: "centre" },
     })
   },
-  dismiss: (id) => {
+  dismiss: (id, options) => {
+    const existing = options?.byUser ? get().notices.find((item) => item.id === id) : undefined
     set((state) => ({ notices: state.notices.filter((item) => item.id !== id) }))
     useNoticeToastStore.getState().dismiss(toastId(id))
+    existing?.onDismiss?.()
   },
 }))

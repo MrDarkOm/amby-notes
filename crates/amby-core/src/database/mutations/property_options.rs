@@ -263,3 +263,142 @@ pub fn update_database_property_options(
         warnings: Vec::new(),
     })
 }
+
+/// The complete option list of a Select, Multi-select or Status property with one option added
+/// at the end, and that new option. Existing options keep their IDs, colors, groups and the
+/// default flag. The color is the least used one of the palette unless given; a Status option
+/// takes `group` (`notStarted` unless given); no other property has groups.
+pub fn plan_added_option(
+    property: &PropertyDefinition,
+    name: &str,
+    color: Option<&str>,
+    group: Option<&str>,
+) -> Result<(Vec<DatabaseOptionInput>, DatabaseOptionInput), String> {
+    let defaults = |extra: &crate::database::format::ExtraFields| -> Vec<String> {
+        extra
+            .get("defaultOptionIds")
+            .and_then(serde_json::Value::as_array)
+            .map(|ids| {
+                ids.iter()
+                    .filter_map(serde_json::Value::as_str)
+                    .map(str::to_owned)
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
+    let mut list: Vec<DatabaseOptionInput> = match property {
+        PropertyDefinition::Select(fields) | PropertyDefinition::MultiSelect(fields) => {
+            if group.is_some() {
+                return Err("Only a Status option has a group".to_owned());
+            }
+            let default_ids = defaults(&fields.config.extra);
+            fields
+                .config
+                .options
+                .iter()
+                .map(|option| DatabaseOptionInput {
+                    id: Some(option.id.clone()),
+                    name: option.name.clone(),
+                    color: option.color.clone(),
+                    group: None,
+                    is_default: default_ids.contains(&option.id),
+                })
+                .collect()
+        }
+        PropertyDefinition::Status(fields) => {
+            let default_ids = defaults(&fields.config.extra);
+            fields
+                .config
+                .options
+                .iter()
+                .map(|option| DatabaseOptionInput {
+                    id: Some(option.id.clone()),
+                    name: option.name.clone(),
+                    color: option.color.clone(),
+                    group: Some(option.group.clone()),
+                    is_default: default_ids.contains(&option.id),
+                })
+                .collect()
+        }
+        _ => return Err("This property has no options".to_owned()),
+    };
+    let name = name.trim();
+    if name.is_empty() {
+        return Err("Option name is required".to_owned());
+    }
+    if list
+        .iter()
+        .any(|option| option.name.trim().to_lowercase() == name.to_lowercase())
+    {
+        return Err("An option with this name already exists".to_owned());
+    }
+    let color = match color {
+        Some(color) => color.to_ascii_lowercase(),
+        None => {
+            let used: Vec<&str> = list.iter().map(|option| option.color.as_str()).collect();
+            next_option_color(&used).to_owned()
+        }
+    };
+    let added = DatabaseOptionInput {
+        id: None,
+        name: name.to_owned(),
+        color,
+        group: matches!(property, PropertyDefinition::Status(_))
+            .then(|| group.unwrap_or("notStarted").to_owned()),
+        is_default: false,
+    };
+    list.push(added.clone());
+    // The same checks as the option editor: names, colors and the group.
+    normalize_option_inputs(&list)?;
+    if let Some(group) = &added.group {
+        if !matches!(group.as_str(), "notStarted" | "inProgress" | "done") {
+            return Err("Unknown status group".to_owned());
+        }
+    }
+    Ok((list, added))
+}
+
+/// Adds one option to the end of a property's list, against the manifest revision the caller
+/// read. Everything else in the manifest, and every stored row value, stays as it was.
+#[allow(clippy::too_many_arguments)]
+pub fn add_database_property_option(
+    vault: &Path,
+    watcher: &SelfWriteTracker,
+    database_id: &str,
+    property_id: &str,
+    expected_manifest_revision: &str,
+    name: &str,
+    color: Option<&str>,
+    group: Option<&str>,
+) -> Result<DatabaseOptionResult, String> {
+    let container = find_database_container(vault, database_id)?;
+    let manifest_path = crate::database::discovery::manifest_path_for_container(&container);
+    let original = fs::read(&manifest_path).map_err(|error| error.to_string())?;
+    let parsed = parse_manifest(&original).map_err(|error| error.to_string())?;
+    if parsed.revision != expected_manifest_revision {
+        return Err("Manifest revision conflict".to_owned());
+    }
+    let property = parsed
+        .value
+        .properties
+        .iter()
+        .find(|property| property.id() == Some(property_id))
+        .ok_or_else(|| "Property not found".to_owned())?;
+    let (options, _) = plan_added_option(property, name, color, group)?;
+    let updated = update_database_property_options(
+        vault,
+        watcher,
+        &UpdateDatabasePropertyOptionsRequest {
+            expected_generation: 0,
+            database_id: database_id.to_owned(),
+            property_id: property_id.to_owned(),
+            expected_manifest_revision: expected_manifest_revision.to_owned(),
+            options,
+        },
+    )?;
+    updated
+        .options
+        .into_iter()
+        .last()
+        .ok_or_else(|| "The option list is empty".to_owned())
+}

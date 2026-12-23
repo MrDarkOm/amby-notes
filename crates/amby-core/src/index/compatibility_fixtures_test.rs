@@ -108,6 +108,61 @@ mod tests {
     }
 
     #[test]
+    fn generated_markdown_keeps_link_and_range_offsets_across_protected_spans() {
+        for (envelope, newline) in [
+            ("", "\n"),
+            ("---\nkey: '[[metadata]]'\n---\n", "\n"),
+            ("\u{feff}", "\r\n"),
+        ] {
+            for terminal in [
+                "~~~\n[[unclosed]]",
+                "````\n[[unclosed]]\n```\n",
+                "%%[[unclosed]]",
+            ] {
+                let mut note = envelope.to_owned();
+                let mut ranges = Vec::new();
+                if envelope.starts_with("---") {
+                    ranges.push((0, envelope.len()));
+                }
+                let mut links = Vec::new();
+                let append_range = |note: &mut String, ranges: &mut Vec<_>, text: &str| {
+                    let start = note.len();
+                    note.push_str(&text.replace('\n', newline));
+                    ranges.push((start, note.len()));
+                };
+                for i in 0..48 {
+                    note.push_str("é漢🙂 ");
+                    append_range(&mut note, &mut ranges, "``[[inline]]`still code``");
+                    note.push_str(&format!(" ![[Путь {i}.md#part|alias]]{newline}"));
+                    links.push((
+                        format!("Путь {i}.md#part|alias"),
+                        format!("путь {i}"),
+                        "alias".to_owned(),
+                    ));
+                    append_range(&mut note, &mut ranges, "````rust\n```\n[[nested]]\n`````\n");
+                    append_range(&mut note, &mut ranges, "~~~~\n~~~\n![[fenced]]\n~~~~\n");
+                    note.push_str("<!-- [[html]] --> ");
+                    // The index currently sees wiki links in raw HTML comments.
+                    links.push(("html".to_owned(), "html".to_owned(), "html".to_owned()));
+                    append_range(&mut note, &mut ranges, "%% [[comment]] %%");
+                    note.push_str(newline);
+                }
+                let comment_start = note.len();
+                note.push_str(&format!("%% begin{newline}"));
+                let fence_start = note.len();
+                note.push_str(&format!("~~~{newline}%% [[still fenced]]{newline}"));
+                ranges.push((comment_start, fence_start + 3 + newline.len() + 2));
+                note.push_str(&format!("~~~{newline}"));
+                ranges.push((fence_start, note.len()));
+                append_range(&mut note, &mut ranges, terminal);
+
+                assert_eq!(protected_markdown_ranges(&note), ranges);
+                assert_eq!(extract_links(&note), links);
+            }
+        }
+    }
+
+    #[test]
     fn compatibility_vault_rebuild_does_not_mutate_sources_and_safe_body_save_preserves_envelope() {
         let source = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("../../tests/fixtures/compatibility-vault");

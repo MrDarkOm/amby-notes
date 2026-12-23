@@ -11,12 +11,14 @@ import { AssetsRepository } from "./assets-repository"
 import { HistoryRepository } from "./history-repository"
 import { SettingsRepository } from "./settings-repository"
 import { configureDebugRepositoryRuntime } from "./debug-repository"
-import { commands, type Result } from "../bindings"
-import { unwrapCommand } from "./ipc-result"
+import { commands } from "../bindings"
+import { unwrapCommand, type Result } from "./ipc-result"
 import { logger, traceOperation } from "../logger"
 import type { StoragePort, WriteNoteOptions } from "./port"
 import type {
   CreateDatabaseRequest,
+  CreateDatabaseOfKindRequest,
+  DatabaseAgentGuide,
   CreateDatabasePropertyRequest,
   ChangeDatabasePropertyTypeRequest,
   DeleteDatabasePropertyRequest,
@@ -421,6 +423,23 @@ export const createDatabase = (request: CreateDatabaseRequest) => {
   })
   return getAdapter().createDatabase(request)
 }
+export const agentGuideSupported = () => getAdapter().supportsAgentGuide
+export const getDatabaseAgentGuide = (
+  databaseId: string,
+  expectedGeneration: number,
+): Promise<DatabaseAgentGuide> => {
+  logger.info("storage.get_database_agent_guide", { databaseId })
+  return getAdapter().getDatabaseAgentGuide(databaseId, expectedGeneration)
+}
+export const databaseKindsSupported = () => getAdapter().supportsDatabaseKinds
+export const createDatabaseOfKind = (request: CreateDatabaseOfKindRequest) => {
+  logger.info("storage.create_database_of_kind", {
+    name: request.name,
+    parentPath: request.parentPath,
+    kind: request.kind,
+  })
+  return getAdapter().createDatabaseOfKind(request)
+}
 export const createDatabaseProperty = (request: CreateDatabasePropertyRequest) => {
   logger.info("storage.create_database_property", {
     databaseId: request.databaseId,
@@ -707,8 +726,11 @@ export const aggregateDatabase = (request: DatabaseAggregateRequest) =>
   traceOperation("database.aggregate", { databaseId: request.databaseId }, () =>
     getAdapter().aggregateDatabase(request),
   )
-export const undoDatabaseMutation = (databaseId: string) =>
-  getAdapter().undoDatabaseMutation(databaseId)
+export const undoDatabaseMutation = (
+  databaseId: string,
+  deleteMode: "system" | "archive" | "permanent",
+  unsavedPaths: string[],
+) => getAdapter().undoDatabaseMutation(databaseId, deleteMode, unsavedPaths)
 export const redoDatabaseMutation = (databaseId: string) =>
   getAdapter().redoDatabaseMutation(databaseId)
 export const getDatabaseHistoryStatus = (databaseId: string) =>
@@ -860,8 +882,11 @@ export const loadGlobalJSON = <T>(file: string, fallback: T): Promise<T> =>
   settingsRepository.loadGlobalJSON<T>(file, fallback)
 export const saveGlobalJSON = (file: string, data: unknown): Promise<void> =>
   settingsRepository.saveGlobalJSON(file, data)
-export const loadVaultJSON = <T>(rel: string, fallback: T): Promise<T> =>
-  settingsRepository.loadVaultJSON<T>(rel, fallback)
+export const loadVaultJSON = <T>(
+  rel: string,
+  fallback: T,
+  expectedGeneration: number | null,
+): Promise<T> => settingsRepository.loadVaultJSON<T>(rel, fallback, expectedGeneration)
 export const saveVaultJSON = (
   rel: string,
   data: unknown,
@@ -898,7 +923,12 @@ export {
   type BackupInfo,
 } from "./backup-repository"
 export const resolveBackupPort = () => createBackupPort(isTauri())
-export { CliPathOperationError, type CliPathPort, type CliPathStatus } from "./cli-path-repository"
+export {
+  CliPathOperationError,
+  type CliPathPort,
+  type CliPathSettingsStatus,
+  type CliPathStatus,
+} from "./cli-path-repository"
 export const resolveCliPathPort = () => createCliPathPort(isTauri())
 export {
   McpClientOperationError,
@@ -912,3 +942,16 @@ export const resolveAiChatRepository = () => createAiChatRepository(isTauri())
 
 /** Consume a native command-line request in the desktop main window. */
 export const takeCliOpen = () => commands.takeCliOpen()
+
+export {
+  DevelopmentPluginError,
+  developmentPluginsSupported,
+  pickDevelopmentPlugin,
+  listDevelopmentPlugins,
+  connectDevelopmentPlugin,
+  reloadDevelopmentPlugin,
+  disconnectDevelopmentPlugin,
+  readDevelopmentPlugin,
+  onDevelopmentPluginsChanged,
+  type DevelopmentPlugin,
+} from "./development-plugin-repository"

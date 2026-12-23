@@ -66,7 +66,11 @@ test("each dock zone switches off only its own buttons, never settings", async (
   await expect(dockButton(page, "search")).toHaveCount(0)
   const settings = dockButton(page, "settings")
   await expect(settings).toBeVisible()
-  // After keyboard input, the Settings button shows the app's focus ring.
+  // Escape alone must not leave a stray colored focus ring; Tab navigation activates it.
+  await settings.focus()
+  await expect(settings).toBeFocused()
+  await expect(settings).toHaveCSS("outline-style", "none")
+  await page.keyboard.press("Tab")
   await settings.focus()
   await expect(settings).toBeFocused()
   await expect(settings).toHaveCSS("outline-style", "solid")
@@ -121,3 +125,72 @@ test("refresh shows local status and opens sync settings from its menu", async (
   await page.getByRole("menuitem", { name: ru.activityBar.syncSettings, exact: true }).click()
   await expect(page.getByText(ru.sync.errors.unavailable, { exact: true })).toBeVisible()
 })
+
+test("switching a module updates the dock and survives reopening the workspace", async ({
+  page,
+}) => {
+  await seedVault(page, { Note: "Text\n" })
+  const dailyButton = page.locator('[data-activity-button="daily"]')
+  const dailySwitch = page.getByRole("switch", { name: ru.settings.modules.daily, exact: true })
+  const openModules = async () => {
+    await dockButton(page, "settings").click()
+    await page.getByRole("tab", { name: ru.settings.tabs.modules, exact: true }).click()
+  }
+
+  await expect(dailyButton).toHaveCount(0)
+  await openModules()
+  await expect(dailySwitch).toHaveAttribute("aria-checked", "false")
+  await dailySwitch.click()
+  await expect(dailySwitch).toHaveAttribute("aria-checked", "true")
+  await expect(dailyButton).toHaveCount(1)
+
+  await page.reload()
+  await expect(dailyButton).toBeVisible()
+  await openModules()
+  await expect(dailySwitch).toHaveAttribute("aria-checked", "true")
+  await dailySwitch.click()
+  await expect(dailySwitch).toHaveAttribute("aria-checked", "false")
+  await expect(dailyButton).toHaveCount(0)
+})
+
+for (const density of ["comfortable", "compact"] as const) {
+  test(`the open dock tile stays inside its strip and the panel divider (${density})`, async ({
+    page,
+  }) => {
+    await page.addInitScript(
+      (prefs) => localStorage.setItem("amby:g:settings.json", JSON.stringify({ prefs })),
+      { density, language: "ru" },
+    )
+    await seedVault(page, { Note: "Text\n" })
+    await expect(page.locator("[data-dock-tab]").first()).toBeVisible()
+    const rects = await page.evaluate(() =>
+      (["left", "right"] as const).map((side) => {
+        const rect = (selector: string) => {
+          const box = document.querySelector(selector)?.getBoundingClientRect()
+          return box ? { left: box.left, right: box.right } : null
+        }
+        return {
+          side,
+          tile: rect(`[data-dock-tab="${side}"]`),
+          strip: rect(`[data-dock-strip="${side}"]`),
+          host: rect(`.amby-panel-shell[data-panel-side="${side}"] > .amby-panel-host`),
+        }
+      }),
+    )
+    for (const { side, tile, strip, host } of rects) {
+      expect(tile && strip && host, `${side} tile, strip and panel are found`).toBeTruthy()
+      if (!tile || !strip || !host) continue
+      // The tile never leaves its strip and never reaches over the panel's edge.
+      expect(tile.left, `${side} tile left`).toBeGreaterThanOrEqual(strip.left - 0.5)
+      expect(tile.right, `${side} tile right`).toBeLessThanOrEqual(strip.right + 0.5)
+      if (side === "left")
+        expect(tile.right, "left tile vs panel").toBeLessThanOrEqual(host.left + 0.5)
+      else expect(tile.left, "right tile vs panel").toBeGreaterThanOrEqual(host.right - 0.5)
+    }
+    // Comfortable spacing is pinned so the compact fix cannot move it.
+    if (density === "comfortable") {
+      const left = rects[0]
+      expect(Math.round(left.tile!.left - left.strip!.left)).toBe(4)
+    }
+  })
+}

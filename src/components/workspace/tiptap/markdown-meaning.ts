@@ -1,16 +1,22 @@
 import MarkdownIt, { type Env, type Token } from "markdown-it"
 import { referenceUnlessFootnote } from "./markdown-footnotes"
+import { markdownHighlight } from "./markdown-inline"
 
 // A second, independent reading of Markdown. The editor's own parser decides what a note
 // means to the editor, so it cannot notice what it drops while reading (the title of a
-// link once was such a thing). This reading uses plain markdown-it and none of the
-// editor's rules: when a note and the text the editor would write for it read the same
+// link once was such a thing). This reading uses markdown-it with only the syntax
+// rules it needs: when a note and the text the editor would write for it read the same
 // here, rewriting a block changes how it is spelled and nothing else.
 const reader = new MarkdownIt("default", { html: true, linkify: false, breaks: false })
-// The one thing this reading shares with the editor: `[^label]: text` is a footnote, not
+markdownHighlight(reader)
+// `[^label]: text` is a footnote, not
 // a link definition that vanishes from the note (see markdown-footnotes.ts). It stays
 // text here, so a change to it is seen like a change to any other text.
 reader.block.ruler.at("reference", referenceUnlessFootnote, { alt: ["paragraph"] })
+
+// Underline and colour nest with the Markdown marks either way (`**<u>a</u>**` and `<u>**a**</u>`), so
+// their tags are compared by their place in the text, not by the marks around them.
+const STYLE_TAG_RE = /^<(?:\/?u|\/span|span\s+style=(?:"[^"]*"|'[^']*'))>$/iu
 
 type Segment = [kind: string, value: string, marks: string]
 
@@ -34,8 +40,10 @@ function inlineMeaning(children: Token[]): Segment[] {
     } else if (child.type === "softbreak") push("text", "\n")
     else if (child.type === "hardbreak") push("break", "")
     else if (child.type === "code_inline") push("code", child.content)
-    else if (child.type === "html_inline") push("html", child.content)
-    else if (child.type === "image") {
+    else if (child.type === "html_inline") {
+      if (STYLE_TAG_RE.test(child.content)) segments.push(["html", child.content, ""])
+      else push("html", child.content)
+    } else if (child.type === "image") {
       const alt = (child.children ?? []).map((part) => part.content).join("")
       push("image", JSON.stringify([child.attrGet("src"), child.attrGet("title") ?? "", alt]))
     } else if (child.nesting === 1)

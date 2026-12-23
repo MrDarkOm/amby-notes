@@ -45,6 +45,7 @@ pub struct CliPathStatus {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub enum CliPathError {
+    IsolatedProfile,
     Unavailable,
     #[cfg_attr(not(unix), allow(dead_code))]
     Taken,

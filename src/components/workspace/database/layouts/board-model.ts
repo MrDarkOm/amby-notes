@@ -16,6 +16,17 @@ export interface BoardLane {
   status?: "loading" | "ready" | "loadingMore" | "error"
 }
 
+/**
+ * A Status is never empty: a row without a stored value reads as the property's default option
+ * (the backend decides which), so a Status with options has no "No value" column. A Select keeps
+ * its column, an empty value stays legitimate there.
+ */
+export function hasNoValueLane(
+  property: { propertyType: string; options: readonly unknown[] } | undefined,
+): boolean {
+  return !(property?.propertyType === "status" && property.options.length > 0)
+}
+
 function fieldValue(row: DatabaseRow, field: DatabaseFieldRef | null): string | null {
   if (!field || field.kind !== "property") return null
   let values: unknown
@@ -54,8 +65,13 @@ export function groupBoardRows(
   const schemaBacked =
     property && (property.propertyType === "select" || property.propertyType === "status")
   const grouped = new Map<string, DatabaseRow[]>()
+  const noValueLane = hasNoValueLane(property)
   for (const row of rows) {
-    const key = fieldValue(row, field) ?? EMPTY_BOARD_LANE
+    // A Status row always carries its value from the backend; if one ever arrives without,
+    // it is shown in the first column, never hidden.
+    const key =
+      fieldValue(row, field) ??
+      (noValueLane || !property?.options.length ? EMPTY_BOARD_LANE : property.options[0].optionId)
     grouped.set(key, [...(grouped.get(key) ?? []), row])
   }
   if (!schemaBacked) {
@@ -78,12 +94,14 @@ export function groupBoardRows(
       lanes.push({ key, rows: laneRows, label: null, color: null })
     }
   }
-  lanes.push({
-    key: EMPTY_BOARD_LANE,
-    rows: grouped.get(EMPTY_BOARD_LANE) ?? [],
-    label: null,
-    color: null,
-  })
+  if (noValueLane) {
+    lanes.push({
+      key: EMPTY_BOARD_LANE,
+      rows: grouped.get(EMPTY_BOARD_LANE) ?? [],
+      label: null,
+      color: null,
+    })
+  }
   return lanes
 }
 

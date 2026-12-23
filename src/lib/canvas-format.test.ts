@@ -1,6 +1,8 @@
+import { NodeChangeset } from "@xyflow/react"
 import { describe, expect, it } from "vitest"
 import {
   fromReactFlow,
+  nodeRect,
   parseCanvas,
   toReactFlow,
   validateAndSerializeCanvas,
@@ -125,5 +127,28 @@ describe("canvas round trip keeps what it does not understand (CRE-02)", () => {
   it("renders unknown nodes with a read-only placeholder node type", () => {
     const { nodes } = toReactFlow(parseCanvas(source))
     expect(nodes.find((n) => n.id === "u1")!.type).toBe("unknown")
+  })
+
+  it("serializes resized node dimensions applied through a v13 NodeChangeset", () => {
+    const { nodes, edges } = toReactFlow(parseCanvas(source))
+    const changes = new NodeChangeset([
+      {
+        id: "t1",
+        type: "dimensions",
+        dimensions: { width: 420, height: 260 },
+        resizing: true,
+        setAttributes: true,
+      },
+    ])
+    const resized = changes.applyTo(nodes)
+    expect(nodeRect(resized.find((n) => n.id === "t1")!)).toMatchObject({
+      width: 420,
+      height: 260,
+    })
+    const out = fromReactFlow(resized, edges)
+    expect(out.nodes.find((n) => n.id === "t1")).toMatchObject({
+      width: 420,
+      height: 260,
+    })
   })
 })

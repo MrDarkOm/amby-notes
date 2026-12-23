@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import {
   acceptPropertyRenameHint,
+  acknowledgeOldVersionProperties,
   checkOldVersionPropertyEdits,
   dismissPropertyRenameHint,
   getPropertyPanel,
@@ -116,6 +117,8 @@ export function usePropertyNotices(noteId: string): Notice[] {
         if (!alive || !result) return
         setConflicts(result.conflicts)
         if (result.hintText) setTransferred(result.hintText)
+        // A check with no conflict remembers the file, so the card of the old version is gone.
+        if (result.conflicts.length === 0) void load()
       })
       .catch((error: unknown) => {
         // Not checked: edits made in an old version are neither carried over nor reported now.
@@ -135,7 +138,7 @@ export function usePropertyNotices(noteId: string): Notice[] {
     return () => {
       alive = false
     }
-  }, [oldVersion])
+  }, [oldVersion, load])
 
   const act = async (action: () => Promise<unknown>) => {
     setBusy(true)
@@ -197,7 +200,8 @@ export function usePropertyNotices(noteId: string): Notice[] {
       ),
     })
   }
-  if (migration?.state === "migrated" && !migrationDismissed) {
+  // A migration that needs no decision says nothing: a new vault "migrates" too, with nothing to move.
+  if (migration?.state === "migrated" && migration.diverged.length > 0 && !migrationDismissed) {
     const diverged = migration.diverged
     notices.push({
       id: "properties-migrated",
@@ -205,26 +209,20 @@ export function usePropertyNotices(noteId: string): Notice[] {
         <Card
           key="properties-migrated"
           testId="note-notice-properties-migrated"
-          level={diverged.length > 0 ? "warning" : "info"}
+          level="warning"
           title={t("noteNotices.properties.migrated")}
-          lines={
-            diverged.length > 0
-              ? [t("noteNotices.properties.diverged", { count: diverged.length })]
-              : []
-          }
+          lines={[t("noteNotices.properties.diverged", { count: diverged.length })]}
           error={error}
           actions={
             <>
-              {diverged.length > 0 && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setShowReport((value) => !value)}
-                >
-                  {t("noteNotices.properties.report")}
-                </Button>
-              )}
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setShowReport((value) => !value)}
+              >
+                {t("noteNotices.properties.report")}
+              </Button>
               <Button
                 type="button"
                 size="sm"
@@ -411,7 +409,32 @@ export function usePropertyNotices(noteId: string): Notice[] {
           key="properties-old-version"
           testId="note-notice-properties-old-version"
           level="info"
-          title={oldVersion}
+          title={
+            conflicts.length > 0
+              ? t("noteNotices.properties.oldVersionChoices", { count: conflicts.length })
+              : oldVersion
+          }
+          error={error}
+          actions={
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              onClick={() =>
+                void act(async () => {
+                  const result = await acknowledgeOldVersionProperties()
+                  if (result) {
+                    setConflicts(result.conflicts)
+                    if (result.hintText) setTransferred(result.hintText)
+                  }
+                  await load()
+                })
+              }
+            >
+              {t("noteNotices.properties.oldVersionGotIt")}
+            </Button>
+          }
         />
       ),
     })

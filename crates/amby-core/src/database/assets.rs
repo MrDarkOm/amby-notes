@@ -269,6 +269,8 @@ mod tests {
                 database_id: database.database_id.clone(),
                 title: "Row".to_owned(),
                 template: DatabaseRowTemplate::Default,
+
+                lane: None,
             },
         )
         .unwrap();

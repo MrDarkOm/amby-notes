@@ -80,7 +80,7 @@ export function ExtractNotePageDialog({
             onChange={(event) => setName(event.target.value)}
             aria-label={t("docEditor.notePages.nameField")}
             placeholder={t("docEditor.notePages.nameField")}
-            className="min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-sm"
+            className="min-w-0 flex-1 rounded-md border border-line-strong bg-surface px-3 text-sm"
           />
           <Button type="submit" disabled={!name.trim()}>
             {t("docEditor.notePages.extractConfirm")}

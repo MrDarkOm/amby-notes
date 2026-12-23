@@ -16,15 +16,15 @@ describe("ProseMirror base rules", () => {
       .slice(tiptap.indexOf("`") + 1, tiptap.lastIndexOf("`"))
       .replace(/\n\s*animation: ProseMirror-cursor-blink[^\n]*/u, "")
       .replace(/@keyframes ProseMirror-cursor-blink \{[^}]*\}\s*\}/u, "")
-    expect(rules(read("./prosemirror-base.css"))).toBe(rules(injected))
+    expect(rules(read("./base/prosemirror-base.css"))).toBe(rules(injected))
   })
 
   it("keep a single line break of a note as a line break", () => {
-    expect(read("./prosemirror-base.css")).toMatch(/white-space: break-spaces/u)
+    expect(read("./base/prosemirror-base.css")).toMatch(/white-space: break-spaces/u)
   })
 
   it("are loaded by the application and not injected by the editors", () => {
-    expect(read("../main.tsx")).toContain('import "./themes/prosemirror-base.css"')
+    expect(read("../main.tsx")).toContain('import "./themes/base/prosemirror-base.css"')
     expect(read("../components/workspace/tiptap/TiptapEditor.tsx")).toContain("injectCSS: false")
     expect(read("../components/workspace/common/snapshot-read-preview.tsx")).toContain(
       "injectCSS: false",

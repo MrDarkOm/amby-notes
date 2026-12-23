@@ -9,7 +9,7 @@ const INSET = 6
 const IDLE_MS = 900
 
 /**
- * A thin scrollbar drawn over the file tree instead of the native one.
+ * A thin scrollbar drawn over the file panel's scrolling list (the tree, or the column of sections) instead of the native one.
  *
  * The native bar takes width from the rows, so the list either shifts sideways when it
  * appears or keeps an empty strip reserved on the right. This one floats above the rows:
@@ -118,11 +118,31 @@ export function TreeScrollbar({ scrollRef }: { scrollRef: React.RefObject<HTMLEl
     thumb.addEventListener("pointerup", onPointerUp)
     thumb.addEventListener("pointercancel", onPointerUp)
     // The content decides how much there is to scroll; the panel decides how much is shown.
+    // A column of sections has several children, and they come and go: all of them are watched.
     const observer = new ResizeObserver(schedule)
     observer.observe(scroller)
-    if (scroller.firstElementChild) observer.observe(scroller.firstElementChild)
+    const watched = new Set<Element>()
+    const watchChildren = () => {
+      for (const child of Array.from(scroller.children)) {
+        if (watched.has(child)) continue
+        watched.add(child)
+        observer.observe(child)
+      }
+      for (const child of Array.from(watched)) {
+        if (child.parentElement === scroller) continue
+        watched.delete(child)
+        observer.unobserve(child)
+      }
+    }
+    watchChildren()
+    const mutations = new MutationObserver(() => {
+      watchChildren()
+      schedule()
+    })
+    mutations.observe(scroller, { childList: true })
     return () => {
       observer.disconnect()
+      mutations.disconnect()
       scroller.removeEventListener("scroll", onScroll)
       thumb.removeEventListener("pointerdown", onPointerDown)
       thumb.removeEventListener("pointerenter", onEnter)

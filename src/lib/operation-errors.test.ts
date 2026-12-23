@@ -34,6 +34,7 @@ const REASONS: FailureReason[] = [
   "recovery_required",
   "stale_cursor",
   "yaml_conflict",
+  "status_required",
   "io",
   "failed",
 ]

@@ -118,15 +118,13 @@ describe("the look and the focus", () => {
     render(<ConfirmDialogHost />)
     ask(danger)
     expect(screen.getByRole("alertdialog").getAttribute("data-destructive")).toBe("true")
-    expect(screen.getByRole("button", { name: "Удалить" }).className).toContain("bg-destructive")
+    expect(screen.getByRole("button", { name: "Удалить" }).className).toContain("bg-danger")
     cleanup()
     useConfirmStore.setState(useConfirmStore.getInitialState())
     render(<ConfirmDialogHost />)
     ask(ordinary)
     expect(screen.getByRole("alertdialog").getAttribute("data-destructive")).toBe("false")
-    expect(screen.getByRole("button", { name: "Переместить" }).className).not.toContain(
-      "bg-destructive",
-    )
+    expect(screen.getByRole("button", { name: "Переместить" }).className).not.toContain("bg-danger")
   })
 
   it("puts the focus on the safe button when the action is dangerous", () => {

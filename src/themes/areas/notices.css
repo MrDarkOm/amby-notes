@@ -1,0 +1,9 @@
+/* The notices of a note sit near the floating bottom bar, a gap above it. Folded: a small pill with the
+   popover surface. Open: a rounded panel of the same surface and border as the stack at the bell, its
+   cards separate tiles inside it. */
+.note-notice-card {
+  border-radius: 0.5rem;
+}
+
+/* The stripe and the tint of a card come from its level (notices/notice-level.tsx), not from whether it
+   opens the stack by itself. */

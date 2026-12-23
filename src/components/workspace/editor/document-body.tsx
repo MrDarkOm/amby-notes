@@ -1,16 +1,9 @@
 "use client"
 
+import { Button } from "@/components/ui/button"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
-import {
-  Check,
-  EyeOff,
-  FileText,
-  Loader2,
-  PanelBottom,
-  PanelTop,
-  SquareArrowOutUpRight,
-} from "lucide-react"
+import { Check, EyeOff, FileText, PanelBottom, PanelTop, SquareArrowOutUpRight } from "lucide-react"
 
 import {
   ContextMenu,
@@ -20,6 +13,7 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu"
 import { SourceEditor } from "../source-editor"
+import type { EditorViewSession } from "./editor-view-session"
 import { TiptapEditor } from "../tiptap/TiptapEditor"
 import { useScrollbarCompensation } from "./use-scrollbar-compensation"
 import { ModuleRequiredFallback } from "./module-required-fallback"
@@ -47,7 +41,7 @@ import { useSettingsStore } from "../use-settings-store"
 import { useHeldDraftGate } from "../held-drafts-store"
 import { canvasLayerPath, sketchLayerPath } from "../workspace-tree-utils"
 import { EDITOR_CONTENT_WIDTH } from "@/lib/themes"
-import { MotionSpinner } from "@/lib/motion"
+import { Spinner } from "@/components/ui/primitives"
 import type { ContentWidth } from "../app-config"
 import { CANONICAL_EMPTY_CANVAS } from "@/lib/canvas-format"
 import { defaultSketchJson } from "@/lib/sketch-format"
@@ -81,7 +75,7 @@ export interface DocumentBodyProps {
   onOpenItem?: (id: string) => void
   onOpenNestedNoteInNewTab?: (id: string) => void
   onTagClick?: (tag: string) => void
-  onWikiLinkClick?: (target: string) => void
+  onWikiLinkClick?: (target: string, options?: { newTab?: boolean }) => void
   resolveWikiLinkTarget?: (target: string) => string | null
   fetchTransclusion?: (target: string) => Promise<string | null>
   vault?: string
@@ -103,10 +97,15 @@ export interface DocumentBodyProps {
   scrollPositionKey?: string
   scrollPosition?: number
   onScrollPositionChange?: (position: number) => void
+  viewSession?: EditorViewSession
   viewModeMenuOpen: boolean
   onViewModeMenuOpenChange: (open: boolean) => void
   /** The strip of the notices of the note; it is drawn by the floating bar, peeking out from behind it. */
   notices?: React.ReactNode
+  /** Rendered directly below the document title inside the note scroll column. */
+  afterTitle?: React.ReactNode
+  /** Seamless embedded surface inside database peek (balanced side padding, no outer card margin). */
+  embedded?: boolean
   treeItems?: TreeItem[]
 }
 
@@ -175,9 +174,12 @@ export function DocumentBody({
   scrollPositionKey,
   scrollPosition,
   onScrollPositionChange,
+  viewSession,
   viewModeMenuOpen,
   onViewModeMenuOpenChange,
   notices,
+  afterTitle,
+  embedded = false,
   treeItems,
 }: DocumentBodyProps) {
   const notePagesMode = useSettingsStore((state) => state.prefs.editor.notePages)
@@ -264,7 +266,7 @@ export function DocumentBody({
         aria-label={t("docEditor.nestedNotes")}
         className={
           nestedNotesPlacement === "bottom"
-            ? "mt-8 border-t border-border pt-4"
+            ? "mt-8 border-t border-line pt-4"
             : "amby-nested-notes-top"
         }
       >
@@ -283,16 +285,18 @@ export function DocumentBody({
             return (
               <ContextMenu key={note.id}>
                 <ContextMenuTrigger asChild>
-                  <button
+                  <Button
+                    variant={null}
+                    size={null}
                     type="button"
-                    className="amby-nested-note-button inline-flex max-w-full items-center gap-1.5"
+                    className="amby-nested-note-button max-w-full gap-1.5 justify-start text-xs font-normal"
                     onClick={() => onOpenItem?.(note.id)}
                   >
                     <span className="flex shrink-0" aria-hidden="true">
-                      <TreeIcon icon={icon} className="size-3.5 text-muted-foreground" />
+                      <TreeIcon icon={icon} className="size-3.5 text-fg-muted" />
                     </span>
                     <span className="truncate">{stripMdExt(note.name)}</span>
-                  </button>
+                  </Button>
                 </ContextMenuTrigger>
                 <ContextMenuContent className="w-56">
                   <ContextMenuItem onSelect={() => onOpenItem?.(note.id)}>
@@ -338,6 +342,7 @@ export function DocumentBody({
         onTagClick={onTagClick}
         onWikiLinkClick={onWikiLinkClick}
         editorRef={editorRef}
+        viewSession={viewSession}
         placeholder={t("editor.placeholder")}
         selection={editorSelection}
         onSelectionChange={onEditorSelectionChange}
@@ -352,6 +357,7 @@ export function DocumentBody({
         onContentDirty={onContentDirty}
         onContentClean={onContentClean}
         editorRef={editorRef}
+        viewSession={viewSession}
         editable={viewMode === "live" && !isLocked}
         isReadOnly={viewMode === "read"}
         onTagClick={onTagClick}
@@ -405,7 +411,7 @@ export function DocumentBody({
       >
         <div
           ref={scrollRef}
-          className={`amby-editor-scroll mr-2 min-h-0 min-w-0 flex-1 overscroll-none overflow-y-auto${
+          className={`amby-editor-scroll ${embedded ? "mr-1" : "mr-2"} min-h-0 min-w-0 flex-1 overscroll-none overflow-y-auto${
             viewMode === "live" && !isLocked ? " cursor-text" : ""
           }`}
           onClick={(event) => {
@@ -435,7 +441,11 @@ export function DocumentBody({
         >
           <div
             ref={contentRef}
-            className="mx-auto min-w-0 px-3 pb-8 pt-5 sm:px-8 sm:pt-6 lg:px-10"
+            className={
+              embedded
+                ? "mx-auto min-w-0 px-6 pb-20 pt-5 sm:px-8 sm:pt-6"
+                : "mx-auto min-w-0 px-3 pb-8 pt-5 sm:px-8 sm:pt-6 lg:px-10"
+            }
             style={{ maxWidth: EDITOR_CONTENT_WIDTH[contentWidth] }}
           >
             <DocumentTitle
@@ -453,6 +463,8 @@ export function DocumentBody({
               }}
               trailing={<div ref={setNotePagesSlot} className="flex shrink-0 empty:hidden" />}
             />
+
+            {afterTitle}
 
             {nestedNotesPlacement === "top" && nestedNotesBar ? (
               nestedNotesBar
@@ -495,7 +507,7 @@ export function DocumentBody({
             aria-hidden={activeLayer !== "database"}
             className={
               activeLayer === "database"
-                ? "relative mr-2 flex min-h-0 min-w-0 flex-1 overflow-hidden"
+                ? "relative flex min-h-0 min-w-0 flex-1 overflow-hidden"
                 : "hidden"
             }
           >
@@ -503,13 +515,13 @@ export function DocumentBody({
           </div>
         ) : activeLayer === "database" ? (
           <div className="flex min-h-0 min-w-0 flex-1 items-center justify-center p-8">
-            <div className="flex min-h-[360px] w-full max-w-md flex-col items-center justify-center gap-3 rounded border border-dashed border-border bg-background/40 text-center">
-              <div className="flex size-12 items-center justify-center rounded border border-border bg-card text-foreground">
+            <div className="flex min-h-[360px] w-full max-w-md flex-col items-center justify-center gap-3 rounded border border-dashed border-line bg-surface/40 text-center">
+              <div className="flex size-12 items-center justify-center rounded border border-line bg-surface-raised text-fg">
                 <ActiveLayerIcon className="size-5" />
               </div>
               <div>
-                <p className="text-sm font-medium text-foreground">{t(activeLayerMeta.labelKey)}</p>
-                <p role="status" className="mt-1 max-w-sm text-xs text-muted-foreground">
+                <p className="text-sm font-medium text-fg">{t(activeLayerMeta.labelKey)}</p>
+                <p role="status" className="mt-1 max-w-sm text-xs text-fg-muted">
                   {t("docEditor.loadingDatabaseLayer")}
                 </p>
               </div>
@@ -532,9 +544,7 @@ export function DocumentBody({
               <React.Suspense
                 fallback={
                   <div className="flex h-full w-full items-center justify-center">
-                    <MotionSpinner>
-                      <Loader2 className="size-6 text-muted-foreground" />
-                    </MotionSpinner>
+                    <Spinner className="[&_svg]:size-6" />
                   </div>
                 }
               >
@@ -556,7 +566,7 @@ export function DocumentBody({
                 moduleId="amby.canvas"
                 moduleName="Canvas"
                 rawContent={canvasValue ?? CANONICAL_EMPTY_CANVAS}
-                onEnableModule={() => onEnableModule?.("amby.canvas")}
+                onEnableModule={() => onEnableModule?.("canvas")}
               />
             )}
           </div>
@@ -578,9 +588,7 @@ export function DocumentBody({
               <React.Suspense
                 fallback={
                   <div className="flex h-full w-full items-center justify-center">
-                    <MotionSpinner>
-                      <Loader2 className="size-6 text-muted-foreground" />
-                    </MotionSpinner>
+                    <Spinner className="[&_svg]:size-6" />
                   </div>
                 }
               >
@@ -602,7 +610,7 @@ export function DocumentBody({
                 moduleId="amby.excalidraw"
                 moduleName="Excalidraw"
                 rawContent={sketchValue ?? defaultSketchJson()}
-                onEnableModule={() => onEnableModule?.("amby.excalidraw")}
+                onEnableModule={() => onEnableModule?.("excalidraw")}
               />
             )}
           </div>

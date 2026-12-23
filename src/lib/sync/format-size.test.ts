@@ -32,4 +32,15 @@ describe("formatSize (decimal, like Finder: appendix Е, У2)", () => {
   it("goes up to terabytes", () => {
     expect(formatSize(2_500_000_000_000, "en")).toBe("2.5 TB")
   })
+
+  it("writes the decimal separator of the interface language", () => {
+    expect(formatSize(1_500_000, "de")).toBe("1,5 MB")
+    expect(formatSize(1_500_000, "es")).toBe("1,5 MB")
+    expect(formatSize(1_500_000, "ja")).toBe("1.5 MB")
+    expect(formatSize(1_500_000, "zh-CN")).toBe("1.5 MB")
+    expect(formatSize(1_500_000, "uk")).toBe("1,5 МБ")
+    expect(formatSize(1_500_000, "pt-BR")).toBe("1,5 MB")
+    expect(formatSize(1_500_000, "tr")).toBe("1,5 MB")
+    expect(formatSize(1_500_000, "ko")).toBe("1.5 MB")
+  })
 })

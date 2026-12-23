@@ -1,5 +1,7 @@
 "use client"
 
+import { IconButton } from "@/components/ui/icon-button"
+import { Button } from "@/components/ui/button"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import {
@@ -31,7 +33,7 @@ import type { DatabaseViewChoice } from "./database-view-picker-model"
 import { viewLabel, type LinkedView } from "./linked-block"
 
 const ROW =
-  "flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13px] outline-none hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring"
+  "flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-ui outline-hidden hover:bg-surface-hover focus-visible:ring-1 focus-visible:ring-focus"
 
 /** The picker in a popover: the shortcut's "which database, shown how" choice. */
 export function PickerPopover({
@@ -115,11 +117,13 @@ export function LinkedTabs({
             <div className="min-w-0">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <button
+                  <Button
+                    variant={null}
+                    size={null}
                     type="button"
                     title={database?.title ?? t("databaseLinkedView.missingTitle")}
                     aria-label={viewLabel(active, database?.title)}
-                    className="inline-flex h-8 max-w-full items-center gap-1.5 rounded-full bg-accent/70 px-3 text-xs font-medium text-foreground hover:bg-accent"
+                    className="h-8 max-w-full gap-1.5 rounded-full bg-surface-hover/70 px-3 text-xs text-fg hover:bg-surface-hover"
                   >
                     <IconValue
                       value={active.icon}
@@ -129,8 +133,8 @@ export function LinkedTabs({
                     <span className="min-w-0 max-w-[180px] truncate">
                       {viewLabel(active, database?.title)}
                     </span>
-                    <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
-                  </button>
+                    <ChevronDown className="size-3.5 shrink-0 text-fg-muted" />
+                  </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent
                   align="start"
@@ -160,7 +164,7 @@ export function LinkedTabs({
                         <span className="flex-1 truncate">
                           {viewLabel(view, viewDatabase?.title)}
                         </span>
-                        {current && <Check className="size-4 text-primary" />}
+                        {current && <Check className="size-4 text-accent" />}
                       </DropdownMenuItem>
                     )
                   })}
@@ -183,7 +187,7 @@ export function LinkedTabs({
                       <DropdownMenuItem
                         disabled={views.length <= 1}
                         onSelect={onDelete}
-                        className="text-destructive focus:text-destructive"
+                        className="text-danger focus:text-danger"
                       >
                         <Trash2 className="size-4" />
                         {t("databaseWorkspace.deleteView")}
@@ -232,7 +236,9 @@ export function LinkedTabs({
           const active = view.id === activeId
           const LayoutIcon = getViewLayoutIcon(view.layout)
           return (
-            <button
+            <Button
+              variant="toolbar"
+              size={null}
               key={view.id}
               type="button"
               role="tab"
@@ -240,10 +246,8 @@ export function LinkedTabs({
               title={database?.title ?? t("databaseLinkedView.missingTitle")}
               onClick={() => (active ? editable && onActivePress() : onSelect(view.id))}
               className={cn(
-                "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs",
-                active
-                  ? "bg-accent/70 font-medium text-foreground"
-                  : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+                "h-8 gap-1.5 rounded-full px-3 text-xs font-normal",
+                active ? "bg-surface-hover/70 font-medium text-fg" : "hover:bg-surface-hover/50",
                 !database && "opacity-60",
               )}
             >
@@ -253,20 +257,19 @@ export function LinkedTabs({
                 className="size-4 shrink-0"
               />
               <span className="max-w-[16rem] truncate">{viewLabel(view, database?.title)}</span>
-            </button>
+            </Button>
           )
         })}
       </div>
       {editable && (
         <PickerPopover onChoose={onAdd}>
-          <button
-            type="button"
-            className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-accent/50 hover:text-foreground"
-            aria-label={t("databaseEmbed.addView")}
-            title={t("databaseEmbed.addView")}
+          <IconButton
+            size="icon-sm"
+            label={t("databaseEmbed.addView")}
+            className="rounded-full hover:bg-surface-hover/50"
           >
             <Plus className="size-4" />
-          </button>
+          </IconButton>
         </PickerPopover>
       )}
     </div>
@@ -287,15 +290,15 @@ export function LinkedViewExtras({
 }) {
   const { t } = useTranslation()
   return (
-    <section className="mt-0.5 space-y-1 border-t border-border/60 pt-1.5 pb-1.5">
+    <section className="mt-0.5 space-y-1 border-t border-line/60 pt-1.5 pb-1.5">
       <PickerPopover onChoose={onChooseSource} align="end">
-        <button type="button" className={ROW}>
-          <Database className="size-4 shrink-0 text-muted-foreground" />
+        <Button variant="row" size={null} type="button" className={ROW}>
+          <Database className="size-4 shrink-0 text-fg-muted" />
           <span className="min-w-0 flex-1 truncate">{t("databaseEmbed.source")}</span>
-          <span className="max-w-[45%] shrink-0 truncate text-xs text-muted-foreground">
+          <span className="max-w-[45%] shrink-0 truncate text-xs text-fg-muted">
             {database.title}
           </span>
-        </button>
+        </Button>
       </PickerPopover>
     </section>
   )
@@ -318,10 +321,8 @@ export function PageFilterField({
   const { t } = useTranslation()
   if (pageRelations.length === 0) return null
   return (
-    <label className="block space-y-1.5 border-t border-border/60 pt-3">
-      <span className="text-xs font-medium text-muted-foreground">
-        {t("databaseEmbed.pageFilter")}
-      </span>
+    <label className="block space-y-1.5 border-t border-line/60 pt-3">
+      <span className="text-xs font-medium text-fg-muted">{t("databaseEmbed.pageFilter")}</span>
       <AmbySelect
         size="sm"
         className="w-full"

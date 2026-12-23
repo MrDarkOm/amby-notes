@@ -1,92 +1,129 @@
-import { describe, expect, it } from "vitest"
-import { localeResources } from "./resources"
+import { beforeAll, describe, expect, it } from "vitest"
+import { SUPPORTED_LANGUAGES, loadLocale, type LanguageCode } from "./resources"
 
-const leaves = (value: Record<string, unknown>, prefix = ""): Record<string, string> =>
-  Object.entries(value).reduce<Record<string, string>>((all, [name, child]) => {
-    if (typeof child === "object" && child !== null)
-      return { ...all, ...leaves(child as Record<string, unknown>, `${prefix}${name}.`) }
-    return { ...all, [`${prefix}${name}`]: String(child) }
-  }, {})
-
-/** Plural forms each language uses (CLDR); keys with other forms are dead weight. */
-const pluralForms: Record<string, readonly string[]> = {
-  ru: ["one", "few", "many", "other"],
-  en: ["one", "other"],
-}
-/** Forms every plural key must have: Russian integers never use "other". */
-const requiredForms: Record<string, readonly string[]> = {
-  ru: ["one", "few", "many"],
-  en: ["one", "other"],
-}
-
-const pluralSuffix = /_(zero|one|two|few|many|other)$/u
-const placeholders = (text: string) =>
-  [...text.matchAll(/\{\{\s*([\w.]+)\s*(?:,[^}]*)?\}\}/gu)].map((m) => m[1]).sort()
-/** A key is plural only if a sibling has the "one" or "other" form (`importReason.too_many` is not). */
-const isPluralKey = (key: string, entries: Record<string, string>) =>
-  pluralSuffix.test(key) &&
-  (`${key.replace(pluralSuffix, "")}_one` in entries ||
-    `${key.replace(pluralSuffix, "")}_other` in entries)
-const baseKey = (key: string) => key.replace(pluralSuffix, "")
-const bases = (keys: string[]) => [...new Set(keys.map(baseKey))].sort()
-
-describe("localization resources structure", () => {
-  const dictionaries = Object.fromEntries(
-    Object.entries(localeResources).map(([code, { translation }]) => [code, leaves(translation)]),
-  )
-
-  it("use only the plural forms the language has", () => {
-    for (const [code, entries] of Object.entries(dictionaries)) {
-      const allowed = pluralForms[code]
-      const wrong = Object.keys(entries).filter((key) => {
-        const form = pluralSuffix.exec(key)?.[1]
-        return (
-          isPluralKey(key, entries) &&
-          form !== undefined &&
-          allowed !== undefined &&
-          !allowed.includes(form)
-        )
-      })
-      expect(wrong, `${code}: plural forms the language does not use`).toEqual([])
-    }
-  })
-
-  it("have the same set of keys in every language (plural forms aside)", () => {
-    const reference = bases(Object.keys(dictionaries.ru))
-    for (const [code, entries] of Object.entries(dictionaries)) {
-      expect(bases(Object.keys(entries)), `${code} keys`).toEqual(reference)
-    }
-  })
-
-  it("give every plural key all the forms its language needs", () => {
-    for (const [code, entries] of Object.entries(dictionaries)) {
-      const forms = requiredForms[code] ?? []
-      const keys = Object.keys(entries)
-      for (const base of new Set(keys.filter((k) => isPluralKey(k, entries)).map(baseKey))) {
-        // i18next falls back to the bare key when "_other" is absent.
-        const missing = forms.filter(
-          (form) => !(`${base}_${form}` in entries) && !(form === "other" && base in entries),
-        )
-        expect(missing, `${code}: ${base} lacks forms`).toEqual([])
+function flatten(tree: Record<string, unknown>, prefix = ""): Map<string, string> {
+  const values = new Map<string, string>()
+  for (const [name, value] of Object.entries(tree)) {
+    const key = prefix + name
+    if (typeof value === "string") values.set(key, value)
+    else {
+      for (const [child, text] of flatten(value as Record<string, unknown>, key + ".")) {
+        values.set(child, text)
       }
     }
+  }
+  return values
+}
+
+const suffix = /_(zero|one|two|few|many|other)$/u
+const stem = (key: string) => key.replace(suffix, "")
+const pluralCategories = {
+  ru: ["one", "few", "many", "other"],
+  en: ["one", "other"],
+  de: ["one", "other"],
+  es: ["one", "many", "other"],
+  fr: ["one", "many", "other"],
+  it: ["one", "many", "other"],
+  pl: ["one", "few", "many", "other"],
+  "pt-BR": ["one", "many", "other"],
+  tr: ["one", "other"],
+  uk: ["one", "few", "many", "other"],
+  ja: ["other"],
+  "zh-CN": ["other"],
+  ko: ["other"],
+} satisfies Record<LanguageCode, string[]>
+
+const placeholders = (text: string) =>
+  [...text.matchAll(/\{\{\s*([\w.]+)\s*(?:,[^}]*)?\}\}/gu)].map((match) => match[1]).sort()
+const markup = (text: string) =>
+  [...text.matchAll(/<\/?[\w][\w-]*(?:\s[^<>]*)?\s*\/?>/gu)].map((match) => match[0]).sort()
+
+describe("localization resources structure", () => {
+  const dictionaries = new Map<LanguageCode, Map<string, string>>()
+  const pluralKeys = new Set<string>()
+
+  beforeAll(async () => {
+    await Promise.all(
+      SUPPORTED_LANGUAGES.map(async ({ code }) => {
+        dictionaries.set(code, flatten(await loadLocale(code)))
+      }),
+    )
+    for (const key of dictionaries.get("ru")!.keys()) {
+      // The Russian source always has _one. Ordinary keys like too_many stay literal.
+      if (key.endsWith("_one")) pluralKeys.add(stem(key))
+    }
   })
 
-  it("keep the same {{placeholders}} in every translation of a key", () => {
-    const ru = dictionaries.ru
-    const other = dictionaries.en
-    const differing: string[] = []
-    for (const [key, text] of Object.entries(ru)) {
-      const counterpart = other[key] ?? other[`${baseKey(key)}_other`]
-      if (counterpart === undefined) continue
-      const a = placeholders(text)
-      const b = placeholders(counterpart)
-      // Plural forms may drop {{count}} ("one" is often written as "1 file"); compare the rest.
-      const strip = (list: string[]) =>
-        isPluralKey(key, ru) ? list.filter((n) => n !== "count") : list
-      if (JSON.stringify(strip(a)) !== JSON.stringify(strip(b)))
-        differing.push(`${key}: ${a} vs ${b}`)
+  const base = (key: string) => (pluralKeys.has(stem(key)) ? stem(key) : key)
+  const keySet = (entries: Map<string, string>) =>
+    [...new Set([...entries.keys()].map(base))].sort()
+
+  it("has the same keys in every language apart from plural forms", () => {
+    const source = keySet(dictionaries.get("ru")!)
+    for (const [code, entries] of dictionaries) {
+      expect(keySet(entries), `${code} keys`).toEqual(source)
     }
-    expect(differing).toEqual([])
+  })
+
+  it("has exactly the plural forms each language needs", () => {
+    const differences: string[] = []
+    for (const [code, entries] of dictionaries) {
+      const expected = [...pluralCategories[code]].sort()
+      const cldr = new Intl.PluralRules(code).resolvedOptions().pluralCategories.sort()
+      expect(expected, code).toEqual(cldr)
+      for (const key of pluralKeys) {
+        const actual = expected.filter((form) => entries.has(`${key}_${form}`))
+        if (entries.has(key) && !actual.includes("other")) actual.push("other")
+        // ru, uk and pl use "other" only for fractions. Their count strings use whole numbers.
+        const fractionalOther = ["ru", "uk", "pl"].includes(code)
+        const missing = expected.filter(
+          (form) => !actual.includes(form) && !(fractionalOther && form === "other"),
+        )
+        if (missing.length) differences.push(`${code} ${key}: missing ${missing.join(", ")}`)
+      }
+      for (const key of entries.keys()) {
+        const form = suffix.exec(key)?.[1]
+        if (form && pluralKeys.has(base(key)) && !expected.includes(form)) {
+          differences.push(`${code} ${key}: unexpected plural form`)
+        }
+      }
+    }
+    expect(differences).toEqual([])
+  })
+
+  it("has no empty translations other than the context-dependent help description", () => {
+    // HelpModal resolves this target through help.guide.content.<context>.
+    const contextDescription = "help.guide.tips.content.description"
+    for (const [code, entries] of dictionaries) {
+      expect(entries.get(contextDescription), code).toBe("")
+      const empty = [...entries]
+        .filter(([key, text]) => key !== contextDescription && !text.trim())
+        .map(([key]) => key)
+      expect(empty, code).toEqual([])
+    }
+  })
+
+  it("preserves source placeholders and tags in each translated form", () => {
+    const source = dictionaries.get("ru")!
+    const differences: string[] = []
+    const signature = (key: string, value: string) =>
+      JSON.stringify([
+        // The source itself can spell a count literally in a plural form.
+        placeholders(value).filter((name) => !pluralKeys.has(base(key)) || name !== "count"),
+        markup(value),
+      ])
+
+    for (const [code, entries] of dictionaries) {
+      for (const [key, text] of entries) {
+        const root = base(key)
+        const reference = source.get(key) ?? source.get(root) ?? source.get(`${root}_many`)
+        if (reference !== undefined && signature(key, text) !== signature(key, reference)) {
+          differences.push(
+            `${code} ${key}: ${signature(key, text)} vs ${signature(key, reference)}`,
+          )
+        }
+      }
+    }
+    expect(differences).toEqual([])
   })
 })

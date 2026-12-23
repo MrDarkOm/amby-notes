@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import "@/lib/i18n"
+import i18n from "@/lib/i18n"
 import { DocumentHeader, type DocumentHeaderProps } from "./document-header"
 import type { TreeItem } from "../sidebar-tree"
 import { fileManagerPlace } from "../show-in-file-manager"
@@ -38,7 +38,6 @@ function props(over: Partial<DocumentHeaderProps> = {}): DocumentHeaderProps {
     onRequestMove: vi.fn(),
     onRequestMerge: vi.fn(),
     onCopyPath: vi.fn(),
-    onExportPdf: vi.fn(),
     onRequestRename: vi.fn(),
     moreActionsOpen: true,
     onMoreActionsOpenChange: vi.fn(),
@@ -72,13 +71,13 @@ describe("the note's header, drawn by the shared bar", () => {
     expect(screen.getByText("Note")).toBeTruthy()
   })
 
-  it("steps back and forward as before: the buttons have no names of their own", () => {
+  it("names the history controls and preserves their navigation state", () => {
     const onBack = vi.fn()
-    const { container } = render(<DocumentHeader {...props({ moreActionsOpen: false, onBack })} />)
-    const [back, forward] = Array.from(container.querySelectorAll("button")).slice(0, 2)
+    render(<DocumentHeader {...props({ moreActionsOpen: false, onBack })} />)
+    const back = screen.getByRole("button", { name: i18n.t("settings.shortcuts.back") })
+    const forward = screen.getByRole("button", { name: i18n.t("settings.shortcuts.forward") })
     fireEvent.click(back)
     expect(onBack).toHaveBeenCalledTimes(1)
-    expect(back.hasAttribute("aria-label")).toBe(false)
     expect((forward as HTMLButtonElement).disabled).toBe(true)
   })
 
@@ -103,7 +102,6 @@ describe("the note's header, drawn by the shared bar", () => {
       "Переместить файл в…",
       "Объединить с…",
       "Копировать путь",
-      "Экспорт заметки в PDF",
       `Показать в ${fileManagerPlace()}`,
       "Переименовать",
       "В архив",
@@ -114,6 +112,22 @@ describe("the note's header, drawn by the shared bar", () => {
     expect(
       within(screen.getByRole("menuitem", { name: /Редактирование/ })).getByText("✓"),
     ).toBeTruthy()
+  })
+
+  it("offers the instructions for an agent in the menu of a database, and only there", () => {
+    const onCopyAgentGuide = vi.fn()
+    const { unmount } = render(
+      <DocumentHeader {...props({ activeLayer: "database", onCopyAgentGuide })} />,
+    )
+    fireEvent.click(screen.getByRole("menuitem", { name: "Копировать инструкции для агента" }))
+    expect(onCopyAgentGuide).toHaveBeenCalledTimes(1)
+    unmount()
+    // Without the callback (the browser fallback) there is no row; a note never has it.
+    render(<DocumentHeader {...props({ activeLayer: "database" })} />)
+    expect(screen.queryByRole("menuitem", { name: /для агента/ })).toBeNull()
+    cleanup()
+    render(<DocumentHeader {...props({ onCopyAgentGuide })} />)
+    expect(screen.queryByRole("menuitem", { name: /для агента/ })).toBeNull()
   })
 
   it("runs the rows the surface gave, and disables the ones it did not", () => {
@@ -150,7 +164,6 @@ describe("the note's header, drawn by the shared bar", () => {
         "Экспорт",
       ]),
     )
-    expect(rows()).not.toContain("Экспорт заметки в PDF")
     // A canvas has no content width of its own.
     expect(rows()).not.toContain("Ширина контента")
   })
@@ -173,7 +186,7 @@ describe("the note's header, drawn by the shared bar", () => {
 
   it("shows the layer switch only for a note with more than one layer", () => {
     const { rerender } = render(<DocumentHeader {...props({ moreActionsOpen: false })} />)
-    expect(screen.queryByTitle("Холст")).toBeNull()
+    expect(screen.queryByRole("button", { name: "Холст" })).toBeNull()
     rerender(
       <DocumentHeader
         {...props({
@@ -183,6 +196,6 @@ describe("the note's header, drawn by the shared bar", () => {
         })}
       />,
     )
-    expect(screen.getAllByTitle("Холст").length).toBeGreaterThan(0)
+    expect(screen.getAllByRole("button", { name: "Холст" }).length).toBeGreaterThan(0)
   })
 })

@@ -154,7 +154,7 @@ export function SyncCompareDialog({
           <DialogDescription>
             {t("sync.notices.compareDescription", { name: conflictName(conflict.originalPath) })}
           </DialogDescription>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-fg-muted">
             {t("sync.notices.foundAt", {
               when: new Intl.DateTimeFormat(i18n.language, {
                 dateStyle: "medium",
@@ -251,14 +251,14 @@ function BlockView({
   const { t } = useTranslation()
   return (
     <div data-testid={plan.live ? "compare-live" : "compare-source"} className="space-y-2">
-      <p data-testid="compare-hunk-count" className="text-xs text-muted-foreground">
+      <p data-testid="compare-hunk-count" className="text-xs text-fg-muted">
         {plan.hunks.length === 0
           ? t("sync.notices.noDifferences")
           : t("sync.notices.differences", { count: plan.hunks.length })}
         {plan.live ? "" : ` · ${t("sync.notices.sourceView")}`}
       </p>
       {plan.hunks.length > 0 && (
-        <p className="text-xs text-muted-foreground">{t("sync.notices.chooseHint")}</p>
+        <p className="text-xs text-fg-muted">{t("sync.notices.chooseHint")}</p>
       )}
       <div className="grid grid-cols-2 gap-3 text-sm font-medium">
         <h3>{t("sync.notices.originalVersion")}</h3>
@@ -281,7 +281,7 @@ function BlockView({
 }
 
 function Rendered({ blocks, live }: { blocks: string[]; live: boolean }) {
-  if (blocks.length === 0) return <p className="text-xs italic text-muted-foreground">—</p>
+  if (blocks.length === 0) return <p className="text-xs italic text-fg-muted">—</p>
   if (!live) {
     return <pre className="overflow-auto whitespace-pre-wrap text-xs">{blocks.join("\n\n")}</pre>
   }
@@ -351,7 +351,7 @@ function HunkRow({
   return (
     <div data-testid="compare-hunk" className="compare-hunk rounded-md border p-2">
       {hunk.kind === "properties" && (
-        <p className="mb-1 text-[11px] font-medium text-muted-foreground">
+        <p className="mb-1 text-2xs font-medium text-fg-muted">
           {t("sync.notices.propertiesDifference")}
         </p>
       )}
@@ -380,9 +380,7 @@ function HunkRow({
             {label}
           </label>
         ))}
-        {hunk.locked && (
-          <span className="text-muted-foreground">{t("sync.notices.identityLocked")}</span>
-        )}
+        {hunk.locked && <span className="text-fg-muted">{t("sync.notices.identityLocked")}</span>}
       </div>
     </div>
   )

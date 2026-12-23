@@ -1,3 +1,5 @@
+import { IconButton } from "@/components/ui/icon-button"
+import { Button } from "@/components/ui/button"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { noticeTextClass } from "../notices/notice-look"
@@ -8,9 +10,12 @@ import { cn } from "@/lib/utils"
 import {
   databaseCellText,
   encodeDatabaseCellDraft,
+  normalizeNumberDraft,
   readDatabaseCellValue,
+  sanitizeNumberDraft,
 } from "./database-cell-value"
-import { formatComputedValue } from "./value-format"
+import { formatComputedValue, formatRowProperties } from "./value-format"
+import { PropertyValue } from "./property-value"
 import { DateCell } from "./date-cell"
 import { OptionCell } from "./option-cell"
 import { RelationChip } from "./relation-chip"
@@ -25,6 +30,10 @@ interface DatabaseCellProps {
   valuesJson: string
   wrap?: boolean
   compact?: boolean
+  /** Compact wrapped text starts flush with the other compact values (side peek). */
+  flush?: boolean
+  /** Subtle placeholder shown in empty cells (used in database peek properties). */
+  placeholder?: string
   pending: boolean
   error?: string | null
   targetDatabaseTitle?: string
@@ -40,6 +49,8 @@ export function DatabaseCell({
   valuesJson,
   wrap = false,
   compact = false,
+  flush = false,
+  placeholder,
   pending,
   error,
   targetDatabaseTitle,
@@ -95,6 +106,17 @@ export function DatabaseCell({
   }, [compact, draft, property.propertyType, resizeWrappedText, wrap])
 
   const commitDraft = () => {
+    if (property.propertyType === "number") {
+      const normalized = normalizeNumberDraft(draft, i18n.language.startsWith("en"))
+      if (normalized === null) {
+        setDraft(initial)
+        return
+      }
+      if (normalized !== draft) setDraft(normalized)
+      if (normalized === initial) return
+      void onCommit(encodeDatabaseCellDraft(property.propertyType, normalized))
+      return
+    }
     if (draft === initial) return
     void onCommit(encodeDatabaseCellDraft(property.propertyType, draft))
   }
@@ -135,6 +157,7 @@ export function DatabaseCell({
         value={value}
         compact={compact}
         wrap={wrap || compact}
+        placeholder={placeholder}
         pending={pending}
         error={error}
         onCommit={onCommit}
@@ -148,6 +171,7 @@ export function DatabaseCell({
         property={property}
         value={value}
         compact={compact}
+        placeholder={placeholder}
         pending={pending}
         error={error}
         onCommit={onCommit}
@@ -214,9 +238,11 @@ export function DatabaseCell({
               />
             ))}
             {!wrap && selected.length > MAX_VISIBLE_RELATIONS && (
-              <button
+              <Button
+                variant="toolbar"
+                size={null}
                 type="button"
-                className="rounded bg-muted/60 px-1.5 py-0.5 text-[11px] text-muted-foreground hover:text-foreground"
+                className="rounded bg-surface-sunken/60 px-1.5 py-0.5 text-2xs font-normal hover:bg-surface-sunken/60"
                 onClick={(event) => {
                   event.stopPropagation()
                   setRelationPickerOpen(true)
@@ -225,31 +251,33 @@ export function DatabaseCell({
                 {t("databaseWorkspace.relationMore", {
                   count: selected.length - MAX_VISIBLE_RELATIONS,
                 })}
-              </button>
+              </Button>
             )}
 
             {!pending && (maxItems !== 1 || selected.length === 0) && (
-              <button
-                type="button"
-                className="inline-flex items-center justify-center size-5 rounded text-muted-foreground hover:text-foreground hover:bg-accent/60 shrink-0"
+              <IconButton
+                size="icon-xs"
+                label={t("databaseWorkspace.relationAdd")}
+                className="size-5 rounded hover:bg-surface-hover/60"
                 onClick={(e) => {
                   e.stopPropagation()
                   setRelationPickerOpen(true)
                 }}
-                title={t("databaseWorkspace.relationAdd")}
               >
                 <Plus className="size-3" />
-              </button>
+              </IconButton>
             )}
 
             {selected.length === 0 && (
-              <button
+              <Button
+                variant="toolbar"
+                size={null}
                 type="button"
-                className="text-xs text-muted-foreground hover:text-foreground italic cursor-pointer"
+                className="text-xs font-normal italic hover:bg-transparent active:bg-transparent"
                 onClick={() => setRelationPickerOpen(true)}
               >
                 —
-              </button>
+              </Button>
             )}
           </div>
         </RelationPickerPopover>
@@ -269,7 +297,7 @@ export function DatabaseCell({
           failed
             ? noticeTextClass("warning")
             : text === null
-              ? "italic text-muted-foreground"
+              ? "italic text-fg-muted"
               : "tabular-nums",
         )}
         title={failed ? computedError : undefined}
@@ -282,11 +310,23 @@ export function DatabaseCell({
     )
   }
 
+  if (property.propertyType === "files") {
+    // Read only: the same file names a card shows.
+    const [files] = formatRowProperties(valuesJson, [property])
+    if (files) {
+      return (
+        <div className="flex h-full min-w-0 items-center justify-start overflow-hidden px-1">
+          <PropertyValue property={files} className={wrap ? undefined : "flex-nowrap"} />
+        </div>
+      )
+    }
+  }
+
   const supported = ["text", "url", "number"].includes(property.propertyType)
   if (!supported) {
     return (
       <div
-        className="flex h-full items-center justify-start truncate px-1 text-left text-sm text-muted-foreground"
+        className="flex h-full items-center justify-start truncate px-1 text-left text-sm text-fg-muted"
         title={property.propertyType}
       >
         —
@@ -298,20 +338,22 @@ export function DatabaseCell({
     return (
       <div
         className={cn(
-          "flex min-w-0 items-start justify-start overflow-hidden px-1",
-          compact ? "min-h-8 py-0.5" : "h-full items-stretch",
+          "flex min-w-0 items-start justify-start overflow-hidden",
+          compact && flush ? "min-h-7 px-0" : "px-1",
+          compact ? (flush ? undefined : "min-h-8 py-0.5") : "h-full items-stretch",
         )}
       >
         <textarea
           ref={wrappedTextRef}
           value={draft}
           disabled={pending}
+          placeholder={placeholder}
           title={error ?? undefined}
           rows={compact ? 1 : 2}
           className={cn(
-            "min-w-0 w-full cursor-pointer resize-none bg-transparent text-left outline-none focus:cursor-text focus:bg-accent/30 disabled:cursor-default disabled:opacity-60",
+            "min-w-0 w-full cursor-pointer resize-none bg-transparent text-left outline-hidden placeholder:text-fg-muted/45 focus:cursor-text focus:bg-surface-hover/30 disabled:cursor-default disabled:opacity-60",
             compact
-              ? "min-h-7 overflow-hidden rounded-md px-1 py-1 text-xs leading-4 whitespace-pre-wrap break-words"
+              ? "min-h-7 overflow-hidden rounded-md px-1.5 py-1 text-ui leading-5 whitespace-pre-wrap wrap-break-word hover:bg-surface-hover/40"
               : "h-full px-2 py-2 text-sm leading-5",
             error && noticeTextClass("warning"),
           )}
@@ -345,14 +387,21 @@ export function DatabaseCell({
         inputMode={property.propertyType === "number" ? "decimal" : undefined}
         value={draft}
         disabled={pending}
+        placeholder={placeholder}
         title={error ?? undefined}
         className={cn(
-          "min-w-0 w-full max-w-full cursor-pointer rounded-md bg-transparent text-left outline-none focus:cursor-text focus:bg-accent/30 disabled:cursor-default disabled:opacity-60",
-          compact ? "h-7 px-1 text-xs" : "h-full min-h-8 px-2 text-sm",
+          "min-w-0 w-full max-w-full cursor-pointer rounded-md bg-transparent text-left text-ellipsis outline-hidden placeholder:text-fg-muted/45 focus:cursor-text focus:bg-surface-hover/30 disabled:cursor-default disabled:opacity-60",
+          compact ? "h-7 px-1.5 text-ui hover:bg-surface-hover/40" : "h-full min-h-8 px-2 text-sm",
           error && noticeTextClass("warning"),
         )}
         onClick={stopRowSelection}
-        onChange={(event) => setDraft(event.target.value)}
+        onChange={(event) =>
+          setDraft(
+            property.propertyType === "number"
+              ? sanitizeNumberDraft(event.target.value)
+              : event.target.value,
+          )
+        }
         onBlur={commitDraft}
         onKeyDown={(event) => {
           event.stopPropagation()

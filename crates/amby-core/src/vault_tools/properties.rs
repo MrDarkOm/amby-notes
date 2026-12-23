@@ -9,10 +9,12 @@ use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
+use super::database_values::{self, RowEdit};
 use super::{allowed, relative, Published};
 use crate::frontmatter;
 use crate::index::read_only::visible_note;
 use crate::property_groups::{self as groups, ActiveProperty, Design};
+use crate::self_write::SelfWriteTracker;
 
 /// The types a note property can have (the property editor offers the same list).
 pub const PROPERTY_TYPES: [&str; 7] = [
@@ -350,11 +352,31 @@ pub fn set(
     conn: &Connection,
     root: &Path,
     scope: &Path,
+    watcher: &SelfWriteTracker,
     request: &SetProperty,
 ) -> Result<Published, &'static str> {
     check_name(&request.name)?;
     check_type(request.property_type.as_deref())?;
     let target = target(root, scope, &request.path)?;
+    // A property of the row's database takes only values that database accepts.
+    let checked = match database_values::set_row_property(
+        root,
+        scope,
+        watcher,
+        &target.file,
+        request,
+        target.id.as_deref(),
+        &target.text,
+    )? {
+        RowEdit::Written => return done(conn, root, &target),
+        RowEdit::Continue(value) => SetProperty {
+            path: request.path.clone(),
+            name: request.name.clone(),
+            value,
+            property_type: request.property_type.clone(),
+        },
+    };
+    let request = &checked;
     let Some(id) = target.id.clone() else {
         set_without_id(root, &target, request)?;
         return done(conn, root, &target);
@@ -474,6 +496,12 @@ pub fn delete(
 ) -> Result<Published, &'static str> {
     check_name(name)?;
     let target = target(root, scope, path)?;
+    // A Status of a database row always has a value: deleting it would clear it.
+    if let Some((_, property)) = database_values::row_property(root, &target.file, name)? {
+        if crate::database::format::status_is_required(&property) {
+            return Err("statusRequired");
+        }
+    }
     let Some(id) = target.id.clone() else {
         if !groups::in_groups(root) {
             return Err("propertiesNotMigrated");

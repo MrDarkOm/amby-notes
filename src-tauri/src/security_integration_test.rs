@@ -151,7 +151,15 @@ mod tests {
 
         // 1. Oversized recovery entry is rejected (MAX_ENTRY_SIZE_BYTES is 5 MB)
         let oversized = "a".repeat(5 * 1024 * 1024 + 1);
-        let res = save_recovery(vault, 1, "huge-note", "markdown", "huge.md", &oversized);
+        let res = save_recovery(
+            vault,
+            1,
+            "huge-note",
+            "markdown",
+            "huge.md",
+            &oversized,
+            None,
+        );
         assert!(res.is_err());
 
         // 2. Normal recovery entry is saved and readable
@@ -162,10 +170,11 @@ mod tests {
             "markdown",
             "valid.md",
             "# Recovered text",
+            None,
         )
         .expect("save recovery");
 
-        let entry = read_recovery(vault, "valid-note")
+        let entry = read_recovery(vault, "valid-note", None)
             .expect("read recovery")
             .expect("found");
         assert_eq!(entry.content, "# Recovered text");
@@ -174,7 +183,9 @@ mod tests {
         let recovery_file = vault.join(".amby").join("recovery").join("valid-note.json");
         fs::write(&recovery_file, "INVALID JSON {{").expect("write corrupt");
 
-        assert!(read_recovery(vault, "valid-note").unwrap_or(None).is_none());
+        assert!(read_recovery(vault, "valid-note", None)
+            .unwrap_or(None)
+            .is_none());
 
         let _ = fs::remove_dir_all(&temp);
     }

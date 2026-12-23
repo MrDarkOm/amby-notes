@@ -60,13 +60,13 @@ describe("the options as fields", () => {
     fireEvent.click(screen.getByText("Добавить вариант"))
     await waitFor(() => expect(fields()).toHaveLength(2))
     fireEvent.change(fields()[1], { target: { value: "Б" } })
-    fireEvent.click(screen.getAllByTitle("Стандартный")[1])
+    fireEvent.click(screen.getAllByRole("button", { name: "Стандартный" })[1])
     fireEvent.click(screen.getByText("Сохранить"))
     await waitFor(() => expect(onSave).toHaveBeenCalled())
     const saved = onSave.mock.calls[0][0] as CustomProperty
     expect(JSON.parse(saved.settings)).toEqual({ options: ["А", "Б"], default: "Б" })
     expect(saved.value).toBe("Б")
-    fireEvent.click(screen.getAllByTitle("Удалить вариант")[0])
+    fireEvent.click(screen.getAllByRole("button", { name: "Удалить вариант" })[0])
     await waitFor(() => expect(fields()).toHaveLength(1))
   })
 
@@ -116,7 +116,9 @@ describe("the first option is the default at once (new property)", () => {
   it("a select saves its first option as the value without a click on the star", async () => {
     const onSave = mount(base)
     await typeOptions(onSave, "А", "Б")
-    expect(screen.getAllByTitle("Стандартный")[0].getAttribute("aria-pressed")).toBe("true")
+    expect(
+      screen.getAllByRole("button", { name: "Стандартный" })[0].getAttribute("aria-pressed"),
+    ).toBe("true")
     fireEvent.click(screen.getByText("Сохранить"))
     await waitFor(() => expect(onSave).toHaveBeenCalled())
     const saved = onSave.mock.calls[0][0] as CustomProperty
@@ -135,8 +137,10 @@ describe("the first option is the default at once (new property)", () => {
   it("the star can be taken off: the value is then empty and stays so when more is typed", async () => {
     const onSave = mount(base)
     await typeOptions(onSave, "А")
-    fireEvent.click(screen.getAllByTitle("Стандартный")[0])
-    expect(screen.getAllByTitle("Стандартный")[0].getAttribute("aria-pressed")).toBe("false")
+    fireEvent.click(screen.getAllByRole("button", { name: "Стандартный" })[0])
+    expect(
+      screen.getAllByRole("button", { name: "Стандартный" })[0].getAttribute("aria-pressed"),
+    ).toBe("false")
     await typeOptions(onSave, "А", "Б")
     fireEvent.click(screen.getByText("Сохранить"))
     await waitFor(() => expect(onSave).toHaveBeenCalled())
@@ -148,7 +152,9 @@ describe("the first option is the default at once (new property)", () => {
   it("an existing property does not get a default by itself", async () => {
     const onSave = mount({ ...base, id: "Статус", settings: '{"options":["А"]}', value: "А" })
     fireEvent.change(fields()[0], { target: { value: "Ж" } })
-    expect(screen.getAllByTitle("Стандартный")[0].getAttribute("aria-pressed")).toBe("false")
+    expect(
+      screen.getAllByRole("button", { name: "Стандартный" })[0].getAttribute("aria-pressed"),
+    ).toBe("false")
     fireEvent.click(screen.getByText("Сохранить"))
     await waitFor(() => expect(onSave).toHaveBeenCalled())
     expect(JSON.parse((onSave.mock.calls[0][0] as CustomProperty).settings)).toEqual({
@@ -176,7 +182,7 @@ describe("the colours of the options in the editor (З63)", () => {
   it("moves the colour with a renamed option and drops it with a removed one", async () => {
     const onSave = mount({ ...base, id: "x", settings: coloured })
     fireEvent.change(fields()[0], { target: { value: "В" } })
-    fireEvent.click(screen.getAllByTitle("Удалить вариант")[1])
+    fireEvent.click(screen.getAllByRole("button", { name: "Удалить вариант" })[1])
     await waitFor(() => expect(fields()).toHaveLength(1))
     fireEvent.click(screen.getByText("Сохранить"))
     await waitFor(() => expect(onSave).toHaveBeenCalled())

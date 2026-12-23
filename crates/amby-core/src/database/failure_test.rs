@@ -60,6 +60,10 @@ const SENTENCES: &[(&str, FailureReason)] = &[
         FailureReason::NameTaken,
     ),
     ("File already exists: Notes/A.md", FailureReason::NameTaken),
+    (
+        "A Status cannot be cleared: 01J00000000000000000000001 always has a value",
+        FailureReason::StatusRequired,
+    ),
     ("Property name is required", FailureReason::InvalidName),
     ("View name is invalid", FailureReason::InvalidName),
     ("Invalid database name", FailureReason::InvalidName),

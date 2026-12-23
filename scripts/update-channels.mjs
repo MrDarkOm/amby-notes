@@ -7,6 +7,7 @@ import process from "node:process"
 import semver from "semver"
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url))
+const CHANNELS = ["stable", "beta", "dev"]
 const RELEASE_TARGETS = [
   "darwin-aarch64",
   "darwin-x86_64",
@@ -35,8 +36,8 @@ export function parseReleaseTag(tag, rootVersion) {
   if (typeof tag !== "string" || !tag.startsWith("v")) {
     fail(`Invalid release tag: ${String(tag)}`)
   }
-  const match = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-beta\.([1-9]\d*))?$/.exec(tag)
-  if (!match) fail(`Invalid release tag: ${tag}`)
+  const match = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(beta|dev)\.([1-9]\d*))?$/.exec(tag)
+  if (!match || match[0] !== tag) fail(`Invalid release tag: ${tag}`)
 
   const baseVersion = `${match[1]}.${match[2]}.${match[3]}`
   parseBaseVersion(baseVersion)
@@ -44,19 +45,20 @@ export function parseReleaseTag(tag, rootVersion) {
     fail(`Release tag version ${baseVersion} does not match package version ${rootVersion}`)
   }
 
-  const betaNumber = match[4] === undefined ? null : Number(match[4])
+  const channel = match[4] ?? "stable"
   return {
     tag,
-    version: betaNumber === null ? baseVersion : `${baseVersion}-beta.${betaNumber}`,
+    version: tag.slice(1),
     baseVersion,
-    channel: betaNumber === null ? "stable" : "beta",
-    betaNumber,
+    channel,
+    betaNumber: channel === "beta" ? Number(match[5]) : null,
   }
 }
 
-export function windowsInstallerVersion(rootVersion, tag) {
+function msiVersion(release) {
+  if (release.channel === "dev") return null
+  const { baseVersion: rootVersion, tag } = release
   const root = parseBaseVersion(rootVersion)
-  const release = parseReleaseTag(tag, rootVersion)
   if (root.major > 255 || root.minor > 255) {
     fail(`Windows MSI version out of range: major and minor must be <= 255 (${rootVersion})`)
   }
@@ -70,6 +72,10 @@ export function windowsInstallerVersion(rootVersion, tag) {
   const build = root.patch * 100 + (release.betaNumber ?? 99)
   if (build > 65535) fail(`Windows MSI version out of range: ${rootVersion} (${tag})`)
   return `${root.major}.${root.minor}.${build}`
+}
+
+export function windowsInstallerVersion(rootVersion, tag) {
+  return msiVersion(parseReleaseTag(tag, rootVersion))
 }
 
 /**
@@ -98,7 +104,8 @@ function validateSignedVersion(asset, target, version) {
   const signed = signedVersion(asset.signature)
   if (signed === null) fail(`Signature for ${target} does not name the version it was signed for`)
   const same =
-    semver.valid(signed) && semver.valid(version) ? semver.eq(signed, version) : signed === version
+    signed === version ||
+    (!version.includes("-dev.") && semver.valid(signed) && semver.eq(signed, version))
   if (!same) {
     fail(
       `Signature for ${target} was signed for version ${signed}, but the feed announces ${version}`,
@@ -150,7 +157,7 @@ function validateCandidate(manifest, release, owner, repo) {
   if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) {
     fail("Invalid latest.json manifest")
   }
-  // The build is versioned as the release, beta number included (see the `config` command), so
+  // The build is versioned as the release, prerelease included (see the `config` command), so
   // Tauri signs every package for the version the feed will announce.
   if (manifest.version !== release.version) {
     fail(
@@ -172,40 +179,54 @@ function validateCandidate(manifest, release, owner, repo) {
   }
 }
 
-function validateExistingFeed(feed, channel) {
-  if (feed === null || feed === undefined) return null
+function existingRelease(feed, channel) {
+  if (feed === null) return null
   if (!feed || typeof feed !== "object" || Array.isArray(feed)) {
     fail(`Invalid existing ${channel} feed`)
   }
-  if (typeof feed.version !== "string" || !semver.valid(feed.version)) {
+  const release = parseReleaseTag(feed.release_tag)
+  if (feed.version !== release.version || !acceptsRelease(channel, release.channel)) {
     fail(`Invalid version in existing ${channel} feed`)
   }
-  if (typeof feed.release_tag !== "string" || feed.release_tag !== `v${feed.version}`) {
-    fail(`Invalid release tag in existing ${channel} feed`)
-  }
-  return feed
+  return release
+}
+
+function acceptsRelease(feedChannel, releaseChannel) {
+  return feedChannel === "dev" || releaseChannel === "stable" || feedChannel === releaseChannel
+}
+
+function isNewerRelease(incoming, current) {
+  // semver compares large numeric prerelease identifiers as JS Numbers. Use exact
+  // integers for dev sequence numbers and SemVer for their base and channel order.
+  const comparableVersion = (release) =>
+    release.channel === "dev" ? `${release.baseVersion}-dev.1` : release.version
+  const order = semver.compare(comparableVersion(incoming), comparableVersion(current))
+  if (order !== 0 || incoming.channel !== "dev") return order > 0
+  const sequence = (release) => BigInt(release.version.split("-dev.")[1])
+  return sequence(incoming) > sequence(current)
 }
 
 export function applyReleaseToFeeds(feeds, candidateLatestJson, tag, options) {
   const { rootVersion, owner, repo } = options ?? {}
   if (!owner || !repo) fail("GitHub owner and repository are required")
   const release = parseReleaseTag(tag, rootVersion)
-  windowsInstallerVersion(rootVersion, tag)
+  msiVersion(release)
   validateCandidate(candidateLatestJson, release, owner, repo)
 
-  const stable = validateExistingFeed(feeds?.stable, "stable")
-  const beta = validateExistingFeed(feeds?.beta, "beta")
   const incoming = {
     ...candidateLatestJson,
     version: release.version,
     release_tag: release.tag,
   }
-  const isNewer = (current) => !current || semver.gt(incoming.version, current.version)
 
-  return {
-    stable: release.channel === "stable" && isNewer(stable) ? incoming : stable,
-    beta: isNewer(beta) ? incoming : beta,
-  }
+  return Object.fromEntries(
+    CHANNELS.map((channel) => {
+      const current = feeds?.[channel] ?? null
+      const previous = existingRelease(current, channel)
+      const newer = !previous || isNewerRelease(release, previous)
+      return [channel, acceptsRelease(channel, release.channel) && newer ? incoming : current]
+    }),
+  )
 }
 
 function parseArgs(args) {
@@ -247,17 +268,17 @@ function runCli(args) {
   if (command === "config") {
     const tag = options.tag ?? process.env.AMBY_RELEASE_TAG
     if (!tag || !options.output) fail("Usage: update-channels.mjs config --tag TAG --output PATH")
-    const wixVersion = windowsInstallerVersion(rootVersion, tag)
+    const release = parseReleaseTag(tag, rootVersion)
+    const wixVersion = msiVersion(release)
     const outputPath = resolve(options.output)
     writeJson(outputPath, {
-      // The full release version, beta number included: Tauri writes it into every updater
+      // The full release version, prerelease included: Tauri writes it into every updater
       // signature, and the updater refuses a signature whose version differs from the feed's.
-      // MSI takes its own numeric version below; macOS strips the beta suffix from its bundle
-      // version and NSIS from its numeric file version by themselves.
-      version: parseReleaseTag(tag, rootVersion).version,
+      // NSIS uses a numeric file version; MSI takes its own numeric version below.
+      version: release.version,
       bundle: {
         createUpdaterArtifacts: true,
-        windows: { wix: { version: wixVersion } },
+        ...(wixVersion === null ? {} : { windows: { wix: { version: wixVersion } } }),
       },
     })
     process.stdout.write(`${outputPath.replaceAll("\\", "/")}\n`)
@@ -271,18 +292,19 @@ function runCli(args) {
     }
     const manifest = JSON.parse(readFileSync(options.manifest, "utf8"))
     const feedDir = resolve(options.feedDir)
-    const feeds = {
-      stable: readJsonIfPresent(resolve(feedDir, "stable.json")),
-      beta: readJsonIfPresent(resolve(feedDir, "beta.json")),
-    }
+    const feeds = Object.fromEntries(
+      CHANNELS.map((channel) => [channel, readJsonIfPresent(resolve(feedDir, `${channel}.json`))]),
+    )
     const updated = applyReleaseToFeeds(feeds, manifest, tag, {
       rootVersion,
       owner: process.env.GITHUB_REPOSITORY?.split("/")[0] ?? "",
       repo: process.env.GITHUB_REPOSITORY?.split("/")[1] ?? "",
     })
     mkdirSync(feedDir, { recursive: true })
-    for (const channel of ["stable", "beta"]) {
-      if (updated[channel]) writeJson(resolve(feedDir, `${channel}.json`), updated[channel])
+    for (const channel of CHANNELS) {
+      if (updated[channel] !== feeds[channel]) {
+        writeJson(resolve(feedDir, `${channel}.json`), updated[channel])
+      }
     }
     return
   }

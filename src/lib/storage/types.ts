@@ -212,6 +212,16 @@ export type UndoRecord =
       archiveId: string
       sourceDigest: string | null
     }
+  | {
+      kind: "archive"
+      sourcePath: string
+      archiveId: string
+    }
+  | {
+      kind: "deleteSnapshot"
+      sourcePath: string
+      snapshotId: string
+    }
 
 /** One change of the tree; applied in order (see `applyTreePatchOps`). */
 export type TreePatchOp =

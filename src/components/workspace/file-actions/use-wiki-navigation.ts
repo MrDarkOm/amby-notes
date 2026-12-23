@@ -15,16 +15,18 @@ export function useWikiNavigation({
   treeItems,
   handleApplyMutation,
   handleSelect,
+  handleOpenInNewTab,
   releaseUnusedDocumentBuffers,
 }: Pick<UseFileActionsParams, "vault" | "treeItems"> &
   Pick<MarkdownAutosaveActions, "handleApplyMutation" | "releaseUnusedDocumentBuffers"> & {
     handleSelect: (fileId: string) => Promise<void>
+    handleOpenInNewTab?: (fileId: string) => Promise<void>
   }) {
   const t = i18n.t.bind(i18n)
   const { setDoc } = useDocStore.getState()
   const { openItem } = useTabsStore.getState()
   const handleWikiLinkClick = React.useCallback(
-    async (rawLink: string) => {
+    async (rawLink: string, options?: { newTab?: boolean }) => {
       if (!vault) return
       const target = normalizeWikiLinkTarget(rawLink)
       if (!target) return
@@ -35,7 +37,11 @@ export function useWikiNavigation({
       const anchor = index === -1 ? null : clean.slice(index)
       const existing = findWikiLinkItem(treeItems, target, vault)
       if (existing) {
-        await handleSelect(existing.id)
+        if (options?.newTab && handleOpenInNewTab) {
+          await handleOpenInNewTab(existing.id)
+        } else {
+          await handleSelect(existing.id)
+        }
         scrollEditorToAnchor(anchor, existing.id)
         return
       }
@@ -58,7 +64,7 @@ export function useWikiNavigation({
           source: note.source,
         }
         setDoc(id, document)
-        openItem({ kind: "document", fileId: id, title })
+        openItem({ kind: "document", fileId: id, title }, Boolean(options?.newTab))
         void releaseUnusedDocumentBuffers()
       } catch (error) {
         logger.warn("file.wiki_link_open_failed", { failureCode: operationErrorCode(error) })
@@ -72,6 +78,7 @@ export function useWikiNavigation({
     },
     [
       handleApplyMutation,
+      handleOpenInNewTab,
       handleSelect,
       openItem,
       releaseUnusedDocumentBuffers,

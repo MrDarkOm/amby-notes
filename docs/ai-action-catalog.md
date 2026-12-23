@@ -40,6 +40,11 @@ The word "undo" denotes the required future guarantee, not an assessment of the 
 | Themes           | [themes.ts](../src/lib/themes.ts), [theme preferences](../src/themes/preferences.ts)                                                   | Only validated data and supported values                                            |
 | Modules          | [SDK](../src/lib/modules/host/sdk.ts), [types](../src/lib/modules/types.ts), [package_manager.rs](../src-tauri/src/package_manager.rs) | Check runtime isolation and installer/registry alignment                            |
 
+The desktop panel's baseline for the shared MCP write tools is described in
+[the panel tool plan](road/ai-panel-tools.md#5-every-mcp-tool-in-the-panel-owner-decision-2026-12-05):
+a generic proposal carries the tool name and arguments, its preview is the tool's own `dryRun`,
+and each tool has one approval kind (`content`, `structural`, `always`; unknown means `always`).
+
 ## 3. Catalog and allowed reads
 
 | Proposed actions                                     | Basis                           | Scope and result                                                       | Package; status |

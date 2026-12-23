@@ -14,7 +14,6 @@ type UseVaultActionsParams = {
   setVaults: ReturnType<typeof useVaultStore.getState>["setVaults"]
   vault: string | null
   vaults: VaultRecord[]
-  onRequestProfileSelection?: (path: string) => void
   onOpenRestored?: () => void
 }
 
@@ -24,7 +23,6 @@ export function useVaultActions({
   setVaults,
   vault,
   vaults,
-  onRequestProfileSelection,
   onOpenRestored,
 }: UseVaultActionsParams) {
   const handleRenameVault = React.useCallback(
@@ -80,11 +78,9 @@ export function useVaultActions({
             logger.warn("backup.focus_failed", { errorType: errorType(error) }),
           )
       }
-      const known = useVaultStore.getState().vaults.some((record) => record.path === path)
-      if (!known && onRequestProfileSelection) onRequestProfileSelection(path)
-      else await loadVault(path)
+      await loadVault(path)
     },
-    [loadVault, onRequestProfileSelection, onOpenRestored],
+    [loadVault, onOpenRestored],
   )
 
   const openRestoredRef = React.useRef(openRestoredVault)
@@ -105,14 +101,8 @@ export function useVaultActions({
 
   const handleOpenVault = React.useCallback(async () => {
     const path = await openVault()
-    if (!path) return
-    const isKnown = vaults.some((v) => v.path === path)
-    if (!isKnown && onRequestProfileSelection) {
-      onRequestProfileSelection(path)
-    } else {
-      await loadVault(path)
-    }
-  }, [loadVault, onRequestProfileSelection, vaults])
+    if (path) await loadVault(path)
+  }, [loadVault])
 
   return { handleDeleteVault, handleMoveVault, handleOpenVault, handleRenameVault }
 }

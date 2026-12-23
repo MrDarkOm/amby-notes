@@ -4,16 +4,18 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import "@/lib/i18n"
+import { moduleHost } from "@/lib/modules/host"
 import * as storage from "@/lib/storage"
-import { catalog, storySummary, workshopSummary } from "../creative/project-fixtures.test-support"
-import { useProjectStore } from "../creative/project-store"
 import type { DocumentProperties } from "../panel-registry"
 import { InfoPanel } from "./info-panel"
 import { PropertyEditor } from "./property-editor"
 
-afterEach(() => {
+const TEST_PLUGIN_ID = "amby.test-hidden-props"
+
+afterEach(async () => {
   cleanup()
-  useProjectStore.getState().reset()
+  window.localStorage.clear()
+  moduleHost.editorExtensions.unregisterAllForModule(TEST_PLUGIN_ID)
 })
 
 const mockDocumentWithFrontmatter: DocumentProperties = {
@@ -285,7 +287,7 @@ describe("InfoPanel frontmatter properties", () => {
     const priorityTrigger = screen.getByTitle("priority")
     fireEvent.click(priorityTrigger)
 
-    const iconButton = screen.getByTitle("Иконка свойства")
+    const iconButton = screen.getByRole("button", { name: "Иконка свойства" })
     expect(iconButton).not.toBeNull()
 
     fireEvent.click(iconButton)
@@ -460,39 +462,18 @@ describe("InfoPanel frontmatter properties", () => {
       expect(counter?.textContent).toBe("4")
     })
 
-    const statusLabels = screen.getAllByText("status")
+    const statusLabels = await screen.findAllByText("status")
     expect(statusLabels.length).toBe(1)
   })
 
-  it("hides the creative format from the note properties without exposing its raw frontmatter", async () => {
-    useProjectStore.getState().setCatalog(
-      catalog([
-        workshopSummary("w1", {
-          stories: [
-            storySummary("story", {
-              text: {
-                databaseId: "db-1",
-                properties: {
-                  level: null,
-                  parent: null,
-                  order: null,
-                  format: "prop-format",
-                  status: "prop-status",
-                  anchors: null,
-                  arcs: null,
-                  characters: null,
-                  pov: null,
-                  places: null,
-                  storyTime: null,
-                },
-                levels: [],
-                formats: [],
-                statusOptions: [],
-              },
-            }),
-          ],
-        }),
-      ]),
+  it("hides plugin-declared database properties from note properties without exposing raw frontmatter", async () => {
+    moduleHost.editorExtensions.register(
+      {
+        id: "test-hidden-format",
+        getHiddenDatabasePropertyIds: (databaseId) =>
+          databaseId === "db-1" ? ["prop-format"] : [],
+      },
+      TEST_PLUGIN_ID,
     )
     vi.spyOn(storage, "getDatabaseNoteContext").mockResolvedValue({
       databaseId: "db-1",
@@ -587,5 +568,124 @@ describe("InfoPanel frontmatter properties", () => {
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ name: "Local Prop" }), {
       addToDatabase: false,
     })
+  })
+
+  it("hides the pinned YAML frontmatter key after a database property is renamed", async () => {
+    vi.spyOn(storage, "getDatabaseNoteContext").mockResolvedValue({
+      databaseId: "db-renamed",
+      databaseTitle: "Test DB",
+      databaseIcon: null,
+      locked: false,
+      vaultGeneration: 1,
+      manifestRevision: "rev-1",
+      row: {
+        noteId: "01ARZ3NDEKTSV4RRFFQ69G5FAV",
+        title: "Test Note",
+        relativePath: "Test Note.md",
+        parentNoteId: null,
+        depth: 0,
+        categoryPath: [],
+        valuesJson: JSON.stringify({
+          "prop-select": { type: "multiSelect", optionIds: ["opt-1"] },
+        }),
+        rowRevision: "row-1",
+      },
+      properties: [
+        {
+          propertyId: "prop-select",
+          name: "Выбор",
+          yamlKey: "ыфыфв",
+          propertyType: "multiSelect",
+          configJson: "{}",
+          options: [{ optionId: "opt-1", name: "вапавп", color: "green" }],
+        },
+      ],
+    })
+
+    render(
+      <InfoPanel
+        treeItems={[]}
+        selectedId="01ARZ3NDEKTSV4RRFFQ69G5FAV"
+        vault="/test-vault"
+        onSelect={() => {}}
+        onOpenVault={() => {}}
+        properties={{
+          ...mockDocumentWithFrontmatter,
+          frontmatter: {
+            hasFrontmatter: true,
+            customProperties: [],
+            properties: [
+              { key: "amby-id", value: "01ARZ3NDEKTSV4RRFFQ69G5FAV", valueKind: "text" },
+              { key: "ыфыфв", value: "- вапавп", valueKind: "list" },
+            ],
+          },
+        }}
+      />,
+    )
+
+    await waitFor(() => {
+      expect(screen.getByText("Выбор")).not.toBeNull()
+    })
+    expect(screen.queryByText("ыфыфв")).toBeNull()
+  })
+
+  it("adapts database property menu for the InfoPanel and hides properties locally", async () => {
+    render(
+      <InfoPanel
+        treeItems={[]}
+        selectedId="db-1"
+        vault="/test-vault"
+        onSelect={() => {}}
+        onOpenVault={() => {}}
+        databaseProperties={{
+          kind: "database",
+          id: "db-1",
+          title: "База данных",
+          manifestRevision: "rev-1",
+          locked: false,
+          propertyCount: 1,
+          viewCount: 1,
+          properties: [
+            {
+              propertyId: "prop-age",
+              name: "Возраст",
+              yamlKey: "возраст",
+              propertyType: "number",
+              configJson: "{}",
+              options: [],
+            },
+          ],
+        }}
+      />,
+    )
+
+    const trigger = await screen.findByTitle("Возраст")
+    fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false })
+    fireEvent.click(trigger)
+
+    await waitFor(() => {
+      expect(screen.getByText("Изменить тип")).not.toBeNull()
+    })
+    expect(screen.getByText("Редактировать свойство")).not.toBeNull()
+    expect(screen.getByText("Вставить сверху")).not.toBeNull()
+    expect(screen.getByText("Вставить снизу")).not.toBeNull()
+    expect(screen.queryByText("Фильтр")).toBeNull()
+    expect(screen.queryByText("Сортировка")).toBeNull()
+    expect(screen.queryByText("Вставить слева")).toBeNull()
+    expect(screen.queryByText("Вставить справа")).toBeNull()
+
+    fireEvent.click(screen.getByText("Скрыть"))
+
+    await waitFor(() => {
+      expect(screen.getByText("Скрытые свойства (1)")).not.toBeNull()
+    })
+    expect(screen.queryByTitle("Возраст")).toBeNull()
+
+    fireEvent.click(screen.getByRole("button", { name: "Показать" }))
+
+    await waitFor(() => {
+      expect(screen.getByTitle("Возраст")).not.toBeNull()
+    })
+    expect(screen.queryByText("Скрытые свойства (1)")).toBeNull()
   })
 })

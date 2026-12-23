@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest"
 import corpus from "../../../../tests/fixtures/package-versions.json"
 import {
+  PLUGIN_API_VERSION,
+  canonicalManifestBytes,
   compareSemver,
   validateApiCompatibility,
   validateDependencies,
@@ -15,6 +17,7 @@ const manifestBase: PackageManifest = {
   version: "1.0.0",
   publisher: "Amby",
   kind: "community",
+  apiVersion: PLUGIN_API_VERSION,
   minAppVersion: "0.1.5",
   entry: "index.js",
   permissions: [],
@@ -100,6 +103,20 @@ describe("package SemVer contract", () => {
     }
   })
 
+  it("treats a null maxAppVersion from the native staging step as no upper bound", () => {
+    // Rust serializes `max_app_version: None` as `null`; a beta app must still install the plugin.
+    const staged = {
+      ...manifestBase,
+      apiVersion: 1,
+      minAppVersion: "0.1.10-beta.2",
+      maxAppVersion: null,
+      dependencies: null,
+    } as unknown as PackageManifest
+    expect(validateApiCompatibility(staged, "0.1.10-beta.3").compatible).toBe(true)
+    expect(validateApiCompatibility(staged, "0.1.10-beta.1").compatible).toBe(false)
+    expect(validateManifest(staged, { requireSignature: false }).valid).toBe(true)
+  })
+
   it("validates manifest app bounds with strict SemVer", () => {
     expect(
       validateManifest({ ...manifestBase, version: "1.0.0-beta.1", minAppVersion: "0.1.5" }).valid,
@@ -120,5 +137,71 @@ describe("package SemVer contract", () => {
     expect(
       validateApiCompatibility({ ...manifestBase, maxAppVersion: "" }, "0.1.5").compatible,
     ).toBe(false)
+  })
+
+  it("enforces supported apiVersion for ranges and exact-pin for legacy manifests without apiVersion", () => {
+    expect(PLUGIN_API_VERSION).toBe(1)
+    expect(validateManifest({ ...manifestBase, apiVersion: 0 }).valid).toBe(false)
+    expect(validateManifest({ ...manifestBase, apiVersion: 1.5 }).valid).toBe(false)
+    expect(validateManifest({ ...manifestBase, apiVersion: "1" as unknown as number }).valid).toBe(
+      false,
+    )
+
+    // Supported apiVersion: accepts range with or without maxAppVersion
+    expect(
+      validateApiCompatibility(
+        { ...manifestBase, apiVersion: 1, minAppVersion: "0.1.5", maxAppVersion: undefined },
+        "0.1.10",
+      ).compatible,
+    ).toBe(true)
+    expect(
+      validateApiCompatibility(
+        { ...manifestBase, apiVersion: 1, minAppVersion: "0.1.5", maxAppVersion: "0.1.12" },
+        "0.1.10",
+      ).compatible,
+    ).toBe(true)
+
+    // Unsupported apiVersion: refused even when version matches
+    expect(
+      validateApiCompatibility(
+        { ...manifestBase, apiVersion: 2, minAppVersion: "0.1.10", maxAppVersion: "0.1.10" },
+        "0.1.10",
+      ).compatible,
+    ).toBe(false)
+
+    // Legacy (missing apiVersion): accepted ONLY when min === max === app
+    const legacyExact = {
+      ...manifestBase,
+      apiVersion: undefined,
+      minAppVersion: "0.1.10",
+      maxAppVersion: "0.1.10",
+    }
+    expect(validateApiCompatibility(legacyExact, "0.1.10").compatible).toBe(true)
+    expect(validateApiCompatibility(legacyExact, "0.1.11").compatible).toBe(false)
+    expect(
+      validateApiCompatibility(
+        {
+          ...manifestBase,
+          apiVersion: undefined,
+          minAppVersion: "0.1.5",
+          maxAppVersion: undefined,
+        },
+        "0.1.10",
+      ).compatible,
+    ).toBe(false)
+    expect(
+      validateApiCompatibility(
+        { ...manifestBase, apiVersion: undefined, minAppVersion: "0.1.5", maxAppVersion: "0.1.12" },
+        "0.1.10",
+      ).compatible,
+    ).toBe(false)
+
+    // Canonical manifest bytes omit apiVersion for legacy manifests and include it when set
+    const legacyText = new TextDecoder().decode(canonicalManifestBytes(legacyExact))
+    expect(legacyText).not.toContain('"apiVersion"')
+    const v1Text = new TextDecoder().decode(
+      canonicalManifestBytes({ ...legacyExact, apiVersion: 1 }),
+    )
+    expect(v1Text.startsWith('{"apiVersion":1,"checksums":')).toBe(true)
   })
 })

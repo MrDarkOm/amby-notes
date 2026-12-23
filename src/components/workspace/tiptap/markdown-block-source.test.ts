@@ -165,7 +165,7 @@ describe("a save without edits keeps the file", () => {
     // The Obsidian fixture has footnotes. Its body opens in Live with those blocks kept as
     // source text; with the frontmatter left in (never the editor's input) it is refused.
     expect(expectUntouchedSaveKeepsBytes(obsidianCompatFixture)).toBe(false)
-    const body = obsidianCompatFixture.replace(/^---\n[\s\S]*?\n---\n/u, "")
+    const body = obsidianCompatFixture.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/u, "")
     expect(expectUntouchedSaveKeepsBytes(body)).toBe(true)
     expect(expectUntouchedSaveKeepsBytes(malformedFrontmatterFixture)).toBeTypeOf("boolean")
   })
@@ -317,6 +317,28 @@ describe("an edit rewrites only the block it touches", () => {
 
   it("writes nothing new when nothing was edited", () => {
     expect(saved(open(SOURCE))).toBe(SOURCE)
+  })
+
+  it("renders highlights and keeps untouched source while rewriting an edited highlight", () => {
+    const source = "   Keep ==x==  \r\n\r\nEdit ==y==.\r\n"
+    const editor = open(source)
+    expect([...editor.view.dom.querySelectorAll("mark")].map((mark) => mark.textContent)).toEqual([
+      "x",
+      "y",
+    ])
+    expect(saved(editor, source)).toBe(source)
+    const pos = positionOf(editor, "y")
+    editor.view.dispatch(editor.state.tr.insertText("yes", pos, pos + 1))
+    expect(saved(editor, source)).toBe(source.replace("==y==", "==yes=="))
+  })
+
+  it("toggles highlight on the selection with Mod-Shift-H", () => {
+    const editor = open("Select this.")
+    editor.commands.setTextSelection({ from: 8, to: 12 })
+    editor.commands.keyboardShortcut("Mod-Shift-h")
+    expect(saved(editor, "Select this.")).toBe("Select ==this==.")
+    editor.commands.keyboardShortcut("Mod-Shift-h")
+    expect(saved(editor, "Select this.")).toBe("Select this.")
   })
 
   it("rewrites the edited paragraph and nothing else", () => {

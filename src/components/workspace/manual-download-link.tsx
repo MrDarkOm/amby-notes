@@ -19,7 +19,7 @@ export function ManualDownloadLink({
   return (
     <a
       href={url}
-      className={cn("underline underline-offset-2 hover:text-foreground", className)}
+      className={cn("underline underline-offset-2 hover:text-fg", className)}
       onClick={(event) => {
         event.preventDefault()
         void openWebAddressInBrowser(url)

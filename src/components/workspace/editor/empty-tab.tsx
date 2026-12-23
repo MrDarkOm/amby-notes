@@ -1,18 +1,21 @@
+import { Button } from "@/components/ui/button"
+import { Kbd } from "@/components/ui/primitives"
 import * as React from "react"
 import {
   BookOpen,
   Database,
   Feather,
+  FileText,
   FolderOpen,
   Globe2,
   LayoutGrid,
   PenLine,
   Search,
-  SquarePen,
 } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { formatShortcut } from "../keyboard-shortcuts"
 import { useSettingsStore } from "../use-settings-store"
+import { useEmptyTabSections, type EmptyTabActionContext } from "@/lib/modules/host"
 
 interface EmptyTabProps {
   /** No vault is open: the only thing to offer is opening one. */
@@ -23,7 +26,9 @@ interface EmptyTabProps {
   onNewSketch?: () => void
   onQuickOpen?: () => void
   onOpenVault?: () => void
-  /** Offered, under their own heading, only while the creative module is on. */
+  /** Host context handed to plugin-contributed empty-tab actions. */
+  pluginActionContext?: EmptyTabActionContext
+  /** Offered, under their own heading, only while the creative module is on (legacy direct prop). */
   creative?: {
     onNewStory: () => void
     onNewUniverse: () => void
@@ -58,10 +63,12 @@ export function EmptyTab({
   onNewSketch,
   onQuickOpen,
   onOpenVault,
+  pluginActionContext,
   creative,
 }: EmptyTabProps) {
   const { t } = useTranslation()
   const shortcuts = useSettingsStore((state) => state.prefs.shortcuts)
+  const contributedSections = useEmptyTabSections()
 
   const actions: Action[] = []
   if (!hasVault) {
@@ -78,7 +85,7 @@ export function EmptyTab({
       actions.push({
         id: "note",
         label: t("docEditor.empty.newNote"),
-        icon: SquarePen,
+        icon: FileText,
         shortcut: shortcuts.newNote,
         run: onNewNote,
       })
@@ -143,33 +150,59 @@ export function EmptyTab({
       : []
 
   const renderAction = ({ id, label, icon: Icon, shortcut, run }: Action) => (
-    <button
+    <Button
+      variant="outline"
+      size={null}
       key={id}
       type="button"
       onClick={run}
-      className="flex w-full items-center gap-3 rounded-full border border-border/70 bg-card px-4 py-3 text-left text-sm text-foreground hover:border-primary/40 hover:bg-accent/40"
+      className="w-full gap-3 rounded-full border-line/70 bg-surface-raised px-4 py-3 text-sm text-fg hover:border-accent/40 hover:bg-surface-hover/40 h-auto min-w-0 shrink text-left whitespace-normal justify-start shadow-none dark:border-line/70 dark:bg-surface-raised dark:hover:bg-surface-hover/40"
     >
       <Icon className="size-4 shrink-0" />
-      <span className="min-w-0 flex-1 truncate">{label}</span>
+      <span className="min-w-0 flex-1">{label}</span>
       {shortcut && (
-        <kbd className="shrink-0 rounded-full bg-accent px-2.5 py-0.5 font-sans text-xs text-muted-foreground">
+        <Kbd className="shrink-0 rounded-full bg-surface-hover px-2.5 py-0.5 font-sans text-xs text-fg-muted border-0 leading-[inherit]">
           {keycaps(shortcut)}
-        </kbd>
+        </Kbd>
       )}
-    </button>
+    </Button>
   )
+
+  const pluginSections =
+    hasVault && pluginActionContext
+      ? contributedSections
+          .filter((section) => section.actions.length > 0)
+          .map((section) => ({
+            id: section.id,
+            title: t(section.titleKey),
+            actions: section.actions.map((action) => ({
+              id: action.id,
+              label: t(action.labelKey),
+              icon: action.icon,
+              run: () => action.run(pluginActionContext),
+            })),
+          }))
+      : []
 
   return (
     <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto px-6 py-6">
       <div className="flex w-full max-w-xs flex-col gap-2.5">{actions.map(renderAction)}</div>
       {creativeActions.length > 0 && (
         <div className="mt-7 flex w-full max-w-xs flex-col gap-2.5">
-          <p className="px-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+          <p className="px-2 text-2xs font-medium uppercase tracking-wide text-fg-muted">
             {t("docEditor.empty.creative")}
           </p>
           {creativeActions.map(renderAction)}
         </div>
       )}
+      {pluginSections.map((section) => (
+        <div key={section.id} className="mt-7 flex w-full max-w-xs flex-col gap-2.5">
+          <p className="px-2 text-2xs font-medium uppercase tracking-wide text-fg-muted">
+            {section.title}
+          </p>
+          {section.actions.map(renderAction)}
+        </div>
+      ))}
     </div>
   )
 }

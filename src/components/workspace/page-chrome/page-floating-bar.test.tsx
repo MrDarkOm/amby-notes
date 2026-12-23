@@ -27,7 +27,7 @@ describe("PageFloatingBar", () => {
     )
     expect(screen.getByText("Edited now")).toBeTruthy()
     for (const name of ["Undo", "Redo", "Lock", "Settings"]) {
-      expect(screen.getByTitle(name)).toBeTruthy()
+      expect(screen.getByRole("button", { name: name })).toBeTruthy()
     }
     // Statistics, history and the tools are told apart by two separators.
     expect(container.querySelectorAll("div.w-px")).toHaveLength(2)
@@ -40,8 +40,8 @@ describe("PageFloatingBar", () => {
         lock={{ locked: false, onToggle: vi.fn(), title: "Lock" }}
       />,
     )
-    expect(screen.queryByTitle("Undo")).toBeNull()
-    expect(screen.getByTitle("Lock")).toBeTruthy()
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull()
+    expect(screen.getByRole("button", { name: "Lock" })).toBeTruthy()
   })
 
   it("takes undo and redo away while the page is locked", () => {
@@ -55,8 +55,8 @@ describe("PageFloatingBar", () => {
         historyDisabled
       />,
     )
-    expect(screen.queryByTitle("Undo")).toBeNull()
-    expect(screen.queryByTitle("Redo")).toBeNull()
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull()
+    expect(screen.queryByRole("button", { name: "Redo" })).toBeNull()
   })
 
   it("toggles the lock and shows the state", () => {
@@ -67,7 +67,7 @@ describe("PageFloatingBar", () => {
         lock={{ locked: true, onToggle: toggle, title: "Edit", asToggle: true }}
       />,
     )
-    const button = screen.getByTitle("Edit")
+    const button = screen.getByRole("button", { name: "Edit" })
     expect(button.getAttribute("aria-pressed")).toBe("true")
     fireEvent.click(button)
     expect(toggle).toHaveBeenCalledTimes(1)
@@ -86,14 +86,17 @@ describe("PageFloatingBar", () => {
         settings={{ title: "Settings", onClick: click, active: true, toggle: true }}
       />,
     )
-    const button = screen.getByTitle("Settings")
+    const button = screen.getByRole("button", { name: "Settings" })
     expect(button.getAttribute("aria-pressed")).toBe("true")
     fireEvent.click(button)
     expect(click).toHaveBeenCalledTimes(1)
 
     rerender(<PageFloatingBar settings={{ title: "Settings", content: <p>Panel</p> }} />)
-    fireEvent.pointerDown(screen.getByTitle("Settings"), { button: 0, ctrlKey: false })
-    fireEvent.click(screen.getByTitle("Settings"))
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Settings" }), {
+      button: 0,
+      ctrlKey: false,
+    })
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }))
     expect(screen.getByText("Panel")).toBeTruthy()
   })
 

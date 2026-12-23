@@ -15,6 +15,7 @@ interface SearchModalProps {
   onClose: () => void
   items: TreeItem[]
   onSelect: (id: string) => void
+  onOpenInNewTab?: (id: string) => void
   searchNotes?: (query: string) => Promise<SearchResult[]>
   vault?: string | null
   /** The note or folder open when search starts; its folders are offered as places to search. */
@@ -32,6 +33,7 @@ export function SearchModal({
   onClose,
   items,
   onSelect,
+  onOpenInNewTab,
   searchNotes,
   vault,
   contextItemId,
@@ -72,6 +74,11 @@ export function SearchModal({
     onClose()
   }
 
+  function handleOpenInNewTab(id: string) {
+    onOpenInNewTab?.(id)
+    onClose()
+  }
+
   function handleCreateNote() {
     onClose()
     onCreateNote?.()
@@ -102,12 +109,13 @@ export function SearchModal({
         style={{ transformOrigin: origin ?? "50% 0" }}
         initial={{ opacity: 0, scale: origin ? 0.06 : 0.96, x: "-50%", y: 0 }}
         transition={motionTransition(spotlightTransition)}
-        className="top-[14%] left-1/2 w-[640px] max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-0 grid-cols-[minmax(0,1fr)] gap-0 overflow-hidden rounded-2xl border-border bg-background p-0 shadow-2xl sm:max-w-[640px]"
+        className="top-[14%] left-1/2 w-[640px] max-w-[calc(100%-2rem)] translate-y-0 grid-cols-[minmax(0,1fr)] gap-0 overflow-hidden rounded-2xl border-line bg-surface-overlay p-0 shadow-4 sm:max-w-[640px]"
       >
         <DialogTitle className="sr-only">{t("search.title")}</DialogTitle>
         <SidebarSearch
           items={items}
           onSelect={handleSelect}
+          onOpenInNewTab={onOpenInNewTab ? handleOpenInNewTab : undefined}
           searchNotes={searchNotes}
           vault={vault}
           scopes={scopes}

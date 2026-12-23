@@ -1,11 +1,15 @@
+import { IconButton } from "@/components/ui/icon-button"
+import { Button } from "@/components/ui/button"
 import type { RenameOutcome } from "../file-actions/rename-outcome"
 import * as React from "react"
 import {
   ArrowDown,
+  ArrowDownToLine,
   ArrowDownUp,
   ArrowLeftToLine,
   ArrowRightToLine,
   ArrowUp,
+  ArrowUpToLine,
   Check,
   ChevronRight,
   EyeOff,
@@ -39,6 +43,9 @@ import { isEnterKey } from "@/lib/keyboard"
 export function PropertyHeaderMenu({
   property,
   trigger,
+  surface = "table",
+  alignOffset = 0,
+  contentStyle,
   iconValue,
   onIconChange,
   onRename,
@@ -61,6 +68,10 @@ export function PropertyHeaderMenu({
 }: {
   property: DatabasePropertySummary
   trigger?: React.ReactNode
+  /** `"panel"` adapts labels to vertical lists (insert above/below) and omits table-only items. */
+  surface?: "table" | "panel"
+  alignOffset?: number
+  contentStyle?: React.CSSProperties
   iconValue?: string
   onIconChange?: (icon: string) => Promise<void> | void
   onRename: (name: string) => Promise<RenameOutcome | void> | void
@@ -139,9 +150,11 @@ export function PropertyHeaderMenu({
     >
       <DropdownMenuTrigger asChild>
         {trigger ?? (
-          <button
+          <Button
+            variant="toolbar"
+            size={null}
             type="button"
-            className="flex h-full min-w-0 w-full flex-1 cursor-pointer items-center justify-start gap-2 rounded px-2 py-1.5 text-left text-xs font-medium text-muted-foreground hover:bg-accent/40 hover:text-foreground"
+            className="h-full w-full min-w-0 flex-1 cursor-pointer justify-start rounded px-2 py-1.5 text-xs hover:bg-surface-hover/40"
             title={property.name}
             aria-label={property.name}
             onClick={(event) => event.stopPropagation()}
@@ -152,12 +165,15 @@ export function PropertyHeaderMenu({
               className="size-3.5 shrink-0"
             />
             <span className="truncate">{property.name}</span>
-          </button>
+          </Button>
         )}
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="start"
+        alignOffset={alignOffset}
+        collisionPadding={surface === "panel" ? 0 : 8}
         sideOffset={5}
+        style={contentStyle}
         className="w-72 rounded-xl p-2"
         onCloseAutoFocus={(event) => event.preventDefault()}
       >
@@ -166,13 +182,13 @@ export function PropertyHeaderMenu({
           onKeyDown={(event) => event.stopPropagation()}
         >
           <div className="relative shrink-0">
-            <button
+            <IconButton
+              variant={null}
+              size="icon"
               ref={iconTriggerRef}
-              type="button"
+              label={t("databaseWorkspace.changeIcon")}
               disabled={!onIconChange}
-              className="flex size-9 items-center justify-center rounded-lg border border-border bg-background hover:bg-accent disabled:cursor-default"
-              title={t("databaseWorkspace.changeIcon")}
-              aria-label={t("databaseWorkspace.changeIcon")}
+              className="cursor-pointer rounded-lg border border-line bg-surface hover:bg-surface-hover disabled:cursor-default disabled:pointer-events-auto disabled:opacity-100"
               onPointerDown={(event) => event.preventDefault()}
               onClick={(event) => {
                 event.stopPropagation()
@@ -180,9 +196,9 @@ export function PropertyHeaderMenu({
               }}
             >
               <IconValue value={iconValue} fallback={PropertyTypeIcon} className="size-4" />
-            </button>
+            </IconButton>
             {iconPickerOpen && onIconChange && (
-              <div className="absolute left-0 top-full z-[100] mt-1">
+              <div className="absolute left-0 top-full z-dropdown mt-1">
                 <EmojiPickerPanel
                   triggerRef={iconTriggerRef}
                   onSelect={(next) => {
@@ -199,13 +215,13 @@ export function PropertyHeaderMenu({
               </div>
             )}
           </div>
-          <div className="flex h-9 min-w-0 flex-1 items-center rounded-lg border border-border bg-background px-2.5 focus-within:ring-1 focus-within:ring-ring">
+          <div className="flex h-9 min-w-0 flex-1 items-center rounded-lg border border-line bg-surface px-2.5 focus-within:ring-1 focus-within:ring-focus">
             <input
               ref={inputRef}
               value={draft}
               disabled={busy}
               aria-label={t("databaseWorkspace.propertyName")}
-              className="min-w-0 flex-1 bg-transparent text-sm font-medium text-foreground outline-none disabled:opacity-60"
+              className="min-w-0 flex-1 bg-transparent text-sm font-medium text-fg outline-hidden disabled:opacity-60"
               onChange={(event) => setDraft(event.target.value)}
               onBlur={() => void commit()}
               onClick={(event) => event.stopPropagation()}
@@ -223,7 +239,7 @@ export function PropertyHeaderMenu({
               }}
             />
             <Info
-              className="size-4 shrink-0 text-muted-foreground"
+              className="size-4 shrink-0 text-fg-muted"
               aria-label={t("databaseTable.propertyInfo")}
             />
           </div>
@@ -286,84 +302,98 @@ export function PropertyHeaderMenu({
 
         <DropdownMenuSeparator className="my-1.5" />
 
-        <PropertyMenuItem
-          icon={<ListFilter />}
-          label={t("databaseTable.filterProperty")}
-          active={filterActive}
-          disabled={!onFilter || !canFilter}
-          onSelect={() => {
-            setOpen(false)
-            onFilter?.()
-          }}
-        />
-        <DropdownMenuSub>
-          <DropdownMenuSubTrigger
-            className="h-9 gap-2.5 rounded-lg px-2 text-sm"
-            disabled={!onSort}
-          >
-            <ArrowDownUp />
-            <span className="truncate">{t("databaseTable.sortProperty")}</span>
-          </DropdownMenuSubTrigger>
-          <DropdownMenuSubContent className="w-52 rounded-xl p-1.5">
-            <DropdownMenuItem className="h-9 rounded-lg" onSelect={() => onSort?.("asc")}>
-              <ArrowUp className="size-4" />
-              {t("databaseTable.sortAscending")}
-              {sortDirection === "asc" && <Check className="ml-auto size-4" />}
-            </DropdownMenuItem>
-            <DropdownMenuItem className="h-9 rounded-lg" onSelect={() => onSort?.("desc")}>
-              <ArrowDown className="size-4" />
-              {t("databaseTable.sortDescending")}
-              {sortDirection === "desc" && <Check className="ml-auto size-4" />}
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              className="h-9 rounded-lg"
-              disabled={!sortDirection}
-              onSelect={() => onSort?.(null)}
-            >
-              <X className="size-4" />
-              {t("databaseTable.clearSort")}
-            </DropdownMenuItem>
-          </DropdownMenuSubContent>
-        </DropdownMenuSub>
-        <PropertyMenuItem
-          icon={isFrozen ? <PinOff /> : <Pin />}
-          label={
-            !onToggleFreeze
-              ? `${t("databaseTable.freezeProperty")} · ${t("common.comingSoon")}`
-              : isFrozen
-                ? t("databaseTable.unfreezeProperty")
-                : t("databaseTable.freezeProperty")
-          }
-          active={isFrozen}
-          disabled={!onToggleFreeze}
-          onSelect={onToggleFreeze}
-        />
+        {surface === "table" && (
+          <>
+            <PropertyMenuItem
+              icon={<ListFilter />}
+              label={t("databaseTable.filterProperty")}
+              active={filterActive}
+              disabled={!onFilter || !canFilter}
+              onSelect={() => {
+                setOpen(false)
+                onFilter?.()
+              }}
+            />
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger
+                className="h-9 gap-2.5 rounded-lg px-2 text-sm"
+                disabled={!onSort}
+              >
+                <ArrowDownUp />
+                <span className="truncate">{t("databaseTable.sortProperty")}</span>
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="w-52 rounded-xl p-1.5">
+                <DropdownMenuItem className="h-9 rounded-lg" onSelect={() => onSort?.("asc")}>
+                  <ArrowUp className="size-4" />
+                  {t("databaseTable.sortAscending")}
+                  {sortDirection === "asc" && <Check className="ml-auto size-4" />}
+                </DropdownMenuItem>
+                <DropdownMenuItem className="h-9 rounded-lg" onSelect={() => onSort?.("desc")}>
+                  <ArrowDown className="size-4" />
+                  {t("databaseTable.sortDescending")}
+                  {sortDirection === "desc" && <Check className="ml-auto size-4" />}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  className="h-9 rounded-lg"
+                  disabled={!sortDirection}
+                  onSelect={() => onSort?.(null)}
+                >
+                  <X className="size-4" />
+                  {t("databaseTable.clearSort")}
+                </DropdownMenuItem>
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+            <PropertyMenuItem
+              icon={isFrozen ? <PinOff /> : <Pin />}
+              label={
+                !onToggleFreeze
+                  ? `${t("databaseTable.freezeProperty")} · ${t("common.comingSoon")}`
+                  : isFrozen
+                    ? t("databaseTable.unfreezeProperty")
+                    : t("databaseTable.freezeProperty")
+              }
+              active={isFrozen}
+              disabled={!onToggleFreeze}
+              onSelect={onToggleFreeze}
+            />
+          </>
+        )}
         <PropertyMenuItem
           icon={<EyeOff />}
           label={t("databaseTable.hideProperty")}
           disabled={!onHide}
           onSelect={onHide}
         />
-        <PropertyMenuItem
-          icon={<WrapText />}
-          label={t("databaseTable.wrapProperty")}
-          active={isWrapped}
-          disabled={!canWrap || !onToggleWrap}
-          onSelect={onToggleWrap}
-        />
+        {surface === "table" && (
+          <PropertyMenuItem
+            icon={<WrapText />}
+            label={t("databaseTable.wrapProperty")}
+            active={isWrapped}
+            disabled={!canWrap || !onToggleWrap}
+            onSelect={onToggleWrap}
+          />
+        )}
 
         <DropdownMenuSeparator className="my-1.5" />
 
         <PropertyMenuItem
-          icon={<ArrowLeftToLine />}
-          label={t("databaseTable.insertPropertyLeft")}
+          icon={surface === "panel" ? <ArrowUpToLine /> : <ArrowLeftToLine />}
+          label={t(
+            surface === "panel"
+              ? "databaseTable.insertPropertyAbove"
+              : "databaseTable.insertPropertyLeft",
+          )}
           disabled={!onInsertLeft}
           onSelect={onInsertLeft}
         />
         <PropertyMenuItem
-          icon={<ArrowRightToLine />}
-          label={t("databaseTable.insertPropertyRight")}
+          icon={surface === "panel" ? <ArrowDownToLine /> : <ArrowRightToLine />}
+          label={t(
+            surface === "panel"
+              ? "databaseTable.insertPropertyBelow"
+              : "databaseTable.insertPropertyRight",
+          )}
           disabled={!onInsertRight}
           onSelect={onInsertRight}
         />
@@ -408,11 +438,11 @@ function PropertyMenuItem({
       {icon}
       <span className="truncate">{label}</span>
       {badge && (
-        <span className="ml-auto shrink-0 rounded-md bg-primary/15 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+        <span className="ml-auto shrink-0 rounded-md bg-accent/15 px-1.5 py-0.5 text-3xs font-medium text-accent">
           {badge}
         </span>
       )}
-      {active && !chevron && <Check className="ml-auto size-4 text-primary" />}
+      {active && !chevron && <Check className="ml-auto size-4 text-accent" />}
       {chevron && <ChevronRight className={badge ? "size-4" : "ml-auto size-4"} />}
     </DropdownMenuItem>
   )

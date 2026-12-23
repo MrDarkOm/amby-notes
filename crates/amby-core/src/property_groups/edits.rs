@@ -228,6 +228,16 @@ pub fn create_property(
 // ----- value (З1, З24, З26) -----
 
 /// Writes the value into the found spelling of the key (З1, З24, З26).
+/// A Status of a database row always has a value: the property panel cannot clear it.
+fn refuse_clearing_status(vault: &Path, path: &Path, name: &str) -> Result<(), String> {
+    match crate::vault_tools::database_values::row_property(vault, path, name) {
+        Ok(Some((_, property))) if crate::database::format::status_is_required(&property) => {
+            Err("A Status cannot be cleared: it always has a value".to_string())
+        }
+        _ => Ok(()),
+    }
+}
+
 pub fn set_value(
     conn: &Connection,
     vault: &Path,
@@ -237,6 +247,9 @@ pub fn set_value(
 ) -> Result<(), String> {
     require_groups(vault)?;
     let access = open_note(conn, vault, note_id)?;
+    if value.trim().is_empty() {
+        refuse_clearing_status(vault, &access.path, name)?;
+    }
     let (entry, state) = super::panel::group_state(vault, note_id)?;
     if state.own_line_bad || state.format_newer {
         return Err("The properties of this note are read only".to_string());
@@ -307,6 +320,7 @@ pub fn change_type(
     property_type: &str,
 ) -> Result<(), String> {
     let ctx = prepare(conn, vault, note_id)?;
+    refuse_clearing_status(vault, &ctx.access.path, name)?;
     let property = ctx.property(name).cloned();
     let record = ctx.record_name(name);
     let (name, mut look) = match (&property, &record) {

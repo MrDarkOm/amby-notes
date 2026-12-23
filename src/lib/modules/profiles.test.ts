@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest"
-import { OFFICIAL_ED25519_KEY_ID } from "./package-manager/validator"
 import {
   applyProfileWithOfflineFallback,
   createProfileSnapshot,
@@ -8,7 +7,6 @@ import {
   STANDARD_CATALOG_REVISION,
   STANDARD_MODULES,
   STANDARD_PROFILE_VERSION,
-  verifyProfileSignature,
 } from "./profiles"
 
 describe("MOD-03: Profiles", () => {
@@ -21,7 +19,7 @@ describe("MOD-03: Profiles", () => {
     expect(minimal.metadata.permissions).toEqual([])
   })
 
-  it("defines standard profile with version, signed metadata and standard modules", () => {
+  it("defines the standard modules and versioned profile metadata", () => {
     const standard = PROFILES.standard
     expect(standard.id).toBe("standard")
     expect(standard.metadata.version).toBe(STANDARD_PROFILE_VERSION)
@@ -31,17 +29,17 @@ describe("MOD-03: Profiles", () => {
     expect(standard.metadata.estimatedInstalledSizeBytes).toBeGreaterThan(0)
     expect(standard.metadata.permissions).toContain("vault.read")
     expect(standard.metadata.permissions).toContain("vault.write")
-    expect(verifyProfileSignature(standard)).toBe(true)
+    expect(standard.metadata).not.toHaveProperty("signature")
   })
 
-  it("creates a frozen snapshot of the applied profile", () => {
+  it("creates an unsigned, frozen snapshot of the applied profile", () => {
     const snapshot = createProfileSnapshot("standard", STANDARD_MODULES)
     expect(snapshot.version).toBe(STANDARD_PROFILE_VERSION)
     expect(snapshot.catalogRevision).toBe(STANDARD_CATALOG_REVISION)
     expect(snapshot.modules).toEqual(STANDARD_MODULES)
     expect(snapshot.appliedAt).toBeDefined()
     expect(new Date(snapshot.appliedAt).getTime()).not.toBeNaN()
-    expect(snapshot.signature?.keyId).toBe(OFFICIAL_ED25519_KEY_ID)
+    expect(snapshot).not.toHaveProperty("signature")
   })
 
   it("handles online profile application without fallback", () => {

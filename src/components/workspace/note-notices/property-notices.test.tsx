@@ -19,6 +19,7 @@ const port = vi.hoisted(() => ({
   openVaultProperties: vi.fn(),
   takePropertyFileValue: vi.fn(),
   checkOldVersionPropertyEdits: vi.fn(),
+  acknowledgeOldVersionProperties: vi.fn(),
   resolveOldVersionPropertyConflict: vi.fn(),
 }))
 vi.mock("@/lib/properties/property-groups-port", () => port)
@@ -83,7 +84,7 @@ describe("the notices of the properties", () => {
     expect(screen.queryByTestId("note-notices-strip")).toBeNull()
   })
 
-  it("tell once after the migration that the properties are in the new format, with no question before it", async () => {
+  it("say nothing after a migration that needs no decision, as in a new vault", async () => {
     port.propertyStorageStatus.mockResolvedValue(groups)
     port.openVaultProperties.mockResolvedValue({
       state: "migrated",
@@ -92,9 +93,13 @@ describe("the notices of the properties", () => {
       diverged: [],
     })
     mount()
-    await open()
-    expect(await (await stackCards()).findByText(/переведены в новый формат/)).toBeTruthy()
+    await waitFor(() =>
+      expect(usePropertyMigrationStore.getState().outcome?.state).toBe("migrated"),
+    )
+    await waitFor(() => expect(port.getPropertyPanel).toHaveBeenCalled())
     expect(port.openVaultProperties).toHaveBeenCalledTimes(1)
+    expect(screen.queryByTestId("note-notices-strip")).toBeNull()
+    expect(screen.queryByTestId("note-notices-stack")).toBeNull()
   })
 
   it("list the notes whose values differed and take the value of the old file on request", async () => {
@@ -178,19 +183,6 @@ describe("the notices of the properties", () => {
     mount()
     await waitFor(() => expect(useDocStore.getState().openDocs.N1.noteProperties).toBe(after))
     expect(storage.getNoteProperties).toHaveBeenCalledWith("/vault", "N1")
-  })
-
-  it("keep the plain «moved» notice under the strip", async () => {
-    port.propertyStorageStatus.mockResolvedValue(groups)
-    port.openVaultProperties.mockResolvedValue({
-      state: "migrated",
-      reason: null,
-      migrationId: "M",
-      diverged: [],
-    })
-    mount()
-    expect(await screen.findByTestId("note-notices-strip")).toBeTruthy()
-    expect(screen.queryByTestId("note-notices-stack")).toBeNull()
   })
 
   it("open the stack when the vault could not be migrated", async () => {
@@ -352,5 +344,63 @@ describe("the checks of the properties that fail", () => {
     mount()
     await waitFor(() => expect(posted("properties-old-version-check-failed")).toBeDefined())
     expect(posted("properties-old-version-check-failed")?.level).toBe("warning")
+  })
+})
+
+// The card about an old version goes away by itself once the check remembered the file, and the
+// owner can answer it with one button; a conflict is never hidden by it.
+describe("the card about an old version", () => {
+  const warned: PropertyStorageStatus = { mode: "groups", oldVersionWarning: "Старая версия" }
+  const oldCard = () => screen.queryByTestId("note-notice-properties-old-version")
+
+  it("is gone after a check with no conflict, with no reopening of the note", async () => {
+    // The status says "changed" until the check has remembered the file.
+    port.propertyStorageStatus.mockResolvedValue(warned)
+    port.checkOldVersionPropertyEdits.mockImplementation(async () => {
+      port.propertyStorageStatus.mockResolvedValue(groups)
+      return { transferred: [], conflicts: [], hintText: null }
+    })
+    mount()
+    await open()
+    await waitFor(() => expect(port.checkOldVersionPropertyEdits).toHaveBeenCalled())
+    await waitFor(() => expect(oldCard()).toBeNull())
+  })
+
+  it("is answered with the button and goes away", async () => {
+    port.checkOldVersionPropertyEdits.mockResolvedValue({
+      transferred: [],
+      conflicts: ["N9"],
+      hintText: null,
+    })
+    port.propertyStorageStatus.mockResolvedValue(warned)
+    port.acknowledgeOldVersionProperties.mockImplementation(async () => {
+      port.propertyStorageStatus.mockResolvedValue(groups)
+      return { transferred: [], conflicts: [], hintText: null }
+    })
+    mount()
+    await open()
+    fireEvent.click(await (await stackCards()).findByText("Понятно"))
+    await waitFor(() => expect(port.acknowledgeOldVersionProperties).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(oldCard()).toBeNull())
+  })
+
+  it("stays with a count of the notes that need a choice, and keeps the conflict card", async () => {
+    port.checkOldVersionPropertyEdits.mockResolvedValue({
+      transferred: [],
+      conflicts: [],
+      hintText: null,
+    })
+    port.propertyStorageStatus.mockResolvedValue(warned)
+    port.acknowledgeOldVersionProperties.mockResolvedValue({
+      transferred: [],
+      conflicts: ["N1", "N9"],
+      hintText: null,
+    })
+    mount()
+    await open()
+    fireEvent.click(await (await stackCards()).findByText("Понятно"))
+    expect(await (await stackCards()).findByText(/Нужен выбор у заметок: 2/)).toBeTruthy()
+    expect(screen.getByTestId("note-notice-properties-old-conflict")).toBeTruthy()
+    expect(oldCard()).not.toBeNull()
   })
 })

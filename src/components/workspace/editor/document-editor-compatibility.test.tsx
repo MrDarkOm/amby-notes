@@ -15,7 +15,6 @@ vi.mock("./document-actions", () => ({
   FilePickerModal: () => null,
   LayerConfirmDialog: () => null,
 }))
-vi.mock("./note-pdf-export", () => ({ NotePdfExport: () => null, NotePdfExportDialog: () => null }))
 vi.mock("./document-body", () => ({
   DocumentBody: (props: DocumentBodyProps) => {
     rendered.bodies.push(props)

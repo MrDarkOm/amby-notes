@@ -45,13 +45,13 @@ export function ViewSortEditor({
   return (
     <div className="space-y-2">
       {sorts.length === 0 && (
-        <p className="px-1 py-2 text-xs text-muted-foreground">{t("databaseSort.empty")}</p>
+        <p className="px-1 py-2 text-xs text-fg-muted">{t("databaseSort.empty")}</p>
       )}
       {sorts.map((sort, index) => {
         const key = fieldKey(sort.field) ?? TITLE_KEY
         return (
           <div key={`${key}-${index}`} className="flex items-center gap-1.5">
-            <span className="w-12 shrink-0 text-[11px] text-muted-foreground">
+            <span className="w-12 shrink-0 text-2xs text-fg-muted">
               {index === 0 ? t("databaseSort.first") : t("databaseSort.then")}
             </span>
             <AmbySelect
@@ -133,7 +133,7 @@ export function ViewSortEditor({
           <Button
             variant="ghost"
             size="sm"
-            className="h-8 px-2 text-xs text-muted-foreground"
+            className="h-8 px-2 text-xs text-fg-muted"
             disabled={disabled}
             onClick={() => onChange([])}
           >

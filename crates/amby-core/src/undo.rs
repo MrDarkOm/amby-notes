@@ -104,6 +104,31 @@ fn exists(path: &Path) -> bool {
     fs::symlink_metadata(path).is_ok()
 }
 
+fn is_spelling_alias(old: &Path, current: &Path) -> bool {
+    if old == current
+        || old.components().count() != current.components().count()
+        || !crate::bundle::same_filesystem_entry(current, old).unwrap_or(false)
+    {
+        return false;
+    }
+
+    // Case variants on an insensitive filesystem alias one directory entry.
+    // Two actual names on a sensitive filesystem can also share an inode (hard links).
+    old.ancestors()
+        .zip(current.ancestors())
+        .all(|(old, current)| {
+            if old.file_name() == current.file_name() {
+                return true;
+            }
+            let (Some(name), Some(parent)) = (old.file_name(), old.parent()) else {
+                return false;
+            };
+            fs::read_dir(parent).is_ok_and(|mut entries| {
+                entries.all(|entry| entry.is_ok_and(|entry| entry.file_name() != name))
+            })
+        })
+}
+
 /// The item is where the rename or the move left it, and its old place is free. Refuses with
 /// `UndoItemMoved` otherwise. `old_root` is the place the item comes back to.
 pub fn check_location(
@@ -111,12 +136,18 @@ pub fn check_location(
     primary_path: &str,
     old_root: &Path,
     path_changes: &[PathChange],
+    renamed_from: Option<&Path>,
 ) -> Result<(), StorageError> {
     let primary = confined(vault, primary_path)?;
     if !exists(&primary) {
         return Err(moved("The item is no longer where the operation left it"));
     }
-    if exists(old_root) {
+    if exists(old_root)
+        && !renamed_from.is_some_and(|original| {
+            let current_root = rename_old_root(vault, Path::new(primary_path), original);
+            is_spelling_alias(old_root, &current_root)
+        })
+    {
         return Err(moved("The old place of the item is taken"));
     }
     for change in path_changes {
@@ -126,8 +157,33 @@ pub fn check_location(
         if !exists(&confined(vault, &change.new_path)?) {
             return Err(moved(format!("Moved since: {}", change.new_path)));
         }
-        if exists(&confined(vault, &change.old_path)?) {
+        if exists(&confined(vault, &change.old_path)?)
+            && !(renamed_from.is_some()
+                && is_spelling_alias(Path::new(&change.old_path), Path::new(&change.new_path)))
+        {
             return Err(moved(format!("Old place taken: {}", change.old_path)));
+        }
+    }
+    Ok(())
+}
+
+/// Refuse to collapse a promoted target if the bundle now holds another entry.
+pub fn check_move_target(
+    target: &Path,
+    old_root: &Path,
+    changes: &[PathChange],
+) -> Result<(), StorageError> {
+    let Some(dir) = crate::bundle::converted_move_target(target, changes) else {
+        return Ok(());
+    };
+    for entry in fs::read_dir(dir).map_err(|error| StorageError::from_io(&error))? {
+        let name = entry
+            .map_err(|error| StorageError::from_io(&error))?
+            .file_name();
+        if Some(name.as_os_str()) != target.file_name()
+            && Some(name.as_os_str()) != old_root.file_name()
+        {
+            return Err(moved("The target bundle contains an added item"));
         }
     }
     Ok(())
@@ -248,6 +304,10 @@ pub fn reverse_paths(vault: &Path, record: &UndoRecord) -> Result<FsMutationResu
                 inverse_changes(path_changes),
             ))
         }
-        UndoRecord::Merge { .. } => Err("A merge is not undone by moving paths".into()),
+        UndoRecord::Merge { .. }
+        | UndoRecord::Archive { .. }
+        | UndoRecord::DeleteSnapshot { .. } => {
+            Err("This operation is not undone by moving paths".into())
+        }
     }
 }

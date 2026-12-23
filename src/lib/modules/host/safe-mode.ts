@@ -105,7 +105,7 @@ export class QuarantineManager {
   }
 
   releaseFromQuarantine(moduleId: string): void {
-    this.records.delete(moduleId)
+    if (!this.records.delete(moduleId)) return
     this.saveToStorage()
   }
 

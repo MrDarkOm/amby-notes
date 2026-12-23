@@ -5,6 +5,7 @@
 
 import { commands } from "@/lib/bindings"
 import { isTauri } from "@/lib/storage"
+import type { Result } from "@/lib/storage/ipc-result"
 import type {
   AccountOverview,
   ApprovalKind,
@@ -12,7 +13,6 @@ import type {
   ConflictVersions,
   GroupConflictVersions,
   NotePick,
-  Result,
   SpaceTarget,
   SpaceView,
   SyncError,

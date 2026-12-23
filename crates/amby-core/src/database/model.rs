@@ -143,6 +143,7 @@ pub struct DatabasePropertySummary {
     pub property_type: String,
     pub config_json: String,
     pub options: Vec<DatabaseOptionSummary>,
+    pub yaml_key: Option<String>,
 }
 
 /// A summary deliberately contains no filesystem path. Resource resolution

@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { useTranslation } from "react-i18next"
-import { Bug, FolderOpen, Terminal } from "lucide-react"
+import { Bug, FolderOpen, Palette, Terminal } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
 import {
@@ -15,8 +15,9 @@ import {
 import { useSettingsStore } from "../use-settings-store"
 import { type LogLevelPref } from "../app-config"
 import { Row, selectTrigger } from "./settings-common"
-import { LogViewerDialog } from "./log-viewer-dialog"
+import { LazyLogViewerDialog } from "./lazy-log-viewer-dialog"
 import { isTauri, openDebugLogFolder, toggleDebugDevtools } from "@/lib/storage"
+import { DESIGN_REFERENCE_RETURN_KEY } from "@/dev/design-reference-return"
 import { useDebugStore } from "./use-debug-store"
 
 export function DebugSettings() {
@@ -97,7 +98,7 @@ export function DebugSettings() {
               type="button"
               variant="outline"
               size="icon"
-              className="size-8 text-muted-foreground hover:text-foreground"
+              className="size-8 text-fg-muted hover:text-fg"
               title={t("settings.debug.openLogsFolder")}
               onClick={() => void runAction(openDebugLogFolder)}
             >
@@ -116,6 +117,20 @@ export function DebugSettings() {
         </div>
       </Row>
 
+      <Row
+        label={t("settings.debug.systemContextMenu")}
+        hint={t("settings.debug.systemContextMenuHint")}
+      >
+        <Switch
+          checked={prefs.systemContextMenu}
+          onCheckedChange={(systemContextMenu) =>
+            void setPrefs({ systemContextMenu }).catch(() =>
+              setActionError(t("settings.debug.configFailed")),
+            )
+          }
+        />
+      </Row>
+
       {isTauri() && (
         <Row label={t("settings.debug.devtoolsTitle")} hint={t("settings.debug.openDevToolsHint")}>
           <Button
@@ -131,12 +146,34 @@ export function DebugSettings() {
         </Row>
       )}
 
+      {import.meta.env.DEV && (
+        <Row
+          label={t("settings.debug.designReference")}
+          hint={t("settings.debug.designReferenceHint")}
+        >
+          <Button asChild variant="outline" size="sm" className="gap-1.5">
+            <a
+              href="?ambyView=design-reference"
+              // The desktop window has no tabs: open the page in place and let it lead back here.
+              target={isTauri() ? undefined : "_blank"}
+              rel="noreferrer"
+              onClick={() =>
+                sessionStorage.setItem(DESIGN_REFERENCE_RETURN_KEY, window.location.href)
+              }
+            >
+              <Palette className="size-3.5" />
+              {t("settings.debug.openDesignReference")}
+            </a>
+          </Button>
+        </Row>
+      )}
+
       {(actionError || status.transportError || status.backend?.fileError) && (
         <div className="amby-debug-settings-error" role="status">
           {actionError ?? status.transportError ?? status.backend?.fileError}
         </div>
       )}
-      <LogViewerDialog open={viewerOpen} onOpenChange={setViewerOpen} />
+      <LazyLogViewerDialog open={viewerOpen} onOpenChange={setViewerOpen} />
     </>
   )
 }

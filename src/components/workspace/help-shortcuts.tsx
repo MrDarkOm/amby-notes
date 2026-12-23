@@ -1,3 +1,5 @@
+import { Kbd } from "@/components/ui/primitives"
+import { Button } from "@/components/ui/button"
 import * as React from "react"
 import * as TabsPrimitive from "@radix-ui/react-tabs"
 import { ChevronDown, Search } from "lucide-react"
@@ -98,9 +100,11 @@ export function HelpShortcuts({ context }: { context: HelpContext }) {
 
   return (
     <section className="amby-help-shortcuts" aria-label={t("help.guide.shortcuts")}>
-      <button
+      <Button
+        variant={null}
+        size={null}
         type="button"
-        className="amby-help-section-label amby-help-section-toggle"
+        className="amby-help-section-label amby-help-section-toggle h-auto min-w-0 shrink text-left text-sm/[inherit] whitespace-normal focus-visible:ring-0"
         aria-expanded={!collapsed}
         aria-controls={bodyId}
         title={t(collapsed ? "help.guide.expandShortcuts" : "help.guide.collapseShortcuts")}
@@ -119,7 +123,7 @@ export function HelpShortcuts({ context }: { context: HelpContext }) {
             <ChevronDown size={14} />
           </motion.span>
         </span>
-      </button>
+      </Button>
       <TabsPrimitive.Root
         id={bodyId}
         hidden={collapsed}
@@ -156,7 +160,7 @@ export function HelpShortcuts({ context }: { context: HelpContext }) {
               visible.map((entry) => (
                 <div key={entry.label} className="amby-help-shortcut-row">
                   <span>{entry.label}</span>
-                  <kbd>{entry.key}</kbd>
+                  <Kbd className="leading-[inherit]">{entry.key}</Kbd>
                 </div>
               ))
             ) : (

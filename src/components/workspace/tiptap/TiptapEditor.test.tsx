@@ -604,3 +604,19 @@ it("offers a page or a database view from the plus menu and lets a new page be t
   expect(saved === undefined || saved === "# Goals\n\nA\n\n# Plans\n\nB").toBe(true)
   localStorage.removeItem('amby:note-pages:v1:["","plus-menu-test"]')
 })
+
+// ProseMirror calls a selection the mouse made "pointer" only when the browser reports it within
+// 50 ms; a busy machine reports later. The press itself must authorise the save, or the toolbar
+// formats the text on screen and nothing reaches the file.
+it("saves formatting applied with the mouse when the selection is reported late", async () => {
+  const { editor, editable, onChange } = await mountEdited()
+  fireEvent.pointerDown(editable, { button: 0 })
+  act(() => {
+    editor.commands.setTextSelection({ from: 1, to: 9 })
+    editor.chain().toggleMark("highlight").run()
+  })
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(250)
+  })
+  expect(onChange).toHaveBeenCalledWith("==Original== text")
+})

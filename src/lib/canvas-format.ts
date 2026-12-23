@@ -315,13 +315,13 @@ export interface CanvasEdgeData {
 
 function sizeOf(node: CanvasFlowNode): { width: number; height: number } {
   const w =
-    (node.style?.width as number | undefined) ??
     (node.width as number | undefined) ??
+    (node.style?.width as number | undefined) ??
     (node.measured?.width as number | undefined) ??
     250
   const h =
-    (node.style?.height as number | undefined) ??
     (node.height as number | undefined) ??
+    (node.style?.height as number | undefined) ??
     (node.measured?.height as number | undefined) ??
     120
   return { width: Number(w), height: Number(h) }
@@ -428,13 +428,13 @@ export interface Rect {
 
 export function nodeRect(node: CanvasFlowNode): Rect {
   const width =
-    (node.style?.width as number | undefined) ??
     (node.width as number | undefined) ??
+    (node.style?.width as number | undefined) ??
     (node.measured?.width as number | undefined) ??
     250
   const height =
-    (node.style?.height as number | undefined) ??
     (node.height as number | undefined) ??
+    (node.style?.height as number | undefined) ??
     (node.measured?.height as number | undefined) ??
     120
   return { x: node.position.x, y: node.position.y, width: Number(width), height: Number(height) }

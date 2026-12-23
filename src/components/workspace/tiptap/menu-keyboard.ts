@@ -30,7 +30,7 @@ export function revealRow(row: HTMLElement | null | undefined) {
   else if (bottom > edgeBottom) container.scrollTop += bottom - edgeBottom
 }
 
-/** Marks the row the keyboard is on (and only that one) for the style in `app.css`. */
+/** Marks the row the keyboard is on (and only that one) for the style in `areas/editor-menus.css`. */
 export function markActiveRow(rows: ArrayLike<HTMLElement>, active: number) {
   for (let index = 0; index < rows.length; index++) {
     if (index === active) rows[index].setAttribute("data-kbd-active", "true")

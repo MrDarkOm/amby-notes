@@ -186,7 +186,8 @@ pub fn validate_journal(journal: &Journal) -> Result<(), ProjectError> {
 pub fn create_journal(vault: &Path, journal: &Journal) -> Result<(), ProjectError> {
     validate_journal(journal)?;
     let directory = journal_dir(vault);
-    fs::create_dir_all(&directory).map_err(|error| failure(error.to_string()))?;
+    crate::atomic_fs::create_dir_all_with_retry(&directory)
+        .map_err(|error| failure(error.to_string()))?;
     let path = journal_path(vault, &journal.operation_id);
     let bytes = journal_bytes(journal)?;
     durable::create_new(&path, &bytes, LABEL).map_err(failure)

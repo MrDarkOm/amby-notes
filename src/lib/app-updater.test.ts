@@ -326,13 +326,16 @@ describe("flushing edits before the update replaces the program (SAVE-04)", () =
 })
 
 describe("native update channels", () => {
-  it("passes the chosen channel to the native check for manual and startup checks", async () => {
-    const { checkForAppUpdate, runAutomaticAppUpdate } = await import("./app-updater")
-    await checkForAppUpdate("beta")
-    expect(native.check).toHaveBeenLastCalledWith("beta", 30_000)
-    await runAutomaticAppUpdate("beta")
-    expect(native.check).toHaveBeenLastCalledWith("beta", 5_000)
-  })
+  it.each(["beta", "dev"] as const)(
+    "passes %s to the native check for manual and startup checks",
+    async (channel) => {
+      const { checkForAppUpdate, runAutomaticAppUpdate } = await import("./app-updater")
+      await checkForAppUpdate(channel)
+      expect(native.check).toHaveBeenLastCalledWith(channel, 30_000)
+      await runAutomaticAppUpdate(channel)
+      expect(native.check).toHaveBeenLastCalledWith(channel, 5_000)
+    },
+  )
 
   it("shows the beta release identity instead of losing its build number", async () => {
     const { getCurrentAppVersion } = await import("./app-updater")

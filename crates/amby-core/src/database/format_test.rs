@@ -379,6 +379,60 @@ fn st03_select_status_multiselect_rename_resilience() {
     assert_eq!(parsed_id, val);
 }
 
+/// docs/road/agent-tasks.md, step 1: names match in any case of every script, and an exact ID or
+/// name outranks a name in another case, which outranks an alias.
+#[test]
+fn options_match_in_any_script_and_an_exact_name_wins() {
+    let option = |id: &str, name: &str, aliases: &[&str]| SelectOption {
+        id: id.into(),
+        name: name.into(),
+        color: "#3b82f6".into(),
+        aliases: aliases.iter().map(|alias| (*alias).to_owned()).collect(),
+        extra: Default::default(),
+    };
+    let definition = PropertyDefinition::Select(PropertyFields {
+        id: "01JSEL000000000000000000001".into(),
+        name: "Этап".into(),
+        page_visibility: "alwaysShow".into(),
+        yaml_binding: None,
+        config: SelectConfig {
+            options: vec![
+                option("a", "ГОТОВО", &["Сдано", "новое"]),
+                option("b", "Готово", &[]),
+                option("c", "Новое", &["Black"]),
+                option("d", "black", &[]),
+            ],
+            extra: Default::default(),
+        },
+        extra: Default::default(),
+    });
+    for (name, id) in [
+        ("ГОТОВО", Some("a")),
+        ("Готово", Some("b")),
+        ("сдано", Some("a")),
+        ("НОВОЕ", Some("c")),
+        ("новое", Some("c")),
+        ("BLACK", Some("d")),
+        ("d", Some("d")),
+        (" Новое ", Some("c")),
+        ("нет", None),
+        ("", None),
+    ] {
+        assert_eq!(definition.find_option_id(name), id, "{name:?}");
+    }
+    let parsed = frontmatter_value_to_property_value(
+        &serde_yaml::Value::String("сдано".into()),
+        &definition,
+    );
+    assert_eq!(
+        parsed,
+        Some(PropertyValue::Select {
+            option_id: "a".into(),
+            extra: Default::default()
+        })
+    );
+}
+
 #[test]
 fn st03_empty_and_zero_values_handling() {
     let num_def = PropertyDefinition::Number(PropertyFields {

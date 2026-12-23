@@ -6,7 +6,7 @@ export type NoticeLevel = "danger" | "decision" | "warning" | "info" | "success"
 
 /**
  * What a level looks like: the icon, the colour of the icon and the frame. The colours are the theme
- * tokens `--notice-{level}-{bg,fg,border}` (src/themes/app.css), never a palette class. Every class is
+ * tokens `--notice-{level}-{bg,fg,border}` (src/themes/tokens/color.css), never a palette class. Every class is
  * written out in full so that Tailwind can find it.
  */
 export const NOTICE_LOOK: Record<
@@ -21,38 +21,38 @@ export const NOTICE_LOOK: Record<
 > = {
   danger: {
     Icon: OctagonAlert,
-    icon: "text-[color:var(--notice-danger-fg)]",
-    frame: "bg-[color:var(--notice-danger-bg)] border-[color:var(--notice-danger-border)]",
-    dot: "bg-[color:var(--notice-danger-fg)]",
-    stripe: "border-l-[color:var(--notice-danger-fg)]",
+    icon: "text-danger-fg",
+    frame: "bg-danger-soft border-danger-line",
+    dot: "bg-danger-fg",
+    stripe: "border-l-danger-fg",
   },
   decision: {
     Icon: TriangleAlert,
-    icon: "text-[color:var(--notice-decision-fg)]",
-    frame: "bg-[color:var(--notice-decision-bg)] border-[color:var(--notice-decision-border)]",
-    dot: "bg-[color:var(--notice-decision-fg)]",
-    stripe: "border-l-[color:var(--notice-decision-fg)]",
+    icon: "text-decision-fg",
+    frame: "bg-decision-soft border-decision-line",
+    dot: "bg-decision-fg",
+    stripe: "border-l-decision-fg",
   },
   warning: {
     Icon: CircleAlert,
-    icon: "text-[color:var(--notice-warning-fg)]",
-    frame: "bg-[color:var(--notice-warning-bg)] border-[color:var(--notice-warning-border)]",
-    dot: "bg-[color:var(--notice-warning-fg)]",
-    stripe: "border-l-[color:var(--notice-warning-fg)]",
+    icon: "text-warning-fg",
+    frame: "bg-warning-soft border-warning-line",
+    dot: "bg-warning-fg",
+    stripe: "border-l-warning-fg",
   },
   info: {
     Icon: Info,
-    icon: "text-[color:var(--notice-info-fg)]",
-    frame: "bg-[color:var(--notice-info-bg)] border-[color:var(--notice-info-border)]",
-    dot: "bg-[color:var(--notice-info-fg)]",
-    stripe: "border-l-[color:var(--notice-info-fg)]",
+    icon: "text-info-fg",
+    frame: "bg-info-soft border-info-line",
+    dot: "bg-info-fg",
+    stripe: "border-l-info-fg",
   },
   success: {
     Icon: CircleCheck,
-    icon: "text-[color:var(--notice-success-fg)]",
-    frame: "bg-[color:var(--notice-success-bg)] border-[color:var(--notice-success-border)]",
-    dot: "bg-[color:var(--notice-success-fg)]",
-    stripe: "border-l-[color:var(--notice-success-fg)]",
+    icon: "text-success-fg",
+    frame: "bg-success-soft border-success-line",
+    dot: "bg-success-fg",
+    stripe: "border-l-success-fg",
   },
 }
 
@@ -75,7 +75,7 @@ export function noticeFrameClass(level: NoticeLevel): string {
  * the icon. The one place that says it, for the cards of the stack, the toasts and the lines of the journal.
  */
 export function noticeCalmClass(level: NoticeLevel): string {
-  return `border border-border/70 bg-card border-l-[3px] ${NOTICE_LOOK[level].stripe}`
+  return `border border-line/70 bg-surface-raised border-l-[3px] ${NOTICE_LOOK[level].stripe}`
 }
 
 /**

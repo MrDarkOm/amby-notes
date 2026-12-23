@@ -1,13 +1,6 @@
+import { Spinner } from "@/components/ui/primitives"
 import * as React from "react"
-import {
-  AlertTriangle,
-  ChevronDown,
-  Database,
-  Ellipsis,
-  FileText,
-  Loader2,
-  RefreshCw,
-} from "lucide-react"
+import { AlertTriangle, ChevronDown, Database, Ellipsis, FileText, RefreshCw } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { databaseDiagnosticText } from "@/lib/database-errors"
@@ -19,7 +12,6 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
 import { ViewIcon } from "../database/view-icon"
-import { MotionSpinner } from "@/lib/motion"
 import type { PanelRenderProps } from "../panel-registry"
 import { useDatabaseStore } from "../database/database-store"
 import { buildBreadcrumb } from "../editor/document-breadcrumbs-utils"
@@ -78,12 +70,12 @@ function DiagnosticHint({ message }: { message: string }) {
             }
           }}
         >
-          <AlertTriangle className="size-3.5 text-amber-600 dark:text-amber-500" />
+          <AlertTriangle className="size-3.5 text-warning-fg" />
         </Button>
       </PopoverAnchor>
       <PopoverContent
         align="end"
-        className="whitespace-pre-line break-words text-xs"
+        className="whitespace-pre-line wrap-break-word text-xs"
         onInteractOutside={(event) => {
           if (event.target instanceof Node && trigger.current?.contains(event.target))
             event.preventDefault()
@@ -160,33 +152,29 @@ export function DatabasesPanel({
       )}
       {!databaseRuntimeEnabled ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 px-5 text-center">
-          <Database className="size-7 text-muted-foreground" />
+          <Database className="size-7 text-fg-muted" />
           <p className="text-xs font-medium">{t("databasePanel.disabledTitle")}</p>
-          <p className="text-[11px] text-muted-foreground">
-            {t("databasePanel.disabledDescription")}
-          </p>
+          <p className="text-2xs text-fg-muted">{t("databasePanel.disabledDescription")}</p>
         </div>
       ) : status === "loading" ? (
-        <div className="flex flex-1 items-center justify-center text-muted-foreground">
-          <MotionSpinner>
-            <Loader2 className="size-4" />
-          </MotionSpinner>
+        <div className="flex flex-1 items-center justify-center text-fg-muted">
+          <Spinner />
         </div>
       ) : status === "error" ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 px-5 text-center">
-          <AlertTriangle className="size-7 text-amber-600 dark:text-amber-500" />
+          <AlertTriangle className="size-7 text-warning-fg" />
           <p className="text-xs font-medium">{t("databasePanel.loadFailed")}</p>
-          <p className="break-words text-[11px] text-muted-foreground">{error}</p>
+          <p className="wrap-break-word text-2xs text-fg-muted">{error}</p>
         </div>
       ) : databases.length === 0 ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 px-5 text-center">
-          <RefreshCw className="size-7 text-muted-foreground" />
+          <RefreshCw className="size-7 text-fg-muted" />
           <p className="text-xs font-medium">{t("databasePanel.empty")}</p>
-          <p className="text-[11px] text-muted-foreground">{t("databasePanel.emptyHint")}</p>
+          <p className="text-2xs text-fg-muted">{t("databasePanel.emptyHint")}</p>
         </div>
       ) : visibleDatabases.length === 0 ? (
         <div className="flex flex-1 items-center justify-center px-5 text-center">
-          <p className="text-[11px] text-muted-foreground">{t("databasePanel.noResults")}</p>
+          <p className="text-2xs text-fg-muted">{t("databasePanel.noResults")}</p>
         </div>
       ) : (
         <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
@@ -194,25 +182,27 @@ export function DatabasesPanel({
             {visibleDatabases.map(({ database, item, location, warnings }) => (
               <div
                 key={database.databaseId}
-                className="flex items-center gap-1 rounded-md hover:bg-accent/40 has-[[aria-current=page]]:bg-accent/40"
+                className="flex items-center gap-1 rounded-md hover:bg-surface-hover/40 has-aria-[current=page]:bg-surface-hover/40"
               >
                 <button
                   type="button"
-                  className="flex min-w-0 flex-1 items-start gap-2 rounded-md px-2 py-1.5 text-left"
+                  className={
+                    /* The database summary is the hit area for the icon, title, and metadata beside the row actions. */ "flex min-w-0 flex-1 items-start gap-2 rounded-md px-2 py-1.5 text-left"
+                  }
                   aria-current={item?.id === selectedId ? "page" : undefined}
                   onClick={() => onOpenDatabase?.(database.databaseId, database.title)}
                 >
                   <IconValue
                     value={database.icon ?? undefined}
                     className="mt-0.5 size-4 shrink-0"
-                    fallback={<Database className="mt-0.5 size-4 shrink-0 text-muted-foreground" />}
+                    fallback={<Database className="mt-0.5 size-4 shrink-0 text-fg-muted" />}
                   />
                   <span className="min-w-0 flex-1">
-                    <span className="block whitespace-normal break-words text-xs leading-4 [overflow-wrap:anywhere]">
+                    <span className="block whitespace-normal text-xs leading-4 wrap-anywhere">
                       {database.title}
                     </span>
                     <span
-                      className="block whitespace-normal break-words text-[10px] leading-4 text-muted-foreground [overflow-wrap:anywhere]"
+                      className="block whitespace-normal text-3xs leading-4 text-fg-muted wrap-anywhere"
                       title={location || undefined}
                     >
                       {location || t("databasePanel.locationUnavailable")}

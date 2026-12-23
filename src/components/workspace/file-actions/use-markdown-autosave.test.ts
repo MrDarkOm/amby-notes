@@ -9,6 +9,7 @@ import * as storage from "@/lib/storage"
 import * as recoveryDrafts from "@/lib/recovery-drafts"
 import { useNoteNoticesStore } from "../note-notices/use-note-notices-store"
 import { useNoticeToastStore } from "../notices/use-notice-toasts-store"
+import { publishBurstDraft } from "../autosave/burst-draft"
 import {
   clearSourceRewriteSnapshots,
   pendingSourceRewriteSnapshot,
@@ -35,7 +36,7 @@ describe("useMarkdownAutosave", () => {
     })
   })
 
-  it("publishes a successful save revision before slow property loading completes", async () => {
+  it("completes a successful save and publishes its revision while properties are still loading", async () => {
     const doc: Document = {
       id: "note-1",
       title: "Note",
@@ -77,10 +78,15 @@ describe("useMarkdownAutosave", () => {
       saving = result.current.autosave.flush(result.current.autosaveKey(doc.id))
     })
     await vi.waitFor(() => expect(useDocStore.getState().openDocs[doc.id].revision).toBe("after"))
-    expect(result.current.autosave.inspect(result.current.autosaveKey(doc.id))?.inFlight).toBe(true)
+    await vi.waitFor(() =>
+      expect(result.current.autosave.inspect(result.current.autosaveKey(doc.id))?.inFlight).toBe(
+        false,
+      ),
+    )
+    expect(useDocStore.getState().unsavedFileIds.has(doc.id)).toBe(false)
     act(() => result.current.handleContentChange(doc.id, "newer unsaved text"))
     expect(useDocStore.getState().unsavedFileIds.has(doc.id)).toBe(true)
-    // Finish only the first save, leaving the newer edit queued.
+    // Let the first save's property read return while a newer body is queued.
     result.current.autosave.pause(result.current.autosaveKey(doc.id))
     await act(async () => {
       finishProperties()
@@ -88,6 +94,60 @@ describe("useMarkdownAutosave", () => {
     })
     expect(useDocStore.getState().openDocs[doc.id].content).toBe("newer unsaved text")
     expect(useDocStore.getState().unsavedFileIds.has(doc.id)).toBe(true)
+    result.current.autosave.cancelGeneration(1)
+  })
+
+  it("clears the recovery draft in the active vault when the coordinator predates activation", async () => {
+    const doc: Document = {
+      id: "note-scope",
+      title: "Note",
+      path: "/vault/Note.md",
+      content: "saved",
+      source: "saved",
+      revision: "before",
+      created: "",
+      modified: "",
+      wordCount: 1,
+    }
+    useDocStore.getState().setDoc(doc.id, doc)
+    vi.spyOn(storage, "writeNote").mockResolvedValue({
+      path: doc.path,
+      revision: "after",
+      indexState: "healthy",
+      warnings: [],
+    })
+    vi.spyOn(storage, "getNoteProperties").mockResolvedValue({
+      hasFrontmatter: false,
+      properties: [],
+      customProperties: [],
+    })
+    const discard = vi.spyOn(recoveryDrafts, "discardRecoveryDraft").mockResolvedValue()
+    const initialProps: { vault: string | null; backendGeneration: number | null } = {
+      vault: null,
+      backendGeneration: null,
+    }
+    const { result, rerender } = renderHook(
+      ({ vault, backendGeneration }) =>
+        useMarkdownAutosave({
+          vault,
+          autosaveGeneration: 1,
+          backendGeneration,
+          windowLabel: "main",
+          applyMutationResult: vi.fn(),
+        }),
+      { initialProps },
+    )
+
+    // The workspace hook is created before the vault activation completes. A later successful save
+    // must clean the scoped journal entry written after activation.
+    rerender({ vault: "/vault", backendGeneration: 7 })
+    act(() => result.current.handleContentChange(doc.id, "new text"))
+    await act(async () => {
+      await result.current.autosave.flush(result.current.autosaveKey(doc.id))
+    })
+
+    expect(discard).toHaveBeenCalledWith(doc.id, { vault: "/vault", generation: 7 })
+    expect(discard).toHaveBeenCalledWith(doc.path, { vault: "/vault", generation: 7 })
     result.current.autosave.cancelGeneration(1)
   })
 
@@ -272,6 +332,46 @@ describe("useMarkdownAutosave", () => {
     })
     expect(options()).toBeUndefined()
     result.current.autosave.cancelGeneration(1)
+  })
+
+  it("keeps the text of a typing burst as a draft only, and withdraws it when it is taken back (D01)", () => {
+    const doc = { id: "note-1", path: "/vault/Note.md", content: "saved" } as Document
+    useDocStore.getState().setDoc(doc.id, doc)
+    const schedule = vi.spyOn(recoveryDrafts, "scheduleRecoveryDraft").mockReturnValue(undefined)
+    const discard = vi.spyOn(recoveryDrafts, "discardRecoveryDraft").mockResolvedValue(undefined)
+    const { result, unmount } = renderHook(() =>
+      useMarkdownAutosave({
+        vault: "/vault",
+        autosaveGeneration: 1,
+        backendGeneration: 1,
+        windowLabel: "main",
+        applyMutationResult: vi.fn(),
+      }),
+    )
+    const scope = { vault: "/vault", generation: 1 }
+    const key = result.current.autosaveKey(doc.id)
+
+    publishBurstDraft(doc.id, "saved and more")
+    expect(schedule).toHaveBeenLastCalledWith(doc.id, "saved and more", "markdown", doc.path, scope)
+    expect(useDocStore.getState().openDocs[doc.id].content).toBe("saved")
+    expect(result.current.autosave.inspect(key)?.dirty ?? false).toBe(false)
+
+    publishBurstDraft(doc.id, null)
+    expect(discard).toHaveBeenCalledWith(doc.id, scope)
+
+    // An earlier edit still waits for its save: its own text is the draft again.
+    act(() => result.current.handleContentChange(doc.id, "first edit"))
+    discard.mockClear()
+    publishBurstDraft(doc.id, "first edit and more")
+    publishBurstDraft(doc.id, null)
+    expect(discard).not.toHaveBeenCalled()
+    expect(schedule.mock.lastCall?.[1]).toBe("first edit")
+
+    result.current.autosave.cancelGeneration(1)
+    unmount()
+    schedule.mockClear()
+    publishBurstDraft(doc.id, "late")
+    expect(schedule).not.toHaveBeenCalled()
   })
 
   it("does not mark document unsaved or schedule autosave when content is identical", () => {

@@ -8,6 +8,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use serde_json::Value;
+use ureq::http::{header, Request, Response, StatusCode};
 
 /// One response.
 #[derive(Debug, Clone)]
@@ -114,11 +115,16 @@ impl Api {
         // Connections are kept and reused (stage Э4, carried over from Э3): a connection per
         // request filled the table of ports in TIME_WAIT on macOS and long runs failed on the
         // transport. A clone shares the pool.
-        let agent = ureq::AgentBuilder::new()
-            .timeout(Duration::from_secs(120))
+        let agent = ureq::Agent::config_builder()
+            .http_status_as_error(false)
+            .proxy(None)
+            .max_redirects(5)
+            .timeout_connect(Some(Duration::from_secs(30)))
+            .timeout_global(Some(Duration::from_secs(120)))
             .max_idle_connections(64)
             .max_idle_connections_per_host(64)
-            .build();
+            .build()
+            .new_agent();
         Self {
             base: base.trim_end_matches('/').to_string(),
             agent,
@@ -157,30 +163,34 @@ impl Api {
             if attempt > 0 {
                 std::thread::sleep(Duration::from_millis(15 * attempt));
             }
-            let mut request = self.agent.request(method, &url);
+            let mut request = Request::builder().method(method).uri(&url);
             if let Some(token) = token {
-                request = request.set("Authorization", &format!("Bearer {token}"));
+                request = request.header(header::AUTHORIZATION, format!("Bearer {token}"));
             }
             for (name, value) in headers {
-                request = request.set(name, value);
+                request = request.header(*name, *value);
             }
             // The HTTP library can panic (an `expect` while it returns a connection to the pool
             // and the system refuses to reset its timeout, seen on macOS): that is a failure of
             // the transport too, repeated like the others.
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match &body {
-                Body::None => request.call(),
-                Body::Json(value) => request
-                    .set("Content-Type", "application/json")
-                    .send_bytes(value.to_string().as_bytes()),
-                Body::Bytes(bytes) => request
-                    .set("Content-Type", "application/octet-stream")
-                    .send_bytes(bytes),
+                Body::None => self.agent.run(request.body(())?),
+                Body::Json(value) => self.agent.run(
+                    request
+                        .header(header::CONTENT_TYPE, "application/json")
+                        .body(value.to_string())?,
+                ),
+                Body::Bytes(bytes) => self.agent.run(
+                    request
+                        .header(header::CONTENT_TYPE, "application/octet-stream")
+                        .body(bytes.as_slice())?,
+                ),
                 Body::Raw(bytes, content_type) => {
                     let request = match content_type {
-                        Some(content_type) => request.set("Content-Type", content_type),
+                        Some(content_type) => request.header(header::CONTENT_TYPE, *content_type),
                         None => request,
                     };
-                    request.send_bytes(bytes)
+                    self.agent.run(request.body(bytes.as_slice())?)
                 }
             }));
             let Ok(result) = result else {
@@ -188,8 +198,8 @@ impl Api {
                 continue;
             };
             let response = match result {
-                Ok(response) | Err(ureq::Error::Status(_, response)) => response,
-                Err(ureq::Error::Transport(error)) => {
+                Ok(response) => response,
+                Err(error) => {
                     last = Some(error.to_string());
                     continue;
                 }
@@ -231,52 +241,61 @@ impl Api {
         token: Option<&str>,
         wait: Duration,
     ) -> Result<Sse, Resp> {
-        let agent = ureq::AgentBuilder::new()
-            .timeout_connect(Duration::from_secs(10))
-            .timeout_read(wait)
+        let agent = ureq::Agent::config_builder()
+            .http_status_as_error(false)
+            .proxy(None)
+            .max_redirects(5)
+            .timeout_connect(Some(Duration::from_secs(10)))
+            .timeout_per_read(Some(wait))
             .max_idle_connections(0)
-            .build();
+            .build()
+            .new_agent();
         let url = format!("{}{}", self.base, path);
-        let mut request = agent.get(&url).set("Accept", "text/event-stream");
+        let mut request = agent.get(&url).header(header::ACCEPT, "text/event-stream");
         if let Some(token) = token {
-            request = request.set("Authorization", &format!("Bearer {token}"));
+            request = request.header(header::AUTHORIZATION, format!("Bearer {token}"));
         }
         match request.call() {
-            Ok(response) => {
-                let content_type = response.header("content-type").unwrap_or("").to_string();
+            Ok(response) if response.status() == StatusCode::OK => {
+                let content_type = response
+                    .headers()
+                    .get(header::CONTENT_TYPE)
+                    .and_then(|value| value.to_str().ok())
+                    .unwrap_or_default()
+                    .to_string();
                 Ok(Sse {
                     content_type,
-                    reader: BufReader::new(response.into_reader()),
+                    reader: BufReader::new(response.into_body().into_reader()),
                 })
             }
-            Err(ureq::Error::Status(_, response)) => Err(read_response(response)),
-            Err(ureq::Error::Transport(error)) => {
+            Ok(response) => Err(read_response(response)),
+            Err(error) => {
                 panic!("GET {url}: transport failure (is the server running?): {error}")
             }
         }
     }
 }
 
-fn read_response(response: ureq::Response) -> Resp {
+fn read_response(response: Response<ureq::Body>) -> Resp {
     let status = response.status();
     try_read_response(response)
         .unwrap_or_else(|error| panic!("reading the body of HTTP {status} failed: {error}"))
 }
 
 /// The answer with its body; an error when the body cannot be read to the end.
-fn try_read_response(response: ureq::Response) -> Result<Resp, String> {
-    let status = response.status();
-    let headers = response
-        .headers_names()
-        .into_iter()
+fn try_read_response(response: Response<ureq::Body>) -> Result<Resp, String> {
+    let (parts, response_body) = response.into_parts();
+    let status = parts.status.as_u16();
+    let headers = parts
+        .headers
+        .keys()
         .filter_map(|name| {
-            response
-                .header(&name)
-                .map(|value| (name.to_ascii_lowercase(), value.to_string()))
+            let value = parts.headers.get(name)?.to_str().ok()?;
+            Some((name.to_string(), value.to_string()))
         })
         .collect();
     let mut body = Vec::new();
-    response
+    response_body
         .into_reader()
         .read_to_end(&mut body)
         .map_err(|error| format!("reading the body of HTTP {status} failed: {error}"))?;
@@ -306,7 +325,7 @@ impl SseEvent {
 /// An open event stream (П34).
 pub struct Sse {
     pub content_type: String,
-    reader: BufReader<Box<dyn Read + Send + Sync + 'static>>,
+    reader: BufReader<ureq::BodyReader<'static>>,
 }
 
 impl Sse {

@@ -5,6 +5,8 @@ import { AnimatePresence, motion } from "motion/react"
 import { useSettingsStore } from "@/components/workspace/use-settings-store"
 import { motionTransitions } from "@/lib/motion-config"
 
+import { Kbd } from "./primitives"
+import { tooltipRepeatsVisibleText } from "./tooltip-text"
 import { cn } from "@/lib/utils"
 
 type TooltipSide = "left" | "right" | "top" | "bottom"
@@ -29,7 +31,7 @@ function measureTooltip(content: string): { width: number; height: number } {
     ruler.style.lineHeight = "1.25rem"
     ruler.style.whiteSpace = "pre-line"
     ruler.style.wordBreak = "break-word"
-    ruler.className = "border border-border font-sans"
+    ruler.className = "border border-line font-sans"
     document.body.appendChild(ruler)
   }
   ruler.textContent = content
@@ -41,6 +43,7 @@ function measureTooltip(content: string): { width: number; height: number } {
 
 interface TooltipState {
   content: string
+  shortcut?: string
   left: number
   top: number
   side: TooltipSide
@@ -50,6 +53,8 @@ interface TooltipState {
 const TOOLTIP_GAP = 10
 const TOOLTIP_SAFE_WIDTH = 320
 const TOOLTIP_DELAY = 1000
+/** A target wider than this anchors its tooltip at the pointer rather than at its centre. */
+const WIDE_TARGET = 200
 
 /**
  * One visual tooltip system for the application.
@@ -72,6 +77,7 @@ export function TooltipProvider() {
 
   React.useLayoutEffect(() => {
     let keyboardInteraction = true
+    let pointerX: number | null = null
     // The rich editor draws its own document and watches it for changes. Taking the
     // `title` off a link it drew makes it draw the link again, title included, and with
     // several such links in a note this never ends. Only controls inside a node view
@@ -109,6 +115,7 @@ export function TooltipProvider() {
       const content = target.dataset.ambyTooltip
       if (!content || target.matches(":disabled")) return
       if (delayRef.current < 0) return
+      if (tooltipRepeatsVisibleText(target, content)) return
       pendingTargetRef.current = target
       if (showTimerRef.current) clearTimeout(showTimerRef.current)
       showTimerRef.current = setTimeout(() => {
@@ -117,7 +124,10 @@ export function TooltipProvider() {
 
         activeTargetRef.current = target
         const rect = target.getBoundingClientRect()
-        const { width: tipW, height: tipH } = measureTooltip(content)
+        const shortcut = target.dataset.ambyTooltipShortcut
+        const { width: tipW, height: tipH } = measureTooltip(
+          shortcut ? `${content}  ${shortcut}` : content,
+        )
 
         const explicitSide = (target.dataset.tooltipSide ??
           target.closest<HTMLElement>("[data-tooltip-side]")?.dataset.tooltipSide) as
@@ -148,7 +158,15 @@ export function TooltipProvider() {
           }
         }
 
-        const targetCenterX = rect.left + rect.width / 2
+        // A wide row (a menu item, a list row) keeps its tooltip next to the pointer, not in the
+        // middle of the row far from the text.
+        const targetCenterX =
+          rect.width > WIDE_TARGET &&
+          pointerX !== null &&
+          pointerX >= rect.left &&
+          pointerX <= rect.right
+            ? pointerX
+            : rect.left + rect.width / 2
         const targetCenterY = rect.top + rect.height / 2
 
         let left: number
@@ -183,6 +201,7 @@ export function TooltipProvider() {
 
         setTooltip({
           content,
+          shortcut,
           left,
           top,
           side,
@@ -209,6 +228,7 @@ export function TooltipProvider() {
     }
 
     const onPointerOver = (event: PointerEvent) => {
+      pointerX = event.clientX
       const target = getTarget(event)
       if (target && target !== activeTargetRef.current) show(target)
     }
@@ -239,6 +259,7 @@ export function TooltipProvider() {
           focusedEl &&
           (focusedEl.matches(":focus-visible") || target.matches(":focus-visible"))
         ) {
+          pointerX = null
           show(target)
         }
       } catch {
@@ -320,7 +341,7 @@ export function TooltipProvider() {
         <motion.div
           key={`${tooltip.content}:${tooltip.left}:${tooltip.top}`}
           role="tooltip"
-          className="pointer-events-none fixed z-[100] max-w-[320px] break-words whitespace-pre-line rounded-lg border border-border bg-popover px-3 py-1.5 text-[13px] font-medium text-foreground shadow-xl"
+          className="pointer-events-none fixed z-tooltip max-w-[320px] wrap-break-word whitespace-pre-line rounded-lg border border-line bg-surface-overlay px-3 py-1.5 text-[13px] font-medium text-fg shadow-4"
           initial={{
             opacity: 0,
             y: tooltip.side === "bottom" ? -4 : tooltip.side === "top" ? 4 : 0,
@@ -341,7 +362,7 @@ export function TooltipProvider() {
         >
           <span
             className={cn(
-              "absolute size-2 rotate-45 border-border bg-popover",
+              "absolute size-2 rotate-45 border-line bg-surface-overlay",
               tooltip.side === "right" && "border-b border-l -translate-y-1/2",
               tooltip.side === "left" && "border-r border-t -translate-y-1/2",
               tooltip.side === "bottom" && "border-l border-t -translate-x-1/2",
@@ -350,8 +371,9 @@ export function TooltipProvider() {
             style={tooltip.arrowStyle}
           />
           {tooltip.content.split("\n")[0]}
+          {tooltip.shortcut && <Kbd className="ml-2">{tooltip.shortcut}</Kbd>}
           {tooltip.content.includes("\n") && (
-            <span className="mt-0.5 block text-[11px] font-normal text-muted-foreground">
+            <span className="mt-0.5 block text-[11px] font-normal text-fg-muted">
               {tooltip.content.slice(tooltip.content.indexOf("\n") + 1)}
             </span>
           )}

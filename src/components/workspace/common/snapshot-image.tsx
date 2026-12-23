@@ -42,7 +42,7 @@ export function SnapshotImage({ node, extension }: NodeViewProps) {
           onError={() => setIndex((current) => current + 1)}
         />
       ) : (
-        <span className="text-xs text-muted-foreground">
+        <span className="text-xs text-fg-muted">
           {t("snapshotPreview.image", { name: node.attrs.alt || src })}
         </span>
       )}

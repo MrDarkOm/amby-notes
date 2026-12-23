@@ -23,6 +23,8 @@ fn service_folders_and_litter_are_excluded() {
         ".amby/something-unknown.json",
         ".a.md.amby-tmp-3f",
         "Notes/.report.docx.amby-tmp-9",
+        ".amby-tmp-cli-01ARZ3NDEKTSV4RRFFQ69G5FAV",
+        "Notes/.amby-tmp-cli-01ARZ3NDEKTSV4RRFFQ69G5FAV",
         ".DS_Store",
         "Notes/.DS_Store",
         "._a.md",

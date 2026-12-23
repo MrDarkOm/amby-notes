@@ -3,6 +3,7 @@
 import * as React from "react"
 
 import { cn } from "@/lib/utils"
+import { userColorStyle } from "@/themes/user-color-style"
 import { EmojiGlyph } from "@/components/ui/emoji-glyph"
 import { parseIconValue } from "./icon-values"
 import { KNOWN_ICONS } from "./tree/tree-types"
@@ -33,7 +34,7 @@ export function IconValue({
       <Icon
         aria-hidden="true"
         className={cn("size-5", className)}
-        style={{ color }}
+        style={userColorStyle({ color })}
         data-amby-icon-color={color ? color.toLowerCase() : undefined}
       />
     )
@@ -46,7 +47,7 @@ export function IconValue({
       <span
         aria-hidden="true"
         className={cn(
-          "inline-flex items-center justify-center leading-none select-none text-[13px]",
+          "inline-flex items-center justify-center leading-none select-none text-ui",
           className,
         )}
       >

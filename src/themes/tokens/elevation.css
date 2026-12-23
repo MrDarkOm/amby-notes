@@ -1,0 +1,33 @@
+/* Elevation. The scale --shadow-1..4 and the layers --z-* live in
+   packages/plugin-api/theme.css; the steps use the same value in both modes (neutral black at
+   low alpha). Component shadows preserve their own edge and inset geometry. */
+
+:root {
+  --shadow-database-frozen-edge: 6px 0 8px -6px
+    color-mix(in oklab, var(--palette-black) 22%, transparent);
+  --shadow-database-peek-side: -6px 0 18px
+    color-mix(in oklab, var(--palette-black) 18%, transparent);
+  --shadow-activity-bar-drop-target: inset 0 0 0 2px
+    color-mix(in oklab, var(--color-activity-bar-drop-target) 50%, transparent);
+  --shadow-editor-wikilink-bevel: 0 1px 0 color-mix(in oklab, var(--palette-white) 5%, transparent)
+    inset;
+  --shadow-editor-image-resizer:
+    0 0 0 1px color-mix(in srgb, var(--color-surface) 30%, transparent),
+    0 1px 4px color-mix(in oklab, var(--palette-black) 25%, transparent);
+  --shadow-editor-image-resizer-active:
+    0 0 0 1px color-mix(in srgb, var(--color-surface) 40%, transparent),
+    0 1px 6px color-mix(in oklab, var(--palette-black) 35%, transparent);
+}
+
+.dark {
+  --shadow-editor-surface: 0 1px 0 rgba(255, 255, 255, 0.035) inset, 0 5px 14px rgba(0, 0, 0, 0.18);
+  --shadow-panel: 0 4px 12px rgba(0, 0, 0, 0.16);
+  --shadow-sidebar-overlay-left:
+    0 1px 0 rgba(255, 255, 255, 0.04) inset, 10px 14px 34px -6px rgba(0, 0, 0, 0.52),
+    2px 4px 12px -2px rgba(0, 0, 0, 0.3);
+  --shadow-sidebar-overlay-right:
+    0 1px 0 rgba(255, 255, 255, 0.04) inset, -10px 14px 34px -6px rgba(0, 0, 0, 0.52),
+    -2px 4px 12px -2px rgba(0, 0, 0, 0.3);
+  --shadow-menu: 0 12px 28px rgba(0, 0, 0, 0.34), 0 2px 8px rgba(0, 0, 0, 0.2);
+  --shadow-drop-indicator: color-mix(in srgb, var(--color-accent) 55%, transparent);
+}

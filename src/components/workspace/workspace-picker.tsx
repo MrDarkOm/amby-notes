@@ -1,5 +1,6 @@
 "use client"
 
+import { Button } from "@/components/ui/button"
 import { IS_SITE_DEMO } from "@/lib/site-demo"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
@@ -27,7 +28,7 @@ interface WorkspacePickerProps {
 }
 
 const ACTION =
-  "flex w-full items-center gap-2 rounded px-2 py-1.5 text-[13px] text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent"
+  "h-auto min-w-0 shrink rounded px-2 py-1.5 text-left text-ui whitespace-normal text-fg-muted hover:text-fg focus-visible:bg-surface-hover"
 
 export function WorkspacePicker({
   children,
@@ -55,17 +56,19 @@ export function WorkspacePicker({
       <PopoverContent
         align="start"
         sideOffset={4}
-        className="w-56 border-border bg-popover p-1 shadow-xl"
+        className="w-56 border-line bg-surface-overlay p-1 shadow-4"
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="flex max-h-56 flex-col overflow-y-auto">
           {attachedVaults.length === 0 && (
-            <p className="px-2 py-1.5 text-[12px] text-muted-foreground">
+            <p className="px-2 py-1.5 text-xs/[inherit] text-fg-muted">
               {t("vaultPicker.noVaults")}
             </p>
           )}
           {attachedVaults.map((vault) => (
-            <button
+            <Button
+              variant="row"
+              size={null}
               key={vault.id}
               type="button"
               title={vault.path}
@@ -74,22 +77,22 @@ export function WorkspacePicker({
                 setOpen(false)
               }}
               className={cn(
-                "flex items-center gap-2 rounded px-2 py-1.5 text-left outline-none hover:bg-accent focus-visible:bg-accent",
-                vault.path === currentPath && "bg-accent/60",
+                "rounded px-2 py-1.5 focus-visible:bg-surface-hover",
+                vault.path === currentPath && "bg-surface-hover/60",
               )}
             >
               <span className="flex size-3.5 shrink-0 items-center justify-center">
-                {vault.path === currentPath && <Check className="size-3 text-foreground" />}
+                {vault.path === currentPath && <Check className="size-3 text-fg" />}
               </span>
-              <span className="min-w-0 flex-1 truncate text-[13px] text-foreground">
-                {vault.name}
-              </span>
-            </button>
+              <span className="min-w-0 flex-1 truncate text-ui text-fg">{vault.name}</span>
+            </Button>
           ))}
         </div>
 
-        <div className="mt-1 border-t border-border pt-1">
-          <button
+        <div className="mt-1 border-t border-line pt-1">
+          <Button
+            variant="row"
+            size={null}
             type="button"
             onClick={() => {
               onAdd()
@@ -99,8 +102,10 @@ export function WorkspacePicker({
           >
             <FolderOpen className="size-3.5" />
             {t("vaultPicker.choose")}
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="row"
+            size={null}
             type="button"
             onClick={() => {
               onManage()
@@ -110,7 +115,7 @@ export function WorkspacePicker({
           >
             <Settings2 className="size-3.5" />
             {t("vaultPicker.manage")}
-          </button>
+          </Button>
         </div>
       </PopoverContent>
     </Popover>

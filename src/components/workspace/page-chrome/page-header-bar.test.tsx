@@ -90,20 +90,20 @@ describe("PageHeaderBar buttons", () => {
     const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get")
     width.mockReturnValue(300)
     const { unmount } = mount({ crumbs: [crumb("Story")], onToggleFocusMode: vi.fn() })
-    expect(screen.getByTitle("Режим фокуса")).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Режим фокуса" })).toBeTruthy()
     unmount()
     width.mockReturnValue(200)
     mount({ crumbs: [crumb("Story")], onToggleFocusMode: vi.fn() })
-    expect(screen.queryByTitle("Режим фокуса")).toBeNull()
+    expect(screen.queryByRole("button", { name: "Режим фокуса" })).toBeNull()
   })
 
   it("toggles focus mode and says which way", () => {
     const toggle = vi.fn()
     const { rerender } = mount({ onToggleFocusMode: toggle })
-    fireEvent.click(screen.getByTitle("Режим фокуса"))
+    fireEvent.click(screen.getByRole("button", { name: "Режим фокуса" }))
     expect(toggle).toHaveBeenCalledTimes(1)
     rerender(<PageHeaderBar crumbs={[]} isFocusMode onToggleFocusMode={toggle} />)
-    expect(screen.getByTitle("Выйти из фокуса")).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Выйти из фокуса" })).toBeTruthy()
   })
 
   it("puts the surface's own buttons around the focus toggle", () => {
@@ -113,7 +113,7 @@ describe("PageHeaderBar buttons", () => {
       trailingActions: <button data-testid="after">after</button>,
     })
     const before = screen.getByTestId("before")
-    const focus = screen.getByTitle("Режим фокуса")
+    const focus = screen.getByRole("button", { name: "Режим фокуса" })
     const after = screen.getByTestId("after")
     expect(before.compareDocumentPosition(focus) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(focus.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()

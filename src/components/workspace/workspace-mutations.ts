@@ -4,10 +4,12 @@
 // These sit between the raw FsMutationResult / SessionFile shapes and the
 // zustand stores — they compute *what* to change; the component applies it.
 
+import { compareNames } from "@/lib/sort-names"
 import type { FsMutationResult, PathChange } from "@/lib/storage"
 import type { SessionFile } from "./app-config"
 import type { TreeItem } from "./sidebar-tree"
 import type { Tab } from "./use-tabs-store"
+import { flattenTree as collectTreeIds } from "./workspace-tree-utils"
 
 // ── Filesystem mutation planning ────────────────────────────────────────────
 
@@ -113,6 +115,31 @@ export function filterDeletedTabs(
 
 // ── Session-restore remap ───────────────────────────────────────────────────
 
+export function collectRestorableTabFileIds(
+  tree: TreeItem[],
+  projectedTree: TreeItem[],
+): Set<string> {
+  const ids = collectTreeIds(projectedTree)
+  for (const id of collectTreeIds(tree)) ids.add(id)
+  return ids
+}
+
+export function hasRestorableTabFile(
+  fileId: string,
+  allIds: ReadonlySet<string>,
+  kind?: Tab["kind"],
+): boolean {
+  if (allIds.has(fileId)) return true
+  // Canvas and sketch tabs carry paths. Database tabs can use a legacy prefix.
+  if (kind === "canvas" || kind === "sketch" || kind === "database") {
+    const prefix = `${kind}:`
+    return allIds.has(
+      fileId.startsWith(prefix) ? fileId.slice(prefix.length) : `${prefix}${fileId}`,
+    )
+  }
+  return false
+}
+
 /**
  * Remap a persisted id through the ULID migration table produced by the Rust
  * vault sync (sync.pathToId). Falls back to the original id if not remapped.
@@ -198,7 +225,7 @@ export function applySessionRemap(
   const tabs = restoreSession
     ? session.tabs
         .map((e) => ({ ...e, fileId: remap(e.fileId) }))
-        .filter((e) => allIds.has(e.fileId))
+        .filter((e) => hasRestorableTabFile(e.fileId, allIds))
     : []
 
   // Active file id: remapped but not filtered (caller finds the tab from valid list).
@@ -310,7 +337,7 @@ function treeParentPath(item: TreeItem, itemsByPath: ReadonlyMap<string, TreeIte
 
 function compareTreeItems(left: TreeItem, right: TreeItem): number {
   const typeOrder = (item: TreeItem) => (item.type === "folder" ? 0 : 1)
-  return typeOrder(left) - typeOrder(right) || left.name.localeCompare(right.name)
+  return typeOrder(left) - typeOrder(right) || compareNames(left.name, right.name)
 }
 
 function sortTree(items: TreeItem[]): TreeItem[] {

@@ -16,60 +16,6 @@ mod fake_ai;
 
 pub(crate) struct NativeAppDataRoot(pub std::path::PathBuf);
 
-/// The key store of the harness: in memory, so that a check never writes to the key store of the
-/// person who runs it. `AMBY_NATIVE_REAL_KEYCHAIN=1` opts in to the system key store.
-#[derive(Default)]
-struct MemorySecrets(std::sync::Mutex<std::collections::HashMap<String, String>>);
-
-impl crate::sync::secrets::SecretStore for MemorySecrets {
-    fn get(&self, name: &str) -> Result<Option<String>, crate::sync::secrets::SecretError> {
-        Ok(self.0.lock().unwrap().get(name).cloned())
-    }
-
-    fn set(&self, name: &str, value: &str) -> Result<(), crate::sync::secrets::SecretError> {
-        self.0
-            .lock()
-            .unwrap()
-            .insert(name.to_string(), value.to_string());
-        Ok(())
-    }
-
-    fn delete(&self, name: &str) -> Result<(), crate::sync::secrets::SecretError> {
-        self.0.lock().unwrap().remove(name);
-        Ok(())
-    }
-}
-
-/// The sync service and the sync of the open vault in the harness: the record lives in the
-/// isolated app data, the key store in memory unless `AMBY_NATIVE_REAL_KEYCHAIN` asks for the
-/// system one. Both share the same stores, as in the application.
-fn manage_harness_sync(app: &tauri::App, app_data: &std::path::Path) {
-    use crate::sync::connection::{ConnectionStore, FileConnectionStore, CONNECTION_FILE};
-    use crate::sync::secrets::{KeyringStore, SecretStore};
-    let secrets: Arc<dyn SecretStore> = if std::env::var_os("AMBY_NATIVE_REAL_KEYCHAIN").is_some() {
-        Arc::new(crate::sync::secrets::BundledSecrets::new(KeyringStore))
-    } else {
-        Arc::new(MemorySecrets::default())
-    };
-    let connection: Arc<dyn ConnectionStore> =
-        Arc::new(FileConnectionStore::new(app_data.join(CONNECTION_FILE)));
-    app.manage(crate::sync::service::SyncService::new(
-        secrets.clone(),
-        connection.clone(),
-    ));
-    let batch = app.state::<crate::watcher::WatcherState>().batch.clone();
-    app.manage(crate::sync::runtime::SyncRuntime::new(
-        secrets,
-        connection,
-        tauri::async_runtime::handle().inner().clone(),
-        crate::sync::session::Schedule::production(),
-        Arc::new(crate::sync::app_hooks::AppHooks::new(
-            app.handle().clone(),
-            batch,
-        )),
-    ));
-}
-
 /// The pages the contract harness may load (an allow-list: the name comes from the environment).
 fn contract_page() -> &'static str {
     match std::env::var("AMBY_NATIVE_PAGE").as_deref() {
@@ -89,8 +35,7 @@ fn run_native_ui(root: std::path::PathBuf) {
         "Only a profile created by the native UI runner may be used"
     );
     let profile = root.join(".webview");
-    let app_data_root = root.join(".app-data");
-    let mut context = tauri::generate_context!();
+    let mut context = crate::desktop_context();
     // Keep the main configuration for the production restore/recreate path,
     // but use only the disposable WebView profile and create it in setup.
     for window in &mut context.config_mut().app.windows {
@@ -99,9 +44,12 @@ fn run_native_ui(root: std::path::PathBuf) {
         window.title = "Amby native UI smoke (isolated profile)".into();
     }
     crate::state::init_logging();
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_updater::Builder::new().build());
+    #[cfg(target_os = "windows")]
+    let builder = builder.plugin(crate::state::webview_accelerators_plugin());
+    builder
         .manage(NativeAppDataRoot(root.join(".app-data")))
         .manage(crate::vault_context::VaultContext::new())
         .manage(crate::cli_open::PendingCliOpens::default())
@@ -116,7 +64,8 @@ fn run_native_ui(root: std::path::PathBuf) {
         .invoke_handler(crate::specta_builder().invoke_handler())
         .on_menu_event(crate::state::handle_menu_event)
         .setup(move |app| {
-            manage_harness_sync(app, &app_data_root);
+            crate::state::install_settings_requests(app.handle());
+            crate::manage_profile_services(app)?;
             crate::cli_structural::start(app.handle());
             #[cfg(target_os = "macos")]
             app.set_menu(crate::state::app_menu(app.handle())?)?;
@@ -204,15 +153,9 @@ fn spawn_cli_write_probe(root: std::path::PathBuf, binary: std::ffi::OsString) {
                             )));
                         }
                     }
-                    for args in [
-                        &["rename", "CLI external.md", "CLI renamed"][..],
-                        &["move", "CLI renamed.md", "Destination"][..],
-                        &["archive", "Destination/CLI renamed.md"][..],
-                        &["restore", "Destination/CLI renamed.md"][..],
-                        &["recover"][..],
-                    ] {
+                    let cli = |args: &[&str]| -> std::io::Result<serde_json::Value> {
                         let output = Command::new(&binary)
-                            .env("AMBY_APP_DATA_DIR", root.join(".app-data"))
+                            .env("AMBY_APP_DATA_DIR", &profile)
                             .arg("--vault")
                             .arg(&vault)
                             .arg("--json")
@@ -224,6 +167,98 @@ fn spawn_cli_write_probe(root: std::path::PathBuf, binary: std::ffi::OsString) {
                                 String::from_utf8_lossy(&output.stdout)
                             )));
                         }
+                        let reply: serde_json::Value = serde_json::from_slice(&output.stdout)?;
+                        if reply["schemaVersion"] != 1 || reply["ok"] != true {
+                            return Err(std::io::Error::other(format!(
+                                "Unexpected CLI {args:?} reply: {reply}"
+                            )));
+                        }
+                        Ok(reply["data"].clone())
+                    };
+                    let diagnosis = cli(&["doctor"])?;
+                    if diagnosis["source"] != "flag"
+                        || diagnosis["desktop"]["reachable"] != true
+                        || diagnosis["desktop"]["protocol"] != "match"
+                        || diagnosis["desktop"]["holdsLease"] != true
+                    {
+                        return Err(std::io::Error::other(format!(
+                            "Expected doctor to see the active desktop lease: {diagnosis}"
+                        )));
+                    }
+                    let modules = cli(&["modules", "enable", "daily"])?;
+                    if modules["enabled"] != serde_json::json!(["amby.daily"]) {
+                        return Err(std::io::Error::other(format!(
+                            "Expected module change: {modules}"
+                        )));
+                    }
+                    let workspace = vault.join(".amby/workspace.json");
+                    let mut config: serde_json::Value =
+                        serde_json::from_slice(&fs::read(&workspace)?)?;
+                    if config["opaque"] != 42
+                        || config["customPresets"][0]["activeModules"]
+                            != serde_json::json!(["databases", "creative", "daily"])
+                    {
+                        return Err(std::io::Error::other(format!(
+                            "Expected updated own preset: {config}"
+                        )));
+                    }
+                    config["externalProbe"] = true.into();
+                    amby_core::atomic_fs::atomic_write_bytes(
+                        &workspace,
+                        &serde_json::to_vec(&config)?,
+                    )
+                    .map_err(std::io::Error::other)?;
+                    for args in [
+                        &["rename", "CLI external.md", "CLI renamed"][..],
+                        &["move", "CLI renamed.md", "Destination"][..],
+                        &["archive", "Destination/CLI renamed.md"][..],
+                        &["restore", "Destination/CLI renamed.md"][..],
+                        &["recover"][..],
+                    ] {
+                        cli(args)?;
+                    }
+                    let note = "Destination/CLI history.md";
+                    let note_path = vault.join(note);
+                    let history_id = ulid::Ulid::generate().to_string();
+                    let previous = format!(
+                        "\u{feff}---\r\namby-id: {history_id}\r\n---\r\n# Native version\r\n"
+                    );
+                    let current = format!(
+                        "\u{feff}---\r\namby-id: {history_id}\r\n---\r\n# Native current\r\n"
+                    );
+                    fs::write(&note_path, previous.as_bytes())?;
+                    let version = amby_core::history::snapshot_before_write(
+                        &vault,
+                        &note_path,
+                        current.as_bytes(),
+                        amby_core::history::CLI_EDIT_REASON,
+                    )
+                    .map_err(std::io::Error::other)?
+                    .ok_or_else(|| std::io::Error::other("Missing history fixture snapshot"))?;
+                    fs::write(&note_path, current.as_bytes())?;
+                    let preview = cli(&["history", "restore", note, &version, "--dry-run"])?;
+                    if preview["dryRun"] != true
+                        || preview["changed"] != true
+                        || fs::read(&note_path)? != current.as_bytes()
+                    {
+                        return Err(std::io::Error::other(format!(
+                            "Expected a read-only history restore preview: {preview}"
+                        )));
+                    }
+                    let restored = cli(&["history", "restore", note, &version])?;
+                    let versions = cli(&["history", "list", note])?;
+                    let safety_id = versions["versions"][0]["id"]
+                        .as_str()
+                        .ok_or_else(|| std::io::Error::other("Missing restore safety snapshot"))?;
+                    let safety = cli(&["history", "show", note, safety_id])?;
+                    if restored["restored"] != true
+                        || safety_id == version
+                        || fs::read(&note_path)? != previous.as_bytes()
+                        || safety["content"].as_str() != Some(current.as_str())
+                    {
+                        return Err(std::io::Error::other(format!(
+                            "Expected a delegated, reversible history restore: {restored}"
+                        )));
                     }
                     let call_tool = |grant: &str, name: &str, arguments: serde_json::Value| {
                         let mut child = Command::new(&binary)
@@ -427,6 +462,38 @@ fn spawn_cli_write_probe(root: std::path::PathBuf, binary: std::ffi::OsString) {
                             "Expected a delegated property order: {ordered}"
                         )));
                     }
+                    let disposable_title = "Native disposable row";
+                    let disposable_database = "MCP Tasks Renamed";
+                    let disposable_row = scoped(
+                        "create_database_row",
+                        serde_json::json!({
+                            "databaseId":database["databaseId"],"title":disposable_title
+                        }),
+                    )?;
+                    let disposable_path = disposable_row["path"]
+                        .as_str()
+                        .ok_or_else(|| std::io::Error::other("No disposable row path"))?;
+                    let preview = cli(&[
+                        "db",
+                        "delete",
+                        disposable_database,
+                        disposable_title,
+                        "--dry-run",
+                    ])?;
+                    if preview["dryRun"] != true || !vault.join(disposable_path).is_file() {
+                        return Err(std::io::Error::other(format!(
+                            "Expected a read-only row deletion preview: {preview}"
+                        )));
+                    }
+                    let deleted = cli(&["db", "delete", disposable_database, disposable_title])?;
+                    if deleted["path"] != disposable_path
+                        || deleted["destination"] != "systemTrash"
+                        || vault.join(disposable_path).exists()
+                    {
+                        return Err(std::io::Error::other(format!(
+                            "Expected a delegated row deletion: {deleted}"
+                        )));
+                    }
                     // Deletion runs inside the app as well: the note goes to the system trash
                     // (named so it is recognisable there) and leaves the index.
                     let doomed = "Destination/Amby native check - safe to delete.md";
@@ -528,10 +595,9 @@ pub fn run_native_contract() {
     } else {
         String::new()
     };
-    let app_data_root = root.join(".app-data");
     let exit_code = Arc::new(AtomicI32::new(1));
     let result_code = exit_code.clone();
-    let mut context = tauri::generate_context!();
+    let mut context = crate::desktop_context();
     context.config_mut().app.windows.clear();
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -549,7 +615,7 @@ pub fn run_native_contract() {
         .manage(crate::logging::DebugState(crate::logging::global_runtime()))
         .invoke_handler(crate::specta_builder().invoke_handler())
         .setup(move |app| {
-            manage_harness_sync(app, &app_data_root);
+            crate::manage_profile_services(app)?;
             let debug = crate::logging::global_runtime();
             debug.set_app(app.handle().clone());
             debug

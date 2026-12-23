@@ -1,43 +1,44 @@
-# Amby 0.1.2 — 2026-09-11
+# Amby 0.1.2 — September 11, 2026
 
-### Исправления
+A fix release for the file tree, new notes and unsaved edits, with faster file operations on large vaults.
 
-- Исправлено рассыпание вложенных папок заметок-контейнеров в корень после создания и переноса файлов; перестроение дерева теперь выполняется без квадратичного обхода, устраняя сильные задержки на больших хранилищах.
-- В панели выбора эмодзи восстановлены штатные стили emoji-mart: поиск, навигация по категориям, сетка и внутренняя прокрутка снова работают, а необработанные огромные SVG больше не перекрывают содержимое. Поиск оформлен как во вкладке «Иконки», рядом возвращена кнопка базового оттенка кожи, а переключатели категорий снова находятся снизу.
-- При переименовании рамка поля ввода больше не сдвигает название элемента в дереве.
-- Иконки обычных заметок выровнены по одной вертикали с иконками раскрываемых элементов дерева.
-- Новые заметки получают свободное имя (`Без названия`, `Без названия 1`, `Без названия 2` и далее), сразу публикуются атомарно со стабильным идентификатором, а при создании кнопкой или из контекстного меню корня, папки или другой заметки в дереве открывается переименование с фокусом и полным выделением названия.
-- Только что созданная пустая заметка больше не определяется как внешнее изменение: диалог конфликта не прерывает переименование, пустой редактор не добавляет перевод строки без действия пользователя, а фокус строки дерева не перехватывает фокус поля имени.
-- При выборе нескольких элементов контекстное меню показывает массовое удаление: выбранные файлы и папки последовательно перемещаются в корзину, вложенные элементы не удаляются повторно, а панель корзины обновляется сразу.
-- Recovery-черновики теперь привязаны к текущему хранилищу и поколению, а устаревшая очистка не может удалить более новую правку; отказ recovery больше не скрывает необходимость основного сохранения.
-- Последняя правка в Source и Canvas фиксируется сразу как несохранённая, а штатное закрытие, смена режима и смена хранилища предварительно публикуют отложенные буферы.
-- Асинхронные подписки на события Tauri теперь безопасно отменяются даже при поздней регистрации или ошибке, поэтому повторное открытие компонентов не оставляет дублирующиеся обработчики.
-- Исправлено восстановление последней правки при быстром наборе: черновики больше не отправляют IPC на каждый символ, а ошибки recovery не выдаются за успешное сохранение.
-- Неизвестные поля Canvas, включая данные плагинов, теперь сохраняются при редактировании; изменения во время drag не сериализуются на каждом кадре.
-- Быстрый переход показывает относительный путь и ищет по всему хранилищу до ограничения выдачи, поэтому одноимённые заметки различимы.
-- Откреплённая панель снова раскрывается при наведении на край после скрытия через контекстное меню.
-- Ручная проверка обновлений теперь доступна в Tauri dev-сборках; автоматическая установка по-прежнему не запускается во время разработки.
-- На Windows исправлены клики по строкам заметок, переработан заголовок окна и убрана нижняя линия под кнопками управления.
-- Ширина боковых панелей и размер окна теперь восстанавливаются после следующего запуска.
-- Док больше не скрывается отдельно: в меню осталось только закрепление левой и правой панели, а откреплённые панели вместе с доком автоматически раскрываются поверх основного содержимого с аккуратной тенью и скруглёнными краями.
+## ✨ Highlights
 
-### Улучшения
+- **Nested folders stay in place.** Folders inside container notes no longer jump to the vault root after you create or move files.
+- **New notes are ready to name.** A new note gets a free name ("Untitled", "Untitled 1", …) and opens straight into rename with the name selected.
+- **Last edits are not lost.** The latest change in Source and Canvas is marked unsaved at once and is saved before closing, switching modes or switching vaults.
+- **Faster on large vaults.** Moving, creating and renaming files no longer rescans the whole vault, and the tree updates only the branches that changed.
 
-- В правой части строк появился слабозаметный индикатор типа элемента: папки отмечаются папкой, заметки — файлом, а избранные заметки — файлом со звездочкой. Иконка файла теперь работает как кнопка избранного: по нажатию заметку можно добавить или убрать из избранного. В разделе избранного сохраняются пользовательские эмодзи, кнопка снятия избранного отображается таким же чётким акцентным цветом, а действие избранного в контекстном меню обозначается обычной звездой в цвете текущего оформления.
-- Двойной клик по заметке, Canvas или папке в дереве сразу включает переименование с выделением названия.
-- Папки теперь всегда располагаются вверху каждого уровня дерева, а обычные заметки и заметки с вложениями сортируются вместе по выбранному имени или дате.
-- Перемещение, переименование и активация хранилища теперь согласуются общим шлюзом, а тяжёлые файловые и ссылочные операции не удерживают SQLite-блокировку.
-- Граф связей корректно обновляет новые рёбра, Canvas не перепарсивается на каждом кадре, а ручки блоков стали отзывчивее в больших заметках.
-- Тяжёлые редакторы активных и split-вкладок получают адресные обновления; скрытые буферы не подписывают весь workspace на каждую правку.
-- Проверка совместимости выделенного Markdown выполняется только при смене режима редактора, а не при каждом движении курсора.
-- Квота recovery рассчитывается по метаданным без полного повторного чтения всех черновиков; операции recovery сериализованы без блокировки основного сохранения.
-- Граф обновляет координаты SVG напрямую через DOM, а таблица и ручки блоков ограничивают работу до необходимых кадров, диапазонов и инвалидирующих событий.
-- Индекс заметки после записи строится из уже подготовленных байтов и метаданных, а файловые мутации удерживают SQLite-блокировку только на коротких фазах.
-- Перенос и создание файлов больше не запускают повторные полные сканирования хранилища и пересчёт ссылок, поэтому операции выполняются заметно быстрее.
-- Перенос файлов в дереве теперь применяется сразу без визуальной перезагрузки, а несколько выбранных файлов можно переместить одним перетаскиванием.
-- Дерево файлов обновляет только изменённые ветки, а новая заметка появляется сразу — без промежуточных пустых папок, повторной подгрузки и рывков.
-- Появление и скрытие откреплённых панелей стало заметно плавнее.
+## 🗂 File tree
 
-### Для разработчиков
+- Double-click a note, canvas or folder to rename it.
+- Folders always sort first on each level; notes and notes with attachments sort together by name or date.
+- Select several items to move them with one drag or move them all to the trash from the context menu.
+- A faint icon at the end of each row shows its type; click the file icon to add the note to Favorites or remove it.
+- The rename field no longer shifts the item's name, and plain note icons line up with expandable items.
+- A moved file appears in its new place without the tree reloading, and a new note appears without empty placeholder folders.
 
-- Подготовлен пошаговый план устранения проблем производительности с проверками сохранности данных и уточнениями по текущему коду.
+## ✏️ Editor
+
+- Unknown canvas fields, including plugin data, are kept when you edit the canvas.
+- Quick switcher shows each note's relative path and searches the whole vault, so notes with the same name can be told apart.
+
+## 🗂 Interface
+
+- The emoji picker works again: search, category tabs at the bottom, the grid, scrolling and the skin-tone button.
+- Side panel widths and the window size are restored on the next launch.
+- Unpinned side panels open over the content together with the dock, and open again when you hover the edge after hiding them.
+- On Windows, clicks on note rows work and the title bar no longer shows a line under the window buttons.
+
+## 🛠 Fixes
+
+- A newly created empty note is no longer reported as an external change that interrupts renaming.
+- Recovery drafts belong to their vault, an old cleanup can no longer delete a newer draft, and a recovery failure no longer hides that the note still needs saving.
+- Recovery drafts are no longer written on every keystroke.
+- Reopening a panel no longer leaves duplicate event listeners behind.
+- The manual update check works in development builds; automatic install still does not run there.
+
+## For developers
+
+- File moves, renames and vault switches go through one shared gate, and file and link work no longer holds the SQLite lock; graph, canvas, table and block-handle rendering do less work per frame.
+- A step-by-step performance plan with data-safety checks was added.

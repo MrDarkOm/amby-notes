@@ -87,6 +87,7 @@ for (const layout of ["table", "list", "board", "gallery"]) {
       </Boundary>,
     )
     await act(async () => {
+      await vi.dynamicImportSettled()
       await vi.advanceTimersByTimeAsync(300)
     })
     expect(queryByTestId("err")?.textContent).toBeUndefined()
@@ -145,6 +146,7 @@ it("unlocks the shortcut as soon as the note becomes editable, without a click i
     <TiptapEditor value={fence} onChange={vi.fn()} editable={false} />,
   )
   await act(async () => {
+    await vi.dynamicImportSettled()
     await vi.advanceTimersByTimeAsync(300)
   })
   expect(queryByRole("button", { name: "Настройки" })).toBeNull()

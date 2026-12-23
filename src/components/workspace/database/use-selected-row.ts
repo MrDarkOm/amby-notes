@@ -5,6 +5,9 @@ import { type DatabaseRow } from "@/lib/storage"
 
 interface UseSelectedRowParams {
   viewSettings: ViewSettings
+  /** Opens a row in the current tab (`fullPage` open mode). */
+  onOpenRowCurrentTab?: (row: DatabaseRow) => void
+  /** Opens a row in a new tab (`newTab` open mode, and fallback for `fullPage`). */
   onOpenRowFullPage: ((row: DatabaseRow) => void) | undefined
   setSettingsOpen: React.Dispatch<React.SetStateAction<boolean>>
   displayRows: DatabaseRow[]
@@ -12,6 +15,7 @@ interface UseSelectedRowParams {
 
 export function useSelectedRow({
   viewSettings,
+  onOpenRowCurrentTab,
   onOpenRowFullPage,
   setSettingsOpen,
   displayRows,
@@ -22,8 +26,23 @@ export function useSelectedRow({
 
   const openRow = React.useCallback(
     (row: DatabaseRow) => {
-      if (viewSettings.openMode === "fullPage" && onOpenRowFullPage) {
+      if (viewSettings.openMode === "newTab" && onOpenRowFullPage) {
         onOpenRowFullPage(row)
+        return
+      }
+      if (viewSettings.openMode === "fullPage") {
+        if (onOpenRowCurrentTab) {
+          onOpenRowCurrentTab(row)
+          return
+        }
+        if (onOpenRowFullPage) {
+          onOpenRowFullPage(row)
+          return
+        }
+      }
+      // Clicking the already-open row in peek toggles the panel closed.
+      if (selectedRowId === row.noteId) {
+        setSelectedRowId(null)
         return
       }
       // The record takes the room of the settings panel.
@@ -31,7 +50,7 @@ export function useSelectedRow({
       setSelectedRowSnapshot(row)
       setSelectedRowId(row.noteId)
     },
-    [onOpenRowFullPage, viewSettings.openMode, setSettingsOpen],
+    [onOpenRowCurrentTab, onOpenRowFullPage, selectedRowId, viewSettings.openMode, setSettingsOpen],
   )
 
   const selectedRow =

@@ -201,10 +201,28 @@ fn relation_crash_child() {
 /// error return), then a fresh "activation" must recover consistent notes.
 #[test]
 fn relation_value_update_survives_real_process_abort_at_each_write() {
+    // 1. Measure the atomic write count of one uninterrupted two-way update.
+    let probe = two_way_relation_fixture();
+    frontmatter::inject_nth_atomic_write_failure(u64::MAX, false);
+    let probe_res =
+        update_database_relation_value(&probe.vault, &probe.watcher, &probe.request, None);
+    let write_count = frontmatter::clear_atomic_write_failure();
+    assert!(
+        probe_res.is_ok(),
+        "probe two-way relation update must succeed: {probe_res:?}"
+    );
+    let _ = fs::remove_dir_all(&probe.vault);
+    assert!(
+        write_count >= 2,
+        "expected at least 2 atomic writes for two-way relation update, got {write_count}"
+    );
+    eprintln!("relation_value atomic write count: {write_count}");
+
     let exe = std::env::current_exe().unwrap();
-    let mut killed = 0;
+    let mut killed = 0usize;
+    let total_runs = (write_count as usize) * 2;
     for after_publish in [false, true] {
-        for nth in [1u64, 3, 5, 7, 9, 11] {
+        for nth in 1..=write_count {
             let fixture = two_way_relation_fixture();
             let request_file = fixture.vault.join(".crash-request.json");
             fs::write(&request_file, serde_json::to_vec(&fixture.request).unwrap()).unwrap();
@@ -223,18 +241,43 @@ fn relation_value_update_survives_real_process_abort_at_each_write() {
                 .stderr(std::process::Stdio::null())
                 .status()
                 .unwrap();
-            if !status.success() {
+            let was_killed = !status.success();
+            if was_killed {
                 killed += 1;
             }
             let _ = fs::remove_file(&request_file);
-            assert_relation_notes_consistent(
-                &fixture,
-                &format!("process abort nth={nth}, after_publish={after_publish}"),
+            let ctx = format!(
+                "process abort nth={nth}/{write_count}, after_publish={after_publish}, killed={was_killed}"
             );
+            assert_relation_notes_consistent(&fixture, &ctx);
+
+            // Retry with the same operationId: returns recorded result or refuses with a recovery reason.
+            let retry_same = update_database_relation_value(
+                &fixture.vault,
+                &fixture.watcher,
+                &fixture.request,
+                None,
+            );
+            if let Err(ref err) = retry_same {
+                let lower = err.to_string().to_lowercase();
+                assert!(
+                    crate::database::failure::classify(err)
+                        == crate::database::failure::FailureReason::RecoveryRequired
+                        || lower.contains("recovery")
+                        || lower.contains("rolled back")
+                        || lower.contains("already")
+                        || lower.contains("unfinished"),
+                    "same operationId refused without recovery reason ({ctx}): {err:?}"
+                );
+            }
             let _ = fs::remove_dir_all(&fixture.vault);
         }
     }
-    assert!(killed >= 6, "only {killed} child runs were actually killed");
+    eprintln!("relation_value crash matrix killed {killed}/{total_runs} child runs");
+    assert!(
+        killed * 2 >= total_runs,
+        "expected at least half of runs killed, got {killed}/{total_runs}"
+    );
 }
 
 #[test]
@@ -436,4 +479,101 @@ fn st04_self_relation_updates_single_file_without_conflict() {
     );
 
     let _ = fs::remove_dir_all(vault);
+}
+
+#[test]
+fn relation_value_orphan_backup_dir_is_quarantined_at_activation_and_retry_succeeds() {
+    let fixture = two_way_relation_fixture();
+    let root = fixture.vault.join(".amby/recovery/database_relations");
+    let orphan_dir = root.join(&fixture.request.operation_id);
+    fs::create_dir_all(&orphan_dir).unwrap();
+    fs::write(orphan_dir.join("0.bin"), &fixture.original_task).unwrap();
+    fs::write(orphan_dir.join("1.bin"), &fixture.original_project).unwrap();
+    assert!(!root
+        .join(format!("{}.json", fixture.request.operation_id))
+        .exists());
+
+    let canonical = fixture.vault.canonicalize().unwrap();
+    let (conn, notices) = crate::vault_context::recover_before_load(&canonical).unwrap();
+    drop(conn);
+    assert!(notices.is_empty(), "unexpected notices: {notices:?}");
+    assert!(!orphan_dir.exists(), "orphan dir should have been moved");
+    let quarantined = root.join("quarantine").join(&fixture.request.operation_id);
+    assert!(quarantined.is_dir(), "orphan dir missing from quarantine");
+    assert_eq!(
+        fs::read(quarantined.join("0.bin")).unwrap(),
+        fixture.original_task
+    );
+    assert_eq!(
+        fs::read(quarantined.join("1.bin")).unwrap(),
+        fixture.original_project
+    );
+
+    let updated =
+        update_database_relation_value(&fixture.vault, &fixture.watcher, &fixture.request, None)
+            .unwrap();
+    assert_eq!(updated.operation_id, fixture.request.operation_id);
+    assert_eq!(updated.target_note_ids, vec![fixture.project_id.clone()]);
+    assert_eq!(updated.affected_notes.len(), 2);
+    let replayed =
+        update_database_relation_value(&fixture.vault, &fixture.watcher, &fixture.request, None)
+            .unwrap();
+    assert_eq!(replayed.operation_id, updated.operation_id);
+    assert_eq!(replayed.revisions, updated.revisions);
+
+    let _ = fs::remove_dir_all(fixture.vault);
+}
+
+#[test]
+fn relation_value_orphan_backup_dir_is_quarantined_with_collision_safe_name_on_direct_retry() {
+    let fixture = two_way_relation_fixture();
+    let root = fixture.vault.join(".amby/recovery/database_relations");
+    let orphan_dir = root.join(&fixture.request.operation_id);
+    let existing_quarantine = root.join("quarantine").join(&fixture.request.operation_id);
+    fs::create_dir_all(&orphan_dir).unwrap();
+    fs::write(orphan_dir.join("0.bin"), b"second-orphan").unwrap();
+    fs::create_dir_all(&existing_quarantine).unwrap();
+    fs::write(existing_quarantine.join("0.bin"), b"first-orphan").unwrap();
+
+    let updated =
+        update_database_relation_value(&fixture.vault, &fixture.watcher, &fixture.request, None)
+            .unwrap();
+    assert_eq!(updated.operation_id, fixture.request.operation_id);
+    assert_eq!(
+        fs::read(existing_quarantine.join("0.bin")).unwrap(),
+        b"first-orphan"
+    );
+    let suffixed = root
+        .join("quarantine")
+        .join(format!("{}-2", fixture.request.operation_id));
+    assert_eq!(fs::read(suffixed.join("0.bin")).unwrap(), b"second-orphan");
+
+    let _ = fs::remove_dir_all(fixture.vault);
+}
+
+#[test]
+fn relation_value_backup_dir_with_matching_journal_is_not_quarantined_at_activation() {
+    let fixture = two_way_relation_fixture();
+    let updated =
+        update_database_relation_value(&fixture.vault, &fixture.watcher, &fixture.request, None)
+            .unwrap();
+    assert_eq!(updated.target_note_ids, vec![fixture.project_id.clone()]);
+    assert_eq!(updated.affected_notes.len(), 2);
+    let root = fixture.vault.join(".amby/recovery/database_relations");
+    let backup_dir = root.join(&fixture.request.operation_id);
+    let journal = root.join(format!("{}.json", fixture.request.operation_id));
+    assert!(backup_dir.is_dir());
+    assert!(journal.is_file());
+
+    let canonical = fixture.vault.canonicalize().unwrap();
+    let (conn, notices) = crate::vault_context::recover_before_load(&canonical).unwrap();
+    drop(conn);
+    assert!(notices.is_empty(), "unexpected notices: {notices:?}");
+    assert!(backup_dir.is_dir(), "live backup dir must be left alone");
+    assert!(
+        !root.join("quarantine").exists(),
+        "quarantine should not be created when no orphans exist"
+    );
+
+    let _ = fs::remove_dir_all(fixture.vault);
 }

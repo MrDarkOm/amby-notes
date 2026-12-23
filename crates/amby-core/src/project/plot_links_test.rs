@@ -1007,6 +1007,8 @@ fn universe_note(fixture: &Fixture, title: &str) -> String {
             database_id: database_of(fixture, "universes"),
             title: title.to_owned(),
             template: crate::database::rows::DatabaseRowTemplate::Default,
+
+            lane: None,
         },
     )
     .unwrap()

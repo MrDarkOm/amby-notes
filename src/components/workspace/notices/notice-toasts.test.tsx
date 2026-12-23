@@ -105,12 +105,10 @@ describe("how a toast looks and where it leads", () => {
     for (const toast of toasts()) {
       const level = toast.getAttribute("data-level")!
       const classes = toast.getAttribute("class") ?? ""
-      expect(classes).not.toMatch(/--notice-[a-z]+-bg/)
-      expect(classes).not.toMatch(/--notice-[a-z]+-border/)
-      expect(classes).toContain("border-l-[color:" + "var(--notice-" + level + "-fg)]")
-      expect(toast.querySelector("svg")?.getAttribute("class") ?? "").toContain(
-        `--notice-${level}-fg`,
-      )
+      expect(classes).not.toMatch(/bg-(?:danger|decision|warning|info|success)-soft/)
+      expect(classes).not.toMatch(/border-(?:danger|decision|warning|info|success)-line/)
+      expect(classes).toContain(`border-l-${level}-fg`)
+      expect(toast.querySelector("svg")?.getAttribute("class") ?? "").toContain(`text-${level}-fg`)
     }
   })
 

@@ -9,7 +9,7 @@ import { INLINE_TOKEN_RE, getWikiLinkParts } from "./constants"
 
 export interface TagsWikilinksCallbacks {
   onTagClick?: (tag: string) => void
-  onWikiLinkClick?: (target: string) => void
+  onWikiLinkClick?: (target: string, options?: { newTab?: boolean }) => void
   /** Human-readable resolved file path for the link hover tooltip. */
   resolveWikiLinkTarget?: (target: string) => string | null
 }
@@ -87,9 +87,10 @@ function createWikiLinkButton(
       button,
       {
         y: -1,
-        backgroundColor: "color-mix(in srgb, var(--wikilink-bg) 65%, var(--wikilink-fg))",
-        borderColor: "var(--wikilink-fg)",
-        color: "var(--link-hover-color)",
+        backgroundColor:
+          "color-mix(in srgb, var(--color-wikilink-bg) 65%, var(--color-wikilink-fg))",
+        borderColor: "var(--color-wikilink-fg)",
+        color: "var(--color-editor-link-hover)",
       },
       motionTransition(motionTransitions.default),
     )
@@ -99,9 +100,9 @@ function createWikiLinkButton(
       button,
       {
         y: 0,
-        backgroundColor: "var(--wikilink-bg)",
-        borderColor: "var(--wikilink-underline)",
-        color: "var(--wikilink-fg)",
+        backgroundColor: "var(--color-wikilink-bg)",
+        borderColor: "var(--color-wikilink-line)",
+        color: "var(--color-wikilink-fg)",
       },
       motionTransition(motionTransitions.default),
     )
@@ -110,8 +111,15 @@ function createWikiLinkButton(
   button.addEventListener("mousedown", (event) => {
     event.preventDefault()
     event.stopPropagation()
+    if (event.button !== 0) return
     const at = range()
     if (editSource && at && !event.metaKey && !event.ctrlKey) editSource(at)
+  })
+  button.addEventListener("auxclick", (event) => {
+    if (event.button !== 1) return
+    event.preventDefault()
+    event.stopPropagation()
+    if (target) callbacks.current.onWikiLinkClick?.(raw, { newTab: true })
   })
   button.addEventListener("click", (event) => {
     event.preventDefault()

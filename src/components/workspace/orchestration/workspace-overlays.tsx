@@ -1,10 +1,8 @@
 import * as React from "react"
 import { useTranslation } from "react-i18next"
-import type { ModuleContext } from "../modules"
 import { QuickOpenModal } from "../quick-open-modal"
 import { SearchModal } from "../search-modal"
 import { SPOTLIGHT_ORIGIN } from "../spotlight-motion"
-import { SettingsDialog } from "../settings-dialog"
 import { HelpModal, type HelpContext } from "../help-modal"
 import type { SpotlightCreateAction } from "../sidebar-search"
 import type { TreeItem } from "../sidebar-tree"
@@ -30,9 +28,6 @@ export interface WorkspaceOverlaysProps {
   handleRenameVault: (id: string, name: string) => void
   handleDeleteVault: (id: string) => Promise<void>
   handleMoveVault: (id: string) => Promise<void>
-  activeModules: string[]
-  setModuleEnabled: (id: string, enabled: boolean, ctx: ModuleContext) => Promise<boolean>
-  adoptPreset: (id: string) => Promise<void>
   currentHelpContext: HelpContext
   /** Only the normal layout can save a preset; the focus layout has no such dialog. */
   savePresetAs?: (label: string) => void
@@ -51,7 +46,6 @@ export function WorkspaceOverlays({
       <QuickOpenOverlay {...props} />
       <SearchOverlay {...props} />
       <VaultManagerOverlay {...props} />
-      <SettingsOverlay {...props} />
       <HelpOverlay {...props} />
       {savePresetAs && <PresetNameOverlay savePresetAs={savePresetAs} />}
     </>
@@ -85,6 +79,7 @@ function QuickOpenOverlay({
       treeItems={displayTreeItems}
       vault={vault}
       onSelectFile={mode === "new" ? handleOpenInNewTab : handleSelect}
+      onOpenInNewTab={handleOpenInNewTab}
       onNewNote={() => handleNewFileIn(null, mode === "new")}
       searchNotes={searchNotes}
       contextItemId={activeFileId}
@@ -94,7 +89,11 @@ function QuickOpenOverlay({
   )
 }
 
-function SearchOverlay({ displayTreeItems, handleSelect }: WorkspaceOverlaysProps) {
+function SearchOverlay({
+  displayTreeItems,
+  handleSelect,
+  handleOpenInNewTab,
+}: WorkspaceOverlaysProps) {
   const vault = useOpenVault()
   const activeFileId = useActiveFileId()
   const open = useOverlaysStore((s) => s.searchOpen)
@@ -105,6 +104,7 @@ function SearchOverlay({ displayTreeItems, handleSelect }: WorkspaceOverlaysProp
       onClose={() => setOpen(false)}
       items={displayTreeItems}
       onSelect={handleSelect}
+      onOpenInNewTab={handleOpenInNewTab}
       searchNotes={searchNotes}
       vault={vault}
       contextItemId={activeFileId}
@@ -136,24 +136,6 @@ function VaultManagerOverlay({
       onDelete={handleDeleteVault}
       onMove={handleMoveVault}
       onRevealVault={revealVaultFolder}
-    />
-  )
-}
-
-function SettingsOverlay({ activeModules, setModuleEnabled, adoptPreset }: WorkspaceOverlaysProps) {
-  const vault = useOpenVault()
-  const open = useOverlaysStore((s) => s.settingsOpen)
-  const target = useOverlaysStore((s) => s.settingsTarget)
-  const setOpen = useOverlaysStore((s) => s.setSettingsOpen)
-  return (
-    <SettingsDialog
-      open={open}
-      onOpenChange={setOpen}
-      vault={vault}
-      navigationTarget={target}
-      activeModules={activeModules}
-      onModuleEnabledChange={(id, enabled) => setModuleEnabled(id, enabled, { vault })}
-      onPresetChange={(id) => void adoptPreset(id)}
     />
   )
 }

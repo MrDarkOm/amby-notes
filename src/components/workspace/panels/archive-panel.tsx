@@ -1,10 +1,10 @@
 "use client"
 
+import { Spinner } from "@/components/ui/primitives"
 import * as React from "react"
-import { Archive, Eye, Loader2, MoreHorizontal, RotateCcw, Trash2 } from "lucide-react"
+import { Archive, Eye, MoreHorizontal, RotateCcw, Trash2 } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
-import { MotionSpinner } from "@/lib/motion"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -189,12 +189,12 @@ function ArchiveContents({ vault }: { vault: string }) {
         />
       )}
       {restoredAs && (
-        <p role="status" className="px-4 pb-2 text-xs text-muted-foreground">
+        <p role="status" className="px-4 pb-2 text-xs text-fg-muted">
           {t("archivePanel.restoredAs", { name: restoredAs })}
         </p>
       )}
       {error && (
-        <div role="alert" className="px-4 pb-3 text-xs text-destructive">
+        <div role="alert" className="px-4 pb-3 text-xs text-danger">
           <p>{error}</p>
           <Button variant="ghost" size="sm" disabled={busy !== null} onClick={() => void refresh()}>
             {t("historyPanel.refresh")}
@@ -205,26 +205,22 @@ function ArchiveContents({ vault }: { vault: string }) {
         {showServer ? (
           <ArchiveServerSection list={server.list} query={normalizedQuery} reload={server.reload} />
         ) : loading ? (
-          <p className="flex justify-center py-10 text-muted-foreground">
-            <MotionSpinner>
-              <Loader2 className="size-4" />
-            </MotionSpinner>
+          <p className="flex justify-center py-10 text-fg-muted">
+            <Spinner />
           </p>
         ) : entries.length === 0 ? (
           !error && (
-            <div className="flex flex-col items-center gap-2 py-10 text-center text-muted-foreground">
+            <div className="flex flex-col items-center gap-2 py-10 text-center text-fg-muted">
               <Archive className="size-7" />
               <p className="text-xs">{t("historyPanel.archiveEmpty")}</p>
             </div>
           )
         ) : visibleEntries.length === 0 ? (
-          <p className="py-10 text-center text-xs text-muted-foreground">
-            {t("historyPanel.noResults")}
-          </p>
+          <p className="py-10 text-center text-xs text-fg-muted">{t("historyPanel.noResults")}</p>
         ) : (
           groups.map((group) => (
             <section key={group.key} className="mb-3" aria-label={t(`archivePanel.${group.key}`)}>
-              <h3 className="px-2 pb-1 pt-2 text-[10px] font-medium text-muted-foreground">
+              <h3 className="px-2 pb-1 pt-2 text-3xs font-medium text-fg-muted">
                 {t(`archivePanel.${group.key}`)}
               </h3>
               <div className="space-y-0.5">
@@ -249,19 +245,18 @@ function ArchiveContents({ vault }: { vault: string }) {
                   return (
                     <div
                       key={entry.id}
-                      className="group relative flex items-center gap-1 rounded-md px-2 py-1.5 hover:bg-accent/40"
+                      className="group relative flex items-center gap-1 rounded-md px-2 py-1.5 hover:bg-surface-hover/40"
                     >
                       {icon ? (
-                        <TreeIcon
-                          icon={icon}
-                          className="mr-1 self-start mt-0.5 text-muted-foreground"
-                        />
+                        <TreeIcon icon={icon} className="mr-1 self-start mt-0.5 text-fg-muted" />
                       ) : (
-                        <Archive className="mr-1 mt-0.5 size-4 shrink-0 self-start text-muted-foreground" />
+                        <Archive className="mr-1 mt-0.5 size-4 shrink-0 self-start text-fg-muted" />
                       )}
                       <button
                         type="button"
-                        className="min-w-0 flex-1 text-left"
+                        className={
+                          /* The archive title and metadata share the preview hit area beside the restore action. */ "min-w-0 flex-1 text-left"
+                        }
                         onClick={() => showPreview(entry)}
                         disabled={busy !== null}
                         aria-label={t("archivePanel.previewEntry", { name: title })}
@@ -269,7 +264,7 @@ function ArchiveContents({ vault }: { vault: string }) {
                         <p className="truncate text-xs leading-4" title={entry.name}>
                           {title}
                         </p>
-                        <div className="flex min-w-0 items-center gap-2 text-[10px] leading-4 text-muted-foreground">
+                        <div className="flex min-w-0 items-center gap-2 text-3xs leading-4 text-fg-muted">
                           <span className="min-w-0 flex-1 truncate" title={entry.originalPath}>
                             {parent || t("archivePanel.vaultRoot")}
                           </span>
@@ -285,16 +280,14 @@ function ArchiveContents({ vault }: { vault: string }) {
                       <Button
                         variant="ghost"
                         size="icon-sm"
-                        className="absolute inset-y-0 right-10 my-auto bg-background opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100 disabled:opacity-50"
+                        className="absolute inset-y-0 right-10 my-auto bg-surface opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100 disabled:opacity-50"
                         disabled={busy !== null}
                         title={t("archivePanel.restoreEntry", { name: title })}
                         aria-label={t("archivePanel.restoreEntry", { name: title })}
                         onClick={() => void runAction(entry, "restore")}
                       >
                         {busy === entry.id ? (
-                          <MotionSpinner>
-                            <Loader2 className="size-3.5" />
-                          </MotionSpinner>
+                          <Spinner className="[&_svg]:size-3.5 text-inherit" />
                         ) : (
                           <RotateCcw className="size-3.5" />
                         )}
@@ -319,7 +312,7 @@ function ArchiveContents({ vault }: { vault: string }) {
                         </DropdownMenuTrigger>
                         <DropdownMenuContent
                           align="end"
-                          className="min-w-[12rem]"
+                          className="min-w-48"
                           onCloseAutoFocus={(event) => {
                             if (
                               previewOpening.current ||

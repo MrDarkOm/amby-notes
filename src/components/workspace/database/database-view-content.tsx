@@ -14,7 +14,7 @@ import type { DatabaseSummary, DatabaseViewSummary } from "@/lib/storage"
 import * as React from "react"
 
 import { useTranslation } from "react-i18next"
-import { AnimatePresence, motion } from "motion/react"
+import { motion } from "motion/react"
 
 import { motionTransition, motionTransitions } from "@/lib/motion-config"
 
@@ -26,7 +26,6 @@ import {
 } from "@/lib/storage"
 
 import { TableView } from "./table-view"
-import { DatabaseSidePeek } from "./peek/database-side-peek"
 import { BoardView, GalleryView, ListView } from "./layouts"
 
 import { BoardLanesView } from "./board-lanes-view"
@@ -34,17 +33,11 @@ import { GalleryLanesView } from "./gallery-lanes-view"
 
 import type { CardCellEdit } from "./database-value-cell"
 
-import { PeekProperties } from "./peek/peek-properties"
-
 import { BoardGroupPrompt } from "./board-group-prompt"
 
 import { isOptionProperty } from "./option-model"
 
 import { ChartView } from "./chart-view"
-
-import type { Document } from "../use-doc-store"
-
-import { PeekRowEditor } from "./database-peek-editor"
 
 interface DatabaseViewContentProps {
   contentAreaRef: React.RefObject<HTMLDivElement | null>
@@ -127,19 +120,8 @@ interface DatabaseViewContentProps {
     targetViewId: string,
     ids: Set<string> | string[] | ((current: Set<string>) => Set<string>),
   ) => void
-  selectedRow: DatabaseRow | null
-  commitPeekCell: (
-    row: DatabaseRow,
-    property: DatabasePropertySummary,
-    valueJson?: string,
-  ) => Promise<void>
-  selectedRowIndex: number
-  selectAdjacentRow: (offset: number) => void
-  setSelectedRowId: React.Dispatch<React.SetStateAction<string | null>>
-  onOpenRowFullPage: ((row: DatabaseRow) => void) | undefined
-  onLoadRowDocument: ((row: DatabaseRow) => Promise<Document>) | undefined
-  vault: string | undefined
-  onRowContentChange: ((fileId: string, content: string) => void) | undefined
+  /** Currently open row ID in side/center peek, if any. */
+  openRowId?: string | null
 }
 
 export function DatabaseViewContent({
@@ -203,25 +185,22 @@ export function DatabaseViewContent({
   activeHiddenPropertyIds,
   activeView,
   setViewHiddenPropertyIds,
-  selectedRow,
-  commitPeekCell,
-  selectedRowIndex,
-  selectAdjacentRow,
-  setSelectedRowId,
-  onOpenRowFullPage,
-  onLoadRowDocument,
-  vault,
-  onRowContentChange,
+  openRowId = null,
 }: DatabaseViewContentProps) {
   const { t } = useTranslation()
   return (
     <div ref={contentAreaRef} className="flex min-h-0 min-w-0 flex-1">
-      <div className="flex min-h-0 min-w-0 flex-1 gap-4 px-0 pb-6 pt-2">
+      {/* No bottom padding: the view reaches the bottom of the panel, and its sideways scrollbar
+          keeps a small gap of its own (database.css). */}
+      <div className="flex min-h-0 min-w-0 flex-1 gap-4 px-0 pt-2">
         <motion.div
           // A new view (or layout) fades and rises in instead of snapping.
           key={`${viewId ?? "none"}:${selectedView?.layout ?? "table"}`}
           className={cn(
-            "flex min-w-0 flex-1 rounded-xl bg-[var(--note-surface)]",
+            // No fill of its own: the page already paints it, and a second coat shows as a
+            // darker panel under glass.
+            // No rounding either: it would clip the scrollbars at the corners.
+            "flex min-w-0 flex-1",
             // The grips of a table or list hang outside this surface.
             selectedView &&
               selectedView.layout !== "list" &&
@@ -258,7 +237,7 @@ export function DatabaseViewContent({
               rowReorder={rowReorder}
               onCreateCard={
                 onCreateRowAvailable(isDatabaseLocked, vaultGeneration)
-                  ? () => openRowDialog({ kind: "empty" })
+                  ? () => openRowDialog({ kind: "default" })
                   : undefined
               }
             />
@@ -308,7 +287,7 @@ export function DatabaseViewContent({
               rowReorder={rowReorder}
               onCreateCard={
                 onCreateRowAvailable(isDatabaseLocked, vaultGeneration)
-                  ? () => openRowDialog({ kind: "empty" })
+                  ? () => openRowDialog({ kind: "default" })
                   : undefined
               }
             />
@@ -336,7 +315,9 @@ export function DatabaseViewContent({
                 }
               />
             ) : (
-              <>
+              // The view's surface lays its child out in a row: the prompt stands above the board
+              // in a column of its own, not beside it as a full-height column.
+              <div className="flex min-h-0 min-w-0 flex-1 flex-col">
                 {!groupField && (
                   <BoardGroupPrompt
                     candidates={(database?.properties ?? EMPTY_PROPERTIES).filter(
@@ -364,11 +345,11 @@ export function DatabaseViewContent({
                   onMoveRow={moveRowToGroup}
                   onCreateCard={
                     onCreateRowAvailable(isDatabaseLocked, vaultGeneration)
-                      ? () => openRowDialog({ kind: "empty" })
+                      ? () => openRowDialog({ kind: "default" })
                       : undefined
                   }
                 />
-              </>
+              </div>
             )
           ) : (
             <TableView
@@ -409,6 +390,8 @@ export function DatabaseViewContent({
               onLoadNextPage={loadNextPage}
               onRetry={retry}
               onRowSelect={openRow}
+              openMode={viewSettings.openMode}
+              openRowId={openRowId}
               rowMenu={rowMenu}
               rowReorder={rowReorder}
               onDeleteRows={deleteRows}
@@ -424,7 +407,7 @@ export function DatabaseViewContent({
               }
               onCreateRow={
                 onCreateRowAvailable(isDatabaseLocked, vaultGeneration)
-                  ? () => openRowDialog({ kind: "empty" })
+                  ? () => openRowDialog({ kind: "default" })
                   : undefined
               }
               newPageLabel={t("databaseWorkspace.newPage")}
@@ -439,45 +422,6 @@ export function DatabaseViewContent({
             />
           )}
         </motion.div>
-        <AnimatePresence>
-          {selectedRow && (
-            <DatabaseSidePeek
-              key="row-peek"
-              row={selectedRow}
-              variant={viewSettings.openMode === "centerPeek" ? "center" : "side"}
-              propertiesSection={
-                <PeekProperties
-                  row={selectedRow}
-                  properties={database?.properties ?? EMPTY_PROPERTIES}
-                  databases={databases}
-                  currentDatabaseId={databaseId}
-                  pendingCells={pendingCells}
-                  cellErrors={cellErrors}
-                  disabled={isDatabaseLocked}
-                  onCommit={commitPeekCell}
-                  onOpenNote={handleOpenNote}
-                  onCreateRelationRow={handleCreateRelationRow}
-                />
-              }
-              canPrevious={selectedRowIndex > 0}
-              canNext={selectedRowIndex < displayRows.length - 1}
-              onPrevious={() => selectAdjacentRow(-1)}
-              onNext={() => selectAdjacentRow(1)}
-              onClose={() => setSelectedRowId(null)}
-              onOpenFullPage={() => onOpenRowFullPage?.(selectedRow)}
-              body={
-                onLoadRowDocument ? (
-                  <PeekRowEditor
-                    row={selectedRow}
-                    vault={vault}
-                    onLoad={onLoadRowDocument}
-                    onContentChange={onRowContentChange}
-                  />
-                ) : undefined
-              }
-            />
-          )}
-        </AnimatePresence>
       </div>
     </div>
   )

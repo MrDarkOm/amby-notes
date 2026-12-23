@@ -26,6 +26,10 @@ export const confirmations = {
   clearHistory: (params: { count: number; size: string }) => ask("clearHistory", params, true),
   // Archive, themes, settings, debugging
   deleteArchived: (params: { name: string }) => ask("deleteArchived", params, true),
+  removePlugin: (params: { name: string }) => ask("removePlugin", params, true),
+  installCommunityPlugin: (params: { name: string; author: string }) =>
+    ask("installCommunityPlugin", params, true),
+  enableThirdPartyPlugins: () => ask("enableThirdPartyPlugins"),
   resetSettings: () => ask("resetSettings", {}, true),
   deleteDebugHistory: () => ask("deleteDebugHistory", {}, true),
   // The copy of the vault that is kept before sync
@@ -66,4 +70,44 @@ export const confirmations = {
   overwriteExternal: () => ask("overwriteExternal", {}, true),
   // Databases
   deleteDatabaseView: (params: { name: string }) => ask("deleteDatabaseView", params, true),
+  // Start over (Settings → About): removes Amby's local data outside vaults, keeps vaults & modules
+  startOver: (): ConfirmOptions & {
+    checkboxes: { items: import("@/lib/confirm").ConfirmCheckboxOption[] }
+  } => ({
+    ...ask("startOver", {}, true),
+    details: [
+      i18n.t("confirmations.startOver.alwaysSettings") as string,
+      i18n.t("confirmations.startOver.alwaysIntegrations") as string,
+    ],
+    footnote: i18n.t("confirmations.startOver.vaultsStay") as string,
+    checkboxes: {
+      items: [
+        {
+          id: "syncAccount",
+          label: i18n.t("confirmations.startOver.syncLabel") as string,
+          hint: i18n.t("confirmations.startOver.syncHint") as string,
+          defaultChecked: true,
+        },
+        {
+          id: "aiConnections",
+          label: i18n.t("confirmations.startOver.aiConnectionsLabel") as string,
+          hint: i18n.t("confirmations.startOver.aiConnectionsHint") as string,
+          defaultChecked: true,
+        },
+        {
+          id: "aiChatHistory",
+          parentId: "aiConnections",
+          label: i18n.t("confirmations.startOver.aiChatHistoryLabel") as string,
+          hint: i18n.t("confirmations.startOver.aiChatHistoryHint") as string,
+          defaultChecked: true,
+        },
+        {
+          id: "preSyncBackups",
+          label: i18n.t("confirmations.startOver.backupsLabel") as string,
+          hint: i18n.t("confirmations.startOver.backupsHint") as string,
+          defaultChecked: false,
+        },
+      ],
+    },
+  }),
 }

@@ -21,6 +21,14 @@ pub(crate) fn lock_app_data_writes() -> Result<MutexGuard<'static, ()>, String> 
         .map_err(|_| "appDataLockFailed".into())
 }
 
+pub(crate) fn try_lock_app_data_writes() -> Result<Option<MutexGuard<'static, ()>>, String> {
+    match APP_DATA_WRITE_LOCK.try_lock() {
+        Ok(guard) => Ok(Some(guard)),
+        Err(std::sync::TryLockError::WouldBlock) => Ok(None),
+        Err(std::sync::TryLockError::Poisoned(_)) => Err("appDataLockFailed".into()),
+    }
+}
+
 use tauri::Manager;
 
 use crate::frontmatter;
@@ -30,44 +38,53 @@ use crate::vault_context::VaultContext;
 
 /// Root of the global app-data area: `{local_data_dir}/Amby/notes`. Created if missing.
 pub fn app_root(app: &tauri::AppHandle) -> Result<PathBuf, String> {
-    #[cfg(feature = "native-contract")]
-    {
-        let root = app
-            .try_state::<crate::native_contract::NativeAppDataRoot>()
-            .ok_or("Native harness requires isolated app data")?
-            .0
-            .clone();
-        fs::create_dir_all(&root).map_err(|e| e.to_string())?;
-        Ok(root)
-    }
-    #[cfg(not(feature = "native-contract"))]
-    {
-        let root = match debug_app_data_override() {
-            Some(root) => root,
-            None => app
-                .path()
-                .local_data_dir()
-                .map_err(|e| e.to_string())?
-                .join("Amby")
-                .join("notes"),
-        };
-        fs::create_dir_all(&root).map_err(|e| e.to_string())?;
-        Ok(root)
-    }
+    app_root_with_isolation(app).map(|(root, _)| root)
 }
 
-/// A debug build started with `AMBY_APP_DATA_DIR` (the CLI's variable) keeps its workspace list,
-/// settings and AI sign-ins there, so a test copy never opens or changes the owner's vaults. A
-/// release build ignores the variable.
-#[cfg(not(feature = "native-contract"))]
-fn debug_app_data_override() -> Option<PathBuf> {
-    if !cfg!(debug_assertions) {
+/// Resolve the path and its isolation together so callers cannot disagree about the profile.
+pub(crate) fn app_root_with_isolation(app: &tauri::AppHandle) -> Result<(PathBuf, bool), String> {
+    #[cfg(feature = "native-contract")]
+    let override_root = Some(
+        app.try_state::<crate::native_contract::NativeAppDataRoot>()
+            .ok_or("Native harness requires isolated app data")?
+            .0
+            .clone(),
+    );
+    #[cfg(not(feature = "native-contract"))]
+    let override_root = debug_app_data_override(
+        std::env::var_os("AMBY_APP_DATA_DIR"),
+        cfg!(debug_assertions),
+    );
+
+    resolve_app_root(override_root, || {
+        Ok(app
+            .path()
+            .local_data_dir()
+            .map_err(|e| e.to_string())?
+            .join("Amby")
+            .join("notes"))
+    })
+}
+
+fn resolve_app_root(
+    override_root: Option<PathBuf>,
+    default_root: impl FnOnce() -> Result<PathBuf, String>,
+) -> Result<(PathBuf, bool), String> {
+    let (root, isolated) = match override_root {
+        Some(root) => (root, true),
+        None => (default_root()?, false),
+    };
+    fs::create_dir_all(&root).map_err(|e| e.to_string())?;
+    Ok((root, isolated))
+}
+
+/// A debug build can redirect its app data via the CLI's variable. Release builds ignore it.
+#[cfg(any(not(feature = "native-contract"), test))]
+fn debug_app_data_override(path: Option<std::ffi::OsString>, debug: bool) -> Option<PathBuf> {
+    if !debug {
         return None;
     }
-    std::env::var_os("AMBY_APP_DATA_DIR")
-        .filter(|path| !path.is_empty())
-        .map(PathBuf::from)
-        .filter(|path| path.is_absolute())
+    path.map(PathBuf::from).filter(|path| path.is_absolute())
 }
 
 /// Root of the per-vault metadata area: `{vault}/.amby`. Created if missing.
@@ -77,20 +94,41 @@ fn vault_meta_root(context: &VaultContext) -> Result<PathBuf, String> {
     Ok(root)
 }
 
+/// Read plugin opt-ins from persisted global settings, failing closed.
+pub(crate) fn plugin_pref(root: &Path, key: &str) -> bool {
+    let Ok(raw) = fs::read_to_string(root.join("settings.json")) else {
+        return false;
+    };
+    serde_json::from_str::<serde_json::Value>(raw.trim_start_matches('\u{feff}'))
+        .ok()
+        .and_then(|value| value.get("prefs")?.get(key)?.as_bool())
+        == Some(true)
+}
+
 /// Names the renderer may use in the app-data area. Everything else there (the
 /// sign-in files of Codex and Claude, for one) is out of reach of these commands.
 /// Keep in step with the constants in `app-config.ts`, `modules/types.ts`,
-/// `package-manager/catalog.ts` and `notices/journal-storage.ts`.
+/// `package-manager/catalog.ts`, `package-manager/registry.ts` and `notices/journal-storage.ts`.
 const APP_DATA_FILES: &[&str] = &[
     "workspaces.json",
     "settings.json",
     "ai-connections.json",
     "modules.json",
     "module-catalog.json",
+    "plugin-registry-cache.json",
+    "plugin-community-registry-cache.json",
+    crate::plugin_development::LIST_FILE,
 ];
 
-/// Names the renderer may use inside `.amby/` (`app-config.ts`, `graph-layout-store.ts`).
-const VAULT_META_FILES: &[&str] = &["workspace.json", "session.json", "graph-layout.json"];
+/// Names the renderer may use inside `.amby/` (`app-config.ts`, `graph-layout-store.ts`,
+/// `preset-migration.ts`).
+const VAULT_META_FILES: &[&str] = &[
+    "workspace.json",
+    "session.json",
+    "graph-layout.json",
+    "migrations/preset-own-v1/backup.json",
+    "migrations/preset-own-v1/outcome.json",
+];
 
 fn is_hex_name(name: &str, len: usize) -> bool {
     name.len() == len
@@ -101,7 +139,7 @@ fn is_hex_name(name: &str, len: usize) -> bool {
 
 /// `settings.json.corrupt-1700000000000.json` is the backup the renderer makes
 /// of a damaged file; the name it is a backup of comes back.
-fn strip_corrupt_backup(rel: &str) -> &str {
+pub(crate) fn strip_corrupt_backup(rel: &str) -> &str {
     if let Some(head) = rel.strip_suffix(".json") {
         if let Some((name, stamp)) = head.rsplit_once(".corrupt-") {
             if !stamp.is_empty() && stamp.bytes().all(|b| b.is_ascii_digit()) {
@@ -177,14 +215,20 @@ pub fn read_app_data(app: tauri::AppHandle, rel: String) -> Result<Option<String
 #[tauri::command]
 #[specta::specta]
 pub fn write_app_data(app: tauri::AppHandle, rel: String, contents: String) -> Result<(), String> {
-    refuse_unknown(app_data_name_allowed(&rel))?;
-    let _guard = lock_app_data_writes()?;
+    // A renderer may read the development list, but only picker-backed commands can write it.
+    refuse_unknown(app_data_name_allowed(&rel) && rel != crate::plugin_development::LIST_FILE)?;
+    let guard = lock_app_data_writes()?;
     let root = app_root(&app)?;
     let path = paths::confine_rel(&root, &rel)?;
     if let Some(file) = ai_file(&root, &path)? {
         guard_ai_version(&path, &contents, file)?;
     }
-    write_all(&path, &contents)
+    write_all(&path, &contents)?;
+    drop(guard);
+    if rel == "settings.json" {
+        crate::plugin_development::refresh_watchers(&app);
+    }
+    Ok(())
 }
 
 /// Compare and publish while holding the same lock as all app-data writers.
@@ -196,8 +240,9 @@ pub fn compare_write_app_data(
     expected: Option<String>,
     contents: String,
 ) -> Result<bool, String> {
-    refuse_unknown(app_data_name_allowed(&rel))?;
-    let _guard = lock_app_data_writes()?;
+    // A renderer may read the development list, but only picker-backed commands can write it.
+    refuse_unknown(app_data_name_allowed(&rel) && rel != crate::plugin_development::LIST_FILE)?;
+    let guard = lock_app_data_writes()?;
     let root = app_root(&app)?;
     let path = paths::confine_rel(&root, &rel)?;
     if read_opt(&path)? != expected {
@@ -207,6 +252,10 @@ pub fn compare_write_app_data(
         guard_ai_version(&path, &contents, file)?;
     }
     write_all(&path, &contents)?;
+    drop(guard);
+    if rel == "settings.json" {
+        crate::plugin_development::refresh_watchers(&app);
+    }
     Ok(true)
 }
 
@@ -271,6 +320,7 @@ pub fn read_vault_meta(
 #[specta::specta]
 pub fn write_vault_meta(
     context: tauri::State<VaultContext>,
+    watcher: tauri::State<crate::watcher::WatcherState>,
     rel: String,
     contents: String,
     expected_generation: Option<u64>,
@@ -282,7 +332,38 @@ pub fn write_vault_meta(
         expected_generation,
         &rel,
         &contents,
+        Some(&watcher),
     )
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn compare_write_workspace_config(
+    context: tauri::State<VaultContext>,
+    watcher: tauri::State<crate::watcher::WatcherState>,
+    expected: Option<String>,
+    contents: String,
+    expected_generation: Option<u64>,
+) -> Result<bool, String> {
+    let _guard = context.mutation_gate.lock_or_recover();
+    refuse_stale_generation(|| context.generation(), expected_generation)?;
+    let root = context.root()?;
+    let path = root.join(".amby/workspace.json");
+    let own_write = watcher.self_writes.prepare_write([(
+        &path,
+        crate::watcher::fingerprint_for_bytes(contents.as_bytes()),
+    )]);
+    let result = amby_core::vault_tools::modules::compare_write_workspace(
+        &root,
+        expected.as_deref(),
+        &contents,
+    );
+    if matches!(result, Ok(true)) {
+        watcher.self_writes.confirm_prepared_write(&own_write);
+    } else {
+        watcher.self_writes.cancel_prepared_write(&own_write);
+    }
+    result.map_err(str::to_owned)
 }
 
 #[tauri::command]
@@ -303,7 +384,8 @@ pub fn delete_vault_meta(
 
 /// A write that names the vault generation it was made for is refused when another vault
 /// (or the same one, reopened) is active now, so a late save cannot land in the wrong `.amby/`.
-/// `None` is for a window that does not know the generation (the settings window).
+/// `None` is for a caller that does not know the vault generation; deletion
+/// never accepts it.
 fn refuse_stale_generation(
     current: impl FnOnce() -> Result<u64, String>,
     expected: Option<u64>,
@@ -323,12 +405,26 @@ fn write_vault_meta_under_gate(
     expected_generation: Option<u64>,
     rel: &str,
     contents: &str,
+    watcher: Option<&crate::watcher::WatcherState>,
 ) -> Result<(), String> {
     refuse_unknown(vault_meta_name_allowed(rel))?;
     let _guard = gate.lock_or_recover();
     refuse_stale_generation(current_generation, expected_generation)?;
     let path = paths::confine_rel(&root()?, rel)?;
-    write_all(&path, contents)
+    let Some(watcher) = watcher.filter(|_| rel == "workspace.json") else {
+        return write_all(&path, contents);
+    };
+    let own_write = watcher.self_writes.prepare_write([(
+        &path,
+        crate::watcher::fingerprint_for_bytes(contents.as_bytes()),
+    )]);
+    let result = write_all(&path, contents);
+    if result.is_ok() {
+        watcher.self_writes.confirm_prepared_write(&own_write);
+    } else {
+        watcher.self_writes.cancel_prepared_write(&own_write);
+    }
+    result
 }
 
 fn delete_vault_meta_under_gate(
@@ -339,8 +435,9 @@ fn delete_vault_meta_under_gate(
     rel: &str,
 ) -> Result<(), String> {
     refuse_unknown(vault_meta_name_allowed(rel))?;
+    let expected_generation = expected_generation.ok_or("vaultGenerationConflict")?;
     let _guard = gate.lock_or_recover();
-    refuse_stale_generation(current_generation, expected_generation)?;
+    refuse_stale_generation(current_generation, Some(expected_generation))?;
     let path = paths::confine_rel(&root()?, rel)?;
     match fs::remove_file(&path) {
         Ok(()) => Ok(()),
@@ -354,18 +451,33 @@ mod tests {
     use super::*;
     use ulid::Ulid;
 
-    #[cfg(not(feature = "native-contract"))]
     #[test]
-    fn a_debug_build_keeps_app_data_where_amby_app_data_dir_points_and_only_there() {
-        // The only test that touches this variable; tests run in a debug build.
+    fn only_a_valid_override_marks_the_resolved_root_as_isolated() {
         let dir = temp_test_dir("override");
-        std::env::set_var("AMBY_APP_DATA_DIR", &dir);
-        assert_eq!(debug_app_data_override(), Some(dir.clone()));
-        std::env::set_var("AMBY_APP_DATA_DIR", "relative/path");
-        assert_eq!(debug_app_data_override(), None);
-        std::env::remove_var("AMBY_APP_DATA_DIR");
-        assert_eq!(debug_app_data_override(), None);
-        fs::remove_dir_all(dir).ok();
+        let debug_path = dir.join("debug");
+        let debug_root = debug_app_data_override(Some(debug_path.clone().into()), true);
+        let harness_root = dir.join("harness").join(".app-data");
+        for (root, expected_path) in [
+            (debug_root, debug_path.clone()),
+            (Some(harness_root.clone()), harness_root),
+        ] {
+            let resolved = resolve_app_root(root, || panic!("override must not use default root"));
+            assert_eq!(resolved.unwrap(), (expected_path.clone(), true));
+            assert!(expected_path.is_dir());
+        }
+
+        let default_path = dir.join("default");
+        for (path, debug) in [
+            (Some(debug_path.into()), false),
+            (Some("relative/path".into()), true),
+            (Some("".into()), true),
+            (None, true),
+        ] {
+            let root = debug_app_data_override(path, debug);
+            let resolved = resolve_app_root(root, || Ok(default_path.clone())).unwrap();
+            assert_eq!(resolved, (default_path.clone(), false));
+        }
+        fs::remove_dir_all(dir).unwrap();
     }
 
     fn temp_test_dir(name: &str) -> PathBuf {
@@ -438,6 +550,12 @@ mod tests {
             "ai-connections.json",
             "modules.json",
             "module-catalog.json",
+            "plugin-registry-cache.json",
+            "plugin-registry-cache.json.corrupt-1700000000000.json",
+            "plugin-development.json",
+            "plugin-development.json.corrupt-1700000000000.json",
+            "plugin-community-registry-cache.json",
+            "plugin-community-registry-cache.json.corrupt-1700000000000.json",
             "settings.json.corrupt-1700000000000.json",
             "notice-journal/0123456789abcdef.json",
         ] {
@@ -457,6 +575,46 @@ mod tests {
             "",
         ] {
             assert!(!app_data_name_allowed(rel), "{rel} must be refused");
+        }
+    }
+
+    #[test]
+    fn frontend_global_file_constants_are_allowed() {
+        let config = include_str!("../../src/components/workspace/app-config.ts");
+        for (source, constant) in [
+            (config, "WORKSPACES_FILE"),
+            (config, "SETTINGS_FILE"),
+            (config, "AI_CONNECTIONS_FILE"),
+            (
+                include_str!("../../src/lib/modules/types.ts"),
+                "MODULES_REGISTRY_FILE",
+            ),
+            (
+                include_str!("../../src/lib/modules/package-manager/catalog.ts"),
+                "MODULE_CATALOG_FILE",
+            ),
+            (
+                include_str!("../../src/lib/modules/package-manager/registry.ts"),
+                "PLUGIN_REGISTRY_CACHE_FILE",
+            ),
+            (
+                include_str!("../../src/lib/modules/package-manager/registry.ts"),
+                "PLUGIN_COMMUNITY_REGISTRY_CACHE_FILE",
+            ),
+        ] {
+            let prefix = format!("export const {constant} = \"");
+            let file = source
+                .lines()
+                .find_map(|line| {
+                    line.strip_prefix(&prefix)?
+                        .split_once('"')
+                        .map(|(file, _)| file)
+                })
+                .unwrap_or_else(|| panic!("missing static frontend filename for {constant}"));
+            assert!(
+                app_data_name_allowed(file),
+                "{constant} ({file}) must be allowed"
+            );
         }
     }
 
@@ -500,7 +658,8 @@ mod tests {
             || Ok(1),
             None,
             "notes.db",
-            "x"
+            "x",
+            None,
         )
         .is_err());
         assert!(write_vault_meta_under_gate(
@@ -509,7 +668,8 @@ mod tests {
             || Ok(1),
             None,
             "history/manifest.json",
-            "x"
+            "x",
+            None,
         )
         .is_err());
         assert!(!root.join("notes.db").exists());
@@ -531,54 +691,87 @@ mod tests {
             None,
             "workspace.json",
             "{}",
+            None,
         )
         .unwrap();
         assert_eq!(
             fs::read_to_string(root.join("workspace.json")).unwrap(),
             "{}"
         );
-        delete_vault_meta_under_gate(&gate, || Ok(root.clone()), || Ok(1), None, "workspace.json")
-            .unwrap();
+        delete_vault_meta_under_gate(
+            &gate,
+            || Ok(root.clone()),
+            || Ok(1),
+            Some(1),
+            "workspace.json",
+        )
+        .unwrap();
         assert!(!root.join("workspace.json").exists());
         let _ = fs::remove_dir_all(root);
     }
 
     #[test]
-    fn a_vault_meta_write_for_another_generation_is_refused_and_writes_nothing() {
+    fn stale_vault_meta_backups_and_unbound_deletes_are_refused() {
         let root = temp_test_dir("meta-generation");
         let gate = Mutex::new(());
         fs::write(root.join("session.json"), "old").unwrap();
-        let err = write_vault_meta_under_gate(
-            &gate,
-            || Ok(root.clone()),
-            || Ok(7),
-            Some(6),
-            "workspace.json",
-            "{}",
-        )
-        .unwrap_err();
-        assert_eq!(err, "vaultGenerationConflict");
-        assert!(!root.join("workspace.json").exists());
-        let err = delete_vault_meta_under_gate(
-            &gate,
-            || Ok(root.clone()),
-            || Ok(7),
-            Some(6),
-            "session.json",
-        )
-        .unwrap_err();
-        assert_eq!(err, "vaultGenerationConflict");
-        assert!(root.join("session.json").exists());
+        let backup = "session.json.corrupt-42.json";
+        let raw = "\u{feff}{\r\n";
+        // A backup bound to a stale generation is refused. An unbound one (`None`, the settings
+        // window, which does not know the generation) is still written, so a corrupt file is
+        // never lost; deletion has no unbound callers and always needs the generation.
+        for generation in [Some(6), None] {
+            let result = write_vault_meta_under_gate(
+                &gate,
+                || Ok(root.clone()),
+                || Ok(7),
+                generation,
+                backup,
+                raw,
+                None,
+            );
+            if generation.is_some() {
+                assert_eq!(result.unwrap_err(), "vaultGenerationConflict");
+                assert!(!root.join(backup).exists());
+            } else {
+                result.unwrap();
+                assert_eq!(fs::read(root.join(backup)).unwrap(), raw.as_bytes());
+                fs::remove_file(root.join(backup)).unwrap();
+            }
+            let err = delete_vault_meta_under_gate(
+                &gate,
+                || Ok(root.clone()),
+                || Ok(7),
+                generation,
+                "session.json",
+            )
+            .unwrap_err();
+            assert_eq!(err, "vaultGenerationConflict");
+            assert_eq!(
+                fs::read_to_string(root.join("session.json")).unwrap(),
+                "old"
+            );
+        }
         write_vault_meta_under_gate(
             &gate,
             || Ok(root.clone()),
             || Ok(7),
             Some(7),
-            "workspace.json",
-            "{}",
+            backup,
+            raw,
+            None,
         )
         .unwrap();
-        assert!(root.join("workspace.json").exists());
+        assert_eq!(fs::read(root.join(backup)).unwrap(), raw.as_bytes());
+        delete_vault_meta_under_gate(
+            &gate,
+            || Ok(root.clone()),
+            || Ok(7),
+            Some(7),
+            "session.json",
+        )
+        .unwrap();
+        assert!(!root.join("session.json").exists());
         let _ = fs::remove_dir_all(root);
     }
 
@@ -600,6 +793,7 @@ mod tests {
                     None,
                     "workspace.json",
                     "{}",
+                    None,
                 )
             })
         };
@@ -610,7 +804,7 @@ mod tests {
                     &gate,
                     || Ok(root.clone()),
                     || Ok(1),
-                    None,
+                    Some(1),
                     "session.json",
                 )
             })
@@ -630,5 +824,19 @@ mod tests {
         assert!(root.join("workspace.json").exists());
         assert!(!root.join("session.json").exists());
         let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn preset_migration_files_are_explicitly_allowlisted_under_vault_meta() {
+        assert!(vault_meta_name_allowed(
+            "migrations/preset-own-v1/backup.json"
+        ));
+        assert!(vault_meta_name_allowed(
+            "migrations/preset-own-v1/outcome.json"
+        ));
+        assert!(!vault_meta_name_allowed(
+            "migrations/preset-own-v1/other.json"
+        ));
+        assert!(!vault_meta_name_allowed("migrations/../workspace.json"));
     }
 }

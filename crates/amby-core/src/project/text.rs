@@ -310,6 +310,8 @@ pub fn create_page(
             database_id: target.database_id.clone(),
             title: request.title.clone(),
             template: DatabaseRowTemplate::Empty,
+
+            lane: None,
         },
         &values,
     )

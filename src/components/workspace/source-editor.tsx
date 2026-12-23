@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Compartment, EditorState } from "@codemirror/state"
+import { Compartment, EditorState, Text } from "@codemirror/state"
 import {
   Decoration,
   type DecorationSet,
@@ -16,6 +16,7 @@ import {
 import {
   defaultKeymap,
   history,
+  historyField,
   historyKeymap,
   indentLess,
   insertTab,
@@ -36,18 +37,21 @@ import { registerEditorSerialization } from "./tiptap/editor-serialization-lifec
 import { docToNormalizedMarkdown } from "./tiptap/markdown-serializer"
 import { getMarkdownParser } from "./tiptap/markdown-parser"
 import { missingHeadingNodes } from "./tiptap/missing-headings"
+import { useEditorExtensions } from "@/lib/modules/host"
+import type { EditorViewSession } from "./editor/editor-view-session"
 
 interface SourceEditorProps {
   value: string
   onChange: (value: string) => void
   onTagClick?: (tag: string) => void
-  onWikiLinkClick?: (target: string) => void
+  onWikiLinkClick?: (target: string, options?: { newTab?: boolean }) => void
   editorRef?: React.RefObject<EditorHandle>
   placeholder?: string
   selection?: MarkdownSelection | null
   onSelectionChange?: (selection: MarkdownSelection) => void
   editable?: boolean
   onLocalEdit?: () => void
+  viewSession?: EditorViewSession
 }
 
 // Theme-aware source editor. The values intentionally come from the shared
@@ -56,7 +60,7 @@ interface SourceEditorProps {
 const theme = EditorView.theme(
   {
     "&": {
-      color: "var(--editor-fg)",
+      color: "var(--color-editor-fg)",
       backgroundColor: "transparent",
       fontSize: "0.875rem",
     },
@@ -64,11 +68,11 @@ const theme = EditorView.theme(
       fontFamily: "var(--font-mono)",
       lineHeight: "1.7",
       padding: "0.5rem 0 5rem",
-      caretColor: "var(--editor-caret-color, var(--caret-color))",
+      caretColor: "var(--color-editor-caret)",
     },
     "&.cm-focused": { outline: "none" },
     ".cm-cursor, .cm-dropCursor": {
-      borderLeftColor: "var(--editor-caret-color, var(--caret-color))",
+      borderLeftColor: "var(--color-editor-caret)",
       borderLeftWidth: "2px",
     },
     "&.cm-focused .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection": {
@@ -77,13 +81,13 @@ const theme = EditorView.theme(
     ".cm-line": { padding: "0" },
     // Find in note (Mod-F): the panel and the matches follow the application theme.
     ".cm-panels": {
-      backgroundColor: "var(--popover)",
-      color: "var(--foreground)",
-      borderColor: "var(--border)",
+      backgroundColor: "var(--color-surface-overlay)",
+      color: "var(--color-fg)",
+      borderColor: "var(--color-line)",
       borderRadius: "0.5rem",
       zIndex: "20",
     },
-    ".cm-panels.cm-panels-top": { borderBottom: "1px solid var(--border)" },
+    ".cm-panels.cm-panels-top": { borderBottom: "1px solid var(--color-line)" },
     ".cm-panel.cm-search": {
       display: "flex",
       flexWrap: "wrap",
@@ -99,50 +103,50 @@ const theme = EditorView.theme(
       alignItems: "center",
       gap: "0.25rem",
       fontSize: "0.6875rem",
-      color: "var(--muted-foreground)",
+      color: "var(--color-fg-muted)",
     },
     ".cm-panel.cm-search .cm-textfield": {
       margin: "0",
       padding: "0.125rem 0.375rem",
-      border: "1px solid var(--border)",
+      border: "1px solid var(--color-line)",
       borderRadius: "0.375rem",
       backgroundColor: "transparent",
-      color: "var(--foreground)",
+      color: "var(--color-fg)",
       fontSize: "0.8125rem",
     },
     ".cm-panel.cm-search .cm-button": {
       margin: "0",
       padding: "0.125rem 0.5rem",
-      border: "1px solid var(--border)",
+      border: "1px solid var(--color-line)",
       borderRadius: "0.375rem",
       backgroundImage: "none",
       backgroundColor: "transparent",
-      color: "var(--foreground)",
+      color: "var(--color-fg)",
       fontSize: "0.75rem",
     },
-    ".cm-panel.cm-search .cm-button:hover": { backgroundColor: "var(--accent)" },
+    ".cm-panel.cm-search .cm-button:hover": { backgroundColor: "var(--color-surface-hover)" },
     ".cm-panel.cm-search [name=close]": {
       top: "0.25rem",
       right: "0.5rem",
-      color: "var(--muted-foreground)",
+      color: "var(--color-fg-muted)",
       fontSize: "1rem",
     },
     ".cm-searchMatch": {
-      backgroundColor: "color-mix(in srgb, var(--highlight-yellow) 55%, transparent)",
+      backgroundColor: "color-mix(in srgb, var(--color-highlight-yellow) 55%, transparent)",
       outline: "none",
     },
-    ".cm-searchMatch.cm-searchMatch-selected": { backgroundColor: "var(--highlight-orange)" },
+    ".cm-searchMatch.cm-searchMatch-selected": { backgroundColor: "var(--color-highlight-orange)" },
     ".cm-amby-tag": {
       borderRadius: "999px",
-      backgroundColor: "var(--tag-bg)",
-      color: "var(--tag-fg)",
+      backgroundColor: "var(--color-tag-bg)",
+      color: "var(--color-tag-fg)",
       cursor: "pointer",
     },
     ".cm-amby-wikilink": {
       borderRadius: "3px",
-      backgroundColor: "var(--wikilink-bg)",
-      color: "var(--wikilink-fg)",
-      borderBottom: "1px solid var(--wikilink-underline)",
+      backgroundColor: "var(--color-wikilink-bg)",
+      color: "var(--color-wikilink-fg)",
+      borderBottom: "1px solid var(--color-wikilink-line)",
       cursor: "pointer",
     },
   },
@@ -150,18 +154,18 @@ const theme = EditorView.theme(
 )
 
 const markdownHighlight = HighlightStyle.define([
-  { tag: tags.heading, color: "var(--editor-heading)", fontWeight: "700" },
-  { tag: tags.strong, color: "var(--editor-strong)", fontWeight: "700" },
-  { tag: tags.emphasis, color: "var(--editor-em)", fontStyle: "italic" },
-  { tag: tags.strikethrough, color: "var(--editor-del)", textDecoration: "line-through" },
-  { tag: tags.monospace, color: "var(--code-fg)" },
-  { tag: tags.link, color: "var(--link-color)" },
-  { tag: tags.url, color: "var(--link-hover-color)" },
-  { tag: tags.quote, color: "var(--blockquote-fg)" },
-  { tag: tags.list, color: "var(--primary)" },
-  { tag: tags.contentSeparator, color: "var(--panel-section-fg)" },
-  { tag: tags.processingInstruction, color: "var(--panel-section-fg)" },
-  { tag: tags.meta, color: "var(--panel-hint-fg)" },
+  { tag: tags.heading, color: "var(--color-editor-heading)", fontWeight: "700" },
+  { tag: tags.strong, color: "var(--color-editor-strong)", fontWeight: "700" },
+  { tag: tags.emphasis, color: "var(--color-editor-em)", fontStyle: "italic" },
+  { tag: tags.strikethrough, color: "var(--color-editor-del)", textDecoration: "line-through" },
+  { tag: tags.monospace, color: "var(--color-code-fg)" },
+  { tag: tags.link, color: "var(--color-editor-link)" },
+  { tag: tags.url, color: "var(--color-editor-link-hover)" },
+  { tag: tags.quote, color: "var(--color-editor-blockquote-fg)" },
+  { tag: tags.list, color: "var(--color-accent)" },
+  { tag: tags.contentSeparator, color: "var(--color-panel-muted)" },
+  { tag: tags.processingInstruction, color: "var(--color-panel-muted)" },
+  { tag: tags.meta, color: "var(--color-panel-subtle)" },
 ])
 
 // Decorates #tags and [[wikilinks]] in the raw markdown source. MatchDecorator
@@ -202,6 +206,7 @@ const searchPhrases = () => ({
 })
 
 const editableCompartment = new Compartment()
+const pluginExtensionsCompartment = new Compartment()
 const editableExtension = (editable: boolean) => [
   EditorState.readOnly.of(!editable),
   EditorView.editable.of(editable),
@@ -220,7 +225,17 @@ export function SourceEditor({
   onSelectionChange,
   editable = true,
   onLocalEdit,
+  viewSession,
 }: SourceEditorProps) {
+  const [savedView] = React.useState(() => viewSession?.saved)
+  const editorExtensionContributions = useEditorExtensions()
+  const pluginCodeMirrorExtensions = React.useMemo(
+    () =>
+      editorExtensionContributions.flatMap(
+        (contribution) => contribution.codeMirrorExtensions ?? [],
+      ),
+    [editorExtensionContributions],
+  )
   const containerRef = React.useRef<HTMLDivElement>(null)
   const viewRef = React.useRef<EditorView | null>(null)
   const valueRef = React.useRef(value)
@@ -230,7 +245,7 @@ export function SourceEditor({
   const onLocalEditRef = React.useRef(onLocalEdit)
   const callbacksRef = React.useRef({ onTagClick, onWikiLinkClick })
   const selectionRef = React.useRef<MarkdownSelection | null>(null)
-  const pendingChangeRef = React.useRef<string | null>(null)
+  const pendingChangeRef = React.useRef<Text | null>(null)
   const publishTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
   const publishMaxTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
   const pendingSinceRef = React.useRef<number | null>(null)
@@ -257,16 +272,18 @@ export function SourceEditor({
     publishTimerRef.current = null
     publishMaxTimerRef.current = null
     pendingSinceRef.current = null
-    const next = pendingChangeRef.current
+    const pending = pendingChangeRef.current
     pendingChangeRef.current = null
-    if (next !== null && next !== valueRef.current) {
+    if (pending === null) return
+    const next = pending.toString()
+    if (next !== valueRef.current) {
       valueRef.current = next
       onChangeRef.current(next)
     }
   }, [])
 
   const scheduleChange = React.useCallback(
-    (next: string) => {
+    (next: Text) => {
       pendingChangeRef.current = next
       pendingSinceRef.current ??= Date.now()
       if (!publishTimerRef.current) {
@@ -321,70 +338,108 @@ export function SourceEditor({
       },
     })
 
+    const config = {
+      extensions: [
+        history(),
+        // The editor draws the cursor and the selection itself. The native caret of the
+        // desktop webview (WebKit) left a second, frozen bar behind on an empty line
+        // after a character was typed and removed there.
+        drawSelection(),
+        // Tab types a tab character (or indents the selected lines), Shift+Tab outdents.
+        // Ctrl+M (Alt+Shift+M on macOS) hands Tab back to the browser for keyboard navigation.
+        keymap.of([
+          // Find in note first: Mod-F opens the panel, Escape closes it.
+          ...searchKeymap,
+          ...defaultKeymap,
+          { key: "Tab", run: insertTab },
+          { key: "Shift-Tab", run: indentLess },
+          ...historyKeymap,
+        ]),
+        search({ top: true }),
+        EditorState.phrases.of(searchPhrases()),
+        indentUnit.of("\t"),
+        markdown(),
+        editableCompartment.of(editableExtension(editable)),
+        pluginExtensionsCompartment.of(pluginCodeMirrorExtensions),
+        syntaxHighlighting(markdownHighlight),
+        theme,
+        tokenDecorations,
+        clickHandler,
+        EditorView.lineWrapping,
+        // Not a Tab stop: Tab moves between the app's buttons and never lands in the text,
+        // where it would type a tab. The text is entered by a click or from the title (Enter).
+        EditorView.contentAttributes.of({ tabindex: "-1" }),
+        cmPlaceholder(placeholder ?? ""),
+        EditorView.updateListener.of((update) => {
+          if (update.selectionSet) {
+            const range = update.state.selection.main
+            selectionRef.current = { from: range.from, to: range.to }
+            onSelectionChangeRef.current?.(selectionRef.current)
+          }
+          if (!update.docChanged || applyingExternalValueRef.current) return
+          onLocalEditRef.current?.()
+          scheduleChange(update.state.doc)
+        }),
+        EditorView.domEventHandlers({
+          blur() {
+            flushChange()
+            return false
+          },
+        }),
+      ],
+    }
+    const initialSelection = normalizeMarkdownSelection(selection, value)
+    const savedSource = savedView?.kind === "source" ? savedView : undefined
+    const anchor = savedSource?.anchor ?? initialSelection?.from ?? 0
+    const head = savedSource?.head ?? initialSelection?.to ?? 0
+    const state = (() => {
+      if (savedSource?.value === value) {
+        return EditorState.fromJSON(
+          {
+            doc: value,
+            selection: { ranges: [{ anchor, head }], main: 0 },
+            history: savedSource.history,
+          },
+          config,
+          { history: historyField },
+        )
+      }
+      const doc = Text.of(value.split(/\r\n?|\n/u))
+      return EditorState.create({
+        ...config,
+        doc,
+        selection: { anchor: Math.min(anchor, doc.length), head: Math.min(head, doc.length) },
+      })
+    })()
     const view = new EditorView({
       parent,
-      state: EditorState.create({
-        doc: value,
-        selection: (() => {
-          const initialSelection = normalizeMarkdownSelection(selection, value)
-          return initialSelection
-            ? { anchor: initialSelection.from, head: initialSelection.to }
-            : undefined
-        })(),
-        extensions: [
-          history(),
-          // The editor draws the cursor and the selection itself. The native caret of the
-          // desktop webview (WebKit) left a second, frozen bar behind on an empty line
-          // after a character was typed and removed there.
-          drawSelection(),
-          // Tab types a tab character (or indents the selected lines), Shift+Tab outdents.
-          // Ctrl+M (Alt+Shift+M on macOS) hands Tab back to the browser for keyboard navigation.
-          keymap.of([
-            // Find in note first: Mod-F opens the panel, Escape closes it.
-            ...searchKeymap,
-            ...defaultKeymap,
-            { key: "Tab", run: insertTab },
-            { key: "Shift-Tab", run: indentLess },
-            ...historyKeymap,
-          ]),
-          search({ top: true }),
-          EditorState.phrases.of(searchPhrases()),
-          indentUnit.of("\t"),
-          markdown(),
-          editableCompartment.of(editableExtension(editable)),
-          syntaxHighlighting(markdownHighlight),
-          theme,
-          tokenDecorations,
-          clickHandler,
-          EditorView.lineWrapping,
-          // Not a Tab stop: Tab moves between the app's buttons and never lands in the text,
-          // where it would type a tab. The text is entered by a click or from the title (Enter).
-          EditorView.contentAttributes.of({ tabindex: "-1" }),
-          cmPlaceholder(placeholder ?? ""),
-          EditorView.updateListener.of((update) => {
-            if (update.selectionSet) {
-              const range = update.state.selection.main
-              selectionRef.current = { from: range.from, to: range.to }
-              onSelectionChangeRef.current?.(selectionRef.current)
-            }
-            if (!update.docChanged) return
-            const next = update.state.doc.toString()
-            if (applyingExternalValueRef.current) return
-            onLocalEditRef.current?.()
-            scheduleChange(next)
-          }),
-          EditorView.domEventHandlers({
-            blur() {
-              flushChange()
-              return false
-            },
-          }),
-        ],
-      }),
+      state,
     })
     viewRef.current = view
+    const range = view.state.selection.main
+    selectionRef.current = { from: range.from, to: range.to }
+
+    const mounted: NonNullable<EditorViewSession["mounted"]> = {
+      flush: () => {
+        if (view.composing) return false
+        flushChange()
+        return true
+      },
+      capture: () => ({
+        kind: "source",
+        value: valueRef.current,
+        anchor: view.state.selection.main.anchor,
+        head: view.state.selection.main.head,
+        history: view.state.toJSON({ history: historyField }).history,
+      }),
+    }
+    if (viewSession) {
+      viewSession.mounted = mounted
+      if (viewSession.saved === savedView) delete viewSession.saved
+    }
 
     return () => {
+      if (viewSession?.mounted === mounted) delete viewSession.mounted
       flushChange()
       view.destroy()
       viewRef.current = null
@@ -404,6 +459,12 @@ export function SourceEditor({
       effects: editableCompartment.reconfigure(editableExtension(editable)),
     })
   }, [editable])
+
+  React.useEffect(() => {
+    viewRef.current?.dispatch({
+      effects: pluginExtensionsCompartment.reconfigure(pluginCodeMirrorExtensions),
+    })
+  }, [pluginCodeMirrorExtensions])
 
   // Sync external value changes without echoing our own edits.
   React.useEffect(() => {

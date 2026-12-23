@@ -79,6 +79,10 @@ A super note uses its own `assets/`; an ordinary note uses the vault's
   the same retention and conflict policy as Relation value journals; self-pairs
   change a single manifest. Activation preflights both namespaces before any
   restore. Completed IDs replay the original property IDs without another write.
+  A backup directory without its journal is left by a crash before publication;
+  its manifests were never replaced. Activation and a retry of that operation ID
+  move it into `quarantine/` instead of deleting it. Relation value journals in
+  `recovery/database_relations/` handle such a directory the same way.
   Configuration changes may affect up to three manifests and preserve the old
   inverse property when disconnecting a pair. Version-1 remains readable.
 - `sync/` — the state of encrypted synchronisation **of this device** (see
@@ -109,7 +113,23 @@ A super note uses its own `assets/`; an ordinary note uses the vault's
   made before this layout (`Name.<id>-conflict.md` beside the file) stay where they are and are still
   listed as conflicts. The indexer does not read this folder.
 - `migrations/database-layout-v2/<ULID>/` — the log and immutable source copies of the explicit upgrade of databases to a single JSON and a shared `assets/` folder. They are kept after completion, are not a cache, and are not synchronised.
+- `migrations/preset-own-v1/` — the automatic one-time migration of a vault from a built-in preset (`minimal`, `simple`, `standard`) to its own editable preset (`My preset`), preserving enabled modules, dock layout and unknown keys in `.amby/workspace.json` (`presetMigrationVersion: 1`). `backup.json` holds the exact pre-migration `workspace.json` bytes (written before any mutation; never overwritten on retry) and `outcome.json` records versioned progress (`in_progress`, `completed`, `rolled_back`, `failed`). Both stay on this device and are not synchronised; explicit rollback (`rollbackPresetMigration`) restores `backup.json` verbatim.
 - future versioned, documented metadata files.
+
+### Editing a workspace's module switches
+
+In a workspace migrated to its own preset, the CLI updates canonical IDs in
+`enabledModules` and `layout.activeModules`, and short built-in IDs in
+`customPresets[].activeModules` for the preset named by `layout.activePresetId`.
+It preserves the active preset ID, migration version, profile and its snapshot,
+dock layout, other presets and unknown fields. It compares the original
+workspace bytes immediately before atomically replacing the file. The
+desktop reloads external changes without publishing its old switches.
+
+New profile snapshots are unsigned. Readers ignore legacy `profile.snapshot.signature`
+values. When the desktop replaces a snapshot, it drops the legacy signature and
+preserves unknown snapshot fields. Reads and other workspace writes retain the
+stored snapshot.
 
 ### Which files of `.amby/` are synchronised
 
@@ -345,11 +365,12 @@ through the text editor rather than silently changing its encoding.
 
 Creation uses a separate no-replace publication path: a file or attachment
 cannot replace a path that appeared after Amby checked whether a name was free.
-The preferred publish primitive links a fully synced sibling temporary file. On
+Windows renames a fully synced sibling temporary file exclusively, which fails when
+the name is taken. macOS and Linux link it. On
 filesystems that do not support hard links (including common FAT/exFAT and some
 network configurations), Amby instead reserves the final path with `create_new`,
 streams the synced temporary bytes into that reservation, and removes both
-temporary and failed reservation on error. Neither path uses an overwriting
+temporary and failed reservation on error. No path uses an overwriting
 rename. Attachment imports enforce product limits (100MB disk files, 25MB
 clipboard payloads), sanitize stems and extensions (ASCII alphanumeric only,
 preventing directory traversal), and classify SVGs as non-inline file attachments.
@@ -449,7 +470,11 @@ coalesces versions only: the Markdown/text file is still saved after the normal
 short editor debounce, recovery drafts remain durable, and no existing history
 entry is deleted. ID assignment, link refactor, restore, and other explicitly
 forced snapshots keep their recovery points regardless of the autosave interval;
-rename and move retain their existing rollback/recovery contracts. Versions are
+rename and move retain their existing rollback/recovery contracts. A link refactor
+that rewrites many notes stores all their versions first, under one
+`.amby/history/snapshot-batch-journal.json` and one manifest write, before the
+first note is overwritten; after a crash, data files the manifest does not name
+are removed (their notes were not yet rewritten) and the journal is cleared. Versions are
 kept by the note's vault-relative path, and a rename or move made in Amby carries
 them to the new path (one atomic manifest write), so a renamed note keeps its
 history and a new note at the old path starts with none. A failure to move them
@@ -512,7 +537,11 @@ truth.
 The explicit Delete action follows the application setting `files.deleteMode`
 (`delete_item` takes the mode explicitly). The default `system` moves a note,
 folder, or complete bundle to the operating system's trash; restoration uses
-that system's trash interface and Amby keeps no vault-local copy. `archive` does what
+that system's trash interface. While history is on, a single note, sketch or canvas
+file deleted this way first leaves a `delete` history version, from which the
+workspace Ctrl+Z writes it back to its old path. It is an ordinary version: the
+History settings and cleanup apply to it. Folders, bundles, other files and
+deletions with history off keep no vault-local copy. `archive` does what
 Archive does (the old value `vault` is read as `archive`). `permanent` removes it with no copy and
 is always confirmed in the UI. A failed system or archive move is reported rather
 than falling back to permanent deletion.
@@ -545,6 +574,13 @@ In-flight editor and canvas edits that have not reached the filesystem are
 persisted in `.amby/recovery/`. Each recovery entry is a versioned JSON document
 storing the vault generation, document kind, stable note ID or canvas path,
 current path hint, timestamp, content text, and a non-cryptographic content hash.
+
+A document can have several drafts, one from each window that left text. The current one is
+`<id>.json`. A window replaces and removes only the draft it wrote itself or that the person restored
+in it, named by its content hash; a draft of another window found in the way is first renamed to
+`<id>~<content hash>.json`. Such a draft is removed only by the person's decision, or by the limits
+below. A note that is already open offers the draft of a window that has just closed, after its own
+text is saved; a draft nobody was told about is offered when the note is opened next.
 
 Writes use atomic no-truncate publication. Draft entries are subject to per-entry
 size limits (5 MB), vault-wide storage caps (50 MB), entry count limits (100
@@ -742,4 +778,6 @@ first verifies that the requested spelling resolves to the same filesystem
 entry (rather than a distinct colliding file), then renames through a unique
 sibling temporary path and rolls back if the final step fails. Bundle container,
 main Markdown file, Canvas and Excalidraw sidecars follow the same two-step
-path so they cannot be left with mixed names on case-insensitive filesystems.
+path so they cannot be left with mixed names on case-insensitive filesystems. During a
+case-only rename the CLI stages the note as `.amby-tmp-cli-<ULID>`; sync never uploads or deletes
+such staging files.

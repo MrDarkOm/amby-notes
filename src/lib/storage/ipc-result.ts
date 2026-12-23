@@ -1,5 +1,8 @@
-import type { Result, StorageError } from "@/lib/bindings"
+import type { StorageError } from "@/lib/bindings"
 import { desktopOperationError, typedOperationError } from "./operation-error"
+
+/** Tagged result union returned by `tauri-specta` commands in `ErrorHandlingMode::Result`. */
+export type Result<T, E> = { status: "ok"; data: T } | { status: "error"; error: E }
 
 /** Convert the generated Specta `Result` union into the Promise contract used
  * by storage callers. Transport exceptions are deliberately left untouched.

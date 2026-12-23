@@ -1,7 +1,8 @@
 import * as React from "react"
 import { useTheme } from "next-themes"
 import { useTranslation } from "react-i18next"
-import { warmEmojiPicker } from "@/lib/emoji/picker-runtime"
+import { loadEmojiPicker } from "@/lib/emoji/load-picker"
+import { errorType, logger } from "@/lib/logger"
 import { emojiPickerI18n } from "@/lib/emoji/picker-i18n"
 
 /** Runs only after hydrated preferences and startup gates have mounted the workspace. */
@@ -12,18 +13,35 @@ export function EmojiPickerWarmup() {
   const language = i18n.resolvedLanguage ?? i18n.language
   React.useEffect(() => {
     if (!resolvedTheme) return
-    const warm = () =>
-      warmEmojiPicker({
-        language,
-        i18n: labels,
-        theme: resolvedTheme === "dark" ? "dark" : "light",
-      })
+    let cancelled = false
+    const warm = () => {
+      void loadEmojiPicker(language)
+        .then(([{ warmEmojiPicker }, searchLocales]) => {
+          if (cancelled) return
+          warmEmojiPicker({
+            language,
+            searchLocales,
+            i18n: labels,
+            theme: resolvedTheme === "dark" ? "dark" : "light",
+          })
+        })
+        .catch((error: unknown) => {
+          // Warmup is optional. Opening a picker can still try to load it.
+          if (!cancelled) logger.warn("emoji.picker_warmup_failed", { errorType: errorType(error) })
+        })
+    }
     if (typeof window.requestIdleCallback === "function") {
       const task = window.requestIdleCallback(warm, { timeout: 1500 })
-      return () => window.cancelIdleCallback(task)
+      return () => {
+        cancelled = true
+        window.cancelIdleCallback(task)
+      }
     }
     const task = window.setTimeout(warm, 300)
-    return () => window.clearTimeout(task)
+    return () => {
+      cancelled = true
+      window.clearTimeout(task)
+    }
   }, [language, labels, resolvedTheme])
   return null
 }

@@ -1,9 +1,12 @@
 "use client"
 
+import { IconButton } from "@/components/ui/icon-button"
+import { Button } from "@/components/ui/button"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { ChevronRight, Plus, RotateCcw, Search, X } from "lucide-react"
 import { Switch } from "@/components/ui/switch"
+import { userColorStyle } from "@/themes/user-color-style"
 import { cn } from "@/lib/utils"
 import {
   GRAPH_RANGES,
@@ -69,7 +72,7 @@ export function GraphSettingsPanel({
 
   return (
     <div
-      className="flex max-h-full w-64 flex-col overflow-hidden rounded-xl border border-border/80 bg-card/95 text-foreground shadow-lg backdrop-blur-md"
+      className="flex max-h-full w-64 flex-col overflow-hidden rounded-xl border border-line/80 bg-surface-raised/95 text-fg shadow-3 backdrop-blur-md"
       onPointerDown={(e) => e.stopPropagation()}
       onWheel={(e) => e.stopPropagation()}
     >
@@ -80,23 +83,23 @@ export function GraphSettingsPanel({
           onToggle={() => toggle("filters")}
           actions={
             <>
-              <IconButton title={t("graph.settings.reset")} onClick={onReset}>
+              <IconButton size="icon-xs" label={t("graph.settings.reset")} onClick={onReset}>
                 <RotateCcw className="size-3.5" />
               </IconButton>
-              <IconButton title={t("graph.settings.close")} onClick={onClose}>
+              <IconButton size="icon-xs" label={t("graph.settings.close")} onClick={onClose}>
                 <X className="size-3.5" />
               </IconButton>
             </>
           }
         >
-          <label className="flex h-8 items-center gap-2 rounded-lg border border-border/80 bg-background/60 px-2.5 focus-within:border-ring">
-            <Search className="size-3.5 shrink-0 text-muted-foreground" />
+          <label className="flex h-8 items-center gap-2 rounded-lg border border-line/80 bg-surface/60 px-2.5 focus-within:border-focus">
+            <Search className="size-3.5 shrink-0 text-fg-muted" />
             <input
               value={settings.search}
               onChange={(e) => onChange({ search: e.target.value })}
               placeholder={t("graph.settings.searchPlaceholder")}
               title={t("graph.settings.queryHint")}
-              className="min-w-0 flex-1 bg-transparent text-[12px] outline-none placeholder:text-muted-foreground"
+              className="min-w-0 flex-1 bg-transparent text-xs/[inherit] outline-hidden placeholder:text-fg-muted"
             />
           </label>
           <Toggle
@@ -133,12 +136,12 @@ export function GraphSettingsPanel({
                 onChange={(e) => updateGroup(group.id, { query: e.target.value })}
                 placeholder={t("graph.settings.groupPlaceholder")}
                 title={t("graph.settings.queryHint")}
-                className="h-8 min-w-0 flex-1 rounded-lg border border-border/80 bg-background/60 px-2.5 text-[12px] outline-none placeholder:text-muted-foreground focus:border-ring"
+                className="h-8 min-w-0 flex-1 rounded-lg border border-line/80 bg-surface/60 px-2.5 text-xs/[inherit] outline-hidden placeholder:text-fg-muted focus:border-focus"
               />
               <label
                 title={t("graph.settings.groupColor")}
-                className="relative size-5 shrink-0 cursor-pointer rounded-full border border-border/60"
-                style={{ backgroundColor: group.color }}
+                className="relative size-5 shrink-0 cursor-pointer rounded-full border border-line/60"
+                style={userColorStyle({ backgroundColor: group.color })}
               >
                 <input
                   type="color"
@@ -148,7 +151,8 @@ export function GraphSettingsPanel({
                 />
               </label>
               <IconButton
-                title={t("graph.settings.removeGroup")}
+                size="icon-xs"
+                label={t("graph.settings.removeGroup")}
                 onClick={() =>
                   onChange({ groups: settings.groups.filter((g) => g.id !== group.id) })
                 }
@@ -157,14 +161,16 @@ export function GraphSettingsPanel({
               </IconButton>
             </div>
           ))}
-          <button
+          <Button
+            variant="secondary"
+            size={null}
             type="button"
             onClick={addGroup}
-            className="flex h-8 items-center justify-center gap-1.5 rounded-lg bg-muted/70 text-[12px] font-medium text-foreground hover:bg-accent"
+            className="h-auto min-w-0 shrink text-left whitespace-normal min-h-8 gap-1.5 rounded-lg bg-surface-sunken/70 py-1 text-xs/[inherit] hover:bg-surface-hover"
           >
             <Plus className="size-3.5" />
             {t("graph.settings.newGroup")}
-          </button>
+          </Button>
         </Section>
 
         <Section
@@ -180,14 +186,16 @@ export function GraphSettingsPanel({
           {slider("textFadeThreshold")}
           {slider("nodeSize")}
           {slider("linkThickness")}
-          <button
+          <Button
+            variant="secondary"
+            size={null}
             type="button"
             onClick={onAnimate}
             disabled={animateDisabled}
-            className="ml-auto flex h-8 items-center rounded-lg bg-muted/70 px-3 text-[12px] font-medium text-foreground hover:bg-accent disabled:pointer-events-none disabled:opacity-40"
+            className="ml-auto h-auto min-w-0 shrink text-left whitespace-normal min-h-8 rounded-lg bg-surface-sunken/70 px-3 py-1 text-xs/[inherit] hover:bg-surface-hover disabled:opacity-40"
           >
             {t("graph.settings.animate")}
-          </button>
+          </Button>
         </Section>
 
         <Section
@@ -219,19 +227,19 @@ function Section({
   children: React.ReactNode
 }) {
   return (
-    <section className="border-b border-border/70 last:border-b-0">
+    <section className="border-b border-line/70 last:border-b-0">
       <div className="flex items-center gap-1 px-2 pt-2 pb-1">
-        <button
+        <Button
+          variant="row"
+          size={null}
           type="button"
           onClick={onToggle}
           aria-expanded={open}
-          className="flex min-w-0 flex-1 items-center gap-1 rounded-md px-1 py-1 text-left text-[12px] font-semibold text-foreground hover:bg-accent/50"
+          className="w-auto flex-1 shrink gap-1 px-1 py-1 text-xs/[inherit] font-semibold hover:bg-surface-hover/50"
         >
-          <ChevronRight
-            className={cn("size-3.5 shrink-0 text-muted-foreground", open && "rotate-90")}
-          />
+          <ChevronRight className={cn("size-3.5 shrink-0 text-fg-muted", open && "rotate-90")} />
           <span className="truncate">{title}</span>
-        </button>
+        </Button>
         {actions}
       </div>
       {open ? <div className="flex flex-col gap-2.5 px-3 pt-1 pb-3">{children}</div> : null}
@@ -249,7 +257,7 @@ function Toggle({
   onChange: (value: boolean) => void
 }) {
   return (
-    <label className="flex cursor-pointer items-center justify-between gap-3 text-[12px] text-foreground">
+    <label className="flex cursor-pointer items-center justify-between gap-3 text-xs/[inherit] text-fg">
       <span className="min-w-0">{label}</span>
       <Switch checked={checked} onCheckedChange={onChange} />
     </label>
@@ -275,10 +283,10 @@ function GraphSlider({
 }) {
   const percent = ((value - min) / (max - min)) * 100
   return (
-    <label className="flex flex-col gap-1 text-[12px] text-foreground">
+    <label className="flex flex-col gap-1 text-xs/[inherit] text-fg">
       <span>{label}</span>
       <span className="flex items-center gap-2">
-        <span className="w-9 shrink-0 text-[11px] tabular-nums text-muted-foreground">
+        <span className="w-9 shrink-0 text-2xs tabular-nums text-fg-muted">
           {value.toFixed(digits)}
         </span>
         <input
@@ -289,33 +297,9 @@ function GraphSlider({
           value={value}
           onChange={(e) => onChange(Number(e.target.value))}
           className="amby-graph-slider h-1 min-w-0 flex-1 cursor-pointer appearance-none rounded-full"
-          style={{
-            background: `linear-gradient(to right, hsl(var(--primary)) ${percent}%, hsl(var(--muted)) ${percent}%)`,
-          }}
+          style={{ "--graph-slider-pct": `${percent}%` } as React.CSSProperties}
         />
       </span>
     </label>
-  )
-}
-
-function IconButton({
-  title,
-  onClick,
-  children,
-}: {
-  title: string
-  onClick: () => void
-  children: React.ReactNode
-}) {
-  return (
-    <button
-      type="button"
-      title={title}
-      aria-label={title}
-      onClick={onClick}
-      className="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
-    >
-      {children}
-    </button>
   )
 }

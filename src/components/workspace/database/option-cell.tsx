@@ -1,3 +1,5 @@
+import { IconButton } from "@/components/ui/icon-button"
+import { Button } from "@/components/ui/button"
 import * as React from "react"
 import { Check, MoreHorizontal, Plus } from "lucide-react"
 import { noticeTextClass } from "../notices/notice-look"
@@ -29,6 +31,7 @@ interface OptionCellProps {
   compact?: boolean
   /** Chips may take several lines; otherwise they stay on one line and are clipped. */
   wrap?: boolean
+  placeholder?: string
   pending: boolean
   error?: string | null
   onCommit: (valueJson?: string) => Promise<void>
@@ -52,6 +55,7 @@ export function OptionCell({
   value,
   compact,
   wrap = true,
+  placeholder,
   pending,
   error,
   onCommit,
@@ -71,7 +75,10 @@ export function OptionCell({
     return typeof value?.optionId === "string" && value.optionId ? [value.optionId] : []
   }, [multi, value])
 
+  // A Status that has options is never empty: it cannot be cleared here (the backend refuses too).
+  const required = property.propertyType === "status" && property.options.length > 0
   const commit = (next: string[]) => {
+    if (required && next.length === 0) return
     if (multi) {
       void onCommit(
         next.length ? JSON.stringify({ type: "multiSelect", optionIds: next }) : undefined,
@@ -161,16 +168,22 @@ export function OptionCell({
           disabled={pending}
           title={error ?? property.name}
           aria-label={property.name}
-          className={cn(
-            "flex w-full min-w-0 cursor-pointer items-center gap-1 rounded-md text-left outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-default disabled:opacity-60",
-            wrap ? "flex-wrap" : "flex-nowrap overflow-hidden",
-            compact ? "min-h-7 px-1 py-0.5 hover:bg-accent/40" : "h-full min-h-8 px-2",
-            error && noticeTextClass("warning"),
-          )}
+          className={
+            /* The entire option cell opens the picker and keeps its wrapping, truncation, and error tooltip. */ cn(
+              "flex w-full min-w-0 cursor-pointer items-center gap-1 rounded-md text-left outline-hidden focus-visible:ring-1 focus-visible:ring-focus disabled:cursor-default disabled:opacity-60",
+              wrap ? "flex-wrap" : "flex-nowrap overflow-hidden",
+              compact ? "min-h-7 px-1 py-0.5 hover:bg-surface-hover/40" : "h-full min-h-8 px-2",
+              error && noticeTextClass("warning"),
+            )
+          }
           onClick={(event) => event.stopPropagation()}
         >
           {selected.length === 0 ? (
-            <span className="text-xs text-muted-foreground">—</span>
+            <span
+              className={cn(placeholder ? "text-ui text-fg-muted/45" : "text-xs text-fg-muted")}
+            >
+              {placeholder || "—"}
+            </span>
           ) : (
             selected.map((id) => <StatusBadge key={id} chip={chipFor(property, id)} />)
           )}
@@ -183,7 +196,7 @@ export function OptionCell({
         disabled={creating}
         aria-label={t("databaseOptions.searchOrCreate")}
         placeholder={actions ? t("databaseOptions.searchOrCreate") : t("databaseOptions.search")}
-        className="mb-1 h-8 w-full rounded-md border border-input bg-background px-2 text-xs outline-none focus-visible:ring-1 focus-visible:ring-ring"
+        className="mb-1 h-8 w-full rounded-md border border-line-strong bg-surface px-2 text-xs outline-hidden focus-visible:ring-1 focus-visible:ring-focus"
         onChange={(event) => setQuery(event.target.value)}
         onKeyDown={(event) => {
           event.stopPropagation()
@@ -209,16 +222,18 @@ export function OptionCell({
           const renderRow = (draft: OptionDraft, index: number, reorderable: boolean) => {
             const checked = draft.id !== null && selected.includes(draft.id)
             const choose = (
-              <button
+              <Button
+                variant="row"
+                size={null}
                 type="button"
                 role="option"
                 aria-selected={checked}
-                className="flex min-w-0 flex-1 items-center gap-2 rounded px-1.5 py-1.5 text-left text-xs outline-none focus-visible:bg-accent"
+                className="w-auto flex-1 rounded px-1.5 py-1.5 text-xs focus-visible:bg-surface-hover"
                 onClick={() => draft.id && toggle(draft.id)}
               >
                 <StatusBadge chip={chipFor(property, draft.id ?? "")} />
-                {checked && <Check className="ml-auto size-3.5 text-primary" />}
-              </button>
+                {checked && <Check className="ml-auto size-3.5 text-accent" />}
+              </Button>
             )
             const more = editable ? (
               <OptionMenuTrigger
@@ -227,14 +242,13 @@ export function OptionCell({
                 onChange={(patch) => saveList(applyDraftPatch(order, draft.key, patch, multi))}
                 onRemove={() => saveQuietly(order.filter((other) => other.key !== draft.key))}
                 trigger={
-                  <button
-                    type="button"
-                    aria-label={t("databaseOptions.moreActions")}
-                    title={t("databaseOptions.moreActions")}
-                    className="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground opacity-0 outline-none hover:bg-accent hover:text-foreground focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-ring group-hover/option:opacity-100 data-[state=open]:opacity-100"
+                  <IconButton
+                    size="icon-xs"
+                    label={t("databaseOptions.moreActions")}
+                    className="cursor-pointer rounded opacity-0 focus-visible:opacity-100 focus-visible:ring-focus group-hover/option:opacity-100 data-[state=open]:opacity-100"
                   >
                     <MoreHorizontal className="size-4" />
-                  </button>
+                  </IconButton>
                 }
               />
             ) : null
@@ -242,7 +256,7 @@ export function OptionCell({
               return (
                 <div
                   key={draft.key}
-                  className="group/option flex items-center gap-1 rounded-md hover:bg-accent/60"
+                  className="group/option flex items-center gap-1 rounded-md hover:bg-surface-hover/60"
                 >
                   {choose}
                   {more}
@@ -253,7 +267,7 @@ export function OptionCell({
               <ReorderableRow
                 key={draft.key}
                 value={draft}
-                className="group/option rounded-md hover:bg-accent/60"
+                className="group/option rounded-md hover:bg-surface-hover/60"
                 onMove={(offset) => {
                   const next = [...orderRef.current]
                   const target = index + offset
@@ -286,8 +300,8 @@ export function OptionCell({
                 role="group"
                 aria-label={t(`databaseOptions.group_${stage.group}`)}
               >
-                {position > 0 && <div role="separator" className="mx-1 my-1 h-px bg-border" />}
-                <p className="px-1.5 pb-0.5 pt-1.5 text-[11px] font-medium text-muted-foreground">
+                {position > 0 && <div role="separator" className="mx-1 my-1 h-px bg-line" />}
+                <p className="px-1.5 pb-0.5 pt-1.5 text-2xs font-medium text-fg-muted">
                   {t(`databaseOptions.group_${stage.group}`)}
                 </p>
                 {stage.items.map((draft, index) => renderRow(draft, index, false))}
@@ -304,40 +318,42 @@ export function OptionCell({
           )
         })()}
         {listError && <NoticeLine text={listError} className="px-2 py-1" />}
-        {selected.length > 0 && (
-          <button
+        {selected.length > 0 && !required && (
+          <Button
+            variant="row"
+            size={null}
             type="button"
-            className="mt-0.5 w-full rounded px-2 py-1.5 text-left text-xs text-muted-foreground hover:bg-accent"
+            className="mt-0.5 rounded px-2 py-1.5 text-xs text-fg-muted"
             onClick={() => {
               commit([])
               setOpen(false)
             }}
           >
             {t("databaseValue.clear")}
-          </button>
+          </Button>
         )}
         {canCreate && (
-          <button
+          <Button
+            variant="row"
+            size={null}
             type="button"
             disabled={creating}
-            className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-xs hover:bg-accent focus-visible:bg-accent focus-visible:outline-none disabled:opacity-60"
+            className="h-auto min-w-0 shrink rounded px-2 py-1.5 text-left text-xs whitespace-normal focus-visible:bg-surface-hover disabled:opacity-60"
             onClick={() => void createFromQuery()}
           >
-            <Plus className="size-3.5 shrink-0 text-muted-foreground" />
-            <span className="truncate">
+            <Plus className="size-3.5 shrink-0 text-fg-muted" />
+            <span className="min-w-0 wrap-anywhere">
               {t("databaseOptions.createNamed", { name: trimmedQuery })}
             </span>
-          </button>
+          </Button>
         )}
         {property.options.length === 0 && !canCreate && (
-          <p className="px-2 py-2 text-xs text-muted-foreground">
+          <p className="px-2 py-2 text-xs text-fg-muted">
             {actions ? t("databaseOptions.emptyHint") : t("databaseValue.noOptions")}
           </p>
         )}
         {property.options.length > 0 && visibleOptions.length === 0 && !canCreate && (
-          <p className="px-2 py-2 text-xs text-muted-foreground">
-            {t("databaseOptions.noMatches")}
-          </p>
+          <p className="px-2 py-2 text-xs text-fg-muted">{t("databaseOptions.noMatches")}</p>
         )}
       </div>
     </PickerShell>

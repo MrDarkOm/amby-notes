@@ -420,14 +420,24 @@ pub(crate) struct Auth {
 /// How often `last_seen_ms` is written: a write per request would make every read a write.
 const LAST_SEEN_STEP_MS: i64 = 60_000;
 
+fn parse_bearer_token(value: &str) -> Option<[u8; 32]> {
+    let (scheme, credentials) = value.split_once(' ')?;
+    if !scheme.eq_ignore_ascii_case("Bearer") {
+        return None;
+    }
+    let token = credentials
+        .trim_start_matches(' ')
+        .trim_end_matches([' ', '\t']);
+    unhex_array::<32>(token)
+}
+
 /// Checks `Authorization: Bearer <token>` (П5).
 pub(crate) fn authenticate(state: &AppState, parts: &Parts) -> ApiResult<Auth> {
     let token = parts
         .headers
         .get(header::AUTHORIZATION)
         .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.strip_prefix("Bearer "))
-        .and_then(unhex_array::<32>)
+        .and_then(parse_bearer_token)
         .ok_or_else(ApiError::unauthorized)?;
     let hash = sha256(&token);
     let now = state.clock.now_ms();
@@ -513,4 +523,44 @@ pub(crate) fn client_addr(state: &AppState, parts: &Parts) -> String {
         .extensions
         .get::<axum::extract::ConnectInfo<std::net::SocketAddr>>()
         .map_or_else(|| "-".to_string(), |info| info.0.ip().to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{hex, parse_bearer_token};
+
+    #[test]
+    fn bearer_token_accepts_scheme_case_and_spaces() {
+        // П5: scheme casing and spaces do not alter the decoded token.
+        let token = [0xab; 32];
+        let encoded = hex(&token);
+        for value in [
+            format!("Bearer {encoded}"),
+            format!("bearer {encoded}"),
+            format!("BEARER {encoded}"),
+            format!("Bearer   {encoded}"),
+            format!("Bearer {encoded} "),
+        ] {
+            assert_eq!(parse_bearer_token(&value), Some(token), "{value:?}");
+        }
+    }
+
+    #[test]
+    fn bearer_token_rejects_malformed_credentials() {
+        // П5: one 64-character lowercase hex token is required after the scheme.
+        let encoded = hex(&[0xab; 32]);
+        for value in [
+            format!("Basic {encoded}"),
+            format!("Bearer{encoded}"),
+            "Bearer".to_string(),
+            "Bearer ".to_string(),
+            format!("Bearer {encoded} y"),
+            format!("Bearer {}", &encoded[..63]),
+            format!("Bearer {encoded}0"),
+            format!("Bearer {}z", &encoded[..63]),
+            format!("Bearer {}", encoded.to_ascii_uppercase()),
+        ] {
+            assert_eq!(parse_bearer_token(&value), None, "{value:?}");
+        }
+    }
 }

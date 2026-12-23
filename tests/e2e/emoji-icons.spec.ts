@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test"
 import { test, seedVault, openInLive, liveEditor, storedMarkdown } from "./support"
-import { localeResources } from "../../src/locales/resources"
+import { SUPPORTED_LANGUAGES, localeResources } from "../../src/locales/resources"
 
 const original = "> [!NOTE] 👩🏽‍💻\n> Body.\n\nOrdinary 👍🏽 🇫🇮 text.\n"
 
@@ -13,8 +13,13 @@ test("Emoji and Icons search fields share the same focused appearance", async ({
   const panel = page.locator(".amby-emoji-picker-panel")
   const emojiInput = panel.locator('[data-amby-emoji-picker] input[type="search"]')
   await emojiInput.focus()
-  await expect(emojiInput).toHaveCSS("background-color", "rgba(0, 0, 0, 0)")
-  const emojiStyle = await emojiInput.evaluate((input) => {
+  // Focus colours fade in (base/interaction.css): compare them once the fade has finished.
+  const emojiStyle = await emojiInput.evaluate(async (input) => {
+    await Promise.all(
+      (input.getRootNode() as ShadowRoot)
+        .getAnimations()
+        .map((animation) => animation.finished.catch(() => undefined)),
+    )
     const field = getComputedStyle(input)
     const loupe = (input.getRootNode() as ShadowRoot).querySelector(".loupe")!
     const icon = getComputedStyle(loupe, "::before")
@@ -22,6 +27,7 @@ test("Emoji and Icons search fields share the same focused appearance", async ({
       height: field.height,
       radius: field.borderRadius,
       border: field.borderColor,
+      background: field.backgroundColor,
       font: field.fontFamily,
       fontSize: field.fontSize,
       iconInsetX: loupe.getBoundingClientRect().left - input.getBoundingClientRect().left,
@@ -45,7 +51,10 @@ test("Emoji and Icons search fields share the same focused appearance", async ({
   const iconsInput = panel.getByRole("textbox")
   await iconsInput.focus()
   await expect(iconsInput).toHaveCSS("background-color", "rgba(0, 0, 0, 0)")
-  const iconsStyle = await iconsInput.evaluate((input) => {
+  const iconsStyle = await iconsInput.evaluate(async (input) => {
+    await Promise.all(
+      document.getAnimations().map((animation) => animation.finished.catch(() => undefined)),
+    )
     const field = getComputedStyle(input)
     const label = input.closest("label")!
     const box = getComputedStyle(label)
@@ -54,6 +63,7 @@ test("Emoji and Icons search fields share the same focused appearance", async ({
       height: box.height,
       radius: box.borderRadius,
       border: box.borderColor,
+      background: box.backgroundColor,
       font: field.fontFamily,
       fontSize: field.fontSize,
       iconInsetX:
@@ -178,16 +188,10 @@ test("emoji search follows the app language and always supports English", async 
     const current = localeResources[from].translation
     const next = localeResources[to].translation
     await page.locator('[data-activity-button="settings"]').click()
-    await page
-      .getByRole("combobox")
-      .filter({ hasText: current.settings.appearance[from === "ru" ? "russian" : "english"] })
-      .click()
-    await page
-      .getByRole("option", {
-        name: current.settings.appearance[to === "ru" ? "russian" : "english"],
-        exact: true,
-      })
-      .click()
+    await page.getByRole("tab", { name: current.settings.tabs.general }).click()
+    await page.getByRole("combobox", { name: current.settings.appearance.language }).press("Enter")
+    const option = SUPPORTED_LANGUAGES.find(({ code }) => code === to)!
+    await page.getByRole("option", { name: option.nativeName, exact: true }).press("Enter")
     await page.getByRole("button", { name: next.settings.window.close, exact: true }).click()
     await page.locator(".amby-callout-emoji-btn").click()
   }

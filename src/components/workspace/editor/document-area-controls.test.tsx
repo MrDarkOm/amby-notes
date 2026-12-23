@@ -27,21 +27,23 @@ describe("the note's floating bar, drawn by the shared bar", () => {
       "Режим просмотра",
       "Настройки",
     ]) {
-      expect(screen.getByTitle(title)).toBeTruthy()
+      expect(screen.getByRole("button", { name: title })).toBeTruthy()
     }
   })
 
   it("takes undo and redo away while the note is locked and says how to unlock it", () => {
     const toggle = vi.fn()
     render(<DocumentAreaControls {...base} isLocked onToggleLock={toggle} />)
-    expect(screen.queryByTitle(`Отменить (${formatShortcut("Mod+Z")})`)).toBeNull()
-    fireEvent.click(screen.getByTitle("Режим редактирования"))
+    expect(
+      screen.queryByRole("button", { name: `Отменить (${formatShortcut("Mod+Z")})` }),
+    ).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "Режим редактирования" }))
     expect(toggle).toHaveBeenCalledTimes(1)
   })
 
   it("has no lock button without a lock to toggle", () => {
     render(<DocumentAreaControls {...base} />)
-    expect(screen.queryByTitle("Режим просмотра")).toBeNull()
+    expect(screen.queryByRole("button", { name: "Режим просмотра" })).toBeNull()
   })
 
   it("offers the content width in its settings and hides the bar on request", async () => {
@@ -49,7 +51,7 @@ describe("the note's floating bar, drawn by the shared bar", () => {
     const { container } = render(
       <DocumentAreaControls {...base} onContentWidthChange={onContentWidthChange} />,
     )
-    const settings = screen.getByTitle("Настройки")
+    const settings = screen.getByRole("button", { name: "Настройки" })
     fireEvent.pointerDown(settings, { button: 0, ctrlKey: false })
     fireEvent.click(settings)
     fireEvent.click(screen.getByRole("button", { name: "100%" }))

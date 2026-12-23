@@ -15,7 +15,9 @@
     "jsx": "react-jsx",
     "types": ["node"],
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@amby/plugin-api": ["./packages/plugin-api/src/index.ts"],
+      "@amby/plugin-api/testing": ["./packages/plugin-api/src/testing.ts"]
     },
 
     /* Linting */

@@ -134,6 +134,11 @@ export interface SidebarTreeProps {
   sketchEnabled?: boolean
   /** Open the folders around the selected item and scroll to it whenever it changes. */
   autoReveal?: boolean
+  /**
+   * The element that scrolls the tree together with other content around it. Absent, the tree
+   * scrolls in a box of its own; `null` means the scroller is not mounted yet.
+   */
+  scrollElement?: HTMLElement | null
 }
 
 export type FlatRow = { item: TreeItem; level: number; branchIndex: number | null }
@@ -145,7 +150,7 @@ export function treeItemHasChildren(item: TreeItem): boolean {
 export function treeBranchGradientColor(branchIndex: number, branchCount: number): string {
   const endWeight =
     branchCount <= 1 ? 0 : Math.min(100, Math.max(0, (branchIndex / (branchCount - 1)) * 100))
-  return `color-mix(in oklch, var(--tree-gradient-start) ${100 - endWeight}%, var(--tree-gradient-end) ${endWeight}%)`
+  return `color-mix(in oklch, var(--color-tree-gradient-start) ${100 - endWeight}%, var(--color-tree-gradient-end) ${endWeight}%)`
 }
 
 /** The ids of the items that contain `id`, outermost first; null when it is not in the tree. */

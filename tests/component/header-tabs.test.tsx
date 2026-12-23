@@ -102,22 +102,22 @@ describe("HeaderTabs tab layout and close button visibility", () => {
     const tab3 = screen.getByTitle("Tab 3")
 
     // Active tab (tab 1) has no divider
-    expect(tab1.querySelector("span[aria-hidden='true'].bg-border\\/60")).toBeNull()
+    expect(tab1.querySelector("span[aria-hidden='true'].bg-line\\/60")).toBeNull()
 
     // Tab 2 has divider between itself and Tab 3
-    const divider = tab2.querySelector("span[aria-hidden='true'].bg-border\\/60")
+    const divider = tab2.querySelector("span[aria-hidden='true'].bg-line\\/60")
     expect(divider).not.toBeNull()
 
     // Tab 3 is the last tab, so it has no divider
-    expect(tab3.querySelector("span[aria-hidden='true'].bg-border\\/60")).toBeNull()
+    expect(tab3.querySelector("span[aria-hidden='true'].bg-line\\/60")).toBeNull()
 
     // Hovering Tab 2 hides its divider
     fireEvent.mouseEnter(tab2)
-    expect(tab2.querySelector("span[aria-hidden='true'].bg-border\\/60")).toBeNull()
+    expect(tab2.querySelector("span[aria-hidden='true'].bg-line\\/60")).toBeNull()
 
     // Mouse leave restores divider
     fireEvent.mouseLeave(tab2)
-    expect(tab2.querySelector("span[aria-hidden='true'].bg-border\\/60")).not.toBeNull()
+    expect(tab2.querySelector("span[aria-hidden='true'].bg-line\\/60")).not.toBeNull()
   })
 })
 

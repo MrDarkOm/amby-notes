@@ -1,9 +1,9 @@
+import { Spinner } from "@/components/ui/primitives"
 import * as React from "react"
-import { ArrowLeft, FileText, Folder, Loader2, RotateCcw } from "lucide-react"
+import { ArrowLeft, FileText, Folder, RotateCcw } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
-import { MotionSpinner } from "@/lib/motion"
 import { readArchivePreview, type ArchiveEntry, type TrashPreview } from "@/lib/storage"
 import { SnapshotModeToggle, SnapshotPreview, type SnapshotMode } from "../common/snapshot-preview"
 import { useVaultStore } from "../use-vault-store"
@@ -72,9 +72,11 @@ export function ArchivePreview({
     >
       <DialogContent className="flex max-h-[85vh] min-h-0 flex-col sm:max-w-3xl">
         <div className="min-w-0 pr-8">
-          <DialogTitle className="break-words">{title}</DialogTitle>
-          <DialogDescription className="mt-2 break-words">{entry.originalPath}</DialogDescription>
-          <p className="mt-1 text-xs text-muted-foreground">{t("archivePanel.previewReadOnly")}</p>
+          <DialogTitle className="wrap-break-word">{title}</DialogTitle>
+          <DialogDescription className="mt-2 wrap-break-word">
+            {entry.originalPath}
+          </DialogDescription>
+          <p className="mt-1 text-xs text-fg-muted">{t("archivePanel.previewReadOnly")}</p>
         </div>
         {path && (
           <div className="flex min-w-0 items-center gap-2">
@@ -86,7 +88,7 @@ export function ArchivePreview({
             >
               <ArrowLeft className="size-4" />
             </Button>
-            <span className="min-w-0 truncate text-xs text-muted-foreground" title={path}>
+            <span className="min-w-0 truncate text-xs text-fg-muted" title={path}>
               {path}
             </span>
           </div>
@@ -108,31 +110,31 @@ export function ArchivePreview({
               role="status"
               aria-label={t("archivePanel.previewLoading")}
             >
-              <MotionSpinner>
-                <Loader2 className="size-5" />
-              </MotionSpinner>
+              <Spinner className="[&_svg]:size-5" />
             </div>
           ) : preview.directory ? (
             preview.children.length ? (
               <div className="space-y-1">
                 {preview.children.map((child) => (
-                  <button
+                  <Button
+                    variant="row"
+                    size={null}
                     type="button"
                     key={child.path}
                     onClick={() => setPath(child.path)}
-                    className="flex w-full min-w-0 items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-accent/40"
+                    className="h-auto min-w-0 shrink justify-start px-3 py-2 text-left whitespace-normal hover:bg-surface-hover/40"
                   >
                     {child.directory ? (
-                      <Folder className="size-4 shrink-0 text-muted-foreground" />
+                      <Folder className="size-4 shrink-0 text-fg-muted" />
                     ) : (
-                      <FileText className="size-4 shrink-0 text-muted-foreground" />
+                      <FileText className="size-4 shrink-0 text-fg-muted" />
                     )}
-                    <span className="min-w-0 break-words">{child.name}</span>
-                  </button>
+                    <span className="min-w-0 wrap-break-word">{child.name}</span>
+                  </Button>
                 ))}
               </div>
             ) : (
-              <p className="py-8 text-center text-sm text-muted-foreground">
+              <p className="py-8 text-center text-sm text-fg-muted">
                 {t("archivePanel.previewFolderEmpty")}
               </p>
             )
@@ -145,18 +147,16 @@ export function ArchivePreview({
                 assets={assets}
               />
             ) : (
-              <p className="p-4 text-sm text-muted-foreground">
-                {t("archivePanel.previewFileEmpty")}
-              </p>
+              <p className="p-4 text-sm text-fg-muted">{t("archivePanel.previewFileEmpty")}</p>
             )
           ) : (
-            <p className="py-8 text-center text-sm text-muted-foreground">
+            <p className="py-8 text-center text-sm text-fg-muted">
               {t("archivePanel.previewUnsupported")}
             </p>
           )}
         </div>
         {preview?.truncated && (
-          <p className="text-xs text-muted-foreground">{t("archivePanel.previewTruncated")}</p>
+          <p className="text-xs text-fg-muted">{t("archivePanel.previewTruncated")}</p>
         )}
         {actionError && <NoticeLine role="alert" text={actionError} />}
         <div className="flex justify-end gap-2">

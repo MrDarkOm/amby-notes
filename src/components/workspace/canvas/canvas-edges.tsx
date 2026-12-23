@@ -59,12 +59,12 @@ export function CanvasEdge({
           ...style,
           strokeWidth: selected ? 2.5 : 1.5,
         }}
-        className="cursor-pointer hover:stroke-primary"
+        className="cursor-pointer hover:stroke-accent"
       />
       <EdgeLabelRenderer>
         {editing ? (
           <div
-            className="nodrag nopan absolute z-30 flex items-center shadow-lg"
+            className="nodrag nopan absolute z-30 flex items-center shadow-3"
             style={{
               transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
               pointerEvents: "all",
@@ -86,12 +86,12 @@ export function CanvasEdge({
                   setEditing(false)
                 }
               }}
-              className="rounded-md border border-border bg-card px-2 py-0.5 text-xs text-foreground outline-none ring-1 ring-ring"
+              className="rounded-md border border-line bg-surface-raised px-2 py-0.5 text-xs text-fg outline-hidden ring-1 ring-focus"
             />
           </div>
         ) : d.label ? (
           <div
-            className="nodrag nopan absolute z-10 cursor-pointer rounded-md border border-border/60 bg-card/95 px-1.5 py-0.5 text-xs font-medium text-foreground shadow-xs hover:scale-105"
+            className="nodrag nopan absolute z-10 cursor-pointer rounded-md border border-line/60 bg-surface-raised/95 px-1.5 py-0.5 text-xs font-medium text-fg shadow-1 hover:scale-105"
             style={{
               transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
               pointerEvents: "all",
@@ -106,7 +106,9 @@ export function CanvasEdge({
         ) : selected ? (
           <button
             type="button"
-            className="nodrag nopan absolute z-10 cursor-pointer rounded border border-dashed border-border bg-card/80 px-1.5 py-0.5 text-[10px] text-muted-foreground opacity-60 shadow-xs hover:opacity-100"
+            className={
+              /* This edge-label hit target is positioned by React Flow and suppresses pane dragging. */ "nodrag nopan absolute z-10 cursor-pointer rounded border border-dashed border-line bg-surface-raised/80 px-1.5 py-0.5 text-3xs text-fg-muted opacity-60 shadow-1 hover:opacity-100"
+            }
             style={{
               transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
               pointerEvents: "all",

@@ -74,82 +74,50 @@ impl SystemTrash for RefusingTrash {
 }
 
 #[cfg(target_os = "windows")]
-fn move_path(path: &Path) -> Result<(), String> {
-    use std::ptr::{null, null_mut};
-    use windows_sys::Win32::UI::Shell::{
-        SHFileOperationW, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOERRORUI, FOF_SILENT, FO_DELETE,
-        SHFILEOPSTRUCTW,
-    };
+mod windows;
+#[cfg(target_os = "windows")]
+use windows::move_path;
 
-    let source = windows_shell_source(path);
-    let mut operation = SHFILEOPSTRUCTW {
-        hwnd: null_mut(),
-        wFunc: FO_DELETE,
-        pFrom: source.as_ptr(),
-        pTo: null(),
-        fFlags: (FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_NOERRORUI | FOF_SILENT) as u16,
-        fAnyOperationsAborted: 0,
-        hNameMappings: null_mut(),
-        lpszProgressTitle: null(),
-    };
-    let code = unsafe { SHFileOperationW(&mut operation) };
-    if code != 0 {
-        return Err(format!(
-            "Could not move {} to the system Recycle Bin (code {code})",
-            path_string(path)
-        ));
+#[cfg(any(test, target_os = "windows"))]
+const FIXED_DRIVE_REQUIRED: &str = "The system Recycle Bin requires a fixed local drive";
+#[cfg(any(test, target_os = "windows"))]
+const BIN_UNAVAILABLE: &str = "The volume's Recycle Bin is unavailable";
+
+#[cfg(any(test, target_os = "windows"))]
+fn check_recycle_eligibility(
+    fixed_drive: bool,
+    bin_present: bool,
+    nuke_on_delete: bool,
+    capacity_bytes: u64,
+    item_bytes: u64,
+) -> Result<(), &'static str> {
+    if !fixed_drive {
+        return Err(FIXED_DRIVE_REQUIRED);
     }
-    if operation.fAnyOperationsAborted != 0 {
-        return Err("Moving the path to the system Recycle Bin was cancelled".to_string());
+    if !bin_present {
+        return Err(BIN_UNAVAILABLE);
+    }
+    if nuke_on_delete {
+        return Err("The Recycle Bin is configured to delete items immediately");
+    }
+    if capacity_bytes == 0 || item_bytes > capacity_bytes {
+        return Err("The item is too large for the volume's Recycle Bin");
     }
     Ok(())
 }
 
-#[cfg(target_os = "windows")]
-fn windows_shell_source(path: &Path) -> Vec<u16> {
-    use std::os::windows::ffi::OsStrExt;
-
-    let mut source: Vec<u16> = path.as_os_str().encode_wide().collect();
-    const VERBATIM_PREFIX: &[u16] = &[b'\\' as u16, b'\\' as u16, b'?' as u16, b'\\' as u16];
-    const VERBATIM_UNC_PREFIX: &[u16] = &[
-        b'\\' as u16,
-        b'\\' as u16,
-        b'?' as u16,
-        b'\\' as u16,
-        b'U' as u16,
-        b'N' as u16,
-        b'C' as u16,
-        b'\\' as u16,
-    ];
-
-    // std::fs::canonicalize returns verbatim paths on Windows, while the
-    // legacy shell operation rejects their `\\?\` prefix as DE_INVALIDFILES.
-    if source.starts_with(VERBATIM_UNC_PREFIX) {
-        source.splice(0..VERBATIM_UNC_PREFIX.len(), [b'\\' as u16, b'\\' as u16]);
-    } else if source.starts_with(VERBATIM_PREFIX) {
-        source.drain(0..VERBATIM_PREFIX.len());
-    }
-    source.extend([0, 0]);
-    source
-}
-
-#[cfg(all(test, target_os = "windows"))]
-mod tests {
-    use super::windows_shell_source;
-    use std::path::Path;
-
-    #[test]
-    fn shell_source_removes_verbatim_prefix_and_is_double_null_terminated() {
-        let source = windows_shell_source(Path::new(r"\\?\C:\vault\Note.md"));
-        let expected: Vec<u16> = "C:\\vault\\Note.md\0\0".encode_utf16().collect();
-        assert_eq!(source, expected);
-    }
-
-    #[test]
-    fn shell_source_converts_verbatim_unc_prefix() {
-        let source = windows_shell_source(Path::new(r"\\?\UNC\server\share\Note.md"));
-        let expected: Vec<u16> = "\\\\server\\share\\Note.md\0\0".encode_utf16().collect();
-        assert_eq!(source, expected);
+#[cfg(any(test, target_os = "windows"))]
+fn recycle_entry_bytes(
+    is_symlink: bool,
+    is_dir: bool,
+    _has_reparse_attribute: bool,
+    len: u64,
+) -> u64 {
+    // The reparse attribute alone says nothing about the logical file size.
+    if is_symlink || is_dir {
+        0
+    } else {
+        len
     }
 }
 
@@ -254,6 +222,55 @@ mod macos_tests {
         trash_with_file_manager(&file).unwrap();
         assert!(!file.exists());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
+mod windows_policy_tests {
+    use super::{check_recycle_eligibility, recycle_entry_bytes};
+
+    #[test]
+    fn recycling_counts_links_and_directories_as_zero_bytes() {
+        for has_reparse_attribute in [false, true] {
+            assert_eq!(
+                recycle_entry_bytes(true, false, has_reparse_attribute, 4096),
+                0
+            );
+            assert_eq!(
+                recycle_entry_bytes(true, true, has_reparse_attribute, 4096),
+                0
+            );
+            assert_eq!(
+                recycle_entry_bytes(false, true, has_reparse_attribute, 4096),
+                0
+            );
+        }
+    }
+
+    #[test]
+    fn recycling_counts_logical_file_size_regardless_of_reparse_attribute() {
+        assert_eq!(recycle_entry_bytes(false, false, true, 4096), 4096);
+        assert_eq!(recycle_entry_bytes(false, false, false, 4096), 4096);
+    }
+
+    #[test]
+    fn recycling_requires_a_fixed_drive_and_an_available_bin() {
+        for fixed_drive in [false, true] {
+            for bin_present in [false, true] {
+                assert_eq!(
+                    check_recycle_eligibility(fixed_drive, bin_present, false, 10, 1).is_ok(),
+                    fixed_drive && bin_present
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn recycling_refuses_immediate_deletion_and_items_over_capacity() {
+        assert!(check_recycle_eligibility(true, true, true, 10, 1).is_err());
+        assert!(check_recycle_eligibility(true, true, false, 10, 11).is_err());
+        assert!(check_recycle_eligibility(true, true, false, 0, 0).is_err());
+        assert!(check_recycle_eligibility(true, true, false, 10, 10).is_ok());
     }
 }
 

@@ -19,9 +19,23 @@ import {
   WORKSPACES_SCHEMA_VERSION,
   SETTINGS_SAVE_ERROR_EVENT,
   normalizeAppPreferences,
+  systemLanguage,
+  DEFAULT_PREFS,
 } from "./app-config"
-import { readGlobalSettingsResult } from "@/lib/storage"
+import {
+  BUILTIN_MODULE_IDS,
+  MODULES_REGISTRY_FILE,
+  STANDARD_MODULES,
+  toShortModuleId,
+  WRITER_MODULES,
+} from "@/lib/modules"
+import * as devPluginSources from "@/lib/modules/host/dev-plugin-sources"
+import * as pluginControls from "@/lib/modules/package-manager/controls"
+import { readGlobalSettingsResult, settingsRepository } from "@/lib/storage"
 import { projectAiConnections } from "./ai/connections"
+import { SUPPORTED_LANGUAGES } from "@/lib/i18n"
+import { useAppNoticesStore } from "./notices/use-app-notices-store"
+import { useNoticeToastStore } from "./notices/use-notice-toasts-store"
 
 describe("app-config & settings storage resilience (WP-19)", () => {
   const store = new Map<string, string>()
@@ -55,6 +69,15 @@ describe("app-config & settings storage resilience (WP-19)", () => {
   afterEach(() => {
     vi.unstubAllGlobals()
     vi.restoreAllMocks()
+  })
+
+  it("persists Settings geometry across unrelated preference saves", async () => {
+    const geometry = { x: 105, y: 52, width: 900, height: 600, maximized: true }
+    await saveSettingsPatch({ settingsWindowGeometry: geometry })
+    await saveSettingsPatch({ prefs: { ...DEFAULT_PREFS, language: "en" } })
+    const saved = await loadSettings()
+    expect(saved.settingsWindowGeometry).toEqual(geometry)
+    expect(saved.prefs.language).toBe("en")
   })
 
   it("round-trips collapsed tree IDs without requiring an existing session migration", async () => {
@@ -92,6 +115,24 @@ describe("app-config & settings storage resilience (WP-19)", () => {
     expect(session.tabs).toEqual([])
   })
 
+  it.each([
+    "light",
+    "dark",
+    "system",
+    "catppuccin-light",
+    "catppuccin",
+    "catppuccin:system",
+    "gruvbox-light",
+    "gruvbox",
+    "gruvbox:system",
+  ])("keeps the saved theme ID %s in global and vault settings", async (theme) => {
+    await saveSettingsPatch({ prefs: { ...DEFAULT_PREFS, theme } })
+    await saveWorkspaceConfigPatch({ theme })
+
+    expect((await loadSettings()).prefs.theme).toBe(theme)
+    expect((await loadWorkspaceConfig()).theme).toBe(theme)
+  })
+
   it("reads the font size in percent, from the earlier three sizes when it is missing", async () => {
     store.set("amby:g:" + SETTINGS_FILE, JSON.stringify({ prefs: { fontScale: "lg" } }))
     expect((await loadSettings()).prefs).toMatchObject({ fontScale: "lg", fontSize: 113 })
@@ -104,7 +145,8 @@ describe("app-config & settings storage resilience (WP-19)", () => {
   })
 
   it("reads settings with a UTF-8 BOM without treating them as corrupt", async () => {
-    const raw = "\uFEFF" + JSON.stringify({ defaultTheme: "dark" })
+    const raw =
+      "\uFEFF" + JSON.stringify({ defaultTheme: "dark", themeLibrary: { version: 2, themes: [] } })
     store.set("amby:g:" + SETTINGS_FILE, raw)
     await expect(loadSettings()).resolves.toMatchObject({ defaultTheme: "dark" })
     expect(store.get("amby:g:" + SETTINGS_FILE)).toBe(raw)
@@ -190,6 +232,28 @@ describe("app-config & settings storage resilience (WP-19)", () => {
     expect(saved.prefs.density).toBe("compact")
   })
 
+  it("preserves the manual Dev channel opt-in through repeated settings saves", async () => {
+    const key = "amby:g:" + SETTINGS_FILE
+    store.set(key, JSON.stringify({ devChannel: true }))
+    expect((await loadSettings()).devChannel).toBe(true)
+
+    await saveSettingsPatch({ defaultTheme: "dark" })
+    await saveSettingsPatch({ prefs: { ...(await loadSettings()).prefs, density: "compact" } })
+    await saveSettingsPatch({ experimental: { databasesV1: false } })
+    expect(JSON.parse(store.get(key)!).devChannel).toBe(true)
+  })
+
+  it.each([undefined, false, "true", 1, { enabled: true }])(
+    "only recognizes a top-level boolean true Dev channel opt-in (%j)",
+    async (devChannel) => {
+      const key = "amby:g:" + SETTINGS_FILE
+      store.set(key, JSON.stringify({ devChannel, prefs: { devChannel: true } }))
+      expect((await loadSettings()).devChannel).not.toBe(true)
+      await saveSettingsPatch({ defaultTheme: "dark" })
+      expect(JSON.parse(store.get(key)!).devChannel).toEqual(devChannel)
+    },
+  )
+
   const connectionsOf = (id: string, enabled = true) => ({
     version: 1,
     activeModelId: id,
@@ -244,7 +308,11 @@ describe("app-config & settings storage resilience (WP-19)", () => {
   })
 
   it("saves connections to their file and leaves the settings.json section as an older build keeps it", async () => {
-    const legacy = JSON.stringify({ unknown: 1, ai: stockLegacy })
+    const legacy = JSON.stringify({
+      unknown: 1,
+      ai: stockLegacy,
+      themeLibrary: { version: 2, themes: [] },
+    })
     store.set("amby:g:" + SETTINGS_FILE, legacy)
     store.set("amby:g:" + AI_CONNECTIONS_FILE, JSON.stringify(connectionsOf("mine")))
     const settings = await loadSettings()
@@ -396,12 +464,10 @@ describe("app-config & settings storage resilience (WP-19)", () => {
     })
   })
 
-  it("preserves a valid beta update channel", () => {
-    expect(
-      normalizeAppPreferences({ updates: { autoUpdate: false, channel: "beta" } }).updates,
-    ).toEqual({
+  it.each(["beta", "dev"])("preserves a valid %s update channel", (channel) => {
+    expect(normalizeAppPreferences({ updates: { autoUpdate: false, channel } }).updates).toEqual({
       autoUpdate: false,
-      channel: "beta",
+      channel,
     })
   })
 
@@ -603,4 +669,476 @@ describe("editor.notePages", () => {
       "flagged",
     )
   })
+})
+
+describe("the first launch and new vaults", () => {
+  const store = new Map<string, string>()
+  // The browser adapter has one vault. Scope its metadata to simulate switching vaults
+  // while keeping the same global settings.
+  let vault: string
+  const keyFor = (key: string) => (key.startsWith("amby:vmeta:") ? vault + ":" + key : key)
+  const workspaceKey = () => keyFor("amby:vmeta:" + WORKSPACE_FILE)
+
+  beforeEach(() => {
+    vault = "/first"
+    store.clear()
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => store.get(keyFor(key)) ?? null,
+      setItem: (key: string, value: string) => store.set(keyFor(key), value),
+      removeItem: (key: string) => store.delete(keyFor(key)),
+      key: (index: number) => [...store.keys()][index] ?? null,
+      get length() {
+        return store.size
+      },
+      clear: () => store.clear(),
+    })
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it("shows the welcome wizard on a fresh install only", async () => {
+    expect((await loadSettings()).prefs.onboarding.completed).toBe(false)
+    // Settings written by a build before the wizard: that person is not new.
+    store.set("amby:g:" + SETTINGS_FILE, JSON.stringify({ prefs: { theme: "light" } }))
+    expect((await loadSettings()).prefs.onboarding).toEqual({
+      completed: true,
+      starter: "standard",
+      syncOfferPending: false,
+    })
+    expect(
+      normalizeAppPreferences({ onboarding: { completed: false, starter: "writer" } }).onboarding,
+    ).toMatchObject({ completed: false, starter: "writer" })
+    expect(normalizeAppPreferences({ onboarding: { starter: "other" } }).onboarding.starter).toBe(
+      "standard",
+    )
+  })
+
+  it.each([
+    ["writer", WRITER_MODULES, "custom"],
+    ["minimal", [], "minimal"],
+    ["standard", STANDARD_MODULES, "standard"],
+    [undefined, STANDARD_MODULES, "standard"],
+  ])("seeds each new vault from %s", async (starter, modules, profile) => {
+    store.set(
+      "amby:g:" + SETTINGS_FILE,
+      JSON.stringify({
+        prefs: { onboarding: { completed: true, starter } },
+      }),
+    )
+    for (vault of ["/first", "/second"]) {
+      expect(store.has(workspaceKey())).toBe(false)
+      const config = await loadWorkspaceConfig()
+      expect(config).toMatchObject({
+        presetMigrationVersion: 1,
+        profile: { id: profile },
+        enabledModules: modules,
+        layout: { activeModules: modules },
+      })
+      const [own] = config.customPresets
+      expect(config.customPresets).toHaveLength(1)
+      expect(own).toMatchObject({
+        builtin: false,
+        locked: false,
+        activeModules: modules.map(toShortModuleId),
+        layout: [],
+      })
+      expect(config.layout.activePresetId).toBe(own.id)
+      const saved = JSON.parse(store.get(workspaceKey())!)
+      expect(saved.profile.snapshot.modules).toEqual(modules)
+      expect(saved.profile.snapshot).not.toHaveProperty("signature")
+      expect(await loadWorkspaceConfig()).toMatchObject({
+        customPresets: [own],
+        enabledModules: modules,
+        layout: config.layout,
+      })
+    }
+  })
+
+  it("ignores a legacy signature on read and drops it only when replacing the snapshot", async () => {
+    const snapshot = {
+      version: "1.0.0",
+      catalogRevision: "2026-11-21",
+      appliedAt: "2026-11-21T00:00:00.000Z",
+      modules: ["amby.tags"],
+      futureSnapshot: { keep: true },
+    }
+    const signature = {
+      keyId: "amby-official-2026-11",
+      sig: "ed25519:6c9bf88d5e87a2d9c0e2a3456789abcdef0123456789abcdef0123456789abcdef",
+    }
+    const profile = {
+      id: "standard",
+      catalogRevision: snapshot.catalogRevision,
+      snapshot,
+      futureProfile: true,
+    } as const
+    const workspace = {
+      presetMigrationVersion: 1,
+      enabledModules: snapshot.modules,
+      futureWorkspace: true,
+      profile,
+    }
+    store.set(workspaceKey(), JSON.stringify(workspace))
+    const unsigned = await loadWorkspaceConfig()
+    const legacy = JSON.stringify({
+      ...workspace,
+      profile: { ...profile, snapshot: { ...snapshot, signature } },
+    })
+    store.set(workspaceKey(), legacy)
+    expect(await loadWorkspaceConfig()).toEqual(unsigned)
+    expect(unsigned.profile).toEqual({ id: "standard", catalogRevision: snapshot.catalogRevision })
+    expect(unsigned.enabledModules).toEqual(["amby.tags"])
+    expect(store.get(workspaceKey())).toBe(legacy)
+
+    await saveWorkspaceConfigPatch({ theme: "light" })
+    expect(JSON.parse(store.get(workspaceKey())!).profile.snapshot).toEqual({
+      ...snapshot,
+      signature,
+    })
+
+    const replacement = {
+      version: snapshot.version,
+      catalogRevision: snapshot.catalogRevision,
+      appliedAt: "2026-11-22T00:00:00.000Z",
+      modules: snapshot.modules,
+    }
+    await saveWorkspaceConfigPatch({ profile: { id: "standard", snapshot: replacement } })
+    const saved = JSON.parse(store.get(workspaceKey())!)
+    expect(saved).toMatchObject({ ...workspace, theme: "light", profile: { futureProfile: true } })
+    expect(saved.profile.snapshot).toEqual({ ...snapshot, ...replacement })
+  })
+
+  it("uses the wizard choice when opening starts before its settings save completes", async () => {
+    const save = saveSettingsPatch({
+      prefs: {
+        ...DEFAULT_PREFS,
+        onboarding: { completed: true, starter: "writer", syncOfferPending: false },
+      },
+    })
+    const [config] = await Promise.all([loadWorkspaceConfig(), save])
+    expect(config.enabledModules).toEqual(WRITER_MODULES)
+  })
+
+  it("keeps the existing preset when another writer initializes the vault first", async () => {
+    const existing = {
+      layout: { activePresetId: "existing" },
+      customPresets: [{ id: "existing", activeModules: ["tags"], layout: [] }],
+      enabledModules: ["amby.tags"],
+      presetMigrationVersion: 1,
+    }
+    const original = JSON.stringify(existing)
+    const compareWrite = settingsRepository.compareWriteWorkspaceConfig.bind(settingsRepository)
+    const write = vi
+      .spyOn(settingsRepository, "compareWriteWorkspaceConfig")
+      .mockImplementationOnce((expected, config, generation) => {
+        store.set(workspaceKey(), original)
+        return compareWrite(expected, config, generation)
+      })
+    try {
+      expect(await loadWorkspaceConfig()).toMatchObject(existing)
+      expect(store.get(workspaceKey())).toBe(original)
+    } finally {
+      write.mockRestore()
+    }
+  })
+
+  it.each([
+    {
+      layout: { activePresetId: "mine" },
+      customPresets: [{ id: "mine", activeModules: ["tags"], layout: [] }],
+      enabledModules: ["amby.tags"],
+      presetMigrationVersion: 1,
+    },
+    { layout: { activePresetId: "standard" }, customPresets: [] },
+  ])("leaves an existing workspace to its own preset or migration", async (existing) => {
+    store.set(
+      "amby:g:" + SETTINGS_FILE,
+      JSON.stringify({
+        prefs: { onboarding: { completed: true, starter: "minimal" } },
+      }),
+    )
+    const original = JSON.stringify({ ...existing, unknown: true }, null, 2)
+    store.set(workspaceKey(), original)
+    expect(await loadWorkspaceConfig()).toMatchObject(existing)
+    expect(store.get(workspaceKey())).toBe(original)
+  })
+
+  it("registers Creative Workshop from the local dev checkout when seeding a Writer vault in dev mode, but not in packaged mode", async () => {
+    store.set(
+      "amby:g:" + SETTINGS_FILE,
+      JSON.stringify({
+        prefs: { onboarding: { completed: true, starter: "writer" } },
+      }),
+    )
+    const devDef = {
+      manifest: {
+        formatVersion: 1,
+        id: "amby.creative",
+        name: "Creative Studio",
+        version: "0.1.10",
+        publisher: "Amby",
+        kind: "official" as const,
+        apiVersion: 1,
+        minAppVersion: "0.1.10",
+        permissions: [],
+      },
+      activate: () => {},
+    }
+
+    // 1. Packaged build: Writer keeps amby.creative in workspace.json, never registers bundled source.
+    vi.spyOn(pluginControls, "isPackagedPluginInstall").mockReturnValue(true)
+    const devSpy = vi
+      .spyOn(devPluginSources, "loadDevPluginSource")
+      .mockResolvedValue({ definition: devDef, styleSource: null })
+    vault = "/writer-packaged"
+    const packagedConfig = await loadWorkspaceConfig()
+    expect(packagedConfig.enabledModules).toEqual(WRITER_MODULES)
+    expect(packagedConfig.customPresets[0].activeModules).toContain("creative")
+    expect(devSpy).not.toHaveBeenCalled()
+    expect(store.has("amby:g:" + MODULES_REGISTRY_FILE)).toBe(false)
+
+    // 2. Dev build with local checkout: registers amby.creative in modules.json so it activates.
+    vi.mocked(pluginControls.isPackagedPluginInstall).mockReturnValue(false)
+    vault = "/writer-dev"
+    const devConfig = await loadWorkspaceConfig()
+    expect(devConfig.enabledModules).toEqual(WRITER_MODULES)
+    expect(devSpy).toHaveBeenCalledTimes(1)
+    expect(devSpy).toHaveBeenCalledWith("amby.creative")
+    const reg = JSON.parse(store.get("amby:g:" + MODULES_REGISTRY_FILE)!)
+    expect(Object.keys(reg.installed)).toEqual(
+      expect.arrayContaining([...BUILTIN_MODULE_IDS, "amby.creative"]),
+    )
+    expect(reg.installed["amby.creative"].source).toBe("builtin")
+  })
+})
+
+describe("interface language preferences", () => {
+  it("accepts every registered language and preserves the previous fallback for unknown codes", () => {
+    for (const { code } of SUPPORTED_LANGUAGES) {
+      expect(normalizeAppPreferences({ language: code }).language).toBe(code)
+    }
+    expect(normalizeAppPreferences({ language: "xx-ZZ" }).language).toBe(DEFAULT_PREFS.language)
+  })
+
+  it("uses the first supported system language when a preference is absent", () => {
+    expect(systemLanguage(["fi-FI", "de-AT", "en-US"])).toBe("de")
+    expect(systemLanguage(["zh-Hant-HK", "ja-JP"])).toBe("ja")
+    expect(systemLanguage(["zh-Hans-CN"])).toBe("zh-CN")
+    expect(systemLanguage(["pt-PT"])).toBe("pt-BR")
+    expect(systemLanguage(["ko-KR"])).toBe("ko")
+    expect(systemLanguage(["fi-FI"])).toBe("en")
+    expect(normalizeAppPreferences({}).language).toBe(systemLanguage())
+  })
+})
+
+describe("installed theme migration", () => {
+  const legacyTheme = {
+    format: "amby-theme",
+    version: 1,
+    id: "forest",
+    name: "Forest",
+    mode: "dark",
+    tokens: { "--background": "150 20% 8%" },
+    extension: { order: ["keep", null], nested: { value: 4 } },
+  }
+  const store = new Map<string, string>()
+  beforeEach(() => {
+    store.clear()
+    useAppNoticesStore.setState({ notices: [] })
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => store.set(key, value),
+    })
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  it("backs up the exact settings, keeps selected IDs and passes through the legacy themes on saves", async () => {
+    const themes = String.raw`[ { "extension": { "big": 9007199254740993, "escaped": "\u0061" }, "format": "amby-theme", "version": 1, "id": "forest", "name": "Forest", "mode": "dark", "tokens": { "--background": "150 20% 8%" } } ]`
+    const original = `\uFEFF{\r\n  "defaultTheme": "forest", "prefs": { "theme": "forest" }, "themes": ${themes}\r\n}\r\n`
+    await settingsRepository.writeGlobalRaw(SETTINGS_FILE, original)
+    const loaded = await loadSettings()
+    expect(loaded.prefs.theme).toBe("forest")
+    expect(loaded.defaultTheme).toBe("forest")
+    expect(loaded.themeLibrary?.themes).toMatchObject([{ id: "forest", version: 2 }])
+    const backup = [...store].find(([name]) => name.includes(".corrupt-"))
+    expect(backup?.[1]).toBe(original)
+    await saveSettingsPatch({ prefs: { ...loaded.prefs, fontSize: 110 } })
+    expect(await settingsRepository.readGlobalRaw(SETTINGS_FILE)).toContain(`"themes": ${themes}`)
+  })
+
+  const bundledV1 = Object.values(
+    import.meta.glob<{ id: string }>("@/themes/fixtures/v1/*.json", {
+      eager: true,
+      import: "default",
+    }),
+  )
+  it.each(bundledV1)("migrates $id fully without posting a notice", async (theme) => {
+    await settingsRepository.saveGlobalJSON(SETTINGS_FILE, { themes: [theme] })
+    const { themeLibrary } = await loadSettings()
+    expect(themeLibrary?.migration).toMatchObject({
+      converted: 1,
+      partial: 0,
+      failed: 0,
+      ...(theme.id === "gruvbox" && { mergedOrDropped: 3 }),
+    })
+    expect(useAppNoticesStore.getState().notices).toEqual([])
+  })
+
+  it("records partial and failed conversions and never re-runs after an older build edits themes", async () => {
+    const themes = [
+      { ...legacyTheme, tokens: { ...legacyTheme.tokens, "--foreground": "invalid" } },
+      { ...legacyTheme, id: "failed", tokens: { "--made-up": "orange" } },
+    ]
+    await settingsRepository.saveGlobalJSON(SETTINGS_FILE, { themes })
+    const announce = vi.spyOn(useNoticeToastStore.getState(), "announce")
+    const post = vi.spyOn(useAppNoticesStore.getState(), "post")
+    const first = await loadSettings()
+    expect(first.themeLibrary?.migration).toMatchObject({
+      from: 1,
+      converted: 0,
+      partial: 1,
+      failed: 1,
+      failedIds: ["failed"],
+    })
+    const raw = JSON.parse((await settingsRepository.readGlobalRaw(SETTINGS_FILE))!)
+    raw.themes.push({ ...legacyTheme, id: "older-build" })
+    await settingsRepository.saveGlobalJSON(SETTINGS_FILE, raw)
+    expect((await loadSettings()).themeLibrary).toEqual(first.themeLibrary)
+    expect(post).toHaveBeenCalledOnce()
+    expect(announce).not.toHaveBeenCalled()
+    expect(useAppNoticesStore.getState().notices).toMatchObject([
+      { level: "warning", titleKey: "notices.app.themeMigration.title" },
+    ])
+    expect([...store.keys()].filter((name) => name.includes(".corrupt-"))).toHaveLength(1)
+  })
+
+  it("leaves settings unchanged when publication fails and retries on the next load", async () => {
+    const initial = JSON.stringify({ themes: [legacyTheme] })
+    await settingsRepository.writeGlobalRaw(SETTINGS_FILE, initial)
+    const originalCompare = settingsRepository.compareWriteGlobalRaw.bind(settingsRepository)
+    const compare = vi.spyOn(settingsRepository, "compareWriteGlobalRaw")
+    compare.mockImplementation(async (file, before, content) => {
+      if (file === SETTINGS_FILE) throw new Error("writeFailed")
+      return originalCompare(file, before, content)
+    })
+    await expect(loadSettings()).rejects.toThrow("writeFailed")
+    expect(await settingsRepository.readGlobalRaw(SETTINGS_FILE)).toBe(initial)
+    compare.mockRestore()
+    expect((await loadSettings()).themeLibrary?.migration?.converted).toBe(1)
+    expect((await loadSettings()).themeLibrary?.themes[0].id).toBe("forest")
+  })
+
+  it("does not publish when the mandatory backup fails", async () => {
+    const initial = JSON.stringify({ themes: [legacyTheme] })
+    await settingsRepository.writeGlobalRaw(SETTINGS_FILE, initial)
+    const compare = vi
+      .spyOn(settingsRepository, "compareWriteGlobalRaw")
+      .mockRejectedValueOnce(new Error("backupFailed"))
+    await expect(loadSettings()).rejects.toThrow("backupFailed")
+    expect(compare).toHaveBeenCalledTimes(1)
+    expect(await settingsRepository.readGlobalRaw(SETTINGS_FILE)).toBe(initial)
+    expect(useAppNoticesStore.getState().notices).toEqual([])
+  })
+
+  it("preflights the newer source again if another window changes the file during migration", async () => {
+    const source = JSON.stringify({ themes: [legacyTheme] })
+    await settingsRepository.writeGlobalRaw(SETTINGS_FILE, source)
+    const changed = JSON.stringify({ themes: [legacyTheme, { ...legacyTheme, id: "another" }] })
+    const originalCompare = settingsRepository.compareWriteGlobalRaw.bind(settingsRepository)
+    let changePending = true
+    vi.spyOn(settingsRepository, "compareWriteGlobalRaw").mockImplementation(
+      async (file, before, content) => {
+        if (file === SETTINGS_FILE && changePending) {
+          changePending = false
+          await settingsRepository.writeGlobalRaw(SETTINGS_FILE, changed)
+        }
+        return originalCompare(file, before, content)
+      },
+    )
+    const [first, second] = await Promise.all([loadSettings(), loadSettings()])
+    expect(first.themeLibrary?.themes.map((theme) => theme.id)).toEqual(["forest", "another"])
+    expect(first).toEqual(second)
+    expect(await settingsRepository.readGlobalRaw(first.themeLibrary!.migration!.backup)).toBe(
+      changed,
+    )
+  })
+
+  it("treats a v2 marker as complete even when its theme list is malformed", async () => {
+    const raw = JSON.stringify({
+      themes: [legacyTheme],
+      themeLibrary: { version: 2, themes: null },
+    })
+    await settingsRepository.writeGlobalRaw(SETTINGS_FILE, raw)
+    expect((await loadSettings()).themeLibrary).toEqual({ version: 2, themes: [] })
+    expect(await settingsRepository.readGlobalRaw(SETTINGS_FILE)).toBe(raw)
+    expect(store.size).toBe(1)
+  })
+
+  it("passes through a legacy value of any JSON shape and a library from a newer build", async () => {
+    const raw = String.raw`{"the\u006des" : { "anotherConsumer": [ 9007199254740993, null ] }, "themeLibrary": {"version":3,"other":[1,2]}}`
+    await settingsRepository.writeGlobalRaw(SETTINGS_FILE, raw)
+    await saveSettingsPatch({ defaultTheme: "forest" })
+    const saved = await settingsRepository.readGlobalRaw(SETTINGS_FILE)
+    expect(saved).toContain('"themes": { "anotherConsumer": [ 9007199254740993, null ] }')
+    expect(saved).toContain('"themeLibrary": {"version":3,"other":[1,2]}')
+    expect((await loadSettings()).themeLibrary).toBeUndefined()
+    expect(store.size).toBe(1)
+  })
+
+  it("does not create a backup on a fresh install", async () => {
+    expect((await loadSettings()).themeLibrary).toEqual({ version: 2, themes: [] })
+    expect(store.size).toBe(0)
+    await saveSettingsPatch({ prefs: DEFAULT_PREFS })
+    expect((await loadSettings()).themeLibrary).toEqual({ version: 2, themes: [] })
+    expect([...store.keys()].some((name) => name.includes(".corrupt-"))).toBe(false)
+  })
+})
+
+describe("glass effects preference", () => {
+  it("is off by default on every platform", () => {
+    expect(DEFAULT_PREFS.glassEffects).toBe(false)
+  })
+
+  it("keeps a stored choice and is off for files without one", () => {
+    expect(normalizeAppPreferences({ glassEffects: false }).glassEffects).toBe(false)
+    expect(normalizeAppPreferences({ glassEffects: true }).glassEffects).toBe(true)
+    expect(normalizeAppPreferences({}).glassEffects).toBe(false)
+  })
+
+  it("keeps a known glass style and falls back to liquid for missing or unknown values", () => {
+    expect(DEFAULT_PREFS.glassStyle).toBe("liquid")
+    expect(normalizeAppPreferences({ glassStyle: "frosted" }).glassStyle).toBe("frosted")
+    expect(normalizeAppPreferences({ glassStyle: "clear" }).glassStyle).toBe("clear")
+    expect(normalizeAppPreferences({}).glassStyle).toBe("liquid")
+    expect(normalizeAppPreferences({ glassStyle: "neon" }).glassStyle).toBe("liquid")
+    expect(normalizeAppPreferences({ glassStyle: 3 }).glassStyle).toBe("liquid")
+  })
+})
+
+it("defaults automatic plugin updates off and accepts only a boolean true", () => {
+  expect(DEFAULT_PREFS.pluginAutoUpdate).toBe(false)
+  expect(normalizeAppPreferences({}).pluginAutoUpdate).toBe(false)
+  expect(normalizeAppPreferences({ pluginAutoUpdate: "true" }).pluginAutoUpdate).toBe(false)
+  expect(normalizeAppPreferences({ pluginAutoUpdate: true }).pluginAutoUpdate).toBe(true)
+  expect(DEFAULT_PREFS.pluginSafeMode).toBe(false)
+  expect(normalizeAppPreferences({}).pluginSafeMode).toBe(false)
+  expect(normalizeAppPreferences({ pluginSafeMode: true }).pluginSafeMode).toBe(true)
+})
+
+it("keeps a separate default width for database pages", () => {
+  expect(DEFAULT_PREFS.editor.databaseContentWidth).toBe("full")
+  expect(normalizeAppPreferences({}).editor.databaseContentWidth).toBe("full")
+  const prefs = normalizeAppPreferences({
+    editor: { contentWidth: "wide", databaseContentWidth: "normal" },
+  })
+  expect(prefs.editor.contentWidth).toBe("wide")
+  expect(prefs.editor.databaseContentWidth).toBe("normal")
+  expect(
+    normalizeAppPreferences({ editor: { databaseContentWidth: "huge" } }).editor
+      .databaseContentWidth,
+  ).toBe("full")
 })

@@ -1,6 +1,12 @@
 import { type ActivityButton, type PanelId, type Side } from "./panel-registry"
 import { DEFAULT_BUTTONS, findButtonDef, PERSISTENT_ACTION_BUTTONS } from "./panel-definitions"
-import { ALL_MODULE_IDS, BASE_DEF_IDS, READY_MODULE_IDS, contributedDefIds } from "./modules"
+import {
+  ALL_MODULE_IDS,
+  BASE_DEF_IDS,
+  MODULE_REGISTRY,
+  READY_MODULE_IDS,
+  contributedDefIds,
+} from "./modules"
 import i18n from "@/lib/i18n"
 import { toShortModuleId } from "@/lib/modules"
 
@@ -121,9 +127,17 @@ export function mergeMissingButtons(
   preset: Preset,
   activeModules = preset.activeModules,
 ): ActivityButton[] {
-  const uniqueSaved = uniqueButtons(saved)
+  const allowed = contributedDefIds(activeModules)
+  // A button of a module that is off is not shown: a layout saved while the module was on, or
+  // edited since, may still hold it.
+  const ownedByModules = new Set(
+    MODULE_REGISTRY.flatMap((module) => [...(module.panels ?? []), ...(module.actions ?? [])]),
+  )
+  const uniqueSaved = uniqueButtons(saved).filter(
+    (button) => allowed.has(button.defId) || !ownedByModules.has(button.defId),
+  )
   const have = new Set(uniqueSaved.map((b) => b.defId))
-  const fromModules = contributedDefIds(activeModules)
+  const fromModules = allowed
   const inPreset = new Set(preset.layout.map((b) => b.defId))
   const standardPlaces = DEFAULT_BUTTONS.filter(
     (b) => !inPreset.has(b.defId) && fromModules.has(b.defId) && !BASE_DEF_IDS.has(b.defId),

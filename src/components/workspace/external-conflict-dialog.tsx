@@ -188,7 +188,7 @@ export function ExternalConflictDialog() {
                 <Button className="w-full" onClick={keepLocal} disabled={saving}>
                   {saving ? t("conflict.saving") : t("conflict.saveLocal")}
                 </Button>
-                <p className="text-xs text-muted-foreground">{t("conflict.saveLocalHint")}</p>
+                <p className="text-xs text-fg-muted">{t("conflict.saveLocalHint")}</p>
               </div>
             </section>
             <section className="flex min-w-0 flex-col rounded-md border">
@@ -207,7 +207,7 @@ export function ExternalConflictDialog() {
                 >
                   {t("conflict.acceptExternal")}
                 </Button>
-                <p className="text-xs text-muted-foreground">{t("conflict.acceptExternalHint")}</p>
+                <p className="text-xs text-fg-muted">{t("conflict.acceptExternalHint")}</p>
               </div>
             </section>
           </div>
@@ -227,7 +227,7 @@ export function ExternalConflictDialog() {
                 >
                   {t("conflict.saveCopy")}
                 </Button>
-                <p className="text-xs text-muted-foreground">{t("conflict.saveCopyHint")}</p>
+                <p className="text-xs text-fg-muted">{t("conflict.saveCopyHint")}</p>
               </div>
               <div className="space-y-2">
                 <Button
@@ -238,18 +238,18 @@ export function ExternalConflictDialog() {
                 >
                   {t("conflict.merge")}
                 </Button>
-                <p className="text-xs text-muted-foreground">{t("conflict.mergeHint")}</p>
+                <p className="text-xs text-fg-muted">{t("conflict.mergeHint")}</p>
               </div>
             </div>
           </details>
         }
         {copyPath && (
-          <p role="status" className="text-sm text-muted-foreground">
+          <p role="status" className="text-sm text-fg-muted">
             {t("conflict.localCopySaved", { path: copyPath })}
           </p>
         )}
         {error && <NoticeLine role="alert" text={error} />}
-        <p className="text-xs text-muted-foreground">{t("conflict.dismissHint")}</p>
+        <p className="text-xs text-fg-muted">{t("conflict.dismissHint")}</p>
       </DialogContent>
     </Dialog>
   )

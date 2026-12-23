@@ -11,6 +11,7 @@ interface QuickOpenModalProps {
   treeItems: TreeItem[]
   vault?: string | null
   onSelectFile: (id: string) => void
+  onOpenInNewTab?: (id: string) => void
   onNewNote: () => void
   searchNotes?: (query: string) => Promise<SearchResult[]>
   /** The note or folder open now; its folders are offered as places to search. */
@@ -30,6 +31,7 @@ export function QuickOpenModal({
   treeItems,
   vault,
   onSelectFile,
+  onOpenInNewTab,
   onNewNote,
   searchNotes,
   contextItemId,
@@ -43,6 +45,7 @@ export function QuickOpenModal({
       items={treeItems}
       vault={vault}
       onSelect={onSelectFile}
+      onOpenInNewTab={onOpenInNewTab}
       searchNotes={searchNotes}
       onCreateNote={onNewNote}
       createActions={createActions}

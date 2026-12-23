@@ -7,7 +7,10 @@ use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::{clean_key, openai_candidate_urls, provider_base_url, AiConfig, AiErrorCode};
+use super::{
+    clean_key, credential_key, openai_candidate_urls, provider_base_url, AiConfig, AiErrorCode,
+};
+use crate::credentials::AiCredentials;
 
 const MAX_BYTES: usize = 4 * 1024 * 1024;
 const MAX_MODELS: usize = 10_000;
@@ -136,13 +139,22 @@ fn parse_page(
 /// Executes the same endpoint policy as chat with bounded, non-redirecting
 /// requests. Azure lists deployments via a different management API and is
 /// deliberately refused here instead of inventing a generic models endpoint.
-pub async fn fetch_catalog(config: &AiConfig) -> Result<Vec<CatalogModel>, AiErrorCode> {
-    tokio::time::timeout(Duration::from_secs(45), fetch_catalog_inner(config))
-        .await
-        .map_err(|_| AiErrorCode::Network)?
+pub async fn fetch_catalog(
+    config: &AiConfig,
+    credentials: &AiCredentials,
+) -> Result<Vec<CatalogModel>, AiErrorCode> {
+    tokio::time::timeout(
+        Duration::from_secs(45),
+        fetch_catalog_inner(config, credentials),
+    )
+    .await
+    .map_err(|_| AiErrorCode::Network)?
 }
 
-async fn fetch_catalog_inner(config: &AiConfig) -> Result<Vec<CatalogModel>, AiErrorCode> {
+async fn fetch_catalog_inner(
+    config: &AiConfig,
+    credentials: &AiCredentials,
+) -> Result<Vec<CatalogModel>, AiErrorCode> {
     let mut urls = match config.provider.as_str() {
         "ollama" => {
             let mut url = provider_base_url(config, "http://localhost:11434")
@@ -169,7 +181,11 @@ async fn fetch_catalog_inner(config: &AiConfig) -> Result<Vec<CatalogModel>, AiE
     };
     let official_openai = config.provider == "openai"
         && urls.first().and_then(|url| url.host_str()) == Some("api.openai.com");
-    let key = clean_key(config);
+    let key = if config.api_key.is_some() {
+        clean_key(config)
+    } else {
+        credential_key(credentials, config)
+    };
     if config.provider == "anthropic" && key.is_none() {
         return Err(AiErrorCode::MissingCredential);
     }
@@ -307,7 +323,9 @@ mod tests {
             max_tokens: None,
             api_version: None,
         };
-        let models = fetch_catalog(&config).await.unwrap();
+        let models = fetch_catalog(&config, &AiCredentials::for_profile(true))
+            .await
+            .unwrap();
         let requests = server.await.unwrap();
         assert_eq!(
             models
@@ -365,7 +383,12 @@ mod tests {
                 max_tokens: None,
                 api_version: None,
             };
-            assert_eq!(fetch_catalog(&config).await.unwrap_err(), expected);
+            assert_eq!(
+                fetch_catalog(&config, &AiCredentials::for_profile(true))
+                    .await
+                    .unwrap_err(),
+                expected
+            );
             server.await.unwrap();
         }
     }

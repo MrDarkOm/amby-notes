@@ -1,5 +1,7 @@
 "use client"
 
+import { IconButton } from "@/components/ui/icon-button"
+import { Button } from "@/components/ui/button"
 import * as React from "react"
 import { NoticeLine } from "../notices/notice-line"
 import { Plus, Star, Trash2 } from "lucide-react"
@@ -78,7 +80,7 @@ export function PropertyOptionsEditor({
   }
 
   return (
-    <div className="grid gap-1.5 text-[10px] text-muted-foreground">
+    <div className="grid gap-1.5 text-3xs text-fg-muted">
       <span>{t("infoPanel.propertyOptions")}</span>
       {rows.map((row, index) => (
         <div key={index} className="flex items-center gap-1">
@@ -101,11 +103,10 @@ export function PropertyOptionsEditor({
             }}
             onBlur={() => onCommit?.(serializeOptions(rows, chosen, colors))}
             onKeyDown={(event) => event.stopPropagation()}
-            className="h-8 min-w-0 flex-1 rounded-md border border-border bg-background px-2 text-xs text-foreground outline-none focus:ring-1 focus:ring-ring"
+            className="h-8 min-w-0 flex-1 rounded-md border border-line bg-surface px-2 text-xs text-fg outline-hidden focus:ring-1 focus:ring-focus"
           />
-          <button
-            type="button"
-            title={t("infoPanel.defaultOption")}
+          <IconButton
+            label={t("infoPanel.defaultOption")}
             aria-pressed={Boolean(row.trim()) && chosen === row.trim()}
             disabled={!row.trim()}
             onClick={() => {
@@ -113,18 +114,17 @@ export function PropertyOptionsEditor({
               write(rows, chosen === row.trim() ? null : row.trim(), true)
             }}
             className={cn(
-              "flex size-7 shrink-0 items-center justify-center rounded-md hover:bg-accent disabled:opacity-40",
-              chosen === row.trim() && row.trim() ? "text-primary" : "text-muted-foreground",
+              "disabled:opacity-40",
+              chosen === row.trim() && row.trim() ? "text-accent" : undefined,
             )}
           >
             <Star
               className="size-3.5"
               fill={chosen === row.trim() && row.trim() ? "currentColor" : "none"}
             />
-          </button>
-          <button
-            type="button"
-            title={t("infoPanel.removeOption")}
+          </IconButton>
+          <IconButton
+            label={t("infoPanel.removeOption")}
             onClick={() => {
               const next = rows.filter((_, at) => at !== index)
               const rest = next.length ? next : [""]
@@ -135,20 +135,22 @@ export function PropertyOptionsEditor({
                 dropOptionColor(colors, row.trim()),
               )
             }}
-            className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent"
+            className="flex size-7 shrink-0 items-center justify-center rounded-md text-fg-muted hover:bg-surface-hover"
           >
             <Trash2 className="size-3.5" />
-          </button>
+          </IconButton>
         </div>
       ))}
-      <button
+      <Button
+        variant="toolbar"
+        size={null}
         type="button"
         onClick={() => write([...rows, ""], followDefault([...rows, ""], chosen), false)}
-        className="inline-flex w-fit items-center gap-1 rounded-md px-1 py-0.5 text-xs text-muted-foreground hover:text-foreground"
+        className="w-fit gap-1 px-1 py-0.5 text-xs font-normal"
       >
         <Plus className="size-3" />
         {t("infoPanel.addOption")}
-      </button>
+      </Button>
       {invalid && <NoticeLine text={t("infoPanel.optionsRequired")} />}
     </div>
   )

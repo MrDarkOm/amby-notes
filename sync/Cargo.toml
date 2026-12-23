@@ -42,7 +42,7 @@ url = "2"
 hex = "0.4"
 tempfile = "3"
 # HTTP client of the conformance suite: plain HTTP only, no TLS stack.
-ureq = { version = "2", default-features = false }
+ureq = { version = "3.5.1", default-features = false }
 proptest = "1"
 
 [workspace.lints.rust]

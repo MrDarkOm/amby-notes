@@ -107,7 +107,7 @@ Owner steps:
 2. Give the printed public key (not secret) to the developer, who puts it into both
    `OFFICIAL_ED25519_PUBLIC_KEY_HEX` constants (done 2026-11-17). For CI put the same private key in the secret `AMBY_MODULE_SIGNING_KEY`; take it
    from the Keychain by hand, never through chat or a file in the repository.
-3. Run `npm run build:modules` to re-sign packages. Reissue anything that was distributed under the
+3. Run `npm run build` in each official plugin repository (e.g. `MrDarkOm/AmbyNotes-CreativeWorkshop`) to re-sign plugin packages. Reissue anything that was distributed under the
    old key. Do not enable installed-module execution or third-party packages before that and the
    isolation work described in `execution-policy.ts`.
 

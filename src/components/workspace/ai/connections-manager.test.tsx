@@ -156,7 +156,7 @@ describe("connection settings", () => {
     }
     render(<ConnectionsManager settings={codex} onCommit={vi.fn().mockResolvedValue(undefined)} />)
     expect(await screen.findByText("Codex CLI не установлен.")).toBeTruthy()
-    expect(screen.getByRole("img", { name: "не установлен" }).className).toContain("bg-red-500")
+    expect(screen.getByRole("img", { name: "не установлен" }).className).toContain("bg-danger")
     expect(screen.getByRole("button", { name: "Инструкция по установке" })).toBeTruthy()
     expect(screen.getByRole("button", { name: "Проверить снова" })).toBeTruthy()
     expect(screen.queryByRole("button", { name: "Добавить локальную модель" })).toBeNull()

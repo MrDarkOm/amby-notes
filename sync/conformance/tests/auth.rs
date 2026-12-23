@@ -44,6 +44,28 @@ fn open_enroll_body(username: &str, new: &amby_sync_core::crypto::account::NewAc
     body
 }
 
+#[test]
+fn bearer_scheme_accepts_lowercase_and_multiple_spaces() {
+    // П5: a valid device token works with a lowercase Bearer scheme and two spaces.
+    let target = Target::from_env();
+    let account = enroll(&target, PASSWORD);
+    let path = "/v1/keys";
+    let expected = account.get(path).expect(200).json();
+
+    let basic = format!("Basic {}", account.token);
+    target
+        .api
+        .send("GET", path, None, &[("Authorization", &basic)], Body::None)
+        .expect_error(401, "unauthorized");
+
+    let bearer = format!("bearer  {}", account.token);
+    let response = target
+        .api
+        .send("GET", path, None, &[("Authorization", &bearer)], Body::None)
+        .expect(200);
+    assert_eq!(response.json(), expected);
+}
+
 // ---------------------------------------------------------------- enrolment
 
 #[test]

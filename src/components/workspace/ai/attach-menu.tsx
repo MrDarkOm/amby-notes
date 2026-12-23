@@ -1,5 +1,6 @@
 "use client"
 
+import { IconButton } from "@/components/ui/icon-button"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import {
@@ -15,6 +16,8 @@ import {
   Search,
   X,
 } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { MenuItem, MenuSurface } from "@/components/ui/menu"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import type { Chat, TreeItem } from "@/lib/storage"
 import { cn } from "@/lib/utils"
@@ -105,7 +108,11 @@ export function AttachMenu({
   const searchRef = React.useRef<HTMLInputElement>(null)
 
   React.useEffect(() => {
-    if (disabled && open) setOpen(false)
+    if (disabled && open) {
+      setOpen(false)
+      setView("menu")
+      setQuery("")
+    }
   }, [disabled, open])
 
   React.useEffect(() => {
@@ -212,27 +219,29 @@ export function AttachMenu({
           <div key={item.id} role="none">
             <div
               className={cn(
-                "flex min-h-7 items-center rounded-md pr-1.5 text-xs hover:bg-accent",
-                attached && "bg-accent/60",
+                "flex min-h-7 items-center rounded-md pr-1.5 text-xs hover:bg-surface-hover",
+                attached && "bg-surface-hover/60",
               )}
               style={{ paddingLeft: `${depth * 14 + 4}px` }}
             >
               {hasChildren ? (
-                <button
+                <IconButton
+                  variant={null}
+                  size="icon-xs"
                   type="button"
-                  aria-label={t(isOpen ? "ai.attach.collapseFolder" : "ai.attach.expandFolder")}
+                  label={t(isOpen ? "ai.attach.collapseFolder" : "ai.attach.expandFolder")}
                   onClick={(event) => {
                     event.stopPropagation()
                     toggleExpand(item.id)
                   }}
-                  className="flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-foreground"
+                  className="rounded text-fg-muted hover:text-fg size-5"
                 >
                   {isOpen ? (
                     <ChevronDown className="size-3.5" aria-hidden="true" />
                   ) : (
                     <ChevronRight className="size-3.5" aria-hidden="true" />
                   )}
-                </button>
+                </IconButton>
               ) : (
                 <span className="size-5 shrink-0" aria-hidden="true" />
               )}
@@ -242,16 +251,13 @@ export function AttachMenu({
                 aria-selected={attached}
                 aria-expanded={hasChildren ? isOpen : undefined}
                 onClick={() => toggleItem(item)}
-                className="flex min-w-0 flex-1 items-center gap-1.5 py-1 text-left"
+                className={
+                  /* This tree item combines the folder label and its selection state. */ "flex min-w-0 flex-1 items-center gap-1.5 py-1 text-left"
+                }
               >
-                <FolderIcon
-                  className="size-3.5 shrink-0 text-muted-foreground"
-                  aria-hidden="true"
-                />
+                <FolderIcon className="size-3.5 shrink-0 text-fg-muted" aria-hidden="true" />
                 <span className="min-w-0 flex-1 truncate">{item.name}</span>
-                {attached && (
-                  <Check className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
-                )}
+                {attached && <Check className="size-3.5 shrink-0 text-accent" aria-hidden="true" />}
               </button>
             </div>
             {hasChildren && isOpen && <div role="group">{renderNodes(children, depth + 1)}</div>}
@@ -265,8 +271,8 @@ export function AttachMenu({
           key={item.id}
           role="none"
           className={cn(
-            "flex min-h-7 items-center rounded-md pr-1.5 text-xs hover:bg-accent",
-            attached && "bg-accent/60",
+            "flex min-h-7 items-center rounded-md pr-1.5 text-xs hover:bg-surface-hover",
+            attached && "bg-surface-hover/60",
           )}
           style={{ paddingLeft: `${depth * 14 + 4}px` }}
         >
@@ -276,11 +282,13 @@ export function AttachMenu({
             role="treeitem"
             aria-selected={attached}
             onClick={() => toggleItem(item)}
-            className="flex min-w-0 flex-1 items-center gap-1.5 py-1 text-left"
+            className={
+              /* This tree item combines the file label and its selection state. */ "flex min-w-0 flex-1 items-center gap-1.5 py-1 text-left"
+            }
           >
-            <FileText className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <FileText className="size-3.5 shrink-0 text-fg-muted" aria-hidden="true" />
             <span className="min-w-0 flex-1 truncate">{label}</span>
-            {attached && <Check className="size-3.5 shrink-0 text-primary" aria-hidden="true" />}
+            {attached && <Check className="size-3.5 shrink-0 text-accent" aria-hidden="true" />}
           </button>
         </div>
       )
@@ -289,18 +297,20 @@ export function AttachMenu({
   return (
     <Popover open={open && !disabled} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>
-        <button
+        <Button
+          variant={null}
+          size={null}
           ref={triggerRef}
           type="button"
           disabled={disabled}
           title={t("ai.attach.label")}
           aria-label={t("ai.attach.label")}
-          aria-haspopup="menu"
+          aria-haspopup={view === "menu" ? "menu" : "dialog"}
           aria-expanded={open && !disabled}
           className={triggerClassName}
         >
           <Paperclip className="size-4" />
-        </button>
+        </Button>
       </PopoverTrigger>
       <PopoverContent
         side="top"
@@ -308,32 +318,34 @@ export function AttachMenu({
         sideOffset={6}
         alignOffset={box?.alignOffset ?? 0}
         style={box ? { width: box.width } : undefined}
-        className={cn("max-w-none rounded-xl p-1.5 shadow-md", !box && "w-72")}
+        onOpenAutoFocus={(event) => event.preventDefault()}
+        className={cn(
+          "max-w-none rounded-xl",
+          view === "menu" ? "border-0 bg-transparent p-0 shadow-none" : "p-1.5 shadow-2",
+          !box && "w-72",
+        )}
       >
         {view === "menu" ? (
-          <div role="menu" aria-label={t("ai.attach.label")} className="flex flex-col">
-            <button
-              type="button"
-              role="menuitem"
+          <MenuSurface
+            aria-label={t("ai.attach.label")}
+            className="flex flex-col rounded-xl p-1.5"
+            restoreFocus={false}
+          >
+            <MenuItem
               onClick={() => {
                 handleOpenChange(false)
                 onPickFile()
               }}
-              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs hover:bg-accent"
+              className="rounded-lg px-2.5 text-xs"
             >
-              <FileUp className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <FileUp className="size-3.5" aria-hidden="true" />
               <span className="truncate">{t("ai.attach.file")}</span>
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              onClick={openTree}
-              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs hover:bg-accent"
-            >
-              <FileText className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+            </MenuItem>
+            <MenuItem onClick={openTree} className="rounded-lg px-2.5 text-xs">
+              <FileText className="size-3.5" aria-hidden="true" />
               <span className="truncate">{t("ai.attach.note")}</span>
-            </button>
-          </div>
+            </MenuItem>
+          </MenuSurface>
         ) : (
           <div className="flex flex-col gap-1">
             <div
@@ -344,41 +356,40 @@ export function AttachMenu({
               {filtered.length > 0 ? (
                 renderNodes(filtered, 0)
               ) : (
-                <p className="p-2 text-xs text-muted-foreground">{t("ai.noMentions")}</p>
+                <p className="p-2 text-xs text-fg-muted">{t("ai.noMentions")}</p>
               )}
             </div>
             {chat && !chat.autoCurrent && currentDoc && !filtering && (
               <>
-                <div role="separator" className="mx-1 h-px bg-border" />
-                <button
+                <div role="separator" className="mx-1 h-px bg-line" />
+                <Button
+                  variant="row"
+                  size={null}
                   type="button"
                   onClick={onAddCurrent}
-                  className="flex w-full items-center gap-1.5 rounded-md px-2 py-1 text-left text-xs hover:bg-accent"
+                  className="gap-1.5 rounded-md px-2 py-1 text-xs h-auto min-w-0 shrink text-left whitespace-normal"
                 >
-                  <FileText
-                    className="size-3.5 shrink-0 text-muted-foreground"
-                    aria-hidden="true"
-                  />
+                  <FileText className="size-3.5 shrink-0 text-fg-muted" aria-hidden="true" />
                   <span className="truncate">{t("ai.addContext")}</span>
-                </button>
+                </Button>
               </>
             )}
-            <div className="flex items-center gap-1 border-t border-border pt-1">
-              <button
+            <div className="flex items-center gap-1 border-t border-line pt-1">
+              <IconButton
+                size="icon-xs"
                 type="button"
-                aria-label={t("ai.attach.back")}
-                title={t("ai.attach.back")}
+                label={t("ai.attach.back")}
                 onClick={() => {
                   setView("menu")
                   setQuery("")
                 }}
-                className="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+                className=""
               >
                 <ArrowLeft className="size-3.5" />
-              </button>
+              </IconButton>
               <div className="relative flex min-w-0 flex-1 items-center">
                 <Search
-                  className="pointer-events-none absolute left-1.5 size-3 text-muted-foreground"
+                  className="pointer-events-none absolute left-1.5 size-3 text-fg-muted"
                   aria-hidden="true"
                 />
                 <input
@@ -388,17 +399,19 @@ export function AttachMenu({
                   onChange={(event) => setQuery(event.target.value)}
                   placeholder={t("ai.attach.searchNotes")}
                   aria-label={t("ai.attach.searchNotes")}
-                  className="h-6 w-full min-w-0 rounded-md bg-transparent pl-6 pr-5 text-xs text-foreground outline-none placeholder:text-muted-foreground"
+                  className="h-6 w-full min-w-0 rounded-md bg-transparent pl-6 pr-5 text-xs text-fg outline-hidden placeholder:text-fg-muted"
                 />
                 {query && (
-                  <button
+                  <IconButton
+                    variant={null}
+                    size="icon-xs"
                     type="button"
-                    aria-label={t("ai.attach.clearSearch")}
+                    label={t("ai.attach.clearSearch")}
                     onClick={() => setQuery("")}
-                    className="absolute right-1 flex size-4 items-center justify-center rounded text-muted-foreground hover:text-foreground"
+                    className="absolute right-1 rounded text-fg-muted hover:text-fg size-4"
                   >
                     <X className="size-3" />
-                  </button>
+                  </IconButton>
                 )}
               </div>
             </div>

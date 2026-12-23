@@ -134,7 +134,7 @@ describe("Model picker", () => {
     open()
     const list = await screen.findByRole("listbox")
     const content = list.closest("[data-popover-content]")!
-    expect(content.className).toContain("w-[var(--radix-popover-trigger-width)]")
+    expect(content.className).toContain("w-(--radix-popover-trigger-width)")
     expect(content.className).not.toContain("w-auto")
     expect(content.getAttribute("data-side")).toBe("top")
   })
@@ -144,7 +144,7 @@ describe("Model picker", () => {
     open()
     const list = await screen.findByRole("listbox")
     const content = list.closest("[data-popover-content]")!
-    expect(content.className).toContain("h-[15rem]")
+    expect(content.className).toContain("h-60")
     expect(content.className).toMatch(/max-h-\[/)
     expect(list.closest("[data-slot='scroll-area']")).not.toBeNull()
     expect(list.className).toContain("pr-3")

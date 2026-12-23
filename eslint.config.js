@@ -13,6 +13,7 @@ export default tseslint.config(
       "build/site",
       ".release-evidence",
       ".claude",
+      ".worktrees",
       "src-tauri",
       "target",
       "sync/reference/.venv",
@@ -20,6 +21,7 @@ export default tseslint.config(
       "src/lib/bindings.ts",
       "*.config.js",
       "*.config.ts",
+      "!playwright.visual.config.ts",
     ],
   },
   js.configs.recommended,
@@ -82,6 +84,24 @@ export default tseslint.config(
           selector: "SwitchCase[test.value='Enter']",
           message:
             'Do not switch on "Enter" directly: it fires during IME composition. Test isEnterKey(event) from "@/lib/keyboard" before the switch.',
+        },
+      ],
+    },
+  },
+  {
+    // Creative Workshop lives in MrDarkOm/AmbyNotes-CreativeWorkshop, never inside app src/.
+    files: ["src/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["@/components/workspace/creative", "@/components/workspace/creative/**"],
+              message:
+                "Creative Workshop lives in MrDarkOm/AmbyNotes-CreativeWorkshop and may not be imported inside app code.",
+            },
+          ],
         },
       ],
     },

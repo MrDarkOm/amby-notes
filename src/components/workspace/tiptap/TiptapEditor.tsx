@@ -1,5 +1,6 @@
 "use client"
 
+import { Button } from "@/components/ui/button"
 import { NodeSelection } from "@tiptap/pm/state"
 import * as React from "react"
 import { createPortal } from "react-dom"
@@ -9,8 +10,7 @@ import { EditorContent, useEditor, type Editor } from "@tiptap/react"
 
 import { HeadingHintsContext } from "../editor/heading-hints-context"
 import { headingHintsKey, headingHintsPlugin } from "./heading-hints"
-import { EntityNamesContext } from "../editor/entity-names-context"
-import { entityNamesKey, entityNamesPlugin } from "./entity-names"
+import { moduleHost, useEditorExtensions } from "@/lib/modules/host"
 import { NotePageControls, type NotePagesSource } from "./note-page-controls"
 import { appendMissingHeadings, revealNotePageAt } from "./note-pages"
 import { buildExtensions } from "./extensions"
@@ -36,6 +36,7 @@ import { collectPictures, type LightboxPicture } from "./image-gallery"
 import { CROP_IMAGE_EVENT, OPEN_IMAGE_VIEWER_EVENT } from "./image-commands"
 import { attachmentKind, localFileKind } from "./attachment-kind"
 import { TextSelection } from "@tiptap/pm/state"
+import type { EditorViewSession } from "../editor/editor-view-session"
 import { selectEndOfNote } from "./line-after-block"
 import { nearestLinePos } from "./nearest-line"
 import { useGapSelection } from "./use-gap-selection"
@@ -70,7 +71,7 @@ interface TiptapEditorProps {
   /** Full notes may offer the paged view; embedded editors keep their usual layout. */
   notePages?: NotePagesSource
   onTagClick?: (tag: string) => void
-  onWikiLinkClick?: (target: string) => void
+  onWikiLinkClick?: (target: string, options?: { newTab?: boolean }) => void
   resolveWikiLinkTarget?: (target: string) => string | null
   vaultPath?: string
   notePath?: string
@@ -83,6 +84,7 @@ interface TiptapEditorProps {
   isReadOnly?: boolean
   onContentDirty?: () => void
   onContentClean?: () => void
+  viewSession?: EditorViewSession
 }
 
 interface MenuState {
@@ -172,7 +174,9 @@ export function TiptapEditor({
   isReadOnly = false,
   onContentDirty,
   onContentClean,
+  viewSession,
 }: TiptapEditorProps) {
+  const [savedView] = React.useState(() => viewSession?.saved)
   const serialization = useEditorSerialization({
     value,
     noteId,
@@ -206,12 +210,15 @@ export function TiptapEditor({
     callbacksRef.current = { onTagClick, onWikiLinkClick, resolveWikiLinkTarget }
   }, [onTagClick, onWikiLinkClick, resolveWikiLinkTarget])
 
+  const editorExtensionContributions = useEditorExtensions()
   const extensions = React.useMemo(
-    () =>
-      buildExtensions({
+    () => [
+      ...buildExtensions({
         placeholder,
         callbacks: callbacksRef,
       }),
+      ...moduleHost.editorExtensions.getTiptapExtensions(),
+    ],
     // placeholder is effectively static per mount; callbacks flow through the ref.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
@@ -234,6 +241,14 @@ export function TiptapEditor({
 
   const pointerSelectingRef = React.useRef(false)
   const selectionSettleTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
+  const blurTimerRef = React.useRef<number | null>(null)
+
+  React.useEffect(() => {
+    return () => {
+      if (selectionSettleTimerRef.current !== null) clearTimeout(selectionSettleTimerRef.current)
+      if (blurTimerRef.current !== null) window.clearTimeout(blurTimerRef.current)
+    }
+  }, [])
 
   const closeMenu = React.useCallback(() => {
     if (selectionSettleTimerRef.current) {
@@ -315,7 +330,7 @@ export function TiptapEditor({
 
   const headingHints = React.useContext(HeadingHintsContext)
   const editor = useEditor({
-    // The base rules are in themes/prosemirror-base.css: the same on every system.
+    // The base rules are in themes/base/prosemirror-base.css: the same on every system.
     injectCSS: false,
     editable,
     extensions,
@@ -359,7 +374,9 @@ export function TiptapEditor({
     onBlur: ({ editor }) => {
       serialization.flush(editor)
       setInlineUnlink(null)
-      window.setTimeout(() => {
+      if (blurTimerRef.current !== null) window.clearTimeout(blurTimerRef.current)
+      blurTimerRef.current = window.setTimeout(() => {
+        blurTimerRef.current = null
         // Don't close if focus moved into the floating bubble toolbar (e.g. an
         // input field for tag / link / wikilink panels).
         const floatingMenu = document.querySelector(".amby-floating-menu")
@@ -378,16 +395,6 @@ export function TiptapEditor({
       if (!editor.isDestroyed) editor.unregisterPlugin(headingHintsKey)
     }
   }, [editor, headingHints])
-
-  const entityNames = React.useContext(EntityNamesContext)
-  React.useEffect(() => {
-    if (!editor || editor.isDestroyed || !entityNames) return
-    editor.registerPlugin(entityNamesPlugin(entityNames))
-    return () => {
-      if (!editor.isDestroyed) editor.unregisterPlugin(entityNamesKey)
-      entityNames.onHover(null, null)
-    }
-  }, [editor, entityNames])
 
   React.useEffect(() => {
     const onContextMenu = (event: Event) => {
@@ -575,13 +582,57 @@ export function TiptapEditor({
   React.useEffect(() => {
     if (!editor || editor.isDestroyed || restoredSelectionRef.current) return
     restoredSelectionRef.current = true
+    if (viewSession && viewSession.saved === savedView) delete viewSession.saved
+    if (savedView?.kind === "live") {
+      const { doc } = editor.state
+      const restored = TextSelection.between(
+        doc.resolve(Math.min(savedView.anchor, doc.content.size)),
+        doc.resolve(Math.min(savedView.head, doc.content.size)),
+      )
+      revealNotePageAt(editor, restored.from)
+      editor.view.dispatch(editor.state.tr.setSelection(restored).setMeta("addToHistory", false))
+      return
+    }
     const mapped = markdownSelectionToDocSelection(editor.state.doc, value, selection)
     if (!mapped) return
     revealNotePageAt(editor, mapped.from)
     editor.commands.setTextSelection(mapped)
-  }, [editor, selection, value])
+  }, [editor, savedView, selection, value, viewSession])
 
   useEditorSerializationLifecycle(editor, serialization)
+
+  React.useEffect(() => {
+    if (!viewSession || !editor || editor.isDestroyed) return
+    const mounted: NonNullable<EditorViewSession["mounted"]> = {
+      flush: () => {
+        if (editor.isDestroyed || editor.view.composing) return false
+        serialization.flush(editor)
+        // Legacy database blocks have their own debounced write in their NodeView.
+        // That write has no workspace lifecycle participant.
+        let legacyDatabase = false
+        editor.state.doc.descendants((node) => {
+          if (
+            node.type.name === "ambyBlock" &&
+            node.attrs.blockType === "db" &&
+            !String(node.attrs.blockId).trimStart().startsWith("{")
+          ) {
+            legacyDatabase = true
+          }
+          return !legacyDatabase
+        })
+        return !legacyDatabase
+      },
+      capture: () => ({
+        kind: "live",
+        anchor: editor.state.selection.anchor,
+        head: editor.state.selection.head,
+      }),
+    }
+    viewSession.mounted = mounted
+    return () => {
+      if (viewSession.mounted === mounted) delete viewSession.mounted
+    }
+  }, [editor, serialization, viewSession])
 
   // Toggle Live <-> Read in place without re-instantiating the editor.
   React.useEffect(() => {
@@ -598,6 +649,7 @@ export function TiptapEditor({
   // it selected must stay selected. Also defers the floating selection toolbar until pointerup.
   const pressRef = React.useRef<{ x: number; y: number } | null>(null)
   React.useEffect(() => {
+    let frame = 0
     const onPress = (event: PointerEvent) => {
       pressRef.current = { x: event.clientX, y: event.clientY }
       const target = event.target instanceof HTMLElement ? event.target : null
@@ -610,7 +662,8 @@ export function TiptapEditor({
     const onRelease = () => {
       if (!pointerSelectingRef.current) return
       pointerSelectingRef.current = false
-      requestAnimationFrame(() => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
         if (!editor || editor.isDestroyed || !editor.isEditable) return
         if (suppressSelectionMenuRef.current) return
         if (!editor.state.selection.empty) {
@@ -622,6 +675,7 @@ export function TiptapEditor({
     window.addEventListener("pointerup", onRelease, true)
     window.addEventListener("pointercancel", onRelease, true)
     return () => {
+      cancelAnimationFrame(frame)
       document.removeEventListener("pointerdown", onPress, true)
       window.removeEventListener("pointerup", onRelease, true)
       window.removeEventListener("pointercancel", onRelease, true)
@@ -905,6 +959,12 @@ export function TiptapEditor({
         if (!isContainerGap) return
         focusAtPoint(event.clientX, event.clientY)
       }}
+      // A press counts as well as a key: ProseMirror marks a mouse selection as "pointer" only when
+      // the browser reports it within 50 ms, so on a busy machine a change made from the toolbar
+      // would be shown and never saved. React also brings here the presses in portaled menus.
+      onPointerDownCapture={() => {
+        serialization.markUserIntent()
+      }}
       onKeyDownCapture={() => {
         serialization.markUserIntent()
       }}
@@ -953,18 +1013,20 @@ export function TiptapEditor({
         editable &&
         inlineUnlink &&
         createPortal(
-          <button
+          <Button
+            variant="outline"
+            size={null}
             type="button"
-            className="fixed z-[85] flex -translate-x-1/2 items-center gap-1.5 rounded-md border border-border bg-popover px-2.5 py-1.5 text-xs font-medium text-foreground shadow-lg hover:bg-accent"
+            className="fixed z-popover -translate-x-1/2 gap-1.5 rounded-md border-line bg-surface-overlay px-2.5 py-1.5 text-xs font-medium text-fg shadow-3 h-auto min-w-0 shrink text-left whitespace-normal dark:border-line dark:bg-surface-overlay dark:hover:bg-surface-hover"
             style={{ left: inlineUnlink.left, top: inlineUnlink.top }}
             onPointerEnter={keepInlineUnlinkOpen}
             onPointerLeave={closeInlineUnlinkSoon}
             onMouseDown={(event) => event.preventDefault()}
             onClick={unlinkInlineToken}
           >
-            <Link2Off className="size-3.5 text-muted-foreground" />
+            <Link2Off className="size-3.5 text-fg-muted" />
             {i18n.t("editor.unlink")}
-          </button>,
+          </Button>,
           document.body,
         )}
       {editor && editable && !isReadOnly && (
@@ -1007,6 +1069,13 @@ export function TiptapEditor({
       )}
       {editor && editable && <InlineSuggestPanel editor={editor} />}
       {editor && editable && !isReadOnly && <TableControls editor={editor} />}
+      {editor &&
+        !editor.isDestroyed &&
+        editorExtensionContributions.map((contribution) =>
+          contribution.TiptapPluginBridge ? (
+            <contribution.TiptapPluginBridge key={contribution.id} editor={editor} />
+          ) : null,
+        )}
       {editor && editable && slashState?.open && slashState.range && slashAnchor && (
         <BlockInsertPanel
           editor={editor}

@@ -30,6 +30,160 @@ export type UndoableKind = Extract<
   "renamedWithLinks" | "movedWithLinks" | "movedManyWithLinks" | "notesMerged"
 >
 
+const MAX_WORKSPACE_UNDO = 30
+
+type WorkspaceUndoEntry =
+  | {
+      kind: "mutation"
+      records: UndoRecord[]
+      journalLink?: { kind: UndoableKind; subject: string }
+    }
+  | {
+      kind: "callback"
+      run: () => void | Promise<void>
+    }
+  | {
+      // An action with nothing to undo it: Ctrl+Z says so instead of reverting an older one.
+      kind: "unavailable"
+      lineKey: string
+    }
+
+const workspaceUndoStack: WorkspaceUndoEntry[] = []
+let workspaceUndoInFlight = false
+
+/** Records a filesystem mutation batch on the in-memory workspace Ctrl+Z stack. */
+export function pushWorkspaceUndoRecords(
+  results: FsMutationResult[],
+  journalLink?: { kind: UndoableKind; subject: string },
+): void {
+  const records = results.flatMap((result) => (result.undo ? [result.undo] : []))
+  if (!records.length) return
+  pushWorkspaceUndo({ kind: "mutation", records, journalLink })
+}
+
+/** Records a lightweight workspace action (such as manual tree reorder) on the Ctrl+Z stack. */
+export function pushWorkspaceUndoAction(run: () => void | Promise<void>): void {
+  pushWorkspaceUndo({ kind: "callback", run })
+}
+
+/**
+ * Records a deletion or an archiving. When some of it carries no undo record (a folder moved to
+ * the system trash, a permanent deletion), that goes on top, so the next Ctrl+Z reports it.
+ */
+export function recordRemovalForUndo(results: FsMutationResult[], permanent: boolean): void {
+  pushWorkspaceUndoRecords(results)
+  if (results.every((result) => result.undo)) return
+  pushWorkspaceUndo({
+    kind: "unavailable",
+    lineKey: permanent ? "notices.journal.undoPermanent" : "notices.journal.undoRemoved",
+  })
+}
+
+function pushWorkspaceUndo(entry: WorkspaceUndoEntry): void {
+  workspaceUndoStack.push(entry)
+  if (workspaceUndoStack.length > MAX_WORKSPACE_UNDO) {
+    workspaceUndoStack.splice(0, workspaceUndoStack.length - MAX_WORKSPACE_UNDO)
+  }
+}
+
+/** Keeps the Ctrl+Z stack in step after «Вернуть» ran from the journal. */
+function syncWorkspaceUndo(kind: JournalKind, subject: string, remaining: UndoRecord[]): void {
+  const index = workspaceUndoStack.findIndex(
+    (entry) =>
+      entry.kind === "mutation" &&
+      entry.journalLink?.kind === kind &&
+      entry.journalLink.subject === subject,
+  )
+  const entry = workspaceUndoStack[index]
+  if (entry?.kind !== "mutation") return
+  if (remaining.length) entry.records = remaining
+  else workspaceUndoStack.splice(index, 1)
+}
+
+function showUndoFailure(lineKey: string, params?: Record<string, unknown>): void {
+  useTreeMessageStore.getState().show({
+    id: `workspace-undo-failed:${Date.now()}`,
+    level: "warning",
+    titleKey: "notices.tree.undoFailed",
+    lineKey,
+    ...(params ? { params } : {}),
+  })
+}
+
+/** Clears the in-memory workspace undo stack (for instance, on vault switch). */
+export function clearWorkspaceUndo(): void {
+  workspaceUndoStack.length = 0
+}
+
+/** Whether there is a recent workspace action ready to undo via global Ctrl+Z. */
+export function hasWorkspaceUndo(): boolean {
+  return workspaceUndoStack.length > 0
+}
+
+/**
+ * Undoes the most recent workspace action (delete/archive restore, move, rename, merge, or
+ * manual reorder). Runs records in reverse order just like journal undo; refuses safely if a file
+ * changed or its original place is now occupied.
+ */
+export async function undoLastWorkspaceAction(): Promise<UndoOutcome | null> {
+  if (workspaceUndoInFlight || workspaceUndoStack.length === 0) return null
+  workspaceUndoInFlight = true
+  const entry = workspaceUndoStack.pop()!
+  try {
+    if (entry.kind === "unavailable") {
+      showUndoFailure(entry.lineKey)
+      return { outcome: "refused", key: entry.lineKey }
+    }
+    if (entry.kind === "callback") {
+      await entry.run()
+      return { outcome: "restored" }
+    }
+    if (!applier) {
+      workspaceUndoStack.push(entry)
+      return { outcome: "refused", key: "notices.journal.undoFailed" }
+    }
+    const { records, journalLink } = entry
+    for (let index = records.length - 1; index >= 0; index -= 1) {
+      const result = await applier(records[index])
+      if (result.outcome === "restored") continue
+      const done = records.length - 1 - index
+      const remaining = records.slice(0, index + 1)
+      if (done > 0) {
+        workspaceUndoStack.push({ kind: "mutation", records: remaining, journalLink })
+        if (journalLink) {
+          useNoticeJournalStore.getState().amend(journalLink.kind, journalLink.subject, {
+            undo: JSON.stringify(remaining),
+          })
+        }
+        const partial: UndoOutcome = {
+          outcome: "refused",
+          key: "notices.journal.undoPartial",
+          params: { done, total: records.length },
+        }
+        showUndoFailure(partial.key, partial.params)
+        return partial
+      }
+      // Unsaved text is a refusal the person can clear: Ctrl+Z works again after saving.
+      if (result.key === "notices.journal.undoSaveFirst") workspaceUndoStack.push(entry)
+      logger.info("file.undo_refused", { key: result.key })
+      showUndoFailure(result.key, result.params)
+      return result
+    }
+    if (journalLink) {
+      useNoticeJournalStore.getState().amend(journalLink.kind, journalLink.subject, {
+        restored: "1",
+      })
+    }
+    return { outcome: "restored" }
+  } catch (error) {
+    logger.warn("file.undo_failed", { error })
+    showUndoFailure("notices.journal.undoFailed")
+    return { outcome: "refused", key: "notices.journal.undoFailed" }
+  } finally {
+    workspaceUndoInFlight = false
+  }
+}
+
 let counter = 0
 
 /** Whether a journal entry still offers «Вернуть». */
@@ -68,15 +222,16 @@ export async function undoFromJournal(entry: JournalEntry): Promise<UndoOutcome>
     if (result.outcome === "restored") continue
     const done = records.length - 1 - index
     if (done === 0) return result
-    journal.amend(entry.kind, entry.subject, {
-      undo: JSON.stringify(records.slice(0, index + 1)),
-    })
+    const remaining = records.slice(0, index + 1)
+    syncWorkspaceUndo(entry.kind, entry.subject, remaining)
+    journal.amend(entry.kind, entry.subject, { undo: JSON.stringify(remaining) })
     return {
       outcome: "refused",
       key: "notices.journal.undoPartial",
       params: { done, total: records.length },
     }
   }
+  syncWorkspaceUndo(entry.kind, entry.subject, [])
   journal.amend(entry.kind, entry.subject, { restored: "1" })
   return { outcome: "restored" }
 }
@@ -87,11 +242,18 @@ export async function undoFromJournal(entry: JournalEntry): Promise<UndoOutcome>
  */
 export function rewrittenNoteCount(records: UndoRecord[]): number {
   const items = new Set(
-    records.map((record) => (record.kind === "merge" ? record.target.path : record.primaryPath)),
+    records.map((record) =>
+      record.kind === "merge"
+        ? record.target.path
+        : record.kind === "archive" || record.kind === "deleteSnapshot"
+          ? record.sourcePath
+          : record.primaryPath,
+    ),
   )
   const notes = new Set<string>()
   for (const record of records) {
     if (record.kind === "merge") return 1
+    if (record.kind === "archive" || record.kind === "deleteSnapshot") continue
     for (const note of record.rewritten) {
       if (!items.has(note.path) && /\.md$/iu.test(note.path)) notes.add(note.path)
     }
@@ -120,10 +282,14 @@ export function announceUndoable(results: FsMutationResult[], announcement: Anno
   const records = results.flatMap((result) => (result.undo ? [result.undo] : []))
   if (!records.length) return
   const count = rewrittenNoteCount(records)
-  if (count === 0) return
+  if (count === 0) {
+    pushWorkspaceUndoRecords(results)
+    return
+  }
   counter += 1
   const subject = `${Date.now().toString(36)}-${counter.toString(36)}`
   const undo = JSON.stringify(records.length === 1 ? records[0] : records)
+  pushWorkspaceUndoRecords(results, { kind: announcement.kind, subject })
   useNoticeJournalStore.getState().record({
     kind: announcement.kind,
     level: "info",

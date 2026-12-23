@@ -16,8 +16,7 @@ const captured = vi.hoisted(() => ({
     onSave: (property: CustomProperty) => Promise<void>
   } | null,
 }))
-vi.mock("./info-database-rows", () => ({
-  DatabasePropertyRow: () => null,
+vi.mock("./info-note-property-rows", () => ({
   PropertyRow: (props: { onEdit: () => void }) => {
     captured.row = props
     return null

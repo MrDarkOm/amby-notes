@@ -1,5 +1,6 @@
 "use client"
 
+import { IconButton } from "@/components/ui/icon-button"
 import * as React from "react"
 import type { Editor } from "@tiptap/react"
 import { Check, ChevronDown, Shapes } from "lucide-react"
@@ -180,21 +181,22 @@ export function ImageCropDialog({ src, onCancel, onApply, error = null }: ImageC
         <div className="amby-crop-header">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button
+              <IconButton
+                variant={null}
+                size="icon-xs"
                 type="button"
-                className="amby-crop-shape-button"
-                title={t("crop.shape")}
-                aria-label={t("crop.shape")}
+                className="amby-crop-shape-button size-auto"
+                label={t("crop.shape")}
               >
                 <Shapes className="size-4" />
                 <ChevronDown className="size-3.5" />
-              </button>
+              </IconButton>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="min-w-44">
               {ASPECTS.map((candidate) => (
                 <React.Fragment key={candidate.id}>
                   <DropdownMenuItem
-                    className="justify-between gap-6 text-[13px]"
+                    className="justify-between gap-6 text-ui"
                     onSelect={() => chooseAspect(candidate.id)}
                   >
                     {aspectLabel(candidate)}
@@ -208,9 +210,16 @@ export function ImageCropDialog({ src, onCancel, onApply, error = null }: ImageC
           <DialogTitle className="amby-crop-title">{t("editorToolbar.cropTitle")}</DialogTitle>
           <DialogDescription className="sr-only">{t("editorToolbar.cropTitle")}</DialogDescription>
           <div className="amby-crop-actions">
-            <button type="button" className="amby-crop-cancel" onClick={onCancel} disabled={busy}>
+            <Button
+              variant={null}
+              size={null}
+              type="button"
+              className="amby-crop-cancel h-auto min-w-0 shrink text-left whitespace-normal font-normal"
+              onClick={onCancel}
+              disabled={busy}
+            >
               {t("common.cancel")}
-            </button>
+            </Button>
             <Button size="sm" onClick={() => void apply()} disabled={busy || !rect}>
               {t("common.save")}
             </Button>

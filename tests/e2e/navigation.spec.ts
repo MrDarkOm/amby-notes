@@ -143,3 +143,39 @@ test("unlinking a tag replaces that tag after text was typed above it", async ({
     .poll(() => storedMarkdown(page, "Tokens"))
     .toBe("Above and some more text\n\nSee Grammar and inbox here.\n")
 })
+
+test("reopens a closed note from Live Preview and Source", async ({ page }) => {
+  await openInLive(page, "Work")
+  await page
+    .getByRole("tree")
+    .getByRole("treeitem")
+    .getByText("Finnish grammar", { exact: true })
+    .click({ button: "right" })
+  await page.getByRole("menuitem", { name: "Открыть в новой вкладке", exact: true }).click()
+
+  const reopened = page.getByRole("tab").filter({ hasText: "Finnish grammar" })
+  const visibleLiveEditor = page.locator(".ProseMirror:visible")
+  const shortcut = "ControlOrMeta+Shift+T"
+  for (const mode of ["live", "source"] as const) {
+    await expect(reopened).toHaveAttribute("aria-selected", "true")
+    await reopened.click({ button: "middle" })
+    await expect(reopened).toHaveCount(0)
+    if (mode === "live") {
+      await page.keyboard.press("ControlOrMeta+P")
+      const dialog = page.getByRole("dialog")
+      await expect(dialog).toBeVisible()
+      await page.keyboard.press(shortcut)
+      await page.keyboard.press("Escape")
+      await expect(dialog).toHaveCount(0)
+      await expect(reopened).toHaveCount(0)
+    } else {
+      await switchMode(page, "source")
+    }
+    const editor = mode === "live" ? visibleLiveEditor : page.locator(".cm-content:visible")
+    await editor.focus()
+    await expect(editor).toBeFocused()
+    await page.keyboard.press(shortcut)
+    await expect(reopened).toHaveAttribute("aria-selected", "true")
+    await expect(visibleLiveEditor).toContainText("Grammar note with")
+  }
+})

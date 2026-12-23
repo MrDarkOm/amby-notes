@@ -173,9 +173,9 @@ fn desktop_e2e_switching_vault_rejects_old_generation_and_keeps_flush() {
         .unwrap();
 
     let reopened = VaultContext::new();
-    let result = reopened.activate(first_vault.0.to_str().unwrap(), |_| Ok(()), |_, _| ());
-    assert_eq!(result, Err("vaultBusy".into()));
-    drop(context);
+    let busy_active = reopened.activate(second_vault.0.to_str().unwrap(), |_| Ok(()), |_, _| ());
+    assert_eq!(busy_active, Err("vaultBusy".into()));
+    // Switching away from the first vault releases its desktop lease immediately.
     activate(&reopened, &first_vault.0);
     reopened
         .with_active(|active| {
@@ -186,6 +186,8 @@ fn desktop_e2e_switching_vault_rejects_old_generation_and_keeps_flush() {
             Ok(())
         })
         .unwrap();
+    drop(context);
+    activate(&reopened, &second_vault.0);
 }
 
 #[test]

@@ -99,6 +99,10 @@ pub fn is_service_directory(name: &str) -> bool {
 }
 
 pub fn should_descend(entry: &DirEntry) -> bool {
+    // Never reject the walk root itself (e.g. a vault folder whose own name starts with `.`).
+    if entry.depth() == 0 {
+        return true;
+    }
     if is_hidden(entry) {
         return false;
     }

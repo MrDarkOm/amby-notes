@@ -98,6 +98,31 @@ pub fn emit_external_change(
     let _ = app.emit("vault-file-changed", change);
 }
 
+pub(crate) fn emit_workspace_config_changed(app: &tauri::AppHandle, generation: u64) {
+    use tauri::Emitter;
+    let _ = app.emit("workspace:config-changed", generation);
+}
+
+pub(crate) fn workspace_config_changed(
+    event: &notify::Result<notify::Event>,
+    vault: &Path,
+    own_writes: &Mutex<HashMap<PathBuf, SelfWriteRecord>>,
+    generation: u64,
+) -> bool {
+    let workspace = vault.join(".amby/workspace.json");
+    match event {
+        Ok(event) if !event.need_rescan() => watched_event_kind(&event.kind).is_some_and(|kind| {
+            event.paths.is_empty()
+                || event.paths.iter().any(|path| {
+                    path == &vault.join(".amby")
+                        || (path == &workspace
+                            && !reconcile_self_write(own_writes, path, kind, generation))
+                })
+        }),
+        _ => true,
+    }
+}
+
 pub fn watched_event_kind(kind: &notify::EventKind) -> Option<&'static str> {
     match kind {
         notify::EventKind::Create(_) => Some("create"),
@@ -253,6 +278,37 @@ mod event_batch_tests {
             path: path.into(),
             generation: 1,
         }
+    }
+
+    #[test]
+    fn a_workspace_config_replace_invalidates_settings_without_entering_the_note_index() {
+        let vault = Path::new("/vault");
+        let tracker = SelfWriteTracker::new();
+        let event = notify::Event::new(notify::EventKind::Modify(notify::event::ModifyKind::Name(
+            notify::event::RenameMode::Both,
+        )))
+        .add_path(vault.join(".amby/workspace.json.temporary"))
+        .add_path(vault.join(".amby/workspace.json"));
+        assert!(workspace_config_changed(
+            &Ok(event.clone()),
+            vault,
+            &tracker.own_writes,
+            1
+        ));
+        let index = Mutex::new(HashSet::new());
+        assert!(
+            queue_external_changes(Ok(event), vault, &tracker.own_writes, 1, &index).is_empty()
+        );
+        assert!(index.lock_or_recover().is_empty());
+        let other_meta =
+            notify::Event::new(notify::EventKind::Modify(notify::event::ModifyKind::Any))
+                .add_path(vault.join(".amby/session.json"));
+        assert!(!workspace_config_changed(
+            &Ok(other_meta),
+            vault,
+            &tracker.own_writes,
+            1
+        ));
     }
 
     #[test]

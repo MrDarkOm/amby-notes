@@ -44,11 +44,11 @@ export function RollupWizard({
   )
 
   if (relations.length === 0) {
-    return <p className="text-xs text-muted-foreground">{t("databaseRollup.noRelation")}</p>
+    return <p className="text-xs text-fg-muted">{t("databaseRollup.noRelation")}</p>
   }
   return (
     <div className="space-y-3 pt-1">
-      <label className="block space-y-1 text-xs text-muted-foreground">
+      <label className="block space-y-1 text-xs text-fg-muted">
         <span>{t("databaseRollup.relation")}</span>
         <AmbySelect
           value={draft.relationId}
@@ -62,7 +62,7 @@ export function RollupWizard({
         />
       </label>
       {relation && (
-        <label className="block space-y-1 text-xs text-muted-foreground">
+        <label className="block space-y-1 text-xs text-fg-muted">
           <span>{t("databaseRollup.target")}</span>
           <AmbySelect
             value={draft.targetId}
@@ -80,7 +80,7 @@ export function RollupWizard({
         </label>
       )}
       {target && (
-        <label className="block space-y-1 text-xs text-muted-foreground">
+        <label className="block space-y-1 text-xs text-fg-muted">
           <span>{t("databaseRollup.aggregation")}</span>
           <AmbySelect
             value={draft.aggregation}
@@ -98,7 +98,7 @@ export function RollupWizard({
         </label>
       )}
       {isDraftComplete(draft) && target && (
-        <p className="rounded-md bg-muted/40 px-2.5 py-2 text-xs text-muted-foreground">
+        <p className="rounded-md bg-surface-sunken/40 px-2.5 py-2 text-xs text-fg-muted">
           {t("databaseRollup.summary", {
             aggregation: t(`databaseRollup.agg.${draft.aggregation}`),
             field: target.name,

@@ -1,3 +1,6 @@
+import { Badge } from "@/components/ui/primitives"
+import { IconButton } from "@/components/ui/icon-button"
+import { Button } from "@/components/ui/button"
 import { FileText, X } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { IconValue } from "@/components/workspace/icon-value"
@@ -32,27 +35,29 @@ export function RelationChip({ view, icon, onOpen, onUnlink, className }: Relati
     <>
       <IconValue
         value={ok ? (icon ?? undefined) : undefined}
-        fallback={<FileText className="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />}
+        fallback={<FileText className="size-3 shrink-0 text-fg-muted" aria-hidden="true" />}
         className="size-3 shrink-0"
       />
       <span className="max-w-[130px] truncate font-medium">{label}</span>
     </>
   )
   return (
-    <span
+    <Badge
       className={cn(
-        "inline-flex h-[22px] max-w-full shrink-0 items-center gap-0.5 rounded-md bg-muted/80 pl-2 text-xs text-foreground",
-        view.status !== "ok" && "italic text-muted-foreground",
-        view.status === "error" && "text-destructive",
+        "h-[22px] max-w-full shrink-0 gap-0.5 rounded-md bg-surface-sunken/80 py-0 pr-0 pl-2 font-normal text-fg",
+        view.status !== "ok" && "italic text-fg-muted",
+        view.status === "error" && "text-danger",
         className,
       )}
       title={view.status === "error" ? view.text : label}
       aria-busy={view.status === "loading" || undefined}
     >
       {ok && onOpen ? (
-        <button
+        <Button
+          variant="link"
+          size={null}
           type="button"
-          className="inline-flex min-w-0 items-center gap-1 py-0.5 hover:underline focus-visible:underline focus-visible:outline-none"
+          className="min-w-0 shrink gap-1 py-0.5 text-xs font-normal text-inherit underline-offset-auto focus-visible:underline focus-visible:ring-0"
           aria-label={t("databaseWorkspace.relationOpenNamed", { title: label })}
           onClick={(event) => {
             event.stopPropagation()
@@ -60,26 +65,25 @@ export function RelationChip({ view, icon, onOpen, onUnlink, className }: Relati
           }}
         >
           {body}
-        </button>
+        </Button>
       ) : (
         <span className="inline-flex min-w-0 items-center gap-1 py-0.5">{body}</span>
       )}
       {onUnlink ? (
-        <button
-          type="button"
-          className="rounded p-1 text-muted-foreground hover:bg-background/80 hover:text-destructive focus-visible:text-destructive focus-visible:outline-none"
-          aria-label={unlinkLabel}
-          title={t("databaseWorkspace.relationRemoveItem")}
+        <IconButton
+          size="icon-xs"
+          label={unlinkLabel}
+          className="size-4.5 rounded hover:bg-surface/80 hover:text-danger focus-visible:text-danger focus-visible:ring-0"
           onClick={(event) => {
             event.stopPropagation()
             onUnlink()
           }}
         >
           <X className="size-2.5" aria-hidden="true" />
-        </button>
+        </IconButton>
       ) : (
         <span className="pr-1.5" />
       )}
-    </span>
+    </Badge>
   )
 }

@@ -69,11 +69,11 @@ function reasonText(
 function UnsyncedRows({ items }: { items: Unsynced[] }) {
   const { t, i18n } = useTranslation()
   return (
-    <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border">
+    <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line">
       {items.map((item) => (
         <li key={`${item.path}\u0000${item.reason}`} className="px-3 py-2">
-          <p className="break-all text-[12px]">{item.path}</p>
-          <p className="text-[11px] text-muted-foreground">{reasonText(item, t, i18n.language)}</p>
+          <p className="break-all text-xs/[inherit]">{item.path}</p>
+          <p className="text-2xs text-fg-muted">{reasonText(item, t, i18n.language)}</p>
         </li>
       ))}
     </ul>
@@ -90,7 +90,7 @@ export function UnsyncedList({ items }: { items: Unsynced[] }) {
   if (problems.length === 0) return null
   return (
     <section data-testid="sync-unsynced" className="space-y-1.5">
-      <h4 className="text-[12px] font-medium text-muted-foreground">
+      <h4 className="text-xs/[inherit] font-medium text-fg-muted">
         {t("sync.vault.unsynced.title", { count: problems.length })}
       </h4>
       <UnsyncedRows items={problems} />
@@ -128,9 +128,11 @@ export function SyncVaultFooter({
   const shown = (open === "local" && hasLocal) || (open === "backups" && hasBackups) ? open : null
   const toggle = (part: FooterPart) => setOpen((current) => (current === part ? null : part))
   const button = (part: FooterPart, Icon: typeof HardDrive, label: string) => (
-    <button
+    <Button
+      variant={null}
+      size={null}
       type="button"
-      className="sync-footer-toggle"
+      className="sync-footer-toggle h-auto min-w-0 shrink gap-[7px] rounded-none text-left text-2xs font-normal whitespace-normal focus-visible:ring-0"
       aria-expanded={shown === part}
       aria-controls={`${id}-${part}`}
       data-testid={`sync-footer-${part}`}
@@ -139,7 +141,7 @@ export function SyncVaultFooter({
       <Icon className="size-4" aria-hidden="true" />
       <span>{label}</span>
       <ChevronRight className="size-3.5" aria-hidden="true" />
-    </button>
+    </Button>
   )
   return (
     <div className="sync-vault-footer">
@@ -252,11 +254,9 @@ export function AppDataConflictBody({
         swapped={swapped}
         fallback={
           <>
-            <p className="text-[12px]">{t("sync.vault.conflicts.appData.properties")}</p>
+            <p className="text-xs/[inherit]">{t("sync.vault.conflicts.appData.properties")}</p>
             {choices}
-            <p className="text-[11px] text-muted-foreground">
-              {t("sync.vault.conflicts.appData.hint")}
-            </p>
+            <p className="text-2xs text-fg-muted">{t("sync.vault.conflicts.appData.hint")}</p>
           </>
         }
       />
@@ -264,7 +264,7 @@ export function AppDataConflictBody({
   }
   return (
     <>
-      <p className="text-[12px]">{t(`sync.vault.conflicts.appData.${appData}`)}</p>
+      <p className="text-xs/[inherit]">{t(`sync.vault.conflicts.appData.${appData}`)}</p>
       {choices}
     </>
   )
@@ -294,10 +294,10 @@ export function ConflictList({
   if (items.length === 0) return null
   return (
     <section data-testid="sync-conflicts" className="space-y-1.5">
-      <h4 className="text-[12px] font-medium text-muted-foreground">
+      <h4 className="text-xs/[inherit] font-medium text-fg-muted">
         {t("sync.vault.conflicts.title", { count: items.length })}
       </h4>
-      <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border">
+      <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line">
         {items.map((item) =>
           appDataConflictKind(item.originalPath) ? (
             <li key={item.id} className="space-y-2 px-3 py-2.5">
@@ -310,7 +310,7 @@ export function ConflictList({
             </li>
           ) : (
             <li key={item.id} className="space-y-2 px-3 py-2.5">
-              <p className="text-[13px] font-medium">
+              <p className="text-ui font-medium">
                 {t(
                   item.kind === "bothCreated"
                     ? "sync.vault.conflicts.createdTitle"
@@ -318,7 +318,7 @@ export function ConflictList({
                   { name: conflictName(item.originalPath) },
                 )}
               </p>
-              <p className="text-[12px] text-muted-foreground">
+              <p className="text-xs/[inherit] text-fg-muted">
                 {t("sync.vault.conflicts.bothSafe")}
               </p>
               <Button type="button" size="sm" onClick={() => onCompare(item.id)}>
@@ -336,11 +336,7 @@ export function ConflictList({
             item.hasBase === true &&
             isPropertyGroupPath(item.originalPath)
           ),
-      ) && (
-        <p className="text-[11px] text-muted-foreground">
-          {t("sync.vault.conflicts.appData.hint")}
-        </p>
-      )}
+      ) && <p className="text-2xs text-fg-muted">{t("sync.vault.conflicts.appData.hint")}</p>}
     </section>
   )
 }
@@ -396,27 +392,24 @@ export function StopNotice({
       const incoming = stop.direction === "incoming"
       body = (
         <>
-          <p className="text-[13px] font-medium">
+          <p className="text-ui font-medium">
             {t(
               incoming ? "sync.vault.stop.massIncomingTitle" : "sync.vault.stop.massOutgoingTitle",
               { count: stop.total },
             )}
           </p>
-          <p className="text-[12px]">
+          <p className="text-xs/[inherit]">
             {t(incoming ? "sync.vault.stop.massIncomingText" : "sync.vault.stop.massOutgoingText")}
           </p>
-          <ul className="max-h-48 overflow-auto rounded-md border border-border bg-background/60">
+          <ul className="max-h-48 overflow-auto rounded-md border border-line bg-surface/60">
             {stop.files.map((file) => (
-              <li
-                key={`${file.action}\u0000${file.path}`}
-                className="break-all px-2 py-1 text-[11px]"
-              >
+              <li key={`${file.action}\u0000${file.path}`} className="break-all px-2 py-1 text-2xs">
                 {file.path}
               </li>
             ))}
           </ul>
           {stop.total > stop.files.length && (
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-2xs text-fg-muted">
               {t("sync.vault.stop.more", { count: stop.total - stop.files.length })}
             </p>
           )}
@@ -438,8 +431,8 @@ export function StopNotice({
     case "vaultMissing":
       body = (
         <>
-          <p className="text-[13px] font-medium">{t("sync.vault.stop.missingTitle")}</p>
-          <p className="text-[12px]">{t("sync.vault.stop.missingText")}</p>
+          <p className="text-ui font-medium">{t("sync.vault.stop.missingTitle")}</p>
+          <p className="text-xs/[inherit]">{t("sync.vault.stop.missingText")}</p>
           <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onCheckAgain}>
             {t("sync.vault.stop.checkAgain")}
           </Button>
@@ -449,8 +442,8 @@ export function StopNotice({
     case "vaultEmpty":
       body = (
         <>
-          <p className="text-[13px] font-medium">{t("sync.vault.stop.emptyTitle")}</p>
-          <p className="text-[12px]">{t("sync.vault.stop.emptyText")}</p>
+          <p className="text-ui font-medium">{t("sync.vault.stop.emptyTitle")}</p>
+          <p className="text-xs/[inherit]">{t("sync.vault.stop.emptyText")}</p>
           <Button
             type="button"
             variant="outline"
@@ -468,8 +461,8 @@ export function StopNotice({
     case "rollback":
       body = (
         <>
-          <p className="text-[13px] font-medium">{t(`sync.vault.stop.${stop.kind}Title`)}</p>
-          <p className="text-[12px]">{t(`sync.vault.stop.${stop.kind}Text`)}</p>
+          <p className="text-ui font-medium">{t(`sync.vault.stop.${stop.kind}Title`)}</p>
+          <p className="text-xs/[inherit]">{t(`sync.vault.stop.${stop.kind}Text`)}</p>
           {resync}
         </>
       )
@@ -477,16 +470,16 @@ export function StopNotice({
     case "authRequired":
       body = (
         <>
-          <p className="text-[13px] font-medium">{t("sync.vault.stop.authTitle")}</p>
-          <p className="text-[12px]">{t("sync.vault.stop.authText")}</p>
+          <p className="text-ui font-medium">{t("sync.vault.stop.authTitle")}</p>
+          <p className="text-xs/[inherit]">{t("sync.vault.stop.authText")}</p>
         </>
       )
       break
     case "incompatibleServer":
       body = (
         <>
-          <p className="text-[13px] font-medium">{t("sync.vault.stop.incompatibleTitle")}</p>
-          <p className="text-[12px]">{t("sync.vault.stop.incompatibleText")}</p>
+          <p className="text-ui font-medium">{t("sync.vault.stop.incompatibleTitle")}</p>
+          <p className="text-xs/[inherit]">{t("sync.vault.stop.incompatibleText")}</p>
         </>
       )
       break
@@ -496,9 +489,9 @@ export function StopNotice({
     <div
       data-testid="sync-stop"
       role="alert"
-      className="space-y-2 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2.5"
+      className="space-y-2 rounded-lg border border-danger/40 bg-danger/5 px-3 py-2.5"
     >
-      <AlertTriangle className="size-4 text-destructive" aria-hidden="true" />
+      <AlertTriangle className="size-4 text-danger" aria-hidden="true" />
       {body}
     </div>
   )

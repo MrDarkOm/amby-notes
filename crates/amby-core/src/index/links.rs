@@ -42,6 +42,18 @@ pub fn normalize_wiki_target(raw: &str) -> String {
         .to_lowercase()
 }
 
+// For ascending offsets, discard only expired ranges. Keeping the first
+// covering range also preserves precedence when frontmatter and fences overlap.
+fn covering_range_end(ranges: &[(usize, usize)], next: &mut usize, offset: usize) -> Option<usize> {
+    while let Some(&(start, end)) = ranges.get(*next) {
+        if end > offset {
+            return (start <= offset).then_some(end);
+        }
+        *next += 1;
+    }
+    None
+}
+
 pub fn protected_markdown_ranges(content: &str) -> Vec<(usize, usize)> {
     let mut ranges = Vec::new();
 
@@ -89,13 +101,14 @@ pub fn protected_markdown_ranges(content: &str) -> Vec<(usize, usize)> {
         ranges.push((start, content.len()));
     }
 
+    // Frontmatter starts at zero and fences were found in source order. Inline
+    // ranges are appended, but the cursor immediately advances past each one.
+    let block_count = ranges.len();
+    let mut next = 0;
     let mut cursor = 0;
     while cursor < content.len() {
-        if let Some((_, to)) = ranges
-            .iter()
-            .find(|(from, to)| cursor >= *from && cursor < *to)
-        {
-            cursor = *to;
+        if let Some(end) = covering_range_end(&ranges[..block_count], &mut next, cursor) {
+            cursor = end;
             continue;
         }
 
@@ -142,14 +155,12 @@ pub fn protected_markdown_ranges(content: &str) -> Vec<(usize, usize)> {
 pub fn extract_links(content: &str) -> Vec<(String, String, String)> {
     let mut links = Vec::new();
     let protected_ranges = protected_markdown_ranges(content);
+    let mut next = 0;
     let mut cursor = 0;
     while let Some(relative_start) = content[cursor..].find("[[") {
         let start = cursor + relative_start;
         cursor = start + 2;
-        if protected_ranges
-            .iter()
-            .any(|(from, to)| start >= *from && start < *to)
-        {
+        if covering_range_end(&protected_ranges, &mut next, start).is_some() {
             continue;
         }
         let Some(relative_end) = content[cursor..].find("]]") else {
@@ -261,7 +272,7 @@ pub fn resolve_links_for_note_with(
     keys.dedup();
 
     let mut stmt = conn
-        .prepare("SELECT rowid, target FROM links WHERE note_id = ?1")
+        .prepare_cached("SELECT rowid, target FROM links WHERE note_id = ?1")
         .map_err(|e| e.to_string())?;
     let outgoing = stmt
         .query_map([note_id], |r| {
@@ -271,30 +282,31 @@ pub fn resolve_links_for_note_with(
         .collect::<Result<Vec<_>, _>>()
         .map_err(|e| e.to_string())?;
     drop(stmt);
+    let mut update_outgoing = conn
+        .prepare_cached("UPDATE links SET target_note_id = ?1 WHERE rowid = ?2")
+        .map_err(|e| e.to_string())?;
     for (rowid, target) in outgoing {
         let target_id = lookup.get(&target);
-        conn.execute(
-            "UPDATE links SET target_note_id = ?1 WHERE rowid = ?2",
-            params![target_id, rowid],
-        )
-        .map_err(|e| e.to_string())?;
+        update_outgoing
+            .execute(params![target_id, rowid])
+            .map_err(|e| e.to_string())?;
     }
 
     let placeholders = keys.iter().map(|_| "?").collect::<Vec<_>>().join(",");
     let mut bind: Vec<String> = Vec::with_capacity(keys.len() + 1);
     bind.push(note_id.to_string());
     bind.extend(keys.iter().cloned());
-    conn.execute(
-        &format!(
-            "UPDATE links SET target_note_id = NULL WHERE target_note_id = ?1 AND target NOT IN ({placeholders})"
-        ),
-        rusqlite::params_from_iter(bind.iter()),
-    )
-    .map_err(|e| e.to_string())?;
-    conn.execute(
-        &format!("UPDATE links SET target_note_id = ?1 WHERE target IN ({placeholders})"),
-        rusqlite::params_from_iter(bind.iter()),
-    )
+    conn.prepare_cached(&format!(
+        "UPDATE links SET target_note_id = NULL WHERE target_note_id = ?1 AND target NOT IN ({placeholders})"
+    ))
+        .map_err(|e| e.to_string())?
+        .execute(rusqlite::params_from_iter(bind.iter()))
+        .map_err(|e| e.to_string())?;
+    conn.prepare_cached(&format!(
+        "UPDATE links SET target_note_id = ?1 WHERE target IN ({placeholders})"
+    ))
+    .map_err(|e| e.to_string())?
+    .execute(rusqlite::params_from_iter(bind.iter()))
     .map_err(|e| e.to_string())?;
 
     Ok(())

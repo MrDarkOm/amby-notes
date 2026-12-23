@@ -8,7 +8,7 @@ export function RowDragGhost({ drag, title }: { drag: RowDrag | null; title: str
   return createPortal(
     <div
       aria-hidden="true"
-      className="database-row-drag-ghost pointer-events-none fixed z-[100] flex h-9 items-center gap-2 rounded-lg border border-border bg-popover px-3 text-sm font-medium text-popover-foreground opacity-90"
+      className="database-row-drag-ghost pointer-events-none fixed z-drag flex h-9 items-center gap-2 rounded-lg border border-line bg-surface-overlay px-3 text-sm font-medium text-fg opacity-90"
       style={{
         left: drag.x - drag.offsetX,
         top: drag.y - Math.min(drag.offsetY, 18),

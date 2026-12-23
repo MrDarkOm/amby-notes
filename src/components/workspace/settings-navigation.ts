@@ -1,4 +1,4 @@
-import { MODULE_REGISTRY } from "./modules"
+import { findModule } from "./modules"
 
 export const SETTINGS_SECTION_IDS = [
   "general",
@@ -7,6 +7,7 @@ export const SETTINGS_SECTION_IDS = [
   "editor",
   "shortcuts",
   "modules",
+  "plugins",
   "sync",
   "about",
 ] as const
@@ -25,15 +26,13 @@ export function isSettingsSectionId(value: string | null): value is SettingsSect
   return SETTINGS_SECTION_IDS.some((section) => section === value)
 }
 
-export function isSettingsModuleId(value: string | null): value is string {
-  return MODULE_REGISTRY.some((module) => module.id === value)
-}
-
 /** Maps an activity-bar control to the part of Settings responsible for it. */
 export function settingsTargetForActivityButton(buttonId: string): SettingsNavigationTarget {
   if (buttonId === "refresh") return { section: "sync" }
-  const moduleId = buttonId === "network" ? "graph" : buttonId
-  if (isSettingsModuleId(moduleId)) return { section: "modules", moduleId }
+  const moduleId =
+    buttonId === "network" ? "graph" : buttonId === "creativeTree" ? "creative" : buttonId
+  const module = findModule(moduleId)
+  if (module) return { section: module.plugin ? "plugins" : "modules", moduleId: module.id }
   return { section: "general" }
 }
 
@@ -54,3 +53,9 @@ export function settingsLabelKeyForActivityButton(buttonId: string): string {
   const { moduleId } = settingsTargetForActivityButton(buttonId)
   return (moduleId && MODULE_SETTINGS_LABEL_KEYS[moduleId]) ?? "activityBar.generalSettings"
 }
+
+export type ChangeModuleEnabled = (
+  id: string,
+  enabled: boolean,
+  rememberInPreset?: boolean,
+) => void | boolean | Promise<void | boolean>

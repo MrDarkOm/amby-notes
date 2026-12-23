@@ -1,3 +1,5 @@
+import { IconButton } from "@/components/ui/icon-button"
+import { Button } from "@/components/ui/button"
 import type { DatabaseSummary, DatabaseViewSummary } from "@/lib/storage"
 import * as React from "react"
 
@@ -86,15 +88,14 @@ export function DatabaseViewTabs({
           <div className="flex min-w-0 items-center gap-1">
             <DropdownMenu open={activeViewMenuOpen} onOpenChange={setActiveViewMenuOpen}>
               <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
+                <DatabaseViewTabButton
                   className={cn(
-                    "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium",
-                    "bg-accent text-foreground hover:bg-accent/80",
+                    "h-8 gap-1.5 rounded-full px-3 text-xs font-medium",
+                    "bg-surface-hover text-fg hover:bg-surface-hover/80",
                     activeViewDisplayMode === "icon" && "px-2.5",
                   )}
-                  title={activeViewDisplayMode === "icon" ? activeView.title : undefined}
-                  aria-label={activeView.title}
+                  iconOnly={!showText}
+                  label={activeView.title}
                   onContextMenu={(event) => {
                     event.preventDefault()
                     setActiveViewMenuOpen(true)
@@ -113,8 +114,8 @@ export function DatabaseViewTabs({
                       {activeView.title}
                     </span>
                   )}
-                  <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
-                </button>
+                  <ChevronDown className="size-3.5 shrink-0 text-fg-muted" />
+                </DatabaseViewTabButton>
               </DropdownMenuTrigger>
               <DropdownMenuContent
                 align="start"
@@ -140,7 +141,7 @@ export function DatabaseViewTabs({
                             className="size-4 shrink-0"
                           />
                           <span className="flex-1 truncate">{v.title}</span>
-                          {isCurrent && <Check className="size-4 text-primary" />}
+                          {isCurrent && <Check className="size-4 text-accent" />}
                         </DropdownMenuItem>
                       )
                     })}
@@ -167,25 +168,19 @@ export function DatabaseViewTabs({
                       <span className="flex-1">
                         {t("databaseWorkspace.viewDisplayIconAndText")}
                       </span>
-                      {activeViewDisplayMode === "both" && (
-                        <Check className="size-4 text-primary" />
-                      )}
+                      {activeViewDisplayMode === "both" && <Check className="size-4 text-accent" />}
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       onSelect={() => setViewDisplayMode(activeView.viewId, "icon")}
                     >
                       <span className="flex-1">{t("databaseWorkspace.viewDisplayIconOnly")}</span>
-                      {activeViewDisplayMode === "icon" && (
-                        <Check className="size-4 text-primary" />
-                      )}
+                      {activeViewDisplayMode === "icon" && <Check className="size-4 text-accent" />}
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       onSelect={() => setViewDisplayMode(activeView.viewId, "text")}
                     >
                       <span className="flex-1">{t("databaseWorkspace.viewDisplayTextOnly")}</span>
-                      {activeViewDisplayMode === "text" && (
-                        <Check className="size-4 text-primary" />
-                      )}
+                      {activeViewDisplayMode === "text" && <Check className="size-4 text-accent" />}
                     </DropdownMenuItem>
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>
@@ -195,7 +190,7 @@ export function DatabaseViewTabs({
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
-                  className="text-destructive focus:text-destructive"
+                  className="text-danger focus:text-danger"
                   disabled={database.views.length <= 1}
                   onSelect={() => void mutateView("delete", activeView.viewId)}
                 >
@@ -224,7 +219,7 @@ export function DatabaseViewTabs({
           onReorder={(next) => setViewOrder(next.map((view) => view.viewId))}
           aria-label={t("databaseWorkspace.views")}
           // No scrollbars: a dragged tab may overflow by a pixel, and the strip scrolls with the wheel.
-          className="flex min-w-0 items-center gap-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="flex min-w-0 items-center gap-1 overflow-x-auto overflow-y-hidden scrollbar-none [&::-webkit-scrollbar]:hidden"
         >
           {tabViews.map((view) => {
             const isActive = view.viewId === viewId
@@ -257,15 +252,15 @@ export function DatabaseViewTabs({
                       <span className="flex-1">
                         {t("databaseWorkspace.viewDisplayIconAndText")}
                       </span>
-                      {viewDisplayMode === "both" && <Check className="size-4 text-primary" />}
+                      {viewDisplayMode === "both" && <Check className="size-4 text-accent" />}
                     </DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => setViewDisplayMode(view.viewId, "icon")}>
                       <span className="flex-1">{t("databaseWorkspace.viewDisplayIconOnly")}</span>
-                      {viewDisplayMode === "icon" && <Check className="size-4 text-primary" />}
+                      {viewDisplayMode === "icon" && <Check className="size-4 text-accent" />}
                     </DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => setViewDisplayMode(view.viewId, "text")}>
                       <span className="flex-1">{t("databaseWorkspace.viewDisplayTextOnly")}</span>
-                      {viewDisplayMode === "text" && <Check className="size-4 text-primary" />}
+                      {viewDisplayMode === "text" && <Check className="size-4 text-accent" />}
                     </DropdownMenuItem>
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>
@@ -275,7 +270,7 @@ export function DatabaseViewTabs({
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
-                  className="text-destructive focus:text-destructive"
+                  className="text-danger focus:text-danger"
                   disabled={database.views.length <= 1}
                   onSelect={() => void mutateView("delete", view.viewId)}
                 >
@@ -298,15 +293,14 @@ export function DatabaseViewTabs({
                 return (
                   <DropdownMenu open={activeViewMenuOpen} onOpenChange={setActiveViewMenuOpen}>
                     <DropdownMenuTrigger asChild>
-                      <button
-                        type="button"
+                      <DatabaseViewTabButton
                         className={cn(
-                          "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium",
-                          "bg-accent text-foreground hover:bg-accent/80",
+                          "h-8 gap-1.5 rounded-full px-3 text-xs font-medium",
+                          "bg-surface-hover text-fg hover:bg-surface-hover/80",
                           viewDisplayMode === "icon" && "px-2.5",
                         )}
-                        title={viewDisplayMode === "icon" ? view.title : undefined}
-                        aria-label={view.title}
+                        iconOnly={!showText}
+                        label={view.title}
                         // A press that moves drags the tab; a plain click opens the menu.
                         onPointerDown={(event) => {
                           event.preventDefault()
@@ -329,7 +323,7 @@ export function DatabaseViewTabs({
                           />
                         )}
                         {showText && <span>{view.title}</span>}
-                      </button>
+                      </DatabaseViewTabButton>
                     </DropdownMenuTrigger>
                     {menuContent}
                   </DropdownMenu>
@@ -337,16 +331,15 @@ export function DatabaseViewTabs({
               }
 
               return (
-                <button
+                <DatabaseViewTabButton
                   key={view.viewId}
-                  type="button"
                   className={cn(
-                    "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs",
-                    "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+                    "h-8 gap-1.5 rounded-full px-3 text-xs font-normal",
+                    "text-fg-muted hover:bg-surface-hover/50 hover:text-fg",
                     viewDisplayMode === "icon" && "px-2.5",
                   )}
-                  title={viewDisplayMode === "icon" ? view.title : undefined}
-                  aria-label={view.title}
+                  iconOnly={!showText}
+                  label={view.title}
                   onPointerDown={drag.startWatch}
                   onClick={() => {
                     if (!drag.consumeClick()) setSelectedViewId(view.viewId)
@@ -366,7 +359,7 @@ export function DatabaseViewTabs({
                     />
                   )}
                   {showText && <span>{view.title}</span>}
-                </button>
+                </DatabaseViewTabButton>
               )
             }
             return (
@@ -381,19 +374,55 @@ export function DatabaseViewTabs({
             )
           })}
         </Reorder.Group>
-        <button
-          type="button"
-          className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground opacity-0 group-hover/views:opacity-100 focus-visible:opacity-100 hover:bg-accent/50"
-          aria-label={t("databaseWorkspace.addView")}
-          title={t("databaseWorkspace.addView")}
+        <IconButton
+          size="icon-sm"
+          label={t("databaseWorkspace.addView")}
+          className="rounded-full opacity-0 group-hover/views:opacity-100 focus-visible:opacity-100 hover:bg-surface-hover/50"
           disabled={isDatabaseLocked || vaultGeneration === null}
           onClick={openCreateViewDialog}
         >
           <Plus className="size-4" />
-        </button>
+        </IconButton>
       </div>
     )
   ) : (
     <div />
+  )
+}
+
+type DatabaseViewTabButtonProps = Pick<
+  React.ComponentProps<"button">,
+  "children" | "className" | "onClick" | "onContextMenu" | "onPointerDown" | "ref"
+> & {
+  iconOnly: boolean
+  label: string
+}
+
+function DatabaseViewTabButton({
+  iconOnly,
+  label,
+  className,
+  ...props
+}: DatabaseViewTabButtonProps) {
+  if (iconOnly) {
+    return (
+      <IconButton
+        {...props}
+        label={label}
+        variant={null}
+        size="icon-sm"
+        className={cn(className, "w-auto")}
+      />
+    )
+  }
+  return (
+    <Button
+      {...props}
+      type="button"
+      variant={null}
+      size={null}
+      className={className}
+      aria-label={label}
+    />
   )
 }

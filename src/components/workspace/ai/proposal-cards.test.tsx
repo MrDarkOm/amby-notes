@@ -22,6 +22,8 @@ const pending: ProposalCard = {
   id: "p1",
   path: "folder/a.md",
   kind: "replace",
+  tool: "",
+  approval: "content",
   diff: "--- a\n+++ b\n@@ -1 +1 @@\n-old line\n+new line\n",
   diffTruncated: false,
   affected: [],
@@ -176,6 +178,8 @@ describe("database proposal cards", () => {
       id: "c1",
       path: "Tasks/First.md",
       kind: "setDatabaseValue",
+      tool: "",
+      approval: "content",
       diff: "--- a\n+++ a\n@@ database cell @@\n+Done: {}\n",
       diffTruncated: false,
       affected: [],
@@ -198,6 +202,8 @@ describe("database proposal cards", () => {
       id: "c2",
       path: "Shop/Buy/Milk.md",
       kind: "setDatabaseValue",
+      tool: "",
+      approval: "content",
       diff: "--- a\n+++ a\n@@ database cell @@\n+Shop: Market\n",
       diffTruncated: false,
       affected: [],
@@ -219,6 +225,8 @@ describe("structural proposal cards", () => {
     id: "m1",
     path: "chosen",
     kind: "move",
+    tool: "",
+    approval: "content",
     diff: "--- chosen\n+++ target/chosen\n@@ move @@\n-chosen\n+target/chosen\n",
     diffTruncated: false,
     affected: ["chosen", "chosen/a.md", "chosen/sub/pic.png", "other/ref.md", "target/chosen"],
@@ -283,6 +291,8 @@ describe("structural proposal cards", () => {
       ...move,
       id: "d1",
       kind: "delete",
+      tool: "",
+      approval: "content",
       state: "applied",
       canUndo: false,
     })
@@ -368,5 +378,53 @@ describe("structural proposal cards", () => {
     expect(action).toHaveBeenCalledWith("apply", 3, "d1", [], "system")
     expect(screen.queryByRole("button", { name: "Undo" })).toBeNull()
     expect(screen.getByText(/restored by hand from the trash/)).toBeTruthy()
+  })
+  it("shows a card made by a shared tool with its tool, summary and files, and no Undo when none is kept", async () => {
+    const tool: ProposalCard = {
+      ...pending,
+      id: "t1",
+      path: "Tasks",
+      kind: "tool",
+      tool: "rename_database",
+      approval: "structural",
+      diff: "--- Tasks\n+++ Tasks\n@@ rename_database @@\n+name: Work\n",
+      affected: ["Tasks/.amby-database.json"],
+      canUndo: false,
+    }
+    useProposalStore.getState().add("chat", tool, 1)
+    render(<ProposalCards chatId="chat" generation={3} vault="/v" show={() => true} />)
+    expect(screen.getByText("Rename a database")).toBeTruthy()
+    expect(screen.getByText("+name: Work")).toBeTruthy()
+    expect(screen.getByText("Tasks/.amby-database.json")).toBeTruthy()
+    action.mockResolvedValueOnce({ ...tool, state: "applied", canUndo: false })
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Apply" })))
+    expect(action).toHaveBeenCalledWith("apply", 3, "t1", [])
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull()
+    expect(screen.getByText(/cannot be undone from here/)).toBeTruthy()
+  })
+
+  it("lets a shared tool's own approval kind decide what applies at once", () => {
+    // Content applies under Automatic; structural only without stops; always never.
+    expect(autoApplies("auto", "tool", "content")).toBe(true)
+    expect(autoApplies("auto", "tool", "structural")).toBe(false)
+    expect(autoApplies("turbo", "tool", "structural")).toBe(true)
+    for (const mode of ["manual", "auto", "turbo"] as const)
+      expect(autoApplies(mode, "tool", "always")).toBe(false)
+    expect(autoApplies("manual", "tool", "content")).toBe(false)
+  })
+
+  it("warns before a database row is deleted by a shared tool", () => {
+    const row: ProposalCard = {
+      ...pending,
+      id: "r1",
+      path: "delete_database_row",
+      kind: "tool",
+      tool: "delete_database_row",
+      approval: "always",
+      canUndo: false,
+    }
+    useProposalStore.getState().add("chat", row, 1)
+    render(<ProposalCards chatId="chat" generation={3} vault="/v" show={() => true} />)
+    expect(screen.getByRole("note").textContent).toMatch(/restore it by hand from the trash/)
   })
 })

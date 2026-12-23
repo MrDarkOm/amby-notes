@@ -80,11 +80,11 @@ describe("the one-line hint under a new password", () => {
   it("is one line, red until accepted and muted afterwards", async () => {
     const bad = await hintFor(verdict({ missing: ["digit"] }))
     expect(bad.querySelectorAll("p")).toHaveLength(1)
-    expect(bad.querySelector("p")?.className).toContain("text-destructive")
+    expect(bad.querySelector("p")?.className).toContain("text-danger")
     cleanup()
     const good = await hintFor(verdict({ ok: true, score: 4 }))
     expect(good.querySelectorAll("p")).toHaveLength(1)
-    expect(good.querySelector("p")?.className).toContain("text-muted-foreground")
+    expect(good.querySelector("p")?.className).toContain("text-fg-muted")
   })
 
   it("has the wording in English", async () => {

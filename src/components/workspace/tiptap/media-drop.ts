@@ -1,15 +1,54 @@
 import { Extension } from "@tiptap/core"
-import { Plugin, PluginKey, Selection } from "@tiptap/pm/state"
+import { Plugin, PluginKey, Selection, type SelectionBookmark } from "@tiptap/pm/state"
 import type { EditorView } from "@tiptap/pm/view"
 
 import { getAssetContext } from "./asset-resolver"
+import { reportPasteDropped, reportPastedPicturesLeftOut } from "./image-failure"
 import { insertImageAtPoint, insertImageBlock } from "./image-placement"
+import { pastesAsMarkdown } from "./markdown-paste"
+import {
+  decodeDataPicture,
+  hasPasteContent,
+  readPastedPictures,
+  type PastedPictures,
+} from "./pasted-pictures"
 import { attachmentKind } from "./attachment-kind"
 import { importAsset, importAssetBytes, isTauri, type ImportedAsset } from "@/lib/storage"
 import { errorType, logger } from "@/lib/logger"
 
 const IMAGE_EXT_RE = /\.(png|jpe?g|gif|webp|bmp|avif)$/i
 const mediaDropSessions = new WeakMap<EditorView, AbortController>()
+
+/** A paste that waits for its pictures; its place follows the changes made meanwhile. */
+interface PendingPaste {
+  bookmark: SelectionBookmark
+}
+const pendingPastesKey = new PluginKey<Set<PendingPaste>>("ambyMediaDrop")
+
+/** HTML already carries its own links, image attributes and text formatting.
+ * Only turn a standalone plain-text image address into a Markdown image. */
+export function imageAddressFromClipboard(text: string, html: string): string | null {
+  const plain = text.trim()
+  if (html || !/^https?:\/\/[^\s]+$/iu.test(plain)) return null
+  try {
+    const url = new URL(plain)
+    return !url.username && !url.password && IMAGE_EXT_RE.test(url.pathname) ? plain : null
+  } catch {
+    return null
+  }
+}
+
+/** Some WebViews expose clipboard bytes only through files. Read synchronously
+ * before the paste event expires and never import both views of the same file. */
+export function clipboardImageFiles(data: Pick<DataTransfer, "files" | "items">): File[] {
+  const files = Array.from(data.files).filter((file) => file.type.startsWith("image/"))
+  if (files.length) return files
+  return Array.from(data.items).flatMap((item) => {
+    if (item.kind !== "file" || !item.type.startsWith("image/")) return []
+    const file = item.getAsFile()
+    return file ? [file] : []
+  })
+}
 
 function extFromMime(mime: string): string {
   if (mime === "image/jpeg") return "jpg"
@@ -231,6 +270,66 @@ async function handleFileList(
   return insertImportedAssets(view, dropPos, imported, signal, point)
 }
 
+/** Shift asks for the plain text only; ProseMirror keeps the key on the view. */
+function pastesPlainText(view: EditorView): boolean {
+  return Boolean((view as unknown as { input?: { shiftKey?: boolean } }).input?.shiftKey)
+}
+
+/** Store one picture of a paste; null when it cannot be kept. */
+async function storePastedPicture(ctx: ImportCtx, address: string): Promise<string | null> {
+  const picture = decodeDataPicture(address)
+  if (!picture || !isTauri()) return null
+  try {
+    const asset = await importAssetBytes(ctx.vaultPath, ctx.notePath, picture.bytes, picture.ext)
+    return asset?.kind === "image" ? asset.relPath : null
+  } catch (error) {
+    logger.warn("media_drop.import_failed", { errorType: errorType(error) })
+    return null
+  }
+}
+
+/**
+ * Store the pictures the pasted HTML holds, then paste it as one change, so that one undo
+ * takes all of it back. Nothing is pasted into a note that was left or locked meanwhile.
+ */
+async function pasteWithPictures(
+  view: EditorView,
+  { body, images }: PastedPictures,
+  signal: AbortSignal,
+): Promise<void> {
+  const ctx = getImportContextForView(view)
+  const pending: PendingPaste = { bookmark: view.state.selection.getBookmark() }
+  const waiting = pendingPastesKey.getState(view.state)
+  waiting?.add(pending)
+  const stillThere = () =>
+    !signal.aborted && view.editable && getImportContextForView(view)?.notePath === ctx?.notePath
+  let leftOut = false
+  try {
+    for (const image of images) {
+      const stored = ctx ? await storePastedPicture(ctx, image.getAttribute("src") ?? "") : null
+      if (!stillThere()) {
+        reportPasteDropped()
+        return
+      }
+      if (stored) {
+        image.setAttribute("src", stored)
+        image.removeAttribute("srcset")
+      } else {
+        image.remove()
+        leftOut = true
+      }
+    }
+    if (hasPasteContent(body)) {
+      const selection = pending.bookmark.resolve(view.state.doc)
+      view.dispatch(view.state.tr.setSelection(selection))
+      view.pasteHTML(body.innerHTML)
+    }
+    if (leftOut) reportPastedPicturesLeftOut()
+  } finally {
+    waiting?.delete(pending)
+  }
+}
+
 function sessionSignal(view: EditorView): AbortSignal {
   let controller = mediaDropSessions.get(view)
   if (!controller) {
@@ -242,11 +341,23 @@ function sessionSignal(view: EditorView): AbortSignal {
 
 export const MediaDrop = Extension.create({
   name: "ambyMediaDrop",
+  // Import actual clipboard bytes ahead of the generic image-only HTML
+  // handler. ImageLine still moves the insertion point first.
+  priority: 150,
 
   addProseMirrorPlugins() {
     return [
       new Plugin({
-        key: new PluginKey("ambyMediaDrop"),
+        key: pendingPastesKey,
+        state: {
+          init: () => new Set<PendingPaste>(),
+          apply(tr, waiting) {
+            if (tr.docChanged) {
+              for (const paste of waiting) paste.bookmark = paste.bookmark.map(tr.mapping)
+            }
+            return waiting
+          },
+        },
         view(view) {
           const controller = new AbortController()
           mediaDropSessions.set(view, controller)
@@ -274,40 +385,67 @@ export const MediaDrop = Extension.create({
             })
             return true
           },
-          handlePaste(view, event) {
+          handlePaste(view, event, slice) {
             const ce = event as ClipboardEvent
             const cd = ce.clipboardData
             if (!cd) return false
-            const imageItems = Array.from(cd.items).filter(
-              (it) => it.kind === "file" && it.type.startsWith("image/"),
-            )
-            if (imageItems.length > 0) {
+            const files = clipboardImageFiles(cd)
+            const html = cd.getData("text/html")
+            // Code takes plain text, and Markdown that came with a rendered copy is
+            // read from the text (markdown-paste.ts).
+            const pictures =
+              view.editable &&
+              !pastesPlainText(view) &&
+              !view.state.selection.$from.parent.type.spec.code &&
+              !(files.length === 0 && pastesAsMarkdown(cd.getData("text/plain"), html, cd.types))
+                ? readPastedPictures(html)
+                : null
+            // A copied picture alone also comes as a file, which is taken as it is.
+            const fileIsThePicture =
+              files.length > 0 &&
+              pictures?.images.length === 1 &&
+              !slice.content.textBetween(0, slice.content.size).trim()
+            if (pictures && !fileIsThePicture) {
+              event.preventDefault()
+              void pasteWithPictures(view, pictures, sessionSignal(view)).catch((error) =>
+                logger.warn("media_drop.import_failed", { errorType: errorType(error) }),
+              )
+              return true
+            }
+            if (files.length > 0) {
+              // Preserve mixed rich content instead of replacing all of it
+              // with the clipboard's bitmap representation.
+              if (
+                cd.getData("text/html") &&
+                slice.content.textBetween(0, slice.content.size).trim()
+              ) {
+                return false
+              }
               const ctx = getImportContextForView(view)
               if (!ctx || !isTauri()) return false
               event.preventDefault()
               const signal = sessionSignal(view)
               void (async () => {
-                const files = imageItems.flatMap((item) => {
-                  const file = item.getAsFile()
-                  return file ? [file] : []
-                })
                 const imported = await importFiles(ctx, files, signal)
                 insertImportedAssets(view, view.state.selection.from, imported, signal)
-              })()
+              })().catch((error) =>
+                logger.warn("media_drop.import_failed", { errorType: errorType(error) }),
+              )
               return true
             }
-            const text = cd.getData("text/plain").trim()
-            if (text && /^https?:\/\//i.test(text) && !text.includes("\n")) {
-              if (IMAGE_EXT_RE.test(text)) {
-                event.preventDefault()
-                const image = createImageNode(view, text)
-                if (image) {
-                  const tr = view.state.tr
-                  insertImageBlock(tr, view.state.selection.from, image)
-                  view.dispatch(tr)
-                }
-                return true
+            const imageAddress = imageAddressFromClipboard(
+              cd.getData("text/plain"),
+              cd.getData("text/html"),
+            )
+            if (imageAddress) {
+              event.preventDefault()
+              const image = createImageNode(view, imageAddress)
+              if (image) {
+                const tr = view.state.tr
+                insertImageBlock(tr, view.state.selection.from, image)
+                view.dispatch(tr)
               }
+              return true
             }
             return false
           },

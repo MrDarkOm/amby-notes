@@ -1,4 +1,4 @@
-import type { ModuleKind, ModulePermission } from "../types"
+import type { ModuleKind, ModulePermission, PluginTokenDeclaration } from "../types.ts"
 
 export const PACKAGE_FORMAT_VERSION = 1
 
@@ -9,10 +9,12 @@ export interface PackageManifest {
   version: string
   publisher: string
   kind: ModuleKind
+  apiVersion?: number
   minAppVersion: string
   maxAppVersion?: string
   entry: string
   style?: string
+  tokens?: Record<string, PluginTokenDeclaration>
   permissions: ModulePermission[]
   dependencies?: Record<string, string>
   contributions?: {
@@ -31,6 +33,52 @@ export interface PackageManifest {
     keyId: string
     sig: string
   }
+}
+
+export interface PluginRegistryEntry {
+  id: string
+  name: string
+  author: string
+  description: string
+  repo: string
+}
+
+export interface PluginRepoManifest {
+  id: string
+  name: string
+  version: string
+  kind?: string
+  minAppVersion: string
+  maxAppVersion?: string
+  apiVersion?: number
+  author: string
+  description: string
+  authorUrl?: string
+}
+
+export type PluginVersionsMap = Record<string, string>
+
+export interface SelectedPluginVersion {
+  version: string
+  minAppVersion: string
+  maxAppVersion?: string
+  apiVersion?: number
+  source: "manifest" | "versions"
+}
+
+export interface ResolvedStorePlugin {
+  entry: PluginRegistryEntry
+  compatibleVersion: SelectedPluginVersion | null
+  downloadUrl: string | null
+  latestManifest: PluginRepoManifest | null
+  offline: boolean
+  manifestRejected?: boolean
+}
+
+export interface CachedPluginRegistry {
+  schemaVersion: 1
+  fetchedAt: string
+  entries: PluginRegistryEntry[]
 }
 
 export interface CatalogModuleVersion {
@@ -78,6 +126,13 @@ export type InstallErrorCode =
   | "PUBLISH_FAILED"
   | "UNINSTALL_FAILED"
   | "INVALID_PACKAGE"
+  | "NOT_FOR_AMBY"
+  | "RESERVED_ID"
+  | "INVALID_ARCHIVE"
+  | "INVALID_GITHUB_REPO"
+  | "RELEASE_NOT_FOUND"
+  | "THIRD_PARTY_DISABLED"
+  | "VERSION_NOT_NEWER"
 
 export interface InstallResult {
   success: boolean

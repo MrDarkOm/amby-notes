@@ -97,7 +97,7 @@ describe("the level of what the sync host says", () => {
     await mount(vaultStatus({ conflicts: [conflict] }))
     const count = await screen.findByTestId("notices-dock-count")
     expect(count.getAttribute("data-level")).toBe("decision")
-    expect(count.getAttribute("class")).toContain("--notice-decision-")
+    expect(count.getAttribute("class")).toContain("bg-decision-soft")
     expect(count.getAttribute("class")).not.toMatch(/amber/)
     expect(screen.queryByTestId("sync-conflict-badge")).toBeNull()
   })

@@ -1,0 +1,5 @@
+/* Fixed black and white for platform controls and compositing. UI roles use semantic tokens. */
+@theme static {
+  --palette-black: #000000;
+  --palette-white: #ffffff;
+}

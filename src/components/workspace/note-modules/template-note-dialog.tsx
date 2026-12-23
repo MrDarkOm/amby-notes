@@ -109,7 +109,7 @@ export function TemplateNoteDialog({ onCreate, onCreateTemplate }: TemplateNoteD
   const inTemplateMode = mode === "template"
   return (
     <Dialog open={open} onOpenChange={(next) => !next && close()}>
-      <DialogContent className="max-w-md border-border bg-background text-foreground">
+      <DialogContent className="max-w-md border-line bg-surface text-fg">
         <DialogHeader>
           <DialogTitle>
             {t(inTemplateMode ? "templates.dialog.newTemplate" : "templates.dialog.title")}
@@ -139,7 +139,7 @@ export function TemplateNoteDialog({ onCreate, onCreateTemplate }: TemplateNoteD
               aria-invalid={nameMissing}
             />
             {nameMissing && (
-              <p className="text-xs text-destructive">{t("templates.dialog.nameRequired")}</p>
+              <p className="text-xs text-danger">{t("templates.dialog.nameRequired")}</p>
             )}
           </div>
           {!inTemplateMode && (
@@ -148,12 +148,12 @@ export function TemplateNoteDialog({ onCreate, onCreateTemplate }: TemplateNoteD
                 {t("templates.dialog.template")}
               </span>
               {listing.state === "loading" ? (
-                <p className="text-xs text-muted-foreground">{t("templates.dialog.loading")}</p>
+                <p className="text-xs text-fg-muted">{t("templates.dialog.loading")}</p>
               ) : listing.state === "failed" ? (
                 <NoticeLine role="alert" text={t("templates.dialog.listFailed")} />
               ) : items.length === 0 ? (
-                <div className="flex flex-col items-start gap-2 rounded-md border border-dashed border-border p-3">
-                  <p className="text-xs text-muted-foreground">{t("templates.dialog.empty")}</p>
+                <div className="flex flex-col items-start gap-2 rounded-md border border-dashed border-line p-3">
+                  <p className="text-xs text-fg-muted">{t("templates.dialog.empty")}</p>
                   <Button type="button" variant="outline" size="sm" onClick={startTemplate}>
                     <Plus className="size-3.5" />
                     {t("templates.dialog.createTemplate")}
@@ -166,31 +166,36 @@ export function TemplateNoteDialog({ onCreate, onCreateTemplate }: TemplateNoteD
                   className="grid max-h-60 gap-1 overflow-y-auto"
                 >
                   {items.map((item) => (
-                    <button
+                    <Button
+                      variant={null}
+                      size={null}
                       key={item.path}
                       type="button"
                       role="radio"
                       aria-checked={template === item.name}
                       onClick={() => setTemplate(item.name)}
                       className={cn(
-                        "flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-left text-sm",
+                        "gap-2 rounded-md border px-2.5 py-1.5 text-sm",
                         template === item.name
-                          ? "border-primary/60 bg-accent/40"
-                          : "border-border hover:bg-accent/30",
+                          ? "border-accent/60 bg-surface-hover/40"
+                          : "border-line hover:bg-surface-hover/30",
+                        "justify-start font-normal",
                       )}
                     >
-                      <Files className="size-3.5 shrink-0 text-muted-foreground" />
+                      <Files className="size-3.5 shrink-0 text-fg-muted" />
                       <span className="truncate">{item.name}</span>
-                    </button>
+                    </Button>
                   ))}
-                  <button
+                  <Button
+                    variant={null}
+                    size={null}
                     type="button"
                     onClick={startTemplate}
-                    className="flex items-center gap-2 rounded-md border border-dashed border-border px-2.5 py-1.5 text-left text-sm text-muted-foreground hover:bg-accent/30 hover:text-foreground"
+                    className="gap-2 rounded-md border border-dashed border-line px-2.5 py-1.5 text-sm text-fg-muted hover:bg-surface-hover/30 hover:text-fg h-auto min-w-0 shrink text-left whitespace-normal justify-start font-normal"
                   >
                     <Plus className="size-3.5 shrink-0" />
-                    <span className="truncate">{t("templates.dialog.newTemplate")}</span>
-                  </button>
+                    <span className="min-w-0">{t("templates.dialog.newTemplate")}</span>
+                  </Button>
                 </div>
               )}
             </div>

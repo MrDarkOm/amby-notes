@@ -12,6 +12,7 @@ interface DateCellProps {
   /** The stored value of the cell, if any. */
   value: Record<string, unknown> | null
   compact?: boolean
+  placeholder?: string
   pending: boolean
   error?: string | null
   onCommit: (valueJson?: string) => Promise<void>
@@ -21,7 +22,15 @@ interface DateCellProps {
  * A Date value shown in the property's own format (date format, 12/24 hour time);
  * pressing it opens the browser's date (or date and time) field.
  */
-export function DateCell({ property, value, compact, pending, error, onCommit }: DateCellProps) {
+export function DateCell({
+  property,
+  value,
+  compact,
+  placeholder,
+  pending,
+  error,
+  onCommit,
+}: DateCellProps) {
   const { i18n } = useTranslation()
   const display = React.useMemo(() => dateDisplayOf(property.configJson), [property.configJson])
   const start = typeof value?.start === "string" ? value.start : ""
@@ -71,7 +80,7 @@ export function DateCell({ property, value, compact, pending, error, onCommit }:
           value={draft}
           aria-label={property.name}
           className={cn(
-            "min-w-0 max-w-full rounded-md bg-accent/30 text-left outline-none",
+            "min-w-0 max-w-full rounded-md bg-surface-hover/30 text-left outline-hidden",
             compact ? "h-7 w-full px-1 text-xs" : "h-8 px-2 text-sm",
           )}
           onClick={(event) => event.stopPropagation()}
@@ -96,19 +105,21 @@ export function DateCell({ property, value, compact, pending, error, onCommit }:
       disabled={pending}
       title={error ?? property.name}
       aria-label={property.name}
-      className={cn(
-        "flex h-full w-full min-w-0 cursor-pointer items-center rounded-md text-left outline-none hover:bg-accent/40 focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-default disabled:opacity-60",
-        compact ? "min-h-7 px-1 text-xs" : "px-2 text-sm",
-        !text && "text-muted-foreground",
-        error && noticeTextClass("warning"),
-      )}
+      className={
+        /* The date editor uses the full cell as its popover and focus target. */ cn(
+          "flex h-full w-full min-w-0 cursor-pointer items-center rounded-md text-left outline-hidden hover:bg-surface-hover/40 focus-visible:ring-1 focus-visible:ring-focus disabled:cursor-default disabled:opacity-60",
+          compact ? "min-h-7 px-1.5 text-ui" : "px-2 text-sm",
+          !text && (placeholder ? "text-fg-muted/45" : "text-fg-muted"),
+          error && noticeTextClass("warning"),
+        )
+      }
       onClick={(event) => {
         event.stopPropagation()
         open()
       }}
       onKeyDown={(event) => event.stopPropagation()}
     >
-      <span className="truncate">{text || "—"}</span>
+      <span className="truncate">{text || placeholder || "—"}</span>
     </button>
   )
 }

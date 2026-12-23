@@ -6,17 +6,6 @@ pub fn init_logging() {
     crate::logging::init_logging();
 }
 
-/// The settings window (`settings-dialog.tsx`). It is created hidden shortly
-/// after startup and only hides when closed.
-pub const SETTINGS_WINDOW_LABEL: &str = "settings";
-
-/// Windows that serve only the main window and close together with it. A
-/// hidden settings window would otherwise keep the process running with
-/// nothing on screen. Note windows are left alone: they save their own edits.
-pub fn closes_with_main_window(label: &str) -> bool {
-    label == SETTINGS_WINDOW_LABEL
-}
-
 /// The configured main window, used to create it again after it was closed
 /// while the process stayed alive (for example, for an open note window).
 pub fn main_window_config(
@@ -34,9 +23,18 @@ pub fn main_window_config(
 pub fn show_and_focus_main_window<R: tauri::Runtime>(
     app: &tauri::AppHandle<R>,
 ) -> Result<(), Box<dyn Error>> {
-    use tauri::Manager;
+    show_main_window(app, None)
+}
 
-    let window = match app.get_webview_window(MAIN_WINDOW_LABEL) {
+fn show_main_window<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    settings_target: Option<&serde_json::Value>,
+) -> Result<(), Box<dyn Error>> {
+    use tauri::{Emitter, Manager};
+
+    let existing = app.get_webview_window(MAIN_WINDOW_LABEL);
+    let already_open = existing.is_some();
+    let window = match existing {
         Some(window) => window,
         None => {
             let config = main_window_config(&app.config().app.windows).ok_or_else(|| {
@@ -46,7 +44,14 @@ pub fn show_and_focus_main_window<R: tauri::Runtime>(
                 )
             })?;
             tracing::info!(event = "main_window_recreated");
-            tauri::WebviewWindowBuilder::from_config(app, config)?.build()?
+            let mut config = config.clone();
+            if let Some(target) = settings_target {
+                let query = url::form_urlencoded::Serializer::new(String::new())
+                    .append_pair("settingsTarget", &target.to_string())
+                    .finish();
+                config.url = tauri::WebviewUrl::App(format!("index.html?{query}").into());
+            }
+            tauri::WebviewWindowBuilder::from_config(app, &config)?.build()?
         }
     };
     if window.is_minimized()? {
@@ -54,21 +59,39 @@ pub fn show_and_focus_main_window<R: tauri::Runtime>(
     }
     window.show()?;
     window.set_focus()?;
+    if already_open {
+        if let Some(target) = settings_target {
+            app.emit_to(
+                tauri::EventTarget::webview_window(MAIN_WINDOW_LABEL),
+                "amby:open-main-settings",
+                target,
+            )?;
+        }
+    }
     Ok(())
 }
 
-/// Close the helper windows of a main window that was just destroyed, so the
-/// process exits when nothing else is open.
-pub fn close_main_window_helpers<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
-    use tauri::Manager;
+/// A detached note can ask the main window to show the in-app Settings dialog.
+pub fn install_settings_requests<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
+    use tauri::Listener;
 
-    for (label, window) in app.webview_windows() {
-        if closes_with_main_window(&label) {
-            if let Err(error) = window.destroy() {
-                tracing::warn!(event = "helper_window_close_failed", label = %label, error = %error);
-            }
+    let handle = app.clone();
+    app.listen("amby:request-main-settings", move |event| {
+        if event.payload().len() > 512 {
+            return;
         }
-    }
+        let Ok(target) = serde_json::from_str::<serde_json::Value>(event.payload()) else {
+            return;
+        };
+        let request_handle = handle.clone();
+        if let Err(error) = handle.run_on_main_thread(move || {
+            if let Err(error) = show_main_window(&request_handle, Some(&target)) {
+                tracing::warn!(event = "open_main_settings_failed", error = %error);
+            }
+        }) {
+            tracing::warn!(event = "open_main_settings_failed", error = %error);
+        }
+    });
 }
 
 /// Id of Amby's own Quit item. On macOS it replaces the predefined Quit item: that one sends
@@ -87,11 +110,7 @@ pub enum QuitPlan {
 }
 
 pub fn quit_plan<'a>(labels: impl IntoIterator<Item = &'a str>) -> QuitPlan {
-    let windows: Vec<String> = labels
-        .into_iter()
-        .filter(|label| !closes_with_main_window(label))
-        .map(str::to_owned)
-        .collect();
+    let windows: Vec<String> = labels.into_iter().map(str::to_owned).collect();
     if windows.is_empty() {
         QuitPlan::Exit
     } else {
@@ -152,6 +171,42 @@ pub fn handle_menu_event<R: tauri::Runtime>(
     }
 }
 
+/// Disable Edge WebView2's built-in browser accelerator keys (Ctrl+P print, Ctrl+F browser find,
+/// Ctrl+R/F5 reload, etc.) on every Windows webview so Amby's own shortcuts run instead and the
+/// browser print dialog can never appear. Standard editing keys (Ctrl+C/V/X/A/Z/Y) and DOM
+/// keydown events remain active.
+#[cfg(target_os = "windows")]
+pub fn webview_accelerators_plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
+    use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Settings3;
+    use windows_core::Interface;
+
+    tauri::plugin::Builder::new("amby-webview-accelerators")
+        .on_webview_ready(|webview| {
+            let label = webview.label().to_owned();
+            if let Err(error) = webview.with_webview(move |platform_webview| {
+                let result: windows_core::Result<()> = (|| unsafe {
+                    let core = platform_webview.controller().CoreWebView2()?;
+                    let settings = core.Settings()?;
+                    let settings3: ICoreWebView2Settings3 = settings.cast()?;
+                    settings3.SetAreBrowserAcceleratorKeysEnabled(false)
+                })();
+                if let Err(error) = result {
+                    tracing::warn!(
+                        event = "webview_disable_browser_accelerators_failed",
+                        label = %label,
+                        error = %error,
+                    );
+                }
+            }) {
+                tracing::warn!(
+                    event = "webview_access_failed",
+                    error = %error,
+                );
+            }
+        })
+        .build()
+}
+
 /// Shared by the production app and the isolated native UI smoke harness.
 pub fn handle_run_event<R: tauri::Runtime>(handle: &tauri::AppHandle<R>, event: tauri::RunEvent) {
     match event {
@@ -170,11 +225,6 @@ pub fn handle_run_event<R: tauri::Runtime>(handle: &tauri::AppHandle<R>, event: 
         tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit => {
             crate::terminate_gate::note_exiting()
         }
-        tauri::RunEvent::WindowEvent {
-            label,
-            event: tauri::WindowEvent::Destroyed,
-            ..
-        } if label == MAIN_WINDOW_LABEL => close_main_window_helpers(handle),
         _ => {}
     }
 }
@@ -211,16 +261,13 @@ pub fn set_macos_application_icon() {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        closes_with_main_window, main_window_config, quit_plan, QuitPlan, MAIN_WINDOW_LABEL,
-        QUIT_MENU_ID,
-    };
+    use super::{main_window_config, quit_plan, QuitPlan, MAIN_WINDOW_LABEL, QUIT_MENU_ID};
 
     // SAVE-04: Quit (Cmd+Q, the app menu) asks every window to close, so each one saves its edits
     // through its own close handler, instead of terminating the process under them.
     #[test]
     fn quit_asks_every_editing_window_to_close() {
-        let plan = quit_plan(["main", "settings", "note-3f2a"]);
+        let plan = quit_plan(["main", "note-3f2a"]);
         assert_eq!(
             plan,
             QuitPlan::CloseWindows(vec!["main".to_string(), "note-3f2a".to_string()])
@@ -229,7 +276,6 @@ mod tests {
 
     #[test]
     fn quit_with_no_editing_window_exits() {
-        assert_eq!(quit_plan(["settings"]), QuitPlan::Exit);
         assert_eq!(quit_plan(std::iter::empty::<&str>()), QuitPlan::Exit);
     }
 
@@ -253,28 +299,6 @@ mod tests {
 
         assert_ne!(main_window["create"], false);
         assert_eq!(main_window["dataDirectory"], "WebView");
-    }
-
-    #[test]
-    fn the_hidden_settings_window_closes_with_the_main_window() {
-        // A prewarmed, hidden settings window must not keep the process alive
-        // after the main window is closed: the Dock icon would then lead nowhere.
-        assert!(closes_with_main_window("settings"));
-        assert!(!closes_with_main_window(MAIN_WINDOW_LABEL));
-        // Note windows may hold edits still being saved; they close on their own.
-        assert!(!closes_with_main_window("note-3f2a"));
-    }
-
-    #[test]
-    fn the_settings_label_matches_the_frontend() {
-        let source = include_str!("../../src/components/workspace/settings-dialog.tsx");
-        assert!(
-            source.contains(&format!(
-                "const SETTINGS_WINDOW_LABEL = \"{}\"",
-                super::SETTINGS_WINDOW_LABEL
-            )),
-            "settings-dialog.tsx must use the same settings window label"
-        );
     }
 
     #[test]

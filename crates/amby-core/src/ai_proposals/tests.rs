@@ -503,6 +503,8 @@ fn table(name: &str) -> Table {
         &Mutation::CreateDatabase {
             parent: "chosen".into(),
             name: "Tasks".into(),
+            database_kind: None,
+            labels: Default::default(),
         },
     )
     .unwrap();
@@ -1030,4 +1032,57 @@ fn a_cell_card_shows_the_value_as_text_not_json() {
         "Red, Blue"
     );
     assert_eq!(super::cell_text(&json!(null)), "");
+}
+
+/// docs/road/agent-tasks.md, step 1: a proposal never carries an option the database lacks.
+#[test]
+fn a_proposal_with_an_unknown_option_is_refused_and_a_name_is_stored_canonically() {
+    let t = table("db-set-option");
+    let read = crate::vault_tools::database::read(&t.root, &t.database).unwrap();
+    let mutation = serde_json::from_value(serde_json::json!({
+        "kind":"addDatabaseProperty","databaseId":t.database,"name":"Этап",
+        "propertyType":"status","options":["Новое","Готово"],
+        "expectedRevision":read["database"]["revision"]
+    }))
+    .unwrap();
+    let added = crate::vault_tools::execute_offline(&t.root, "", &mutation).unwrap();
+    let property = added["propertyId"].as_str().unwrap().to_owned();
+    let cell = |value: serde_json::Value| ProposalOp::SetDatabaseValue {
+        database_id: t.database.clone(),
+        note_id: t.row.clone(),
+        property_id: property.clone(),
+        value,
+        expected_revision: String::new(),
+        operation_id: String::new(),
+    };
+    for value in [
+        serde_json::json!("Гатово"),
+        serde_json::json!({"type":"status","optionId":"Гатово"}),
+    ] {
+        let refused = propose(&t.root, &scope(), None, cell(value)).unwrap_err();
+        assert_eq!(refused, "unknownOption");
+    }
+    let proposal = propose(
+        &t.root,
+        &scope(),
+        None,
+        cell(serde_json::json!({"type":"status","optionId":"готово"})),
+    )
+    .unwrap();
+    assert!(proposal.diff.contains("+Этап: Готово"), "{}", proposal.diff);
+    let file = row_file(&t);
+    apply(&t.root, &scope(), &proposal).unwrap();
+    assert!(fs::read_to_string(&file).unwrap().contains("Этап: Готово"));
+
+    let conn = crate::index::read_only::disk_catalog(&t.root).unwrap();
+    let path = crate::durable::relative_string(&t.root, &file, "test").unwrap();
+    let set = |value: &str| ProposalOp::SetProperty {
+        path: path.clone(),
+        name: "этап".into(),
+        value: serde_json::json!(value),
+        property_type: None,
+    };
+    let refused = propose(&t.root, &scope(), Some(&conn), set("Гатово")).unwrap_err();
+    assert_eq!(refused, "unknownOption");
+    fs::remove_dir_all(t.root).unwrap();
 }

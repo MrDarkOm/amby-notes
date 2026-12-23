@@ -1,12 +1,22 @@
 import type { RenameOutcome } from "../file-actions/rename-outcome"
-import { EMPTY_ROWS } from "./empty-collections"
+import { EMPTY_PROPERTIES, EMPTY_ROWS } from "./empty-collections"
 import { DatabaseTitleHeader } from "./database-title-header"
 import { DatabaseSettingsToggle } from "./database-settings-toggle"
 import { DatabaseViewTabs } from "./database-view-tabs"
 import { DatabaseToolbarActions } from "./database-toolbar-actions"
 import { DatabaseViewContent } from "./database-view-content"
 import { DatabaseSettingsOverlay } from "./database-settings-overlay"
+import {
+  DatabaseSidePeek,
+  PeekHeaderControls,
+  type PeekOpenModeOption,
+} from "./peek/database-side-peek"
+import { PeekProperties } from "./peek/peek-properties"
+import { PeekRowEditor } from "./database-peek-editor"
+import type { DocumentEditorProps } from "../document-editor"
+import { WorkspaceSurfacePortalContext } from "../editor/workspace-surface-context"
 import * as React from "react"
+import { createPortal } from "react-dom"
 
 import { Database, Search, X } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -41,6 +51,7 @@ import type { ContentWidth } from "../app-config"
 import { DatabaseViewDialog, DatabaseRowDialog, DatabasePropertyDialog } from "./database-dialogs"
 
 import { DatabaseFloatingToolbar } from "./database-floating-toolbar"
+import { useBoardStatusDefault } from "./use-board-status-default"
 
 import { ViewIcon } from "./view-icon"
 
@@ -65,6 +76,10 @@ interface DatabaseWorkspaceProps {
   onOpenInNewTab: () => void
   hostKind?: DatabaseHostKind
   hostId?: string | null
+  /** Scope key identifying this mounted layer (e.g. paneId + doc.id). */
+  hostScopeKey?: string
+  /** Reports the exact currently mounted `host.key` with a per-mount owner token. */
+  onActiveHostKeyChange?: (scopeKey: string, owner: symbol, hostKey: string | null) => void
   /** Only the active workspace tab consumes navigation from the database panel. */
   isNavigationTarget?: boolean
   vault?: string
@@ -74,6 +89,8 @@ interface DatabaseWorkspaceProps {
   onRenameRow?: (rowId: string, name: string) => Promise<RenameOutcome | void> | void
   onLoadRowDocument?: (row: DatabaseRow) => Promise<Document>
   onRowContentChange?: (fileId: string, content: string) => void
+  /** Supplies full workspace DocumentEditor props (breadcrumbs, layers, focus, actions) for the peeked note. */
+  getPeekDocumentProps?: (doc: Document) => Partial<DocumentEditorProps>
   onCatalogChanged?: () => Promise<void>
   onRowCreated?: (row: CreatedDatabaseRow) => Promise<void>
   icon?: string | null
@@ -110,6 +127,8 @@ export function DatabaseWorkspace({
   title,
   hostKind = "tab",
   hostId = null,
+  hostScopeKey,
+  onActiveHostKeyChange,
   isNavigationTarget = false,
   vault,
   isLocked: propIsLocked,
@@ -118,6 +137,7 @@ export function DatabaseWorkspace({
   onRenameRow,
   onLoadRowDocument,
   onRowContentChange,
+  getPeekDocumentProps,
   onCatalogChanged,
   onRowCreated,
   icon,
@@ -274,6 +294,16 @@ export function DatabaseWorkspace({
     manualOrder: queryManualOrder,
   })
   const activeHost = queriedHost
+  const activeHostKey = activeHost?.key ?? null
+  React.useEffect(() => {
+    if (!onActiveHostKeyChange) return
+    const scopeKey = hostScopeKey ?? `${hostKind}:${hostId}`
+    const owner = Symbol("database-host")
+    onActiveHostKeyChange(scopeKey, owner, activeHostKey)
+    return () => {
+      onActiveHostKeyChange(scopeKey, owner, null)
+    }
+  }, [onActiveHostKeyChange, hostScopeKey, hostKind, hostId, activeHostKey])
   const computedErrors = React.useMemo(() => {
     const errors: { formula?: string; rollup?: string } = {}
     for (const diagnostic of activeHost?.diagnostics ?? []) {
@@ -294,6 +324,7 @@ export function DatabaseWorkspace({
     isDatabaseLocked,
     retry,
     onCatalogChanged,
+    onNotice: setMutationError,
   })
 
   const {
@@ -345,6 +376,11 @@ export function DatabaseWorkspace({
     [relationReferences],
   )
 
+  const onOpenRowCurrentTab = React.useMemo(
+    () => (onOpenNote ? (row: DatabaseRow) => onOpenNote(row.noteId) : undefined),
+    [onOpenNote],
+  )
+
   const {
     setSelectedRowId,
     setSelectedRowSnapshot,
@@ -352,7 +388,13 @@ export function DatabaseWorkspace({
     selectedRow,
     selectedRowIndex,
     selectAdjacentRow,
-  } = useSelectedRow({ viewSettings, onOpenRowFullPage, setSettingsOpen, displayRows })
+  } = useSelectedRow({
+    viewSettings,
+    onOpenRowCurrentTab,
+    onOpenRowFullPage,
+    setSettingsOpen,
+    displayRows,
+  })
 
   const {
     mutateView,
@@ -469,6 +511,18 @@ export function DatabaseWorkspace({
     retry,
     isDatabaseLocked,
   })
+  useBoardStatusDefault({
+    databaseId,
+    database,
+    layout: activeView?.layout,
+    vaultGeneration,
+    isDatabaseLocked,
+    mutationBusy,
+    refresh: React.useCallback(
+      () => Promise.allSettled([onCatalogChanged?.(), retry()]),
+      [onCatalogChanged, retry],
+    ),
+  })
   const {
     commit: commitCell,
     pendingCells,
@@ -515,10 +569,109 @@ export function DatabaseWorkspace({
     displayRows,
     updateViewSettings,
   })
+  const surfacePortal = React.useContext(WorkspaceSurfacePortalContext)
+  const [peekVariantOverride, setPeekVariantOverride] = React.useState<"side" | "center" | null>(
+    null,
+  )
+  const [closingPeek, setClosingPeek] = React.useState<{
+    row: DatabaseRow
+    variant: "side" | "center"
+  } | null>(null)
+  const closePeekTimerRef = React.useRef<number | null>(null)
+
+  const clearClosePeekTimer = React.useCallback(() => {
+    if (closePeekTimerRef.current !== null) {
+      window.clearTimeout(closePeekTimerRef.current)
+      closePeekTimerRef.current = null
+    }
+  }, [])
+
+  React.useEffect(() => clearClosePeekTimer, [clearClosePeekTimer])
+  React.useEffect(() => {
+    setPeekVariantOverride(null)
+  }, [viewSettings.openMode])
+  React.useEffect(() => {
+    if (selectedRow) {
+      clearClosePeekTimer()
+      setClosingPeek(null)
+    } else {
+      setPeekVariantOverride(null)
+    }
+  }, [clearClosePeekTimer, selectedRow])
+
+  const peekVariant: "side" | "center" =
+    peekVariantOverride ?? (viewSettings.openMode === "centerPeek" ? "center" : "side")
+
+  const closePeekAnimated = React.useCallback(
+    (immediate = false) => {
+      if (!selectedRow) return
+      clearClosePeekTimer()
+      const reducedMotion =
+        typeof window !== "undefined" &&
+        window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+      if (immediate || reducedMotion) {
+        setClosingPeek(null)
+        setSelectedRowId(null)
+        return
+      }
+      const snapshot = { row: selectedRow, variant: peekVariant }
+      setClosingPeek(snapshot)
+      setSelectedRowId(null)
+      closePeekTimerRef.current = window.setTimeout(
+        () => {
+          closePeekTimerRef.current = null
+          React.startTransition(() => setClosingPeek(null))
+        },
+        snapshot.variant === "center" ? 160 : 180,
+      )
+    },
+    [clearClosePeekTimer, peekVariant, selectedRow, setSelectedRowId],
+  )
+
+  const handleRowSelect = React.useCallback(
+    (row: DatabaseRow) => {
+      if (
+        selectedRow?.noteId === row.noteId &&
+        viewSettings.openMode !== "fullPage" &&
+        viewSettings.openMode !== "newTab"
+      ) {
+        closePeekAnimated()
+        return
+      }
+      openRow(row)
+    },
+    [closePeekAnimated, openRow, selectedRow, viewSettings.openMode],
+  )
+
+  const peekSurfaceActive = surfacePortal === null || surfacePortal.isDatabaseLayerActive
+  const renderedPeekRow = peekSurfaceActive ? (selectedRow ?? closingPeek?.row ?? null) : null
+  const renderedPeekVariant = selectedRow ? peekVariant : (closingPeek?.variant ?? peekVariant)
+  const isPeekClosing = Boolean(!selectedRow && closingPeek)
+  const activePeekRowId = peekSurfaceActive && selectedRow ? selectedRow.noteId : null
+  React.useEffect(() => {
+    if (!activePeekRowId) return undefined
+    // Defer right-sidebar sync until after the 210ms GPU slide-in so main-thread work never janks it.
+    const timer = window.setTimeout(() => {
+      React.startTransition(() => {
+        useDatabaseStore.getState().setActivePeekNoteId(activePeekRowId)
+      })
+    }, 210)
+    return () => {
+      window.clearTimeout(timer)
+      if (useDatabaseStore.getState().activePeekNoteId === activePeekRowId) {
+        React.startTransition(() => {
+          if (useDatabaseStore.getState().activePeekNoteId === activePeekRowId) {
+            useDatabaseStore.getState().setActivePeekNoteId(null)
+          }
+        })
+      }
+    }
+  }, [activePeekRowId])
+
   if (catalogStatus === "ready" && !database) {
     return (
-      <section className="relative flex min-h-0 min-w-0 w-full flex-1 flex-col items-center justify-center gap-3 overflow-hidden bg-[var(--note-surface)] p-8 text-center text-muted-foreground">
-        <Database className="size-10 stroke-1 text-muted-foreground/60" />
+      <section className="relative flex min-h-0 min-w-0 w-full flex-1 flex-col items-center justify-center gap-3 overflow-hidden bg-editor-bg p-8 text-center text-fg-muted">
+        <Database className="size-10 stroke-1 text-fg-muted/60" />
         <p className="text-sm font-medium">{t("databaseWorkspace.notFound")}</p>
       </section>
     )
@@ -533,17 +686,20 @@ export function DatabaseWorkspace({
     setOpen(open)
   }
 
+  const fullWidth = contentWidth === "full"
+  const edgeToEdge = fullWidth && (activeView?.layout === "table" || activeView?.layout === "board")
+
   return (
     <OptionActionsProvider value={optionActions}>
       <section
         ref={sectionRef}
-        className="relative flex min-h-0 min-w-0 w-full flex-1 flex-col overflow-hidden bg-[var(--note-surface)] text-foreground"
+        className="relative flex min-h-0 min-w-0 w-full flex-1 flex-col overflow-hidden text-fg"
       >
         {/* Hidden measuring container to determine unconstrained width of all view tabs */}
         <div
           ref={viewsMeasureRef}
           aria-hidden="true"
-          className="pointer-events-none invisible absolute -left-[9999px] top-0 flex items-center gap-1"
+          className="pointer-events-none invisible absolute left-[-9999px] top-0 flex items-center gap-1"
         >
           {database?.views.map((view) => {
             const viewDisplayMode = viewDisplayModes[`${databaseId}:${view.viewId}`] ?? "both"
@@ -571,133 +727,149 @@ export function DatabaseWorkspace({
           })}
         </div>
         <div
-          // The left padding leaves room for the row grips that hang beside the table.
-          className="mx-auto flex min-h-0 min-w-0 w-full flex-1 flex-col overflow-hidden pl-[4.5rem] pr-3 sm:pr-8 lg:pr-12"
-          style={{ maxWidth: EDITOR_CONTENT_WIDTH[contentWidth] }}
-        >
-          {!hideHeader && (
-            <DatabaseTitleHeader
-              iconTriggerRef={iconTriggerRef}
-              setIconPickerOpen={setIconPickerOpen}
-              displayedDatabaseIcon={displayedDatabaseIcon}
-              iconPickerOpen={iconPickerOpen}
-              setDatabaseIcon={setDatabaseIcon}
-              onIconChange={onIconChange}
-              databaseTitle={databaseTitle}
-              editingDatabaseTitle={editingDatabaseTitle}
-              setEditingDatabaseTitle={setEditingDatabaseTitle}
-              setDatabaseTitle={setDatabaseTitle}
-              commitDatabaseTitle={commitDatabaseTitle}
-              cancelDatabaseTitle={cancelDatabaseTitle}
-              titleHint={titleHint}
-              title={title}
-            />
+          // The left padding leaves room for the row grips that hang beside the table. At full
+          // width a table or board runs from edge to edge, like Notion: it starts in line with the
+          // header (its scroller is inset by --amby-db-inset) and scrolls out to the window edge.
+          className={cn(
+            "mx-auto flex min-h-0 min-w-0 w-full flex-1 flex-col overflow-hidden",
+            !fullWidth && "pl-13 pr-3 sm:pr-4 lg:pr-6",
+            fullWidth && !edgeToEdge && "px-13",
           )}
-          {hideHeader ? (
-            <DatabaseSettingsToggle
-              toolbarHost={toolbarHost}
-              queryPanel={queryPanel}
-              setQueryPanel={setQueryPanel}
-              actionsRef={actionsRef}
-              settingsOpen={settingsOpen}
-              toggleSettings={toggleSettings}
-              filterCount={filterCount}
-              viewSettings={viewSettings}
-              savedConditions={savedConditions}
-              database={database}
-              titleColumnName={titleColumnName}
-              requestedFilterField={requestedFilterField}
-              setRequestedFilterField={setRequestedFilterField}
-              updateViewSettings={updateViewSettings}
-            />
-          ) : (
-            <div
-              ref={toolbarContainerRef}
-              className="flex min-h-10 shrink-0 min-w-0 items-center justify-between gap-2 sm:gap-4 px-0 py-1"
-            >
-              <DatabaseViewTabs
-                database={database}
-                isCompactToolbar={isCompactToolbar}
-                viewId={viewId}
-                viewDisplayModes={viewDisplayModes}
-                databaseId={databaseId}
-                activeViewMenuOpen={activeViewMenuOpen}
-                setActiveViewMenuOpen={setActiveViewMenuOpen}
-                setSelectedViewId={setSelectedViewId}
-                openViewSettings={openViewSettings}
-                setViewDisplayMode={setViewDisplayMode}
-                mutateView={mutateView}
-                isDatabaseLocked={isDatabaseLocked}
-                vaultGeneration={vaultGeneration}
-                openCreateViewDialog={openCreateViewDialog}
-                tabViews={tabViews}
-                setViewOrder={setViewOrder}
-                persistViewOrder={persistViewOrder}
+          style={
+            {
+              maxWidth: EDITOR_CONTENT_WIDTH[contentWidth],
+              // Room to scroll the last rows above the floating status bar (bottom-3 + its height
+              // + a gap), so they are not read squeezed against the bottom edge.
+              "--amby-db-bottom": "4.5rem",
+              ...(edgeToEdge ? { "--amby-db-inset": "3.25rem" } : null),
+            } as React.CSSProperties
+          }
+        >
+          <div className={cn("flex shrink-0 min-w-0 flex-col", edgeToEdge && "px-13")}>
+            {!hideHeader && (
+              <DatabaseTitleHeader
+                iconTriggerRef={iconTriggerRef}
+                setIconPickerOpen={setIconPickerOpen}
+                displayedDatabaseIcon={displayedDatabaseIcon}
+                iconPickerOpen={iconPickerOpen}
+                setDatabaseIcon={setDatabaseIcon}
+                onIconChange={onIconChange}
+                databaseTitle={databaseTitle}
+                editingDatabaseTitle={editingDatabaseTitle}
+                setEditingDatabaseTitle={setEditingDatabaseTitle}
+                setDatabaseTitle={setDatabaseTitle}
+                commitDatabaseTitle={commitDatabaseTitle}
+                cancelDatabaseTitle={cancelDatabaseTitle}
+                titleHint={titleHint}
+                title={title}
               />
-              <DatabaseToolbarActions
+            )}
+            {hideHeader ? (
+              <DatabaseSettingsToggle
+                toolbarHost={toolbarHost}
                 queryPanel={queryPanel}
                 setQueryPanel={setQueryPanel}
                 actionsRef={actionsRef}
-                isCompactToolbar={isCompactToolbar}
-                searchOpen={searchOpen}
-                setSearchOpen={setSearchOpen}
                 settingsOpen={settingsOpen}
                 toggleSettings={toggleSettings}
                 filterCount={filterCount}
                 viewSettings={viewSettings}
-                isDatabaseLocked={isDatabaseLocked}
-                vaultGeneration={vaultGeneration}
-                openRowDialog={openRowDialog}
-                database={database}
                 savedConditions={savedConditions}
+                database={database}
                 titleColumnName={titleColumnName}
                 requestedFilterField={requestedFilterField}
                 setRequestedFilterField={setRequestedFilterField}
                 updateViewSettings={updateViewSettings}
               />
-            </div>
-          )}
-          {searchOpen && (
-            <div className="my-1 flex shrink-0 items-center gap-2 rounded-lg bg-slate-50 px-3 py-1 dark:bg-muted/40">
-              <Search className="size-4 text-slate-400 dark:text-muted-foreground" />
-              <Input
-                autoFocus
-                value={searchQuery}
-                onChange={(event) => setSearchQuery(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Escape") {
-                    setSearchQuery("")
-                    if (hideHeader) setSearchOpen(false)
-                  }
-                }}
-                placeholder={t("databaseWorkspace.searchPlaceholder")}
-                aria-label={t("databaseWorkspace.search")}
-                className="h-8 max-w-sm border-0 bg-transparent px-0 text-sm shadow-none focus-visible:ring-0"
-              />
-              {(searchQuery || hideHeader) && (
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={searchQuery ? undefined : t("databaseWorkspace.closeSearch")}
-                  onClick={() => {
-                    if (searchQuery) {
+            ) : (
+              <div
+                ref={toolbarContainerRef}
+                className="flex min-h-10 shrink-0 min-w-0 items-center justify-between gap-2 sm:gap-4 px-0 py-1"
+              >
+                <DatabaseViewTabs
+                  database={database}
+                  isCompactToolbar={isCompactToolbar}
+                  viewId={viewId}
+                  viewDisplayModes={viewDisplayModes}
+                  databaseId={databaseId}
+                  activeViewMenuOpen={activeViewMenuOpen}
+                  setActiveViewMenuOpen={setActiveViewMenuOpen}
+                  setSelectedViewId={setSelectedViewId}
+                  openViewSettings={openViewSettings}
+                  setViewDisplayMode={setViewDisplayMode}
+                  mutateView={mutateView}
+                  isDatabaseLocked={isDatabaseLocked}
+                  vaultGeneration={vaultGeneration}
+                  openCreateViewDialog={openCreateViewDialog}
+                  tabViews={tabViews}
+                  setViewOrder={setViewOrder}
+                  persistViewOrder={persistViewOrder}
+                />
+                <DatabaseToolbarActions
+                  queryPanel={queryPanel}
+                  setQueryPanel={setQueryPanel}
+                  actionsRef={actionsRef}
+                  isCompactToolbar={isCompactToolbar}
+                  searchOpen={searchOpen}
+                  setSearchOpen={setSearchOpen}
+                  settingsOpen={settingsOpen}
+                  toggleSettings={toggleSettings}
+                  filterCount={filterCount}
+                  viewSettings={viewSettings}
+                  isDatabaseLocked={isDatabaseLocked}
+                  vaultGeneration={vaultGeneration}
+                  openRowDialog={openRowDialog}
+                  database={database}
+                  savedConditions={savedConditions}
+                  titleColumnName={titleColumnName}
+                  requestedFilterField={requestedFilterField}
+                  setRequestedFilterField={setRequestedFilterField}
+                  updateViewSettings={updateViewSettings}
+                />
+              </div>
+            )}
+            {searchOpen && (
+              <div className="my-1 flex shrink-0 items-center gap-2 rounded-lg bg-surface-sunken/60 px-3 py-1">
+                <Search className="size-4 text-fg-muted" />
+                <Input
+                  autoFocus
+                  value={searchQuery}
+                  onChange={(event) => setSearchQuery(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape") {
                       setSearchQuery("")
-                    } else {
-                      setSearchOpen(false)
+                      if (hideHeader) setSearchOpen(false)
                     }
                   }}
-                >
-                  <X className="size-3.5" />
-                </Button>
-              )}
-            </div>
-          )}
+                  placeholder={t("databaseWorkspace.searchPlaceholder")}
+                  aria-label={t("databaseWorkspace.search")}
+                  className="h-8 max-w-sm border-0 bg-transparent px-0 text-sm shadow-none focus-visible:ring-0"
+                />
+                {(searchQuery || hideHeader) && (
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={searchQuery ? undefined : t("databaseWorkspace.closeSearch")}
+                    onClick={() => {
+                      if (searchQuery) {
+                        setSearchQuery("")
+                      } else {
+                        setSearchOpen(false)
+                      }
+                    }}
+                  >
+                    <X className="size-3.5" />
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>
           {mutationError && !dialogOpen && (
             <NoticeShell
               level="warning"
               variant="calm"
               data-testid="database-notice"
-              className="my-1 flex items-start gap-1.5 rounded-lg px-3 py-2 text-xs text-foreground"
+              className="my-1 flex items-start gap-1.5 rounded-lg px-3 py-2 text-xs text-fg"
             >
               <NoticeLevelIcon level="warning" className="mt-px size-3.5 shrink-0" />
               <span className="min-w-0">{mutationError}</span>
@@ -721,7 +893,7 @@ export function DatabaseWorkspace({
             activeHost={activeHost}
             loadNextPage={loadNextPage}
             retry={retry}
-            openRow={openRow}
+            openRow={handleRowSelect}
             rowMenu={rowMenu}
             rowReorder={rowReorder}
             isDatabaseLocked={isDatabaseLocked}
@@ -764,15 +936,7 @@ export function DatabaseWorkspace({
             activeHiddenPropertyIds={activeHiddenPropertyIds}
             activeView={activeView}
             setViewHiddenPropertyIds={setViewHiddenPropertyIds}
-            selectedRow={selectedRow}
-            commitPeekCell={commitPeekCell}
-            selectedRowIndex={selectedRowIndex}
-            selectAdjacentRow={selectAdjacentRow}
-            setSelectedRowId={setSelectedRowId}
-            onOpenRowFullPage={onOpenRowFullPage}
-            onLoadRowDocument={onLoadRowDocument}
-            vault={vault}
-            onRowContentChange={onRowContentChange}
+            openRowId={selectedRow?.noteId ?? null}
           />
         </div>
         <SortResetDialog
@@ -899,6 +1063,124 @@ export function DatabaseWorkspace({
           contentWidth={contentWidth}
           onContentWidthChange={onContentWidthChange}
         />
+
+        {(() => {
+          if (!renderedPeekRow) return null
+          const handleSelectPeekOpenMode = (mode: PeekOpenModeOption) => {
+            if (mode === "sidePeek" || mode === "centerPeek") {
+              setPeekVariantOverride(mode === "centerPeek" ? "center" : "side")
+              return
+            }
+            closePeekAnimated(true)
+            if (mode === "fullPage") {
+              if (onOpenNote) onOpenNote(renderedPeekRow.noteId)
+              else onOpenRowFullPage?.(renderedPeekRow)
+              return
+            }
+            onOpenRowFullPage?.(renderedPeekRow)
+          }
+          const peekPropertiesList = database?.properties ?? EMPTY_PROPERTIES
+          const fallbackPeekProperties =
+            !onLoadRowDocument && peekPropertiesList.length > 0 ? (
+              <PeekProperties
+                row={renderedPeekRow}
+                properties={peekPropertiesList}
+                databases={databases}
+                currentDatabaseId={databaseId}
+                pendingCells={pendingCells}
+                cellErrors={cellErrors}
+                disabled={isDatabaseLocked}
+                onCommit={commitPeekCell}
+                onOpenNote={handleOpenNote}
+                onCreateRelationRow={handleCreateRelationRow}
+              />
+            ) : null
+          const peekHeaderLeft = (
+            <PeekHeaderControls
+              variant={renderedPeekVariant}
+              canPrevious={selectedRowIndex > 0}
+              canNext={selectedRowIndex < displayRows.length - 1}
+              onPrevious={() => selectAdjacentRow(-1)}
+              onNext={() => selectAdjacentRow(1)}
+              onClose={() => closePeekAnimated()}
+              onSelectOpenMode={handleSelectPeekOpenMode}
+              onOpenFullPage={() => {
+                closePeekAnimated(true)
+                onOpenRowFullPage?.(renderedPeekRow)
+              }}
+            />
+          )
+          const peekHeaderTrailing =
+            renderedPeekVariant === "center" ? (
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="size-7 text-fg-muted hover:text-fg"
+                onClick={() => closePeekAnimated()}
+                title={t("common.close")}
+              >
+                <X className="size-4" />
+              </Button>
+            ) : null
+          const peekOverlay = (
+            <DatabaseSidePeek
+              key={`row-peek:${renderedPeekVariant}`}
+              row={renderedPeekRow}
+              databaseTitle={database?.title}
+              variant={renderedPeekVariant}
+              closing={isPeekClosing}
+              hideHeader={Boolean(onLoadRowDocument)}
+              propertiesSection={fallbackPeekProperties}
+              canPrevious={selectedRowIndex > 0}
+              canNext={selectedRowIndex < displayRows.length - 1}
+              onPrevious={() => selectAdjacentRow(-1)}
+              onNext={() => selectAdjacentRow(1)}
+              onClose={() => closePeekAnimated()}
+              onSelectOpenMode={handleSelectPeekOpenMode}
+              onOpenFullPage={() => {
+                closePeekAnimated(true)
+                onOpenRowFullPage?.(renderedPeekRow)
+              }}
+              body={
+                onLoadRowDocument ? (
+                  <PeekRowEditor
+                    row={renderedPeekRow}
+                    vault={vault}
+                    deferMountMs={renderedPeekVariant === "side" ? 190 : 120}
+                    headerLeftControls={peekHeaderLeft}
+                    headerTrailingControls={peekHeaderTrailing}
+                    getDocumentProps={
+                      getPeekDocumentProps
+                        ? (peekDoc) => {
+                            const base = getPeekDocumentProps(peekDoc)
+                            return {
+                              ...base,
+                              onDeleteFile: base.onDeleteFile
+                                ? (mode) => {
+                                    closePeekAnimated(true)
+                                    base.onDeleteFile?.(mode)
+                                  }
+                                : undefined,
+                            }
+                          }
+                        : undefined
+                    }
+                    onRenameTitle={
+                      onRenameRow && !isDatabaseLocked
+                        ? (name) => onRenameRow(renderedPeekRow.noteId, name)
+                        : undefined
+                    }
+                    onLoad={onLoadRowDocument}
+                    onContentChange={onRowContentChange}
+                  />
+                ) : undefined
+              }
+            />
+          )
+          return surfacePortal?.surfaceElement
+            ? createPortal(peekOverlay, surfacePortal.surfaceElement)
+            : peekOverlay
+        })()}
       </section>
     </OptionActionsProvider>
   )

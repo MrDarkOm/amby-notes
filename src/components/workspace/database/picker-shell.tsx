@@ -41,7 +41,7 @@ export function PickerShell({
         {open && (
           <div
             className={cn(
-              "mt-1 flex max-h-[380px] flex-col overflow-hidden rounded-md border border-border bg-muted/20 p-1",
+              "mt-1 flex max-h-[380px] flex-col overflow-hidden rounded-md border border-line bg-surface-sunken/20 p-1",
               inlineClassName,
             )}
             onClick={(event) => event.stopPropagation()}

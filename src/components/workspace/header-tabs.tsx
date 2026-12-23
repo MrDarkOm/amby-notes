@@ -1,13 +1,23 @@
 "use client"
 
+import { IconButton, MotionIconButton } from "@/components/ui/icon-button"
+import { Button } from "@/components/ui/button"
 import { IS_SITE_DEMO } from "@/lib/site-demo"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
-import { AnimatePresence, motion, type MotionValue } from "motion/react"
+import { AnimatePresence, motion, type MotionStyle, type MotionValue } from "motion/react"
 import {
+  Calendar,
   Columns2,
+  Database,
+  FileText,
+  Files,
+  FolderPlus,
+  LayoutGrid,
+  PenLine,
   Rows2,
   ChevronDown,
+  SquarePen,
   FolderOpen,
   Maximize2,
   Minimize2,
@@ -19,7 +29,6 @@ import {
   Plus,
   Star,
   X,
-  type LucideIcon,
 } from "lucide-react"
 
 export type WindowControlsSide = "left" | "right" | "none"
@@ -47,7 +56,13 @@ import { IconValue } from "./icon-value"
 import { isRichIconValue } from "./icon-values"
 import { KNOWN_ICONS } from "./tree/tree-types"
 import { handleDragStart } from "./editor/document-header-utils"
-import { useEdgeProgress, usePanelLength } from "./orchestration/use-panel-presence"
+import {
+  useClampedPanelLength,
+  useEdgeProgress,
+  usePanelLength,
+} from "./orchestration/use-panel-presence"
+import { usePanelSectionsStore } from "./panels/panel-sections-store"
+import { useNoteModulesStore } from "./note-modules/note-modules-store"
 import { beginTabPointerDown } from "./pane-dnd"
 import {
   DropdownMenu,
@@ -71,7 +86,7 @@ export interface HeaderTab {
   title: string
   icon?: string
   /** A vector icon shown instead of `icon`; set when the tab has no emoji of its own. */
-  Icon?: LucideIcon
+  Icon?: React.ComponentType<{ className?: string }>
 }
 
 function tabEmoji(icon?: string) {
@@ -128,91 +143,91 @@ export function TabsMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
-      <DropdownMenuContent align={align} className="w-56 border-border bg-popover text-foreground">
+      <DropdownMenuContent align={align} className="w-56 border-line bg-surface-overlay text-fg">
         <DropdownMenuItem
           disabled={!activeFileId}
-          className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white"
+          className="flex items-center gap-2 text-ui focus:bg-surface-hover focus:text-fg"
           onSelect={() => activeFileId && onToggleFavorite?.(activeFileId)}
         >
           {activeFileId && favorites?.has(activeFileId) ? (
             <>
-              <Star className="size-3.5 fill-current text-primary" />
+              <Star className="size-3.5 fill-current text-accent" />
               {t("tabs.removeBookmark")}
             </>
           ) : (
             <>
-              <Star className="size-3.5 text-muted-foreground" />
+              <Star className="size-3.5 text-fg-muted" />
               {t("tabs.addBookmark")}
             </>
           )}
         </DropdownMenuItem>
         {(onSplitRight || onSplitDown) && (
           <>
-            <DropdownMenuSeparator className="bg-accent" />
+            <DropdownMenuSeparator className="bg-surface-hover" />
             {onSplitRight && (
               <DropdownMenuItem
-                className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white"
+                className="flex items-center gap-2 text-ui focus:bg-surface-hover focus:text-fg"
                 onSelect={onSplitRight}
               >
-                <Columns2 className="size-3.5 text-muted-foreground" />
+                <Columns2 className="size-3.5 text-fg-muted" />
                 {t("tabs.splitRight")}
               </DropdownMenuItem>
             )}
             {onSplitDown && (
               <DropdownMenuItem
-                className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white"
+                className="flex items-center gap-2 text-ui focus:bg-surface-hover focus:text-fg"
                 onSelect={onSplitDown}
               >
-                <Rows2 className="size-3.5 text-muted-foreground" />
+                <Rows2 className="size-3.5 text-fg-muted" />
                 {t("tabs.splitDown")}
               </DropdownMenuItem>
             )}
             {onUnsplitAll && (
               <DropdownMenuItem
-                className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white"
+                className="flex items-center gap-2 text-ui focus:bg-surface-hover focus:text-fg"
                 onSelect={onUnsplitAll}
               >
-                <X className="size-3.5 text-muted-foreground" />
+                <X className="size-3.5 text-fg-muted" />
                 {t("tabs.unsplitAll")}
               </DropdownMenuItem>
             )}
           </>
         )}
-        <DropdownMenuSeparator className="bg-accent" />
+        <DropdownMenuSeparator className="bg-surface-hover" />
         {onCloseOtherTabs && tabs.length > 1 && (
           <DropdownMenuItem
-            className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white"
+            className="flex items-center gap-2 text-ui focus:bg-surface-hover focus:text-fg"
             onSelect={onCloseOtherTabs}
           >
-            <X className="size-3.5 text-muted-foreground" />
+            <X className="size-3.5 text-fg-muted" />
             {t("tabs.closeOthers")}
           </DropdownMenuItem>
         )}
         {onClosePane && (
           <DropdownMenuItem
-            className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white"
+            className="flex items-center gap-2 text-ui focus:bg-surface-hover focus:text-fg"
             onSelect={onClosePane}
           >
-            <X className="size-3.5 text-muted-foreground" />
+            <X className="size-3.5 text-fg-muted" />
             {t("tabs.closePane")}
           </DropdownMenuItem>
         )}
         <DropdownMenuItem
-          className="flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white"
+          className="flex items-center gap-2 text-ui focus:bg-surface-hover focus:text-fg"
           onSelect={onCloseAllTabs}
         >
-          <X className="size-3.5 text-muted-foreground" />
+          <X className="size-3.5 text-fg-muted" />
           {t("tabs.closeAll")}
         </DropdownMenuItem>
         {tabs.length > 0 && (
           <>
-            <DropdownMenuSeparator className="bg-accent" />
+            <DropdownMenuSeparator className="bg-surface-hover" />
             {tabs.map((tab) => (
               <DropdownMenuItem
                 key={tab.key}
                 className={cn(
-                  "flex items-center gap-2 text-[13px] focus:bg-accent focus:text-white",
-                  activeTabKey === tab.key && "bg-accent text-foreground",
+                  "flex items-center gap-2 text-ui focus:bg-surface-hover focus:text-fg",
+                  activeTabKey === tab.key && "bg-surface-hover text-fg",
                 )}
                 onSelect={() => onTabChange(tab.key)}
               >
@@ -272,8 +287,16 @@ interface HeaderTabsProps {
   /** How far each side panel is open (Motion); the header columns follow it. */
   leftPanelProgress?: MotionValue<number>
   rightPanelProgress?: MotionValue<number>
+  /** Shared with the page card to morph the first tab's left foot. */
+  leftEdgeJoin?: MotionValue<number>
   /** Where native window controls live. Defaults to platform + Tauri detection. */
   windowControlsSide?: WindowControlsSide
+  /** Enabled item types for the header "Create" button's right-click context menu. */
+  createMenuCapabilities?: {
+    canvasEnabled?: boolean
+    sketchEnabled?: boolean
+    canCreateDatabase?: boolean
+  }
 }
 
 // Keep the title-bar controls aligned with the activity rails.
@@ -283,15 +306,13 @@ const ACTIVITY_BAR_WIDTH = "var(--amby-dock-width, 48px)"
 const MACOS_TRAFFIC_LIGHTS_WIDTH = 80
 // Clears the 32px left-sidebar toggle at left-[80px] plus a 4px breathing gap.
 const MACOS_LEFT_TOGGLE_CLEARANCE = 36
+// The "Create" button opens the left header column, right beside the left panel's toggle whether the
+// panel is open or closed; the column never folds narrower than it.
+const CREATE_SLOT = 36
 // Windows/Linux places the three 48px window buttons on the right, with the
 // right-sidebar toggle immediately to their left when the right panel is enabled.
 const WINDOW_CONTROLS_BASE_WIDTH = 144
 const WINDOW_CONTROLS_WITH_TOGGLE_WIDTH = 192
-
-// Shared style for header toolbar icon buttons (sidebar toggles, dropdown,
-// plus) — keeps a uniform 32×32 hit area, rounding and hover highlight.
-export const HEADER_ICON_BTN =
-  "flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground"
 
 export interface TabItemProps {
   tab: HeaderTab
@@ -377,8 +398,8 @@ export function TabItem({
       key={tab.key}
       data-tab-item-key={tab.key}
       data-active-tab={isSelected || undefined}
-      initial={{ opacity: 0, scale: 0.9, y: -2 }}
-      animate={{ opacity: 1, scale: 1, y: 0 }}
+      initial={{ opacity: 0, scale: 0.96 }}
+      animate={{ opacity: 1, scale: 1 }}
       // A closing tab folds its width away in the normal flow, so its neighbours slide over at
       // once and stay in the flow; nothing is lifted out with absolute positioning.
       exit={{
@@ -388,9 +409,9 @@ export function TabItem({
         paddingLeft: 0,
         paddingRight: 0,
         marginRight: -4,
-        transition: { duration: 0.18, ease: [0.16, 1, 0.3, 1] },
+        transition: motionTransitions.default,
       }}
-      transition={motionTransitions.reorder}
+      transition={motionTransitions.fast}
       role="tab"
       aria-selected={isSelected}
       tabIndex={isTabStop ? 0 : -1}
@@ -439,33 +460,33 @@ export function TabItem({
       className={cn(
         "amby-tab-item group relative flex w-48 shrink min-w-10 cursor-pointer items-center justify-between self-center rounded-lg border px-2.5 text-sm select-none",
         isSelected
-          ? "h-10 self-end text-foreground border-0"
-          : "h-8 text-muted-foreground border-transparent hover:bg-accent/40 hover:text-foreground",
+          ? "h-10 self-end text-fg border-0"
+          : "h-8 text-fg-muted border-transparent hover:bg-surface-hover/40 hover:text-fg",
       )}
     >
       {isSelected && (
+        // One surface per tab bar, shared through `layoutId`, so it slides to the newly selected
+        // tab like the dock's section plate.
         <motion.div
-          initial={{ scaleY: 0.08 }}
-          animate={{ scaleY: 1 }}
-          transition={motionTransition({ duration: 0.34, ease: [0.22, 1, 0.36, 1] })}
-          style={{ originY: 1 }}
+          layoutId={`active-tab-surface-${paneId}`}
+          transition={motionTransition(motionTransitions.slow)}
           className={cn(
             "amby-active-tab-surface absolute inset-0 border",
-            isPaneFocused ? "border-border/80" : "border-border/50",
+            isPaneFocused ? "border-line/80" : "border-line/50",
           )}
         />
       )}
       {showDivider && !isHovered && (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute -right-[2.5px] inset-y-0 my-auto h-3.5 w-px bg-border/60 rounded-full"
+          className="pointer-events-none absolute right-[-2.5px] inset-y-0 my-auto h-3.5 w-px bg-line/60 rounded-full"
         />
       )}
       <ContextMenu>
         <ContextMenuTrigger asChild>
           <div className="relative z-10 flex min-w-0 flex-1 items-center justify-between gap-1">
             <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden pr-1">
-              {isUnsaved && <span className="size-1.5 shrink-0 rounded-full bg-muted-foreground" />}
+              {isUnsaved && <span className="size-1.5 shrink-0 rounded-full bg-fg-muted" />}
               {hasTabIcon(tab) && (
                 <span
                   className="flex size-4 shrink-0 items-center justify-center"
@@ -476,17 +497,14 @@ export function TabItem({
               )}
               <span className="min-w-0 flex-1 truncate">{tab.title}</span>
             </div>
-            <motion.button
-              type="button"
-              title={t("tabs.closeTab")}
-              aria-label={t("tabs.closeTab")}
+            <MotionIconButton
+              label={t("tabs.closeTab")}
               tabIndex={-1}
               onClick={(e) => {
                 e.stopPropagation()
                 onTabClose(tab.key)
               }}
-              className="relative z-10 flex size-5 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-              whileHover={{ scale: 1.15 }}
+              className="relative z-10 size-6"
               whileTap={{ scale: 0.9 }}
               animate={{
                 opacity: isSelected ? 1 : isHovered ? 1 : 0,
@@ -498,42 +516,42 @@ export function TabItem({
               }}
             >
               <X className="size-3.5" />
-            </motion.button>
+            </MotionIconButton>
           </div>
         </ContextMenuTrigger>
-        <ContextMenuContent className="w-52 border-border bg-popover text-foreground">
+        <ContextMenuContent className="w-52 border-line bg-surface-overlay text-fg">
           {onSplitRight && (
             <ContextMenuItem onSelect={() => onSplitRight(tab.key)}>
-              <Columns2 className="size-3.5 text-muted-foreground" />
+              <Columns2 className="size-3.5 text-fg-muted" />
               {t("tabs.splitRight")}
             </ContextMenuItem>
           )}
           {onSplitDown && (
             <ContextMenuItem onSelect={() => onSplitDown(tab.key)}>
-              <Rows2 className="size-3.5 text-muted-foreground" />
+              <Rows2 className="size-3.5 text-fg-muted" />
               {t("tabs.splitDown")}
             </ContextMenuItem>
           )}
           {(onSplitRight || onSplitDown) && <ContextMenuSeparator />}
           <ContextMenuItem onSelect={() => onTabClose(tab.key)}>
-            <X className="size-3.5 text-muted-foreground" />
+            <X className="size-3.5 text-fg-muted" />
             {t("tabs.closeTab")}
           </ContextMenuItem>
           {onCloseOtherTabs && totalTabsInPane > 1 && (
             <ContextMenuItem onSelect={() => onCloseOtherTabs(tab.key)}>
-              <X className="size-3.5 text-muted-foreground" />
+              <X className="size-3.5 text-fg-muted" />
               {t("tabs.closeOthers")}
             </ContextMenuItem>
           )}
           {onClosePane && (
             <ContextMenuItem onSelect={onClosePane}>
-              <X className="size-3.5 text-muted-foreground" />
+              <X className="size-3.5 text-fg-muted" />
               {t("tabs.closePane")}
             </ContextMenuItem>
           )}
           {onCloseAllTabs && (
             <ContextMenuItem onSelect={onCloseAllTabs}>
-              <X className="size-3.5 text-muted-foreground" />
+              <X className="size-3.5 text-fg-muted" />
               {t("tabs.closeAll")}
             </ContextMenuItem>
           )}
@@ -580,10 +598,17 @@ export function HeaderTabs({
   onUnsplitAll,
   hideCenterTabsWhenSplit = false,
   leftPanelProgress,
+  leftEdgeJoin,
   rightPanelProgress,
   windowControlsSide,
+  createMenuCapabilities,
 }: HeaderTabsProps) {
   const { t } = useTranslation()
+  const templatesEnabled = useNoteModulesStore((state) => state.templatesEnabled)
+  const openDaily = useNoteModulesStore((state) => state.openDaily)
+  const canCreateCanvas = createMenuCapabilities?.canvasEnabled ?? true
+  const canCreateSketch = createMenuCapabilities?.sketchEnabled ?? true
+  const canCreateDatabase = createMenuCapabilities?.canCreateDatabase ?? false
   const controlsSide = windowControlsSide ?? detectWindowControlsSide()
   const hideCenterStrip = isSplit && hideCenterTabsWhenSplit
   const hasSelectedTab = tabs.some((tab) => tab.key === activeTabKey)
@@ -598,15 +623,15 @@ export function HeaderTabs({
   // variables from overriding the 0 fallback.
   const leftShiftsHeader = isLeftDockPinned && leftTreeWidth > 0
   const rightShiftsHeader = rightPinned && rightPanelWidth > 0
-  const leftHeaderClosed = controlsSide === "left" ? `${MACOS_LEFT_TOGGLE_CLEARANCE}px` : "0px"
-  const leftHeaderOpen =
-    controlsSide === "left"
-      ? leftShiftsHeader
-        ? `max(${MACOS_LEFT_TOGGLE_CLEARANCE}px, calc(var(--amby-left-panel-width, ${leftTreeWidth}px) + ${ACTIVITY_BAR_WIDTH} - ${MACOS_TRAFFIC_LIGHTS_WIDTH}px))`
-        : `${MACOS_LEFT_TOGGLE_CLEARANCE}px`
-      : leftShiftsHeader
-        ? `var(--amby-left-panel-width, ${leftTreeWidth}px)`
-        : "0px"
+  const leftHeaderClosed =
+    controlsSide === "left" ? `${MACOS_LEFT_TOGGLE_CLEARANCE + CREATE_SLOT}px` : `${CREATE_SLOT}px`
+  const leftHeaderOpenWidth = leftShiftsHeader
+    ? `var(--amby-left-panel-width, ${leftTreeWidth}px)`
+    : "0px"
+  const leftHeaderOffset =
+    controlsSide === "left" && leftShiftsHeader
+      ? `(${ACTIVITY_BAR_WIDTH} - ${MACOS_TRAFFIC_LIGHTS_WIDTH}px)`
+      : "0px"
   // The header columns follow the progress of the side panels they line up with
   // (orchestration/use-panel-presence.ts): Motion moves it, the lengths are calc()s of it.
   const edgeControlsWidth =
@@ -620,7 +645,14 @@ export function HeaderTabs({
     rightPanelProgress,
     Boolean(rightPanelEnabled && isRightSidebarOpen),
   )
-  const leftHeaderWidth = usePanelLength(leftProgress, leftHeaderClosed, leftHeaderOpen)
+  // Clamping at `leftHeaderClosed` keeps the tabs parked beside the Create button until the
+  // opening left panel reaches them, then locks the tab edge 1:1 to the panel divider.
+  const leftHeaderWidth = useClampedPanelLength(
+    leftProgress,
+    leftHeaderClosed,
+    leftHeaderOpenWidth,
+    leftHeaderOffset,
+  )
   const rightHeaderInset = usePanelLength(
     rightProgress,
     edgeControlsWidth,
@@ -689,7 +721,7 @@ export function HeaderTabs({
     return (
       <ContextMenu>
         <ContextMenuTrigger asChild>{trigger}</ContextMenuTrigger>
-        <ContextMenuContent className="w-56 border-border bg-popover text-foreground">
+        <ContextMenuContent className="w-56 border-line bg-surface-overlay text-fg">
           <ContextMenuCheckboxItem
             checked={sidebarOpen}
             indicatorPosition="right"
@@ -712,22 +744,21 @@ export function HeaderTabs({
   }
 
   const leftSidebarToggle = withVisibilityMenu(
-    <motion.button
-      type="button"
+    <MotionIconButton
+      size="icon-sm"
+      label={isLeftSidebarOpen ? t("tabs.closeLeftSidebar") : t("tabs.openLeftSidebar")}
       onClick={onToggleLeftSidebar}
       onMouseDown={(e) => e.stopPropagation()}
-      title={isLeftSidebarOpen ? t("tabs.closeLeftSidebar") : t("tabs.openLeftSidebar")}
-      className={HEADER_ICON_BTN}
-      whileHover={{ scale: 1.08 }}
+
       whileTap={{ scale: 0.92 }}
       transition={motionTransitions.fast}
     >
       {isLeftSidebarOpen ? (
         <PanelLeftClose className="size-4" />
       ) : (
-        <PanelLeftOpen className="size-4 text-foreground" />
+        <PanelLeftOpen className="size-4" />
       )}
-    </motion.button>,
+    </MotionIconButton>,
     "left",
     isLeftSidebarOpen,
     isLeftDockPinned,
@@ -736,22 +767,21 @@ export function HeaderTabs({
   )
 
   const rightSidebarToggle = withVisibilityMenu(
-    <motion.button
-      type="button"
+    <MotionIconButton
+      size="icon-sm"
+      label={isRightSidebarOpen ? t("tabs.closeRightSidebar") : t("tabs.openRightSidebar")}
       onClick={onToggleRightSidebar}
       onMouseDown={(e) => e.stopPropagation()}
-      title={isRightSidebarOpen ? t("tabs.closeRightSidebar") : t("tabs.openRightSidebar")}
-      className={HEADER_ICON_BTN}
-      whileHover={{ scale: 1.08 }}
+
       whileTap={{ scale: 0.92 }}
       transition={motionTransitions.fast}
     >
       {isRightSidebarOpen ? (
         <PanelRightClose className="size-4" />
       ) : (
-        <PanelRightOpen className="size-4 text-foreground" />
+        <PanelRightOpen className="size-4" />
       )}
-    </motion.button>,
+    </MotionIconButton>,
     "right",
     isRightSidebarOpen,
     isRightDockPinned,
@@ -766,16 +796,15 @@ export function HeaderTabs({
     >
       <TabsMenu
         trigger={
-          <motion.button
-            type="button"
-            title={t("tabs.tabMenu")}
-            className={HEADER_ICON_BTN}
-            whileHover={{ scale: 1.08 }}
+          <MotionIconButton
+            size="icon-sm"
+            label={t("tabs.tabMenu")}
+
             whileTap={{ scale: 0.92 }}
             transition={motionTransitions.fast}
           >
             <ChevronDown className="size-4" />
-          </motion.button>
+          </MotionIconButton>
         }
         tabs={tabs}
         activeTabKey={activeTabKey}
@@ -796,9 +825,10 @@ export function HeaderTabs({
 
   return (
     <header
+      data-glass-frame=""
       className={cn(
         "relative z-30 flex h-11 select-none items-stretch",
-        hideCenterStrip ? "pointer-events-none bg-transparent" : "bg-background",
+        hideCenterStrip ? "pointer-events-none bg-transparent" : "bg-surface",
       )}
       onDoubleClick={(event) => {
         if ((event.target as HTMLElement).closest("button, a, input, select, [role='button']"))
@@ -816,13 +846,15 @@ export function HeaderTabs({
       {controlsSide === "left" ? (
         <div
           data-window-controls-spacer="left"
-          className="pointer-events-auto w-[80px] shrink-0 bg-background"
+          data-glass-frame=""
+          className="pointer-events-auto w-[80px] shrink-0 bg-surface"
           onMouseDown={handleDragStart}
         />
       ) : (
         <div
           data-sidebar-toggle-slot="left"
-          className="pointer-events-auto flex shrink-0 items-center justify-center bg-background"
+          data-glass-frame=""
+          className="pointer-events-auto flex shrink-0 items-center justify-center bg-surface"
           style={{ width: ACTIVITY_BAR_WIDTH }}
           onMouseDown={handleDragStart}
         >
@@ -832,12 +864,101 @@ export function HeaderTabs({
 
       {/* Workspace switcher (left panel header column, only when panel open) */}
       <motion.div
-        className="pointer-events-auto flex shrink-0 items-center overflow-hidden bg-background"
+        data-glass-frame=""
+        className="pointer-events-auto flex shrink-0 items-center overflow-hidden bg-surface"
         style={{ width: leftHeaderWidth }}
-        aria-hidden={!isLeftSidebarOpen || undefined}
         onMouseDown={handleDragStart}
       >
-        <div className="flex min-w-0 flex-1 items-center px-3">
+        {/* "Create", first in the column: right beside the left panel's toggle, open or closed
+            (on macOS past the toggle, which stands over the column's start). */}
+        <div
+          className="flex shrink-0 justify-start"
+          style={{
+            width: CREATE_SLOT,
+            marginLeft: controlsSide === "left" ? MACOS_LEFT_TOGGLE_CLEARANCE : 0,
+          }}
+        >
+          <ContextMenu>
+            <ContextMenuTrigger asChild>
+              <MotionIconButton
+                size="icon-sm"
+                label={t("filesPanel.create")}
+                onMouseDown={(e) => e.stopPropagation()}
+                onClick={() => {
+                  usePanelSectionsStore.getState().requestCreate("dialog")
+                }}
+              >
+                <SquarePen className="size-4" />
+              </MotionIconButton>
+            </ContextMenuTrigger>
+            <ContextMenuContent className="w-56 border-line bg-surface-overlay text-fg">
+              <ContextMenuItem
+                className="flex items-center gap-2 text-ui"
+                onSelect={() => usePanelSectionsStore.getState().requestCreate("note")}
+              >
+                <FileText className="size-3.5 text-fg-muted" />
+                {t("newItem.note")}
+              </ContextMenuItem>
+              {templatesEnabled && (
+                <ContextMenuItem
+                  className="flex items-center gap-2 text-ui"
+                  onSelect={() => usePanelSectionsStore.getState().requestCreate("template")}
+                >
+                  <Files className="size-3.5 text-fg-muted" />
+                  {t("newItem.template")}
+                </ContextMenuItem>
+              )}
+              {openDaily && (
+                <ContextMenuItem
+                  className="flex items-center gap-2 text-ui"
+                  onSelect={() => usePanelSectionsStore.getState().requestCreate("daily")}
+                >
+                  <Calendar className="size-3.5 text-fg-muted" />
+                  {t("newItem.daily")}
+                </ContextMenuItem>
+              )}
+              <ContextMenuSeparator />
+              <ContextMenuItem
+                className="flex items-center gap-2 text-ui"
+                onSelect={() => usePanelSectionsStore.getState().requestCreate("folder")}
+              >
+                <FolderPlus className="size-3.5 text-fg-muted" />
+                {t("newItem.folder")}
+              </ContextMenuItem>
+              {canCreateCanvas && (
+                <ContextMenuItem
+                  className="flex items-center gap-2 text-ui"
+                  onSelect={() => usePanelSectionsStore.getState().requestCreate("canvas")}
+                >
+                  <LayoutGrid className="size-3.5 text-fg-muted" />
+                  {t("newItem.canvas")}
+                </ContextMenuItem>
+              )}
+              {canCreateSketch && (
+                <ContextMenuItem
+                  className="flex items-center gap-2 text-ui"
+                  onSelect={() => usePanelSectionsStore.getState().requestCreate("sketch")}
+                >
+                  <PenLine className="size-3.5 text-fg-muted" />
+                  {t("newItem.sketch")}
+                </ContextMenuItem>
+              )}
+              {canCreateDatabase && (
+                <ContextMenuItem
+                  className="flex items-center gap-2 text-ui"
+                  onSelect={() => usePanelSectionsStore.getState().requestCreate("database")}
+                >
+                  <Database className="size-3.5 text-fg-muted" />
+                  {t("newItem.database")}
+                </ContextMenuItem>
+              )}
+            </ContextMenuContent>
+          </ContextMenu>
+        </div>
+        <div
+          className="flex min-w-0 flex-1 items-center overflow-hidden pl-1"
+          aria-hidden={!isLeftSidebarOpen || undefined}
+        >
           {showWorkspacePicker && (
             <WorkspacePicker
               vaults={vaults}
@@ -846,26 +967,27 @@ export function HeaderTabs({
               onAdd={onAddVault}
               onManage={onManageVaults}
             >
-              <motion.button
+              <Button
+                variant="row"
+                size={null}
                 type="button"
                 title={t("vaultPicker.vaults")}
-                className="flex min-w-0 items-center gap-2 rounded px-2 py-1 text-left outline-none hover:bg-accent"
+                className="w-auto gap-2 rounded px-2 py-1 whitespace-normal focus-visible:bg-surface-hover"
                 onMouseDown={(e) => e.stopPropagation()}
-                whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
                 transition={motionTransitions.fast}
               >
-                <FolderOpen className="size-3.5 shrink-0 text-muted-foreground" />
+                <FolderOpen className="size-3.5 shrink-0 text-fg-muted" />
                 <span className="min-w-0 flex-1 leading-tight">
-                  <span className="block whitespace-nowrap text-[8px] font-medium uppercase tracking-[0.1em] text-muted-foreground">
+                  <span className="block whitespace-nowrap text-3xs font-medium uppercase tracking-widest text-fg-muted">
                     {t("vaultPicker.workspaceLabel")}
                   </span>
-                  <span className="block truncate text-sm font-medium text-foreground">
+                  <span className="block truncate text-sm font-medium text-fg">
                     {vaultName ?? t("workspace.name")}
                   </span>
                 </span>
-                <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
-              </motion.button>
+                <ChevronDown className="size-3.5 shrink-0 text-fg-muted" />
+              </Button>
             </WorkspacePicker>
           )}
         </div>
@@ -876,14 +998,10 @@ export function HeaderTabs({
       {hideCenterStrip ? (
         <div className="pointer-events-none flex min-w-0 flex-1" />
       ) : (
-        <div
+        <motion.div
           data-pane-tab-bar={paneId}
-          data-pane-edge-aligned={
-            isLeftDockPinned &&
-            (controlsSide !== "left" || (isLeftSidebarOpen && leftTreeWidth > 0))
-              ? true
-              : undefined
-          }
+          style={{ "--amby-edge-join": leftEdgeJoin } as MotionStyle}
+          data-pane-edge-aligned={isLeftDockPinned && leftTreeWidth > 0 ? true : undefined}
           className="pointer-events-auto flex min-w-0 flex-1 items-center gap-1 pl-0 pr-1"
         >
           <TabList className="flex h-full min-w-0 max-w-full shrink items-center gap-1 overflow-hidden px-2 -mx-2">
@@ -916,21 +1034,20 @@ export function HeaderTabs({
             </AnimatePresence>
           </TabList>
 
-          <motion.button
-            type="button"
-            title={t("tabs.newTab")}
+          <MotionIconButton
+            size="icon-sm"
+            label={t("tabs.newTab")}
             data-spotlight-origin="new-tab"
             onClick={onOpenPlusModal}
-            className={HEADER_ICON_BTN}
-            whileHover={{ scale: 1.08 }}
+
             whileTap={{ scale: 0.92 }}
             transition={motionTransitions.fast}
           >
             <Plus className="size-4" />
-          </motion.button>
+          </MotionIconButton>
 
           <div className="h-full flex-1 cursor-default" onMouseDown={handleEmptySpaceMouseDown} />
-        </div>
+        </motion.div>
       )}
 
       {/* View controls cluster — kept in the flex flow, so the editor strip
@@ -951,8 +1068,9 @@ export function HeaderTabs({
       )}
       {/* Match the exact body panel width so tabs end on the panel divider. */}
       <motion.div
+        data-glass-frame=""
         style={{ width: rightColumnWidth }}
-        className="pointer-events-auto shrink-0 bg-background"
+        className="pointer-events-auto shrink-0 bg-surface"
         onMouseDown={handleDragStart}
       />
 
@@ -960,7 +1078,8 @@ export function HeaderTabs({
       {controlsSide !== "right" && rightPanelEnabled && (
         <div
           data-sidebar-toggle-slot="right"
-          className="pointer-events-auto flex shrink-0 items-center justify-center bg-background"
+          data-glass-frame=""
+          className="pointer-events-auto flex shrink-0 items-center justify-center bg-surface"
           style={{ width: ACTIVITY_BAR_WIDTH }}
           onMouseDown={handleDragStart}
         >
@@ -974,7 +1093,7 @@ export function HeaderTabs({
         <div
           data-window-controls="right"
           className={cn(
-            "amby-window-controls pointer-events-auto absolute right-0 top-0 z-20 flex h-11 items-center justify-end bg-background",
+            "amby-window-controls pointer-events-auto absolute right-0 top-0 z-20 flex h-11 items-center justify-end bg-surface",
             rightPanelEnabled ? "w-48" : "w-36",
           )}
         >
@@ -983,30 +1102,33 @@ export function HeaderTabs({
               {rightSidebarToggle}
             </div>
           )}
-          <button
-            type="button"
-            aria-label={t("settings.window.minimize")}
+          <IconButton
+            variant={null}
+            size="icon-lg"
+            label={t("settings.window.minimize")}
             onClick={() => isTauri() && getCurrentWindow().minimize()}
-            className="amby-window-control"
+            className="amby-window-control rounded-none"
           >
             <Minus className="size-3.5" />
-          </button>
-          <button
-            type="button"
-            aria-label={isMaximized ? t("settings.window.restore") : t("settings.window.maximize")}
+          </IconButton>
+          <IconButton
+            variant={null}
+            size="icon-lg"
+            label={isMaximized ? t("settings.window.restore") : t("settings.window.maximize")}
             onClick={() => isTauri() && getCurrentWindow().toggleMaximize()}
-            className="amby-window-control"
+            className="amby-window-control rounded-none"
           >
             {isMaximized ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />}
-          </button>
-          <button
-            type="button"
-            aria-label={t("settings.window.close")}
+          </IconButton>
+          <IconButton
+            variant={null}
+            size="icon-lg"
+            label={t("settings.window.close")}
             onClick={() => isTauri() && getCurrentWindow().close()}
-            className="amby-window-control amby-window-control--close"
+            className="amby-window-control amby-window-control--close rounded-none"
           >
             <X className="size-4" />
-          </button>
+          </IconButton>
         </div>
       )}
     </header>

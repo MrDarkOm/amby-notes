@@ -197,6 +197,10 @@ describe("ViewSettingsPanel", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Открывать запись/ }))
     fireEvent.click(await screen.findByRole("radio", { name: /В центре/ }))
     expect(openMode).toHaveBeenCalledWith("centerPeek")
+    fireEvent.click(screen.getByRole("radio", { name: /На этой странице/ }))
+    expect(openMode).toHaveBeenCalledWith("fullPage")
+    fireEvent.click(screen.getByRole("radio", { name: /В новой вкладке/ }))
+    expect(openMode).toHaveBeenCalledWith("newTab")
   })
 
   it("lets a board's columns be coloured from the group page, off by default", () => {
@@ -249,9 +253,11 @@ describe("ViewSettingsPanel", () => {
       fireEvent.click(screen.getByRole("button", { name: /Скрыть группу: Todo/ }))
       expect(hidden).toHaveBeenLastCalledWith(["a"])
       fireEvent.click(screen.getByRole("button", { name: "Скрыть все" }))
+      // A Status is never empty: its list has no "No value" group to hide.
       expect(hidden.mock.calls[hidden.mock.calls.length - 1][0]).toEqual(
-        expect.arrayContaining(["a", "b", "__empty__"]),
+        expect.arrayContaining(["a", "b"]),
       )
+      expect(hidden.mock.calls[hidden.mock.calls.length - 1][0]).not.toContain("__empty__")
     })
 
     it("chooses how the columns are sorted", async () => {

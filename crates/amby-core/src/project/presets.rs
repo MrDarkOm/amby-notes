@@ -508,6 +508,7 @@ pub fn plan(
             view,
             icon,
             template_id: template.as_ref().map(|t| t.template_id.clone()),
+            extra_views: Vec::new(),
         },
         template,
         links,

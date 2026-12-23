@@ -27,6 +27,7 @@ import {
   Trash2,
   Unlink,
   ArrowLeftRight,
+  Bot,
 } from "lucide-react"
 
 import type { TreeItem } from "../sidebar-tree"
@@ -42,7 +43,7 @@ import type { DocumentViewMode, EditorLayer } from "./use-document-view-mode"
 import { NotePagesDossierContext } from "./note-pages-context"
 import type { LayerKind } from "./document-actions"
 
-const MUTED = "size-3.5 text-muted-foreground"
+const MUTED = "size-3.5 text-fg-muted"
 
 export interface DocumentMenuArgs {
   hasDocument: boolean
@@ -79,9 +80,10 @@ export interface DocumentMenuArgs {
   onRequestMove?: () => void
   onRequestMerge?: () => void
   onCopyPath: (kind: "app" | "vault" | "absolute") => void
-  onExportPdf: () => void
   onExportCsv?: () => void
   onExportSqlite?: () => void
+  /** A database only, and only where the instructions can be made (not the browser fallback). */
+  onCopyAgentGuide?: () => void
   onExportImage?: (format: "png" | "jpg") => void
   onShowInExplorer?: () => void
   onRequestRename?: () => void
@@ -127,9 +129,9 @@ export function useDocumentMenuGroups({
   onRequestMove,
   onRequestMerge,
   onCopyPath,
-  onExportPdf,
   onExportCsv,
   onExportSqlite,
+  onCopyAgentGuide,
   onExportImage,
   onShowInExplorer,
   onRequestRename,
@@ -379,7 +381,7 @@ export function useDocumentMenuGroups({
             {
               id: `delete-${layer.kind}`,
               label: <span>{layer.deleteLabel}</span>,
-              icon: <LayerIcon className="size-3.5 text-destructive" />,
+              icon: <LayerIcon className="size-3.5 text-danger" />,
               destructive: true,
               onSelect: () => onDeleteLayer?.(layer.kind),
             },
@@ -399,7 +401,7 @@ export function useDocumentMenuGroups({
     {
       id: "favorite",
       label: isFavorite ? t("tree.removeBookmark") : t("tree.addBookmark"),
-      icon: isFavorite ? <Star className="size-3.5 fill-current text-primary" /> : icon(Star),
+      icon: isFavorite ? <Star className="size-3.5 fill-current text-accent" /> : icon(Star),
       disabled: off || !onToggleFavorite,
       onSelect: onToggleFavorite,
     },
@@ -434,53 +436,44 @@ export function useDocumentMenuGroups({
       : []),
   ]
 
-  const exportRow: PageMenuItem =
-    activeLayer === "editor"
-      ? {
-          id: "export-pdf",
-          label: t("docEditor.exportPdf"),
-          icon: icon(FileDown),
-          disabled: off,
-          onSelect: onExportPdf,
-        }
-      : {
-          id: "export",
-          label: t("docEditor.export"),
-          icon: icon(FileDown),
-          disabled: off,
-          submenuWidth: "w-48",
-          submenu: [
-            activeLayer === "database"
-              ? [
-                  {
-                    id: "export-csv",
-                    label: t("docEditor.exportCsv"),
-                    icon: icon(FileDown),
-                    onSelect: onExportCsv,
-                  },
-                  {
-                    id: "export-sqlite",
-                    label: t("docEditor.exportSqlite"),
-                    icon: icon(FileDown),
-                    onSelect: onExportSqlite,
-                  },
-                ]
-              : [
-                  {
-                    id: "export-png",
-                    label: t("docEditor.exportPng"),
-                    icon: icon(FileDown),
-                    onSelect: () => onExportImage?.("png"),
-                  },
-                  {
-                    id: "export-jpg",
-                    label: t("docEditor.exportJpg"),
-                    icon: icon(FileDown),
-                    onSelect: () => onExportImage?.("jpg"),
-                  },
-                ],
+  const exportRow: PageMenuItem = {
+    id: "export",
+    label: t("docEditor.export"),
+    icon: icon(FileDown),
+    disabled: off,
+    submenuWidth: "w-48",
+    submenu: [
+      activeLayer === "database"
+        ? [
+            {
+              id: "export-csv",
+              label: t("docEditor.exportCsv"),
+              icon: icon(FileDown),
+              onSelect: onExportCsv,
+            },
+            {
+              id: "export-sqlite",
+              label: t("docEditor.exportSqlite"),
+              icon: icon(FileDown),
+              onSelect: onExportSqlite,
+            },
+          ]
+        : [
+            {
+              id: "export-png",
+              label: t("docEditor.exportPng"),
+              icon: icon(FileDown),
+              onSelect: () => onExportImage?.("png"),
+            },
+            {
+              id: "export-jpg",
+              label: t("docEditor.exportJpg"),
+              icon: icon(FileDown),
+              onSelect: () => onExportImage?.("jpg"),
+            },
           ],
-        }
+    ],
+  }
 
   const fileGroup: PageMenuItem[] = [
     {
@@ -511,7 +504,18 @@ export function useDocumentMenuGroups({
         })),
       ],
     },
-    exportRow,
+    ...(activeLayer === "editor" ? [] : [exportRow]),
+    ...(activeLayer === "database" && onCopyAgentGuide
+      ? [
+          {
+            id: "copy-agent-guide",
+            label: t("docEditor.copyAgentGuide"),
+            icon: icon(Bot),
+            disabled: off,
+            onSelect: onCopyAgentGuide,
+          },
+        ]
+      : []),
   ]
 
   const removeGroup: PageMenuItem[] = [

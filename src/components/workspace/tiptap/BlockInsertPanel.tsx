@@ -1,5 +1,6 @@
 "use client"
 
+import { Button } from "@/components/ui/button"
 import { insertImageBlock } from "./image-placement"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
@@ -59,7 +60,13 @@ export function BlockInsertPanel({
   const [typedQuery, setQuery] = React.useState("")
   const typesInNote = source === "slash"
   const query = typesInNote ? (slashQuery ?? "") : typedQuery
-  const [active, setActive] = React.useState(0)
+  const [active, setActiveRow] = React.useState(0)
+  // The keys read and move the choice here: the next key can come before the list is redrawn.
+  const activeRef = React.useRef(0)
+  const setActive = React.useCallback((index: number) => {
+    activeRef.current = index
+    setActiveRow(index)
+  }, [])
   const [urlValue, setUrlValue] = React.useState("")
   const [urlPurpose, setUrlPurpose] = React.useState<UrlPurpose>("image")
   const searchRef = React.useRef<HTMLInputElement>(null)
@@ -103,9 +110,10 @@ export function BlockInsertPanel({
     if (typesInNote && mode === "list" && query.trim() && filtered.length === 0) onClose()
   }, [filtered.length, mode, onClose, query, typesInNote])
 
-  React.useEffect(() => {
+  // Before the new list is painted, so that a late reset cannot undo a key pressed on it.
+  React.useLayoutEffect(() => {
     setActive(0)
-  }, [query, mode])
+  }, [query, mode, setActive])
 
   // The arrows can move the choice below the fold of the list. Hovering must not
   // scroll it: the row would slide from under the pointer just before the click. The row
@@ -214,23 +222,24 @@ export function BlockInsertPanel({
         return true
       }
       if (isEnterKey(event) || event.key === "Tab") {
-        const item = filtered[active]
+        const item = filtered[activeRef.current]
         if (item) choose(item)
         return true
       }
       if (event.key === "ArrowDown") {
         movedByKeyRef.current = true
-        if (filtered.length > 0) setActive((a) => (a + 1) % filtered.length)
+        if (filtered.length > 0) setActive((activeRef.current + 1) % filtered.length)
         return true
       }
       if (event.key === "ArrowUp") {
         movedByKeyRef.current = true
-        if (filtered.length > 0) setActive((a) => (a - 1 + filtered.length) % filtered.length)
+        if (filtered.length > 0)
+          setActive((activeRef.current - 1 + filtered.length) % filtered.length)
         return true
       }
       return false
     },
-    [active, choose, filtered, mode, onClose],
+    [choose, filtered, mode, onClose, setActive],
   )
 
   function onListKeyDown(e: React.KeyboardEvent<HTMLInputElement | HTMLDivElement>) {
@@ -309,6 +318,7 @@ export function BlockInsertPanel({
                       aria-selected={active === idx}
                       disabled={disabled}
                       className={
+                        /* The listbox option is a compound editor hit area for a block name and hint. */
                         "amby-block-row" +
                         (active === idx ? " is-active" : "") +
                         (disabled ? " is-disabled" : "")
@@ -316,7 +326,6 @@ export function BlockInsertPanel({
                       onMouseMove={(event) => {
                         if (pointerReallyMoved(pointerRef, event)) setActive(idx)
                       }}
-                      whileHover={disabled ? undefined : { x: 2 }}
                       whileTap={disabled ? undefined : { scale: 0.99 }}
                       transition={motionTransitions.fast}
                       onClick={() => choose(item)}
@@ -333,9 +342,15 @@ export function BlockInsertPanel({
             )}
           </div>
           <div className="amby-block-panel-footer">
-            <button type="button" className="amby-block-panel-close" onClick={onClose}>
+            <Button
+              variant={null}
+              size={null}
+              type="button"
+              className="amby-block-panel-close h-auto min-w-0 shrink text-left whitespace-normal font-normal"
+              onClick={onClose}
+            >
               {t("blockPanel.close")}
-            </button>
+            </Button>
           </div>
         </>
       )}
@@ -356,12 +371,24 @@ export function BlockInsertPanel({
             onMouseDown={(e) => e.stopPropagation()}
           />
           <div className="amby-block-panel-url-actions">
-            <button type="button" onClick={() => setMode("list")}>
+            <Button
+              variant={null}
+              size={null}
+              className="h-auto min-w-0 shrink text-left whitespace-normal font-normal"
+              type="button"
+              onClick={() => setMode("list")}
+            >
               {t("blockPanel.back")}
-            </button>
-            <button type="button" className="is-primary" onClick={applyUrl}>
+            </Button>
+            <Button
+              variant={null}
+              size={null}
+              type="button"
+              className="is-primary h-auto min-w-0 shrink text-left whitespace-normal font-normal"
+              onClick={applyUrl}
+            >
               {t("blockPanel.insert")}
-            </button>
+            </Button>
           </div>
         </div>
       )}

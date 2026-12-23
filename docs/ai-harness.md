@@ -334,6 +334,15 @@ Revoking a grant forbids new substantive writes, including compensation; the hos
 may finish the audit and read-only reconciliation of the operation that has begun. Applying
 recovery to data after revocation requires the user's current permission.
 
+### 8.1 Current panel baseline for write tools
+
+In the shipped panel every MCP write tool is a proposal: the shared implementation runs with
+`dryRun` to make the preview, and the same call runs for real when the user applies the card (or
+their approval mode does), refused as `outdated` if the files the preview touched changed. The
+approval kind of each tool (`content`, `structural`, `always`) is one table; a deletion,
+recovery and any unknown tool always wait. See
+[the panel tool plan, section 5](road/ai-panel-tools.md#5-every-mcp-tool-in-the-panel-owner-decision-2026-12-05).
+
 ## 9. Skills, memory, and learning
 
 ### 9.1 Skill contract

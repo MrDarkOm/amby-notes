@@ -1,5 +1,6 @@
 "use client"
 
+import { Button } from "@/components/ui/button"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { AlertCircle, AlertTriangle, CheckCircle2, Workflow } from "lucide-react"
@@ -53,57 +54,72 @@ export function CanvasMermaidDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-xl border-border bg-background p-6 text-foreground shadow-2xl">
+      <DialogContent className="max-w-xl border-line bg-surface p-6 text-fg shadow-4">
         <DialogHeader>
           <div className="flex items-center gap-2">
-            <Workflow className="size-5 text-primary" />
+            <Workflow className="size-5 text-accent" />
             <DialogTitle className="text-base font-semibold">
               {t("canvas.mermaidTitle")}
             </DialogTitle>
           </div>
-          <p className="text-xs text-muted-foreground">{t("canvas.mermaidDesc")}</p>
+          <p className="text-xs text-fg-muted">{t("canvas.mermaidDesc")}</p>
         </DialogHeader>
 
         <div className="flex flex-col gap-3 pt-2">
-          <div className="flex items-center justify-between text-xs text-muted-foreground">
+          <div className="flex items-center justify-between text-xs text-fg-muted">
             <span>{t("canvas.mermaidDirection")}:</span>
             <div className="flex items-center gap-1">
-              <button
+              <Button
+                variant={null}
+                size={null}
                 type="button"
                 onClick={() => setDirectionOverride("auto")}
                 className={cn(
-                  "rounded px-2 py-0.5 text-xs",
-                  directionOverride === "auto"
-                    ? "bg-primary text-primary-foreground font-medium"
-                    : "bg-muted text-muted-foreground hover:bg-accent",
+                  cn(
+                    "rounded px-2 py-0.5 text-xs",
+                    directionOverride === "auto"
+                      ? "bg-accent text-fg-on-accent font-medium"
+                      : "bg-surface-sunken text-fg-muted hover:bg-surface-hover",
+                  ),
+                  "h-auto min-w-0 shrink text-left whitespace-normal font-normal",
                 )}
               >
                 {t("canvas.mermaidDirectionAuto")}
-              </button>
-              <button
+              </Button>
+              <Button
+                variant={null}
+                size={null}
                 type="button"
                 onClick={() => setDirectionOverride("TD")}
                 className={cn(
-                  "rounded px-2 py-0.5 text-xs",
-                  directionOverride === "TD"
-                    ? "bg-primary text-primary-foreground font-medium"
-                    : "bg-muted text-muted-foreground hover:bg-accent",
+                  cn(
+                    "rounded px-2 py-0.5 text-xs",
+                    directionOverride === "TD"
+                      ? "bg-accent text-fg-on-accent font-medium"
+                      : "bg-surface-sunken text-fg-muted hover:bg-surface-hover",
+                  ),
+                  "h-auto min-w-0 shrink text-left whitespace-normal font-normal",
                 )}
               >
                 {t("canvas.mermaidDirectionTD")}
-              </button>
-              <button
+              </Button>
+              <Button
+                variant={null}
+                size={null}
                 type="button"
                 onClick={() => setDirectionOverride("LR")}
                 className={cn(
-                  "rounded px-2 py-0.5 text-xs",
-                  directionOverride === "LR"
-                    ? "bg-primary text-primary-foreground font-medium"
-                    : "bg-muted text-muted-foreground hover:bg-accent",
+                  cn(
+                    "rounded px-2 py-0.5 text-xs",
+                    directionOverride === "LR"
+                      ? "bg-accent text-fg-on-accent font-medium"
+                      : "bg-surface-sunken text-fg-muted hover:bg-surface-hover",
+                  ),
+                  "h-auto min-w-0 shrink text-left whitespace-normal font-normal",
                 )}
               >
                 {t("canvas.mermaidDirectionLR")}
-              </button>
+              </Button>
             </div>
           </div>
 
@@ -112,13 +128,13 @@ export function CanvasMermaidDialog({
             onChange={(e) => setCode(e.target.value)}
             placeholder={t("canvas.mermaidCodePlaceholder")}
             rows={8}
-            className="w-full resize-none rounded-md border border-border bg-card p-3 font-mono text-xs text-foreground outline-none focus:ring-1 focus:ring-ring"
+            className="w-full resize-none rounded-md border border-line bg-surface-raised p-3 font-mono text-xs text-fg outline-hidden focus:ring-1 focus:ring-focus"
           />
 
           {/* Diagnostics and preview stats */}
-          <div className="flex flex-col gap-1 rounded-md border border-border/60 bg-muted/30 p-2.5 text-xs">
+          <div className="flex flex-col gap-1 rounded-md border border-line/60 bg-surface-sunken/30 p-2.5 text-xs">
             {parsed.isValid ? (
-              <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
+              <div className="flex items-center gap-2 text-success-fg">
                 <CheckCircle2 className="size-3.5 shrink-0" />
                 <span>
                   {t("canvas.mermaidSyntaxValid")} ·{" "}
@@ -127,7 +143,7 @@ export function CanvasMermaidDialog({
                 </span>
               </div>
             ) : code.trim() ? (
-              <div className="flex items-center gap-2 text-destructive">
+              <div className="flex items-center gap-2 text-danger">
                 <AlertCircle className="size-3.5 shrink-0" />
                 <span>
                   {parsed.diagnostics.find((d) => d.severity === "error")?.message ??
@@ -135,16 +151,13 @@ export function CanvasMermaidDialog({
                 </span>
               </div>
             ) : (
-              <span className="text-muted-foreground">{t("canvas.mermaidEmptyInput")}</span>
+              <span className="text-fg-muted">{t("canvas.mermaidEmptyInput")}</span>
             )}
 
             {parsed.diagnostics
               .filter((d) => d.severity === "warning")
               .map((w, idx) => (
-                <div
-                  key={idx}
-                  className="flex items-center gap-2 text-amber-600 dark:text-amber-400 text-[11px]"
-                >
+                <div key={idx} className="flex items-center gap-2 text-warning-fg text-2xs">
                   <AlertTriangle className="size-3 shrink-0" />
                   <span>{w.message}</span>
                 </div>
@@ -152,26 +165,33 @@ export function CanvasMermaidDialog({
           </div>
 
           <div className="flex items-center justify-end gap-2 pt-2">
-            <button
+            <Button
+              variant="outline"
+              size={null}
               type="button"
               onClick={() => onOpenChange(false)}
-              className="rounded-md border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:bg-accent"
+              className="rounded-md border-line bg-surface-raised px-3 py-1.5 text-xs font-medium text-fg hover:bg-surface-hover h-auto min-w-0 shrink text-left whitespace-normal shadow-none dark:border-line dark:bg-surface-raised dark:hover:bg-surface-hover"
             >
               {t("canvas.cancel")}
-            </button>
-            <button
+            </Button>
+            <Button
+              variant={null}
+              size={null}
               type="button"
               disabled={!parsed.isValid}
               onClick={handleInsert}
               className={cn(
-                "rounded-md px-3 py-1.5 text-xs font-medium",
-                parsed.isValid
-                  ? "bg-primary text-primary-foreground hover:bg-primary/90"
-                  : "bg-muted text-muted-foreground cursor-not-allowed opacity-50",
+                cn(
+                  "rounded-md px-3 py-1.5 text-xs font-medium",
+                  parsed.isValid
+                    ? "bg-accent text-fg-on-accent hover:bg-accent/90"
+                    : "bg-surface-sunken text-fg-muted cursor-not-allowed opacity-50",
+                ),
+                "h-auto min-w-0 shrink text-left whitespace-normal ",
               )}
             >
               {t("canvas.mermaidInsert")}
-            </button>
+            </Button>
           </div>
         </div>
       </DialogContent>

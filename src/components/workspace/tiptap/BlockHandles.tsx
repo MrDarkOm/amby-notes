@@ -11,6 +11,8 @@ import { createPortal } from "react-dom"
 import type { Editor } from "@tiptap/react"
 import { GripVertical } from "lucide-react"
 import { animate } from "motion/react"
+import { useTranslation } from "react-i18next"
+import { isEnterKey } from "@/lib/keyboard"
 import { motionTransition, motionTransitions } from "@/lib/motion-config"
 import { BlockActionsPanel } from "./BlockActionsPanel"
 import { BlockInsertPanel } from "./BlockInsertPanel"
@@ -28,6 +30,7 @@ interface BlockHandlesProps {
 }
 
 export function BlockHandles({ editor, vaultPath, notePath }: BlockHandlesProps) {
+  const { t } = useTranslation()
   const [handle, setHandle] = React.useState<HandleState>({
     visible: false,
     mode: "block",
@@ -255,6 +258,23 @@ export function BlockHandles({ editor, vaultPath, notePath }: BlockHandlesProps)
     if (node) openInsertAt(handle.nodePos + node.nodeSize)
   }
 
+  function toggleActions() {
+    setInsertPanel({ open: false, anchorPos: -1 })
+    window.dispatchEvent(new Event(CLOSE_EDITOR_MENUS_EVENT))
+    setActionsOpen((open) => {
+      if (open) {
+        pinnedTargetRef.current = null
+        return false
+      }
+      pinnedTargetRef.current = {
+        mode: "block",
+        nodePos: handle.nodePos,
+        nodeType: handle.nodeType,
+      }
+      return true
+    })
+  }
+
   function duplicateBlock() {
     const node = editor.state.doc.nodeAt(handle.nodePos)
     if (!node) return
@@ -292,7 +312,9 @@ export function BlockHandles({ editor, vaultPath, notePath }: BlockHandlesProps)
     >
       <button
         type="button"
-        className="amby-block-handle-btn amby-block-handle-grip"
+        className={
+          /* This is the drag handle for the editor block. */ "amby-block-handle-btn amby-block-handle-grip"
+        }
         onMouseDown={(e) => e.preventDefault()}
         onPointerDown={(event) => {
           // Close an already-open menu synchronously. Waiting for pointerup is
@@ -311,21 +333,16 @@ export function BlockHandles({ editor, vaultPath, notePath }: BlockHandlesProps)
         }}
         onContextMenu={(e) => {
           e.preventDefault()
-          setInsertPanel({ open: false, anchorPos: -1 })
-          window.dispatchEvent(new Event(CLOSE_EDITOR_MENUS_EVENT))
-          setActionsOpen((open) => {
-            if (open) {
-              pinnedTargetRef.current = null
-              return false
-            }
-            pinnedTargetRef.current = {
-              mode: "block",
-              nodePos: handle.nodePos,
-              nodeType: handle.nodeType,
-            }
-            return true
-          })
+          toggleActions()
         }}
+        onKeyDown={(event) => {
+          if (!isEnterKey(event) && event.key !== " ") return
+          event.preventDefault()
+          toggleActions()
+        }}
+        aria-label={t("blockPanel.handleLabel")}
+        aria-haspopup="menu"
+        aria-expanded={actionsOpen}
       >
         <GripVertical className="size-3.5" />
       </button>

@@ -46,6 +46,7 @@ impl QueryFailure {
             "invalidFilter" | "invalidOperand" | "invalidSort" | "filterTooDeep" => {
                 FailureReason::InvalidConfig
             }
+            "invalidRelationConfig" => FailureReason::RelationInvalid,
             _ => FailureReason::Failed,
         }
     }
@@ -228,13 +229,12 @@ pub fn query_database(
     } else {
         "1 = 1".to_owned()
     };
-    let search_sql = request
-        .search
-        .as_deref()
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(|value| compile_search(value, &mut bindings))
-        .unwrap_or_else(|| "1 = 1".to_owned());
+    let mut search_bindings = Vec::new();
+    let (search_cte, search_join) = compile_search(
+        request.search.as_deref(),
+        &request.database_id,
+        &mut search_bindings,
+    );
     let count_bindings = bindings.clone();
     let cursor_sql = cursor
         .as_ref()
@@ -243,9 +243,10 @@ pub fn query_database(
     bindings.push(Value::Integer(i64::from(request.page.limit) + 1));
     let sort_keys = sorts
         .iter()
-        .map(|sort| sort.expression.as_str())
-        .collect::<Vec<_>>()
-        .join(", ");
+        .enumerate()
+        .map(|(index, sort)| format!("{} AS sort_key_{index}", sort.expression))
+        .collect::<Vec<_>>();
+    let sort_keys = sort_keys.join(", ");
     let joins = sorts
         .iter()
         .map(|sort| sort.join_sql.as_str())
@@ -261,15 +262,50 @@ pub fn query_database(
         })
         .collect::<Vec<_>>()
         .join(", ");
-    let sql = format!(
-        "SELECT m.note_id, n.title, m.relative_path, m.parent_note_id, m.depth, m.category_path, COALESCE(r.revision, ''), {sort_keys} FROM db_members m JOIN notes n ON n.id = m.note_id LEFT JOIN db_record_revisions r ON r.database_id = m.database_id AND r.note_id = m.note_id {joins} WHERE m.database_id = ? AND ({filter_sql}) AND ({search_sql}) {cursor_sql} ORDER BY {order}, m.note_id ASC LIMIT ?"
+    let page_sql = format!(
+        "SELECT m.note_id, n.title, m.relative_path, m.parent_note_id, m.depth, m.category_path, COALESCE(r.revision, ''), {sort_keys} FROM db_members m JOIN notes n ON n.id = m.note_id LEFT JOIN db_record_revisions r ON r.database_id = m.database_id AND r.note_id = m.note_id {joins} {search_join} WHERE m.database_id = ? AND ({filter_sql}) {cursor_sql} ORDER BY {order}, m.note_id ASC LIMIT ?"
     );
+    let count_sql = format!(
+        "SELECT COUNT(*) AS row_count FROM db_members m JOIN notes n ON n.id = m.note_id {joins} {search_join} WHERE m.database_id = ? AND ({filter_sql})"
+    );
+    let searching = !search_cte.is_empty();
+    let sql = if searching {
+        search_bindings.extend(bindings);
+        search_bindings.extend(count_bindings.iter().cloned());
+        bindings = search_bindings;
+        let page_order = sorts
+            .iter()
+            .enumerate()
+            .map(|(index, sort)| {
+                format!(
+                    "page.sort_key_{index} {} NULLS {}",
+                    sort.direction, sort.nulls
+                )
+            })
+            .collect::<Vec<_>>()
+            .join(", ");
+        // The count is available even when a cursor returns no rows.
+        format!(
+            "WITH {search_cte} page AS ({page_sql}), total AS ({count_sql})
+                 SELECT page.*, total.row_count FROM total LEFT JOIN page ON 1
+                 ORDER BY {page_order}, page.note_id ASC"
+        )
+    } else {
+        page_sql
+    };
     let mut statement = conn.prepare(&sql).map_err(sql_failure)?;
     let mut rows = statement
         .query(params_from_iter(bindings))
         .map_err(sql_failure)?;
     let mut raw_rows = Vec::new();
+    let mut search_count = 0;
     while let Some(row) = rows.next().map_err(sql_failure)? {
+        if searching {
+            search_count = row.get::<_, i64>(7 + sorts.len()).map_err(sql_failure)?;
+        }
+        let Some(note_id) = row.get::<_, Option<String>>(0).map_err(sql_failure)? else {
+            break;
+        };
         let sort_keys = (0..sorts.len())
             .map(
                 |index| match row.get::<_, Value>(7 + index).map_err(sql_failure)? {
@@ -281,7 +317,7 @@ pub fn query_database(
             )
             .collect::<Result<Vec<_>, _>>()?;
         raw_rows.push(RawRow {
-            note_id: row.get(0).map_err(sql_failure)?,
+            note_id,
             title: row.get(1).map_err(sql_failure)?,
             relative_path: row.get(2).map_err(sql_failure)?,
             parent_note_id: row.get(3).map_err(sql_failure)?,
@@ -327,16 +363,16 @@ pub fn query_database(
             })
         })
         .flatten();
-    let count_sql = format!(
-        "SELECT COUNT(*) FROM db_members m JOIN notes n ON n.id = m.note_id {joins} WHERE m.database_id = ? AND ({filter_sql}) AND ({search_sql})"
-    );
-    let total_count = conn
-        .prepare(&count_sql)
-        .and_then(|mut statement| {
-            statement.query_row(params_from_iter(count_bindings), |row| row.get::<_, i64>(0))
-        })
-        .map_err(sql_failure)?
-        .max(0) as u64;
+    let total_count = if searching {
+        search_count
+    } else {
+        conn.prepare(&count_sql)
+            .and_then(|mut statement| {
+                statement.query_row(params_from_iter(count_bindings), |row| row.get::<_, i64>(0))
+            })
+            .map_err(sql_failure)?
+    }
+    .max(0) as u64;
     Ok(DatabaseQueryResult {
         database: DatabaseSummary {
             database_id: request.database_id.clone(),
@@ -411,18 +447,15 @@ pub fn aggregate_database(
     let _database_name = database_title
         .or_else(|| database_name(conn, &request.database_id).ok().flatten())
         .ok_or_else(|| QueryFailure::new("databaseNotFound", "database was not found"))?;
-    if let Some(search) = request
-        .search
-        .as_deref()
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-    {
-        // Keep the temporary search independent from the durable view.
-        let _ = search;
-    }
-
-    let (category_type, category_expr, mut bindings, label_expr, label_bindings) =
+    let mut bindings = Vec::new();
+    let (search_cte, search_join) = compile_search(
+        request.search.as_deref(),
+        &request.database_id,
+        &mut bindings,
+    );
+    let (category_type, category_expr, category_bindings, label_expr, label_bindings) =
         aggregate_field_plan(conn, &request.database_id, request.category.as_ref())?;
+    bindings.extend(category_bindings);
     let (measure_expr, measure_bindings) = aggregate_measure_plan(
         conn,
         &request.database_id,
@@ -436,13 +469,6 @@ pub fn aggregate_database(
     } else {
         "1 = 1".to_owned()
     };
-    let search_sql = request
-        .search
-        .as_deref()
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(|value| compile_search(value, &mut bindings))
-        .unwrap_or_else(|| "1 = 1".to_owned());
     bindings.extend(label_bindings);
     let label_expression = label_expr.unwrap_or_else(|| "base.category_key".to_owned());
     let category_expression = category_expr.unwrap_or_else(|| "NULL".to_owned());
@@ -455,7 +481,7 @@ pub fn aggregate_database(
         _ => unreachable!("aggregate_measure_plan validates the measure"),
     };
     let sql = format!(
-        "WITH base AS (SELECT m.note_id, {category_expression} AS category_key, {measure_expr} AS measure_value FROM db_members m JOIN notes n ON n.id = m.note_id WHERE m.database_id = ? AND ({filter_sql}) AND ({search_sql})) SELECT COALESCE(base.category_key, '__empty__') AS category_key, COALESCE({label_expression}, '') AS category_label, COUNT(DISTINCT base.note_id), {value_expression}, SUM(COUNT(DISTINCT base.note_id)) OVER () FROM base GROUP BY base.category_key ORDER BY COUNT(DISTINCT base.note_id) DESC, category_key ASC LIMIT ?"
+        "WITH {search_cte} base AS (SELECT m.note_id, {category_expression} AS category_key, {measure_expr} AS measure_value FROM db_members m JOIN notes n ON n.id = m.note_id {search_join} WHERE m.database_id = ? AND ({filter_sql})) SELECT COALESCE(base.category_key, '__empty__') AS category_key, COALESCE({label_expression}, '') AS category_label, COUNT(DISTINCT base.note_id), {value_expression}, SUM(COUNT(DISTINCT base.note_id)) OVER () FROM base GROUP BY base.category_key ORDER BY COUNT(DISTINCT base.note_id) DESC, category_key ASC LIMIT ?"
     );
     bindings.push(Value::Integer(i64::from(request.limit)));
     let mut statement = conn.prepare(&sql).map_err(sql_failure)?;
@@ -612,13 +638,33 @@ fn aggregate_measure_plan(
     ))
 }
 
-fn compile_search(value: &str, bindings: &mut Vec<Value>) -> String {
+fn compile_search(
+    search: Option<&str>,
+    database_id: &str,
+    bindings: &mut Vec<Value>,
+) -> (&'static str, &'static str) {
+    let Some(value) = search.map(str::trim).filter(|value| !value.is_empty()) else {
+        return ("", "");
+    };
     let pattern = format!("%{}%", like_escape(value));
-    // Search is deliberately restricted to indexed titles and user-facing
-    // property text. All values are bound; `%`, `_` and quotes remain data.
-    bindings.push(Value::Text(pattern.clone()));
-    bindings.push(Value::Text(pattern));
-    "(n.title LIKE ? ESCAPE '\\' COLLATE NOCASE OR EXISTS (SELECT 1 FROM db_values_fts f WHERE f.database_id = m.database_id AND f.note_id = m.note_id AND f.searchable_text LIKE ? ESCAPE '\\' COLLATE NOCASE))".to_owned()
+    bindings.extend([
+        Value::Text(database_id.to_owned()),
+        Value::Text(pattern.clone()),
+        Value::Text(database_id.to_owned()),
+        Value::Text(pattern),
+    ]);
+    // UNION collapses multiple matching properties and title/property overlap.
+    // The page and its count share one scan of the property text.
+    (
+        "search_matches(note_id) AS MATERIALIZED (
+            SELECT s.note_id FROM db_members s JOIN notes t ON t.id = s.note_id
+            WHERE s.database_id = ? AND t.title LIKE ? ESCAPE '\\' COLLATE NOCASE
+            UNION
+            SELECT f.note_id FROM db_values_fts f
+            WHERE f.database_id = ? AND f.searchable_text LIKE ? ESCAPE '\\' COLLATE NOCASE
+        ),",
+        "JOIN search_matches sm ON sm.note_id = m.note_id",
+    )
 }
 
 fn database_name(conn: &Connection, database_id: &str) -> Result<Option<String>, QueryFailure> {
@@ -743,6 +789,9 @@ fn manual_order_plan(order: Option<&[String]>) -> Result<Option<SortPlan>, Query
     }))
 }
 
+/// Sorts a stored value that is no option of its property after every option.
+const UNKNOWN_OPTION_RANK: i64 = 1_000_000;
+
 fn sort_plan(
     conn: &Connection,
     database_id: &str,
@@ -805,18 +854,25 @@ fn sort_plan(
                     ));
                 }
             };
-            let expression = if matches!(property_type.as_str(), "select" | "status") {
-                format!("CAST({alias}.{column} AS BLOB)")
+            let value_join = format!(
+                "LEFT JOIN db_values {alias} ON {alias}.database_id = m.database_id AND {alias}.note_id = m.note_id AND {alias}.property_id = ?"
+            );
+            let (expression, join_sql) = if matches!(property_type.as_str(), "select" | "status") {
+                // The order the options have in the property, not that of their random IDs.
+                // A value that is no option comes after them, before the empty cells.
+                let rank = format!("{alias}_rank");
+                (
+                        format!(
+                            "CASE WHEN {alias}.{column} IS NULL THEN NULL ELSE COALESCE({rank}.pos, {UNKNOWN_OPTION_RANK}) END"
+                        ),
+                        format!(
+                            "{value_join} LEFT JOIN (SELECT p.database_id, p.property_id, json_extract(o.value, '$.id') AS option_id, MIN(o.key) AS pos FROM db_properties p, json_each(p.config_json, '$.options') o WHERE p.property_type IN ('select', 'status') GROUP BY 1, 2, 3) {rank} ON {rank}.database_id = {alias}.database_id AND {rank}.property_id = {alias}.property_id AND {rank}.option_id = {alias}.{column}"
+                        ),
+                    )
             } else {
-                format!("{alias}.{column}")
+                (format!("{alias}.{column}"), value_join)
             };
-            (
-                expression,
-                format!(
-                    "LEFT JOIN db_values {alias} ON {alias}.database_id = m.database_id AND {alias}.note_id = m.note_id AND {alias}.property_id = ?"
-                ),
-                Some(property_id.clone()),
-            )
+            (expression, join_sql, Some(property_id.clone()))
         }
     };
     Ok(SortPlan {
@@ -1356,54 +1412,66 @@ fn load_values(
             .insert(property_id, value);
     }
 
-    // Dynamically resolve reciprocal relation edges for two-way relations
-    if let Ok(mut stmt) = conn.prepare(
-        "SELECT property_id, config_json FROM db_properties WHERE database_id = ?1 AND property_type = 'relation'",
-    ) {
-        let relation_props = stmt
-            .query_map([database_id], |row| {
-                let prop_id: String = row.get(0)?;
-                let config_json: String = row.get(1)?;
-                Ok((prop_id, config_json))
-            })
-            .ok()
-            .into_iter()
-            .flat_map(|mapped| mapped.filter_map(Result::ok))
-            .filter_map(|(prop_id, config_json)| {
-                let config: serde_json::Value = serde_json::from_str(&config_json).ok()?;
-                let inverse_id = config.get("inversePropertyId")?.as_str()?.to_owned();
-                Some((prop_id, inverse_id))
-            })
-            .collect::<Vec<_>>();
+    // Dynamically resolve reciprocal relation edges for two-way relations.
+    let mut stmt = conn
+        .prepare(
+            "SELECT property_id, config_json FROM db_properties WHERE database_id = ?1 AND property_type = 'relation'",
+        )
+        .map_err(sql_failure)?;
+    let mut prop_rows = stmt.query([database_id]).map_err(sql_failure)?;
+    let mut relation_props = Vec::new();
+    while let Some(prop_row) = prop_rows.next().map_err(sql_failure)? {
+        let prop_id: String = prop_row.get(0).map_err(sql_failure)?;
+        if prop_id.trim().is_empty() {
+            return Err(QueryFailure::new(
+                "queryFailed",
+                "relation property row has empty property_id",
+            ));
+        }
+        let config_json: String = prop_row.get(1).map_err(sql_failure)?;
+        if let Some(inverse_id) = parse_inverse_relation_property_id(&config_json)? {
+            relation_props.push((prop_id, inverse_id));
+        }
+    }
 
-        for (prop_id, inverse_id) in relation_props {
-            let edge_sql = format!(
-                "SELECT target_note_id, source_note_id FROM db_relation_edges WHERE property_id = ? AND target_note_id IN ({placeholders}) AND target_state != 'missing' ORDER BY position"
-            );
-            let mut edge_bindings = vec![Value::Text(inverse_id)];
-            edge_bindings.extend(rows.iter().map(|row| Value::Text(row.note_id.clone())));
-            if let Ok(mut edge_stmt) = conn.prepare(&edge_sql) {
-                if let Ok(mut edge_rows) = edge_stmt.query(params_from_iter(edge_bindings)) {
-                    while let Ok(Some(edge_row)) = edge_rows.next() {
-                        let target_note_id: String = edge_row.get(0).unwrap_or_default();
-                        let source_note_id: String = edge_row.get(1).unwrap_or_default();
-                        if !target_note_id.is_empty() && !source_note_id.is_empty() {
-                            let row_vals = values.entry(target_note_id).or_default();
-                            let entry = row_vals.entry(prop_id.clone()).or_insert_with(|| {
-                                serde_json::json!({
-                                    "type": "relation",
-                                    "targetNoteIds": []
-                                })
-                            });
-                            if let Some(targets) = entry.get_mut("targetNoteIds").and_then(JsonValue::as_array_mut) {
-                                let val = JsonValue::String(source_note_id);
-                                if !targets.contains(&val) {
-                                    targets.push(val);
-                                }
-                            }
-                        }
-                    }
-                }
+    for (prop_id, inverse_id) in relation_props {
+        let edge_sql = format!(
+            "SELECT target_note_id, source_note_id FROM db_relation_edges WHERE property_id = ? AND target_note_id IN ({placeholders}) AND target_state != 'missing' ORDER BY position"
+        );
+        let mut edge_bindings = vec![Value::Text(inverse_id)];
+        edge_bindings.extend(rows.iter().map(|row| Value::Text(row.note_id.clone())));
+        let mut edge_stmt = conn.prepare(&edge_sql).map_err(sql_failure)?;
+        let mut edge_rows = edge_stmt
+            .query(params_from_iter(edge_bindings))
+            .map_err(sql_failure)?;
+        while let Some(edge_row) = edge_rows.next().map_err(sql_failure)? {
+            let target_note_id: String = edge_row.get(0).map_err(sql_failure)?;
+            let source_note_id: String = edge_row.get(1).map_err(sql_failure)?;
+            if target_note_id.trim().is_empty() || source_note_id.trim().is_empty() {
+                return Err(QueryFailure::new(
+                    "queryFailed",
+                    "reciprocal relation edge has empty note id",
+                ));
+            }
+            let row_vals = values.entry(target_note_id).or_default();
+            let entry = row_vals.entry(prop_id.clone()).or_insert_with(|| {
+                serde_json::json!({
+                    "type": "relation",
+                    "targetNoteIds": []
+                })
+            });
+            let targets = entry
+                .get_mut("targetNoteIds")
+                .and_then(JsonValue::as_array_mut)
+                .ok_or_else(|| {
+                    QueryFailure::new(
+                        "queryFailed",
+                        "projected relation value is missing targetNoteIds array",
+                    )
+                })?;
+            let val = JsonValue::String(source_note_id);
+            if !targets.contains(&val) {
+                targets.push(val);
             }
         }
     }
@@ -1416,6 +1484,29 @@ fn load_values(
                 .map_err(|error| QueryFailure::new("serialization", error.to_string()))
         })
         .collect()
+}
+
+fn parse_inverse_relation_property_id(config_json: &str) -> Result<Option<String>, QueryFailure> {
+    let config: JsonValue = serde_json::from_str(config_json).map_err(|error| {
+        QueryFailure::new(
+            "invalidRelationConfig",
+            format!("relation property config is not valid JSON: {error}"),
+        )
+    })?;
+    let object = config.as_object().ok_or_else(|| {
+        QueryFailure::new(
+            "invalidRelationConfig",
+            "relation property config must be a JSON object",
+        )
+    })?;
+    match object.get("inversePropertyId") {
+        None | Some(JsonValue::Null) => Ok(None),
+        Some(JsonValue::String(id)) if !id.trim().is_empty() => Ok(Some(id.clone())),
+        Some(_) => Err(QueryFailure::new(
+            "invalidRelationConfig",
+            "relation inversePropertyId must be null or a non-empty string",
+        )),
+    }
 }
 
 fn load_diagnostics(

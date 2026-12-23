@@ -6,6 +6,10 @@ import type { Editor } from "@tiptap/react"
 import { useTranslation } from "react-i18next"
 import { ExternalLink, FilePenLine, Link2Off, Pencil, RotateCcw, X } from "lucide-react"
 
+import { Button } from "@/components/ui/button"
+import { MenuItem, MenuLabel, MenuSurface } from "@/components/ui/menu"
+import { menuSurfaceClassName } from "@/components/ui/menu-styles"
+import { cn } from "@/lib/utils"
 import type { WikiLinkContextDetail } from "./tags-wikilinks"
 
 interface WikiLinkContextMenuProps {
@@ -29,6 +33,7 @@ export function WikiLinkContextMenu({
 }: WikiLinkContextMenuProps) {
   const { t } = useTranslation()
   const menuRef = React.useRef<HTMLDivElement>(null)
+  const inputId = React.useId()
   const inputRef = React.useRef<HTMLInputElement>(null)
   const [mode, setMode] = React.useState<EditMode>(null)
   const [draft, setDraft] = React.useState("")
@@ -99,94 +104,103 @@ export function WikiLinkContextMenu({
     replaceToken(`[[${target}|${value}]]`)
   }
 
+  const label = (
+    <MenuLabel
+      className="truncate pr-8 text-xs font-normal text-fg-muted"
+      title={activeContext.target}
+    >
+      {activeContext.target}
+    </MenuLabel>
+  )
+
   return createPortal(
     <div
       ref={menuRef}
       className="amby-wikilink-menu"
       style={style}
-      role="menu"
-      aria-label={t("wikiLinkMenu.actions")}
       onMouseDown={(event) => event.stopPropagation()}
     >
-      <div className="amby-wikilink-menu-title" title={activeContext.target}>
-        {activeContext.target}
-      </div>
-
-      {mode ? (
-        <form
-          className="amby-wikilink-menu-edit"
-          onSubmit={(event) => {
-            event.preventDefault()
-            saveEdit()
-          }}
-        >
-          <label>{mode === "target" ? t("wikiLinkMenu.file") : t("wikiLinkMenu.name")}</label>
-          <input
-            ref={inputRef}
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") {
-                event.preventDefault()
-                setMode(null)
-              }
+      {mode && (
+        <div className={cn(menuSurfaceClassName, "rounded-lg p-1.5")}>
+          {label}
+          <form
+            className="amby-wikilink-menu-edit"
+            onSubmit={(event) => {
+              event.preventDefault()
+              saveEdit()
             }}
-          />
-          <div className="amby-wikilink-menu-edit-actions">
-            <button type="button" onClick={() => setMode(null)}>
-              {t("wikiLinkMenu.cancel")}
-            </button>
-            <button type="submit" className="is-primary">
-              {t("wikiLinkMenu.save")}
-            </button>
-          </div>
-        </form>
-      ) : (
-        <div className="amby-wikilink-menu-actions">
-          <button type="button" onClick={() => onNavigate(activeContext.raw)}>
-            <ExternalLink />
-            {t("wikiLinkMenu.open")}
-          </button>
-          {editable && (
-            <>
-              <button type="button" onClick={() => openEditor("target")}>
-                <FilePenLine />
-                {t("wikiLinkMenu.changeFile")}
-              </button>
-              <button type="button" onClick={() => openEditor("label")}>
-                <Pencil />
-                {t("wikiLinkMenu.rename")}
-              </button>
-              {activeContext.hasAlias && (
-                <button
-                  type="button"
-                  onClick={() => replaceToken(`[[${activeContext.raw.split("|")[0]}]]`)}
-                >
-                  <RotateCcw />
-                  {t("wikiLinkMenu.resetName")}
-                </button>
-              )}
-              <button
-                type="button"
-                className="is-danger"
-                onClick={() => replaceToken(activeContext.label)}
-              >
-                <Link2Off />
-                {t("wikiLinkMenu.removeLink")}
-              </button>
-            </>
-          )}
+          >
+            <label htmlFor={inputId}>
+              {mode === "target" ? t("wikiLinkMenu.file") : t("wikiLinkMenu.name")}
+            </label>
+            <input
+              id={inputId}
+              ref={inputRef}
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+            />
+            <div className="amby-wikilink-menu-edit-actions">
+              <Button type="button" size={null} variant="ghost" onClick={() => setMode(null)}>
+                {t("wikiLinkMenu.cancel")}
+              </Button>
+              <Button type="submit" size={null}>
+                {t("wikiLinkMenu.save")}
+              </Button>
+            </div>
+          </form>
+          <Button
+            type="button"
+            size={null}
+            variant="toolbar"
+            className="absolute top-1.5 right-1.5 size-5"
+            onClick={onClose}
+            aria-label={t("wikiLinkMenu.close")}
+          >
+            <X className="size-3.5" />
+          </Button>
         </div>
       )}
-
-      <button
-        type="button"
-        className="amby-wikilink-menu-close"
-        onClick={onClose}
-        aria-label={t("wikiLinkMenu.close")}
+      <MenuSurface
+        hidden={mode !== null}
+        aria-label={t("wikiLinkMenu.actions")}
+        className="rounded-lg p-1.5"
+        onEscape={onClose}
       >
-        <X />
-      </button>
+        {label}
+        <MenuItem onClick={() => onNavigate(activeContext.raw)}>
+          <ExternalLink />
+          {t("wikiLinkMenu.open")}
+        </MenuItem>
+        {editable && (
+          <>
+            <MenuItem onClick={() => openEditor("target")}>
+              <FilePenLine />
+              {t("wikiLinkMenu.changeFile")}
+            </MenuItem>
+            <MenuItem onClick={() => openEditor("label")}>
+              <Pencil />
+              {t("wikiLinkMenu.rename")}
+            </MenuItem>
+            {activeContext.hasAlias && (
+              <MenuItem onClick={() => replaceToken(`[[${activeContext.raw.split("|")[0]}]]`)}>
+                <RotateCcw />
+                {t("wikiLinkMenu.resetName")}
+              </MenuItem>
+            )}
+            <MenuItem variant="destructive" onClick={() => replaceToken(activeContext.label)}>
+              <Link2Off />
+              {t("wikiLinkMenu.removeLink")}
+            </MenuItem>
+          </>
+        )}
+        <MenuItem
+          className="absolute top-1.5 right-1.5 size-5 justify-center p-0"
+          onClick={onClose}
+          aria-label={t("wikiLinkMenu.close")}
+        >
+          <X className="size-3.5" />
+        </MenuItem>
+      </MenuSurface>
     </div>,
     document.body,
   )

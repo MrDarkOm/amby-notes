@@ -87,6 +87,8 @@ fn previews_both_sources_links_originals_and_undo_keeps_a_later_batch() {
             database_id: database.database_id.clone(),
             title: "Database character".into(),
             template: DatabaseRowTemplate::Empty,
+
+            lane: None,
         },
     )
     .unwrap();

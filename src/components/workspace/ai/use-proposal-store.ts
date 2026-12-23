@@ -13,8 +13,16 @@ export function isStructuralKind(kind: string): boolean {
  * Does a change of this kind apply at once under the mode? Manual never; Automatic every change
  * except the structural ones; Turbo (without stops) all but a deletion.
  */
-export function autoApplies(mode: ApprovalMode, kind: string): boolean {
+export function autoApplies(
+  mode: ApprovalMode,
+  kind: string,
+  approval?: ProposalCard["approval"],
+): boolean {
   if (mode === "manual") return false
+  // A card made by a shared tool says itself how the mode treats it.
+  if (approval === "always") return false
+  if (approval === "structural") return mode === "turbo"
+  if (approval === "content") return true
   // A deletion cannot be undone from the card, so it waits for Apply in every mode.
   if (kind === "delete") return false
   return mode === "turbo" || !isStructuralKind(kind)

@@ -129,7 +129,8 @@ wrapped VK to its space and epoch: a server cannot hand out the VK of one space 
 
 ### 2.5 Names of devices and spaces
 
-Only the owner can read a name; the server stores the bytes as they are and only checks the length.
+Only the owner can read a name. The server stores the ciphertext as received and checks the length.
+Device rename also checks the version byte (3.7).
 
 ```text
 name envelope = 0x01 ‖ nonce (24) ‖ ciphertext (64) ‖ tag (16)        always 105 bytes
@@ -139,8 +140,9 @@ Key: the name key (2.2). Plaintext: the UTF-8 name, at most 64 bytes, no zero by
 64 bytes (on reading, trailing zeros are stripped; a zero inside the name is an error). AAD: device name —
 `amby-sync/device-name/1`; space name — `amby-sync/space-name/1` ‖ `space_id` (16).
 
-A device name sent by a device that has none yet is an empty `name_enc` (0 bytes) — see `login` and
-`recover` in 3.5. Apps treat a device name as non-empty, without control characters.
+The device list represents an unnamed device with an empty `name_enc` (0 bytes). Sign-in requests
+create an unnamed device by omitting the name (3.5). Apps require names entered by users to be
+non-empty and free of control characters.
 
 ### 2.6 Item header
 
@@ -257,19 +259,20 @@ keys never leave the device in the clear.
   `{"error": {"code": "<machine code>", "message": "<text for people>", "details": {…}}}`; `details` is
   present only where stated. A client looks at the HTTP status and `code` and never parses `message`.
   Unknown paths and wrong methods also answer in this shape (`404 not_found`, `405 method_not_allowed`).
-- **Authentication**: the device token is 32 random bytes as 64 hex characters, sent as
-  `Authorization: Bearer <token>` (the word `Bearer` with a capital B and one space). Never in the URL.
-  No header, an unknown token, or a token of the wrong form is `401 unauthorized`; the token of a
-  disconnected device is `401 token_revoked`. Only `/v1/info` and the four `/v1/auth/*` routes need no
-  token. Authentication is checked before anything else on a route, except that a malformed id on a path
-  that needs a token comes after it.
+- **Authentication**: the device token is 32 random bytes as 64 lowercase hex characters, sent only
+  in the `Authorization: Bearer <token>` header. The scheme name is case-insensitive and requires one
+  or more ASCII spaces before the token. Trailing spaces and tabs are ignored.
+  A missing header, another scheme, a malformed header or token, or an unknown token yields
+  `401 unauthorized`. The token of a disconnected device yields `401 token_revoked`.
+  Only `/v1/info` and the four `/v1/auth/*` routes are accessible without a token.
+  On protected routes, authentication precedes path ID validation.
 - **Ownership**: a space has one owner. Somebody else's space, an unknown or malformed `space_id`, an
   unknown item, a foreign device and an unknown body all answer the same `404 not_found`; the server never
   reveals that an object exists.
-- **Request size**: JSON requests are at most `limits.max_json_bytes` (`413 payload_too_large`); the four
-  `/v1/auth/*` requests at most 64 KiB whatever that setting says (and such a refusal does not count as a
-  sign-in failure). A JSON body above 1 MiB is read only while fewer than `AMBY_SYNC_MAX_LARGE_BODIES`
-  such bodies are being read; otherwise `503 server_busy` with `Retry-After: 5`.
+- **Request size.** Prelogin, enrolment, login and recovery use a fixed 64 KiB limit. Oversized bodies
+  return `413 payload_too_large` and do not count as sign-in failures. Other JSON requests use
+  `limits.max_json_bytes` and share the `AMBY_SYNC_MAX_LARGE_BODIES` concurrent slots for bodies above
+  1 MiB. If all slots are occupied, the server returns `503 server_busy` with `Retry-After: 5`.
 - **Stalled bodies**: a request body that sends no new data for `AMBY_SYNC_BODY_TIMEOUT_SECS` (60) is
   refused with `408 request_timeout`; nothing of it is applied. Retry the request.
 - Routes below are relative to the server root. In the list, "token" means the Bearer token is required.
@@ -387,15 +390,17 @@ with invitations.
 - **Open registration** (`AMBY_SYNC_OPEN_REGISTRATION=1`): an absent or empty `enroll_code` creates an
   account for a new, valid name. An existing account, a name reserved by an invitation, or a full server
   (`AMBY_SYNC_MAX_USERS`) is `409 registration_unavailable`. A non-empty code is always checked as an
-  invitation, even on an open server. A closed server with no `enroll_code` is `400 bad_request`.
+  invitation, even on an open server. On a closed server, omitting `enroll_code` returns
+  `400 bad_request`. An empty string takes the invitation path and normally returns
+  `401 invalid_enroll_code` (3.17).
   On a server short of disk space (3.16) open registration is `507 server_storage_full`.
 - `params` outside the range of 2.2 is `400 bad_request`.
 
 **`POST /v1/auth/login`** `{"username", "auth_key": hex32, "device"?: {"name_enc"?: hex105}}` →
 `200 {"device_id", "token", "salt", "params", "wrapped_ak", "keys_version"}`. Every successful sign-in
-creates a **new** device and a new token. The `device` object and `name_enc` are optional (`null` counts
-as absent); without a name the device is created with an empty name, to be set later by renaming. A
-`name_enc` that is present must be exactly 105 bytes.
+creates a **new** device and a new token. An omitted `device`, `"device": null`, or a `device` object
+without `name_enc` creates an unnamed device. If supplied, `name_enc` must encode exactly 105 bytes.
+An empty string or `"name_enc": null` returns `400 bad_request`. Recovery uses the same name rules.
 
 **`POST /v1/auth/recover`** `{"username", "recovery_auth_key": hex32, "device"?}` →
 `200 {"device_id", "token", "wrapped_ak_recovery", "keys_version"}`. The client unwraps AK with the key
@@ -550,9 +555,10 @@ action (creation, a part, `complete`); the same `blob_id` can then be started ag
 - `base_version` 0 means "create"; the new version is always `base_version + 1`, assigned by the server.
 - `header` is the envelope of 2.6: at least 301 and at most `max_header_bytes` bytes; the server does not
   parse it. `deleted` is a clear flag for cleanup (do not trust it on reading; the header decides).
-- `blob_id` must be a **complete** body of **this** space, else `422 unknown_blob`. It is `null` for folders
-  and for a deletion without a body. Several versions may refer to one body (a rename does not re-upload).
-  A body named on a `deleted` entry is still required to exist, but the stored version has no body.
+- The `blob_id` field is required. Send `null` for folders and deletions. A non-null value must name a
+  **complete** body of **this** space. Otherwise the server returns `422 unknown_blob`. Several versions may refer to one body (a rename does not re-upload). If a
+  `deleted` entry names a body, the server validates the reference and stores the deletion with
+  `blob_id: null`. Without a subscription, every deletion must send `blob_id: null` (3.15).
 - **Atomic.** The commit is accepted only if **every** `base_version` equals the current version of its
   item (0 for an item that does not exist). Otherwise the whole commit is refused: `409 version_conflict`,
   `details: {"conflicts": [{"item_id", "base_version", "current_version"}]}` listing **all** conflicting
@@ -593,9 +599,9 @@ only through `versions` (3.14). So a client works from state, not from a log.
 ```
 
 - Entries are ordered by `seq`, and inside a commit in request order. **A page holds whole commits**: it
-  takes commits while the total stays within `limit`, but always at least one, so a page can exceed `limit`
-  by up to one commit (a renamed folder arrives together). `next` is the cursor for the next request;
-  `more` says there is more. `seq` is the head of the feed.
+  takes commits while the total number of entries stays within `limit`. If changes are available,
+  the page includes the first commit even if it alone exceeds `limit`. Use `next` as the cursor
+  for the next request when `more` is true. `seq` is the head of the feed.
 - **Gap.** The server remembers `purged_seq`, the largest `seq` of a latest version among items removed
   whole by cleanup. When `since < purged_seq` the answer has `gap: true`: the client may have missed a
   deletion and must do a **full reconcile** (read from 0 and compare against local state). Removing a
@@ -669,7 +675,7 @@ working; only growth is refused. Quota is the smaller of the plan's `max_total_b
 `POST …/complete` and any `POST …/commit` with at least one entry that is not a pure deletion. Everything
 else works: sign-in, recovery, keys, devices, the account name, `GET /account`, `GET /spaces`, the feed,
 events, versions, downloads, `DELETE` of a body and of a space. A commit **of deletions only** is accepted
-without a subscription when every entry is `deleted: true`, has no `blob_id` and deletes an **existing live
+without a subscription when every entry has `deleted: true` and `blob_id: null` and deletes an **existing live
 item**: `base_version` is at least 1 and equals the item's current version, which is not already a
 deletion. Any other entry in such a commit (a new item, an already deleted one, a wrong version, any
 non-deletion) refuses the whole commit with `403 subscription_required`. A replay of a commit accepted
@@ -703,10 +709,15 @@ counted like real ones, so a `429` never tells whether a name exists.
   out. Strict protects a victim from being locked out by an attacker who knows the name; loose stops
   guessing from many addresses.
 - **Open registration counter**: attempts of open sign-up, including successful ones, are limited per
-  address regardless of the name, with the same numbers as the strict counter. It never blocks invitations.
+  address regardless of the name, with the same numbers as the strict counter. For each well-formed
+  open attempt the server checks this counter first. If it has room, the attempt consumes a slot before
+  the server checks the named counters, free disk space or account cap. Invitations bypass this
+  counter. A refusal at the account cap does not count as a named failure.
 - **Client address** is the socket address. `X-Forwarded-For` (the last address of the list) is used only
   when `AMBY_SYNC_TRUST_PROXY=1`; behind a proxy without it every client shares one address.
-- A refused attempt (`429`) is not itself counted. Counters older than their window are removed by cleanup.
+- A counter that refuses an attempt with `429` does not record it. An open-registration attempt may
+  already have consumed an address-wide slot before a named counter refuses it. Cleanup removes
+  entries older than their windows.
 
 ### 3.18 Plans file
 
@@ -751,42 +762,42 @@ the default plan acts, without rewriting the record.
 
 ## 4. Error codes
 
-| HTTP | `code`                     | Meaning                                                                                          |
-| ---- | -------------------------- | ------------------------------------------------------------------------------------------------ |
-| 400  | `bad_request`              | not JSON, not an object, missing or malformed field, wrong content type, out-of-range parameters |
-| 400  | `too_many_items`           | more than `max_commit_items` entries in a commit                                                 |
-| 400  | `duplicate_item`           | the same item twice in one commit                                                                |
-| 400  | `bad_part`                 | wrong part number or length                                                                      |
-| 401  | `unauthorized`             | no token, unknown token                                                                          |
-| 401  | `token_revoked`            | the token of a disconnected device                                                               |
-| 401  | `invalid_credentials`      | wrong password or recovery code, unknown or invalid name, account without a password             |
-| 401  | `invalid_enroll_code`      | wrong, used or unknown-name enrolment code                                                       |
-| 401  | `enroll_code_expired`      | right code, older than its lifetime                                                              |
-| 403  | `invalid_proof`            | wrong proof when changing keys or the account name                                               |
-| 403  | `subscription_required`    | the plan does not allow sending changes (3.15)                                                   |
-| 403  | `space_limit`              | the plan allows no more spaces; `details: {max_spaces, spaces}`                                  |
-| 404  | `not_found`                | no such object, somebody else's object, malformed id, unknown path                               |
-| 405  | `method_not_allowed`       | the path exists, the method does not                                                             |
-| 408  | `request_timeout`          | the request body sent nothing new for `AMBY_SYNC_BODY_TIMEOUT_SECS`; retry                       |
-| 409  | `version_conflict`         | a base version differs; the whole commit is refused; `details.conflicts`                         |
-| 409  | `commit_id_reused`         | the same `commit_id` with other content                                                          |
-| 409  | `keys_conflict`            | stale `base_keys_version`; `details.keys_version`                                                |
-| 409  | `space_exists`             | a space with this id exists                                                                      |
-| 409  | `blob_exists`              | body started with another size, already complete (part upload), or still referenced (delete)     |
-| 409  | `parts_missing`            | `complete` before every part arrived; `details.missing`                                          |
-| 409  | `registration_unavailable` | open sign-up: name taken or reserved, or the server is full                                      |
-| 409  | `username_taken`           | the requested account name is in use                                                             |
-| 409  | `username_conflict`        | the account name changed since the client read it                                                |
-| 413  | `payload_too_large`        | a JSON request over its limit (64 KiB for `/v1/auth/*`, else `max_json_bytes`)                   |
-| 413  | `blob_too_large`           | a body over the file limit; `details: {size, max_bytes, source}`                                 |
-| 416  | `range_not_satisfiable`    | a byte range outside the body                                                                    |
-| 422  | `unknown_blob`             | a commit names a body that is missing, incomplete or from another space                          |
-| 429  | `rate_limited`             | too many failed attempts; `Retry-After` in seconds                                               |
-| 500  | `internal`                 | server fault; details only in the server log                                                     |
-| 501  | `not_implemented`          | reserved; the current server never sends it                                                      |
-| 503  | `server_busy`              | too many large request bodies are being read; `Retry-After: 5`                                   |
-| 507  | `quota_exceeded`           | the user's quota would be exceeded; `details: {used_bytes, limit_bytes, needed_bytes}`           |
-| 507  | `server_storage_full`      | the server's disk is nearly full; adding is refused                                              |
+| HTTP | `code`                     | Meaning                                                                                                             |
+| ---- | -------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| 400  | `bad_request`              | not JSON, not an object, missing or malformed field, wrong content type, out-of-range parameters                    |
+| 400  | `too_many_items`           | more than `max_commit_items` entries in a commit                                                                    |
+| 400  | `duplicate_item`           | the same item twice in one commit                                                                                   |
+| 400  | `bad_part`                 | wrong part number or length                                                                                         |
+| 401  | `unauthorized`             | no token, unknown token                                                                                             |
+| 401  | `token_revoked`            | the token of a disconnected device                                                                                  |
+| 401  | `invalid_credentials`      | wrong password or recovery code, unknown or invalid name, account without a password                                |
+| 401  | `invalid_enroll_code`      | wrong, used or unknown-name enrolment code                                                                          |
+| 401  | `enroll_code_expired`      | right code, older than its lifetime                                                                                 |
+| 403  | `invalid_proof`            | wrong proof when changing keys or the account name                                                                  |
+| 403  | `subscription_required`    | the plan does not allow sending changes (3.15)                                                                      |
+| 403  | `space_limit`              | the plan allows no more spaces; `details: {max_spaces, spaces}`                                                     |
+| 404  | `not_found`                | no such object, somebody else's object, malformed id, unknown path                                                  |
+| 405  | `method_not_allowed`       | the path exists, the method does not                                                                                |
+| 408  | `request_timeout`          | the request body sent nothing new for `AMBY_SYNC_BODY_TIMEOUT_SECS`; retry                                          |
+| 409  | `version_conflict`         | a base version differs; the whole commit is refused; `details.conflicts`                                            |
+| 409  | `commit_id_reused`         | the same `commit_id` with other content                                                                             |
+| 409  | `keys_conflict`            | stale `base_keys_version`; `details.keys_version`                                                                   |
+| 409  | `space_exists`             | a space with this id exists                                                                                         |
+| 409  | `blob_exists`              | body started with another size, already complete (part upload), or still referenced (delete)                        |
+| 409  | `parts_missing`            | `complete` before every part arrived; `details.missing`                                                             |
+| 409  | `registration_unavailable` | open sign-up: name taken or reserved, or the server is full                                                         |
+| 409  | `username_taken`           | the requested account name is in use                                                                                |
+| 409  | `username_conflict`        | the account name changed since the client read it                                                                   |
+| 413  | `payload_too_large`        | a JSON request over its limit (64 KiB for the four sign-in routes in 3.5, otherwise `max_json_bytes`); no `details` |
+| 413  | `blob_too_large`           | a body over the file limit; `details: {size, max_bytes, source}`                                                    |
+| 416  | `range_not_satisfiable`    | a byte range outside the body                                                                                       |
+| 422  | `unknown_blob`             | a commit names a body that is missing, incomplete or from another space                                             |
+| 429  | `rate_limited`             | too many failed attempts; `Retry-After` in seconds                                                                  |
+| 500  | `internal`                 | server fault; details only in the server log                                                                        |
+| 501  | `not_implemented`          | reserved; the current server never sends it                                                                         |
+| 503  | `server_busy`              | too many large request bodies are being read; `Retry-After: 5`                                                      |
+| 507  | `quota_exceeded`           | the user's quota would be exceeded; `details: {used_bytes, limit_bytes, needed_bytes}`                              |
+| 507  | `server_storage_full`      | the server's disk is nearly full; adding is refused                                                                 |
 
 Clients must tolerate codes they do not know (show a generic text) and unknown fields in `details`. The
 client crate also uses local codes that never appear on the wire (`network`, `timeout`, `bad_response`,
@@ -795,9 +806,10 @@ client crate also uses local codes that never appear on the wire (`network`, `ti
 ## 5. Running a server
 
 The program is `amby-sync-server`. Data lives in `AMBY_SYNC_DATA_DIR`: a SQLite database and a `blobs/`
-directory. The server speaks plain HTTP and is meant to sit behind a TLS reverse proxy. Unknown
-`AMBY_SYNC_*` variables are ignored; a bad value of a known one (non-numeric, negative, or zero where zero
-is not allowed) refuses the start. Flags accept `1`/`0` (also `true`/`false`).
+directory. The server speaks plain HTTP and is meant to sit behind a TLS reverse proxy.
+The server ignores unknown `AMBY_SYNC_*` variables. An invalid value of a known
+variable prevents startup. Numeric settings require positive whole numbers.
+`AMBY_SYNC_MIN_FREE_BYTES=0` disables the disk-space check. Flags accept `1`/`0` and `true`/`false`.
 
 ### 5.1 Environment
 
@@ -812,7 +824,7 @@ is not allowed) refuses the start. Flags accept `1`/`0` (also `true`/`false`).
 | `AMBY_SYNC_MAX_BLOB_BYTES`              | `536870912`             | largest sealed body (ceiling over every plan)                                                                         |
 | `AMBY_SYNC_MAX_COMMIT_ITEMS`            | `10000`                 | entries in one commit                                                                                                 |
 | `AMBY_SYNC_MAX_HEADER_BYTES`            | `16384`                 | one header envelope                                                                                                   |
-| `AMBY_SYNC_MAX_JSON_BYTES`              | `67108864`              | one JSON request (not `/v1/auth/*`, fixed at 64 KiB)                                                                  |
+| `AMBY_SYNC_MAX_JSON_BYTES`              | `67108864`              | one JSON request (3.1); the four sign-in routes in 3.5 use a fixed 64 KiB limit                                       |
 | `AMBY_SYNC_MAX_LARGE_BODIES`            | `4`                     | JSON bodies above 1 MiB read at once; more get `503 server_busy`                                                      |
 | `AMBY_SYNC_BODY_TIMEOUT_SECS`           | `60`                    | seconds a request body may send nothing new before `408 request_timeout`                                              |
 | `AMBY_SYNC_MIN_FREE_BYTES`              | `1073741824`            | free bytes the data volume must keep; below it adding requests get `507`; `0` turns it off                            |
@@ -829,8 +841,9 @@ is not allowed) refuses the start. Flags accept `1`/`0` (also `true`/`false`).
 | `AMBY_SYNC_SSE_KEEPALIVE_SECS`          | `15`                    | seconds between `: ping` lines                                                                                        |
 
 For a product limit of 30 000 000 bytes per file the matching sealed size is
-`sealed_body_len(30 000 000) = 30 416 160`: set `AMBY_SYNC_MAX_BLOB_BYTES` (or a plan's `max_file_bytes`)
-to at least that, otherwise a file of that size does not fit. The default ceiling is 512 MiB.
+`sealed_body_len(30 000 000) = 30 416 160`. Both `AMBY_SYNC_MAX_BLOB_BYTES` and any plan file cap
+(`max_file_bytes`) must allow at least that many bytes for a 30 MB source file to sync. The default
+server ceiling is 512 MiB.
 
 ### 5.2 Commands
 
@@ -861,20 +874,20 @@ SHA-256. The server never logs tokens, keys, codes, wrapped keys or request bodi
 
 ## 6. Limits and what clients must do
 
-| Limit                      | Value                                                                | Client duty                                                                                                                                                                                                                                                   |
-| -------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Entries per commit         | server `max_commit_items` (default 10 000)                           | the reference engine sends at most `min(max_commit_items, 1000)`                                                                                                                                                                                              |
-| Size of one commit request | server `max_json_bytes` (default 64 MiB)                             | the reference engine keeps a commit to about 1 MiB of JSON (estimated from header hex and fixed fields); one entry is always sent, however large; for a folder rename the folder's own entry goes first, then the files, and a receiver must accept any order |
-| Feed answer                | a page holds whole commits; one commit may be up to `max_json_bytes` | the reference client accepts a feed answer up to 96 MiB and any other answer up to 4 MiB; a larger answer is a bad-response error, not read into memory                                                                                                       |
-| Header envelope            | 301 … `max_header_bytes` (default 16 384)                            | paths must keep the sealed header within it                                                                                                                                                                                                                   |
-| File size, product limit   | 30 000 000 bytes of source file                                      | a larger file is not synchronised and the local file is kept (shown as "not synchronised")                                                                                                                                                                    |
-| File size on the server    | sealed size ≤ `max_blob_bytes` / plan `max_file_bytes`               | compare `sealed_body_len(size)` (2.7), not the file size; 30 000 000 bytes seal to 30 416 160                                                                                                                                                                 |
-| Body part                  | 8 388 608 bytes exactly (last one shorter)                           | upload parts, resume with `POST /blobs` (`uploaded`), then `complete`                                                                                                                                                                                         |
-| Feed page                  | `limit` default 500, max 1000                                        | follow `next` while `more`                                                                                                                                                                                                                                    |
-| Argon2id parameters        | table in 2.2                                                         | refuse out-of-range values before computing                                                                                                                                                                                                                   |
-| Name envelopes             | exactly 105 bytes                                                    |                                                                                                                                                                                                                                                               |
-| Wrapped keys               | exactly 73 bytes                                                     |                                                                                                                                                                                                                                                               |
-| Auth request body          | 64 KiB                                                               |                                                                                                                                                                                                                                                               |
+| Limit                      | Value                                                                | Client duty                                                                                                                                                                                                                   |
+| -------------------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Entries per commit         | server `max_commit_items` (default 10 000)                           | the reference engine sends at most `min(max_commit_items, 1000)`                                                                                                                                                              |
+| Size of one commit request | server `max_json_bytes` (default 64 MiB)                             | the reference engine targets about 1 MiB of JSON (estimated from header hex and fixed fields) and allows at least one entry per commit. Folder records go first, then files, each ordered by path. Receivers accept any order |
+| Feed answer                | a page holds whole commits; one commit may be up to `max_json_bytes` | the reference client accepts a feed answer up to 96 MiB and any other answer up to 4 MiB; a larger answer is a bad-response error, not read into memory                                                                       |
+| Header envelope            | 301 … `max_header_bytes` (default 16 384)                            | paths must keep the sealed header within it                                                                                                                                                                                   |
+| File size, product limit   | 30 000 000 bytes of source file                                      | a larger file is not synchronised and the local file is kept (shown as "not synchronised")                                                                                                                                    |
+| File size on the server    | sealed size ≤ `max_blob_bytes` / plan `max_file_bytes`               | compare `sealed_body_len(size)` (2.7), not the file size; 30 000 000 bytes seal to 30 416 160                                                                                                                                 |
+| Body part                  | 8 388 608 bytes exactly (last one shorter)                           | upload parts, resume with `POST /blobs` (`uploaded`), then `complete`                                                                                                                                                         |
+| Feed page                  | `limit` default 500, max 1000                                        | follow `next` while `more`                                                                                                                                                                                                    |
+| Argon2id parameters        | table in 2.2                                                         | refuse out-of-range values before computing                                                                                                                                                                                   |
+| Name envelopes             | exactly 105 bytes                                                    |                                                                                                                                                                                                                               |
+| Wrapped keys               | exactly 73 bytes                                                     |                                                                                                                                                                                                                               |
+| Auth request body          | 64 KiB                                                               |                                                                                                                                                                                                                               |
 
 Rules every client must follow:
 

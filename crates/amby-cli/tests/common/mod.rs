@@ -66,6 +66,9 @@ impl Vault {
             .env("AMBY_APP_DATA_DIR", &self.home)
             .env_remove("AMBY_VAULT")
             .env("LANG", "en_US.UTF-8")
+            .env_remove("AMBY_LANG")
+            .env_remove("LC_ALL")
+            .env_remove("LC_MESSAGES")
             .arg("--vault")
             .arg(&self.root)
             .args(args)
@@ -104,6 +107,10 @@ impl Vault {
     pub fn mcp(&self, flag: Option<&str>, calls: &[Value]) -> Vec<Value> {
         let mut child = Command::new(env!("CARGO_BIN_EXE_amby"))
             .env("AMBY_APP_DATA_DIR", &self.home)
+            // A session waits for the lease as long as it must: several of them writing at once on
+            // a slow CI runner may queue for longer than the default 10 s, and these tests check
+            // that nothing is lost or repeated, not how long a person is made to wait.
+            .env("AMBY_LOCK_WAIT_MS", "60000")
             .arg("--vault")
             .arg(&self.root)
             .arg("mcp")

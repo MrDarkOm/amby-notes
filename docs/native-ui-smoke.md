@@ -22,15 +22,38 @@ the rest of the edited file byte-for-byte.
 
 This harness is full React lifecycle evidence, but it does not claim installer,
 code-signing, removable/network-filesystem, or multi-window acceptance.
-The main window uses the production `state::handle_run_event` callback and an
-isolated main-window configuration: closing it destroys the prewarmed settings
-window, and macOS reopen events use the production restore/recreate path. The
-harness does not install the production single-instance plugin.
+The main window uses the production `state::handle_run_event` callback with an
+isolated configuration. macOS reopen events use the production restore and
+recreate path. The harness does not install the production single-instance plugin.
 
-Window smoke: wait for settings to prewarm, close the main window, and verify
-that the test process exits. Reopen the same disposable profile and check a
-local image through the insert menu and clipboard. On Windows, repeat against
-a normal build and verify a second launch after closing and while minimized.
+Window smoke: open Settings from the dock and shortcut. Drag, resize, maximize and
+restore it. Verify the geometry after reopening, the Escape focus return, and
+theme and density changes in the workspace. Try the smallest main window and
+change its size while Settings is open. Close the main window with Settings
+visible and verify that the process exits if there are no detached notes.
+Repeat with a detached note open and request Settings from it with the main
+window minimized and then closed. On Windows, repeat against a normal build
+and verify a second launch after closing and while minimized.
+
+## Task board
+
+`npm run test:native:task-board -- en` (or `ru`) opens the real application on a disposable vault and
+runs a fixed list of steps ([task-board-ui.ts](../tests/native/task-board-ui.ts), plain DOM and storage
+code; nothing is read from a file and run): Create → Database → Task board → create; four columns with
+the real names of the language; a card added in the first column; the card dragged to the second (the
+row file changes by exactly one line and the manifest not at all); `amby db set` run by the script on
+the open vault (the board shows the card in Review); exactly four columns, also after a page file
+without a status line is written from outside (it shows in the first column and its bytes stay
+unchanged); a second card; Undo (the floating bar's button: the second card's file is removed through
+the app's own deletion, the first card's file stays byte for byte; with the default "system" deletion
+setting the throwaway file goes to the operating system's trash, which is acceptable for a disposable
+vault) and Redo (the same bytes come back); "Copy instructions for an agent" in
+the page menu (the clipboard must equal what `amby db guide` prints; the run replaces the clipboard of the
+computer); dark; the smallest window (720 × 480, the
+`minWidth` of the main window); search opened from a row of the tree (Escape returns the focus to the row, a choice does not). The script takes a screenshot after each step into
+`<profile>/screens` (needs an unlocked screen; on a locked one it says `NO SHOT` and goes on). Not
+covered: keyboard-only creation (a page cannot press real keys), focus after Escape (a page cannot press real keys; the
+focus return is checked in `src/components/ui/dialog-focus.test.tsx`), narrower windows than 720.
 
 ## Creative workshop: manual check in a native window (stages 7 and 8)
 
@@ -185,14 +208,12 @@ printing and the file-save dialog.
    «Не короче 12 символов» (At least 12 characters). Different passwords in the two fields: «Пароли не совпадают» (Passwords do not match). Password
    `correct horse battery staple 42`: «Отличный пароль» (Excellent password), «Продолжить» is available.
 5. **Recovery code.** «Продолжить». _Expected:_ 14 groups of 4 characters in large type, the text «если вы потеряете и
-   пароль, и этот код, данные на сервере не вернёт никто» (if you lose both the password and this code, no one can bring back the data on the server); buttons «Сохранить в файл» (Save to file), «Напечатать» (Print); two
+   пароль, и этот код, данные на сервере не вернёт никто» (if you lose both the password and this code, no one can bring back the data on the server); buttons «Сохранить в файл» (Save to file) and «Скопировать» (Copy); two
    «Группа N» (Group N) fields; the «Подтвердить и подключиться» (Confirm and connect) button is unavailable; there is no other way forward (no «Готово» (Done),
    «Пропустить» (Skip)). Nothing is on the server yet: `docker exec amby-sync-smoke amby-sync-server user list`
    shows `anna` without a password.
    - «Сохранить в файл»: a save dialog opens with the name `amby-recovery-code.txt`; the file contains the code, address,
      name and a warning, no password. Cancelling the dialog gives no error.
-   - «Напечатать»: the system print dialog opens (check macOS separately, it is the weakest spot); the
-     sheet has only the code and the explanation, without the other window elements.
    - Enter wrong groups: _Expected:_ «Эти группы не совпадают с кодом» (These groups do not match the code), you stay on the step.
    - «Назад» (Back), then «Продолжить» again: _Expected:_ a **different** code (the previous one is invalid).
    - Enter the correct groups (lowercase is fine): _Expected:_ «Подключено к 127.0.0.1:18080» (Connected to 127.0.0.1:18080),
@@ -259,8 +280,9 @@ so that checking renames and deletion does not touch working notes.
    (`assets/`) too.
 3. Computer B: sign in as `anna` with the same password («Войти»). Create an empty test vault `Тест B` (Test B).
 4. (One computer, two vaults.) A second app instance: `npm run tauri dev` with a different data directory
-   (`AMBY_APP_DATA_DIR=/tmp/amby-b`), a different device name at sign-in. The keys in the keychain will be
-   shared with the first instance, so in this mode steps 1–12 are checked, but not step 13.
+   (`AMBY_APP_DATA_DIR=/tmp/amby-b`) and a different device name at sign-in. The second instance holds
+   sync keys in memory. Keep it running for checks that require an active session and sign in again
+   after restarting it.
 5. Open the app logs (Settings → General → Debug) to watch for errors.
 
 **Scenario.**
@@ -314,8 +336,8 @@ so that checking renames and deletion does not touch working notes.
 12. **No network.** Turn off the network on A and save a note. _Expected:_ «Нет связи с сервером. Повторим через N
     с» (No connection to the server. Retrying in N s), the pause grows (5, 10, 20… seconds), the app does not freeze and closes without delay. Turn the network on:
     within a minute everything is «Всё синхронизировано» without pressing anything.
-13. **Restart and turning off.** Close the app on A and open it again: sync continued by itself
-    (without «Включить» (Enable)). «Выключить синхронизацию» (Turn off sync) → «Отмена» (Cancel) changes nothing; «Да, выключить» (Yes, turn off): «Синхронизация
+13. **Restart and turning off.** Close the app on A and open it again. A regular profile resumes
+    sync by itself. An isolated profile resumes after sign-in. «Выключить синхронизацию» (Turn off sync) → «Отмена» (Cancel) changes nothing; «Да, выключить» (Yes, turn off): «Синхронизация
     выключена» (Sync is turned off); an edit of a note on A does not appear on B; «Включить снова» (Enable again) — it appears, and there is no new space on the
     server.
 14. **An unfinished operation.** On A create a database relation so that the operation is interrupted (in the native

@@ -35,7 +35,7 @@ export function PresetNameDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="max-w-sm border-border bg-background text-foreground">
+      <DialogContent className="max-w-sm border-line bg-surface text-fg">
         <DialogHeader>
           <DialogTitle>{t("presets.nameTitle")}</DialogTitle>
           <DialogDescription>{t("presets.nameDescription")}</DialogDescription>

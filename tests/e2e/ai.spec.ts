@@ -136,10 +136,17 @@ test("connection cards retain model choices in a narrow browser window", async (
     .toBe(true)
   await page.setViewportSize({ width: 1200, height: 800 })
   await page.reload()
+  // The restored layout can still replace the right panel after the first paint: retry the whole path.
   const showRight = page.getByRole("button", { name: "Показать правую панель" })
-  if (await showRight.isVisible()) await showRight.click()
   const settingsButton = page.getByRole("button", { name: "Настройки ИИ" })
-  if (!(await settingsButton.isVisible())) await page.locator('[data-activity-button="ai"]').click()
-  await settingsButton.click()
-  await expect(page.getByRole("switch", { name: "Включить модель Model B" })).toBeChecked()
+  const modelSwitch = page.getByRole("switch", { name: "Включить модель Model B" })
+  await expect(async () => {
+    if (await modelSwitch.isVisible()) return
+    if (await showRight.isVisible()) await showRight.click({ timeout: 1000 })
+    if (!(await settingsButton.isVisible()))
+      await page.locator('[data-activity-button="ai"]').click({ timeout: 1000 })
+    await settingsButton.click({ timeout: 1000 })
+    await expect(modelSwitch).toBeVisible({ timeout: 1000 })
+  }).toPass({ timeout: 15_000 })
+  await expect(modelSwitch).toBeChecked()
 })

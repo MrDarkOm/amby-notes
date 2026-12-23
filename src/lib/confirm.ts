@@ -5,11 +5,24 @@ import { create } from "zustand"
 // [confirm-dialog-host.tsx](../components/confirm-dialog-host.tsx), mounted once in App, so the question works in
 // the main window, in the separate window of settings and before any vault is open.
 
+export interface ConfirmCheckboxOption {
+  id: string
+  label: string
+  hint?: string
+  defaultChecked: boolean
+  /** When set, unchecking the parent checkbox disables and unchecks this child checkbox. */
+  parentId?: string
+}
+
 export interface ConfirmOptions {
   /** A question about the action, with the name of the object ("Delete “Plan”?"). */
   title: string
   /** One line about what happens to the data. */
   description?: string
+  /** Optional list of items affected by the action. */
+  details?: string[]
+  /** Optional reassuring note about what remains untouched (e.g. vaults and notes). */
+  footnote?: string
   /** The verb of the action ("Delete"), never "OK". */
   confirmLabel: string
   /** Only where "Cancel" would mislead (it drops something); otherwise the word of the application. */
@@ -28,6 +41,11 @@ export interface ConfirmOptions {
    * to `onSubmit`, never into the store; `error` is shown under the field when the question is asked again.
    */
   secret?: { label: string; error?: string; onSubmit?: (value: string) => void }
+  /** Optional checkboxes shown inside the confirmation dialog. */
+  checkboxes?: {
+    items: ConfirmCheckboxOption[]
+    onSubmit?: (values: Record<string, boolean>) => void
+  }
   /** Dismisses a question whose account or action is no longer current (Л11). */
   signal?: AbortSignal
 }
@@ -115,4 +133,23 @@ export async function confirmWithSecret(
     },
   })
   return chosen ? value : null
+}
+
+/**
+ * Asks with optional checkboxes and returns the selected map, or `null` when cancelled or dismissed.
+ */
+export async function confirmWithCheckboxes(
+  options: ConfirmOptions & { checkboxes: { items: ConfirmCheckboxOption[] } },
+): Promise<Record<string, boolean> | null> {
+  let values: Record<string, boolean> | null = null
+  const chosen = await confirm({
+    ...options,
+    checkboxes: {
+      items: options.checkboxes.items,
+      onSubmit: (selected) => {
+        values = selected
+      },
+    },
+  })
+  return chosen ? values : null
 }

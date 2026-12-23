@@ -1,7 +1,6 @@
 import type { ActiveTabDragState, ActivePaneHoverTarget } from "../pane-dnd"
 import type { ActivityButton, PanelId, Side, PanelRenderProps } from "../panel-registry"
 import type { LayoutLeafItem, LayoutSplitDivider } from "../split-tree"
-import type { ModuleContext } from "../modules"
 import type { PanelScope } from "../app-config"
 import type { RefreshSync } from "../sync/use-refresh-sync"
 import { type SplitPaneOptions, useTabsStore } from "../use-tabs-store"
@@ -19,9 +18,10 @@ import { PaneDropOverlay, SplitResizeHandle } from "../pane-tab-bar"
 import type { TreeItem } from "../sidebar-tree"
 import { flushEditorSerializations } from "../tiptap/editor-serialization-lifecycle"
 import { motionTransitions } from "@/lib/motion-config"
-import { motion, useTransform } from "motion/react"
+import { motion, type MotionStyle, useTransform } from "motion/react"
 import { useOverlaysStore } from "../use-overlays-store"
 import { WorkspaceOverlays } from "./workspace-overlays"
+import { GlobalCreateDialogs } from "./global-create-dialogs"
 import { type PanelPresence, usePanelLength, usePanelPresence } from "./use-panel-presence"
 
 interface WorkspaceNormalLayoutProps {
@@ -100,12 +100,10 @@ interface WorkspaceNormalLayoutProps {
   handleRenameVault: (id: string, name: string) => void
   handleDeleteVault: (id: string) => Promise<void>
   handleMoveVault: (id: string) => Promise<void>
-  activeModules: string[]
-  setModuleEnabled: (id: string, enabled: boolean, ctx: ModuleContext) => Promise<boolean>
-  adoptPreset: (id: string) => Promise<void>
-  workspaceProfileDialog: React.JSX.Element
   savePresetAs: (label: string) => void
 }
+
+const LEFT_PANEL_PRELOAD_IDS: readonly PanelId[] = ["files"]
 
 export function WorkspaceNormalLayout({
   headerTabs,
@@ -157,10 +155,6 @@ export function WorkspaceNormalLayout({
   handleRenameVault,
   handleDeleteVault,
   handleMoveVault,
-  activeModules,
-  setModuleEnabled,
-  adoptPreset,
-  workspaceProfileDialog,
   savePresetAs,
 }: WorkspaceNormalLayoutProps) {
   // One progress per side, for the pinned panel, its overlay and the header alike.
@@ -176,8 +170,30 @@ export function WorkspaceNormalLayout({
   const leftOverlayX = useTransform(leftPanel.progress, [0, 1], ["-100%", "0%"])
   const rightOverlayOpacity = useTransform(rightPanel.progress, [0, 0.12, 1], [0, 1, 1])
   const rightOverlayX = useTransform(rightPanel.progress, [0, 1], ["100%", "0%"])
+  const canJoinLeftEdge = leftDockPinned && !isCompactLayout && leftWidth > 0
+  const leftEdgeJoin = useTransform(leftPanel.progress, [0, 0.45], [0, 1])
+  const activeTabKey = useTabsStore((s) => s.activeTabKey)
+  const firstTabActive =
+    !isMultiPane && headerTabs.length > 0 && headerTabs[0]?.key === activeTabKey
+
+  const [leftPanelWarm, setLeftPanelWarm] = React.useState(leftPanel.mounted)
+  React.useEffect(() => {
+    if (leftPanel.mounted) {
+      setLeftPanelWarm(true)
+      return
+    }
+    if (leftPanelWarm || !leftDockPinned || isCompactLayout) return
+    const warm = () => setLeftPanelWarm(true)
+    if (typeof window !== "undefined" && typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(warm, { timeout: 600 })
+      return () => window.cancelIdleCallback(id)
+    }
+    const timer = globalThis.setTimeout(warm, 120)
+    return () => globalThis.clearTimeout(timer)
+  }, [isCompactLayout, leftDockPinned, leftPanel.mounted, leftPanelWarm])
+
   return (
-    <div className="flex h-screen flex-col overflow-hidden">
+    <div className="amby-workspace-root flex h-screen flex-col overflow-hidden">
       <ConnectedHeaderTabs
         tabs={headerTabs}
         onTabChange={handleTabChange}
@@ -193,11 +209,19 @@ export function WorkspaceNormalLayout({
         onSetLeftDockPinned={(pinned) => setDockPinned("left", pinned)}
         onSetRightDockPinned={(pinned) => setDockPinned("right", pinned)}
         onOpenPlusModal={() => useOverlaysStore.getState().setQuickOpenMode("new")}
+        createMenuCapabilities={{
+          canvasEnabled: panelRenderProps.canvasEnabled,
+          sketchEnabled: panelRenderProps.sketchEnabled,
+          canCreateDatabase: Boolean(
+            panelRenderProps.databaseRuntimeEnabled ?? panelRenderProps.canCreateDatabaseLayer,
+          ),
+        }}
         onSwitchVault={loadVault}
         onAddVault={handleOpenVault}
         onManageVaults={() => useOverlaysStore.getState().setVaultManagerOpen(true)}
         onCloseAllTabs={handleCloseAllTabs}
         leftTreeWidth={isCompactLayout ? 0 : leftWidth}
+        leftEdgeJoin={canJoinLeftEdge ? leftEdgeJoin : undefined}
         rightPanelWidth={isCompactLayout || !rightDockPinned || !rightPanelEnabled ? 0 : rightWidth}
         rightPanelEnabled={rightPanelEnabled}
         onToggleFavorite={handleToggleFavorite}
@@ -244,37 +268,41 @@ export function WorkspaceNormalLayout({
           className="amby-workspace-frame flex min-h-0 min-w-0 flex-1"
           data-split={isMultiPane || undefined}
         >
-          {leftDockPinned && leftPanel.mounted && (
-            <>
-              <PinnedSidePanel
+          {leftDockPinned && (isCompactLayout ? leftPanel.mounted : leftPanelWarm) && (
+            <PinnedSidePanel
+              side="left"
+              presence={leftPanel}
+              compact={isCompactLayout}
+              onHoverChange={(hover) => setSidebarHover("left", hover)}
+            >
+              <PanelHost
                 side="left"
-                presence={leftPanel}
-                compact={isCompactLayout}
-                onHoverChange={(hover) => setSidebarHover("left", hover)}
-              >
-                <PanelHost side="left" activeId={activeBySide.left} props={panelRenderProps} />
-                {!isCompactLayout && (
-                  <ResizeHandle
-                    side="right"
-                    active={resizingSide === "left"}
-                    onMouseDown={startResize("left")}
-                  />
-                )}
-              </PinnedSidePanel>
-            </>
+                activeId={activeBySide.left}
+                props={panelRenderProps}
+                hidden={!leftPanel.mounted}
+                preloadIds={LEFT_PANEL_PRELOAD_IDS}
+              />
+              {!isCompactLayout && leftPanel.mounted && (
+                <ResizeHandle
+                  side="right"
+                  active={resizingSide === "left"}
+                  onMouseDown={startResize("left")}
+                />
+              )}
+            </PinnedSidePanel>
           )}
 
           {!leftDockPinned && (
             <>
               {!leftPanel.mounted && (
                 <div
-                  className="fixed bottom-0 left-0 top-11 z-40 w-1"
+                  className="fixed bottom-0 left-0 top-11 z-sticky w-1"
                   onMouseEnter={() => setSidebarHover("left", true)}
                 />
               )}
               {leftPanel.mounted && (
                 <motion.div
-                  className="amby-sidebar-overlay amby-sidebar-overlay--left fixed bottom-0 left-0 top-11 z-40 pb-2"
+                  className="amby-sidebar-overlay amby-sidebar-overlay--left fixed bottom-0 left-0 top-11 z-sticky pb-2"
                   data-open={isLeftSidebarVisible ? "true" : "false"}
                   style={{
                     width: "calc(var(--amby-left-panel-width, 300px) + var(--amby-dock-width))",
@@ -334,11 +362,18 @@ export function WorkspaceNormalLayout({
             </>
           )}
 
-          <main
+          <motion.main
             data-help-area="content"
+            data-join-first-tab={(firstTabActive && canJoinLeftEdge) || undefined}
             ref={mainStageRef}
+            style={
+              firstTabActive && canJoinLeftEdge
+                ? ({ "--amby-edge-join": leftEdgeJoin } as MotionStyle)
+                : undefined
+            }
+            data-glass-frame=""
             className={cn(
-              "amby-workspace-stage relative z-10 flex flex-1 gap-0 overflow-hidden bg-background",
+              "amby-workspace-stage relative z-10 flex flex-1 gap-0 overflow-hidden bg-surface",
               !leftDockPinned && "pl-2",
               (!rightPanelEnabled || !rightDockPinned) && "pr-2",
               isMultiPane && "-mt-11",
@@ -361,7 +396,7 @@ export function WorkspaceNormalLayout({
               leaves={splitLayout.leaves}
               tabDrag={paneDnd.tabDrag}
             />
-          </main>
+          </motion.main>
 
           {rightPanelEnabled && rightDockPinned && rightPanel.mounted && (
             <>
@@ -404,13 +439,13 @@ export function WorkspaceNormalLayout({
           <>
             {!rightPanel.mounted && (
               <div
-                className="fixed bottom-0 right-0 top-11 z-40 w-1"
+                className="fixed bottom-0 right-0 top-11 z-sticky w-1"
                 onMouseEnter={() => setSidebarHover("right", true)}
               />
             )}
             {rightPanel.mounted && (
               <motion.div
-                className="amby-sidebar-overlay amby-sidebar-overlay--right fixed bottom-0 right-0 top-11 z-40 pb-2"
+                className="amby-sidebar-overlay amby-sidebar-overlay--right fixed bottom-0 right-0 top-11 z-sticky pb-2"
                 data-open={isRightSidebarVisible ? "true" : "false"}
                 style={{
                   width: "calc(var(--amby-right-panel-width, 300px) + var(--amby-dock-width))",
@@ -478,13 +513,10 @@ export function WorkspaceNormalLayout({
         handleRenameVault={handleRenameVault}
         handleDeleteVault={handleDeleteVault}
         handleMoveVault={handleMoveVault}
-        activeModules={activeModules}
-        setModuleEnabled={setModuleEnabled}
-        adoptPreset={adoptPreset}
         currentHelpContext={currentHelpContext}
         savePresetAs={savePresetAs}
       />
-      {workspaceProfileDialog}
+      <GlobalCreateDialogs props={panelRenderProps} />
     </div>
   )
 }
@@ -509,10 +541,9 @@ function PinnedSidePanel({
 }) {
   const width = `var(--amby-${side}-panel-width, 300px)`
   const animatedWidth = usePanelLength(presence.progress, "0px", width)
-  const panelOpacity = useTransform(presence.progress, [0, 0.15, 1], [0, 0.25, 1])
-  const panelScale = useTransform(presence.progress, [0, 1], [0.985, 1])
+  const panelOpacity = useTransform(presence.progress, [0, 0.25, 1], [0, 0.65, 1])
   const compactOverlayOpacity = useTransform(presence.progress, [0, 0.2, 1], [0, 0.45, 1])
-  const compactOverlayScale = useTransform(presence.progress, [0, 1], [1.03, 1])
+  const compactOverlayScale = useTransform(presence.progress, [0, 1], [1.02, 1])
   const hover = {
     onMouseEnter: () => onHoverChange(true),
     onMouseLeave: () => onHoverChange(false),
@@ -530,10 +561,10 @@ function PinnedSidePanel({
         }}
         {...hover}
         className={cn(
-          "fixed bottom-0 top-11 z-40 max-w-[calc(100vw-2.5rem)]",
+          "fixed bottom-0 top-11 z-sticky max-w-[calc(100vw-2.5rem)]",
           side === "left"
-            ? "amby-sidebar-overlay--compact-left left-[var(--amby-dock-width)]"
-            : "amby-sidebar-overlay--compact-right right-[var(--amby-dock-width)]",
+            ? "amby-sidebar-overlay--compact-left left-(--amby-dock-width)"
+            : "amby-sidebar-overlay--compact-right right-(--amby-dock-width)",
         )}
       >
         <div className="relative h-full w-full">{children}</div>
@@ -541,23 +572,26 @@ function PinnedSidePanel({
     )
   }
 
+  const hidden = !presence.mounted
   return (
     <motion.div
       data-help-area={`${side}-panel`}
+      aria-hidden={hidden || undefined}
       className={cn(
         "relative z-0 flex shrink-0",
+        (!presence.settled || hidden) && "overflow-hidden",
+        hidden && "invisible pointer-events-none",
         side === "left" ? "justify-start" : "justify-end",
       )}
       style={{ width: animatedWidth }}
-      {...hover}
+      {...(hidden ? {} : hover)}
     >
       <motion.div
         className="relative h-full shrink-0"
         style={{
           width,
           opacity: panelOpacity,
-          scale: panelScale,
-          transformOrigin: side === "left" ? "left center" : "right center",
+          contain: "layout style",
         }}
       >
         {children}

@@ -1,38 +1,21 @@
-import { applyDatabaseValueBatch, getFileRevision, type CreatedDatabaseRow } from "@/lib/storage"
 import { EMPTY_BOARD_LANE } from "./layouts/board-model"
 
 /**
- * Puts a page that was just created from a board lane into that lane: writes the
- * lane's option into the group property. A "no value" lane needs no write. The write
- * is checked against the page as it was just created, so the revision is read first.
+ * The lane a page is created in, as the creation request carries it: the group property's option
+ * (absent for the "No value" lane, which clears a value the template or the database's default
+ * would give). The backend writes it together with the note, so the page never exists half-placed
+ * and one history step covers the whole creation (Undo removes the page, not just its value).
+ * A property that has no lanes gives none.
  */
-export async function placeNewRecordInLane({
-  vaultGeneration,
-  databaseId,
-  created,
-  groupProperty,
-  laneKey,
-}: {
-  vaultGeneration: number
-  databaseId: string
-  created: CreatedDatabaseRow
-  groupProperty: { propertyId: string; propertyType: string }
-  laneKey: string
-}): Promise<void> {
-  if (laneKey === EMPTY_BOARD_LANE) return
-  if (groupProperty.propertyType !== "select" && groupProperty.propertyType !== "status") return
-  const expectedRevision = await getFileRevision(created.notePath)
-  await applyDatabaseValueBatch({
-    expectedGeneration: vaultGeneration,
-    databaseId,
-    operationId: `board-new-${Date.now()}-${created.noteId}`,
-    cells: [
-      {
-        noteId: created.noteId,
-        propertyId: groupProperty.propertyId,
-        valueJson: JSON.stringify({ type: groupProperty.propertyType, optionId: laneKey }),
-        expectedRevision,
-      },
-    ],
-  })
+export function newRecordLane(
+  groupProperty: { propertyId: string; propertyType: string } | undefined,
+  laneKey: string | null | undefined,
+): { propertyId: string; optionId?: string } | undefined {
+  if (!groupProperty || !laneKey) return undefined
+  if (groupProperty.propertyType !== "select" && groupProperty.propertyType !== "status") {
+    return undefined
+  }
+  return laneKey === EMPTY_BOARD_LANE
+    ? { propertyId: groupProperty.propertyId }
+    : { propertyId: groupProperty.propertyId, optionId: laneKey }
 }

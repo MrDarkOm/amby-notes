@@ -1004,3 +1004,23 @@ fn rename_and_create_reject_unsafe_names_without_touching_anything() {
     assert_eq!(names, ["Folder", "Keep.md"]);
     std::fs::remove_dir_all(&vault).ok();
 }
+
+#[test]
+fn rollback_move_keeps_a_file_that_reappears_at_the_source() {
+    let vault = temp_vault("rollback-move-collision");
+    let source = vault.join("Source.md");
+    let target = vault.join("Target");
+    fs::create_dir(&target).unwrap();
+    fs::write(&source, "source").unwrap();
+
+    let result = move_item_impl(&vault, &source, &target).unwrap();
+    fs::write(&source, "new file").unwrap();
+    let rollback = rollback_move_item(&vault, &source, &target, &result);
+
+    assert_eq!(fs::read_to_string(&source).unwrap(), "new file");
+    assert_eq!(
+        fs::read_to_string(target.join("Source.md")).unwrap(),
+        "source"
+    );
+    assert!(rollback.is_err());
+}

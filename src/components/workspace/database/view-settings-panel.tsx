@@ -1,7 +1,9 @@
 "use client"
 
+import { IconButton } from "@/components/ui/icon-button"
+import { Button } from "@/components/ui/button"
 import * as React from "react"
-import { AnimatePresence, motion } from "motion/react"
+import { motion } from "motion/react"
 import { useTranslation } from "react-i18next"
 import {
   ArrowDownUp,
@@ -29,7 +31,6 @@ import { IconValue } from "@/components/workspace/icon-value"
 import type { DatabasePropertySummary, DatabaseSummary, DatabaseViewSummary } from "@/lib/storage"
 import { motionTransition, motionTransitions } from "@/lib/motion-config"
 import { cn } from "@/lib/utils"
-import { cardSpring } from "./database-motion"
 import { IconPickerButton } from "./icon-picker-button"
 import { AmbySelect } from "@/components/ui/amby-select"
 import { StopSlider } from "./stop-slider"
@@ -37,6 +38,7 @@ import { ChoiceRow, Row, Section, SwitchRow } from "./view-settings-rows"
 import { PropertyTypeIcon } from "./property-type-icon"
 import { CardTitleInput } from "./layouts/card-title-input"
 import { getViewLayoutIcon } from "./database-layout-icons"
+import { OpenModeIcon } from "./open-mode-icon"
 import type { CardSize, GroupSort } from "./view-config"
 import { GroupSettingsPage } from "./group-settings-page"
 
@@ -53,13 +55,6 @@ type Page =
   | "groupSort"
   | "editProperties"
   | "property"
-
-/** Pages slide in from the side they are reached from, and out the other way. */
-const pageVariants = {
-  enter: (direction: number) => ({ opacity: 0, x: direction * 28 }),
-  center: { opacity: 1, x: 0 },
-  exit: (direction: number) => ({ opacity: 0, x: direction * -28 }),
-}
 
 /** Types a property can be changed to (Rollup is made, not converted to). */
 const PROPERTY_TYPES = [
@@ -80,7 +75,7 @@ const LAYOUTS = ["table", "board", "list", "gallery", "chart"] as const
 /** Layouts that can group their cards by a Select or Status property. */
 const GROUPING_LAYOUTS: readonly string[] = ["board", "gallery"]
 const GROUP_SORTS: GroupSort[] = ["manual", "alphabetical", "reverseAlphabetical"]
-const OPEN_MODES = ["sidePeek", "centerPeek", "fullPage"] as const
+const OPEN_MODES = ["sidePeek", "centerPeek", "fullPage", "newTab"] as const
 const CARD_SIZES: CardSize[] = ["small", "medium", "large"]
 
 export interface ViewSettingsPanelProps {
@@ -237,7 +232,12 @@ export function ViewSettingsPanel({
   const { t } = useTranslation()
   const [page, setPage] = React.useState<Page>("root")
   const [direction, setDirection] = React.useState<1 | -1>(1)
+  const hasNavigatedRef = React.useRef(false)
   const nameRef = React.useRef<HTMLInputElement>(null)
+  const scrollBodyRef = React.useRef<HTMLDivElement>(null)
+  React.useLayoutEffect(() => {
+    if (scrollBodyRef.current) scrollBodyRef.current.scrollTop = 0
+  }, [page])
   // Rename from the view's menu: show the list (where the name is) and put the cursor in the name.
   React.useEffect(() => {
     if (!focusNameSignal) return
@@ -260,6 +260,7 @@ export function ViewSettingsPanel({
   }, [focusNameSignal])
   const [editedPropertyId, setEditedPropertyId] = React.useState<string | null>(null)
   const go = (next: Page, back = false) => {
+    hasNavigatedRef.current = true
     setDirection(back ? -1 : 1)
     setPage(next)
   }
@@ -344,7 +345,9 @@ export function ViewSettingsPanel({
                 const Icon = getViewLayoutIcon(candidate)
                 const active = layout === candidate
                 return (
-                  <button
+                  <Button
+                    variant={null}
+                    size={null}
                     key={candidate}
                     type="button"
                     role="radio"
@@ -352,23 +355,21 @@ export function ViewSettingsPanel({
                     disabled={locked || mutationBusy}
                     onClick={() => void changeActiveViewLayout(candidate)}
                     className={cn(
-                      "flex flex-col items-center gap-2 rounded-xl border px-3 py-3 text-xs font-medium outline-none hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
-                      active
-                        ? "border-primary bg-primary/10 text-primary"
-                        : "border-border/70 text-foreground",
+                      "h-auto min-w-0 shrink flex-col rounded-xl border px-3 py-3 text-left text-xs whitespace-normal hover:bg-surface-hover focus-visible:ring-focus",
+                      active ? "border-accent bg-accent/10 text-accent" : "border-line/70 text-fg",
                     )}
                   >
                     <Icon className="size-5" />
                     {t(`databaseLayouts.${candidate}`)}
-                  </button>
+                  </Button>
                 )
               })}
             </div>
             {layout === "gallery" && (
-              <div className="mt-2 space-y-0.5 border-t border-border/60 pt-2">
-                <div className="flex h-8 items-center gap-2.5 rounded-lg px-2.5 hover:bg-accent">
-                  <ImageIcon className="size-4 shrink-0 text-muted-foreground" />
-                  <span className="min-w-0 flex-1 truncate text-[13px]">
+              <div className="mt-2 space-y-0.5 border-t border-line/60 pt-2">
+                <div className="flex h-8 items-center gap-2.5 rounded-lg px-2.5 hover:bg-surface-hover">
+                  <ImageIcon className="size-4 shrink-0 text-fg-muted" />
+                  <span className="min-w-0 flex-1 truncate text-ui">
                     {t("databaseWorkspace.galleryCover")}
                   </span>
                   <Switch
@@ -378,9 +379,9 @@ export function ViewSettingsPanel({
                     onCheckedChange={onCoverVisibleChange}
                   />
                 </div>
-                <div className="flex h-8 items-center gap-2.5 rounded-lg px-2.5 hover:bg-accent">
-                  <Scaling className="size-4 shrink-0 text-muted-foreground" />
-                  <span className="min-w-0 flex-1 truncate text-[13px]">
+                <div className="flex h-8 items-center gap-2.5 rounded-lg px-2.5 hover:bg-surface-hover">
+                  <Scaling className="size-4 shrink-0 text-fg-muted" />
+                  <span className="min-w-0 flex-1 truncate text-ui">
                     {t("databaseWorkspace.cardSize")}
                   </span>
                   <StopSlider
@@ -400,22 +401,26 @@ export function ViewSettingsPanel({
       case "properties":
         return (
           <div className="space-y-0.5">
-            <div className="flex items-center justify-between px-2.5 pb-1 text-xs text-muted-foreground">
+            <div className="flex items-center justify-between px-2.5 pb-1 text-xs text-fg-muted">
               <span>
                 {visibleCount}/{properties.length}
               </span>
               {properties.length > 1 && activeView && (
                 <span className="flex gap-3">
-                  <button
+                  <Button
+                    variant="toolbar"
+                    size={null}
                     type="button"
-                    className="hover:text-foreground"
+                    className="text-xs font-normal hover:bg-transparent active:bg-transparent"
                     onClick={() => setViewHiddenPropertyIds(activeView.viewId, new Set())}
                   >
                     {t("databaseWorkspace.showAllProperties")}
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    variant="toolbar"
+                    size={null}
                     type="button"
-                    className="hover:text-foreground"
+                    className="text-xs font-normal hover:bg-transparent active:bg-transparent"
                     onClick={() =>
                       setViewHiddenPropertyIds(
                         activeView.viewId,
@@ -424,7 +429,7 @@ export function ViewSettingsPanel({
                     }
                   >
                     {t("databaseWorkspace.hideAllProperties")}
-                  </button>
+                  </Button>
                 </span>
               )}
             </div>
@@ -437,7 +442,7 @@ export function ViewSettingsPanel({
               />
             ))}
             {properties.length === 0 && (
-              <p className="px-2.5 py-2 text-sm text-muted-foreground">
+              <p className="px-2.5 py-2 text-sm text-fg-muted">
                 {t("databaseWorkspace.noProperties")}
               </p>
             )}
@@ -459,6 +464,7 @@ export function ViewSettingsPanel({
             {OPEN_MODES.map((mode) => (
               <ChoiceRow
                 key={mode}
+                icon={<OpenModeIcon mode={mode} />}
                 label={t(`databaseWorkspace.openModes.${mode}`)}
                 description={t(`databaseSettings.openModeHints.${mode}`)}
                 selected={openMode === mode}
@@ -519,7 +525,7 @@ export function ViewSettingsPanel({
               />
             ))}
             {groupable.length === 0 && (
-              <p className="px-2.5 py-2 text-xs text-muted-foreground">
+              <p className="px-2.5 py-2 text-xs text-fg-muted">
                 {t("databaseWorkspace.groupByHint")}
               </p>
             )}
@@ -529,7 +535,7 @@ export function ViewSettingsPanel({
         if (!schema) return null
         return (
           <div className="space-y-0.5">
-            <p className="px-2.5 pb-1.5 text-xs leading-snug text-muted-foreground">
+            <p className="px-2.5 pb-1.5 text-xs leading-snug text-fg-muted">
               {t("databaseProperty.editPropertiesHint")}
             </p>
             {properties.map((property) => (
@@ -553,7 +559,7 @@ export function ViewSettingsPanel({
               />
             ))}
             {properties.length === 0 && (
-              <p className="px-2.5 py-2 text-[13px] text-muted-foreground">
+              <p className="px-2.5 py-2 text-ui text-fg-muted">
                 {t("databaseWorkspace.noProperties")}
               </p>
             )}
@@ -582,18 +588,18 @@ export function ViewSettingsPanel({
                 label={t("databaseProperty.changeIcon")}
                 disabled={locked}
                 onChange={(icon) => schema.onPropertyIconChange(editedProperty.propertyId, icon)}
-                className="size-8 rounded-md border border-border bg-background"
+                className="size-8 rounded-md border border-line bg-surface"
                 iconClassName="size-4"
               />
               <CardTitleInput
                 value={editedProperty.name}
                 label={t("databaseProperty.name")}
                 onCommit={(name) => schema.onRenameProperty(editedProperty.propertyId, name)}
-                className="h-8 flex-1 rounded-md bg-background px-2 text-[13px] font-medium"
+                className="h-8 flex-1 rounded-md bg-surface px-2 text-ui font-medium"
               />
             </div>
             <div className="space-y-1">
-              <span className="px-0.5 text-[11px] font-medium text-muted-foreground">
+              <span className="px-0.5 text-2xs font-medium text-fg-muted">
                 {t("databaseProperty.type")}
               </span>
               <AmbySelect
@@ -614,13 +620,13 @@ export function ViewSettingsPanel({
                 }
               />
             </div>
-            {settings && <div className="border-t border-border/60 pt-2">{settings}</div>}
+            {settings && <div className="border-t border-line/60 pt-2">{settings}</div>}
             <SwitchRow
               label={t("databaseProperty.showInView")}
               checked={visible}
               onChange={() => togglePropertyVisibility(editedProperty.propertyId)}
             />
-            <div className="border-t border-border/60 pt-1.5">
+            <div className="border-t border-line/60 pt-1.5">
               <Row
                 icon={<Trash2 />}
                 danger
@@ -674,11 +680,11 @@ export function ViewSettingsPanel({
         <div className="flex items-center gap-1.5 pb-1.5 pt-0.5">
           <IconPickerButton
             value={viewIcon}
-            fallback={<LayoutIcon className="size-4 text-muted-foreground" />}
+            fallback={<LayoutIcon className="size-4 text-fg-muted" />}
             label={t("databaseSettings.changeViewIcon")}
             disabled={isDatabaseLocked}
             onChange={onViewIconChange}
-            className="size-8 rounded-md border border-border bg-background"
+            className="size-8 rounded-md border border-line bg-surface"
             iconClassName="size-4"
           />
           <CardTitleInput
@@ -686,7 +692,7 @@ export function ViewSettingsPanel({
             label={t("databaseWorkspace.viewName")}
             inputRef={nameRef}
             onCommit={onRenameView}
-            className="h-8 flex-1 rounded-md bg-background px-2 text-[13px] font-medium"
+            className="h-8 flex-1 rounded-md bg-surface px-2 text-ui font-medium"
           />
         </div>
       )}
@@ -726,7 +732,7 @@ export function ViewSettingsPanel({
           )}
           {onOpenModeChange && (
             <Row
-              icon={<ExternalLink />}
+              icon={<OpenModeIcon mode={openMode} />}
               label={t("databaseWorkspace.openMode")}
               value={t(`databaseWorkspace.openModes.${openMode}`, {
                 defaultValue: t("databaseWorkspace.openModes.sidePeek"),
@@ -759,7 +765,7 @@ export function ViewSettingsPanel({
           )}
           {activeView && copyLinkToView && (
             <Row
-              icon={isLinkCopied ? <Check className="text-primary" /> : <Link />}
+              icon={isLinkCopied ? <Check className="text-accent" /> : <Link />}
               label={
                 isLinkCopied
                   ? t("databaseWorkspace.linkCopied")
@@ -770,7 +776,7 @@ export function ViewSettingsPanel({
           )}
           {handleToggleLock && (
             <Row
-              icon={isDatabaseLocked ? <Lock className="text-amber-500" /> : <Unlock />}
+              icon={isDatabaseLocked ? <Lock className="text-warning-fg" /> : <Unlock />}
               label={
                 isDatabaseLocked
                   ? t("databaseWorkspace.unlockDatabase")
@@ -809,52 +815,43 @@ export function ViewSettingsPanel({
     else back()
   }
   const card = (
-    <div className="flex h-full max-h-[inherit] w-full flex-col overflow-hidden rounded-2xl border border-border/70 bg-card text-card-foreground shadow-md">
-      <header className="flex h-10 shrink-0 items-center gap-1 border-b border-border/60 px-2">
+    <div className="flex h-full max-h-[inherit] w-full flex-col overflow-hidden rounded-2xl border border-line/70 bg-surface-raised text-fg shadow-2 backdrop-blur-md">
+      <header className="flex h-10 shrink-0 items-center gap-1 border-b border-line/60 px-2">
         {page !== "root" && (
-          <button
-            type="button"
-            aria-label={t("databaseSettings.back")}
-            title={t("databaseSettings.back")}
+          <IconButton
+            label={t("databaseSettings.back")}
             onClick={back}
-            className="flex size-7 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
+            className="focus-visible:ring-focus"
           >
             <ChevronLeft className="size-4" />
-          </button>
+          </IconButton>
         )}
         <h2
-          className={cn(
-            "min-w-0 flex-1 truncate text-[13px] font-semibold",
-            page === "root" && "pl-2",
-          )}
+          className={cn("min-w-0 flex-1 truncate text-ui font-semibold", page === "root" && "pl-2")}
         >
           {titles[page]}
         </h2>
-        <button
-          type="button"
-          aria-label={t("common.close")}
-          title={t("common.close")}
+        <IconButton
+          label={t("common.close")}
           onClick={onClose}
-          className="flex size-7 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
+          className="focus-visible:ring-focus"
         >
           <X className="size-4" />
-        </button>
+        </IconButton>
       </header>
-      <div className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-2 pb-3">
-        <AnimatePresence initial={false} mode="popLayout" custom={direction}>
-          <motion.div
-            key={page}
-            custom={direction}
-            variants={pageVariants}
-            initial="enter"
-            animate="center"
-            exit="exit"
-            transition={motionTransition({ ...cardSpring, opacity: motionTransitions.fast })}
-            className="pt-2"
-          >
-            {page === "root" ? renderRoot() : renderPage()}
-          </motion.div>
-        </AnimatePresence>
+      <div
+        ref={scrollBodyRef}
+        className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-2 pb-3"
+      >
+        <motion.div
+          key={page}
+          initial={hasNavigatedRef.current ? { opacity: 0, x: direction * 12 } : false}
+          animate={{ opacity: 1, x: 0 }}
+          transition={motionTransition({ duration: 0.12, ease: "easeOut" })}
+          className="pt-2"
+        >
+          {page === "root" ? renderRoot() : renderPage()}
+        </motion.div>
       </div>
     </div>
   )

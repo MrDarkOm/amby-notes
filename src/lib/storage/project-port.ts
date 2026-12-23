@@ -1,4 +1,4 @@
-import type { Result } from "@/lib/bindings"
+import type { Result } from "./ipc-result"
 import {
   projectErrorMessage,
   ProjectOperationError,

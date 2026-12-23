@@ -123,6 +123,7 @@ const parserTokens: { [token: string]: ParseSpec } = {
   td: { block: "tableCell" },
   em: { mark: "italic", getAttrs: (tok) => ({ markdownMarkup: tok.markup || null }) },
   strong: { mark: "bold", getAttrs: (tok) => ({ markdownMarkup: tok.markup || null }) },
+  mark: { mark: "highlight" },
   s: { mark: "strike" },
   link: {
     mark: "link",

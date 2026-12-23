@@ -29,6 +29,31 @@ export function panelLength(value: number, closed: string, open: string): string
   return `calc(${closed} + ${value} * (${open} - ${closed}))`
 }
 
+/**
+ * A length that stays at `floor` while `value * open + offset` is smaller, and locks 1:1 to the
+ * panel's moving edge as soon as it crosses `floor`. Prevents the header tab strip from drifting
+ * ahead of or lagging behind the left panel during expand/collapse.
+ */
+export function useClampedPanelLength(
+  progress: MotionValue<number>,
+  floor: string,
+  open: string,
+  offset = "0px",
+): MotionValue<string> {
+  return useTransform(progress, (value) => panelClampedLength(value, floor, open, offset))
+}
+
+export function panelClampedLength(
+  value: number,
+  floor: string,
+  open: string,
+  offset = "0px",
+): string {
+  return offset === "0px"
+    ? `max(${floor}, calc(${value} * ${open}))`
+    : `max(${floor}, calc(${value} * ${open} + ${offset}))`
+}
+
 /** The progress given by the layout, or one that jumps with `open` when there is none. */
 export function useEdgeProgress(
   given: MotionValue<number> | undefined,
@@ -68,19 +93,38 @@ export function usePanelPresence(
       setSettled(open)
       return
     }
+    const needsMount = open && !mounted
     if (open) setMounted(true)
     setSettled(false)
     let live = true
-    const controls = animate(progress, target, reduced ? { duration: 0 } : transition)
-    void controls.then(() => {
+    let rafId: number | null = null
+    let controls: ReturnType<typeof animate> | null = null
+
+    const start = () => {
       if (!live) return
-      if (open) setSettled(true)
-      else setMounted(false)
-    })
+      controls = animate(progress, target, reduced ? { duration: 0 } : transition)
+      void controls.then(() => {
+        if (!live) return
+        if (open) setSettled(true)
+        else setMounted(false)
+      })
+    }
+
+    // When opening from unmounted, let React commit the panel at progress=0 before starting the
+    // clock; otherwise a heavy sidebar mount consumes the entire animation duration before frame 1.
+    if (needsMount && !reduced && typeof requestAnimationFrame === "function") {
+      rafId = requestAnimationFrame(start)
+    } else {
+      start()
+    }
+
     return () => {
       live = false
-      controls.stop()
+      if (rafId !== null) cancelAnimationFrame(rafId)
+      controls?.stop()
     }
+    // `mounted` is intentionally read only when `open` transitions so mounting does not restart.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, progress, reduced, transition])
 
   return { mounted, settled, progress }

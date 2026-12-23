@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import * as React from "react"
 import { act, cleanup, renderHook } from "@testing-library/react"
-import { ReactFlowProvider } from "@xyflow/react"
+import { EdgeChangeset, NodeChangeset, ReactFlowProvider } from "@xyflow/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { flushAutosaveGeneration } from "../autosave/autosave-lifecycle"
 import { fromReactFlow, serializeCanvas, toReactFlow, type CanvasFile } from "@/lib/canvas-format"
@@ -35,9 +35,11 @@ describe("useCanvasDocument lifecycle", () => {
     parsing.mockClear()
     for (let i = 1; i <= 20; i++) {
       act(() =>
-        result.current.onNodesChange([
-          { id: "n1", type: "position", position: { x: i, y: 0 }, dragging: true },
-        ]),
+        result.current.onNodesChange(
+          new NodeChangeset([
+            { id: "n1", type: "position", position: { x: i, y: 0 }, dragging: true },
+          ]),
+        ),
       )
     }
     expect(parsing).not.toHaveBeenCalled()
@@ -66,9 +68,11 @@ describe("useCanvasDocument lifecycle", () => {
     )
     for (let i = 1; i <= 20; i++) {
       act(() =>
-        result.current.onNodesChange([
-          { id: "n1", type: "position", position: { x: i, y: 0 }, dragging: true },
-        ]),
+        result.current.onNodesChange(
+          new NodeChangeset([
+            { id: "n1", type: "position", position: { x: i, y: 0 }, dragging: true },
+          ]),
+        ),
       )
       act(() => vi.advanceTimersByTime(250))
     }
@@ -84,15 +88,17 @@ describe("useCanvasDocument lifecycle", () => {
     serialization.mockClear()
     for (let i = 1; i <= 20; i++) {
       act(() =>
-        result.current.onNodesChange([
-          {
-            id: "n1",
-            type: "dimensions",
-            dimensions: { width: 240 + i, height: 120 },
-            resizing: true,
-            setAttributes: true,
-          },
-        ]),
+        result.current.onNodesChange(
+          new NodeChangeset([
+            {
+              id: "n1",
+              type: "dimensions",
+              dimensions: { width: 240 + i, height: 120 },
+              resizing: true,
+              setAttributes: true,
+            },
+          ]),
+        ),
       )
       act(() => vi.advanceTimersByTime(16))
     }
@@ -106,7 +112,9 @@ describe("useCanvasDocument lifecycle", () => {
       { wrapper },
     )
     act(() => {
-      result.current.onNodesChange([{ id: "n1", type: "select", selected: true }])
+      result.current.onNodesChange(
+        new NodeChangeset([{ id: "n1", type: "select", selected: true }]),
+      )
     })
     act(() => vi.advanceTimersByTime(600))
     expect(onChange).not.toHaveBeenCalled()
@@ -161,5 +169,67 @@ describe("useCanvasDocument lifecycle", () => {
     rerender({ val: updatedValue })
     expect(result.current.nodes).toHaveLength(2)
     expect(result.current.nodes[1].id).toBe("n2")
+  })
+
+  it("persists resized node dimensions when resize ends and handles EdgeChangeset selection/removal", () => {
+    const withEdge: CanvasFile = {
+      nodes: [
+        { id: "n1", type: "text", x: 0, y: 0, width: 240, height: 120, text: "a" },
+        { id: "n2", type: "text", x: 320, y: 0, width: 240, height: 120, text: "b" },
+      ],
+      edges: [{ id: "e1", fromNode: "n1", toNode: "n2", toEnd: "arrow" }],
+    }
+    const edgeValue = serializeCanvas(withEdge)
+    const onChange = vi.fn()
+    const { result } = renderHook(
+      () => useCanvasDocument({ value: edgeValue, onChange, wrapRef: { current: null } }),
+      { wrapper },
+    )
+
+    act(() => {
+      result.current.onEdgesChange(
+        new EdgeChangeset([{ id: "e1", type: "select", selected: true }]),
+      )
+    })
+    act(() => vi.advanceTimersByTime(600))
+    expect(onChange).not.toHaveBeenCalled()
+
+    act(() => {
+      result.current.onNodesChange(
+        new NodeChangeset([
+          {
+            id: "n1",
+            type: "dimensions",
+            dimensions: { width: 380, height: 210 },
+            resizing: true,
+            setAttributes: true,
+          },
+        ]),
+      )
+      result.current.onNodesChange(
+        new NodeChangeset([
+          {
+            id: "n1",
+            type: "dimensions",
+            dimensions: { width: 380, height: 210 },
+            resizing: false,
+          },
+        ]),
+      )
+    })
+    act(() => vi.advanceTimersByTime(10))
+    expect(onChange).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(onChange.mock.calls[0][0]).nodes[0]).toMatchObject({
+      id: "n1",
+      width: 380,
+      height: 210,
+    })
+
+    act(() => {
+      result.current.onEdgesChange(new EdgeChangeset([{ id: "e1", type: "remove" }]))
+    })
+    act(() => vi.advanceTimersByTime(10))
+    expect(onChange).toHaveBeenCalledTimes(2)
+    expect(JSON.parse(onChange.mock.calls[1][0]).edges).toEqual([])
   })
 })

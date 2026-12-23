@@ -133,6 +133,28 @@ describe("sidebar tree interactions", () => {
     expect(document.activeElement).toBe(editor)
   })
 
+  it("keeps a single row in the tab order even after hiding the focused child", () => {
+    render(<SidebarTree items={items} selectedId="child" onSelect={vi.fn()} />)
+    const tree = screen.getByRole("tree")
+    const stops = () =>
+      [...tree.querySelectorAll("button")].filter((button) => button.tabIndex === 0)
+    expect(stops()).toEqual([screen.getByRole("treeitem", { name: "Child" })])
+    fireEvent.click(screen.getAllByRole("button", { name: i18n.t("tree.collapse") })[0])
+    expect(stops()).toEqual([screen.getByRole("treeitem", { name: "Projects" })])
+  })
+
+  it("enters an unselected tree on a row and cancels multiple selection with Escape", () => {
+    render(<SidebarTree items={items} selectedId={null} onSelect={vi.fn()} />)
+    const folder = screen.getByRole("treeitem", { name: "Projects" })
+    const leaf = screen.getByRole("treeitem", { name: "Leaf" })
+    expect(folder.tabIndex).toBe(0)
+    fireEvent.click(folder, { ctrlKey: true })
+    fireEvent.click(leaf, { ctrlKey: true })
+    expect(screen.getAllByRole("treeitem", { selected: true })).toHaveLength(2)
+    fireEvent.keyDown(leaf, { key: "Escape" })
+    expect(screen.getAllByRole("treeitem", { selected: true })).toEqual([leaf])
+  })
+
   it("still moves focus between tree rows with the keyboard", async () => {
     render(<SidebarTree items={items} selectedId="leaf" onSelect={vi.fn()} />)
     const leaf = screen.getByRole("treeitem", { name: "Leaf" })
@@ -170,7 +192,7 @@ describe("sidebar tree interactions", () => {
   it("keeps nested branches collapsed across tree unmounts and item refreshes", () => {
     const props = { items, selectedId: null, onSelect: vi.fn() }
     const first = render(<SidebarTree {...props} />)
-    fireEvent.click(screen.getAllByTitle(i18n.t("tree.collapse"))[1])
+    fireEvent.click(screen.getAllByRole("button", { name: i18n.t("tree.collapse") })[1])
     expect(screen.queryByRole("treeitem", { name: "Child" })).toBeNull()
     first.unmount()
 
@@ -184,11 +206,11 @@ describe("sidebar tree interactions", () => {
     second.rerender(<SidebarTree {...props} items={structuredClone(items)} />)
     expect(screen.queryByRole("treeitem", { name: "Child" })).toBeNull()
 
-    fireEvent.click(screen.getByTitle(i18n.t("tree.collapse")))
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("tree.collapse") }))
     second.unmount()
     render(<SidebarTree {...props} />)
     expect(screen.queryByRole("treeitem", { name: "Parent" })).toBeNull()
-    fireEvent.click(screen.getByTitle(i18n.t("tree.expand")))
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("tree.expand") }))
     expect(screen.queryByRole("treeitem", { name: "Child" })).toBeNull()
   })
 
@@ -200,7 +222,7 @@ describe("sidebar tree interactions", () => {
     expect(onSelect).toHaveBeenCalledWith(items[0].id)
     expect(screen.queryByRole("treeitem", { name: "Parent" })).toBeNull()
     onSelect.mockClear()
-    fireEvent.click(screen.getByTitle(i18n.t("tree.expand")))
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("tree.expand") }))
     expect(onSelect).not.toHaveBeenCalled()
     expect(screen.getByRole("treeitem", { name: "Parent" })).toBeTruthy()
   })

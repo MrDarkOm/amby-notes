@@ -278,3 +278,31 @@ describe("two lists one after the other", () => {
     expect(types(parse(markdown))).toEqual(["bulletList:1", "bulletList:1"])
   })
 })
+
+describe("the task board template's checklist", () => {
+  // The body `create_database_of_kind` writes, with the English and the Russian item text.
+  const body = (item: string) =>
+    `## Description\n\n## Acceptance criteria\n\n- [ ] ${item}\n\n## Notes\n\n`
+
+  it.each([
+    ["English", "What must be true when this is done"],
+    ["Russian", "Что должно быть готово"],
+  ])("is read as one task item (%s)", (_language, item) => {
+    const tasks: string[] = []
+    const bullets: string[] = []
+    parse(body(item)).descendants((node) => {
+      if (node.type.name === "taskItem") tasks.push(node.textContent)
+      if (node.type.name === "listItem") bullets.push(node.textContent)
+    })
+    expect(tasks).toEqual([item])
+    expect(bullets).toEqual([])
+  })
+
+  it("is not a task without text: the editor shows a bullet with a literal [ ]", () => {
+    let tasks = 0
+    parse(body("")).descendants((node) => {
+      if (node.type.name === "taskItem") tasks += 1
+    })
+    expect(tasks).toBe(0)
+  })
+})

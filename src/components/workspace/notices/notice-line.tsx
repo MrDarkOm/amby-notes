@@ -35,7 +35,7 @@ export function NoticeLine({
       )}
     >
       <NoticeLevelIcon level={level} className="mt-px size-3 shrink-0" />
-      <span className="min-w-0 break-words">{text}</span>
+      <span className="min-w-0 wrap-break-word">{text}</span>
     </NoticeShell>
   )
 }

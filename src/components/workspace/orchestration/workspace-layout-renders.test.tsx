@@ -80,7 +80,7 @@ describe("workspace layout renders", () => {
     render(<WorkspaceOrchestration />)
     await waitFor(() => expect(renders.layout).toBeGreaterThan(0))
     await settle()
-    const mark = () => document.querySelector("span.size-1\\.5.rounded-full.bg-muted-foreground")
+    const mark = () => document.querySelector("span.size-1\\.5.rounded-full.bg-fg-muted")
     expect(mark()).toBeNull()
     const before = renders.layout
     act(() => useDocStore.getState().markUnsaved(FILE_ID))

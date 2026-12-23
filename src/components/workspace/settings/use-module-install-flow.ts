@@ -1,7 +1,7 @@
 import * as React from "react"
 import { toCanonicalModuleId } from "@/lib/modules"
-import { installCatalogModule } from "@/lib/modules/package-manager/catalog-install"
 import { reportInstallFailure } from "@/lib/modules/package-manager/install-errors"
+import { installPluginPackage } from "@/lib/modules/package-manager/install-plugin-package"
 import type { ModuleDef } from "../modules"
 
 export interface PresetInstallTarget {
@@ -11,31 +11,20 @@ export interface PresetInstallTarget {
 }
 
 interface ModuleInstallFlowOptions {
-  /** Canonical ids of the modules that are installed right now. */
-  installedModuleIds: Set<string>
   setInstalledModuleIds: React.Dispatch<React.SetStateAction<Set<string>>>
-  /** Switches the preset on once everything it needs is installed. */
+  /** Switches the preset on once every plugin it needs is installed. */
   applyPreset: (presetId: string) => Promise<void>
-  /** Switches one module on or off once it is installed. */
-  applyModuleToggle: (moduleId: string, enabled: boolean) => Promise<void>
 }
 
 /**
- * The "download what is missing" dialogs of the module list: one module that a person switches
- * on (`askToInstall`) and the modules a chosen preset needs (`askToInstallForPreset`). It owns
- * the dialogs' state, the progress and the failure text; the module list owns what is installed
- * and what gets switched on afterwards.
+ * The "install missing plugins for preset" dialog flow (`askToInstallForPreset`). Built-in modules
+ * ship inside the app and are always installed; only plugins named by a preset can be missing.
  */
 export function useModuleInstallFlow({
-  installedModuleIds,
   setInstalledModuleIds,
   applyPreset,
-  applyModuleToggle,
 }: ModuleInstallFlowOptions) {
-  const [notInstalledModalOpen, setNotInstalledModalOpen] = React.useState(false)
-  const [pendingInstallModule, setPendingInstallModule] = React.useState<ModuleDef | null>(null)
-  const [isInstallingPending, setIsInstallingPending] = React.useState(false)
-  // Why the last download in an open dialog failed: the text of its code, shown under the buttons.
+  // Why the last install in the open dialog failed: the text of its code, shown under the buttons.
   const [installError, setInstallError] = React.useState<string | null>(null)
 
   const [missingPresetModalOpen, setMissingPresetModalOpen] = React.useState(false)
@@ -48,20 +37,6 @@ export function useModuleInstallFlow({
     total: number
   } | null>(null)
 
-  /** Whether a module is installed (the module list's guard before switching it on). */
-  const isInstalled = (moduleId: string) => installedModuleIds.has(toCanonicalModuleId(moduleId))
-
-  const askToInstall = (mod: ModuleDef) => {
-    setInstallError(null)
-    setPendingInstallModule(mod)
-    setNotInstalledModalOpen(true)
-  }
-
-  const cancelInstall = () => {
-    setNotInstalledModalOpen(false)
-    setPendingInstallModule(null)
-  }
-
   const askToInstallForPreset = (target: PresetInstallTarget) => {
     setInstallError(null)
     setPendingPresetTarget(target)
@@ -73,35 +48,11 @@ export function useModuleInstallFlow({
     setPendingPresetTarget(null)
   }
 
-  /** The missing-modules dialog cannot be closed while it downloads. */
+  /** The missing-plugins dialog cannot be closed while it installs. */
   const onMissingPresetOpenChange = (open: boolean) => {
     if (isDownloadingMissing) return
     setMissingPresetModalOpen(open)
     if (!open) setPendingPresetTarget(null)
-  }
-
-  const downloadAndEnablePending = async () => {
-    if (!pendingInstallModule) return
-    setIsInstallingPending(true)
-    setInstallError(null)
-    const canonicalId = toCanonicalModuleId(pendingInstallModule.id)
-
-    try {
-      const { result } = await installCatalogModule(canonicalId)
-      if (!result.success) {
-        setInstallError(reportInstallFailure(result.errorCode, result.error))
-        return
-      }
-
-      setInstalledModuleIds((prev) => new Set([...prev, canonicalId]))
-      setNotInstalledModalOpen(false)
-      void applyModuleToggle(pendingInstallModule.id, true)
-      setPendingInstallModule(null)
-    } catch (err) {
-      setInstallError(reportInstallFailure(err))
-    } finally {
-      setIsInstallingPending(false)
-    }
   }
 
   const downloadAllMissing = async () => {
@@ -117,9 +68,9 @@ export function useModuleInstallFlow({
         setDownloadProgress({ current: i + 1, total: missingModules.length })
 
         const canonicalId = toCanonicalModuleId(mod.id)
-        const { result } = await installCatalogModule(canonicalId)
-        if (!result.success) {
-          setInstallError(reportInstallFailure(result.errorCode, result.error))
+        const outcome = await installPluginPackage(canonicalId)
+        if (!outcome.ok) {
+          setInstallError(outcome.errorText)
           return
         }
         newlyInstalledIds.push(canonicalId)
@@ -142,22 +93,14 @@ export function useModuleInstallFlow({
   }
 
   return {
-    notInstalledModalOpen,
-    setNotInstalledModalOpen,
-    pendingInstallModule,
-    isInstallingPending,
     installError,
     missingPresetModalOpen,
     onMissingPresetOpenChange,
     pendingPresetTarget,
     isDownloadingMissing,
     downloadProgress,
-    isInstalled,
-    askToInstall,
-    cancelInstall,
     askToInstallForPreset,
     cancelPresetInstall,
-    downloadAndEnablePending,
     downloadAllMissing,
   }
 }

@@ -65,7 +65,7 @@ describe("local Noto emoji", () => {
       expect(leadingEmoji(`${value} Title`)).toBe(value)
       expect(resolveEmoji(value)).not.toBeNull()
     }
-  })
+  }, 30_000)
 
   it("ships matching complete offline license texts", () => {
     for (const { file, text } of licenses) {

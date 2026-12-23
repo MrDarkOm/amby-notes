@@ -9,7 +9,6 @@ import { useSettingsStore } from "@/components/workspace/use-settings-store"
 import { moduleHost } from "@/lib/modules/host/module-host"
 import { safeModeState } from "@/lib/modules/host/safe-mode"
 import type { DocumentViewMode } from "@/components/workspace/editor/use-document-view-mode"
-import { installDebugHealthBridge, requestWorkspaceDebugHealth } from "./health-bridge"
 
 export interface DebugHealthSnapshot {
   runtime: "desktop" | "browser"
@@ -97,7 +96,7 @@ export function projectDebugDocuments(
 }
 
 /** Reads existing owners only. Does not save, flush, repair, or read note files. */
-async function collectLocalDebugHealth(): Promise<DebugHealthSnapshot> {
+export async function collectDebugHealth(): Promise<DebugHealthSnapshot> {
   const vault = useVaultStore.getState()
   const documents = useDocStore.getState()
   const settings = useSettingsStore.getState()
@@ -124,20 +123,4 @@ async function collectLocalDebugHealth(): Promise<DebugHealthSnapshot> {
     // The backend status is optional in the snapshot; `null` means unavailable.
     backend: isTauri() ? await getDebugStatus().catch(() => null) : null,
   }
-}
-
-export async function collectDebugHealth(): Promise<DebugHealthSnapshot> {
-  if (isTauri()) {
-    const { getCurrentWindow } = await import("@tauri-apps/api/window")
-    if (getCurrentWindow().label === "settings") {
-      const projection = await requestWorkspaceDebugHealth()
-      // The backend status is optional in the snapshot; `null` means unavailable.
-      return { ...projection, backend: await getDebugStatus().catch(() => null) }
-    }
-  }
-  return collectLocalDebugHealth()
-}
-
-export async function initDebugHealthBridge(): Promise<void> {
-  if (isTauri()) await installDebugHealthBridge(collectLocalDebugHealth)
 }

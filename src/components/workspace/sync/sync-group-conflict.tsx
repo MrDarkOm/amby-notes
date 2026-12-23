@@ -63,9 +63,7 @@ export function GroupConflictChooser({
   if (whole) return <>{fallback}</>
   if (!read) {
     return (
-      <p className="text-[11px] text-muted-foreground">
-        {t("sync.vault.conflicts.appData.group.loading")}
-      </p>
+      <p className="text-2xs text-fg-muted">{t("sync.vault.conflicts.appData.group.loading")}</p>
     )
   }
 
@@ -96,7 +94,7 @@ export function GroupConflictChooser({
       : t("sync.vault.conflicts.appData.group.intro")
   return (
     <div className="space-y-3">
-      <p className="text-[12px] leading-snug">{intro}</p>
+      <p className="text-xs leading-snug">{intro}</p>
       <ul data-testid="sync-group-notes" className="space-y-3">
         {notes.map((note) => {
           const title = note.noteTitle
@@ -107,7 +105,7 @@ export function GroupConflictChooser({
               <div role="radiogroup" aria-label={title} className="space-y-1.5">
                 {(notes.length > 1 || note.noteTitle) && (
                   <p
-                    className="truncate text-[12px] font-medium"
+                    className="truncate text-xs/[inherit] font-medium"
                     title={note.notePath ?? undefined}
                   >
                     {title}
@@ -132,7 +130,7 @@ export function GroupConflictChooser({
         })}
       </ul>
       {read.group.autoMerged > 0 && (
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-2xs text-fg-muted">
           {t("sync.vault.conflicts.appData.group.merged", { count: read.group.autoMerged })}
         </p>
       )}
@@ -140,7 +138,7 @@ export function GroupConflictChooser({
         <NoticeLine role="alert" text={t("sync.vault.conflicts.appData.group.changed")} />
       )}
       <div className="flex items-center justify-between gap-3">
-        <p className="text-[11px] leading-snug text-muted-foreground">
+        <p className="text-2xs leading-snug text-fg-muted">
           {t("sync.vault.conflicts.appData.group.keep")}
         </p>
         <Button
@@ -200,6 +198,7 @@ function SideCard({
   }
   const nothing = !removed && note.changes.length === 0 && !note.orderDiffers
   return (
+    // The full comparison card is the radio hit area for its summary and property details.
     <button
       type="button"
       role="radio"
@@ -208,9 +207,9 @@ function SideCard({
       disabled={disabled}
       onClick={onChoose}
       className={cn(
-        "flex min-w-0 flex-col gap-2 rounded-md border bg-background p-2.5 text-left outline-none",
-        "hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
-        checked ? "border-primary ring-1 ring-primary" : "border-border",
+        "flex min-w-0 flex-col gap-2 rounded-md border bg-surface p-2.5 text-left outline-hidden",
+        "hover:bg-surface-hover/60 focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-60",
+        checked ? "border-accent ring-1 ring-accent" : "border-line",
       )}
     >
       <span className="flex items-center gap-2">
@@ -218,18 +217,18 @@ function SideCard({
           aria-hidden="true"
           className={cn(
             "flex size-3.5 shrink-0 items-center justify-center rounded-full border",
-            checked ? "border-primary" : "border-muted-foreground/50",
+            checked ? "border-accent" : "border-fg-muted/50",
           )}
         >
-          {checked && <span className="size-1.5 rounded-full bg-primary" />}
+          {checked && <span className="size-1.5 rounded-full bg-accent" />}
         </span>
-        <span id={labelId} className="text-[12px] font-medium">
+        <span id={labelId} className="text-xs/[inherit] font-medium">
           {t(
             `sync.vault.conflicts.appData.group.${swapped ? (side === "current" ? "other" : "current") : side}`,
           )}
         </span>
       </span>
-      <span className="flex flex-col gap-1 text-[12px] text-muted-foreground">
+      <span className="flex flex-col gap-1 text-xs/[inherit] text-fg-muted">
         {removed ? (
           <span>{t("sync.vault.conflicts.appData.group.removed")}</span>
         ) : (
@@ -243,7 +242,7 @@ function SideCard({
                     {look?.icon ? <IconValue value={look.icon} className="size-4" /> : null}
                   </span>
                   <span className="truncate">
-                    <span className="text-foreground">{change.name}</span>
+                    <span className="text-fg">{change.name}</span>
                     {text && <span> · {text}</span>}
                   </span>
                 </span>

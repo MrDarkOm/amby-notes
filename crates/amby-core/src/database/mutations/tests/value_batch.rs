@@ -111,6 +111,8 @@ fn value_batch_writes_a_durable_completed_journal_and_replays_idempotently() {
             database_id: created.database_id.clone(),
             title: "First".to_owned(),
             template: crate::database::rows::DatabaseRowTemplate::Default,
+
+            lane: None,
         },
     )
     .unwrap();
@@ -601,6 +603,8 @@ fn review_future_manifest_prevents_batch_write() {
             database_id: created.database_id.clone(),
             title: "First".to_owned(),
             template: crate::database::rows::DatabaseRowTemplate::Default,
+
+            lane: None,
         },
     )
     .unwrap();
@@ -784,5 +788,68 @@ fn value_batch_requires_an_expected_revision_for_every_cell() {
         "unexpected error: {error}"
     );
     assert_eq!(fs::read_to_string(&note_path).unwrap(), original);
+    let _ = fs::remove_dir_all(vault);
+}
+
+#[test]
+fn value_batch_rejects_invalid_number_value_without_mutating_note() {
+    let vault = temp_vault();
+    let watcher = SelfWriteTracker::new();
+    let db = create_database(
+        &vault,
+        &watcher,
+        &CreateDatabaseRequest {
+            expected_generation: 1,
+            mode: DatabaseCreateMode::Standalone,
+            parent_path: Some(vault.to_string_lossy().to_string()),
+            note_path: None,
+            name: "Numbers".to_owned(),
+        },
+    )
+    .unwrap();
+    let prop = create_database_property(
+        &vault,
+        &watcher,
+        &CreateDatabasePropertyRequest {
+            expected_generation: 1,
+            expected_manifest_revision: db.manifest_revision.clone(),
+            database_id: db.database_id.clone(),
+            name: "Count".to_owned(),
+            property_type: "number".to_owned(),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let row = crate::database::rows::create_database_row(
+        &vault,
+        &watcher,
+        &crate::database::rows::CreateDatabaseRowRequest {
+            expected_generation: 1,
+            database_id: db.database_id.clone(),
+            title: "Entry".to_owned(),
+            template: crate::database::rows::DatabaseRowTemplate::Default,
+            lane: None,
+        },
+    )
+    .unwrap();
+    let before = fs::read(&row.note_path).unwrap();
+    let request = DatabaseValueBatchRequest {
+        expected_generation: 1,
+        database_id: db.database_id,
+        operation_id: ulid::Ulid::generate().to_string(),
+        cells: vec![DatabaseValueMutation {
+            note_id: row.note_id,
+            property_id: prop.property_id,
+            value_json: Some(r#"{"type":"number","decimal":"123a"}"#.to_owned()),
+            expected_revision: raw_revision(&before),
+        }],
+    };
+    let error = apply_value_batch(&vault, &watcher, &request, None)
+        .expect_err("non-numeric decimal must be rejected");
+    assert!(
+        error.to_lowercase().contains("invalid value"),
+        "unexpected error: {error}"
+    );
+    assert_eq!(fs::read(&row.note_path).unwrap(), before);
     let _ = fs::remove_dir_all(vault);
 }

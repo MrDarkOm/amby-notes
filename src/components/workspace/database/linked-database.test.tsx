@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import "@/lib/i18n"
+import i18n from "@/lib/i18n"
+import { databaseFailure } from "@/lib/test-utils/errors"
 import * as storage from "@/lib/storage"
 import type { DatabaseRow, DatabaseSummary } from "@/lib/storage"
 import { LinkedDatabase } from "./linked-database"
@@ -109,6 +110,28 @@ describe("LinkedDatabase", () => {
     useDatabaseStore.getState().reset(null)
   })
 
+  it("shows one localized query failure and clears it after a successful retry", async () => {
+    const query = setup()
+    const sql = "no such table: db_relation_edges"
+    query.mockRejectedValueOnce(databaseFailure("failed", sql, "queryFailed"))
+    const { container } = render(
+      <LinkedDatabase
+        block={blockOf(view({ pageFilter: currentPageFilter(RELATION) }))}
+        noteId={PAGE}
+        editable
+        onBlockChange={vi.fn()}
+      />,
+    )
+    const notice = await screen.findByRole("alert")
+    const message = i18n.t("databaseErrors.general", { code: "queryFailed" })
+    expect(notice.textContent).toContain(message)
+    expect(screen.getAllByText(message)).toHaveLength(1)
+    expect(container.textContent).not.toContain("db_relation_edges")
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("databaseTable.retry") }))
+    await screen.findByText("Design the homepage")
+    expect(screen.queryByRole("alert")).toBeNull()
+  })
+
   it("shows the database's records in the tab's own layout and filter", async () => {
     const query = setup()
     render(
@@ -178,7 +201,7 @@ describe("LinkedDatabase", () => {
     await screen.findByText("Design the homepage")
     fireEvent.click(screen.getByRole("button", { name: "Новая" }))
     await waitFor(() => expect(link).toHaveBeenCalledTimes(1))
-    expect(create.mock.calls[0][0]).toMatchObject({ databaseId: DB })
+    expect(create.mock.calls[0][0]).toMatchObject({ databaseId: DB, template: { kind: "default" } })
     expect(link.mock.calls[0][0]).toMatchObject({
       propertyId: RELATION,
       targetNoteIds: [PAGE],

@@ -91,6 +91,43 @@ describe("useDatabaseQuery", () => {
     expect(result.current.host?.error).toBeNull()
   })
 
+  it("keeps the request the rows answer, without a cursor, for exports to replay", async () => {
+    const query = vi.spyOn(storage, "queryDatabase").mockResolvedValue({
+      database: useDatabaseStore.getState().databases[0]!,
+      projection: { epoch: "ep-1", seq: 1 },
+      rows: [],
+      nextCursor: "next",
+      diagnostics: [],
+      totalCount: 1,
+    })
+    const filter: storage.DatabaseFilterNode = {
+      kind: "condition",
+      field: { kind: "system", field: "title" },
+      operator: "isNotEmpty",
+    }
+
+    const { result } = renderHook(() =>
+      useDatabaseQuery({
+        databaseId: "db-1",
+        vaultGeneration: 1,
+        enabled: true,
+        search: " open ",
+        filter,
+        manualOrder: ["note-1"],
+      }),
+    )
+    await vi.waitFor(() => expect(result.current.host?.status).toBe("ready"))
+    await act(() => result.current.loadNextPage())
+
+    expect(query.mock.calls[1]?.[0].page.cursor).toBe("next")
+    expect(result.current.host?.query).toMatchObject({
+      search: "open",
+      filter,
+      manualOrder: ["note-1"],
+    })
+    expect(result.current.host?.query?.page.cursor).toBeUndefined()
+  })
+
   it("handles React StrictMode unmount-remount without getting stuck in loading", async () => {
     const mockRows: storage.DatabaseRow[] = [
       {
@@ -308,7 +345,10 @@ describe("useDatabaseQuery", () => {
     expect(result.current.host?.error).toBeNull()
   })
 
-  it("refetches when invalidationSeq advances while query is in-flight", async () => {
+  it.each([
+    ["refetches when invalidationSeq advances while a query is in flight", false],
+    ["R8: refetches with the current manual row order after invalidation", true],
+  ])("%s", async (_description, reorder) => {
     let resolveFirstQuery!: (value: storage.DatabaseQueryResult) => void
     const firstPromise = new Promise<storage.DatabaseQueryResult>((resolve) => {
       resolveFirstQuery = resolve
@@ -361,18 +401,24 @@ describe("useDatabaseQuery", () => {
       totalCount: 1,
     })
 
-    const { result } = renderHook(() =>
-      useDatabaseQuery({
-        databaseId: "db-1",
-        vaultGeneration: 1,
-        enabled: true,
-      }),
+    const initialProps: { manualOrder?: string[] } = {}
+    const { result, rerender } = renderHook(
+      ({ manualOrder }) =>
+        useDatabaseQuery({
+          databaseId: "db-1",
+          vaultGeneration: 1,
+          enabled: true,
+          manualOrder,
+        }),
+      { initialProps },
     )
 
     // Advance invalidation sequence while first query is in flight
     act(() => {
       useDatabaseStore.getState().invalidateHosts()
     })
+    const manualOrder = reorder ? ["note-1"] : undefined
+    if (reorder) rerender({ manualOrder })
 
     // Now resolve the first query (which had stale data from seq 1)
     await act(async () => {
@@ -402,5 +448,6 @@ describe("useDatabaseQuery", () => {
       expect(result.current.host?.rows[0]?.title).toBe("Updated Row")
     })
     expect(querySpy).toHaveBeenCalledTimes(2)
+    expect(querySpy).toHaveBeenLastCalledWith(expect.objectContaining({ manualOrder }))
   })
 })

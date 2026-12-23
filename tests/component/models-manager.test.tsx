@@ -125,7 +125,7 @@ describe("ModelsManager credential safety", () => {
     vi.mocked(deleteAiCredential).mockRejectedValue("private detail")
     const { input, onChange } = setup("existing-test-id")
     await waitFor(() => expect(input.placeholder).toBe("syn••••-key"))
-    fireEvent.click(screen.getByTitle(i18n.t("models.clearKey")))
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("models.clearKey") }))
     await screen.findByRole("alert")
     expect(onChange).not.toHaveBeenCalled()
   })

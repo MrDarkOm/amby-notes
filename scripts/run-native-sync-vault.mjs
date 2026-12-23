@@ -12,8 +12,7 @@ import process from "node:process"
 // and vault — against one real server. It needs a server: a Docker container when Docker works
 // (the image: `docker build -f sync/server/Dockerfile -t amby-sync-server:smoke sync/`, the name can
 // be changed with AMBY_SYNC_IMAGE), otherwise the server program of this repository, built and run
-// here (AMBY_SYNC_SERVER=binary forces it). The key store is in memory unless
-// AMBY_NATIVE_REAL_KEYCHAIN=1.
+// here (AMBY_SYNC_SERVER=binary forces it). The key store is in memory.
 const resolve = createRequire(import.meta.url).resolve
 // Tools are found the way Node finds packages, so this also works in a git worktree.
 const bin = (pkg, file) => path.join(path.dirname(resolve(`${pkg}/package.json`)), file)

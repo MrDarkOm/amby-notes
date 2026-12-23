@@ -28,6 +28,35 @@ export const nativeNoteCases: Array<{
   run: (context: StorageContractContext) => Promise<void>
 }> = [
   {
+    name: "native vault metadata backups and deletes reject an old activation",
+    async run({ adapter, vaultPath }) {
+      const { generation: previous } = await adapter.loadActiveVaultData()
+      const { generation } = await adapter.loadVaultData(vaultPath)
+      const file = "session.json"
+      const backup = "session.json.corrupt-42.json"
+      const raw = "\uFEFF{\r\n"
+      await adapter.writeVaultRaw(file, raw, generation)
+
+      for (const mutate of [
+        () => adapter.writeVaultRaw(backup, raw, previous),
+        () => adapter.deleteVaultMeta(file, previous),
+      ]) {
+        const error: unknown = await mutate().catch((error: unknown) => error)
+        check(
+          error instanceof StorageOperationError && error.message === "vaultGenerationConflict",
+          "The previous activation cannot mutate the current vault",
+        )
+      }
+      check((await adapter.readVaultRaw(backup)) === null, "A stale backup leaves no copy")
+      check((await adapter.readVaultRaw(file)) === raw, "A stale delete leaves the file intact")
+
+      await adapter.writeVaultRaw(backup, raw, generation)
+      await adapter.deleteVaultMeta(file, generation)
+      check((await adapter.readVaultRaw(backup)) === raw, "The current backup preserves the bytes")
+      check((await adapter.readVaultRaw(file)) === null, "The current delete removes the file")
+    },
+  },
+  {
     name: "native removal returns a tree patch for empty and JSON-only folders",
     async run({ adapter, vaultPath }) {
       for (const mode of ["archive", "permanent", "archive-action"] as const) {
@@ -269,8 +298,12 @@ export const nativeNoteCases: Array<{
       await adapter.writeVaultRaw(
         "workspace.json",
         JSON.stringify({
+          presetMigrationVersion: 1,
           profile: { id: "custom" },
           enabledModules: ["amby.databases", "amby.creative"],
+          customPresets: [{ id: "mine", activeModules: ["databases", "creative"] }],
+          layout: { activePresetId: "mine", activeModules: ["amby.databases", "amby.creative"] },
+          opaque: 42,
         }),
         generation,
       )
@@ -292,6 +325,14 @@ export const nativeNoteCases: Array<{
       const unlisten = await listen<{ path: string }>("vault-file-changed", (event) => {
         if (event.payload.path === path) changed = true
         if (event.payload.path === movedPath) observedMove = true
+      })
+      let observedModuleChange = false
+      let observedExternalConfig = false
+      const stopConfig = await listen<number>("workspace:config-changed", async (event) => {
+        if (event.payload !== generation) return
+        const config = JSON.parse((await adapter.readVaultRaw("workspace.json")) ?? "{}")
+        if (config.enabledModules?.includes("amby.daily")) observedModuleChange = true
+        if (config.externalProbe === true) observedExternalConfig = true
       })
       try {
         await adapter.writeFile(joinStoragePath(vaultPath, ".amby/cli-native-ready"), "")
@@ -364,6 +405,11 @@ export const nativeNoteCases: Array<{
         }
         check(result === "done", result || "Timed out waiting for the CLI and MCP probe")
         check(observedMove, "The active desktop published the destination change")
+        check(observedModuleChange, "The leased CLI module change reached the native webview")
+        check(
+          observedExternalConfig,
+          "An external workspace config change reached the native webview",
+        )
         const moved = await adapter.readNote(vaultPath, id)
         check(
           moved.content.includes("external CLI edit"),
@@ -379,6 +425,7 @@ export const nativeNoteCases: Array<{
           "Restore cleared the archive entry",
         )
       } finally {
+        stopConfig()
         unlisten()
         await adapter.stopVaultWatcher()
       }

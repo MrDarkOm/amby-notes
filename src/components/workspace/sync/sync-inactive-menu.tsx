@@ -60,7 +60,7 @@ export function SyncInactiveMenuContent({
           {syncErrorMessage(error, t)}
         </p>
       )}
-      <DropdownMenuSeparator className="bg-border" />
+      <DropdownMenuSeparator className="bg-line" />
       {action && ActionIcon && (
         <DropdownMenuItem
           data-primary=""

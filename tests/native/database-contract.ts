@@ -1401,6 +1401,14 @@ export const nativeDatabaseCases: Array<{
         parentPath: vaultPath,
         name: "Board Lanes",
       })
+      // Rows created after the Status property exists store its default on creation.
+      const unset = await adapter.createDatabaseRow({
+        expectedGeneration: generation,
+        databaseId: created.databaseId,
+        title: "Card 4",
+        template: { kind: "empty" },
+      })
+      const unsetBytes = await adapter.readFile(unset.notePath)
       const status = await adapter.createDatabaseProperty({
         expectedGeneration: generation,
         databaseId: created.databaseId,
@@ -1419,13 +1427,7 @@ export const nativeDatabaseCases: Array<{
       const done = property?.options.find((option) => option.name === "Done")
       check(todo && done, "The status options were created with IDs")
 
-      const placements: Array<string | null> = [
-        todo.optionId,
-        todo.optionId,
-        todo.optionId,
-        done.optionId,
-        null,
-      ]
+      const placements = [todo.optionId, todo.optionId, todo.optionId, done.optionId]
       for (const [index, optionId] of placements.entries()) {
         const row = await adapter.createDatabaseRow({
           expectedGeneration: generation,
@@ -1433,7 +1435,6 @@ export const nativeDatabaseCases: Array<{
           title: `Card ${index}`,
           template: { kind: "empty" },
         })
-        if (!optionId) continue
         await adapter.applyDatabaseValueBatch({
           expectedGeneration: generation,
           databaseId: created.databaseId,
@@ -1460,8 +1461,8 @@ export const nativeDatabaseCases: Array<{
       })
       const counts = Object.fromEntries(aggregate.groups.map((group) => [group.key, group.count]))
       check(
-        counts[todo.optionId] === 3 && counts[done.optionId] === 1 && counts.__empty__ === 1,
-        "Group counts cover the whole database, including the no-value group",
+        counts[todo.optionId] === 4 && counts[done.optionId] === 1 && !("__empty__" in counts),
+        "Group counts place the unset card in Todo and omit the no-value group",
       )
 
       const lane = (operator: string, value?: string, cursor?: string) =>
@@ -1480,11 +1481,14 @@ export const nativeDatabaseCases: Array<{
       const first = await lane("equals", todo.optionId)
       check(first.rows.length === 2 && first.nextCursor, "A lane pages by its own cursor")
       const second = await lane("equals", todo.optionId, first.nextCursor)
-      check(second.rows.length === 1 && !second.nextCursor, "The lane's last page ends the cursor")
+      check(second.rows.length === 2 && !second.nextCursor, "The lane's last page ends the cursor")
+      const titles = [...first.rows, ...second.rows].map((row) => row.title).sort()
+      check(titles.join(", ") === "Card 0, Card 1, Card 2, Card 4", "Todo includes the unset card")
       const empty = await lane("isEmpty")
+      check(empty.rows.length === 0, "No cards match the empty Status filter")
       check(
-        empty.rows.length === 1 && empty.rows[0].title === "Card 4",
-        "The no-value lane finds its card",
+        (await adapter.readFile(unset.notePath)) === unsetBytes,
+        "The unset card's file is unchanged after projection and queries",
       )
 
       // The board's columns are chosen in the view: the saved group shows in the catalog.

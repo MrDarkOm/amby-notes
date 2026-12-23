@@ -1,5 +1,76 @@
 use crate::package_manager::{self, *};
 use std::collections::BTreeMap;
+use tauri::Manager;
+
+#[tauri::command]
+#[specta::specta]
+pub async fn pick_plugin_package_file(app: tauri::AppHandle) -> Result<Option<String>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    use tokio::sync::oneshot;
+
+    let (tx, rx) = oneshot::channel();
+    app.dialog()
+        .file()
+        .add_filter("Amby Plugin", &["zip", "amby-pkg"])
+        .pick_file(move |path| {
+            let _ = tx.send(path);
+        });
+    let result = rx.await.map_err(|e| e.to_string())?;
+    // IPC-03: only a file the system file picker gave out can be inspected or installed.
+    if let Some(Ok(real)) = result.clone().map(|p| p.into_path()) {
+        app.state::<crate::path_grants::PathGrants>()
+            .grant_sources([real]);
+    }
+    Ok(result.map(|p| p.to_string()))
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn inspect_community_plugin_file(
+    app: tauri::AppHandle,
+    grants: tauri::State<'_, crate::path_grants::PathGrants>,
+    path: String,
+) -> Result<CommunityPluginPreview, PluginPackageError> {
+    package_manager::inspect_community_plugin_file(&app, &grants, path)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn install_community_plugin_file(
+    app: tauri::AppHandle,
+    grants: tauri::State<'_, crate::path_grants::PathGrants>,
+    path: String,
+) -> Result<CommunityInstallResult, PluginPackageError> {
+    package_manager::install_community_plugin_file(&app, &grants, path)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn install_community_plugin_from_github(
+    app: tauri::AppHandle,
+    repo: String,
+    version: String,
+    expected_module_id: Option<String>,
+    automatic: Option<bool>,
+) -> Result<CommunityInstallResult, PluginPackageError> {
+    package_manager::install_community_plugin_from_github(
+        &app,
+        repo,
+        version,
+        expected_module_id,
+        automatic.unwrap_or(false),
+    )
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn read_community_module(
+    app: tauri::AppHandle,
+    module_id: String,
+) -> Result<VerifiedCommunityModuleBundle, PluginPackageError> {
+    package_manager::read_community_module(&app, module_id)
+}
 
 #[tauri::command]
 #[specta::specta]
@@ -28,8 +99,15 @@ pub fn publish_staged_module(
     staging_id: String,
     module_id: String,
     version: String,
+    automatic: Option<bool>,
 ) -> Result<PublishModuleResult, String> {
-    package_manager::publish_module(&app, staging_id, module_id, version)
+    package_manager::publish_module(
+        &app,
+        staging_id,
+        module_id,
+        version,
+        automatic.unwrap_or(false),
+    )
 }
 
 #[tauri::command]
@@ -63,6 +141,51 @@ pub fn get_module_entry_path(app: tauri::AppHandle, module_id: String) -> Result
 
 #[tauri::command]
 #[specta::specta]
+pub fn read_verified_official_module(
+    app: tauri::AppHandle,
+    module_id: String,
+) -> Result<VerifiedOfficialModuleBundle, String> {
+    package_manager::read_verified_official_module(&app, module_id)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn fetch_plugin_registry() -> Result<Vec<PluginRegistryEntry>, String> {
+    package_manager::fetch_plugin_registry().await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn fetch_community_plugin_registry() -> Result<Vec<PluginRegistryEntry>, String> {
+    package_manager::fetch_community_plugin_registry().await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn fetch_plugin_manifest(repo: String) -> Result<PluginRepoManifest, String> {
+    package_manager::fetch_plugin_manifest(repo).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn fetch_plugin_store_details(repo: String) -> Result<PluginStoreDetails, String> {
+    package_manager::fetch_plugin_store_details(repo).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn fetch_plugin_readme_image(url: String) -> Result<String, String> {
+    package_manager::fetch_plugin_readme_image(url).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn fetch_plugin_versions(repo: String) -> Result<BTreeMap<String, String>, String> {
+    package_manager::fetch_plugin_versions(repo).await
+}
+
+#[tauri::command]
+#[specta::specta]
 pub fn verify_module_signature(
     public_key_hex: String,
     message_hex: String,
@@ -70,4 +193,82 @@ pub fn verify_module_signature(
 ) -> Result<bool, String> {
     let msg_bytes = package_manager::hex_decode(&message_hex)?;
     package_manager::verify_ed25519(&public_key_hex, &msg_bytes, &signature_str)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn pick_development_plugin(
+    app: tauri::AppHandle,
+    window: tauri::WebviewWindow,
+) -> Result<Option<crate::plugin_development::DevelopmentPluginSelection>, PluginPackageError> {
+    use tauri_plugin_dialog::DialogExt;
+
+    let picker_error = |detail: String| PluginPackageError::new("INVALID_ARCHIVE", detail);
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    app.dialog().file().pick_folder(move |path| {
+        let _ = tx.send(path);
+    });
+    let Some(path) = rx.await.map_err(|error| picker_error(error.to_string()))? else {
+        return Ok(None);
+    };
+    let path = path
+        .into_path()
+        .map_err(|error| picker_error(error.to_string()))?;
+    let label = window.label().to_owned();
+    tauri::async_runtime::spawn_blocking(move || crate::plugin_development::pick(&app, label, path))
+        .await
+        .map_err(|error| picker_error(error.to_string()))?
+        .map(Some)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn connect_development_plugin(
+    app: tauri::AppHandle,
+    window: tauri::WebviewWindow,
+    token: String,
+) -> Result<(), PluginPackageError> {
+    let label = window.label().to_owned();
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::plugin_development::connect(&app, &label, &token)
+    })
+    .await
+    .map_err(|error| PluginPackageError::new("STAGING_FAILED", error.to_string()))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn list_development_plugins(
+    app: tauri::AppHandle,
+) -> Result<crate::plugin_development::DevelopmentPluginSnapshot, PluginPackageError> {
+    crate::plugin_development::snapshot(&app)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn disconnect_development_plugin(
+    app: tauri::AppHandle,
+    id: String,
+) -> Result<(), PluginPackageError> {
+    crate::plugin_development::disconnect(&app, &id)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn reload_development_plugin(
+    app: tauri::AppHandle,
+    id: String,
+) -> Result<(), PluginPackageError> {
+    crate::plugin_development::reload(&app, id)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn read_development_plugin(
+    app: tauri::AppHandle,
+    id: String,
+) -> Result<VerifiedCommunityModuleBundle, PluginPackageError> {
+    tauri::async_runtime::spawn_blocking(move || crate::plugin_development::read(&app, &id))
+        .await
+        .map_err(|error| PluginPackageError::new("STAGING_FAILED", error.to_string()))?
 }

@@ -6,13 +6,13 @@ import {
   type Tab,
   type TabTarget,
 } from "./use-tabs-store"
-import { findPaneLeafByTabKey } from "./split-tree"
 import { findTabTreeItem, treeItemTabTarget } from "./tab-target"
+import { projectBundleFolders } from "./tree/bundle-folders"
+import { collectRestorableTabFileIds, hasRestorableTabFile } from "./workspace-mutations"
 import type { TreeItem } from "./sidebar-tree"
 import { flushEditorSerializations } from "./tiptap/editor-serialization-lifecycle"
 import { logger } from "@/lib/logger"
-import { creativeHistoryTarget } from "./creative/creative-history"
-import { useProjectStore } from "./creative/project-store"
+import { moduleHost } from "@/lib/modules/host"
 import { useDocStore } from "./use-doc-store"
 
 /** The last back/forward step asked of each tab: a slower read never overrides a later step. */
@@ -47,14 +47,20 @@ export function useTabActions({
   navigateToFile,
   onTabUsageChanged,
 }: UseTabActionsParams) {
-  const { setTabs, setActiveTabKey, splitPane } = useTabsStore.getState()
+  const { setTabs, setActiveTabKey, splitPane, closeTab, closeAllTabs, reopenClosedTab } =
+    useTabsStore.getState()
 
-  /** A history entry is a file of the tree, a page without a file (the graph, a workshop page). */
+  /** A history entry is a file of the tree, a built-in virtual page (graph), or a plugin tab. */
   function historyTarget(fileId: string): TabTarget | null {
     if (fileId === GRAPH_TAB_FILE_ID)
       return { kind: "graph", fileId, title: i18n.t("workspace.graphTab") }
-    const creative = creativeHistoryTarget(fileId, useProjectStore.getState().catalog, i18n.t)
-    if (creative) return creative
+    const contributed = moduleHost.tabKinds.resolveHistoryTarget(fileId, i18n.t)
+    if (contributed) return contributed
+    // When a plugin is disabled or removed, a previously recorded creative history entry still
+    // resolves to a creative tab so the tab displays the plugin-required fallback screen.
+    if (fileId.startsWith("creative:")) {
+      return { kind: "creative", fileId, title: i18n.t("settings.modules.creative") }
+    }
     const item = findTabTreeItem(treeItems, fileId)
     return item ? treeItemTabTarget(item) : null
   }
@@ -77,13 +83,13 @@ export function useTabActions({
     // shows an empty page while the file loads. Every step outdates a read still on its way.
     const request = (historyRequests.get(targetTab.key) ?? 0) + 1
     historyRequests.set(targetTab.key, request)
-    if (
+    const isVirtual =
       target.kind === "graph" ||
       target.kind === "creative" ||
-      useDocStore.getState().openDocs[fileId]
-    ) {
+      moduleHost.tabKinds.isVirtualKind(target.kind)
+    if (isVirtual || useDocStore.getState().openDocs[fileId]) {
       step()
-      if (target.kind !== "graph" && target.kind !== "creative") void navigateToFile(fileId)
+      if (!isVirtual) void navigateToFile(fileId)
       return
     }
     try {
@@ -140,7 +146,6 @@ export function useTabActions({
     flushEditorSerializations()
     const state = useTabsStore.getState()
     const closingTab = state.tabs.find((t) => t.key === key)
-    const leaf = findPaneLeafByTabKey(state.rootPane, key)
     logger.info("tab.close", {
       key,
       title: closingTab?.title,
@@ -150,24 +155,51 @@ export function useTabActions({
     // Keep a pending autosave alive when a tab closes. The open document buffer
     // remains available until the queued write finishes, and cancelling here
     // could discard the last edit made just before closing the tab.
-    const remaining = state.tabs.filter((t) => t.key !== key)
-    setTabs(remaining)
-    if (state.activeTabKey === key) {
-      const remainingInLeaf = leaf
-        ? leaf.tabKeys.filter((k) => k !== key)
-        : remaining.map((t) => t.key)
-      const nextKey =
-        remainingInLeaf[remainingInLeaf.length - 1] ?? remaining[remaining.length - 1]?.key ?? ""
-      setActiveTabKey(nextKey)
-    }
+    closeTab(key)
     onTabUsageChanged?.()
   }
 
   function handleCloseAllTabs() {
     flushEditorSerializations()
     logger.info("tab.close_all", { count: tabs.length })
-    setTabs([])
-    setActiveTabKey("")
+    closeAllTabs()
+    onTabUsageChanged?.()
+  }
+
+  function handleReopenClosedTab() {
+    if (useTabsStore.getState().recentlyClosed.length === 0) return
+    flushEditorSerializations()
+    let fileIds: Set<string> | undefined
+    const restored = reopenClosedTab(({ kind, fileId }) => {
+      if (kind === "graph") return fileId === GRAPH_TAB_FILE_ID
+      const contribution = moduleHost.tabKinds.get(kind)
+      if (contribution?.isVirtual) return true
+      if (
+        !contribution &&
+        kind !== "document" &&
+        kind !== "folder" &&
+        kind !== "canvas" &&
+        kind !== "sketch" &&
+        kind !== "database"
+      ) {
+        return false
+      }
+      fileIds ??= collectRestorableTabFileIds(treeItems, projectBundleFolders(treeItems))
+      return hasRestorableTabFile(fileId, fileIds, kind)
+    })
+    if (!restored) return
+    // A note dropped from memory meanwhile (deleted, then restored from the trash) is read again,
+    // as a history step does, so the reopened tab does not stay empty.
+    const reopened = useTabsStore
+      .getState()
+      .tabs.find((tab) => tab.key === useTabsStore.getState().activeTabKey)
+    if (
+      reopened &&
+      reopened.kind === "document" &&
+      !useDocStore.getState().openDocs[reopened.fileId]
+    ) {
+      void navigateToFile(reopened.fileId)
+    }
     onTabUsageChanged?.()
   }
 
@@ -179,5 +211,6 @@ export function useTabActions({
     handleSplitDown,
     handleTabClose,
     handleCloseAllTabs,
+    handleReopenClosedTab,
   }
 }

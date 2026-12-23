@@ -12,7 +12,7 @@ import { useNoticeJournalStore } from "@/lib/notices/use-notice-journal-store"
 import i18n from "@/lib/i18n"
 import { SyncPortError } from "@/lib/sync/sync-port"
 import { createFakePort } from "./fake-sync-port"
-import { SyncCompareDialog } from "./sync-compare-dialog"
+import { LazySyncCompareDialog } from "./lazy-sync-compare-dialog"
 
 const conflict = {
   id: "0123456789ab",
@@ -38,7 +38,7 @@ async function open(
     ...overrides,
   })
   const onClose = vi.fn()
-  render(<SyncCompareDialog port={port} conflict={item} vault="/vault" onClose={onClose} />)
+  render(<LazySyncCompareDialog port={port} conflict={item} vault="/vault" onClose={onClose} />)
   const dialog = await screen.findByRole("dialog")
   return { port, onClose, dialog }
 }

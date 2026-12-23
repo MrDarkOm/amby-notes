@@ -189,7 +189,7 @@ describe("how the centre is built into the dock", () => {
     await screen.findByTestId("notices-dock-count")
     const centre = await openCentre()
     const classes = centre.getAttribute("class") ?? ""
-    expect(classes).toContain("bg-popover")
+    expect(classes).toContain("bg-surface-overlay")
     expect(classes).toMatch(/\bborder\b/)
     expect(classes).toMatch(/\bshadow-/)
     expect(classes).toMatch(/\brounded-/)
@@ -228,7 +228,7 @@ describe("the number on the bell", () => {
     expect(count()!.textContent).toBe("3")
     expect(count()!.getAttribute("data-level")).toBe("decision")
     expect(dockButton()!.getAttribute("aria-label")).toBe("Уведомления: 3")
-    expect(count()!.getAttribute("class")).toContain("--notice-decision-")
+    expect(count()!.getAttribute("class")).toContain("bg-decision-soft")
   })
 
   it("is a warning when only a record of 'Attention' speaks", () => {
@@ -479,11 +479,11 @@ describe("the look of the cards of the centre (docs/notices.md, section 11)", ()
     for (const card of Array.from(cards)) {
       const level = card.getAttribute("data-level")!
       const classes = card.getAttribute("class") ?? ""
-      expect(classes, level).not.toMatch(/--notice-[a-z]+-bg/)
-      expect(classes, level).not.toMatch(/--notice-[a-z]+-border/)
-      expect(classes, level).toContain("border-l-[color:" + "var(--notice-" + level + "-fg)]")
+      expect(classes, level).not.toMatch(/bg-(?:danger|decision|warning|info|success)-soft/)
+      expect(classes, level).not.toMatch(/border-(?:danger|decision|warning|info|success)-line/)
+      expect(classes, level).toContain(`border-l-${level}-fg`)
       expect(card.querySelector("svg")?.getAttribute("class") ?? "", level).toContain(
-        `--notice-${level}-fg`,
+        `text-${level}-fg`,
       )
     }
   })
@@ -493,7 +493,7 @@ describe("the look of the cards of the centre (docs/notices.md, section 11)", ()
     await screen.findByTestId("notices-dock-count")
     const centre = await openCentre()
     const button = within(centre).getByRole("button", { name: "Сравнить" })
-    expect(button.getAttribute("class")).not.toMatch(/bg-primary(?!-)/)
+    expect(button.getAttribute("class")).not.toMatch(/bg-accent(?!-)/)
   })
 })
 

@@ -2,9 +2,10 @@ import { getCurrentAppVersion } from "@/lib/app-updater"
 import { errorType } from "@/lib/logger"
 import { isTauri } from "@/lib/storage"
 import { commands, type ModuleManifest as BindingModuleManifest } from "@/lib/bindings"
-import { loadGlobalModulesRegistry, saveGlobalModulesRegistry } from "../global-registry"
-import { toCanonicalModuleId, type InstalledModule } from "../types"
+import { loadGlobalModulesRegistry, updateGlobalModulesRegistry } from "../global-registry"
+import { isReservedBuiltinPackageId, toCanonicalModuleId, type InstalledModule } from "../types"
 import { getCatalogModule } from "./catalog"
+import { isValidReleaseDownloadUrl } from "./registry"
 import type {
   InstallErrorCode,
   InstallResult,
@@ -66,6 +67,15 @@ export async function stagePackage(
   }
 
   const validManifest = manifestValidation.manifest
+
+  // Built-in modules ship inside the app and can never be staged as packages.
+  if (isReservedBuiltinPackageId(validManifest.id)) {
+    return {
+      staged: null,
+      error: `Built-in module ${validManifest.id} cannot be staged as a package`,
+      errorCode: "STAGING_FAILED",
+    }
+  }
 
   // 2. Validate path confinement (reject .., absolute paths, symlink tricks)
   const pathValidation = validatePathConfinement(Object.keys(files))
@@ -132,6 +142,7 @@ export async function stagePackage(
 export async function publishStagedPackage(
   staged: StagedPackage,
   currentAppVersion?: string,
+  automatic = false,
 ): Promise<InstallResult> {
   const manifest = staged.manifest
   const canonicalId = toCanonicalModuleId(manifest.id)
@@ -165,7 +176,12 @@ export async function publishStagedPackage(
 
   let installPath: string | undefined
   if (isTauri()) {
-    const res = await commands.publishStagedModule(staged.stagingId, canonicalId, manifest.version)
+    const res = await commands.publishStagedModule(
+      staged.stagingId,
+      canonicalId,
+      manifest.version,
+      automatic,
+    )
     if (res.status === "error") {
       return {
         success: false,
@@ -197,22 +213,21 @@ export async function publishStagedPackage(
     lastUsedAt: Date.now(),
   }
 
-  // Atomic update: stage changes in memory then commit
-  registry.installed[canonicalId] = newInstalled
-  if (registry.uninstalled) {
-    registry.uninstalled = registry.uninstalled.filter((id) => id !== canonicalId)
-  }
-  await saveGlobalModulesRegistry(registry)
+  // Re-read inside the serialized slot: the publish above took time.
+  await updateGlobalModulesRegistry((current) => {
+    current.installed[canonicalId] = newInstalled
+    if (current.uninstalled) {
+      current.uninstalled = current.uninstalled.filter((id) => id !== canonicalId)
+    }
+  })
 
   try {
     const { moduleHost } = await import("../host/module-host")
-    if (moduleHost.isModuleActive(canonicalId)) {
-      const currentVault = moduleHost.getCurrentVault()
-      await moduleHost.disposeModule(canonicalId)
-      await moduleHost.activateModule(canonicalId, currentVault)
-    } else {
-      await moduleHost.loadInstalledModule(canonicalId)
-    }
+    moduleHost.quarantine.releaseFromQuarantine(canonicalId)
+    await moduleHost.refreshInstalledModule(canonicalId, {
+      preload: true,
+      deferActiveReload: automatic,
+    })
   } catch (err) {
     console.error(`Failed to refresh moduleHost for ${canonicalId}:`, err)
   }
@@ -277,20 +292,16 @@ export async function rollbackModule(moduleId: string): Promise<InstallResult> {
         errorCode: "CATALOG_ERROR",
       }
     }
-    installed.activeVersion = res.data.rolledBackToVersion
-    installed.version = res.data.rolledBackToVersion
-    await saveGlobalModulesRegistry(registry)
+    await updateGlobalModulesRegistry((current) => {
+      const entry = current.installed[canonicalId]
+      if (!entry) return
+      entry.activeVersion = res.data.rolledBackToVersion
+      entry.version = res.data.rolledBackToVersion
+    })
 
     try {
       const { moduleHost } = await import("../host/module-host")
-      if (moduleHost.isModuleActive(canonicalId)) {
-        const currentVault = moduleHost.getCurrentVault()
-        await moduleHost.disposeModule(canonicalId)
-        await moduleHost.activateModule(canonicalId, currentVault)
-      } else {
-        await moduleHost.disposeModule(canonicalId)
-        await moduleHost.loadInstalledModule(canonicalId)
-      }
+      await moduleHost.refreshInstalledModule(canonicalId, { preload: true, disposeInactive: true })
     } catch (err) {
       console.error(`Failed to reload moduleHost after rollback of ${canonicalId}:`, err)
     }
@@ -321,20 +332,16 @@ export async function rollbackModule(moduleId: string): Promise<InstallResult> {
 
   const currentVersion = installed.activeVersion
 
-  installed.activeVersion = previousVersion
-  installed.version = previousVersion
-  await saveGlobalModulesRegistry(registry)
+  await updateGlobalModulesRegistry((current) => {
+    const entry = current.installed[canonicalId]
+    if (!entry) return
+    entry.activeVersion = previousVersion
+    entry.version = previousVersion
+  })
 
   try {
     const { moduleHost } = await import("../host/module-host")
-    if (moduleHost.isModuleActive(canonicalId)) {
-      const currentVault = moduleHost.getCurrentVault()
-      await moduleHost.disposeModule(canonicalId)
-      await moduleHost.activateModule(canonicalId, currentVault)
-    } else {
-      await moduleHost.disposeModule(canonicalId)
-      await moduleHost.loadInstalledModule(canonicalId)
-    }
+    await moduleHost.refreshInstalledModule(canonicalId, { preload: true, disposeInactive: true })
   } catch (err) {
     console.error(`Failed to reload moduleHost after rollback of ${canonicalId}:`, err)
   }
@@ -355,6 +362,13 @@ export async function uninstallModule(
   moduleId: string,
 ): Promise<{ success: boolean; error?: string; errorCode?: InstallErrorCode }> {
   const canonicalId = toCanonicalModuleId(moduleId)
+  if (isReservedBuiltinPackageId(canonicalId)) {
+    return {
+      success: false,
+      error: `Built-in module ${canonicalId} cannot be uninstalled`,
+      errorCode: "UNINSTALL_FAILED",
+    }
+  }
   const registry = await loadGlobalModulesRegistry()
 
   if (!registry.installed[canonicalId]) {
@@ -374,17 +388,18 @@ export async function uninstallModule(
 
   try {
     const { moduleHost } = await import("../host/module-host")
-    await moduleHost.disposeModule(canonicalId)
+    await moduleHost.disposeInstalledModule(canonicalId)
   } catch (err) {
     console.error(`Failed to dispose moduleHost after uninstall of ${canonicalId}:`, err)
   }
 
   // Remove from global installation registry and record in uninstalled
-  delete registry.installed[canonicalId]
-  const uninstalledSet = new Set(registry.uninstalled ?? [])
-  uninstalledSet.add(canonicalId)
-  registry.uninstalled = Array.from(uninstalledSet)
-  await saveGlobalModulesRegistry(registry)
+  await updateGlobalModulesRegistry((current) => {
+    delete current.installed[canonicalId]
+    const uninstalledSet = new Set(current.uninstalled ?? [])
+    uninstalledSet.add(canonicalId)
+    current.uninstalled = Array.from(uninstalledSet)
+  })
 
   return { success: true }
 }
@@ -447,7 +462,17 @@ export async function getModuleUsage(
 export async function installFromRemoteUrl(
   url: string,
   currentAppVersion?: string,
+  automatic = false,
 ): Promise<InstallResult> {
+  if (!isValidReleaseDownloadUrl(url)) {
+    return {
+      success: false,
+      moduleId: "unknown",
+      error: "Download URL does not match the allowed GitHub release package URL format",
+      errorCode: "STAGING_FAILED",
+    }
+  }
+
   if (!isTauri()) {
     try {
       const resp = await fetch(url)
@@ -489,5 +514,5 @@ export async function installFromRemoteUrl(
     stagedAt: Date.now(),
   }
 
-  return publishStagedPackage(staged, currentAppVersion)
+  return publishStagedPackage(staged, currentAppVersion, automatic)
 }

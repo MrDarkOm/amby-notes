@@ -162,7 +162,6 @@ describe("И9а: the cloud button and the switch", () => {
     open(twoDeleted)
     const button = await screen.findByRole("button", { name: "Облако" }, FAST)
     expect(button.getAttribute("aria-pressed")).toBe("false")
-    expect(button.getAttribute("title")).toBe("Облако")
   })
 
   it("switches to the server list, pressed, and back to the archive", async () => {

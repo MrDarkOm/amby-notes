@@ -9,8 +9,9 @@ import {
   useReactFlow,
   type Connection,
   type Edge,
+  type EdgeChangeset,
   type Node,
-  type NodeChange,
+  type NodeChangeset,
 } from "@xyflow/react"
 
 import {
@@ -178,14 +179,15 @@ export function useCanvasDocument({
   }, [wrapRef])
 
   const onNodesChange = React.useCallback(
-    (changes: NodeChange<CanvasFlowNode>[]) => {
+    (changes: NodeChangeset<CanvasFlowNode>) => {
       applyNodesChange(changes)
 
+      const list = changes.toArray()
       // Never publish or record history for pure selection changes
-      const nonSelectChanges = changes.filter((change) => change.type !== "select")
+      const nonSelectChanges = list.filter((change) => change.type !== "select")
       if (nonSelectChanges.length === 0) return
 
-      const finishedResize = changes.some(
+      const finishedResize = list.some(
         (change) => change.type === "dimensions" && change.resizing === false,
       )
       if (finishedResize) {
@@ -194,7 +196,7 @@ export function useCanvasDocument({
         return
       }
 
-      const activeGesture = changes.some(
+      const activeGesture = list.some(
         (change) =>
           (change.type === "position" && change.dragging === true) ||
           (change.type === "dimensions" && change.resizing === true),
@@ -207,9 +209,9 @@ export function useCanvasDocument({
   )
 
   const onEdgesChange = React.useCallback(
-    (changes: Parameters<typeof applyEdgesChange>[0]) => {
+    (changes: EdgeChangeset<Edge>) => {
       applyEdgesChange(changes)
-      const nonSelect = changes.filter((change) => change.type !== "select")
+      const nonSelect = changes.toArray().filter((change) => change.type !== "select")
       if (nonSelect.length > 0) {
         if (nonSelect.some((change) => change.type === "remove")) {
           recordSnapshot()

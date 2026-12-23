@@ -23,7 +23,7 @@ export function BoardGroupPrompt({ candidates, disabled, onPick }: BoardGroupPro
       animate={{ opacity: 1, y: 0 }}
       transition={motionTransition(cardSpring)}
       aria-label={t("databaseWorkspace.groupBy")}
-      className="mx-4 mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground"
+      className="mx-4 mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-line bg-surface-sunken/30 px-3 py-2 text-xs text-fg-muted"
     >
       <Columns3 className="size-4 shrink-0" aria-hidden="true" />
       {candidates.length === 0 ? (

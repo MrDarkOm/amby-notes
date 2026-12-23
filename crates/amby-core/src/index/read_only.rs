@@ -38,9 +38,9 @@ impl ReadVault {
         if !root.is_dir() {
             return Err("vaultNotFound");
         }
-        let catalog = match snapshot::open(&root, || false) {
-            Ok(index) if fresh(&root, &index).unwrap_or(false) => Catalog::Snapshot(index),
-            _ => Catalog::Memory(disk_catalog(&root).map_err(|_| UNAVAILABLE)?),
+        let catalog = match fresh_snapshot(&root) {
+            Some(index) => Catalog::Snapshot(index),
+            None => Catalog::Memory(disk_catalog(&root).map_err(|_| UNAVAILABLE)?),
         };
         Ok(Self { root, catalog })
     }
@@ -186,6 +186,17 @@ fn visible(entry: &DirEntry) -> bool {
                 .file_name()
                 .to_str()
                 .is_some_and(|name| !name.starts_with('.') && !is_service_directory(name)))
+}
+
+/// Whether headless readers can use the current on-disk snapshot. This
+/// validates the same captured image and stamps as opening the read catalog.
+pub fn snapshot_is_fresh(root: &Path) -> bool {
+    fresh_snapshot(root).is_some()
+}
+
+fn fresh_snapshot(root: &Path) -> Option<snapshot::IndexSnapshot> {
+    let index = snapshot::open(root, || false).ok()?;
+    fresh(root, &index).ok()?.then_some(index)
 }
 
 fn fresh(root: &Path, index: &Connection) -> Result<bool, String> {

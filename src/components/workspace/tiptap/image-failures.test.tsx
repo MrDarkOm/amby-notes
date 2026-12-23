@@ -61,7 +61,7 @@ describe("saving a picture of the vault", () => {
     await saveNoteImage(editor, "assets/x.png", "asset://x.png")
     const [notice] = useAppNoticesStore.getState().notices
     expect(notice.level).toBe("warning")
-    expect(i18n.t(notice.titleKey, notice.params)).not.toContain("AttachmentNotFound")
+    expect(i18n.t(notice.titleKey, notice.params ?? {})).not.toContain("AttachmentNotFound")
     expect(JSON.stringify(notice)).not.toContain("/vault/x.png")
   })
 })

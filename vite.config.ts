@@ -1,6 +1,13 @@
-import { defineConfig } from "vite"
+import { defineConfig, normalizePath, type Plugin } from "vite"
 import react from "@vitejs/plugin-react"
+import { existsSync } from "node:fs"
+import { readFile } from "node:fs/promises"
 import path from "node:path"
+import { buildTailwindUtilities } from "./packages/plugin-api/build-tailwind.mjs"
+import {
+  resolveDevPluginCheckouts,
+  type DevPluginCheckout,
+} from "./scripts/dev-plugin-checkouts.mjs"
 
 // @ts-expect-error process is a Node.js global
 const host = process.env.TAURI_DEV_HOST
@@ -41,60 +48,167 @@ const vendorChunks: Record<string, string[]> = {
   "vendor-emoji-data": ["@emoji-mart/data"],
 }
 
-export default defineConfig(async () => ({
-  plugins: [react()],
-  resolve: {
-    alias: {
-      "@": path.resolve(import.meta.dirname, "./src"),
+const DEV_PLUGINS_SPEC = "virtual:amby-dev-plugins"
+const DEV_PLUGINS_ID = "\0" + DEV_PLUGINS_SPEC
+
+function devPlugins(checkouts: DevPluginCheckout[]): Plugin {
+  const fakeHostImporter = path.join(import.meta.dirname, "__amby_dev_plugin_importer__.ts")
+  const checkoutPrefixes = checkouts.map(({ dir }) => normalizePath(dir) + "/")
+  const sources = checkouts.map(({ dir }) => normalizePath(path.join(dir, "src")))
+
+  return {
+    name: "amby-dev-plugins",
+    enforce: "pre",
+    configureServer(server) {
+      if (sources.length) server.watcher.add(sources)
     },
-  },
-  build: {
-    // Keep a useful warning threshold while allowing the deliberately split
-    // rich-editor vendor chunks.
-    chunkSizeWarningLimit: 1800,
-    modulePreload: {
-      filter(url) {
-        if (
-          url.includes("vendor-excalidraw") ||
-          url.includes("vendor-xyflow") ||
-          url.includes("sketch-editor") ||
-          url.includes("canvas-editor")
-        ) {
-          return false
-        }
-        return true
-      },
+    hotUpdate({ file, modules }) {
+      if (
+        sources.some(
+          (dir) =>
+            file === dir + "/styles.css" ||
+            file === dir + "/theme.css" ||
+            (file.startsWith(dir + "/") && /\.tsx?$/.test(file)),
+        )
+      ) {
+        const sourceMap = this.environment.moduleGraph.getModuleById(DEV_PLUGINS_ID)
+        if (sourceMap) return [...modules, sourceMap]
+      }
     },
-    rollupOptions: {
-      output: {
-        manualChunks(id) {
-          for (const [chunk, packages] of Object.entries(vendorChunks)) {
-            if (packages.some((pkg) => id.includes(`/node_modules/${pkg}/`))) return chunk
+    async resolveId(source, importer, options) {
+      if (source === DEV_PLUGINS_SPEC) return DEV_PLUGINS_ID
+
+      // Resolve bare npm imports against the host node_modules for every checkout.
+      if (
+        importer &&
+        checkoutPrefixes.some((prefix) => importer.split("?")[0].startsWith(prefix)) &&
+        !source.startsWith(".") &&
+        !source.startsWith("/") &&
+        !source.startsWith("\0") &&
+        !source.startsWith("node:") &&
+        !source.startsWith("@/") &&
+        !path.isAbsolute(source) &&
+        source !== "@amby/plugin-api" &&
+        !source.startsWith("@amby/plugin-api/")
+      ) {
+        return this.resolve(source, fakeHostImporter, { ...options, skipSelf: true })
+      }
+      return null
+    },
+    async load(id) {
+      if (id !== DEV_PLUGINS_ID) return null
+      const entries = await Promise.all(
+        checkouts.map(async ({ id: pluginId, dir, entry, name, version, author, tokens }) => {
+          const sourceDir = normalizePath(path.join(dir, "src"))
+          const stylePath = path.join(sourceDir, "styles.css")
+          const themePath = path.join(sourceDir, "theme.css")
+          try {
+            const themeCss = existsSync(themePath) ? await readFile(themePath, "utf8") : undefined
+            const [utilities, styles] = await Promise.all([
+              buildTailwindUtilities({
+                pluginId,
+                themeCss,
+                content: [sourceDir + "/**/*.{ts,tsx}", "!" + sourceDir + "/**/*.test.{ts,tsx}"],
+              }),
+              existsSync(stylePath) ? readFile(stylePath, "utf8") : "",
+            ])
+            return `[${JSON.stringify(pluginId)}, { load: () => import(${JSON.stringify(normalizePath(entry))}), style: ${JSON.stringify(utilities + styles)}, tokens: ${JSON.stringify(tokens)}, metadata: ${JSON.stringify({ id: pluginId, name, version, author })} }]`
+          } catch (error) {
+            this.warn(`[amby-dev-plugins] Skipping "${pluginId}": ${(error as Error).message}`)
+            return null
           }
-          return undefined
+        }),
+      )
+      return `export const devPlugins = new Map([${entries.filter(Boolean).join(",")}])\n`
+    },
+  }
+}
+
+export default defineConfig(({ command }) => {
+  const checkouts =
+    command === "serve" ? resolveDevPluginCheckouts(import.meta.dirname, process.env) : []
+  return {
+    plugins: [react(), devPlugins(checkouts)],
+    define: {
+      "import.meta.env.VITE_AMBY_RELEASE_TAG": JSON.stringify(
+        // @ts-expect-error process is a Node.js global
+        process.env.AMBY_RELEASE_TAG ?? "",
+      ),
+    },
+    resolve: {
+      alias: [
+        {
+          find: "@amby/plugin-api/testing",
+          replacement: path.resolve(
+            import.meta.dirname,
+            "./src/lib/modules/host/plugin-api-testing.ts",
+          ),
+        },
+        {
+          find: "@amby/plugin-api",
+          replacement: path.resolve(
+            import.meta.dirname,
+            "./src/lib/modules/host/plugin-api-runtime.ts",
+          ),
+        },
+        { find: "@", replacement: path.resolve(import.meta.dirname, "./src") },
+      ],
+    },
+    build: {
+      // Keep a useful warning threshold while allowing the deliberately split
+      // rich-editor vendor chunks.
+      chunkSizeWarningLimit: 1800,
+      modulePreload: {
+        filter(url) {
+          if (
+            url.includes("vendor-excalidraw") ||
+            url.includes("vendor-xyflow") ||
+            url.includes("sketch-editor") ||
+            url.includes("canvas-editor")
+          ) {
+            return false
+          }
+          return true
+        },
+      },
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            for (const [chunk, packages] of Object.entries(vendorChunks)) {
+              if (packages.some((pkg) => id.includes(`/node_modules/${pkg}/`))) return chunk
+            }
+            return undefined
+          },
         },
       },
     },
-  },
-  clearScreen: false,
-  server: {
-    port: 1420,
-    strictPort: true,
-    host: host || false,
-    hmr: host
-      ? {
-          protocol: "ws",
-          host,
-          port: 1421,
-        }
-      : undefined,
-    watch: {
-      // Agent worktrees live inside the project folder: a build or a test run in one of
-      // them must not reload the window of the application running from this checkout.
-      // The folder is named from this checkout's own root: a worktree's path itself goes
-      // through `.claude`, and a pattern matching it anywhere would stop the application
-      // started from a worktree from seeing any change at all.
-      ignored: ["**/src-tauri/**", `${path.resolve(import.meta.dirname, ".claude")}/**`],
+    clearScreen: false,
+    server: {
+      port: 1420,
+      strictPort: true,
+      host: host || false,
+      fs: {
+        allow: [import.meta.dirname, ...checkouts.map(({ dir }) => dir)],
+      },
+      hmr: host
+        ? {
+            protocol: "ws",
+            host,
+            port: 1421,
+          }
+        : undefined,
+      watch: {
+        // Agent worktrees live inside the project folder: a build or a test run in one of
+        // them must not reload the window of the application running from this checkout.
+        // The folders are named from this checkout's own root: a worktree's path itself goes
+        // through `.claude` or `.worktrees`, and a pattern matching them anywhere would stop
+        // the application started from a worktree from seeing any change at all.
+        ignored: [
+          "**/src-tauri/**",
+          `${path.resolve(import.meta.dirname, ".claude")}/**`,
+          `${path.resolve(import.meta.dirname, ".worktrees")}/**`,
+        ],
+      },
     },
-  },
-}))
+  }
+})

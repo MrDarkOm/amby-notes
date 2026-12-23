@@ -14,14 +14,18 @@ import {
 } from "@/components/ui/context-menu"
 
 const mockedVirtualizer = vi.hoisted(() => {
-  const state = { count: 0 }
+  const state = {
+    count: 0,
+    options: null as null | { getScrollElement: () => Element | null; scrollMargin?: number },
+  }
   const virtualizer = {
     getTotalSize: () => state.count * 29,
     getVirtualItems: () =>
       Array.from({ length: state.count }, (_, index) => ({
         key: index,
         index,
-        start: index * 29,
+        // Like the real virtualizer, starts include the scroll margin.
+        start: index * 29 + (state.options?.scrollMargin ?? 0),
       })),
     measureElement: () => {},
     scrollToIndex: () => {},
@@ -30,8 +34,16 @@ const mockedVirtualizer = vi.hoisted(() => {
 })
 
 vi.mock("@tanstack/react-virtual", () => ({
-  useVirtualizer: ({ count }: { count: number }) => {
-    mockedVirtualizer.state.count = count
+  // Stand-ins for the size readers the tree wraps: a box here has no layout, so a row reads 0.
+  measureElement: () => 0,
+  observeElementRect: () => undefined,
+  useVirtualizer: (options: {
+    count: number
+    getScrollElement: () => Element | null
+    scrollMargin?: number
+  }) => {
+    mockedVirtualizer.state.count = options.count
+    mockedVirtualizer.state.options = options
     return mockedVirtualizer.virtualizer
   },
 }))
@@ -470,7 +482,7 @@ describe("SidebarTree rename trigger", () => {
     const star = menuItem?.querySelector(".lucide-star")
 
     expect(star).not.toBeNull()
-    expect(star?.classList.contains("text-primary")).toBe(true)
+    expect(star?.classList.contains("text-accent")).toBe(true)
     expect(star?.classList.contains("fill-current")).toBe(true)
     expect(menuItem?.querySelector(".lucide-bookmark")).toBeNull()
   })
@@ -580,5 +592,197 @@ describe("SidebarTree rename trigger", () => {
     fireEvent.contextMenu(container.querySelector('[data-tree-item-id="folder-1"]') as HTMLElement)
     fireEvent.click(await screen.findByText("Преобразовать в заметку"))
     expect(onConvertFolderToNote).toHaveBeenCalledWith("folder-1")
+  })
+
+  it("does not scroll back to a previously selected note when collapsing another folder", () => {
+    const scrollSpy = vi.spyOn(mockedVirtualizer.virtualizer, "scrollToIndex")
+    const topFolder = {
+      id: "folder-top",
+      path: "/vault/Top",
+      name: "Top",
+      type: "folder" as const,
+      children: [{ id: "top-child", path: "/vault/Top/a.md", name: "a", type: "file" as const }],
+    }
+    const bottomNote = {
+      id: "note-bottom",
+      path: "/vault/Bottom.md",
+      name: "Bottom",
+      type: "file" as const,
+    }
+    const { container } = render(
+      <SidebarTree
+        items={[topFolder, bottomNote]}
+        selectedId={bottomNote.id}
+        onSelect={() => {}}
+      />,
+    )
+    scrollSpy.mockClear()
+
+    const toggle = container
+      .querySelector('[data-tree-item-id="folder-top"]')
+      ?.parentElement?.querySelector(".amby-tree-folder-toggle") as HTMLButtonElement | null
+    expect(toggle).not.toBeNull()
+    fireEvent.click(toggle!)
+
+    expect(scrollSpy).not.toHaveBeenCalled()
+    scrollSpy.mockRestore()
+  })
+
+  it("opens a tree item in a new tab on middle click", () => {
+    const onSelect = vi.fn()
+    const onOpenInNewTab = vi.fn()
+    const note = { id: "note-1", path: "/vault/Note.md", name: "Note", type: "file" as const }
+    const { container } = render(
+      <SidebarTree
+        items={[note]}
+        selectedId={null}
+        onSelect={onSelect}
+        onOpenInNewTab={onOpenInNewTab}
+      />,
+    )
+    const row = container.querySelector('[data-tree-item-id="note-1"]') as HTMLElement
+    const mouseDown = new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 1 })
+    row.dispatchEvent(mouseDown)
+    expect(mouseDown.defaultPrevented).toBe(true)
+
+    fireEvent(row, new MouseEvent("auxclick", { bubbles: true, cancelable: true, button: 1 }))
+    expect(onOpenInNewTab).toHaveBeenCalledWith("note-1")
+    expect(onSelect).not.toHaveBeenCalled()
+  })
+
+  it("applies --tree-branch-color to root branches and their children when rainbowTree is enabled", () => {
+    useSettingsStore.setState({
+      prefs: { ...DEFAULT_PREFS, rainbowTree: true },
+    })
+    try {
+      const folderA = {
+        id: "folder-a",
+        path: "/vault/A",
+        name: "A",
+        type: "folder" as const,
+        children: [{ id: "child-a", path: "/vault/A/c.md", name: "c", type: "file" as const }],
+      }
+      const folderB = {
+        id: "folder-b",
+        path: "/vault/B",
+        name: "B",
+        type: "folder" as const,
+      }
+      const { container } = render(
+        <SidebarTree items={[folderA, folderB]} selectedId={null} onSelect={() => {}} />,
+      )
+      const rows = Array.from(container.querySelectorAll<HTMLElement>(".amby-tree-virtual-row"))
+      expect(rows).toHaveLength(3)
+      expect(rows[0].dataset.treeBranch).toBe("0")
+      expect(rows[0].style.getPropertyValue("--tree-branch-color")).toContain(
+        "var(--color-tree-gradient-start)",
+      )
+      expect(rows[1].dataset.treeBranch).toBe("0")
+      expect(rows[1].style.getPropertyValue("--tree-branch-color")).toContain(
+        "var(--color-tree-gradient-start)",
+      )
+      expect(rows[2].dataset.treeBranch).toBe("1")
+      expect(rows[2].style.getPropertyValue("--tree-branch-color")).toContain(
+        "var(--color-tree-gradient-end)",
+      )
+    } finally {
+      useSettingsStore.setState({ prefs: DEFAULT_PREFS })
+    }
+  })
+
+  it("elevates the editing virtual row stacking context so RenameHint paints above following rows", async () => {
+    const first = { id: "note-1", path: "/vault/One.md", name: "One", type: "file" as const }
+    const second = { id: "note-2", path: "/vault/Two.md", name: "Two", type: "file" as const }
+    const { container } = render(
+      <SidebarTree
+        items={[first, second]}
+        selectedId={first.id}
+        triggerRenameId={first.id}
+        onSelect={() => {}}
+      />,
+    )
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    const rows = Array.from(container.querySelectorAll<HTMLElement>(".amby-tree-virtual-row"))
+    expect(rows[0].style.zIndex).toBe("30")
+    expect(rows[1].style.zIndex).toBe("")
+  })
+})
+
+describe("SidebarTree inside a shared scroller", () => {
+  const items = [
+    { id: "a", path: "/vault/a.md", name: "a", type: "file" as const },
+    { id: "b", path: "/vault/b.md", name: "b", type: "file" as const },
+  ]
+
+  it("scrolls in its own box when no scroller is given", () => {
+    const { container } = render(<SidebarTree items={items} selectedId={null} onSelect={vi.fn()} />)
+    const tree = container.querySelector('[role="tree"]') as HTMLElement
+    expect(tree.className).toContain("overflow-y-auto")
+    expect(mockedVirtualizer.state.options?.getScrollElement()).toBe(tree)
+  })
+
+  it("uses the given scroller, adds no scroll box and offsets the rows by the margin", () => {
+    const scroller = document.createElement("div")
+    document.body.appendChild(scroller)
+    // A shown scroller has a height; layout does not exist here.
+    Object.defineProperty(scroller, "clientHeight", { value: 300 })
+    const rect = (top: number) => ({ top }) as DOMRect
+    const spy = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: Element,
+    ) {
+      // The tree starts 100px below the top of the scroller's content.
+      return rect(this === scroller ? 0 : 100)
+    })
+    const { container } = render(
+      <SidebarTree items={items} selectedId={null} onSelect={vi.fn()} scrollElement={scroller} />,
+    )
+    spy.mockRestore()
+    const tree = container.querySelector('[role="tree"]') as HTMLElement
+    expect(tree.className).not.toContain("overflow-y-auto")
+    expect(container.querySelector(".amby-tree-scrollbar")).toBeNull()
+    expect(mockedVirtualizer.state.options?.getScrollElement()).toBe(scroller)
+    expect(mockedVirtualizer.state.options?.scrollMargin).toBe(100)
+    // The first row stands at the tree's own top: the margin is not added twice.
+    const first = container.querySelector(".amby-tree-virtual-row") as HTMLElement
+    expect(first.style.transform).toBe("translateY(0px)")
+    scroller.remove()
+  })
+
+  it("keeps its margin while the scroller is hidden and reads no offset from it", () => {
+    const scroller = document.createElement("div")
+    document.body.appendChild(scroller)
+    // A hidden scroller has no height and every rectangle in it is 0.
+    Object.defineProperty(scroller, "clientHeight", { value: 0 })
+    const spy = vi
+      .spyOn(Element.prototype, "getBoundingClientRect")
+      .mockImplementation(() => ({ top: 0 }) as DOMRect)
+    render(
+      <SidebarTree items={items} selectedId={null} onSelect={vi.fn()} scrollElement={scroller} />,
+    )
+    spy.mockRestore()
+    expect(mockedVirtualizer.state.options?.scrollMargin).toBe(0)
+    // Rows never report a height of 0 to the virtualizer: they keep the one they had.
+    const options = mockedVirtualizer.state.options as unknown as {
+      measureElement: (el: Element, entry: undefined, instance: unknown) => number
+    }
+    const row = document.createElement("div")
+    const instance = {
+      indexFromElement: () => 0,
+      itemSizeCache: new Map([["a", 31]]),
+      options: { getItemKey: () => "a", estimateSize: () => 29, horizontal: false },
+    }
+    expect(options.measureElement(row, undefined, instance)).toBe(31)
+    scroller.remove()
+  })
+
+  it("waits without a scroll box while the scroller is not mounted yet", () => {
+    const { container } = render(
+      <SidebarTree items={items} selectedId={null} onSelect={vi.fn()} scrollElement={null} />,
+    )
+    const tree = container.querySelector('[role="tree"]') as HTMLElement
+    expect(tree.className).not.toContain("overflow-y-auto")
+    expect(mockedVirtualizer.state.options?.scrollMargin).toBe(0)
   })
 })

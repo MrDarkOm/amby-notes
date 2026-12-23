@@ -1,3 +1,4 @@
+import { IconButton } from "@/components/ui/icon-button"
 import { Archive, Cloud } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { cn } from "@/lib/utils"
@@ -22,29 +23,28 @@ export function ArchiveViewSwitch({
     <div
       role="group"
       aria-label={t("panels.archive")}
-      className="flex items-center gap-0.5 rounded-lg border border-border/60 bg-muted/40 p-0.5 shadow-2xs"
+      className="flex items-center gap-0.5 rounded-lg border border-line/60 bg-surface-sunken/40 p-0.5 shadow-1"
     >
       {items.map(({ cloud: target, label, Icon }) => {
         const active = cloud === target
         return (
-          <button
+          <IconButton
+            size="icon-xs"
             key={label}
-            type="button"
-            title={label}
-            aria-label={label}
+            label={label}
             aria-pressed={active}
             onClick={() => {
               if (!active) onChange(target)
             }}
             className={cn(
-              "flex size-6 cursor-pointer items-center justify-center rounded-md select-none",
+              "cursor-pointer select-none",
               active
-                ? "border border-border/80 bg-[var(--note-surface)] text-foreground shadow-xs"
-                : "text-muted-foreground hover:bg-accent/40 hover:text-foreground",
+                ? "border border-line/80 bg-editor-bg text-fg shadow-1"
+                : "hover:bg-surface-hover/40",
             )}
           >
             <Icon className="size-3.5" />
-          </button>
+          </IconButton>
         )
       })}
     </div>

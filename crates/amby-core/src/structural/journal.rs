@@ -494,7 +494,7 @@ mod tests {
         );
         assert!(present(&vault.0).unwrap());
         let context = crate::vault_context::VaultContext::default();
-        context.reserve_desktop(&vault.0).unwrap();
+        let _lease = context.reserve_desktop(&vault.0).unwrap();
         crate::vault_context::recover_before_load(&vault.0).unwrap();
 
         assert!(!vault.0.join("Original.md").exists());

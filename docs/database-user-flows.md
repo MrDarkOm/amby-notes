@@ -37,6 +37,24 @@ contradict these flows.
 7. The backend atomically creates the directory and `ambd.json` version 1.
 8. The database appears in the Files and Databases panels and opens in Table view.
 
+### Ready databases (the Task board)
+
+Where the dialog offers it, `Новая база данных` first asks what to start from: `Empty` (always
+first) or `Task board`, a small list that can grow. The name offered follows the choice until the
+person types one. A task board is made in one write, with its parts named in the interface language
+(see [MCP](mcp.md#ready-databases-and-views) for the contents), and opens in its Board view. It is
+removed and undone like any database. The browser fallback creates no databases, so it offers no
+choice.
+
+### Instructions for an agent
+
+The "⋯" menu of a database page has `Copy instructions for an agent` (the browser fallback does not
+show it). It copies the text `amby db guide` prints for that database: the commands an agent uses to
+list work, take a task, record progress, create a task and hand it over, with the names of this
+database, to be pasted into a project's `AGENTS.md`. It is the database's own menu, not a view's, because
+the text describes the whole database. Nothing is written. A copy that fails is one warning in the
+notification centre ("Could not copy the instructions for an agent"); a success is silent.
+
 ### Result on disk
 
 ```text
@@ -77,7 +95,8 @@ did not complete, Amby shows a recovery action and does not hide the changed pat
 
 ### From Table/List/Gallery
 
-1. The user clicks `New`.
+1. The user clicks `New` (or the "New page" button under the table, list or gallery, which uses the
+   default template).
 2. They choose a row template or use the default.
 3. They enter a unique Title.
 4. Amby merges the template defaults with the unambiguous values of the current filter;
@@ -89,7 +108,26 @@ did not complete, Amby shows a recovery action and does not hide the changed pat
 ### From Board
 
 Creating inside a column additionally assigns the corresponding Status or
-Select. This value takes priority over the template.
+Select. The column travels in the creation request (`lane`) and is written with the note, so the
+page never exists half-placed and one history step covers the creation. This value takes priority
+over the template; the "No value" column of a Select leaves it empty. A Status has no "No value"
+column at all: its column "+" simply gives the page that column's option. The "+" in a column starts
+from the database's default template, like `New`.
+
+### New menu
+
+The last item of the `New` dropdown is "Empty page" (`createTemplate` was a wrong label): it creates
+a page from no template. There is no template editor behind it.
+
+### Status is never empty
+
+A Status property with options always has a value. A page whose file has no Status line is shown, grouped,
+counted, filtered and exported as the database's default option (the configured default, else the first
+"not started" option, else the first option), and its file is not rewritten for that. Moving such a card
+writes one Status line; the card's own column on a drag writes nothing. Nobody can clear a Status: the cell
+editor, the card, the property panel, bulk edit and a paste or Delete key offer no empty value, and the
+backend refuses `statusRequired`. The saved filters "is empty" / "is not empty" on a Status keep working
+(empty matches nothing). The Select property keeps its "No value" column.
 
 ### Title
 
@@ -332,8 +370,47 @@ The whole operation goes through preflight and a single recovery journal.
 
 CSV import shows the mapping, the types, and the future Markdown files. By default it
 creates new rows and never updates an existing one just on a
-Title match. CSV export dumps the current view or the whole database; Relation and Media
-are represented by portable links.
+Title match. CSV export dumps the current view or the whole database; Relation and Files are
+written as paths inside the vault (see below).
+
+**Current export behavior (CSV and SQLite):**
+
+- Exports from a database layer target that pane's own active query (`hostKind: "layer"`,
+  `hostId: doc.id`). If the active view is missing, loading, or in error, the export refuses
+  with a notice instead of falling back to another pane or writing a header-only file.
+- The export replays the view's search, filters and order across every matching page before
+  writing. If the projection, vault generation, row revisions or total count change during the
+  replay (or a cursor repeats or data is incomplete), no file is written.
+- Both CSV and SQLite currently include all schema properties (including properties hidden in
+  the view). Whether hidden properties should remain included is a separate owner decision.
+- An empty view that has finished loading (`ready`, 0 rows) exports its headers / table schema.
+- Callers without an explicit pane target keep the existing fallback order (`tab` → `layer` →
+  `block`).
+- In SQLite, a property whose column name is already taken (`title`, or a name that differs only
+  in letter case) gets a number: `Title (2)`.
+
+**Cell text (the same in both formats):**
+
+| Type              | Written as                                                              |
+| ----------------- | ----------------------------------------------------------------------- |
+| Text, URL, Number | The stored text or exact decimal                                        |
+| Checkbox          | `true` or `false`; empty when never set                                 |
+| Select, Status    | The option name                                                         |
+| Multi-select      | The names in stored order, separated by `, `                            |
+| Date              | `start`, or `start/end`, followed by ` [Time/Zone]` when one is stored  |
+| Files             | Vault paths, separated by `, `                                          |
+| Relation          | Vault paths of the related pages, separated by `, `                     |
+| Formula, Rollup   | The value the table shows, in the interface language; empty for no data |
+
+- In a list, an item that holds a comma, a quote, a line break or outer spaces is put in quotes,
+  and its own quotes are doubled.
+- What cannot be resolved is written as stored: the name or ID of a deleted option, the ID of a
+  missing related page or of one whose path cannot be read. A file path that leaves the database
+  folder is replaced by the file name.
+- A cell where the table shows a formula or rollup error is written as `#ERROR`, not translated.
+- A locked database with files refuses the export with a notice while a data update is pending,
+  as does a failure to read the database folder's path for its files.
+- Text is not escaped for spreadsheet programs: a value starting with `=` is written as it is.
 
 In the first version, CSV does not update existing rows. A future update mode requires
 an explicit `amby-id` column and a revisions preview.
@@ -346,6 +423,19 @@ an explicit `amby-id` column and a revisions preview.
 - A batch, a multi-cell paste, and a CSV import are each a single recoverable
   operation.
 - Undo uses the same safe backend path with revision checks.
+- **Creating a row is a history step** (in memory, per database, nothing is written to the vault). It is
+  recorded for rows made in the app (the column "+", Table, List, Gallery, `New`, a linked view, a duplicate)
+  and never for rows made by the CLI, MCP, an agent or another process. Undo removes the row only if its
+  file is still byte for byte what creation published (same path and ID), is not open with unsaved edits and
+  is not referenced by another row; it goes through the same restorable path as the app's delete (system
+  trash or archive, by the person's setting; a "permanent" setting falls back to the system trash, an undo
+  never deletes for good). Redo puts back the same ID, path and bytes if the path and ID are free.
+- **A refused undo changes nothing** and says so once, under the database. It never reaches the entry of
+  another card. A refusal that cannot pass (edited, renamed, moved, deleted, referenced) drops that entry
+  from the stack, and the notice says so, so the next press reaches the earlier step knowingly and Undo is
+  never stuck. "Open with unsaved edits" is the one refusal that keeps the entry: save or close the page and
+  press Undo again. A refused redo keeps its entry. Refusals of ordinary value steps (a stale revision) are
+  shown the same way.
 - An unfinished journal is offered for resume/rollback on the next open.
 
 ## 19. Deleting and restoring a database

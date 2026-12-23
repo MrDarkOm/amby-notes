@@ -1,4 +1,5 @@
-import { useMemo, type ComponentType, type ReactElement } from "react"
+import { IconButton } from "@/components/ui/icon-button"
+import { useMemo, type ComponentType, type ReactElement, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { Check, Database, FileText, LayoutGrid, PenLine } from "lucide-react"
 
@@ -10,7 +11,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import type { HeaderTab } from "../header-tabs"
 import type { TreeItem } from "../sidebar-tree"
-import { useTabsStore, type TabKind } from "../use-tabs-store"
+import { useTabsStore, type TabKind, type TabTarget } from "../use-tabs-store"
 import { useViewStateStore } from "../use-view-state-store"
 import { useDatabaseStore } from "../database/database-store"
 import { findTabTreeItem } from "../tab-target"
@@ -33,6 +34,8 @@ export interface NoteTrailProps {
   folderCrumbs: PageCrumb[]
   /** Opens a page of the module in place (a history step). */
   onOpenPage?: (pageId: string, sectionId?: string) => void
+  /** Opens any tab target through the workspace tab strip. */
+  onOpenTab?: (target: TabTarget, options?: { newTab?: boolean; inPlace?: boolean }) => void
   onOpenNote?: (noteId: string) => void
   render: (crumbs: PageCrumb[]) => ReactElement | null
 }
@@ -40,6 +43,7 @@ export interface NoteTrailProps {
 export interface DocumentHeaderProps {
   /** The module's path for the note, in place of its folders. */
   NoteTrail?: ComponentType<NoteTrailProps>
+  onOpenTab?: (target: TabTarget, options?: { newTab?: boolean; inPlace?: boolean }) => void
   onOpenWorkshopPage?: (projectId: string, sectionId?: string) => void
   hasDocument: boolean
   docId?: string
@@ -53,6 +57,10 @@ export interface DocumentHeaderProps {
   canGoForward?: boolean
   isFocusMode?: boolean
   hideNavigation?: boolean
+  showHistory?: boolean
+  headerLeftControls?: ReactNode
+  headerTrailingControls?: ReactNode
+  compactFocusChrome?: boolean
   onToggleFocusMode?: () => void
   focusTabs?: HeaderTab[]
   activeTabKey?: string
@@ -90,9 +98,9 @@ export interface DocumentHeaderProps {
   onRequestMove?: () => void
   onRequestMerge?: () => void
   onCopyPath: (kind: "app" | "vault" | "absolute") => void
-  onExportPdf: () => void
   onExportCsv?: () => void
   onExportSqlite?: () => void
+  onCopyAgentGuide?: () => void
   onExportImage?: (format: "png" | "jpg") => void
   onShowInExplorer?: () => void
   onRequestRename?: () => void
@@ -103,6 +111,7 @@ export interface DocumentHeaderProps {
 
 export function DocumentHeader({
   NoteTrail,
+  onOpenTab,
   onOpenWorkshopPage,
   hasDocument,
   docId,
@@ -116,6 +125,10 @@ export function DocumentHeader({
   canGoForward = false,
   isFocusMode = false,
   hideNavigation = false,
+  showHistory = true,
+  headerLeftControls,
+  headerTrailingControls,
+  compactFocusChrome = false,
   onToggleFocusMode,
   focusTabs = [],
   activeTabKey,
@@ -153,9 +166,9 @@ export function DocumentHeader({
   onRequestMove,
   onRequestMerge,
   onCopyPath,
-  onExportPdf,
   onExportCsv,
   onExportSqlite,
+  onCopyAgentGuide,
   onExportImage,
   onShowInExplorer,
   onRequestRename,
@@ -284,9 +297,9 @@ export function DocumentHeader({
     onRequestMove,
     onRequestMerge,
     onCopyPath,
-    onExportPdf,
     onExportCsv,
     onExportSqlite,
+    onCopyAgentGuide,
     onExportImage,
     onShowInExplorer,
     onRequestRename,
@@ -300,11 +313,13 @@ export function DocumentHeader({
     return isUltraNarrow ? (
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <button
+          <IconButton
+            variant={null}
+            size="icon-compact"
             type="button"
             data-help-target="layers"
-            title={t("docEditor.layers")}
-            aria-label={t("docEditor.layers")}
+
+            label={t("docEditor.layers")}
             className="amby-layer-switch-button mr-1"
           >
             {activeLayer === "database" ? (
@@ -316,59 +331,59 @@ export function DocumentHeader({
             ) : (
               <FileText className="size-3.5" />
             )}
-          </button>
+          </IconButton>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-48 border-border bg-popover text-foreground">
+        <DropdownMenuContent align="end" className="w-48 border-line bg-surface-overlay text-fg">
           {showNoteButton && (
             <DropdownMenuItem
               className={cn(
                 "flex items-center gap-2",
-                activeLayer === "editor" && "bg-primary/10 text-primary font-medium",
+                activeLayer === "editor" && "bg-accent/10 text-accent font-medium",
               )}
               onSelect={() => onLayerChange?.("editor")}
             >
               <FileText className="mr-2 size-3.5" />
               <span className="flex-1">{t("docEditor.markdownEditor")}</span>
-              {activeLayer === "editor" && <Check className="size-3.5 text-primary" />}
+              {activeLayer === "editor" && <Check className="size-3.5 text-accent" />}
             </DropdownMenuItem>
           )}
           {databasesEnabled && (linkedLayers?.database || activeLayer === "database") && (
             <DropdownMenuItem
               className={cn(
                 "flex items-center gap-2",
-                activeLayer === "database" && "bg-primary/10 text-primary font-medium",
+                activeLayer === "database" && "bg-accent/10 text-accent font-medium",
               )}
               onSelect={() => onLayerChange?.("database")}
             >
               <Database className="mr-2 size-3.5" />
               <span className="flex-1">{t("docEditor.databaseLayer")}</span>
-              {activeLayer === "database" && <Check className="size-3.5 text-primary" />}
+              {activeLayer === "database" && <Check className="size-3.5 text-accent" />}
             </DropdownMenuItem>
           )}
           {canvasEnabled && (linkedLayers?.canvas || activeLayer === "canvas") && (
             <DropdownMenuItem
               className={cn(
                 "flex items-center gap-2",
-                activeLayer === "canvas" && "bg-primary/10 text-primary font-medium",
+                activeLayer === "canvas" && "bg-accent/10 text-accent font-medium",
               )}
               onSelect={() => onLayerChange?.("canvas")}
             >
               <LayoutGrid className="mr-2 size-3.5" />
               <span className="flex-1">{t("docEditor.canvasLayer")}</span>
-              {activeLayer === "canvas" && <Check className="size-3.5 text-primary" />}
+              {activeLayer === "canvas" && <Check className="size-3.5 text-accent" />}
             </DropdownMenuItem>
           )}
           {sketchEnabled && (linkedLayers?.sketch || activeLayer === "sketch") && (
             <DropdownMenuItem
               className={cn(
                 "flex items-center gap-2",
-                activeLayer === "sketch" && "bg-primary/10 text-primary font-medium",
+                activeLayer === "sketch" && "bg-accent/10 text-accent font-medium",
               )}
               onSelect={() => onLayerChange?.("sketch")}
             >
               <PenLine className="mr-2 size-3.5" />
               <span className="flex-1">{t("docEditor.sketchLayer")}</span>
-              {activeLayer === "sketch" && <Check className="size-3.5 text-primary" />}
+              {activeLayer === "sketch" && <Check className="size-3.5 text-accent" />}
             </DropdownMenuItem>
           )}
         </DropdownMenuContent>
@@ -430,6 +445,9 @@ export function DocumentHeader({
     <PageHeaderBar
       crumbs={crumbs}
       fallbackTitle={docId || docTitle ? docTitle : undefined}
+      showHistory={showHistory}
+      leftControls={headerLeftControls}
+      compactFocusChrome={compactFocusChrome}
       onBack={onBack}
       onForward={onForward}
       canGoBack={canGoBack}
@@ -447,6 +465,7 @@ export function DocumentHeader({
         onCloseAllTabs: onFocusCloseAllTabs,
       }}
       leadingActions={(size) => layerSwitcher(size.isUltraNarrow)}
+      trailingActions={headerTrailingControls}
       menu={{ groups: menuGroups, open: moreActionsOpen, onOpenChange: onMoreActionsOpenChange }}
     />
   )
@@ -456,6 +475,7 @@ export function DocumentHeader({
       noteId={docId}
       folderCrumbs={folderCrumbs}
       onOpenPage={onOpenWorkshopPage}
+      onOpenTab={onOpenTab}
       onOpenNote={onOpenItem}
       render={bar}
     />

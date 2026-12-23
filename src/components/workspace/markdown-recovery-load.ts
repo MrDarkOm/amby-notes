@@ -16,9 +16,9 @@ export type MarkdownRecoveryLoadResult =
       /** The text to open: always what is on disk. */
       content: string
       /** An unsaved draft that differs from the disk text; the person is asked in the notices. */
-      offer: string | null
+      offer: RecoveryDraft | null
       /** A draft that adds nothing and can be dropped. */
-      discardDraft: boolean
+      discardDraft: RecoveryDraft | null
     }
 
 export class StaleDocumentLoadError extends Error {
@@ -49,12 +49,12 @@ export async function resolveMarkdownRecoveryLoad({
   if (!isCurrent()) return { status: "stale" }
 
   if (recovered === null || recovered === undefined) {
-    return { status: "ready", content: diskContent, offer: null, discardDraft: false }
+    return { status: "ready", content: diskContent, offer: null, discardDraft: null }
   }
   if (recoveryNeedsConfirmation(diskContent, recovered.content)) {
-    return { status: "ready", content: diskContent, offer: recovered.content, discardDraft: false }
+    return { status: "ready", content: diskContent, offer: recovered, discardDraft: null }
   }
-  return { status: "ready", content: diskContent, offer: null, discardDraft: true }
+  return { status: "ready", content: diskContent, offer: null, discardDraft: recovered }
 }
 
 /** Deduplicates concurrent entry points so one note cannot show two recovery prompts. */

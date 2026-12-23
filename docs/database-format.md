@@ -76,6 +76,7 @@ of nested documents, not to the file layout of new databases.
 - **Value semantics:**
   - `0` and `false` are valid meaningful values and are not interpreted as empty.
   - Clearing a cell value (an empty string, an empty list of files or links) removes the corresponding key from the frontmatter (`remove_yaml_binding_lossless`).
+  - **Status default (reading rule).** A Status property that has at least one option always has a value. A row whose file has no value for it (no key, `null`, an empty text, no header at all) _reads as_ the default option, in the one place `status_default_option_id` / `apply_status_defaults` (`database/format.rs`), which the projection (lanes and counts, filters, sorting, display, export), the query paths and the CLI/MCP guards (`--if`, `--only-if`, `expectedValue`, `rows`) all use. The default is the configured `defaultOptionIds[0]` if that option still exists, else the first option of the `notStarted` group, else the first option. **No file is rewritten for this**: not on open, not on indexing, not on any read, and there is no migration; a person editing the Markdown, or another program removing the line, is allowed, and it reads as the default. A text that is not empty and names no option stays as it is, in its own column. A Status with no options at all is unchanged (an empty cell stays empty). The SQLite projection is a cache of this reading: it records `database_projection_rules` and is rebuilt once when the rules differ (the current rules are `2`). Writers never clear a Status (`statusRequired`); creating a row writes the default once when nothing else gives a value. Undo is the exception: it restores the exact earlier bytes.
   - Select/Status/MultiSelect options stay stable under renaming: the value in the frontmatter can be either the option name or its stable ULID (`find_option_id`).
 
 ## 2. General JSON rules
@@ -269,7 +270,7 @@ interface StatusOption extends SelectOption {
 ```
 
 A record stores the option's **name** in the frontmatter (`find_option_id` finds the
-option by ID, name or alias), so on renaming the old name
+option by ID, exact name, name or alias in any case of every script, in this order), so on renaming the old name
 stays in the option's `aliases`: records saved before the rename keep
 pointing to the same option. The name always outranks an alias: an alias that matches
 the current name of any option is dropped.
@@ -661,7 +662,8 @@ AST depth, the number of conditions and the operand size with backend constants.
 
 ### Sort/group/order
 
-- A sort contains a FieldRef, a direction and an explicit null placement.
+- A sort contains a FieldRef, a direction and an explicit null placement. Select and Status sort in
+  the order of their options; a value that is no option comes after them.
 - The backend always appends `(databaseId, noteId)` as a stable tie-breaker.
 - Nested mode sorts siblings; Flat mode sorts the overall result.
 - Group v1 accepts Status or a single Select.

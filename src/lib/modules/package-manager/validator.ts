@@ -1,5 +1,12 @@
-import { PACKAGE_FORMAT_VERSION, type PackageManifest } from "./types"
+import { validatePluginTokens } from "../../../themes/plugin-tokens.ts"
+import { PACKAGE_FORMAT_VERSION, type PackageManifest } from "./types.ts"
 import * as semver from "semver"
+
+/**
+ * Supported plugin API version. Must stay identical to `PLUGIN_API_VERSION` in
+ * `src-tauri/src/package_manager.rs` (guarded by `signing-trust.test.ts`).
+ */
+export const PLUGIN_API_VERSION = 1
 
 /**
  * Package versions use strict SemVer. Dependency strings preserve the legacy
@@ -27,6 +34,14 @@ function strictVersion(value: string): string | null {
   )
     return null
   return value
+}
+
+export function isStrictSemver(value: unknown): value is string {
+  return typeof value === "string" && strictVersion(value) !== null
+}
+
+export function isValidPackageModuleId(value: unknown): value is string {
+  return validModuleId(value)
 }
 
 function validModuleId(value: unknown): value is string {
@@ -67,7 +82,10 @@ function validateVersionField(value: unknown, field: string): string | undefined
 /**
  * Validates package manifest structure and required fields.
  */
-export function validateManifest(raw: unknown): {
+export function validateManifest(
+  raw: unknown,
+  options?: { requireSignature?: boolean },
+): {
   valid: boolean
   error?: string
   manifest?: PackageManifest
@@ -106,12 +124,18 @@ export function validateManifest(raw: unknown): {
     return { valid: false, error: "Manifest kind must be 'official' or 'community'" }
   }
 
+  if (m.apiVersion != null) {
+    if (typeof m.apiVersion !== "number" || !Number.isInteger(m.apiVersion) || m.apiVersion < 1) {
+      return { valid: false, error: "Manifest apiVersion must be a positive integer" }
+    }
+  }
+
   const minVersionError = validateVersionField(m.minAppVersion, "minAppVersion")
   if (minVersionError) {
     return { valid: false, error: minVersionError }
   }
 
-  if (m.maxAppVersion !== undefined) {
+  if (m.maxAppVersion != null) {
     const maxVersionError = validateVersionField(m.maxAppVersion, "maxAppVersion")
     if (maxVersionError) {
       return { valid: false, error: maxVersionError }
@@ -133,11 +157,27 @@ export function validateManifest(raw: unknown): {
     return { valid: false, error: "Manifest must contain file checksums" }
   }
 
-  if (!m.signature || typeof m.signature !== "object" || !m.signature.keyId || !m.signature.sig) {
-    return { valid: false, error: "Manifest must include signature with keyId and sig" }
+  if (m.tokens !== undefined && !validatePluginTokens(m.id, m.tokens)) {
+    return { valid: false, error: "Manifest contains invalid plugin tokens" }
   }
 
-  if (m.dependencies !== undefined) {
+  const requireSignature = options?.requireSignature ?? true
+  if (requireSignature) {
+    if (!m.signature || typeof m.signature !== "object" || !m.signature.keyId || !m.signature.sig) {
+      return { valid: false, error: "Manifest must include signature with keyId and sig" }
+    }
+  } else if (m.signature !== undefined) {
+    if (
+      !m.signature ||
+      typeof m.signature !== "object" ||
+      typeof m.signature.keyId !== "string" ||
+      typeof m.signature.sig !== "string"
+    ) {
+      return { valid: false, error: "Manifest signature must have string keyId and sig" }
+    }
+  }
+
+  if (m.dependencies != null) {
     if (!m.dependencies || typeof m.dependencies !== "object" || Array.isArray(m.dependencies)) {
       return { valid: false, error: "Manifest dependencies must be a module-to-version map" }
     }
@@ -163,6 +203,10 @@ export function compareSemver(a: string, b: string): number {
 
 /**
  * Validates API compatibility of the package against current app version.
+ *
+ * Packages declaring `apiVersion` must match `PLUGIN_API_VERSION` and satisfy
+ * `minAppVersion <= currentAppVersion <= maxAppVersion` (with `maxAppVersion` optional).
+ * Legacy packages without `apiVersion` are accepted only as exact pins (`min === max === current`).
  */
 export function validateApiCompatibility(
   manifest: PackageManifest,
@@ -170,11 +214,12 @@ export function validateApiCompatibility(
 ): { compatible: boolean; reason?: string } {
   const current = strictVersion(currentAppVersion)
   const min = strictVersion(manifest.minAppVersion)
-  const max = manifest.maxAppVersion !== undefined ? strictVersion(manifest.maxAppVersion) : null
+  // The native staging step serializes an absent bound as `null`; both mean "no upper bound".
+  const max = manifest.maxAppVersion != null ? strictVersion(manifest.maxAppVersion) : null
   if (
     !current ||
     !min ||
-    (manifest.maxAppVersion !== undefined && !max) ||
+    (manifest.maxAppVersion != null && !max) ||
     (max && semver.gt(min, max))
   ) {
     return {
@@ -182,6 +227,24 @@ export function validateApiCompatibility(
       reason: "Package or application version is not valid strict SemVer",
     }
   }
+
+  if (manifest.apiVersion == null) {
+    if (!max || semver.compare(current, min) !== 0 || semver.compare(current, max) !== 0) {
+      return {
+        compatible: false,
+        reason: `Legacy package without apiVersion must exactly pin Amby ${currentAppVersion}`,
+      }
+    }
+    return { compatible: true }
+  }
+
+  if (manifest.apiVersion !== PLUGIN_API_VERSION) {
+    return {
+      compatible: false,
+      reason: `Unsupported plugin apiVersion ${manifest.apiVersion} (supported: ${PLUGIN_API_VERSION})`,
+    }
+  }
+
   if (semver.lt(current, min)) {
     return {
       compatible: false,
@@ -298,23 +361,48 @@ export function canonicalManifestBytes(manifest: PackageManifest): Uint8Array {
     sortedChecksums[k] = manifest.checksums[k]!
   }
 
-  const payload: Record<string, unknown> = {
-    checksums: sortedChecksums,
-    entry: manifest.entry,
-    formatVersion: manifest.formatVersion,
-    id: manifest.id,
-    kind: manifest.kind,
+  const payload: Record<string, unknown> = {}
+  if (manifest.apiVersion != null) {
+    payload.apiVersion = manifest.apiVersion
   }
-  if (manifest.maxAppVersion !== undefined) {
+  payload.checksums = sortedChecksums
+  payload.entry = manifest.entry
+  payload.formatVersion = manifest.formatVersion
+  payload.id = manifest.id
+  payload.kind = manifest.kind
+  if (manifest.maxAppVersion != null) {
     payload.maxAppVersion = manifest.maxAppVersion
   }
   payload.minAppVersion = manifest.minAppVersion
   payload.name = manifest.name
   payload.permissions = manifest.permissions
   payload.publisher = manifest.publisher
-  payload.version = manifest.version
+  if (manifest.style !== undefined) {
+    payload.style = manifest.style
+  }
+  const encoder = new TextEncoder()
+  if (manifest.tokens === undefined) {
+    return encoder.encode(JSON.stringify({ ...payload, version: manifest.version }))
+  }
 
-  return new TextEncoder().encode(JSON.stringify(payload))
+  const prefix = JSON.stringify(payload).slice(0, -1)
+  const version = JSON.stringify(manifest.version)
+  // Write entries explicitly so numeric names follow Rust's lexical map order.
+  const entries = Object.keys(manifest.tokens)
+    .sort()
+    .map((name) => {
+      const { dark, description, kind, light } = manifest.tokens![name]!
+      return `${JSON.stringify(name)}:${JSON.stringify({ dark, description, kind, light })}`
+    })
+  return new TextEncoder().encode(`${prefix},"tokens":{${entries.join(",")}},"version":${version}}`)
+}
+
+function hexToBytes(hex: string): Uint8Array<ArrayBuffer> {
+  const bytes = new Uint8Array(hex.length / 2)
+  for (let i = 0; i < bytes.length; i++) {
+    bytes[i] = Number.parseInt(hex.slice(i * 2, i * 2 + 2), 16)
+  }
+  return bytes
 }
 
 /**
@@ -338,8 +426,9 @@ export async function verifyEd25519Signature(
       return false
     }
 
-    const pubBytes = Uint8Array.from(Buffer.from(publicKeyHex, "hex"))
-    const sigBytes = Uint8Array.from(Buffer.from(cleanSig, "hex"))
+    // Plain hex decoding: the app's webview has no Node `Buffer`.
+    const pubBytes = hexToBytes(publicKeyHex)
+    const sigBytes = hexToBytes(cleanSig)
 
     const key = await crypto.subtle.importKey("raw", pubBytes, { name: "Ed25519" }, false, [
       "verify",

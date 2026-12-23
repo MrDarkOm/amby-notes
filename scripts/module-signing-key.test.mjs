@@ -89,12 +89,18 @@ test("loadSigningKeyHex prefers the environment, then the Keychain, and fails wh
   )
 })
 
-test("no private key is committed in the build script or the validator", () => {
+test("no private key is committed in the signing scripts or the validators", () => {
   for (const file of [
-    "scripts/build-modules.mjs",
+    "scripts/rotate-module-key.mjs",
     "src/lib/modules/package-manager/validator.ts",
+    "src-tauri/src/package_manager.rs",
   ]) {
     const text = readFileSync(join(ROOT, file), "utf8")
     assert.ok(!/302e020100300506032b6570/.test(text), `${file} contains a private key`)
   }
+  const helperText = readFileSync(join(ROOT, "scripts/module-signing-key.mjs"), "utf8")
+  assert.ok(
+    !/302e020100300506032b657004220420[0-9a-f]{64}/i.test(helperText),
+    "scripts/module-signing-key.mjs contains a private key",
+  )
 })

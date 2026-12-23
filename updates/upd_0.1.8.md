@@ -1,90 +1,87 @@
-# Amby 0.1.8 — 16 октября 2026
+# Amby 0.1.8 — October 16, 2026
 
-Главное в этой версии — **Творческая мастерская, собранная заново**: одна папка на хранилище, у каждой вещи своя база, персонажи и места привязываются к историям, а сюжет держится на якорях и арках.
+The Creative workshop is rebuilt: one folder per vault, a database for each kind of thing, characters and places linked to stories, and plot held together by anchors and arcs.
 
-## ✨ Главное
+## ✨ Highlights
 
-- **Одна мастерская на хранилище.** Папка «Мастерская» создаётся одной кнопкой «Инициализировать» — сразу со всеми разделами: Истории, Персонажи, Локации, Вселенные, Арки, Якоря, Заметки.
-- **Персонажи принадлежат историям, а не папкам.** Персонаж, локация или свой раздел связываются с одной или несколькими историями; история — со вселенной.
-- **Якоря и арки.** Ключевые события и сюжетные линии привязываются к главам и видны прямо там, где вы пишете.
-- **Блокноты для заметок.** Заметки раскладываются по папкам-блокнотам и связываются с историями.
-- **Выделение и Backspace в редакторе** работают так, как ожидаешь (подробности ниже).
+- **One workshop per vault.** "Initialize" creates the Workshop folder with every section at once: Stories, Characters, Locations, Universes, Arcs, Anchors, Notes.
+- **Characters belong to stories, not folders.** Link a character, location or custom entry to one or more stories, and a story to a universe.
+- **Anchors and arcs.** Key events and storylines are attached to chapters and shown next to the text you are writing.
+- **Notebooks.** Sort notes into notebook folders and link them to stories.
+- **Selection and Backspace fixed.** A selection across lines stays when you release the mouse, and Backspace before a heading no longer deletes it.
 
-> **Важно для тех, кто уже пробовал «Мастерскую».** Проекты прежнего формата (папки с `amby-project.json`) не переносятся автоматически. Их файлы целы и открываются как обычные папки и базы, а в панели они собраны в тихую строку «Папки старого формата».
+> **Important for earlier Workshop users.** Projects in the old format (folders with `amby-project.json`) are not converted automatically. Their files are intact and open as ordinary folders and databases; the panel lists them under "Old-format folders".
 
-## 🪶 Творческая мастерская
+## 🪶 Creative workshop
 
-### Как она устроена
+### How it is organized
 
-- Мастерская — обычная папка в хранилище, её можно перенести целиком. Расположение меняется в «Настройки → Модули → Творческая мастерская».
-- История — папка со страницами текста и карточкой. Схема уровней выбирается при создании: «Роман», «Рассказ», «Комикс» (Книга → Том → Глава → Страница) или своя.
+- The workshop is an ordinary folder in the vault that you can move as a whole; change its location in Settings → Modules → Creative workshop.
+- A story is a folder with text pages and a story card. Choose its levels when you create it: Novel, Short story, Comic (Book → Volume → Chapter → Page) or your own.
 
-### Панель
+### Panel
 
-- **Две карточки.** Сверху «Истории» — все или одна; снизу «Вселенные», где первый пункт всегда «Отдельные истории». Выбор запоминается.
-- **Всё в охвате выбора.** Персонажи, локации, заметки, якоря и арки показываются только те, что относятся к выбранной истории или вселенной. Страницы без истории собраны в группу «Без истории».
-- **Стрелка открывает страницу.** При наведении на карточку справа выдвигается стрелка — к странице истории, вселенной или «Отдельных историй».
-- **Создание прямо в списке.** Название и Enter. Персонаж, созданный при выбранной истории, сразу к ней привязан; история, созданная во вселенной, — к вселенной.
-- **Пусто — значит пусто.** Без историй панель предлагает «Создать первую историю» и не показывает пустых разделов.
+- Two cards: "Stories" on top (all or one) and "Universes" below, whose first item is always "Standalone stories". The choice is remembered.
+- Characters, locations, notes, anchors and arcs are filtered to the chosen story or universe; pages without a story are grouped under "No story".
+- Hover a card to reveal an arrow that opens the story, universe or "Standalone stories" page.
+- Create an entry right in the list: type a name and press Enter. It is linked to the selected story or universe.
+- With no stories, the panel offers "Create your first story" and hides empty sections.
 
-### Текст истории
+### Story text
 
-- Весь текст — одно дерево страниц с перетаскиванием и числом слов.
-- Статусы страниц: «Черновик», «В работе», «Готово» — цветной точкой в дереве.
-- Страницы переставляются и без мыши: «Выше», «Ниже», «Вложить», «Вынести» в меню строки (Shift+F10).
-- Рабочий стол истории: «Продолжить с…», ход работы и «Собрать рукопись» одним файлом Markdown.
+- The whole text is one page tree with drag-and-drop and word counts.
+- Page statuses Draft, In progress and Done show as a coloured dot in the tree.
+- Reorder pages without a mouse: Up, Down, Indent and Outdent in the row menu (`Shift+F10`).
+- The story desk shows "Continue with…", progress and "Compile manuscript" into one Markdown file.
 
-### Сюжет: якоря и арки
+### Plot: anchors and arcs
 
-- **Якорь** — ключевое событие, от которого строится текст. **Арка** — сюжетная линия персонажа или всей истории.
-- Якорь или арку можно перетащить на главу или выбрать в меню главы «Якоря ▸» / «Арки ▸».
-- В дереве у главы — значок якоря и цветные точки арок.
-- Справа от текста главы: «Отталкиваемся от» и «Должны прийти к» — ближайшие якоря до и после.
-- Лента якорей на рабочем столе отмечает пройденные; страница арки показывает её якоря и охваченные главы.
-- События вселенной — якоря, привязанные к самой вселенной, на её странице.
+- An anchor is a key event the text builds towards; an arc is a storyline of a character or the whole story.
+- Drag an anchor or arc onto a chapter, or pick it from the chapter's "Anchors ▸" / "Arcs ▸" menu. The tree shows an anchor icon and coloured arc dots on chapters.
+- Beside a chapter's text: "Starting from" and "Heading towards", the nearest anchors before and after it.
+- The desk's anchor timeline marks the ones already reached; an arc's page shows its anchors and chapters.
+- Universe events are anchors attached to the universe, shown on its page.
 
-### Заметки и блокноты
+### Notes and notebooks
 
-- Блокнот — папка внутри раздела «Заметки», можно вкладывать.
-- Заметку переносят перетаскиванием или через «Переместить в блокнот»; ссылки на неё обновляются.
-- Удаление блокнота никогда не удаляет заметки: они поднимаются на уровень выше, а папка уходит в корзину.
+- A notebook is a folder inside Notes and can be nested.
+- Move a note by dragging or with "Move to notebook"; links to it are updated.
+- Deleting a notebook never deletes its notes: they move up a level and the folder goes to the trash.
 
-### Страницы
+### Pages
 
-- У вселенной своя страница с её названием: истории, события и мир этой вселенной.
-- «Отдельные истории» — такая же страница для историй без вселенной.
-- Вкладки разделов на этих страницах показывают только то, что к ним относится; вся база — кнопкой «Вся база».
-- Досье персонажа показывает его арки.
+- A universe has its own page with its stories, events and world; "Standalone stories" has the same page for stories without a universe.
+- Section tabs on these pages show only what belongs there; "Whole database" shows everything.
+- A character's dossier shows its arcs.
 
-## ✏️ Редактор
+## ✏️ Editor
 
-- **Выделение через несколько строк** больше не сбрасывается, когда отпускаешь мышь.
-- **Backspace в начале заголовка.** Пустая строка над ним удаляется, заголовок остаётся. Если сверху текст, заголовок сначала становится обычным текстом, а следующий Backspace склеивает строки.
-- Ручка блока появляется плавно, с задержкой, и всегда у той строки, куда попадёт щелчок.
-- Над вики-ссылкой больше не всплывает системная подсказка, закрывавшая кнопку «Отвязать».
+- A selection across several lines no longer resets when you release the mouse.
+- Backspace at the start of a heading removes an empty line above it and keeps the heading. With text above, the heading first becomes plain text and the next Backspace joins the lines.
+- The block handle appears with a short delay, next to the line a click would land on.
+- A system tooltip no longer covers the "Unlink" button on wiki links.
 
-## 🗂 Интерфейс
+## 🗂 Interface
 
-- Правую панель можно выключить целиком: «Настройки → Интерфейс → Правая панель».
-- Новая пустая вкладка предлагает действия, как в Obsidian: новая заметка, база, холст, переход к файлу.
-- Фильтр по типу файлов в панели файлов: заметки, базы, холсты, рисунки.
-- Пустая база сразу открывается в своём виде с местом для первой строки — без отдельного баннера.
-- Правый щелчок по местам без своего меню больше не открывает системное меню окна.
+- Turn off the right panel completely in Settings → Interface → Right panel.
+- A new empty tab offers actions: new note, database, canvas, go to file.
+- Filter the file panel by type: notes, databases, canvases, sketches.
+- An empty database opens in its view with room for the first row, without a banner.
+- Right-clicking where there is no menu no longer opens the window's system menu.
 
-## 🛠 Исправления
+## 🛠 Fixes
 
-- Тема и настройки больше не сбрасываются, когда двигаешь боковую панель.
-- Переименование страницы с явным названием меняет и название в списках баз.
+- Theme and settings no longer reset when you resize the side panel.
+- Renaming a page with an explicit title also changes its name in database lists.
 
-## 🔒 Безопасность
+## 🔒 Security
 
-- Обновлены библиотеки с известными уязвимостями: KaTeX (формулы), сетевые библиотеки Rust (`rustls`, `quinn`) и зависимости Excalidraw. Формулы рисуются как прежде.
+- Updated libraries with known vulnerabilities: KaTeX, the Rust network libraries `rustls` and `quinn`, and Excalidraw's dependencies. Math renders as before.
 
-## Для разработчиков
+## For developers
 
-- Формат творческого модуля v3: маркер `amby-workshop.json`, настройки истории `amby-story.json`, история — прикреплённая база внутри базы «Истории». Контракт — `docs/creative-format.md`.
-- Новые журналируемые операции с откатом: `init_workshop`, `complete_workshop`, `create_story`, `create_workshop_section`, `add_story_links`, `ensure_plot_links`, `create_workshop_entity`; чтение — `list_notebooks`, `list_text_stats`, `resolve_workshop_folder`.
-- Сквозной тест `contract_test.rs` строит настоящую мастерскую в Rust и проверяет интерфейсную модель на её данных (`real-workshop.fixture.json`).
-- Замер в релизной сборке, 300 историй по 50 страниц: первое открытие ~3,3 с, повторное ~2,2 с (`docs/performance-baseline.md`).
-- `AmbySelect`: `renderValue`, `action`, `onOpenChange`, `listWidth`, `chevronClassName`.
-- Исправлен тест, падавший в CI на Windows при уборке временной папки.
+- Creative format v3: `amby-workshop.json` marker, `amby-story.json` story settings, a story is an attached database inside "Stories". Contract: `docs/creative-format.md`.
+- New journaled operations with rollback: `init_workshop`, `complete_workshop`, `create_story`, `create_workshop_section`, `add_story_links`, `ensure_plot_links`, `create_workshop_entity`; reads: `list_notebooks`, `list_text_stats`, `resolve_workshop_folder`.
+- `contract_test.rs` builds a real workshop in Rust and checks the UI model on its data (`real-workshop.fixture.json`).
+- Release build with 300 stories of 50 pages: first open about 3.3 s, repeat about 2.2 s (`docs/performance-baseline.md`).
+- `AmbySelect` gained `renderValue`, `action`, `onOpenChange`, `listWidth` and `chevronClassName`. A Windows CI test that failed while cleaning its temp folder is fixed.

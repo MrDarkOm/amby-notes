@@ -38,10 +38,12 @@ describe("content security policy", () => {
     )
   })
 
-  it("allows no frames, plug-ins or remote connections", () => {
+  it("allows no frames, plug-ins or remote connections, and only self + blob scripts", () => {
     for (const name of ["frame-src", "child-src", "object-src"])
       expect(policy.has(name)).toBe(false)
     expect(policy.get("connect-src")).toEqual(["'self'"])
-    expect(policy.get("script-src")).toEqual(["'self'"])
+    expect(policy.get("script-src")).toEqual(["'self'", "blob:"])
+    expect(policy.get("script-src")).not.toContain("'unsafe-eval'")
+    expect(policy.get("script-src")).not.toContain("'unsafe-inline'")
   })
 })

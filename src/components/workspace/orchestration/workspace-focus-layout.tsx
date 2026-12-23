@@ -10,12 +10,16 @@ import { useTranslation } from "react-i18next"
 import { motion } from "motion/react"
 import { ActivityBar } from "../activity-bar"
 import { PanelHost } from "../panel-host"
-import { GraphTabView, SurfaceSuspense } from "./lazy-surfaces"
+import { GraphTabView, LazyEditorFallback, SurfaceSuspense } from "./lazy-surfaces"
 import type { HelpContext } from "../help-modal"
 import type { SettingsNavigationTarget } from "../settings-navigation"
 import { FolderView } from "../folder-view"
 import type { TreeItem } from "../sidebar-tree"
-import { ModuleRequiredFallback } from "../editor/module-required-fallback"
+import {
+  CreativePluginRequiredFallback,
+  ModuleRequiredFallback,
+} from "../editor/module-required-fallback"
+import { useIsModuleFailed, useTabKind } from "@/lib/modules/host"
 import { motionTransitions } from "@/lib/motion-config"
 import { WorkspaceOverlays } from "./workspace-overlays"
 import { useTabsStore } from "../use-tabs-store"
@@ -37,9 +41,14 @@ interface WorkspaceFocusLayoutProps {
   handleForward: (key?: unknown) => Promise<void> | undefined
   canGoBack: boolean
   canGoForward: boolean
-  setModuleEnabled: (id: string, enabled: boolean, ctx: ModuleContext) => Promise<boolean>
+  setModuleEnabled: (
+    id: string,
+    enabled: boolean,
+    ctx: ModuleContext,
+    rememberInPreset?: boolean,
+  ) => Promise<boolean>
   creativeEnabled: boolean
-  renderCreativeProject: (targetTab?: Tab | null, paneId?: string) => React.JSX.Element | null
+  renderContributedTab: (targetTab?: Tab | null, paneId?: string) => React.ReactNode
   activeFolder: TreeItem | null
   handleNewFileIn: (
     parentId: string | null,
@@ -95,9 +104,6 @@ interface WorkspaceFocusLayoutProps {
   handleRenameVault: (id: string, name: string) => void
   handleDeleteVault: (id: string) => Promise<void>
   handleMoveVault: (id: string) => Promise<void>
-  activeModules: string[]
-  adoptPreset: (id: string) => Promise<void>
-  workspaceProfileDialog: React.JSX.Element
   deleteConfirmationDialog: React.ReactNode
   propertyMigrationDialog: React.JSX.Element
 }
@@ -120,7 +126,7 @@ export function WorkspaceFocusLayout({
   canGoForward,
   setModuleEnabled,
   creativeEnabled,
-  renderCreativeProject,
+  renderContributedTab,
   activeFolder,
   handleNewFileIn,
   handleNewFolderIn,
@@ -147,9 +153,6 @@ export function WorkspaceFocusLayout({
   handleRenameVault,
   handleDeleteVault,
   handleMoveVault,
-  activeModules,
-  adoptPreset,
-  workspaceProfileDialog,
   deleteConfirmationDialog,
   propertyMigrationDialog,
 }: WorkspaceFocusLayoutProps) {
@@ -157,10 +160,14 @@ export function WorkspaceFocusLayout({
   // What the layout shows depends on the active tab and the open vault; it reads them itself.
   const activeTab = useTabsStore((s) => s.tabs.find((tab) => tab.key === s.activeTabKey) ?? null)
   const vault = useVaultStore((s) => s.vault) ?? ""
+  const activeContributedTab = useTabKind(activeTab?.kind)
+  const creativeFailed = useIsModuleFailed("amby.creative")
+  // The full-window focus mode layer hosts the active workspace and its edge panels.
   return (
     <div
       data-help-area="content"
-      className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-background"
+      data-glass-frame=""
+      className="fixed inset-0 z-base flex flex-col overflow-hidden bg-surface"
       onMouseMove={(e) => {
         const w = window.innerWidth
         if (e.clientX < 20) setFocusShowLeft(true)
@@ -171,8 +178,8 @@ export function WorkspaceFocusLayout({
         graphEnabled ? (
           <SurfaceSuspense scope="graph">
             <div
-              className="amby-workspace-surface relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-border/80 bg-[var(--note-surface)]"
-              style={{ boxShadow: "var(--note-surface-shadow)" }}
+              className="amby-workspace-surface relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-line/80 bg-editor-bg"
+              style={{ boxShadow: "var(--shadow-editor-surface)" }}
             >
               <GraphTabView
                 selectedId={null}
@@ -200,29 +207,30 @@ export function WorkspaceFocusLayout({
             }}
           />
         )
+      ) : activeContributedTab && activeTab ? (
+        <SurfaceSuspense scope={activeTab.kind} resetKey={activeTab.fileId}>
+          <div
+            className="amby-workspace-surface relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-line/80 bg-editor-bg"
+            style={{ boxShadow: "var(--shadow-editor-surface)" }}
+          >
+            {renderContributedTab()}
+          </div>
+        </SurfaceSuspense>
       ) : activeTab?.kind === "creative" ? (
-        creativeEnabled ? (
-          <SurfaceSuspense scope="creative" resetKey={activeTab?.fileId}>
-            <div
-              className="amby-workspace-surface relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-border/80 bg-[var(--note-surface)]"
-              style={{ boxShadow: "var(--note-surface-shadow)" }}
-            >
-              {renderCreativeProject()}
-            </div>
-          </SurfaceSuspense>
+        creativeEnabled && !creativeFailed ? (
+          <LazyEditorFallback />
         ) : (
-          <ModuleRequiredFallback
-            moduleId="amby.creative"
-            moduleName={t("creative.welcome.title", "Творческая мастерская")}
-            onEnableModule={() => {
-              void setModuleEnabled("creative", true, { vault })
-            }}
+          <CreativePluginRequiredFallback
+            vault={vault}
+            onEnableModule={() => setModuleEnabled("creative", true, { vault })}
           />
         )
       ) : activeFolder?.type === "folder" ? (
         <FolderView
+          isFocusMode={isFocusMode}
           folder={activeFolder}
           onOpenItem={handleSelect}
+          onOpenInNewTab={handleOpenInNewTab}
           onNewNote={handleNewFileIn}
           onNewFolder={handleNewFolderIn}
           onConvertToNote={handleConvertFolderToNote}
@@ -234,7 +242,7 @@ export function WorkspaceFocusLayout({
 
       {/* Left sidebar overlay. */}
       <motion.div
-        className="amby-sidebar-overlay amby-sidebar-overlay--left fixed inset-y-0 left-0 z-40 flex flex-col py-2"
+        className="amby-sidebar-overlay amby-sidebar-overlay--left fixed inset-y-0 left-0 z-sticky flex flex-col py-2"
         data-open={focusShowLeft ? "true" : "false"}
         initial={false}
         animate={{ x: focusShowLeft ? 0 : "-100%", opacity: focusShowLeft ? 1 : 0 }}
@@ -271,7 +279,7 @@ export function WorkspaceFocusLayout({
       {/* Right sidebar overlay */}
       {rightPanelEnabled && (
         <motion.div
-          className="amby-sidebar-overlay amby-sidebar-overlay--right fixed inset-y-0 right-0 z-40 flex py-2"
+          className="amby-sidebar-overlay amby-sidebar-overlay--right fixed inset-y-0 right-0 z-sticky flex py-2"
           data-open={focusShowRight ? "true" : "false"}
           initial={false}
           animate={{ x: focusShowRight ? 0 : "100%", opacity: focusShowRight ? 1 : 0 }}
@@ -320,12 +328,8 @@ export function WorkspaceFocusLayout({
         handleRenameVault={handleRenameVault}
         handleDeleteVault={handleDeleteVault}
         handleMoveVault={handleMoveVault}
-        activeModules={activeModules}
-        setModuleEnabled={setModuleEnabled}
-        adoptPreset={adoptPreset}
         currentHelpContext={currentHelpContext}
       />
-      {workspaceProfileDialog}
       {deleteConfirmationDialog}
       {propertyMigrationDialog}
     </div>

@@ -1388,6 +1388,9 @@ mod tests {
     fn the_allow_list_file_gates_event_names() {
         assert!(allowed_event_names().len() > 100);
         assert!(allowed_event("diagnostic.invalid_event"));
+        // The property check's failures at vault opening and on «Понятно» keep their names.
+        assert!(allowed_event("property.old_version_check_on_open_failed"));
+        assert!(allowed_event("property.old_version_acknowledge_failed"));
         assert!(allowed_event("autosave.start"));
         assert!(allowed_event("read_note.started"));
         assert!(!allowed_event("not.a.listed_event"));

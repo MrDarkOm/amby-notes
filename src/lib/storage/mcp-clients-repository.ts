@@ -1,10 +1,5 @@
-import {
-  commands,
-  type McpClient,
-  type McpClientError,
-  type McpClientStatus,
-  type Result,
-} from "../bindings"
+import { commands, type McpClient, type McpClientError, type McpClientStatus } from "../bindings"
+import type { Result } from "./ipc-result"
 export type { McpClient, McpClientStatus }
 
 /** A failed connection of an AI client; the code is turned into text by the interface. */

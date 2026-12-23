@@ -1,14 +1,14 @@
 # Amby 0.1.9 — November 27, 2026
 
-Amby 0.1.9 brings Note pages, a major Creative workshop overhaul, AI panel editing with proposal cards and Undo, optional Bundles (formerly Supernotes), Templates and Daily notes, and the bundled `amby` CLI and local MCP server.
+Notes can be split into pages, the Creative workshop gets chapter boards, scenes and name mentions, and the AI panel can edit your vault through cards you approve and can undo. Amby also ships an `amby` command-line tool and a local MCP server.
 
 ## ✨ Highlights
 
 - **Note pages.** First-level headings (`#`) can open as pill tabs in Live Preview and Read mode, with remembered tabs, drag reordering, moving selected blocks to a new page, per-page Find, and quick jump (`Cmd+Option+G` / `Ctrl+Alt+G`).
 - **Creative workshop overhaul.** Story desks gain a Chapters board, daily word goals and streaks, a Scene block on text pages, inline character/location name cards, automatic “Found by name” mentions with one-click Bind, dossier tabs, and undoable folder/database import.
 - **The AI panel can edit, with your approval.** It proposes new notes, added or replaced text, property changes, database rows and cells, moves, renames, archiving and deletions as cards. Apply each one yourself, or choose Auto or Turbo, and undo any applied change from its card.
-- **Bundles as a module, plus Templates and Daily notes.** Supernotes are now called Bundles and can be switched off per vault in Settings → Modules without rewriting files; Templates and Daily notes live in Settings → Modules too.
-- **Undo instead of questions, plus CLI and MCP.** Link-updating renames, moves and merges happen at once with exact «Restore», and the bundled CLI and local MCP server connect to Claude Code, Codex, Cursor or Antigravity from Settings.
+- **Bundles, Templates and Daily notes are modules.** Supernotes are now called Bundles; turn Bundles, Templates or Daily notes on or off per vault in Settings → Modules, without rewriting files.
+- **Undo instead of questions.** Renames, moves and merges that update links happen at once, and «Restore» puts everything back exactly. The bundled CLI and MCP server connect to Claude Code, Codex, Cursor or Antigravity from Settings.
 
 > **Important.** Amby requires macOS 13 Ventura or newer. Vaults that use the earlier database format may show a migration prompt. Amby makes a backup before migrating.
 
@@ -20,9 +20,9 @@ Amby 0.1.9 brings Note pages, a major Creative workshop overhaul, AI panel editi
 
 ### Story desks, chapters and goals
 
-- Story cards and search results open the story desk, where you can read and edit the description, customize widget layouts per story or for every story, and open the workshop folder in the file tree or file manager.
+- Story cards and search results open the story desk: edit the description, arrange its widgets for this story or for all stories, and open the workshop folder in the file tree or file manager.
 - The desk's Chapters widget switches between **List** and **Board**: each part is a column and each page a card showing its first paragraph, point of view and story time, with drag-and-drop reordering that explains refused moves.
-- Set a daily word goal under a story's progress on its desk to track today's words and your streak on this device.
+- Set a daily word goal under a story's progress on its desk; it tracks today's words and your streak on this device.
 - See and change a text page's level from its creation flow or menu, add an Arc level to any story, and bind an existing anchor or create one directly from a text page; the page plot folds cleanly and remembers its state per vault.
 
 ### Scenes, names and mentions
@@ -42,7 +42,7 @@ Amby 0.1.9 brings Note pages, a major Creative workshop overhaul, AI panel editi
 ## ✏️ Editor
 
 - **Note pages:** turn first-level headings (`#`) into pill tabs in Live Preview and Read mode via Settings → Editor → Note pages or per-note “Pages in this note” (stored in `amby-pages`, hidden from Properties). Notes reopen on the last tab, support drag reordering, copying page links, moving selected blocks to a new page, per-page Find, quick jump (`Cmd+Option+G` / `Ctrl+Alt+G`), and deleting a page with an option to move its text to a neighbour.
-- Live mode preserves untouched Markdown, frontmatter, and line endings. Fixes cover pasted table content, manual line breaks, unknown canvas cards, sketches created by other apps, and removing the last property without leaving a blank header line.
+- Live mode keeps untouched Markdown, frontmatter and line endings as they were. Fixed: pasting into tables, manual line breaks, unknown canvas cards, sketches made by other apps, and a blank line left after removing the last property.
 - History follows an identified note across renames and moves, including changes received through sync. Safety snapshots remain available after automatic cleanup.
 - Canvases, sketches, and recovery drafts follow their files when renamed or moved. Open notes and editors refresh across windows while preserving unsaved changes for conflict resolution.
 - Renaming or moving keeps the style of links: a link by name stays a name when that name is unique.
@@ -53,14 +53,14 @@ Amby 0.1.9 brings Note pages, a major Creative workshop overhaul, AI panel editi
 - Approval modes: Manual (you apply every card), Auto (text, property and database changes apply at once with Undo) and Turbo (moves, renames and archiving apply at once too). Deletions always wait for you and follow your deletion setting.
 - The AI reads notes by section, sees properties, note info, earlier versions, tags and databases, and can find a note by its title. A database you add to the conversation can be read and changed without turning on vault search.
 - Attach a text file, a note or a folder from the paperclip menu. Steps name what was read or prepared, answers keep their paragraphs, and the AI knows which note is open now.
-- The AI panel saves conversations and supports search, archive and provider settings. Built-in Codex and Claude Code connections ask for consent before sending a conversation or reading vault content.
+- The AI panel saves conversations, which you can search and archive, and has provider settings. Built-in Codex and Claude Code connections ask for consent before sending a conversation or reading vault content.
 
 ## 🗃 Databases and Bundles
 
 - Supernotes are now called **Bundles** in English (Мультизаметки in Russian) with a dedicated icon and a toggle in Settings → Modules: with it off, folder conversion and layer management are hidden, a bundle's files show as a folder, and the command line, MCP and AI panel treat its text file as a single file.
 - The sidebar can add a text layer to a database, and removing one keeps the rest of the bundle. Open notes show a newly attached database at once.
 - MCP clients can inspect schemas and rows, create databases and records, edit properties, and preview reciprocal relation changes. A folder grant must cover every record the operation will write.
-- Database views refresh after sync applies a complete batch. Table rendering and cell edits are faster, and stale record revisions are rejected. The folder view labels databases and sketches correctly.
+- Database views refresh after sync applies a complete batch. Tables draw and save cell edits faster, and an edit based on an outdated record is refused. The folder view labels databases and sketches correctly.
 
 ## 🗂 Interface
 
@@ -79,7 +79,7 @@ Amby 0.1.9 brings Note pages, a major Creative workshop overhaul, AI panel editi
 - Browse and restore server versions and deleted files alongside local history. Property styling conflicts can be resolved per note.
 - A file over 30 MB, a symbolic link or a service path stays on this computer and is not shown as a problem. A conflict whose two versions became identical closes by itself.
 - Sync handles large uploads and folder renames in smaller batches. You can change the account password from Settings, and deleting the server copy of a vault requires the current password.
-- Sync protects local edits that arrive during downloads and refreshes the archive after each pass. Backups are easier to read and delete one at a time.
+- Edits you make while sync is downloading are kept, and the archive refreshes after each pass. Backups are listed more clearly and can be deleted one at a time.
 
 ## 🛠 Fixes
 

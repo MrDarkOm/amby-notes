@@ -110,7 +110,7 @@ describe("the level of the strip", () => {
     expect(strip().getAttribute("data-level")).toBe(level)
     // the icon of the level stands first in the line, and the dot has the colour of the level
     expect(strip().querySelector("svg")!.classList.contains(`lucide-${icon}`)).toBe(true)
-    expect(strip().querySelector("svg")!.getAttribute("class")).toContain(`--notice-${level}-fg`)
+    expect(strip().querySelector("svg")!.getAttribute("class")).toContain(`text-${level}-fg`)
     expect(within(strip()).queryByTestId("note-notices-dot")).toBeNull()
     expect(strip().outerHTML).not.toMatch(/amber|bulb/)
   })
@@ -184,7 +184,7 @@ describe("the strip and the panel of cards", () => {
     expect(frame.contains(panel)).toBe(true)
     const classes = frame.getAttribute("class") ?? ""
     expect(classes).toMatch(/rounded-xl/)
-    expect(classes).toMatch(/bg-popover/)
+    expect(classes).toMatch(/bg-surface-overlay/)
     expect(classes).toMatch(/shadow-/)
     expect(classes).not.toMatch(/rounded-t-xl|border-b-0/)
   })

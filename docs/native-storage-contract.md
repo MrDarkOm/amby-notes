@@ -26,6 +26,10 @@ invalid rename paths; tree removal after deletion. Errors expose stable
 retaining their original diagnostics. Quota/unavailable browser storage errors
 retain their existing dedicated categories.
 
+The theme migration scenario writes synthetic settings to isolated app data. It
+checks an exact-byte backup, a format-2 library with the original selected ID,
+legacy theme preservation on a later save, and completion detection on reload.
+
 Four native-only scenarios additionally verify real `note-written` event delivery,
 save persistence across vault reactivation, stale-revision rejection without
 overwrite, history/recycle restoration, read-only archive preview with exact-byte preservation and payload path confinement, and read/write/delete traversal rejection.

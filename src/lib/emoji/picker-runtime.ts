@@ -1,3 +1,4 @@
+import type { EmojiSearchLocale } from "@/locales/emoji-search"
 import { Picker } from "emoji-mart"
 import { notoPickerData, installPickerImageFallback } from "./picker-data"
 import { configurePickerSearch } from "./picker-search"
@@ -5,6 +6,7 @@ import { installPickerStyles } from "./picker-styles"
 
 export interface PickerSetup {
   language: string
+  searchLocales: readonly EmojiSearchLocale[]
   theme: "dark" | "light"
   i18n: Record<string, unknown>
 }
@@ -82,7 +84,7 @@ function entryFor(setup: PickerSetup): Entry {
     disposeEntry(previous)
     close?.()
   }
-  configurePickerSearch(notoPickerData, setup.language)
+  configurePickerSearch(notoPickerData, setup.language, setup.searchLocales)
   const Element = constructor()
   const entry = {} as Entry
   const picker = new Element({

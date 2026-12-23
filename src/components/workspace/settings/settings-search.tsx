@@ -1,5 +1,6 @@
 "use client"
 
+import { Button } from "@/components/ui/button"
 import { useTranslation } from "react-i18next"
 import { ChevronRight } from "lucide-react"
 import type { SettingsSectionId } from "../settings-navigation"
@@ -29,26 +30,28 @@ export function SearchResults({
         description={t("settings.search.count", { count: results.length })}
       />
       {results.length > 0 ? (
-        <div className="mt-5 divide-y divide-border overflow-hidden rounded-lg border border-border">
+        <div className="mt-5 divide-y divide-line overflow-hidden rounded-lg border border-line">
           {results.map((result, index) => (
-            <button
+            <Button
+              variant="row"
+              size={null}
               key={`${result.section}-${result.label}-${index}`}
               type="button"
               onClick={() => onOpen(result.section, result.targetId)}
-              className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-card"
+              className="h-auto min-w-0 shrink text-left whitespace-normal gap-3 rounded-none px-4 py-3 text-sm/[inherit] hover:bg-surface-raised focus-visible:ring-inset"
             >
               <span className="min-w-0 flex-1">
-                <span className="block text-[13px] text-foreground">{result.label}</span>
-                <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">
+                <span className="block text-ui text-fg">{result.label}</span>
+                <span className="mt-0.5 block truncate text-2xs text-fg-muted">
                   {result.description}
                 </span>
               </span>
-              <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-            </button>
+              <ChevronRight className="size-4 shrink-0 text-fg-muted" />
+            </Button>
           ))}
         </div>
       ) : (
-        <div className="mt-5 rounded-lg border border-dashed border-border px-6 py-12 text-center text-[13px] text-muted-foreground">
+        <div className="mt-5 rounded-lg border border-dashed border-line px-6 py-12 text-center text-ui text-fg-muted">
           {t("settings.search.empty")}
         </div>
       )}

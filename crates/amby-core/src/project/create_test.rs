@@ -1357,12 +1357,12 @@ fn a_workshop_of_an_unknown_format_version_is_listed_read_only_and_never_rewritt
     assert!(fixture.journal_files().is_empty());
 }
 
-/// The keys `projectLabels(t)` in `src/components/workspace/creative/project-labels.ts` sends with
-/// every creation. The list is the file `interface-label-keys.json`, which a Vitest test keeps equal
-/// to what the interface really sends, so the real backend must accept the whole set.
+/// The keys `projectLabels(t)` in the Creative Workshop plugin (`AmbyNotes-CreativeWorkshop`) sends with
+/// every creation. The list is `tests/fixtures/interface-label-keys.json`, kept equal to what the
+/// plugin sends, so the real backend must accept the whole set.
 fn interface_labels() -> BTreeMap<String, String> {
     let keys: Vec<String> = serde_json::from_str(include_str!(
-        "../../../../src/components/workspace/creative/interface-label-keys.json"
+        "../../../../tests/fixtures/interface-label-keys.json"
     ))
     .expect("the list of the interface's label keys");
     assert!(keys.len() > 40, "the list is read");

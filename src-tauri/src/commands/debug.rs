@@ -1,5 +1,5 @@
 use crate::logging::{DebugBackendStatus, DebugConfig, DebugEvent, DebugRuntime, DebugState};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 fn runtime<'a>(state: &'a tauri::State<'_, DebugState>) -> &'a DebugRuntime {
     state.0.as_ref()
@@ -90,12 +90,17 @@ pub fn flush_debug_logs(state: tauri::State<'_, DebugState>) -> Result<(), Strin
 }
 
 pub fn log_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
-    let base = crate::app_data::app_root(app).map_err(|_| "AppDataUnavailable".to_owned())?;
-    Ok(if base.file_name().is_some_and(|name| name == "notes") {
-        base.parent().unwrap_or(&base).join("logs")
+    let (base, isolated) = crate::app_data::app_root_with_isolation(app)
+        .map_err(|_| "AppDataUnavailable".to_owned())?;
+    Ok(log_dir_for_root(&base, isolated))
+}
+
+pub(super) fn log_dir_for_root(base: &Path, isolated: bool) -> PathBuf {
+    if !isolated && base.file_name().is_some_and(|name| name == "notes") {
+        base.parent().unwrap_or(base).join("logs")
     } else {
         base.join("logs")
-    })
+    }
 }
 
 pub fn log_file_path(app: &tauri::AppHandle) -> Result<PathBuf, String> {
@@ -123,4 +128,19 @@ pub fn toggle_devtools(app: tauri::AppHandle, window: tauri::WebviewWindow) -> R
         target.open_devtools();
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn notes_override_keeps_logs_inside_the_isolated_root() {
+        let base = Path::new("Amby").join("notes");
+        assert_eq!(log_dir_for_root(&base, true), base.join("logs"));
+        assert_eq!(
+            log_dir_for_root(&base, false),
+            Path::new("Amby").join("logs")
+        );
+    }
 }

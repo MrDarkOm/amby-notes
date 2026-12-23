@@ -4,7 +4,7 @@ import { useTheme } from "next-themes"
 import { emitTo, listen } from "@tauri-apps/api/event"
 import { getCurrentWindow } from "@tauri-apps/api/window"
 import { LogicalSize } from "@tauri-apps/api/dpi"
-import i18n from "@/lib/i18n"
+import { setLanguage } from "@/lib/i18n"
 import { isTauri } from "@/lib/storage"
 import { adoptAsyncDisposer } from "@/lib/async-disposable"
 import { errorType, logger, configureLogger } from "@/lib/logger"
@@ -12,27 +12,41 @@ import {
   APP_FONT_FAMILY,
   EDITOR_CONTENT_WIDTH,
   EDITOR_FONT_SIZE,
-  THEME_TOKENS,
+  resolveThemePalette,
   themeById,
   type ThemeDefinition,
 } from "@/lib/themes"
+import { applyPluginThemeOverrides, applyThemeTokensToElement } from "./theme-application"
 import {
   DEFAULT_EXPERIMENTAL,
   DEFAULT_PREFS,
   loadSettings,
+  loadWorkspaces,
   saveSettingsPatch,
   type AppPreferences,
   type DockPreferences,
   type ExperimentalSettings,
   type WindowPreferences,
 } from "./app-config"
+import { moduleHost } from "@/lib/modules"
+import { compactWindow, isWindowCompact } from "./windows/compact-window"
+import { useWindowGlass } from "./windows/use-window-glass"
+
+import {
+  DEFAULT_SETTINGS_WINDOW_GEOMETRY,
+  normalizeSettingsWindowGeometry,
+  type SettingsWindowGeometry,
+} from "./settings/settings-window-geometry"
 
 interface SettingsStore {
   prefs: AppPreferences
+  devChannel: boolean
   experimental: ExperimentalSettings
   themes: ThemeDefinition[]
   hydrated: boolean
   lastSaveError: Error | null
+  settingsWindowGeometry: SettingsWindowGeometry
+  setSettingsWindowGeometry: (geometry: SettingsWindowGeometry) => Promise<void>
   hydrate: () => Promise<void>
   /** Shallow-merge a patch into prefs and persist. Nested objects (editor,
    *  startup) must be passed whole by the caller. */
@@ -49,11 +63,12 @@ interface SettingsStore {
 const PREFERENCES_CHANGED_EVENT = "amby:preferences-changed"
 const MAIN_WINDOW_LABEL = "main"
 
+let settingsGeometryWrite = Promise.resolve()
 let windowStateFlusher: (() => Promise<void>) | null = null
 
 /** Flushes the latest native window dimensions before the close lifecycle destroys the window. */
 export async function flushWindowStatePersistence(): Promise<void> {
-  await windowStateFlusher?.()
+  await Promise.all([windowStateFlusher?.(), settingsGeometryWrite])
 }
 
 interface PreferencesChangedPayload {
@@ -68,26 +83,44 @@ function asError(cause: unknown): Error {
 }
 
 function broadcastPreferences(payload: PreferencesChangedPayload): void {
-  if (!isTauri()) return
-  void Promise.allSettled([
-    emitTo<PreferencesChangedPayload>("main", PREFERENCES_CHANGED_EVENT, payload),
-    emitTo<PreferencesChangedPayload>("settings", PREFERENCES_CHANGED_EVENT, payload),
-  ])
+  if (!isTauri() || getCurrentWindow().label === MAIN_WINDOW_LABEL) return
+  void emitTo<PreferencesChangedPayload>("main", PREFERENCES_CHANGED_EVENT, payload).catch(
+    (error) => {
+      logger.warn("settings.preferences_broadcast_failed", { errorType: errorType(error) })
+    },
+  )
 }
 
 export const useSettingsStore = create<SettingsStore>((set, get) => ({
   prefs: DEFAULT_PREFS,
+  devChannel: false,
   experimental: DEFAULT_EXPERIMENTAL,
   themes: [],
   hydrated: false,
   lastSaveError: null,
+  settingsWindowGeometry: DEFAULT_SETTINGS_WINDOW_GEOMETRY,
   hydrate: async () => {
     if (get().hydrated) return
     const s = await loadSettings()
     if (s.prefs.debug) {
       configureLogger(s.prefs.debug)
     }
-    set({ prefs: s.prefs, experimental: s.experimental, themes: s.themes, hydrated: true })
+    moduleHost.setThirdPartyPluginsEnabled(s.prefs.thirdPartyPluginsEnabled)
+    set({
+      prefs: s.prefs,
+      settingsWindowGeometry: normalizeSettingsWindowGeometry(s.settingsWindowGeometry),
+      devChannel: s.devChannel === true,
+      experimental: s.experimental,
+      themes: s.themeLibrary?.themes ?? [],
+      hydrated: true,
+    })
+  },
+  setSettingsWindowGeometry: (settingsWindowGeometry) => {
+    set({ settingsWindowGeometry })
+    const write = saveSettingsPatch({ settingsWindowGeometry })
+    // The global settings writer has already reported any failure to the open Settings dialog.
+    settingsGeometryWrite = write.catch(() => {})
+    return write
   },
   setPrefs: async (patch) => {
     // A store that has not read the file yet holds defaults, and writing those back would reset
@@ -97,6 +130,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     if (prefs.debug) {
       configureLogger(prefs.debug)
     }
+    moduleHost.setThirdPartyPluginsEnabled(prefs.thirdPartyPluginsEnabled)
     set({ prefs, lastSaveError: null })
     try {
       await saveSettingsPatch({ prefs })
@@ -124,9 +158,10 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
   },
   setThemes: async (themes) => {
     if (!get().hydrated) await get().hydrate()
-    set({ themes, lastSaveError: null })
+    set({ lastSaveError: null })
     try {
-      await saveSettingsPatch({ themes })
+      await saveSettingsPatch({ installedThemes: themes })
+      set({ themes })
       broadcastPreferences({ themes })
     } catch (err) {
       set({ lastSaveError: asError(err) })
@@ -137,7 +172,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
 
 /**
  * Hydrates the settings store once, then reflects preferences onto the DOM:
- * theme (next-themes), accent (data-accent → CSS vars in themes/app.css), font size
+ * theme (next-themes), accent (data-accent → CSS vars in themes/tokens/color.css), font size
  * (--app-font-scale / --editor-font-size), density (data-density) and i18n language. Must be
  * mounted inside ThemeProvider. Returns whether hydration has completed.
  */
@@ -146,7 +181,15 @@ export function useApplyPreferences(): boolean {
   const themes = useSettingsStore((s) => s.themes)
   const hydrated = useSettingsStore((s) => s.hydrated)
   const [applied, setApplied] = React.useState(false)
-  const { setTheme } = useTheme()
+  const { setTheme, systemTheme, resolvedTheme } = useTheme()
+  const theme = themeById(prefs.theme, themes)
+  const palette = resolveThemePalette(theme, systemTheme)
+  useWindowGlass(
+    prefs.glassEffects,
+    hydrated,
+    prefs.glassStyle,
+    resolvedTheme === "dark" ? "dark" : resolvedTheme === "light" ? "light" : undefined,
+  )
 
   React.useEffect(() => {
     void useSettingsStore.getState().hydrate()
@@ -162,6 +205,7 @@ export function useApplyPreferences(): boolean {
           if (event.payload.prefs.debug) {
             configureLogger(event.payload.prefs.debug)
           }
+          moduleHost.setThirdPartyPluginsEnabled(event.payload.prefs.thirdPartyPluginsEnabled)
         }
         if (event.payload.experimental) patch.experimental = event.payload.experimental
         if (event.payload.themes) patch.themes = event.payload.themes
@@ -175,6 +219,8 @@ export function useApplyPreferences(): boolean {
     let cancelled = false
     const root = document.documentElement
     root.dataset.accent = prefs.accent
+    root.dataset.glassEffects = String(prefs.glassEffects)
+    root.dataset.glassStyle = prefs.glassStyle
     root.dataset.density = prefs.density
     root.dataset.rainbowTree = String(prefs.rainbowTree)
     root.dataset.treeGuides = String(prefs.treeGuides)
@@ -184,32 +230,46 @@ export function useApplyPreferences(): boolean {
     root.style.setProperty("--app-font-scale", String(prefs.fontSize / 100))
     root.style.setProperty("--editor-font-size", EDITOR_FONT_SIZE)
     root.style.setProperty("--content-max-width", EDITOR_CONTENT_WIDTH[prefs.editor.contentWidth])
-    const theme = themeById(prefs.theme, themes)
     setTheme(theme.mode)
     root.dataset.ambyTheme = theme.id
-    // Remove a previously selected theme before applying the next one. Theme
-    // tokens are a strict allow-list, so an imported file cannot affect layout
-    // or load remote content through arbitrary CSS.
-    for (const token of THEME_TOKENS) root.style.removeProperty(token)
-    for (const [token, value] of Object.entries(theme.tokens)) root.style.setProperty(token, value)
+    const appliedTokens = applyThemeTokensToElement(root.style, palette, prefs)
     // Keep the early bootstrap in sync so a Vite/Tauri full reload starts in
     // the same light/dark mode instead of exposing an unstyled white canvas.
     try {
       localStorage.setItem("amby:theme-mode", theme.mode)
-      localStorage.setItem("amby:theme-background", theme.tokens["--background"] ?? "")
+      const surface = appliedTokens["--color-surface"] ?? ""
+      const background = surface.startsWith("var(")
+        ? getComputedStyle(root).getPropertyValue("--color-surface").trim()
+        : surface
+      localStorage.setItem("amby:theme-background:v2", background)
       localStorage.setItem("theme", theme.mode)
     } catch {
       // Storage can be unavailable in restricted browser contexts.
     }
-    const languageChange =
-      i18n.language !== prefs.language ? i18n.changeLanguage(prefs.language) : Promise.resolve()
-    void languageChange.finally(() => {
+    void setLanguage(prefs.language).finally(() => {
       if (!cancelled) setApplied(true)
     })
     return () => {
       cancelled = true
     }
-  }, [hydrated, prefs, setTheme, themes])
+  }, [hydrated, palette, prefs, setTheme, theme])
+
+  React.useEffect(() => {
+    if (!hydrated) return
+    const style = document.documentElement.style
+    const apply = () =>
+      applyPluginThemeOverrides(
+        style,
+        "plugins" in palette ? palette : {},
+        moduleHost.getActivePluginTokens(),
+      )
+    apply()
+    const unsubscribe = moduleHost.subscribePluginTokens(apply)
+    return () => {
+      unsubscribe()
+      applyPluginThemeOverrides(style, {}, new Map())
+    }
+  }, [hydrated, palette])
 
   return hydrated && applied
 }
@@ -248,13 +308,26 @@ export function useWindowStatePersistence(enabled: boolean): boolean {
     }
     void (async () => {
       try {
-        const saved = useSettingsStore.getState().prefs.window
+        const { prefs } = useSettingsStore.getState()
+        // No vault will open on its own (first launch, no last vault, or reopening is off): the
+        // window starts small and stays so until a vault opens (see use-compact-window).
+        const reopens =
+          prefs.onboarding.completed &&
+          prefs.startup.reopenLastVault &&
+          Boolean((await loadWorkspaces()).lastOpened)
+        if (!reopens) {
+          await compactWindow()
+          return
+        }
+        const saved = prefs.window
         const currentlyMaximized = await win.isMaximized()
         if (saved.maximized) {
           if (!currentlyMaximized) await win.maximize()
         } else {
           if (currentlyMaximized) await win.unmaximize()
           await win.setSize(new LogicalSize(saved.width, saved.height))
+          // The position is not kept between launches: the window opens in the middle of its screen.
+          await win.center()
         }
       } catch (error) {
         logger.warn("window_state.restore_failed", { errorType: errorType(error) })
@@ -307,33 +380,29 @@ export function useWindowStatePersistence(enabled: boolean): boolean {
       }
     }
 
-    function schedule(patch: Partial<WindowPreferences>) {
-      pending = { ...pending, ...patch }
+    // The size is read when the save is due, not taken from the event: a resize reported late
+    // (after the window left its compact size) must not save a size the window no longer has.
+    function schedule() {
       if (saveTimer) clearTimeout(saveTimer)
       saveTimer = setTimeout(() => {
         saveTimer = undefined
-        const next = pending
-        pending = null
-        if (!disposed && next) void mergeAndPersist(next)
+        if (disposed || isWindowCompact()) return
+        void readCurrentState()
+          .then((current) => {
+            const next = { ...pending, ...current }
+            pending = null
+            if (!disposed && !isWindowCompact()) return mergeAndPersist(next)
+          })
+          .catch((error) =>
+            logger.warn("window_state.read_size_failed", { errorType: errorType(error) }),
+          )
       }, 250)
     }
 
-    const onResized = (event: { payload: { width: number; height: number } }) => {
-      void Promise.all([win.scaleFactor(), win.isMaximized()])
-        .then(([scaleFactor, maximized]) => {
-          if (maximized) {
-            schedule({ maximized: true })
-            return
-          }
-          schedule({
-            width: Math.round(event.payload.width / scaleFactor),
-            height: Math.round(event.payload.height / scaleFactor),
-            maximized: false,
-          })
-        })
-        .catch((error) =>
-          logger.warn("window_state.read_size_failed", { errorType: errorType(error) }),
-        )
+    const onResized = () => {
+      // The compact window of the start screens is not the person's size.
+      if (isWindowCompact()) return
+      schedule()
     }
 
     const cleanupResize = adoptAsyncDisposer(win.onResized(onResized), (error) =>
@@ -345,6 +414,7 @@ export function useWindowStatePersistence(enabled: boolean): boolean {
         clearTimeout(saveTimer)
         saveTimer = undefined
       }
+      if (isWindowCompact()) return
       try {
         const current = await readCurrentState()
         const latest = { ...pending, ...current }

@@ -29,6 +29,7 @@ const REASONS: Record<FailureReason, true> = {
   recovery_required: true,
   stale_cursor: true,
   yaml_conflict: true,
+  status_required: true,
   io: true,
   failed: true,
 }

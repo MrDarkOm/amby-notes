@@ -44,6 +44,8 @@ export interface ModuleDef {
   status: "ready" | "beta" | "preview"
   /** Ready, but left out of the Standard preset: the user turns it on in Settings → Modules. */
   optIn?: boolean
+  /** A bundled feature that must be installed before it can be enabled. */
+  plugin?: true
   manifest: ModuleManifest
   /** Panels (from panel-registry) this module contributes to the activity bar. */
   panels?: PanelId[]
@@ -67,7 +69,7 @@ export const DEFAULT_MODULE_AVAILABILITY: ModuleAvailability = {
 export const DATABASE_LAYER_CREATION_AVAILABLE = true
 
 /**
- * The built-in modules. Each wraps one of the existing panels/actions; this is
+ * The bundled modules and plugins. Each wraps one of the existing panels/actions; this is
  * the seam the Preset Engine and (later) third-party plugins slot into.
  */
 export const MODULE_REGISTRY: ModuleDef[] = [
@@ -166,14 +168,23 @@ export const MODULE_REGISTRY: ModuleDef[] = [
   },
   {
     id: "creative",
+    plugin: true,
     labelKey: "settings.modules.creative",
     descriptionKey: "settings.modules.descriptions.creative",
     status: "ready",
     optIn: true,
     manifest: {
       dependencies: { "amby.databases": "^1.0.0" },
-      permissions: ["ui-action", "read-databases", "write-databases", "read-notes", "write-notes"],
+      permissions: [
+        "ui-action",
+        "ui-panel",
+        "read-databases",
+        "write-databases",
+        "read-notes",
+        "write-notes",
+      ],
     },
+    panels: ["creativeTree"],
     actions: ["creative"],
   },
 ]

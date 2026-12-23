@@ -1,3 +1,4 @@
+import { IconButton } from "@/components/ui/icon-button"
 import { useMotionPropertyOrder } from "./use-motion-property-order"
 import * as React from "react"
 import { Check, ChevronDown, Copy } from "lucide-react"
@@ -14,8 +15,7 @@ import {
 } from "@/lib/storage"
 import type { PanelRenderProps } from "../panel-registry"
 import { createRelationTargetRow, usePropertyMutation } from "../database/use-property-mutation"
-import { textStoryOf } from "../creative/dossier/dossier-model"
-import { useProjectStore } from "../creative/project-store"
+import { useHiddenDatabasePropertyIds } from "@/lib/modules/host"
 import { useDatabaseStore } from "../database/database-store"
 import { useViewStateStore } from "../use-view-state-store"
 import { PanelHeader } from "./panel-header"
@@ -49,36 +49,34 @@ function MetadataSection({
 
   return (
     <details className="group/metadata shrink-0 px-4 pb-4">
-      <summary className="flex cursor-pointer list-none items-center justify-between px-1 py-2 text-[10px] font-medium uppercase tracking-wider text-muted-foreground [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-center justify-between px-1 py-2 text-3xs font-medium uppercase tracking-wider text-fg-muted [&::-webkit-details-marker]:hidden">
         {t("infoPanel.metadata")}
         <ChevronDown className="size-3.5 rotate-180 group-open/metadata:rotate-0" />
       </summary>
-      <div className="max-h-[40vh] overflow-y-auto text-[10px]">
+      <div className="max-h-[40vh] overflow-y-auto text-3xs">
         {[
           [t("infoPanel.type"), type],
           [t("infoPanel.created"), created || "—"],
           [t("infoPanel.modified"), modified || "—"],
         ].map(([label, value]) => (
           <div key={label} className="flex items-start justify-between gap-3 px-1 py-2">
-            <span className="text-muted-foreground">{label}</span>
-            <span className="min-w-0 max-w-[65%] break-words text-right text-foreground">
-              {value}
-            </span>
+            <span className="text-fg-muted">{label}</span>
+            <span className="min-w-0 max-w-[65%] wrap-break-word text-right text-fg">{value}</span>
           </div>
         ))}
         <div className="flex items-start gap-2 px-1 py-2">
-          <span className="text-muted-foreground">{t("infoPanel.id")}</span>
-          <code className="min-w-0 flex-1 break-all text-right font-mono text-[10px] leading-relaxed text-foreground">
+          <span className="text-fg-muted">{t("infoPanel.id")}</span>
+          <code className="min-w-0 flex-1 break-all text-right font-mono text-3xs leading-relaxed text-fg">
             {id}
           </code>
-          <button
-            type="button"
+          <IconButton
+            size="icon-xs"
+            label={t(copied ? "infoPanel.copied" : "infoPanel.copyId")}
             onClick={() => void copyId()}
-            className="flex size-4 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
-            title={t(copied ? "infoPanel.copied" : "infoPanel.copyId")}
+            className="size-4"
           >
             {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
-          </button>
+          </IconButton>
         </div>
       </div>
     </details>
@@ -126,10 +124,7 @@ export function InfoPanel({
     noteContextState?.noteId === contextNoteId && noteContextState?.generation === vaultGeneration
       ? noteContextState.context
       : null
-  const creativeCatalog = useProjectStore((state) => state.catalog)
-  const hiddenFormatId = noteDatabaseContext
-    ? textStoryOf(creativeCatalog, noteDatabaseContext.databaseId)?.story.text?.properties.format
-    : null
+  const hiddenPropertyIds = useHiddenDatabasePropertyIds(noteDatabaseContext?.databaseId ?? null)
   const setNoteDatabaseContext = React.useCallback(
     (next: React.SetStateAction<DatabaseNoteContext | null>) => {
       setNoteContextState((previous) => {
@@ -195,6 +190,7 @@ export function InfoPanel({
       for (const prop of noteDatabaseContext.properties) {
         set.add(prop.name.trim().toLowerCase())
         set.add(prop.propertyId.trim().toLowerCase())
+        if (prop.yamlKey) set.add(prop.yamlKey.trim().toLowerCase())
       }
     }
     return set
@@ -356,11 +352,11 @@ export function InfoPanel({
       const context = noteDatabaseContext
       if (!context || context.locked) return
       const propertyIds = [...visibleIds]
-      const formatIndex = context.properties.findIndex(
-        (property) => property.propertyId === hiddenFormatId,
-      )
-      if (formatIndex !== -1)
-        propertyIds.splice(formatIndex, 0, context.properties[formatIndex].propertyId)
+      context.properties.forEach((property, index) => {
+        if (hiddenPropertyIds.has(property.propertyId)) {
+          propertyIds.splice(Math.min(index, propertyIds.length), 0, property.propertyId)
+        }
+      })
       const propertyById = new Map(
         context.properties.map((property) => [property.propertyId, property]),
       )
@@ -398,7 +394,7 @@ export function InfoPanel({
       }
     },
     [
-      hiddenFormatId,
+      hiddenPropertyIds,
       invalidateDatabaseHosts,
       noteDatabaseContext,
       refreshDatabaseCatalog,
@@ -442,7 +438,7 @@ export function InfoPanel({
 
   const noteDatabaseOrder = useMotionPropertyOrder(
     noteDatabaseContext?.properties
-      .filter((property) => property.propertyId !== hiddenFormatId)
+      .filter((property) => !hiddenPropertyIds.has(property.propertyId))
       .map((property) => property.propertyId) ?? [],
     persistNoteDatabaseOrder,
   )
@@ -512,6 +508,7 @@ export function InfoPanel({
     return (
       <InfoPanelDatabaseView
         databaseProperties={databaseProperties}
+        databases={databases}
         databaseSchemaBusy={databaseSchemaBusy}
         setEditingDatabaseProperty={setEditingDatabaseProperty}
         setDatabasePropertyEditorOpen={setDatabasePropertyEditorOpen}
@@ -534,7 +531,7 @@ export function InfoPanel({
   }
   if (!properties) {
     return (
-      <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
+      <div className="flex h-full items-center justify-center text-xs text-fg-muted">
         {t("infoPanel.noDocument")}
       </div>
     )
