@@ -2567,6 +2567,10 @@ export const ko = {
     draftRestore: "복원",
     draftDiscard: "버리기",
   },
+  backgroundLoads: {
+    databases: "데이터베이스를 불러오는 중…",
+    links: "링크 그래프를 만드는 중…",
+  },
   vaultPreparing: {
     title: "처음 열기 위해 보관함을 준비하는 중",
     description:

@@ -11,6 +11,8 @@ import { useVaultStore } from "./use-vault-store"
 import { deduplicateVaultRecords, reconcileVaultRecord } from "./vault-records"
 import { useDocStore } from "./use-doc-store"
 import { useTabsStore, type Tab } from "./use-tabs-store"
+import { afterOpenNote } from "./after-open-note"
+import { trackBackgroundLoad } from "@/lib/notices/use-background-loads-store"
 import { flushIconsFavorites, useViewStateStore } from "./use-view-state-store"
 import { useIconsFavorites } from "./use-icons-favorites"
 import { flushWindowStatePersistence, useSettingsStore } from "./use-settings-store"
@@ -720,11 +722,13 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
     }
     if (!linkGraphNeeded) return
     let cancelled = false
-    const timer = setTimeout(async () => {
+    const firstRead = useLinkGraphStore.getState().graph.nodes.length === 0
+    const read = async () => {
       if (!useLinkGraphStore.getState().stale) return
       if (isTauri()) {
         try {
-          const graph = await getLinkGraph(vault)
+          const reading = getLinkGraph(vault)
+          const graph = await (firstRead ? trackBackgroundLoad("links", reading) : reading)
           if (!cancelled) useLinkGraphStore.getState().setGraph(graph)
         } catch {
           /* index may be rebuilding */
@@ -741,10 +745,13 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
       )
       if (!cancelled)
         useLinkGraphStore.getState().setGraph(buildLinkGraph(treeItems, contents, vault))
-    }, 150)
+    }
+    const timer = firstRead ? undefined : setTimeout(() => void read(), 150)
+    const cancelWait = firstRead ? afterOpenNote(() => void read()) : undefined
     return () => {
       cancelled = true
       clearTimeout(timer)
+      cancelWait?.()
     }
     // openDocs intentionally excluded: web-mode already reads via openDocsRef; Tauri-mode
     // fetches from SQLite and doesn't need openDocs at all. Removing it prevents this effect

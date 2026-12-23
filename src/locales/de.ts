@@ -2676,6 +2676,10 @@ export const de = {
     draftRestore: "Wiederherstellen",
     draftDiscard: "Verwerfen",
   },
+  backgroundLoads: {
+    databases: "Datenbanken werden geladen…",
+    links: "Link-Graph wird aufgebaut…",
+  },
   vaultPreparing: {
     title: "Vault wird für das erste Öffnen vorbereitet",
     description:

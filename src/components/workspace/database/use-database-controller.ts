@@ -1,4 +1,5 @@
 import * as React from "react"
+import { trackBackgroundLoad } from "@/lib/notices/use-background-loads-store"
 import { listen } from "@tauri-apps/api/event"
 import {
   getDatabaseModuleState,
@@ -75,7 +76,7 @@ export function useDatabaseController({ enabled, vaultGeneration }: DatabaseCont
         }
         if (signal.cancelled) return undefined
         setRuntime(runtime)
-        await refreshCatalog(signal)
+        await trackBackgroundLoad("databases", refreshCatalog(signal))
         if (signal.cancelled || !isTauri()) return undefined
         let refreshTimer: ReturnType<typeof setTimeout> | null = null
         let refreshInFlight = false

@@ -2472,6 +2472,10 @@ export const zhCN = {
     draftRestore: "恢复",
     draftDiscard: "丢弃",
   },
+  backgroundLoads: {
+    databases: "正在加载数据库…",
+    links: "正在构建链接图谱…",
+  },
   vaultPreparing: {
     title: "正在为首次打开准备库",
     description: "Amby 会为每篇笔记添加内部 ID。原始文件会保留在备份中。此操作只需进行一次。",

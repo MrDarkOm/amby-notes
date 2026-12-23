@@ -2646,6 +2646,10 @@ export const pl = {
     draftRestore: "Przywróć",
     draftDiscard: "Odrzuć",
   },
+  backgroundLoads: {
+    databases: "Wczytywanie baz danych…",
+    links: "Tworzenie grafu linków…",
+  },
   vaultPreparing: {
     title: "Przygotowywanie sejfu do pierwszego otwarcia",
     description:

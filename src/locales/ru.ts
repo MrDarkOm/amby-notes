@@ -2613,6 +2613,10 @@ export const ru = {
     draftRestore: "Восстановить",
     draftDiscard: "Отклонить",
   },
+  backgroundLoads: {
+    databases: "Загружаю базы данных…",
+    links: "Строю граф связей…",
+  },
   vaultPreparing: {
     title: "Готовим хранилище к первому открытию",
     description:

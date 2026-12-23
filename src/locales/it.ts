@@ -2650,6 +2650,10 @@ export const it = {
     draftRestore: "Ripristina",
     draftDiscard: "Scarta",
   },
+  backgroundLoads: {
+    databases: "Caricamento dei database…",
+    links: "Creazione del grafo dei link…",
+  },
   vaultPreparing: {
     title: "Preparazione del vault per la prima apertura",
     description:

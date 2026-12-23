@@ -2641,6 +2641,10 @@ export const ptBR = {
     draftRestore: "Restaurar",
     draftDiscard: "Descartar",
   },
+  backgroundLoads: {
+    databases: "Carregando os bancos de dados…",
+    links: "Montando o grafo de links…",
+  },
   vaultPreparing: {
     title: "Preparando o cofre para a primeira abertura",
     description:

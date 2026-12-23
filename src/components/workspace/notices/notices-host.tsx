@@ -5,6 +5,7 @@ import { useNoticeJournalStore } from "@/lib/notices/use-notice-journal-store"
 import { useNoteNoticesStore } from "../note-notices/use-note-notices-store"
 import { useDocStore } from "../use-doc-store"
 import { useVaultStore } from "../use-vault-store"
+import { BackgroundLoadsNotice } from "./background-loads-notice"
 import { NoticeToastHost } from "./notice-toasts-host"
 import { NoticesStack } from "./notices-stack"
 import { useNoticeToastStore } from "./use-notice-toasts-store"
@@ -63,6 +64,7 @@ export function NoticesHost() {
     <>
       <NoticesStack />
       <NoticeToastHost />
+      <BackgroundLoadsNotice />
     </>
   )
 }

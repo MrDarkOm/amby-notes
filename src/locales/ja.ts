@@ -2599,6 +2599,10 @@ export const ja = {
     draftRestore: "復元",
     draftDiscard: "破棄",
   },
+  backgroundLoads: {
+    databases: "データベースを読み込んでいます…",
+    links: "リンクのグラフを作成しています…",
+  },
   vaultPreparing: {
     title: "初めて開くためにボールトを準備しています",
     description:

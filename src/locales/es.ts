@@ -2655,6 +2655,10 @@ export const es = {
     draftRestore: "Restaurar",
     draftDiscard: "Descartar",
   },
+  backgroundLoads: {
+    databases: "Cargando las bases de datos…",
+    links: "Creando el grafo de enlaces…",
+  },
   vaultPreparing: {
     title: "Preparando la bóveda para su primera apertura",
     description:

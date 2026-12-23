@@ -2635,6 +2635,10 @@ export const uk = {
     draftRestore: "Відновити",
     draftDiscard: "Відхилити",
   },
+  backgroundLoads: {
+    databases: "Завантажую бази даних…",
+    links: "Будую граф посилань…",
+  },
   vaultPreparing: {
     title: "Готуємо сховище до першого відкриття",
     description:

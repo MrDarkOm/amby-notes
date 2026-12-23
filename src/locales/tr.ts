@@ -2592,6 +2592,10 @@ export const tr = {
     draftRestore: "Geri yükle",
     draftDiscard: "At",
   },
+  backgroundLoads: {
+    databases: "Veritabanları yükleniyor…",
+    links: "Bağlantı grafiği oluşturuluyor…",
+  },
   vaultPreparing: {
     title: "Kasa ilk açılış için hazırlanıyor",
     description:

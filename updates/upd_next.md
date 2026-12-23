@@ -53,6 +53,7 @@
 - **Canvas:** cards now tint both the full border and background fill, render Markdown typography cleanly, and support horizontal/vertical text positioning, bold styling (`Cmd/Ctrl+B` while editing or via the selection bar), and text color.
 - **Canvas:** trackpad two-finger scroll pans smoothly in all directions, pinch-to-zoom and `Cmd/Ctrl` + scroll zoom around the pointer, and zoom range now extends down to 5% (0.05×) and up to 400% (4×).
 - **Excalidraw:** Obsidian `.excalidraw.md` files (`compressed-json` and `json` fences) now open directly in the Excalidraw editor and save edits back inside their Markdown wrapper without losing frontmatter or comments.
+- **What is still loading** — when a large vault opens, a small line at the bottom of the window says what Amby is still loading (databases, the graph of links). It updates itself and disappears when everything is ready.
 
 ## Fixes
 

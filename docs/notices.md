@@ -111,6 +111,15 @@ Choosing the place, in order, the first that fits:
 - A click on a toast opens the stack (as does "ещё N"). If the notice has its own action (open the note), the toast has a short "Открыть" (Open) button. Deciding in a toast is not possible: it
   disappears, and the decision must remain available.
 
+### 6.1. What is still loading
+
+While parts of a vault load after its notes can be opened (the databases, the graph of links), one line with a spinner stands at the bottom of the window, in the middle; clicks pass through it. It names the current load, changes when the next one begins and disappears when all are finished. It is a loading indicator, not a notice: no level, no button, no card in the center.
+
+- It appears after 0.4 s, so a small vault never shows it, and stays for at least 0.8 s.
+- Only the first load after opening is named; later refreshes are silent.
+- A failed load ends the line; the failure is shown where the result would stand.
+- A new load is started through `trackBackgroundLoad` and has its text in `backgroundLoads`.
+
 ## 7. Note card
 
 The structure is described in the [note notices map](../src/components/workspace/note-notices/MAP.md).

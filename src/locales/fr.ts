@@ -2671,6 +2671,10 @@ export const fr = {
     draftRestore: "Restaurer",
     draftDiscard: "Abandonner",
   },
+  backgroundLoads: {
+    databases: "Chargement des bases de données…",
+    links: "Construction du graphe des liens…",
+  },
   vaultPreparing: {
     title: "Préparation du coffre pour sa première ouverture",
     description:
