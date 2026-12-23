@@ -4668,6 +4668,15 @@ export const zhCN = {
       pluginsDesktopNote: "已安装的插件会随库同步。移动端仅显示支持触控的界面。",
     },
   },
+  webTab: {
+    tab: "网页",
+    address: "地址",
+    back: "后退",
+    reload: "重新加载",
+    openInBrowser: "在浏览器中打开",
+    invalidAddress: "请输入以 http 或 https 开头的网址。",
+    loadFailed: "无法加载页面。请检查网络连接后重新加载。",
+  },
   whatsNew: {
     tab: "新功能",
     title: "Amby 的新功能",

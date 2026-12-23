@@ -4865,6 +4865,15 @@ export const ko = {
         "설치된 플러그인은 보관함과 동기화됩니다. 모바일에는 터치 호환 화면만 표시됩니다.",
     },
   },
+  webTab: {
+    tab: "웹 페이지",
+    address: "주소",
+    back: "뒤로",
+    reload: "새로 고침",
+    openInBrowser: "브라우저에서 열기",
+    invalidAddress: "http 또는 https로 시작하는 웹 주소를 입력하세요.",
+    loadFailed: "페이지를 불러오지 못했습니다. 연결을 확인한 후 새로 고치세요.",
+  },
   whatsNew: {
     tab: "새로운 기능",
     title: "Amby의 새로운 기능",

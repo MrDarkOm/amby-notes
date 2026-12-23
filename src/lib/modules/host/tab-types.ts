@@ -1,5 +1,13 @@
 export type TabKind =
-  "document" | "folder" | "graph" | "canvas" | "database" | "sketch" | "creative" | "whatsNew"
+  | "document"
+  | "folder"
+  | "graph"
+  | "canvas"
+  | "database"
+  | "sketch"
+  | "creative"
+  | "whatsNew"
+  | "web"
 
 export interface Tab {
   key: string

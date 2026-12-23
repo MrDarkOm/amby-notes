@@ -4789,6 +4789,15 @@ export const en = {
         "Installed plugins sync with your vault. Mobile shows only touch-compatible screens.",
     },
   },
+  webTab: {
+    tab: "Web page",
+    address: "Address",
+    back: "Back",
+    reload: "Reload",
+    openInBrowser: "Open in browser",
+    invalidAddress: "Enter a web address that starts with http or https.",
+    loadFailed: "The page could not be loaded. Check the connection and reload.",
+  },
   whatsNew: {
     tab: "What's new",
     title: "What's new in Amby",

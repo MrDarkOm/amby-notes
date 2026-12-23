@@ -4942,6 +4942,15 @@ export const ja = {
         "インストール済みプラグインは保管庫と同期されます。モバイルではタッチ操作対応の画面のみ表示されます。",
     },
   },
+  webTab: {
+    tab: "ウェブページ",
+    address: "アドレス",
+    back: "戻る",
+    reload: "再読み込み",
+    openInBrowser: "ブラウザで開く",
+    invalidAddress: "http または https で始まるウェブアドレスを入力してください。",
+    loadFailed: "ページを読み込めませんでした。接続を確認して再読み込みしてください。",
+  },
   whatsNew: {
     tab: "新機能",
     title: "Ambyの新機能",

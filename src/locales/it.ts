@@ -5019,6 +5019,15 @@ export const it = {
         "I plugin installati si sincronizzano con il tuo archivio. Su mobile sono mostrate solo le schermate compatibili con il tocco.",
     },
   },
+  webTab: {
+    tab: "Pagina web",
+    address: "Indirizzo",
+    back: "Indietro",
+    reload: "Ricarica",
+    openInBrowser: "Apri nel browser",
+    invalidAddress: "Inserisci un indirizzo web che inizia con http o https.",
+    loadFailed: "Impossibile caricare la pagina. Controlla la connessione e ricarica.",
+  },
   whatsNew: {
     tab: "Novità",
     title: "Novità di Amby",

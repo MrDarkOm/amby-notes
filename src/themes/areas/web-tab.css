@@ -1,0 +1,32 @@
+/* The web tab prototype: a toolbar and the rectangle the native page is laid over. */
+@layer components {
+  .amby-web-tab {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .amby-web-tab-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.375rem 0.5rem;
+  }
+
+  .amby-web-tab-address {
+    height: 2rem;
+  }
+
+  .amby-web-tab-frame {
+    flex: 1;
+    min-height: 0;
+    margin: 0 0.25rem 0.25rem;
+  }
+
+  .amby-web-tab-note {
+    margin: 0;
+    padding: 0.5rem 0.75rem;
+    color: var(--color-fg-muted);
+  }
+}

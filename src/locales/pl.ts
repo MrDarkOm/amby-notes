@@ -4971,6 +4971,15 @@ export const pl = {
         "Zainstalowane wtyczki synchronizują się ze skarbcem. Na telefonie widoczne są tylko ekrany dotykowe.",
     },
   },
+  webTab: {
+    tab: "Strona internetowa",
+    address: "Adres",
+    back: "Wstecz",
+    reload: "Odśwież",
+    openInBrowser: "Otwórz w przeglądarce",
+    invalidAddress: "Wpisz adres internetowy zaczynający się od http lub https.",
+    loadFailed: "Nie udało się wczytać strony. Sprawdź połączenie i odśwież.",
+  },
   whatsNew: {
     tab: "Co nowego",
     title: "Co nowego w Amby",

@@ -5015,6 +5015,15 @@ export const es = {
         "Los complementos instalados se sincronizan con tu almacén. En móvil solo se muestran pantallas táctiles compatibles.",
     },
   },
+  webTab: {
+    tab: "Página web",
+    address: "Dirección",
+    back: "Atrás",
+    reload: "Recargar",
+    openInBrowser: "Abrir en el navegador",
+    invalidAddress: "Escribe una dirección web que empiece por http o https.",
+    loadFailed: "No se pudo cargar la página. Comprueba la conexión y vuelve a cargar.",
+  },
   whatsNew: {
     tab: "Novedades",
     title: "Novedades de Amby",

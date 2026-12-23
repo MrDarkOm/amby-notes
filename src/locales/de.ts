@@ -5075,6 +5075,15 @@ export const de = {
         "Installierte Plugins werden mit deinem Vault synchronisiert. Mobil werden nur touch-kompatible Ansichten angezeigt.",
     },
   },
+  webTab: {
+    tab: "Webseite",
+    address: "Adresse",
+    back: "Zurück",
+    reload: "Neu laden",
+    openInBrowser: "Im Browser öffnen",
+    invalidAddress: "Gib eine Webadresse ein, die mit http oder https beginnt.",
+    loadFailed: "Die Seite konnte nicht geladen werden. Prüfe die Verbindung und lade neu.",
+  },
   whatsNew: {
     tab: "Neuigkeiten",
     title: "Neuigkeiten in Amby",

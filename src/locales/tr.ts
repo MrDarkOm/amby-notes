@@ -4903,6 +4903,15 @@ export const tr = {
         "Yüklü eklentiler kasanızla eşitlenir. Mobilde yalnızca dokunmatik uyumlu ekranlar gösterilir.",
     },
   },
+  webTab: {
+    tab: "Web sayfası",
+    address: "Adres",
+    back: "Geri",
+    reload: "Yeniden yükle",
+    openInBrowser: "Tarayıcıda aç",
+    invalidAddress: "http veya https ile başlayan bir web adresi girin.",
+    loadFailed: "Sayfa yüklenemedi. Bağlantıyı kontrol edip yeniden yükleyin.",
+  },
   whatsNew: {
     tab: "Yenilikler",
     title: "Amby’deki yenilikler",

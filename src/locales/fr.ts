@@ -5052,6 +5052,15 @@ export const fr = {
         "Les plugins installés sont synchronisés avec votre coffre. Le mobile affiche uniquement les écrans compatibles tactile.",
     },
   },
+  webTab: {
+    tab: "Page web",
+    address: "Adresse",
+    back: "Retour",
+    reload: "Actualiser",
+    openInBrowser: "Ouvrir dans le navigateur",
+    invalidAddress: "Saisissez une adresse web commençant par http ou https.",
+    loadFailed: "Impossible de charger la page. Vérifiez la connexion, puis actualisez.",
+  },
   whatsNew: {
     tab: "Nouveautés",
     title: "Nouveautés d’Amby",

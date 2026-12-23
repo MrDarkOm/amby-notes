@@ -1,0 +1,30 @@
+/**
+ * The native page view of the web tab prototype (card 36). Desktop development builds only: the
+ * browser adapter has nothing to stand in for a native view, so every call fails there.
+ */
+import { commands, type WebViewBounds, type WebViewNavigation } from "@/lib/bindings"
+import type { WebViewStatus } from "@/lib/bindings"
+import { unwrapCommand } from "./ipc-result"
+
+export type { WebViewBounds, WebViewNavigation, WebViewStatus }
+
+export const openWebView = (
+  tabId: string,
+  address: string,
+  bounds: WebViewBounds,
+  visible: boolean,
+): Promise<void> => unwrapCommand(commands.webViewOpen(tabId, address, bounds, visible))
+
+/** Without bounds the page is hidden. */
+export const placeWebView = (tabId: string, bounds: WebViewBounds | null): Promise<void> =>
+  unwrapCommand(commands.webViewPlace(tabId, bounds))
+
+export const navigateWebView = (tabId: string, navigation: WebViewNavigation): Promise<void> =>
+  unwrapCommand(commands.webViewNavigate(tabId, navigation))
+
+export const readWebViewStatus = (tabId: string): Promise<WebViewStatus | null> =>
+  unwrapCommand<WebViewStatus | null>(commands.webViewStatus(tabId))
+
+/** Without a tab id every page is destroyed. */
+export const closeWebView = (tabId: string | null): Promise<void> =>
+  unwrapCommand(commands.webViewClose(tabId))

@@ -4994,6 +4994,15 @@ export const ptBR = {
         "Os plugins instalados são sincronizados com seu cofre. O celular mostra apenas telas compatíveis com toque.",
     },
   },
+  webTab: {
+    tab: "Página da web",
+    address: "Endereço",
+    back: "Voltar",
+    reload: "Recarregar",
+    openInBrowser: "Abrir no navegador",
+    invalidAddress: "Digite um endereço da web que comece com http ou https.",
+    loadFailed: "Não foi possível carregar a página. Verifique a conexão e recarregue.",
+  },
   whatsNew: {
     tab: "Novidades",
     title: "Novidades do Amby",

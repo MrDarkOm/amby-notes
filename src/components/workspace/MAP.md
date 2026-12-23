@@ -52,6 +52,8 @@ Panel sections: [store](panels/panel-sections-store.ts), [drag](panels/panel-sec
 
 "What's new" page after an update: [map](whats-new/MAP.md).
 
+Web page tab prototype (development builds only): [map](web-tab/MAP.md).
+
 Interface help: [help-modal.tsx](help-modal.tsx) composes the modal map;
 [help-targets.ts](help-targets.ts) registers action anchors,
 [use-help-targets.ts](use-help-targets.ts) measures visible controls of the active pane,
