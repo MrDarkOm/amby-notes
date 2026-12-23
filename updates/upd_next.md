@@ -134,6 +134,8 @@
 - **Narrow windows** — a settings row with wide buttons moves them below its text, plugin details fit the window, and long plugin and module names wrap instead of being cut.
 - **Focus and Escape** — the accent border on tabs, buttons, switches and selects appears only while you move with Tab. Escape closes the emoji and icon picker wherever the focus is.
 - **Phone** — databases are read-only, as planned, and a record opens as a page. Actions that did nothing or belong to the desktop are gone (new canvas, sketch or database, layers). The note text size setting now changes the note. Long menu rows wrap instead of being cut, and search has one clear button.
+- **Folding** — a heading's section and a `<details>` block can be folded in Live Preview, Read and Source, with the arrow or with Cmd+Option+[ and ] (Ctrl+Shift+[ and ] elsewhere). Folding never changes the note. A fold opens by itself when the caret, search or an edit reaches the hidden text.
+- **Note outline** — the information panel lists the headings of the note and goes to the one you choose. Links to headings and blocks now work in Source mode too.
 
 ## For developers
 
