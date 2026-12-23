@@ -29,3 +29,6 @@ export const caretKeys = HOST_IS_MAC
 /** Folds the section the caret is in: CodeMirror's keys, used in Live too. */
 export const foldKey = HOST_IS_MAC ? "Meta+Alt+BracketLeft" : "Control+Shift+BracketLeft"
 export const unfoldKey = HOST_IS_MAC ? "Meta+Alt+BracketRight" : "Control+Shift+BracketRight"
+
+/** Source: deletes to the end of the line on a Mac and the whole line elsewhere. */
+export const deleteLineKey = HOST_IS_MAC ? "Control+k" : "Control+Shift+k"

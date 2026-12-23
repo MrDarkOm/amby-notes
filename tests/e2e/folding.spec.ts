@@ -8,7 +8,7 @@ import {
   switchMode,
   test,
 } from "./support"
-import { caretKeys, foldKey, unfoldKey } from "./platform"
+import { caretKeys, deleteLineKey, foldKey, unfoldKey } from "./platform"
 
 const NOTE = [
   "# Trip",
@@ -153,7 +153,7 @@ test("Source: a key or a triple click on a folded heading never takes the hidden
   await expect.poll(() => storedMarkdown(page, "Trip")).toBe(renamed)
 
   await page.keyboard.press("ArrowLeft")
-  await page.keyboard.press("Control+k")
+  await page.keyboard.press(deleteLineKey)
   await expect(source.locator(".cm-foldPlaceholder")).toHaveCount(0)
   await expect(source.locator(".cm-line", { hasText: "First day body." })).toBeVisible()
   await page.waitForTimeout(600)
