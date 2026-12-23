@@ -4920,10 +4920,6 @@ export const es = {
       hide: "Ocultar teclado",
     },
     sheets: {
-      noticesEmpty: "No hay notificaciones nuevas.",
-      noticesCount: "{{count}} notificaciones",
-      noticesCount_one: "{{count}} notificación",
-      noticesCount_many: "{{count}} notificaciones",
       newNote: "Nueva nota",
       newFolder: "Nueva carpeta",
       fromTemplate: "Nota desde plantilla…",

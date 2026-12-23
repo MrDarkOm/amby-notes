@@ -4577,8 +4577,6 @@ export const zhCN = {
       hide: "隐藏键盘",
     },
     sheets: {
-      noticesEmpty: "暂无新通知。",
-      noticesCount: "{{count}} 条通知",
       newNote: "新建笔记",
       newFolder: "新建文件夹",
       fromTemplate: "从模板创建笔记…",

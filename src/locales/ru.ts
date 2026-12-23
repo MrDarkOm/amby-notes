@@ -4748,11 +4748,6 @@ export const ru = {
       hide: "Скрыть клавиатуру",
     },
     sheets: {
-      noticesEmpty: "Новых уведомлений нет.",
-      noticesCount: "{{count}} уведомлений",
-      noticesCount_one: "{{count}} уведомление",
-      noticesCount_few: "{{count}} уведомления",
-      noticesCount_many: "{{count}} уведомлений",
       newNote: "Новая заметка",
       newFolder: "Новая папка",
       fromTemplate: "Заметка из шаблона…",

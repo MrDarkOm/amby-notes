@@ -4849,8 +4849,6 @@ export const ja = {
       hide: "キーボードを隠す",
     },
     sheets: {
-      noticesEmpty: "新しい通知はありません。",
-      noticesCount: "通知 {{count}} 件",
       newNote: "新規ノート",
       newFolder: "新規フォルダー",
       fromTemplate: "テンプレートからノート…",

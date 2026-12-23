@@ -4924,10 +4924,6 @@ export const it = {
       hide: "Nascondi tastiera",
     },
     sheets: {
-      noticesEmpty: "Nessuna nuova notifica.",
-      noticesCount: "{{count}} notifiche",
-      noticesCount_one: "{{count}} notifica",
-      noticesCount_many: "{{count}} notifiche",
       newNote: "Nuova nota",
       newFolder: "Nuova cartella",
       fromTemplate: "Nota da modello…",

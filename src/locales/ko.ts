@@ -4773,8 +4773,6 @@ export const ko = {
       hide: "키보드 숨기기",
     },
     sheets: {
-      noticesEmpty: "새 알림이 없습니다.",
-      noticesCount: "알림 {{count}}개",
       newNote: "새 노트",
       newFolder: "새 폴더",
       fromTemplate: "템플릿으로 노트 만들기…",

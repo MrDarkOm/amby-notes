@@ -4810,9 +4810,6 @@ export const tr = {
       hide: "Klavyeyi gizle",
     },
     sheets: {
-      noticesEmpty: "Yeni bildirim yok.",
-      noticesCount: "{{count}} bildirim",
-      noticesCount_one: "{{count}} bildirim",
       newNote: "Yeni not",
       newFolder: "Yeni klasör",
       fromTemplate: "Şablondan not…",

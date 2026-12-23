@@ -4980,9 +4980,6 @@ export const de = {
       hide: "Tastatur ausblenden",
     },
     sheets: {
-      noticesEmpty: "Keine neuen Benachrichtigungen.",
-      noticesCount: "{{count}} Benachrichtigungen",
-      noticesCount_one: "{{count}} Benachrichtigung",
       newNote: "Neue Notiz",
       newFolder: "Neuer Ordner",
       fromTemplate: "Notiz aus Vorlage…",

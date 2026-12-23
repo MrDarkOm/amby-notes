@@ -4899,10 +4899,6 @@ export const ptBR = {
       hide: "Ocultar teclado",
     },
     sheets: {
-      noticesEmpty: "Nenhuma notificação nova.",
-      noticesCount: "{{count}} notificações",
-      noticesCount_one: "{{count}} notificação",
-      noticesCount_many: "{{count}} notificações",
       newNote: "Nova nota",
       newFolder: "Nova pasta",
       fromTemplate: "Nota de modelo…",

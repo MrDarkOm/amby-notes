@@ -4695,9 +4695,6 @@ export const en = {
       hide: "Hide keyboard",
     },
     sheets: {
-      noticesEmpty: "No new notifications.",
-      noticesCount: "{{count}} notifications",
-      noticesCount_one: "{{count}} notification",
       newNote: "New note",
       newFolder: "New folder",
       fromTemplate: "Note from template…",

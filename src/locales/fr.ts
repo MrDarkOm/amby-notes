@@ -4957,10 +4957,6 @@ export const fr = {
       hide: "Masquer le clavier",
     },
     sheets: {
-      noticesEmpty: "Aucune nouvelle notification.",
-      noticesCount: "{{count}} notifications",
-      noticesCount_one: "{{count}} notification",
-      noticesCount_many: "{{count}} notifications",
       newNote: "Nouvelle note",
       newFolder: "Nouveau dossier",
       fromTemplate: "Note depuis un modèle…",

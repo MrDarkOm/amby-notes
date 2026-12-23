@@ -4864,11 +4864,6 @@ export const uk = {
       hide: "Сховати клавіатуру",
     },
     sheets: {
-      noticesEmpty: "Нових сповіщень немає.",
-      noticesCount: "{{count}} сповіщень",
-      noticesCount_one: "{{count}} сповіщення",
-      noticesCount_few: "{{count}} сповіщення",
-      noticesCount_many: "{{count}} сповіщень",
       newNote: "Нова нотатка",
       newFolder: "Нова тека",
       fromTemplate: "Нотатка із шаблону…",

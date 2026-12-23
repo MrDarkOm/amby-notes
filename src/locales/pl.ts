@@ -4876,11 +4876,6 @@ export const pl = {
       hide: "Ukryj klawiaturę",
     },
     sheets: {
-      noticesEmpty: "Brak nowych powiadomień.",
-      noticesCount: "{{count}} powiadomienia",
-      noticesCount_one: "{{count}} powiadomienie",
-      noticesCount_few: "{{count}} powiadomienia",
-      noticesCount_many: "{{count}} powiadomień",
       newNote: "Nowa notatka",
       newFolder: "Nowy folder",
       fromTemplate: "Notatka z szablonu…",
