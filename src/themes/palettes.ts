@@ -221,3 +221,24 @@ export const OPTION_COLOR_SHADES: Record<
   pink: { light: { bg: "#f5e0e9", fg: "#4c2337" }, dark: { bg: "#a1486f", fg: "#fae5ee" } },
   red: { light: { bg: "#ffe2dd", fg: "#5d1715" }, dark: { bg: "#a14a47", fg: "#fbe4e1" } },
 }
+
+/**
+ * The standard themes as small pictures show them. Their files carry no tokens of their own, because
+ * they are the base palette (packages/plugin-api/theme.css and tokens/color.css).
+ */
+export const STANDARD_THEME_PREVIEW = {
+  light: {
+    "--color-surface": "oklch(97% 0.005 250)",
+    "--color-editor-bg": "oklch(99.5% 0.002 250)",
+    "--color-line": "oklch(89% 0.008 250)",
+    "--color-fg": "oklch(20% 0.015 250)",
+    "--color-accent": "oklch(56% 0.21 12)",
+  },
+  dark: {
+    "--color-surface": "oklch(22.5% 0.008 250)",
+    "--color-editor-bg": "oklch(17.5% 0.008 250)",
+    "--color-line": "oklch(27% 0.008 250)",
+    "--color-fg": "oklch(93% 0.006 250)",
+    "--color-accent": "oklch(72% 0.17 12)",
+  },
+} as const

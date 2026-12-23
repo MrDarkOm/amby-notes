@@ -82,6 +82,7 @@ import { SettingsWindowFrame } from "./settings/settings-window-frame"
 import { SmoothSlider } from "./settings/smooth-slider"
 import { FONT_SIZE, fontScaleOf } from "@/themes/preferences"
 import { SyncSettings } from "./sync/sync-settings"
+import { openWhatsNew } from "./whats-new/whats-new-tab"
 
 const PluginsTab = React.lazy(() =>
   import("./settings/settings-plugins").then((module) => ({ default: module.PluginsTab })),
@@ -640,7 +641,17 @@ export function SettingsDialog({
               </TabsContent>
 
               <TabsContent value="about" className="space-y-6">
-                <AboutSettings updates={<UpdateSettings />}>
+                <AboutSettings
+                  updates={<UpdateSettings />}
+                  onOpenWhatsNew={
+                    vault
+                      ? () => {
+                          onOpenChange(false)
+                          openWhatsNew()
+                        }
+                      : undefined
+                  }
+                >
                   <SettingsGroup title={t("settings.debug.groupTitle")} icon={Bug}>
                     <DebugSettings />
                   </SettingsGroup>

@@ -18,6 +18,10 @@ export const WorkspaceMobileLayout = React.lazy(() =>
   import("../mobile/mobile-layout").then((m) => ({ default: m.WorkspaceMobileLayout })),
 )
 
+export const WhatsNewPage = React.lazy(() =>
+  import("../whats-new/whats-new-page").then((m) => ({ default: m.WhatsNewPage })),
+)
+
 /** Lazy surface whose crash stays inside its own tab instead of replacing the window. */
 export function SurfaceSuspense({
   scope,

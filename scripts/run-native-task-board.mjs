@@ -32,7 +32,10 @@ await writeFile(
   path.join(root, ".app-data", "settings.json"),
   JSON.stringify({
     schemaVersion: 1,
-    prefs: { onboarding: { completed: true, starter: "standard", syncOfferPending: false } },
+    prefs: {
+      onboarding: { completed: true, starter: "standard", syncOfferPending: false },
+      whatsNew: { seenVersion: null },
+    },
   }),
 )
 await writeFile(

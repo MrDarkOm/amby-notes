@@ -50,6 +50,8 @@ Archive: [archive-panel.tsx](panels/archive-panel.tsx) lists `.amby/archive/` (Ð
 
 Panel sections: [store](panels/panel-sections-store.ts), [drag](panels/panel-section-frame.tsx), [setup](panels/panel-settings-view.tsx).
 
+"What's new" page after an update: [map](whats-new/MAP.md).
+
 Interface help: [help-modal.tsx](help-modal.tsx) composes the modal map;
 [help-targets.ts](help-targets.ts) registers action anchors,
 [use-help-targets.ts](use-help-targets.ts) measures visible controls of the active pane,

@@ -119,6 +119,7 @@ export const SETTINGS_SEARCH_KEYS: ReadonlyArray<{
       "settings.updates.check",
       "settings.updates.channel",
       "settings.updates.currentVersion",
+      "whatsNew.settingsLabel",
       "settings.updates.license",
       "settings.updates.licenses",
       "settings.debug.groupTitle",

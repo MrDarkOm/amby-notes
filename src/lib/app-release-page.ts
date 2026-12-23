@@ -1,6 +1,6 @@
 import * as semver from "semver"
 
-const RELEASES_URL = "https://github.com/MrDarkOm/amby-notes/releases"
+export const RELEASES_URL = "https://github.com/MrDarkOm/amby-notes/releases"
 
 /**
  * Where a version can be downloaded by hand: its GitHub release, whose tag the release workflow

@@ -9,6 +9,7 @@ import type { SettingsWindowGeometry } from "./settings/settings-window-geometry
 //!     workspace.json   — workspace theme, custom presets, workspace layout
 //!     session.json     — open tabs/view-modes/content-widths/database labels/locked
 
+import { normalizeWhatsNewPrefs, type WhatsNewPrefs } from "./whats-new/releases"
 import {
   globalFileMissing,
   readGlobalRaw,
@@ -441,6 +442,7 @@ export interface AppPreferences {
   editor: EditorPrefs
   startup: StartupPrefs
   onboarding: OnboardingPrefs
+  whatsNew: WhatsNewPrefs
   files: FilePrefs
   updates: UpdatePrefs
   debug: DebugPrefs
@@ -489,6 +491,8 @@ export const DEFAULT_PREFS: AppPreferences = {
     starter: DEFAULT_STARTER_ID,
     syncOfferPending: false,
   },
+  // A new installation has nothing to be told about; saved settings without it are an older build's.
+  whatsNew: { seenVersion: null, previousVersion: null },
   files: { deleteMode: "system", folderClickToggles: false },
   updates: { autoUpdate: true, channel: "stable" },
   debug: { ...DEFAULT_DEBUG_PREFS },
@@ -625,6 +629,7 @@ export function normalizeAppPreferences(
       starter: oneOf<StarterId>(ob.starter, STARTER_IDS, DEFAULT_STARTER_ID),
       syncOfferPending: ob.syncOfferPending === true,
     },
+    whatsNew: normalizeWhatsNewPrefs(d.whatsNew),
     files: {
       deleteMode: oneOf<DeleteModePref>(
         // К4: the old «Корзина хранилища» (`vault`) is read as «Переносить в архив».
@@ -779,7 +784,11 @@ async function initialSettings(): Promise<GlobalSettings> {
     experimental: DEFAULT_EXPERIMENTAL,
     ai: DEFAULT_AI,
     prefs: hasLegacyLayout
-      ? { ...DEFAULT_PREFS, onboarding: { ...DEFAULT_PREFS.onboarding, completed: true } }
+      ? {
+          ...DEFAULT_PREFS,
+          onboarding: { ...DEFAULT_PREFS.onboarding, completed: true },
+          whatsNew: normalizeWhatsNewPrefs(undefined),
+        }
       : { ...DEFAULT_PREFS, language: systemLanguage() },
     themeLibrary: EMPTY_THEME_LIBRARY,
   }

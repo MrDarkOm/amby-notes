@@ -53,6 +53,7 @@ import type { HeaderTab } from "./header-tabs"
 import { spotlightCreateActions } from "./spotlight-create-actions"
 import type { HelpContext } from "./help-modal"
 import { useVaultSyncOffer } from "./welcome/use-vault-sync-offer"
+import { useWhatsNew } from "./whats-new/whats-new-tab"
 import { useCompactWindow } from "./windows/use-compact-window"
 import { MAIN_WINDOW_LABEL } from "./windows/vault-window-lifecycle"
 import { WorkspaceSettingsOverlay } from "./orchestration/workspace-settings-overlay"
@@ -1101,6 +1102,7 @@ export function WorkspaceOrchestration() {
     [openSettings],
   )
   useVaultSyncOffer(windowLabel === MAIN_WINDOW_LABEL ? vault : null, openSyncSettings)
+  useWhatsNew(windowLabel === MAIN_WINDOW_LABEL && !isMobileShell())
 
   const { handleDeleteVault, handleMoveVault, handleOpenVault, handleRenameVault } =
     useVaultActions({

@@ -91,6 +91,7 @@ async function sample(variant, exe) {
       prefs: {
         language: "en",
         onboarding: { completed: true, starter: "standard", syncOfferPending: false },
+        whatsNew: { seenVersion: null },
       },
     }),
   )

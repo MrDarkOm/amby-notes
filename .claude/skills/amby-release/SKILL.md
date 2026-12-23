@@ -14,7 +14,8 @@ unprompted.
 ## Prepare and promote
 
 1. Review the complete working diff and preserve unrelated changes. Before beta promotion, curate
-   `updates/upd_next.md` into the dated `updates/upd_<version>.md` for the current package version.
+   `updates/upd_next.md` into the dated `updates/upd_<version>.md` for the current package version, and write the
+   version's "What's new" page (release rules).
 2. Run `npm run version:check`, `npm run verify`, and `npm run build`. Verify native packaging when
    desktop behavior changes. Commit and push the authorized batch when the checks pass or the
    owner explicitly accepts a named failure.

@@ -254,7 +254,12 @@ declare global {
 const GLOBAL_FILES = {
   "settings.json": {
     schemaVersion: 1,
-    prefs: { language: "ru", onboarding: { completed: true }, startup: { reopenLastVault: true } },
+    prefs: {
+      language: "ru",
+      onboarding: { completed: true },
+      whatsNew: { seenVersion: null },
+      startup: { reopenLastVault: true },
+    },
     themeLibrary: { version: 2, themes: [] },
   },
   "workspaces.json": {

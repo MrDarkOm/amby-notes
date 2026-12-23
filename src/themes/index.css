@@ -23,6 +23,7 @@
 /* Components & areas (import order preserves the original cascade) */
 @import "./components/primitives.css";
 @import "./areas/startup.css";
+@import "./areas/whats-new.css";
 @import "./areas/database.css";
 @import "./areas/sidebar-tree.css";
 @import "./areas/editor.css";
