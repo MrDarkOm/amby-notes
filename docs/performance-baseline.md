@@ -226,15 +226,19 @@ be edited. Memory is the host process only, without WebKit's processes.
 | 100,000 | 36.5 s                        | 8.3 s         | 6.4 s           | 643 MB |
 
 After card 38 (2026-12-23, `37ec254d` with the change of `1a76257e`, same Mac and script; first launches with the files in the system
-cache, two runs; the later fix `655fdfc7` was not timed, 10,000 notes were not measured again). These rows replace the ones above:
+cache, two runs; 10,000 notes were not measured again). These rows replace the ones above:
 
 | Notes   | First launch | Next launches | Tree is visible | Memory |
 | ------- | ------------ | ------------- | --------------- | ------ |
 | 50,000  | 5.7 s        | 1.4 s         | 1.2 s           | 454 MB |
 | 100,000 | 11.0 s       | 2.3 s         | 1.9 s           | 793 MB |
 
-Memory is 19% and 23% higher than in the first table. It varied between 640 and 790 MB at 100,000 notes from build to build that day;
-the cause was not looked into.
+Memory is 19% and 23% higher than in the first table, but Amby does not hold more data (100,000 notes, `be64cec4` against `d37df0d7`,
+macOS 27, three runs each). About 13 MB of the allocator's memory is in use in both. The rest was freed after the opening: macOS keeps
+large freed blocks, 480 MB of them now and 230 to 460 MB before, and a 40-line C program shows the same. With that store switched
+off (`MallocLargeCache=0`, for measuring only) both versions stay at 300 to 320 MB, and the peak footprint is 376 MB instead of up to 446 MB.
+`malloc_zone_pressure_relief` returns nothing on this system. Compare memory between versions with the store switched off. The same
+runs opened 100,000 notes in 2.3 to 2.5 s on `d37df0d7`, when the Mac was quiet.
 
 In the first table the first-launch column is one sample. At 100,000 notes run each version in its own block: when two versions alternate,
 each pushes the files of the other out of the system's cache and a launch takes 12 to 18 s in either.
