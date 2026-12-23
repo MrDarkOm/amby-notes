@@ -4856,6 +4856,10 @@ export const ptBR = {
     retry: "Tentar novamente",
   },
   mobile: {
+    hints: {
+      favorites: 'Toque e segure uma nota e escolha "Adicionar aos marcadores"',
+      databases: "Os bancos de dados são criados no computador.",
+    },
     navigation: {
       label: "Navegação inferior",
       history: "Histórico de navegação",

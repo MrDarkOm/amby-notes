@@ -793,6 +793,10 @@
   scroll-padding-top: var(--amby-mobile-chrome-top);
   scroll-padding-bottom: var(--amby-mobile-chrome-bottom);
 }
+.amby-mobile-content [data-database-workspace] {
+  padding-top: var(--amby-mobile-chrome-top);
+  padding-bottom: var(--amby-mobile-chrome-bottom);
+}
 .amby-mobile-content [data-folder-scroll] {
   padding-top: var(--amby-mobile-chrome-top);
   padding-bottom: var(--amby-mobile-chrome-bottom);
@@ -1020,6 +1024,12 @@ body[data-mobile-root] .settings-row [data-slot="select-trigger"] {
   font-size: var(--text-md);
 }
 
+/* The bar has its own Clear button; the web view's would be a second cross beside it. */
+.amby-mobile-search-input::-webkit-search-cancel-button,
+.amby-mobile-settings-search input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
 .amby-mobile-search-input::placeholder {
   color: var(--color-fg-muted);
 }
@@ -1190,21 +1200,18 @@ body[data-mobile-root] .settings-row [data-slot="select-trigger"] {
   gap: 2px;
 }
 
+/* Translated rows wrap: an ellipsis hid the end of a label in most languages. */
 .amby-mobile-row-title {
   font-size: var(--text-md);
   font-weight: 500;
   color: var(--color-fg);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .amby-mobile-row-meta {
   font-size: var(--text-sm);
   color: var(--color-fg-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .amby-mobile-wrap-text {

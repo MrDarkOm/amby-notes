@@ -50,6 +50,7 @@ import type { ContentWidth } from "../app-config"
 import { DatabaseViewDialog, DatabaseRowDialog, DatabasePropertyDialog } from "./database-dialogs"
 
 import { DatabaseFloatingToolbar } from "./database-floating-toolbar"
+import { useEditorSurfaceProfile } from "../editor/editor-surface-profile"
 import { useBoardStatusDefault } from "./use-board-status-default"
 
 import { ViewIcon } from "./view-icon"
@@ -210,9 +211,11 @@ export function DatabaseWorkspace({
   const iconOverrides = useViewStateStore((state) => state.iconOverrides)
   const setIcon = useViewStateStore((state) => state.setIcon)
   const [isLockedStub, setIsLockedStub] = React.useState(false)
-  const isDatabaseLocked = Boolean(
-    propIsLocked !== undefined ? propIsLocked : database?.locked || isLockedStub,
-  )
+  // Phone databases are read-only lists and cards (docs/road/android-screen-inventory.md).
+  const readOnly = useEditorSurfaceProfile() === "touch"
+  const isDatabaseLocked =
+    readOnly ||
+    Boolean(propIsLocked !== undefined ? propIsLocked : database?.locked || isLockedStub)
   const handleToggleLock = onToggleLock ?? (() => setIsLockedStub((current) => !current))
   // The view settings panel stays open while the layout changes; it is closed on purpose.
   const [settingsOpen, setSettingsOpen] = React.useState(false)
@@ -720,6 +723,7 @@ export function DatabaseWorkspace({
     <OptionActionsProvider value={optionActions}>
       <section
         ref={sectionRef}
+        data-database-workspace=""
         className="relative flex min-h-0 min-w-0 w-full flex-1 flex-col overflow-hidden text-fg"
       >
         {/* Hidden measuring container to determine unconstrained width of all view tabs */}
@@ -780,6 +784,7 @@ export function DatabaseWorkspace({
           >
             {!hideHeader && (
               <DatabaseTitleHeader
+                readOnly={readOnly}
                 iconTriggerRef={iconTriggerRef}
                 setIconPickerOpen={setIconPickerOpen}
                 displayedDatabaseIcon={displayedDatabaseIcon}
@@ -819,6 +824,7 @@ export function DatabaseWorkspace({
                 className="flex min-h-10 shrink-0 min-w-0 items-center justify-between gap-2 sm:gap-4 px-0 py-1"
               >
                 <DatabaseViewTabs
+                  readOnly={readOnly}
                   database={database}
                   isCompactToolbar={isCompactToolbar}
                   viewId={viewId}
@@ -838,6 +844,7 @@ export function DatabaseWorkspace({
                   persistViewOrder={persistViewOrder}
                 />
                 <DatabaseToolbarActions
+                  readOnly={readOnly}
                   queryPanel={queryPanel}
                   setQueryPanel={setQueryPanel}
                   actionsRef={actionsRef}
@@ -925,7 +932,9 @@ export function DatabaseWorkspace({
             activeHost={activeHost}
             loadNextPage={loadNextPage}
             retry={retry}
-            openRow={handleRowSelect}
+            // On the phone a record opens as a page: the peek has no room and no way out,
+            // and Back returns to the database.
+            openRow={readOnly && onOpenNote ? (row) => onOpenNote(row.noteId) : handleRowSelect}
             rowMenu={rowMenu}
             rowReorder={rowReorder}
             isDatabaseLocked={isDatabaseLocked}
@@ -936,7 +945,8 @@ export function DatabaseWorkspace({
             boardEnabled={boardEnabled}
             groupDisplay={groupDisplay}
             openRowDialogInLane={openRowDialogInLane}
-            moveRowToGroup={moveRowToGroup}
+            moveRowToGroup={readOnly ? undefined : moveRowToGroup}
+            readOnly={readOnly}
             groupField={groupField}
             updateViewSettings={updateViewSettings}
             databases={databases}
@@ -1083,18 +1093,21 @@ export function DatabaseWorkspace({
           mutateView={mutateView}
         />
 
-        <DatabaseFloatingToolbar
-          rowCount={activeHost?.totalCount ?? displayRows.length}
-          propertyCount={database?.properties.length ?? 0}
-          isDatabaseLocked={isDatabaseLocked}
-          canUndo={historyStatus.canUndo}
-          canRedo={historyStatus.canRedo}
-          onUndo={handleUndo}
-          onRedo={handleRedo}
-          onToggleLock={handleToggleLock}
-          contentWidth={contentWidth}
-          onContentWidthChange={onContentWidthChange}
-        />
+        {/* Nothing in it works read-only, and the phone islands cover it. */}
+        {readOnly ? null : (
+          <DatabaseFloatingToolbar
+            rowCount={activeHost?.totalCount ?? displayRows.length}
+            propertyCount={database?.properties.length ?? 0}
+            isDatabaseLocked={isDatabaseLocked}
+            canUndo={historyStatus.canUndo}
+            canRedo={historyStatus.canRedo}
+            onUndo={handleUndo}
+            onRedo={handleRedo}
+            onToggleLock={handleToggleLock}
+            contentWidth={contentWidth}
+            onContentWidthChange={onContentWidthChange}
+          />
+        )}
 
         {(() => {
           if (!renderedPeekRow) return null

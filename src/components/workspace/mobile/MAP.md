@@ -14,7 +14,7 @@ never duplicates orchestration, autosave, or watcher reconciliation.
 | Tab overview grid and new tab screen   | [mobile-tabs-overview.tsx](mobile-tabs-overview.tsx), [mobile-new-tab-screen.tsx](mobile-new-tab-screen.tsx)                                                                                                                         |
 | Panel gestures and selection           | [panel-swipe.ts](panel-swipe.ts), [mobile-panels.ts](mobile-panels.ts), [side-panel.tsx](side-panel.tsx)                                                                                                                             |
 | Full-screen search, files start screen | [mobile-search-screen.tsx](mobile-search-screen.tsx), [mobile-files-start.tsx](mobile-files-start.tsx)                                                                                                                               |
-| Mobile Help and Settings               | [mobile-help-sheet.tsx](mobile-help-sheet.tsx), [mobile-settings-screen.tsx](mobile-settings-screen.tsx)                                                                                                                             |
+| Mobile Help and Settings               | [mobile-help-sheet.tsx](mobile-help-sheet.tsx), [mobile-settings-screen.tsx](mobile-settings-screen.tsx), [note-text-size.ts](note-text-size.ts)                                                                                     |
 | Bottom sheet primitive                 | [mobile-sheet.tsx](mobile-sheet.tsx)                                                                                                                                                                                                 |
 | Keyboard state and toolbar             | [keyboard-store.ts](keyboard-store.ts), [keyboard-viewport.ts](keyboard-viewport.ts), [keyboard-toolbar.tsx](keyboard-toolbar.tsx), [keyboard-toolbar-config.ts](keyboard-toolbar-config.ts), [bottom-chrome.tsx](bottom-chrome.tsx) |
 | Scroll-hide visibility                 | [use-island-visibility.ts](use-island-visibility.ts)                                                                                                                                                                                 |
@@ -22,6 +22,9 @@ never duplicates orchestration, autosave, or watcher reconciliation.
 | Android Back (resolver, wiring)        | [back-stack.ts](back-stack.ts), [use-android-back.ts](use-android-back.ts)                                                                                                                                                           |
 | Editor-published chrome bridge         | [mobile-chrome-store.ts](mobile-chrome-store.ts)                                                                                                                                                                                     |
 | Styles and geometry tokens             | [mobile.css](../../../themes/areas/mobile.css), [space.css](../../../themes/tokens/space.css), [elevation.css](../../../themes/tokens/elevation.css)                                                                                 |
+
+Desktop-only actions are absent and databases are read-only; see the
+[screen inventory](../../../../docs/road/android-screen-inventory.md).
 
 Visual tokens follow [Appearance](../../../themes/MAP.md); animations use Motion (no CSS transitions or
 keyframes). Phone timings come from `mobileTransitions` / `mobileTransition` in

@@ -4881,6 +4881,10 @@ export const it = {
     retry: "Riprova",
   },
   mobile: {
+    hints: {
+      favorites: "Tieni premuta una nota e scegli «Aggiungi ai segnalibri»",
+      databases: "I database si creano sul computer.",
+    },
     navigation: {
       label: "Navigazione inferiore",
       history: "Cronologia di navigazione",

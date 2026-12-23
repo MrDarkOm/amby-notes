@@ -4808,6 +4808,10 @@ export const ja = {
     retry: "再試行",
   },
   mobile: {
+    hints: {
+      favorites: "ノートを長押しして「ブックマークに追加」を選びます",
+      databases: "データベースはパソコンで作成します。",
+    },
     navigation: {
       label: "下部ナビゲーション",
       history: "移動履歴",

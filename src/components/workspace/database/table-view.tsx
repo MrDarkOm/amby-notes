@@ -89,6 +89,8 @@ interface TableViewProps {
   titleColumnName?: string
   onTitleColumnNameChange?: (name: string) => void
   onRenameRow?: (rowId: string, name: string) => Promise<RenameOutcome | void> | void
+  /** Phone: the hover-only open button cannot be reached by touch, so the title opens the record. */
+  openOnTitleTap?: boolean
   onRenameProperty?: (propertyId: string, name: string) => Promise<void> | void
   onChangePropertyType?: (propertyId: string, propertyType: string) => Promise<void> | void
   /** The settings of a property (options, formats, ...) for its menu; `null` when it has none. */
@@ -148,6 +150,7 @@ export function TableView({
   titleColumnName,
   onTitleColumnNameChange,
   onRenameRow,
+  openOnTitleTap = false,
   onRenameProperty,
   onChangePropertyType,
   renderPropertySettings,
@@ -1015,6 +1018,14 @@ export function TableView({
                           value={row.title}
                           onCommit={
                             onRenameRow ? (name) => onRenameRow(row.noteId, name) : undefined
+                          }
+                          onOpen={
+                            openOnTitleTap
+                              ? () => {
+                                  setSelectedNoteId(row.noteId)
+                                  onRowSelect?.(row)
+                                }
+                              : undefined
                           }
                         />
                         {(() => {

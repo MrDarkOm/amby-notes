@@ -20,6 +20,7 @@ interface DatabaseTitleHeaderProps {
   onIconChange: ((icon: string) => void) | undefined
   databaseTitle: string
   editingDatabaseTitle: boolean
+  readOnly?: boolean
   setEditingDatabaseTitle: React.Dispatch<React.SetStateAction<boolean>>
   setDatabaseTitle: (value: string) => void
   commitDatabaseTitle: () => void
@@ -38,6 +39,7 @@ export function DatabaseTitleHeader({
   onIconChange,
   databaseTitle,
   editingDatabaseTitle,
+  readOnly = false,
   setEditingDatabaseTitle,
   setDatabaseTitle,
   commitDatabaseTitle,
@@ -53,6 +55,8 @@ export function DatabaseTitleHeader({
           size="icon-sm"
           ref={iconTriggerRef}
           label={t("databaseWorkspace.changeIcon")}
+          // Hidden from the accessibility tree and inert: the icon is only shown.
+          {...(readOnly ? { tabIndex: -1, "aria-hidden": true, disabled: true } : {})}
           className="size-auto text-3xl leading-none focus:outline-hidden dark:text-fg"
           whileTap={{ scale: 0.96 }}
           transition={motionTransitions.default}
@@ -87,12 +91,12 @@ export function DatabaseTitleHeader({
       <div className="relative flex min-w-0 flex-1 items-center">
         <input
           value={databaseTitle}
-          readOnly={!editingDatabaseTitle}
+          readOnly={readOnly || !editingDatabaseTitle}
           aria-label={t("databaseWorkspace.renameTitle")}
           aria-invalid={titleHint ? true : undefined}
           aria-describedby={titleHint ? "database-title-rename-hint" : undefined}
           onFocus={() => {
-            if (!editingDatabaseTitle) setEditingDatabaseTitle(true)
+            if (!readOnly && !editingDatabaseTitle) setEditingDatabaseTitle(true)
           }}
           onChange={(event) => setDatabaseTitle(event.target.value)}
           onBlur={commitDatabaseTitle}
