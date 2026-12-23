@@ -145,6 +145,8 @@ pub enum OpeningStage {
         done: usize,
         total: usize,
     },
+    /// All notes are read; their links and the search are prepared.
+    Search,
     Databases,
 }
 
@@ -264,10 +266,7 @@ impl VaultContext {
             progress,
         } = opening;
         let (connection, recovery_notices) = recover_before_load(&root)?;
-        let mut loaded =
-            vault_index::load_vault_to_open(&connection, &root, assign_ids, &mut |done, total| {
-                progress(OpeningStage::Notes { done, total })
-            })?;
+        let mut loaded = vault_index::load_vault_to_open(&connection, &root, assign_ids, progress)?;
         progress(OpeningStage::Databases);
         loaded.sync.warnings.extend(recovery_notices);
         let _ = crate::database::projection::rebuild_database_projection(&connection, &root);

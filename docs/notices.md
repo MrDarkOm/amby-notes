@@ -118,7 +118,7 @@ While parts of a vault load after its notes can be opened (the databases, the gr
 - It appears after 0.4 s, so a small vault never shows it, and stays for at least 0.8 s.
 - Only the first load after opening is named; later refreshes are silent.
 - A failed load ends the line; the failure is shown where the result would stand.
-- While a vault is being opened the same line names the stage of the opening; while its index is built it counts the notes.
+- While a vault is being opened the same line names the stage of the opening; while its index is built it counts the notes, then names the preparation of the search.
 - A new load is started through `trackBackgroundLoad` and has its text in `backgroundLoads`.
 
 ## 7. Note card

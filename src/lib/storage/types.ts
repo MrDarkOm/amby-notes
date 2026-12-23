@@ -132,7 +132,7 @@ export interface LoadVaultResult {
 
 /** What the opening of a vault is busy with. `notes` is counted, only while its index is built. */
 export type VaultOpeningStage =
-  { stage: "notes"; done: number; total: number } | { stage: "databases" }
+  { stage: "notes"; done: number; total: number } | { stage: "search" | "databases" }
 
 export interface OpenVaultOptions {
   /**

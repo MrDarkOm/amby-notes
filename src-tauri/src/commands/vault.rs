@@ -139,6 +139,11 @@ fn load_vault_blocking(
                     total,
                 }
             }
+            OpeningStage::Search => VaultOpeningProgress {
+                stage: "search",
+                done: 0,
+                total: 0,
+            },
             OpeningStage::Databases => VaultOpeningProgress {
                 stage: "databases",
                 done: 0,

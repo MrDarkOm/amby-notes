@@ -2594,6 +2594,7 @@ export const tr = {
   },
   backgroundLoads: {
     notes: "Notlar okunuyor: {{done}} / {{total}}",
+    search: "Arama ve bağlantılar hazırlanıyor…",
     databases: "Veritabanları yükleniyor…",
     links: "Bağlantı grafiği oluşturuluyor…",
   },

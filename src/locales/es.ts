@@ -2657,6 +2657,7 @@ export const es = {
   },
   backgroundLoads: {
     notes: "Leyendo notas: {{done}} de {{total}}",
+    search: "Preparando la búsqueda y los enlaces…",
     databases: "Cargando las bases de datos…",
     links: "Creando el grafo de enlaces…",
   },

@@ -2577,6 +2577,7 @@ export const en = {
   },
   backgroundLoads: {
     notes: "Reading notes: {{done}} of {{total}}",
+    search: "Preparing search and links…",
     databases: "Loading databases…",
     links: "Building the graph of links…",
   },

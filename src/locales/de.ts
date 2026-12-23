@@ -2678,6 +2678,7 @@ export const de = {
   },
   backgroundLoads: {
     notes: "Notizen werden gelesen: {{done}} von {{total}}",
+    search: "Suche und Links werden vorbereitet…",
     databases: "Datenbanken werden geladen…",
     links: "Link-Graph wird aufgebaut…",
   },

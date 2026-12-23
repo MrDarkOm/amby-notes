@@ -135,9 +135,12 @@ fn building_the_index_tells_how_many_notes_are_read() {
         .iter()
         .filter_map(|stage| match stage {
             OpeningStage::Notes { done, total } => Some((*done, *total)),
-            OpeningStage::Databases => None,
+            OpeningStage::Search | OpeningStage::Databases => None,
         })
         .collect();
     assert_eq!(notes, (1..=5).map(|done| (done, 5)).collect::<Vec<_>>());
-    assert!(matches!(stages.last(), Some(OpeningStage::Databases)));
+    assert_eq!(stages[5..], [OpeningStage::Search, OpeningStage::Databases]);
+    // With an index nothing is built, so nothing is told about the notes.
+    let (_, _, stages) = vault.open(&VaultContext::new(), false).unwrap();
+    assert_eq!(stages, [OpeningStage::Databases]);
 }

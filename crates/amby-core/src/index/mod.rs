@@ -3,6 +3,7 @@ pub mod filter;
 pub mod identity;
 pub mod links;
 pub mod note_index;
+mod ordered_read;
 pub mod query;
 pub mod read_only;
 pub mod refactor;
@@ -24,6 +25,9 @@ pub use schema::*;
 pub use sync::*;
 pub use sync_paths::*;
 pub use tags::*;
+
+#[cfg(test)]
+mod build_tests;
 
 #[cfg(test)]
 mod compatibility_fixtures_test;

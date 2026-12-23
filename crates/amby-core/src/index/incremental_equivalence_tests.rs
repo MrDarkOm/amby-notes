@@ -262,7 +262,7 @@ fn a_busy_text_lock_requests_retry_without_holding_sqlite_or_writing_ids() {
     let conn = open_connection(&vault.0).unwrap();
     let lock = crate::paths::lock_text_write(&vault.0).unwrap();
     assert!(
-        super::sync::rebuild_empty_index(&conn, &vault.0, true, &mut |_, _| {})
+        super::sync::rebuild_empty_index(&conn, &vault.0, true, &mut |_| {})
             .unwrap()
             .is_none()
     );
@@ -290,7 +290,7 @@ fn a_large_suffix_falls_back_before_any_id_write_and_keeps_duplicate_order() {
     vault.note("D.md", id, "second");
     let conn = open_connection(&vault.0).unwrap();
     assert!(
-        super::sync::rebuild_empty_index(&conn, &vault.0, true, &mut |_, _| {})
+        super::sync::rebuild_empty_index(&conn, &vault.0, true, &mut |_| {})
             .unwrap()
             .is_none()
     );
@@ -391,7 +391,7 @@ fn busy_index_writer_prevents_identity_writes_before_rebuild() {
     other.execute_batch("BEGIN IMMEDIATE").unwrap();
     let note = v.0.join("first.md");
     fs::write(&note, "no id").unwrap();
-    assert!(super::sync::rebuild_empty_index(&db, &v.0, true, &mut |_, _| {}).is_err());
+    assert!(super::sync::rebuild_empty_index(&db, &v.0, true, &mut |_| {}).is_err());
     assert_eq!(fs::read_to_string(&note).unwrap(), "no id");
     other.execute_batch("ROLLBACK").unwrap();
     assert_eq!(sync_vault(&db, &v.0).unwrap().inserted, 1);

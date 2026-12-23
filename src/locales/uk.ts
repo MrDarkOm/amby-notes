@@ -2637,6 +2637,7 @@ export const uk = {
   },
   backgroundLoads: {
     notes: "Читаю нотатки: {{done}} із {{total}}",
+    search: "Готую пошук і посилання…",
     databases: "Завантажую бази даних…",
     links: "Будую граф посилань…",
   },

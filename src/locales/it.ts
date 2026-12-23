@@ -2652,6 +2652,7 @@ export const it = {
   },
   backgroundLoads: {
     notes: "Lettura delle note: {{done}} di {{total}}",
+    search: "Preparazione di ricerca e link…",
     databases: "Caricamento dei database…",
     links: "Creazione del grafo dei link…",
   },

@@ -2615,6 +2615,7 @@ export const ru = {
   },
   backgroundLoads: {
     notes: "Читаю заметки: {{done}} из {{total}}",
+    search: "Готовлю поиск и ссылки…",
     databases: "Загружаю базы данных…",
     links: "Строю граф связей…",
   },

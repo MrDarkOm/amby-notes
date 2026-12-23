@@ -2474,6 +2474,7 @@ export const zhCN = {
   },
   backgroundLoads: {
     notes: "正在读取笔记：{{done}} / {{total}}",
+    search: "正在准备搜索和链接…",
     databases: "正在加载数据库…",
     links: "正在构建链接图谱…",
   },

@@ -43,7 +43,8 @@ read the [vault format](../../../docs/vault-format.md) and
 [Scoped updates](index/sync_paths.rs) validate events before dropping covered descendants.
 Each SQLite statement checks up to 512 disjoint prefixes. More than 16,384 prefixes
 or 2,000 matching notes request a full scan.
-[Index sync](index/sync.rs) reserves the SQLite writer before assigning IDs and streams an empty-index build in identity order. A missing ID
+[Index sync](index/sync.rs) reserves the SQLite writer before assigning IDs. An empty index is built in identity order from files read on several
+threads ([ordered_read.rs](index/ordered_read.rs)). A missing ID
 defers the remaining notes until the scan finishes. A large suffix or a busy text lock
 rolls back to normal preflight. A warm scan can skip writes only for a complete match
 of unique paths and stable stamps without conflict copies. ID assignment batches history

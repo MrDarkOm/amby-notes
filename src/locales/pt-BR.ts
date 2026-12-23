@@ -2643,6 +2643,7 @@ export const ptBR = {
   },
   backgroundLoads: {
     notes: "Lendo as notas: {{done}} de {{total}}",
+    search: "Preparando a busca e os links…",
     databases: "Carregando os bancos de dados…",
     links: "Montando o grafo de links…",
   },

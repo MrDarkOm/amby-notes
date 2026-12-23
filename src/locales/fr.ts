@@ -2673,6 +2673,7 @@ export const fr = {
   },
   backgroundLoads: {
     notes: "Lecture des notes : {{done}} sur {{total}}",
+    search: "Préparation de la recherche et des liens…",
     databases: "Chargement des bases de données…",
     links: "Construction du graphe des liens…",
   },

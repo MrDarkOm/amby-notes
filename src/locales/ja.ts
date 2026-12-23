@@ -2601,6 +2601,7 @@ export const ja = {
   },
   backgroundLoads: {
     notes: "ノートを読み込んでいます: {{done}} / {{total}}",
+    search: "検索とリンクを準備しています…",
     databases: "データベースを読み込んでいます…",
     links: "リンクのグラフを作成しています…",
   },

@@ -2569,6 +2569,7 @@ export const ko = {
   },
   backgroundLoads: {
     notes: "노트를 읽는 중: {{done}} / {{total}}",
+    search: "검색과 링크를 준비하는 중…",
     databases: "데이터베이스를 불러오는 중…",
     links: "링크 그래프를 만드는 중…",
   },
