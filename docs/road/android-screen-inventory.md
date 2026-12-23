@@ -154,8 +154,12 @@ phone for this inventory.
 | Create a database                                        | Hidden    | `side-panel.tsx` passes no `onNewDatabase`; `files-panel.tsx`             |
 | Record property values in the note's Properties panel    | Available | "simple property fields" of the screen map; `info-database-rows.tsx`      |
 
-Saved filters and sorts of a view still apply. A table row keeps the desktop row menu and selection
-box, which appear only on hover.
+The same holds for the Properties panel of a database and of a record (its columns, not its values)
+and for a database shown inside a note: unit `info-panel`, `linked-database` (phone). Saved filters
+and sorts of a view still apply. Column headers are plain text. A table row keeps the row menu
+(a long press opens it) without changing the record's icon. The Files panel still renames and deletes
+the folder of a database, as any folder. Not checked on a device: whether the documentation link
+opens the browser.
 
 ### Canvas, sketch and Workshop
 

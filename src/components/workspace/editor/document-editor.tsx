@@ -597,9 +597,9 @@ export function DocumentEditor({
         <EmptyTab
           hasVault={Boolean(vault)}
           onNewNote={onNewFile}
-          onNewDatabase={databasesEnabled ? onNewDatabase : undefined}
-          onNewCanvas={canvasEnabled ? onNewCanvas : undefined}
-          onNewSketch={sketchEnabled ? onNewSketch : undefined}
+          onNewDatabase={databasesEnabled && !touch ? onNewDatabase : undefined}
+          onNewCanvas={canvasEnabled && !touch ? onNewCanvas : undefined}
+          onNewSketch={sketchEnabled && !touch ? onNewSketch : undefined}
           pluginActionContext={emptyTabActionContext}
           creative={creativeActions}
           onQuickOpen={onQuickOpen}

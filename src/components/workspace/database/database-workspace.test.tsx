@@ -368,10 +368,16 @@ describe("DatabaseWorkspace on the phone", () => {
       "databaseWorkspace.newPageButton",
       "databaseWorkspace.settings",
       "databaseWorkspace.addView",
+      "databaseWorkspace.addProperty",
+      "databaseWorkspace.propertyVisibility",
       "docEditor.editMode",
       "docEditor.viewMode",
     ]) {
       expect(screen.queryByRole("button", { name: i18n.t(key) })).toBeNull()
+    }
+    // The column headers are plain text: no menu, no resizing.
+    for (const header of screen.getAllByRole("columnheader")) {
+      expect(header.querySelector("button, [role=separator]")).toBeNull()
     }
     // Reading stays available: the other view and the search.
     expect(screen.getAllByText("By status").length).toBeGreaterThan(0)

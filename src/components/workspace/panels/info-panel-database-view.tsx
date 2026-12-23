@@ -10,6 +10,7 @@ import {
 import type { DatabasePanelProperties } from "../panel-registry"
 import { Skeleton } from "@/components/ui/primitives"
 import * as React from "react"
+import { isMobileShell } from "@/lib/platform"
 import { ChevronDown, Eye, Plus } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Reorder } from "motion/react"
@@ -79,6 +80,9 @@ export function InfoPanelDatabaseView({
   invalidateDatabaseHosts,
 }: InfoPanelDatabaseViewProps) {
   const { t } = useTranslation()
+  // Databases are read-only on the phone.
+  const phone = isMobileShell()
+  const schemaLocked = Boolean(databaseProperties.locked) || phone
   const panelRef = React.useRef<HTMLDivElement>(null)
   const menuWidth = usePanelMenuWidth(panelRef)
   const [schemaError, setSchemaError] = React.useState<string | null>(null)
@@ -127,7 +131,7 @@ export function InfoPanelDatabaseView({
     retry: async () => {
       invalidateDatabaseHosts()
     },
-    isDatabaseLocked: Boolean(databaseProperties.locked),
+    isDatabaseLocked: schemaLocked,
   })
 
   const visibleSchemaProperties = orderedDatabaseSchemaProperties.filter(
@@ -161,16 +165,18 @@ export function InfoPanelDatabaseView({
         title={t("panels.info")}
         count={visibleSchemaProperties.length}
         actions={
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            title={t("infoPanel.addProperty")}
-            aria-label={t("infoPanel.addProperty")}
-            disabled={Boolean(databaseProperties.locked) || databaseSchemaBusy}
-            onClick={() => openInsertEditor(undefined)}
-          >
-            <Plus className="size-4" />
-          </Button>
+          phone ? undefined : (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              title={t("infoPanel.addProperty")}
+              aria-label={t("infoPanel.addProperty")}
+              disabled={schemaLocked || databaseSchemaBusy}
+              onClick={() => openInsertEditor(undefined)}
+            >
+              <Plus className="size-4" />
+            </Button>
+          )
         }
       />
       <ScrollArea className="flex-1">
@@ -205,11 +211,7 @@ export function InfoPanelDatabaseView({
                       <DatabaseSchemaRow
                         key={property.propertyId}
                         property={property}
-                        disabled={
-                          Boolean(databaseProperties.locked) ||
-                          databaseSchemaBusy ||
-                          propertyOrderBusy
-                        }
+                        disabled={schemaLocked || databaseSchemaBusy || propertyOrderBusy}
                         menuWidth={menuWidth}
                         onRename={(name) => renameSchemaProperty(property, name)}
                         onChangeType={(nextType) =>
@@ -256,7 +258,7 @@ export function InfoPanelDatabaseView({
               <div className="px-1 py-3 text-xs text-fg-muted">{t("infoPanel.noCustom")}</div>
             )}
           </section>
-          {!databaseProperties.locked && (
+          {!schemaLocked && (
             <Button
               variant="toolbar"
               size={null}
@@ -323,7 +325,7 @@ export function InfoPanelDatabaseView({
           }
         }}
         onSave={async (property) => {
-          if (!databaseProperties || vaultGeneration === null || databaseProperties.locked) return
+          if (!databaseProperties || vaultGeneration === null || schemaLocked) return
           setDatabaseSchemaBusy(true)
           try {
             const created = await createDatabaseProperty({

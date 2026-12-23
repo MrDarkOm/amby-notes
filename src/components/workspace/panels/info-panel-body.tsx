@@ -15,6 +15,7 @@ import { PropertyRow } from "./info-note-property-rows"
 import { Skeleton } from "@/components/ui/primitives"
 import { FrontmatterPropertyRow } from "./info-frontmatter-rows"
 import * as React from "react"
+import { isMobileShell } from "@/lib/platform"
 import { ChevronDown, Eye, Plus } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Reorder } from "motion/react"
@@ -157,6 +158,8 @@ export function InfoPanelBody({
   const { hiddenIds, hideProperty, showProperty } = usePanelHiddenProperties(
     noteDatabaseContext?.databaseId ?? null,
   )
+  // On the phone the values of a record can be edited, the columns of its database cannot.
+  const schemaLocked = isMobileShell() || Boolean(noteDatabaseContext?.locked ?? true)
   const noteDatabaseSummary = React.useMemo<DatabaseSummary | undefined>(() => {
     if (!noteDatabaseContext) return undefined
     const fromCatalog = databases.find(
@@ -205,7 +208,7 @@ export function InfoPanelBody({
     setMutationError: setNoteDbSchemaError,
     onCatalogChanged: refreshDatabaseCatalog,
     retry: refreshNoteDatabaseContext,
-    isDatabaseLocked: Boolean(noteDatabaseContext?.locked ?? true),
+    isDatabaseLocked: schemaLocked,
   })
   const visibleNoteDatabaseProperties = orderedNoteDatabaseProperties.filter(
     (property) => !hiddenIds.has(property.propertyId),
@@ -360,9 +363,7 @@ export function InfoPanelBody({
                               )
                             }
                             dragging={noteDatabaseOrder.draggingId === property.propertyId}
-                            disabled={
-                              noteDatabaseContext.locked || propertyOrderBusy || noteDbSchemaBusy
-                            }
+                            disabled={schemaLocked || propertyOrderBusy || noteDbSchemaBusy}
                             onDragStart={() => noteDatabaseOrder.startDrag(property.propertyId)}
                             onDragEnd={noteDatabaseOrder.endDrag}
                             onKeyDown={(event) => {
@@ -623,7 +624,7 @@ export function InfoPanelBody({
           if (!open) setInsertBeforePropertyId(undefined)
         }}
         databaseContext={
-          noteDatabaseContext && !noteDatabaseContext.locked
+          noteDatabaseContext && !schemaLocked
             ? {
                 databaseId: noteDatabaseContext.databaseId,
                 name: currentDatabaseName || noteDatabaseContext.databaseId,
@@ -631,7 +632,7 @@ export function InfoPanelBody({
             : null
         }
         onSave={async (property, options) => {
-          if (options?.addToDatabase && noteDatabaseContext && !noteDatabaseContext.locked) {
+          if (options?.addToDatabase && noteDatabaseContext && !schemaLocked) {
             const existsInDb = noteDatabaseContext.properties.some(
               (p) => p.name.trim().toLowerCase() === property.name.trim().toLowerCase(),
             )
