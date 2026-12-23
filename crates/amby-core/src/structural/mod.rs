@@ -441,4 +441,26 @@ mod tests {
         assert_eq!(restored_to(&root, "Folder 2"), "Folder 2");
         assert_eq!(text(&root, "Folder 2/own.md"), "own");
     }
+
+    #[test]
+    fn a_folder_comes_back_beside_one_whose_name_differs_only_in_case() {
+        let (_vault, root) = archived_twice();
+        fs::create_dir_all(root.join("folder")).unwrap();
+        fs::write(root.join("folder/own.md"), "own").unwrap();
+        let destination = restored_to(&root, "Folder 2");
+        assert_eq!(text(&root, &format!("{destination}/sub/n.md")), "second");
+        assert_eq!(text(&root, "folder/own.md"), "own");
+        assert_eq!(fs::read_dir(root.join("folder")).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn an_item_comes_back_when_a_file_took_the_name_of_its_folder() {
+        for path in ["Folder 2", "Folder 2/sub/n.md"] {
+            let (_vault, root) = archived_twice();
+            fs::write(root.join("Folder"), "a file").unwrap();
+            restored_to(&root, path);
+            assert_eq!(text(&root, "Folder 2/sub/n.md"), "second");
+            assert_eq!(text(&root, "Folder"), "a file");
+        }
+    }
 }

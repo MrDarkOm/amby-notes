@@ -667,3 +667,32 @@ fn an_unusable_vault_path_in_a_record_is_ignored() {
         assert_eq!(vault.read("Work/a.md").as_deref(), Some(&b"a"[..]), "{bad}");
     }
 }
+
+#[test]
+fn a_restore_uses_the_archive_path_when_the_vault_path_cannot_be_used() {
+    let vault = work_archived_twice();
+    vault.put("Work", b"a file, not a folder");
+    restore_by_id(&vault, "Work 2/sub/deep.md");
+    assert_eq!(
+        vault.read("Work 2/sub/deep.md").as_deref(),
+        Some(&b"deep"[..])
+    );
+    assert_eq!(
+        vault.read("Work").as_deref(),
+        Some(&b"a file, not a folder"[..])
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn a_restore_does_not_go_through_a_link_that_took_the_vault_path() {
+    let vault = work_archived_twice();
+    let outside = Vault::new();
+    std::os::unix::fs::symlink(&outside.root, vault.path("Work")).unwrap();
+    restore_by_id(&vault, "Work 2/ideas.md");
+    assert_eq!(
+        vault.read("Work 2/ideas.md").as_deref(),
+        Some(&b"ideas"[..])
+    );
+    assert!(!outside.exists("ideas.md"));
+}

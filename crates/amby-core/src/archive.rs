@@ -557,20 +557,40 @@ pub fn entry_path(vault: &Path, id: &str) -> Option<PathBuf> {
     fs::symlink_metadata(&path).ok().map(|_| path)
 }
 
+/// The places an archived item may return to, the best one first: its path in the vault, then its
+/// path in the archive. A path is left out when a link or a file stands where a folder is needed.
+/// A taken name gives a free one next to it. Creates nothing.
+pub(crate) fn free_places(vault: &Path, id: &str) -> Vec<PathBuf> {
+    let mut places = Vec::new();
+    for wanted in [original_path(vault, id), id.to_string()] {
+        let Ok(wanted) = crate::paths::confine_rel_no_symlinks(vault, &wanted) else {
+            continue;
+        };
+        let (Some(parent), Some(name)) = (wanted.parent(), wanted.file_name()) else {
+            continue;
+        };
+        let nearest = parent.ancestors().find(|path| path.exists());
+        if !nearest.is_some_and(Path::is_dir) {
+            continue;
+        }
+        let place = crate::paths::free_path(parent, &name.to_string_lossy());
+        if !places.contains(&place) {
+            places.push(place);
+        }
+    }
+    places
+}
+
 /// Where «Вернуть» (К6) would put the file: the archived file and its final place, which is its
 /// path in the vault, or a free name next to it when that is taken. Creates nothing.
 pub fn restore_places(vault: &Path, id: &str) -> Result<(PathBuf, PathBuf), String> {
     let source = archive_file_path(vault, id)?;
     let vault_path = vault.canonicalize().map_err(|error| error.to_string())?;
-    let original = original_path(&vault_path, id);
-    let wanted = crate::paths::confine_rel_no_symlinks(&vault_path, &original)?;
-    let parent = wanted.parent().ok_or("Restore target has no parent")?;
-    let name = wanted
-        .file_name()
-        .ok_or("Restore target has no name")?
-        .to_string_lossy()
-        .into_owned();
-    Ok((source, crate::paths::free_path(parent, &name)))
+    let place = free_places(&vault_path, id).into_iter().next();
+    Ok((
+        source,
+        place.ok_or("The archived item has no place to return to")?,
+    ))
 }
 
 /// «Вернуть» (К6): renames the file to its path in the vault **without replacing** anything; a
