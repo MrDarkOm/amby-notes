@@ -25,3 +25,7 @@ export const caretKeys = HOST_IS_MAC
       selectToLineEnd: "Shift+End",
       documentEnd: "Control+End",
     }
+
+/** Folds the section the caret is in: CodeMirror's keys, used in Live too. */
+export const foldKey = HOST_IS_MAC ? "Meta+Alt+BracketLeft" : "Control+Shift+BracketLeft"
+export const unfoldKey = HOST_IS_MAC ? "Meta+Alt+BracketRight" : "Control+Shift+BracketRight"
