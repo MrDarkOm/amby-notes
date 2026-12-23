@@ -188,3 +188,26 @@ test("phone menus and settings fit a small screen in every language", async ({ p
   }
   expect(found).toEqual({})
 })
+
+test("the first screen keeps clear of the system bars", async ({ page }) => {
+  await page.addInitScript(() => {
+    ;(window as { AmbyAndroid?: unknown }).AmbyAndroid = { insets: () => "52,24" }
+  })
+  await page.setViewportSize(SMALL)
+  await page.goto("/?ambyWelcome")
+
+  const panel = page.locator(".amby-startup-panel")
+  await expect(panel).toBeVisible()
+  const name = await page
+    .locator("header", { hasText: "Amby" })
+    .first()
+    .locator("span")
+    .boundingBox()
+  expect(name!.y).toBeGreaterThanOrEqual(52)
+
+  await page
+    .locator(".amby-startup-content")
+    .evaluate((node) => node.scrollTo(0, node.scrollHeight))
+  const box = (await panel.boundingBox())!
+  expect(box.y + box.height).toBeLessThanOrEqual(SMALL.height - 24)
+})

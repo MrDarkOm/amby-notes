@@ -1,4 +1,3 @@
-import { installNativeInsets } from "./native-insets"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { AnimatePresence, animate, useReducedMotion } from "motion/react"
@@ -224,8 +223,6 @@ export function WorkspaceMobileLayout({
     registerScrollListener(onScrollPosition)
     return () => registerScrollListener(null)
   }, [registerScrollListener, onScrollPosition])
-
-  React.useLayoutEffect(() => installNativeInsets(), [])
 
   // Portalled menus and dialogs are siblings of the shell, so mobile.css keys them on this body
   // marker. A `body:has([data-mobile-shell])` rule would restyle the whole page on every DOM change.

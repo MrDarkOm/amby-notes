@@ -90,9 +90,9 @@ reveals the controls and ignores automatic scrolling until the next user input.
 
 The Android web view runs edge to edge (the native content view is padded only by side cutouts and the
 keyboard) and reports no `env(safe-area-inset-*)`. `MainActivity` therefore hands over the system-bar heights
-through `window.AmbyAndroid.insets()` and `window.__ambyApplyInsets`; [native-insets.ts](native-insets.ts) turns
+through `window.AmbyAndroid.insets()` and `window.__ambyApplyInsets`; [native-insets.ts](native-insets.ts), installed in `main.tsx`, turns
 them into `--amby-inset-top` and `--amby-inset-bottom`, which [mobile.css](../../../themes/areas/mobile.css) reads as `--amby-safe-top` and `--amby-safe-bottom` (falling back to
-`env()` elsewhere). Opaque `amby-mobile-system-strip` elements (editor background, as the prototype's status bar) cover those bar zones, so text disappears under them and only the islands float over it.
+`env()` elsewhere). Opaque `amby-mobile-system-strip` elements (editor background) cover those bar zones, so text disappears under them and only the islands float over it.
 The optional `AmbyAndroid.setSystemBarsLight` bridge selects dark icons for light backgrounds
 and light icons for dark backgrounds. The web view measures the editor background on theme changes
 and disconnects its observer when the shell unmounts.
