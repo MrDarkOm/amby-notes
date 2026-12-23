@@ -315,6 +315,53 @@ fn broken_rebuild_preserves_existing_projection_and_marks_stale() {
     fs::remove_dir_all(vault).unwrap();
 }
 
+/// Its size and time are the same, so the index alone does not show that it cannot be read.
+#[cfg(unix)]
+#[test]
+fn an_unchanged_note_that_cannot_be_read_keeps_its_published_record() {
+    use std::os::unix::fs::PermissionsExt;
+    let vault = temp_vault("unreadable");
+    let database = vault.join("Database");
+    fs::create_dir_all(&database).unwrap();
+    fs::write(
+        database.join("ambd.json"),
+        serde_json::to_vec_pretty(&manifest("01J00000000000000000000000", None)).unwrap(),
+    )
+    .unwrap();
+    let note = database.join("Row.md");
+    fs::write(
+        &note,
+        "---\namby-id: 01J00000000000000000000001\n---\nText\n",
+    )
+    .unwrap();
+    let conn = open_connection(&vault).unwrap();
+    crate::index::sync_vault(&conn, &vault).unwrap();
+    let records = || -> i64 {
+        conn.query_row("SELECT COUNT(*) FROM db_record_revisions", [], |row| {
+            row.get(0)
+        })
+        .unwrap()
+    };
+    assert_eq!(
+        rebuild_after_index_sync(&conn, &vault).unwrap().state,
+        HEALTHY
+    );
+    assert_eq!(records(), 1);
+
+    fs::set_permissions(&note, fs::Permissions::from_mode(0o000)).unwrap();
+    let report = rebuild_after_index_sync(&conn, &vault).unwrap();
+    fs::set_permissions(&note, fs::Permissions::from_mode(0o644)).unwrap();
+
+    assert_eq!(report.state, STALE_READ_ONLY);
+    assert_eq!(records(), 1);
+    assert_eq!(
+        rebuild_after_index_sync(&conn, &vault).unwrap().state,
+        HEALTHY
+    );
+    drop(conn);
+    fs::remove_dir_all(vault).unwrap();
+}
+
 #[test]
 fn healthy_projection_can_be_reused_without_rereading_sources() {
     let vault = temp_vault("cache");

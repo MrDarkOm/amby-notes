@@ -21,7 +21,7 @@ function Switch({
     <SwitchPrimitive.Root
       data-slot="switch"
       className={cn(
-        "peer data-[state=checked]:bg-accent data-[state=unchecked]:bg-fg-muted/50 focus-visible:border-focus focus-visible:ring-focus/50 dark:data-[state=unchecked]:bg-line-strong/80 inline-flex h-[1.15rem] w-8 shrink-0 items-center rounded-full border border-transparent shadow-1 outline-hidden focus-visible:ring-1 disabled:cursor-not-allowed disabled:opacity-50",
+        "peer data-[state=checked]:bg-accent data-[state=unchecked]:bg-fg-muted/50 [html[data-keyboard-nav=true]_&]:focus-visible:border-focus focus-visible:ring-focus/50 dark:data-[state=unchecked]:bg-line-strong/80 inline-flex h-[1.15rem] w-8 shrink-0 items-center rounded-full border border-transparent shadow-1 outline-hidden focus-visible:ring-1 disabled:cursor-not-allowed disabled:opacity-50",
         className,
       )}
       checked={checked}

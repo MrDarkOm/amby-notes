@@ -51,7 +51,9 @@ body {
 
 /* Suppress colored focus outlines/rings on interactive controls unless the user explicitly
    navigated with Tab (`data-keyboard-nav="true"`). Chromium/WebView2 otherwise matches
-   `:focus-visible` after typing, Escape, or programmatic focus restoration on menu close. */
+   `:focus-visible` after typing, Escape, or programmatic focus restoration on menu close.
+   A focus *border* cannot be undone from here (it would erase the control's own border), so
+   the shared button, tab, switch and select classes ask for `data-keyboard-nav` themselves. */
 html:not([data-keyboard-nav="true"])
   :where(
     button,
