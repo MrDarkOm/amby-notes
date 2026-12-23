@@ -196,6 +196,31 @@ struct NoteCandidate {
 pub fn discover_vault(vault: &Path) -> Result<DiscoveryResult, Refusal> {
     #[cfg(test)]
     test_seam::DISCOVER_VAULT_CALLS.with(|calls| calls.set(calls.get() + 1));
+    let vault = canonical_vault(vault)?;
+    let mut diagnostics = Vec::new();
+    let boundaries = sorted_boundaries(&vault, &mut diagnostics)?;
+
+    let notes = discover_notes(&vault, &boundaries, &mut diagnostics).map_err(Refusal::storage)?;
+    diagnose_database_duplicates(&vault, &boundaries, &mut diagnostics);
+    diagnose_note_duplicates(&notes, &mut diagnostics);
+    diagnose_shards(&vault, &boundaries, &notes, &mut diagnostics);
+
+    Ok(DiscoveryResult {
+        databases: databases_of(&vault, &boundaries),
+        notes,
+        diagnostics,
+    })
+}
+
+/// The databases of [`discover_vault`] alone: walks the folders and reads the manifests, not the
+/// notes.
+pub fn discover_databases(vault: &Path) -> Result<Vec<DiscoveredDatabase>, Refusal> {
+    let vault = canonical_vault(vault)?;
+    let boundaries = sorted_boundaries(&vault, &mut Vec::new())?;
+    Ok(databases_of(&vault, &boundaries))
+}
+
+fn canonical_vault(vault: &Path) -> Result<PathBuf, Refusal> {
     let vault = vault
         .canonicalize()
         .map_err(|error| Refusal::io(error).context("Vault not accessible"))?;
@@ -205,32 +230,30 @@ pub fn discover_vault(vault: &Path) -> Result<DiscoveryResult, Refusal> {
             vault.display()
         )));
     }
+    Ok(vault)
+}
 
-    let mut diagnostics = Vec::new();
-    let mut boundaries = discover_boundaries(&vault, &mut diagnostics).map_err(Refusal::storage)?;
+fn sorted_boundaries(
+    vault: &Path,
+    diagnostics: &mut Vec<DiscoveryDiagnostic>,
+) -> Result<Vec<ContainerBoundary>, Refusal> {
+    let mut boundaries = discover_boundaries(vault, diagnostics).map_err(Refusal::storage)?;
     boundaries.sort_by(|left, right| {
-        relative_path(&vault, &left.root).cmp(&relative_path(&vault, &right.root))
+        relative_path(vault, &left.root).cmp(&relative_path(vault, &right.root))
     });
+    Ok(boundaries)
+}
 
-    let notes = discover_notes(&vault, &boundaries, &mut diagnostics).map_err(Refusal::storage)?;
-    diagnose_database_duplicates(&vault, &boundaries, &mut diagnostics);
-    diagnose_note_duplicates(&notes, &mut diagnostics);
-    diagnose_shards(&vault, &boundaries, &notes, &mut diagnostics);
-
+fn databases_of(vault: &Path, boundaries: &[ContainerBoundary]) -> Vec<DiscoveredDatabase> {
     let mut databases = boundaries
         .iter()
-        .filter_map(|boundary| discovered_database(&vault, boundary))
+        .filter_map(|boundary| discovered_database(vault, boundary))
         .collect::<Vec<_>>();
     databases.sort_by(|left, right| {
         left.relative_container_path
             .cmp(&right.relative_container_path)
     });
-
-    Ok(DiscoveryResult {
-        databases,
-        notes,
-        diagnostics,
-    })
+    databases
 }
 
 fn discover_boundaries(

@@ -1,6 +1,7 @@
 //! Tauri entry points of the database module. Each command names what is written and how the
 //! projection is refreshed; the sequence around it (gate, generation, module switch, lock,
 //! notification) is `database::mutation_run`, and the SQL behind the lists is `database::summary`.
+use super::whole_vault_reads;
 use crate::database::assets::{
     ImportDatabaseAssetRequest, ImportedDatabaseAsset, ResolveDatabaseAssetPathsRequest,
     ResolvedDatabaseAssetPaths,
@@ -62,18 +63,20 @@ fn refused(code: &'static str) -> impl Fn(Refusal) -> DatabaseError {
 
 #[tauri::command]
 #[specta::specta]
-pub fn database_layout_status(
-    context: tauri::State<'_, VaultContext>,
+pub async fn database_layout_status(
+    app: tauri::AppHandle,
     expected_generation: u64,
 ) -> Result<crate::database::layout::LayoutStatus, DatabaseError> {
-    let guard = context.conn.lock_or_recover();
-    let active = guard.as_ref().ok_or(DatabaseError::VaultNotOpen)?;
-    if active.generation != expected_generation {
-        return Err(DatabaseError::VaultGenerationConflict {
-            actual_generation: active.generation,
-        });
-    }
-    crate::database::layout::scan(&active.root).map_err(refused("databaseLayoutFailed"))
+    tauri::async_runtime::spawn_blocking(move || {
+        use tauri::Manager;
+        whole_vault_reads::layout_status(
+            &app.state::<VaultContext>(),
+            expected_generation,
+            crate::database::layout::scan,
+        )
+    })
+    .await
+    .map_err(|error| DatabaseError::failed("databaseLayoutFailed", error.to_string()))?
 }
 
 #[tauri::command]
@@ -1363,22 +1366,17 @@ pub fn set_default_database_view(
 
 #[tauri::command]
 #[specta::specta]
-pub fn list_databases(
-    context: tauri::State<'_, VaultContext>,
-    runtime: tauri::State<'_, DatabaseRuntimeState>,
-) -> Result<Vec<DatabaseSummary>, DatabaseError> {
-    let state = runtime.state(active_generation(&context));
-    if !state.enabled {
-        return Err(DatabaseError::ModuleDisabled);
-    }
-    if state.vault_generation.is_none() {
-        return Err(DatabaseError::VaultNotOpen);
-    }
-    let active = context.conn.lock_or_recover();
-    let active = active.as_ref().ok_or(DatabaseError::VaultNotOpen)?;
-    discovery::discover_vault(&active.root)
-        .map_err(refused("discoveryFailed"))
-        .map(|result| summary::list_database_summaries(&active.connection, result))
+pub async fn list_databases(app: tauri::AppHandle) -> Result<Vec<DatabaseSummary>, DatabaseError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        use tauri::Manager;
+        whole_vault_reads::list(
+            &app.state::<VaultContext>(),
+            &app.state::<DatabaseRuntimeState>(),
+            discovery::discover_vault,
+        )
+    })
+    .await
+    .map_err(|error| DatabaseError::failed("discoveryFailed", error.to_string()))?
 }
 
 #[tauri::command]

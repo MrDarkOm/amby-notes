@@ -155,3 +155,23 @@ fn publication_failures_leave_the_original_or_a_complete_converted_database() {
         }
     }
 }
+
+#[test]
+fn the_layout_check_does_not_read_the_notes_of_the_vault() {
+    use crate::database::discovery::{discover_databases, discover_vault, test_seam};
+    let fixture = Fixture::new();
+    fs::write(fixture.0.join("Broken.md"), b"---\namby-id: [\n---\n\xff").unwrap();
+    fs::create_dir_all(fixture.0.join("Bad")).unwrap();
+    fs::write(
+        fixture.0.join("Bad/Bad.json"),
+        br#"{"format":"amby-database""#,
+    )
+    .unwrap();
+    assert_eq!(
+        discover_databases(&fixture.0).unwrap(),
+        discover_vault(&fixture.0).unwrap().databases
+    );
+    test_seam::DISCOVER_VAULT_CALLS.with(|calls| calls.set(0));
+    assert_eq!(scan(&fixture.0).unwrap().pending_databases, 1);
+    test_seam::DISCOVER_VAULT_CALLS.with(|calls| assert_eq!(calls.get(), 0));
+}

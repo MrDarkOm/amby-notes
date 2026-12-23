@@ -123,6 +123,7 @@
 - **Failed deletion** — When none of the selected files could be deleted, the message says that everything stayed in place. It used to say that the rest had been handled.
 
 - **Notices after switching vaults** — Recovery and read-only notices of the previous vault no longer stay in the list, and long words in a notice wrap whole.
+- **Opening a large vault** — the note you left open no longer waits for the check of the database format, and the window no longer freezes for about two seconds after it opens while the list of databases and the link graph are read (measured with 100,000 notes).
 
 ## For developers
 

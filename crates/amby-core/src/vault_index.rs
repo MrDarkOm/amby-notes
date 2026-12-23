@@ -578,6 +578,22 @@ mod tests {
     }
 
     #[test]
+    fn a_reading_connection_sees_the_index_and_cannot_change_it() {
+        let vault = std::env::temp_dir().join(format!("amby-reader-{}", ulid::Ulid::generate()));
+        fs::create_dir_all(&vault).unwrap();
+        assert!(open_reading_connection(&vault).is_err(), "no index is made");
+        assert!(!vault.join(".amby/notes.db").exists());
+        fs::write(vault.join("Note.md"), "[[Missing]]\n").unwrap();
+        let conn = open_connection(&vault).unwrap();
+        load_vault(&conn, &vault).unwrap();
+        let reader = open_reading_connection(&vault).unwrap();
+        assert_eq!(link_graph(&reader, &vault).unwrap().edges.len(), 1);
+        assert!(reader.execute("DELETE FROM notes", []).is_err());
+        drop((reader, conn));
+        fs::remove_dir_all(vault).unwrap();
+    }
+
+    #[test]
     fn incremental_move_preserves_note_id_and_link_targets() {
         let vault = temp_vault("incremental-move");
         let source = vault.join("A.md");

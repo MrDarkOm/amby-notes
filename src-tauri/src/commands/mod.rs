@@ -24,6 +24,7 @@ pub mod start_over;
 pub mod sync;
 pub mod undo;
 pub mod vault;
+mod whole_vault_reads;
 
 #[cfg(desktop)]
 async fn pick_folder(

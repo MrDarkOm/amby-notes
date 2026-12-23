@@ -735,12 +735,14 @@ pub fn search_notes(
 
 #[tauri::command]
 #[specta::specta]
-pub fn get_link_graph(
-    db: tauri::State<'_, VaultContext>,
-) -> Result<vault_index::LinkGraph, String> {
-    let conn_guard = db.conn.lock_or_recover();
-    let conn = conn_guard.as_ref().ok_or("No vault open")?;
-    vault_index::link_graph(conn, &conn.root)
+pub async fn get_link_graph(app: tauri::AppHandle) -> Result<vault_index::LinkGraph, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        use tauri::Manager;
+        let root = app.state::<VaultContext>().root()?;
+        super::whole_vault_reads::graph_of(&root)
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 #[cfg(test)]

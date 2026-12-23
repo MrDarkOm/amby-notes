@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use walkdir::WalkDir;
 
-use super::discovery::{discover_vault, manifest_path_for_container};
+use super::discovery::{discover_databases, discover_vault, manifest_path_for_container};
 use super::failure::{FailureReason, Refusal};
 use super::format::{parse_manifest, parse_template, parse_view, raw_revision, MAX_JSON_BYTES};
 use crate::{frontmatter, paths};
@@ -81,9 +81,8 @@ fn checked(vault: &Path, relative: &str) -> Result<PathBuf, Refusal> {
 }
 
 pub fn scan(vault: &Path) -> Result<LayoutStatus, Refusal> {
-    let discovery = discover_vault(vault)?;
     let mut pending = 0;
-    for database in discovery.databases {
+    for database in discover_databases(vault)? {
         let parsed = parse_manifest(&fs::read(&database.manifest_path).map_err(Refusal::io)?)?;
         if parsed.value.format_version == 1 {
             pending += 1;
