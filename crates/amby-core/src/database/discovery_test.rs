@@ -614,3 +614,101 @@ fn the_database_listing_does_not_read_notes_outside_databases() {
     );
     fs::remove_dir_all(vault).unwrap();
 }
+
+/// The parent and the depth of a note, looked up folder by folder for each note on its own.
+fn parent_by_walking(
+    note: &DiscoveredNote,
+    notes: &[DiscoveredNote],
+    root: Option<&Path>,
+) -> Option<PathBuf> {
+    let mut folder = note.path.parent()?.to_path_buf();
+    while root.is_none_or(|root| folder.starts_with(root)) {
+        let main = folder.join(format!("{}.md", folder.file_name()?.to_string_lossy()));
+        if main != note.path && notes.iter().any(|other| other.path == main) {
+            return Some(main);
+        }
+        if root == Some(folder.as_path()) {
+            break;
+        }
+        folder = folder.parent()?.to_path_buf();
+    }
+    None
+}
+
+#[test]
+fn every_note_gets_the_parent_and_depth_of_its_folders() {
+    let vault = temp_vault("parents");
+    write_manifest(&vault.join("A/Outer"), OUTER_ID, "Outer");
+    write_manifest(&vault.join("A/Outer/Inner"), INNER_ID, "Inner");
+    write_manifest(
+        &vault.join("A/Outer/Bare/Late"),
+        "01J00000000000000000000190",
+        "Late",
+    );
+    let paths = [
+        "Top.md",
+        "A/A.md",
+        "A/Loose.md",
+        "A/B/Plain.md",
+        "A/B/C/C.md",
+        "A/B/C/Row.md",
+        "A/B/C/D/D.md",
+        "A/B/C/D/E/Deep.md",
+        "A/Outer/Outer.md",
+        "A/Outer/Row.md",
+        "A/Outer/Group/Group.md",
+        "A/Outer/Group/In group.md",
+        "A/Outer/Group/Sub/Far.md",
+        "A/Outer/Inner/Inner.md",
+        "A/Outer/Inner/Row.md",
+        "A/Outer/Inner/X/X.md",
+        "A/Outer/Inner/X/Y/Row.md",
+        "A/Outer/Bare/Late/Row.md",
+        "v1.5/v1.5.md",
+        "v1.5/Note.md",
+        "Имя/Имя.md",
+        "Имя/Строка.md",
+        "Case/case.md",
+        "Case/Row.md",
+    ];
+    for (index, path) in paths.iter().enumerate() {
+        write_note(
+            &vault.join(path),
+            &format!("01J000000000000000000003{index:02}"),
+            path,
+        );
+    }
+    let vault = vault.canonicalize().unwrap();
+    let notes = discover_vault(&vault).unwrap().notes;
+    assert_eq!(notes.len(), paths.len());
+    let by_path = |path: &Path| notes.iter().find(|note| note.path == path).unwrap();
+    let mut nested = 0;
+    for note in &notes {
+        let root = note
+            .owner_container_path
+            .as_ref()
+            .map(|root| vault.join(root));
+        let parent = parent_by_walking(note, &notes, root.as_deref());
+        let mut depth = 0;
+        let mut above = parent.clone();
+        while let Some(path) = above {
+            depth += 1;
+            above = parent_by_walking(by_path(&path), &notes, None);
+        }
+        nested = nested.max(depth);
+        let parent_id = parent.and_then(|path| by_path(&path).note_id.clone());
+        assert_eq!(
+            (&note.parent_note_id, note.depth),
+            (&parent_id, depth),
+            "{}",
+            note.relative_path
+        );
+    }
+    assert!(nested >= 3);
+    let owner = |path: &str| by_path(&vault.join(path)).owner_database_id.clone();
+    assert_eq!(owner("A/Outer/Inner/Inner.md").as_deref(), Some(OUTER_ID));
+    assert_eq!(owner("A/Outer/Inner/X/Y/Row.md").as_deref(), Some(INNER_ID));
+    assert_eq!(owner("A/Outer/Row.md").as_deref(), Some(OUTER_ID));
+    assert_eq!(owner("A/B/C/Row.md"), None);
+    fs::remove_dir_all(vault).unwrap();
+}

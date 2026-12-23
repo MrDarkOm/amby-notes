@@ -5,7 +5,7 @@
 //! nested manifest must not make its subtree appear to belong to an outer
 //! database by accident.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -674,57 +674,174 @@ fn discover_notes(
     )?;
     candidates.sort_by(|left, right| left.relative_path.cmp(&right.relative_path));
 
-    let candidate_by_path = candidates
-        .iter()
-        .map(|candidate| (candidate.path.as_path(), candidate))
-        .collect::<HashMap<_, _>>();
-    let result = candidates
+    // Owners and parents follow from the folder of a note, so each folder is looked at once.
+    let folders = NoteFolders::new(&candidates, boundaries);
+    let mut parents = ParentNotes::default();
+    let places = candidates
         .iter()
         .map(|candidate| {
-            let owner = resolve_owner(&candidate.path, boundaries, vault, diagnostics);
-            let parent_path = find_parent_path(candidate, owner, &candidate_by_path);
-            let parent_note_id = parent_path
-                .as_ref()
-                .and_then(|path| candidate_by_path.get(path.as_path()))
-                .and_then(|parent| parent.note_id.clone());
-            let category_path = owner
-                .map(|boundary| category_path(&boundary.root, &candidate.path))
-                .unwrap_or_default();
-            let depth = parent_path
-                .as_ref()
-                .map(|path| note_depth(path, &candidate_by_path) + 1)
-                .unwrap_or(0);
-            DiscoveredNote {
-                path: candidate.path.clone(),
-                relative_path: candidate.relative_path.clone(),
-                note_id: candidate.note_id.clone(),
-                title: candidate.title.clone(),
+            let containing = folders.containing(&candidate.path);
+            let owner = resolve_owner(&candidate.path, containing, vault, diagnostics);
+            let parent = parents.of(candidate, owner, &folders);
+            NotePlace {
                 owner_database_id: owner
                     .and_then(ContainerBoundary::database_id)
                     .map(str::to_owned),
                 owner_container_path: owner.map(|boundary| relative_path(vault, &boundary.root)),
-                parent_note_id,
-                category_path,
-                depth,
+                parent_note_id: parent.and_then(|parent| parent.note_id.clone()),
+                category_path: owner
+                    .map(|boundary| category_path(&boundary.root, &candidate.path))
+                    .unwrap_or_default(),
+                depth: parent
+                    .map(|parent| parents.depth(parent, &folders) + 1)
+                    .unwrap_or(0),
             }
         })
         .collect::<Vec<_>>();
-    Ok(result)
+    Ok(candidates
+        .into_iter()
+        .zip(places)
+        .map(|(candidate, place)| DiscoveredNote {
+            path: candidate.path,
+            relative_path: candidate.relative_path,
+            note_id: candidate.note_id,
+            title: candidate.title,
+            owner_database_id: place.owner_database_id,
+            owner_container_path: place.owner_container_path,
+            parent_note_id: place.parent_note_id,
+            category_path: place.category_path,
+            depth: place.depth,
+        })
+        .collect())
+}
+
+/// Where a note stands in the vault.
+struct NotePlace {
+    owner_database_id: Option<String>,
+    owner_container_path: Option<String>,
+    parent_note_id: Option<String>,
+    category_path: Vec<String>,
+    depth: usize,
+}
+
+/// What the notes of one folder have in common.
+struct NoteFolders<'a> {
+    /// The main note of a folder: `Name/Name.md`.
+    mains: HashMap<&'a Path, &'a NoteCandidate>,
+    /// The database folders around a folder that holds notes, the innermost first.
+    containing: HashMap<&'a Path, Vec<&'a ContainerBoundary>>,
+}
+
+impl<'a> NoteFolders<'a> {
+    fn new(candidates: &'a [NoteCandidate], boundaries: &'a [ContainerBoundary]) -> Self {
+        let mut mains = HashMap::new();
+        let mut containing = HashMap::<&Path, Vec<&ContainerBoundary>>::new();
+        for candidate in candidates {
+            let Some(folder) = candidate.path.parent() else {
+                continue;
+            };
+            containing.entry(folder).or_insert_with(|| {
+                let mut around = boundaries
+                    .iter()
+                    .filter(|boundary| folder.starts_with(&boundary.root))
+                    .collect::<Vec<_>>();
+                around
+                    .sort_by_key(|boundary| std::cmp::Reverse(boundary.root.components().count()));
+                around
+            });
+            let is_main = folder.file_name().is_some_and(|name| {
+                candidate.path.file_name().and_then(|file| file.to_str())
+                    == Some(format!("{}.md", name.to_string_lossy()).as_str())
+            });
+            if is_main {
+                mains.insert(folder, candidate);
+            }
+        }
+        Self { mains, containing }
+    }
+
+    fn containing(&self, note_path: &Path) -> &[&'a ContainerBoundary] {
+        note_path
+            .parent()
+            .and_then(|folder| self.containing.get(folder))
+            .map_or(&[], Vec::as_slice)
+    }
+}
+
+/// The nearest main note at or above a folder, remembered per folder and the database root the
+/// search stops at.
+#[derive(Default)]
+struct ParentNotes<'a> {
+    nearest: HashMap<(Option<&'a Path>, &'a Path), Option<&'a NoteCandidate>>,
+    depths: HashMap<&'a Path, usize>,
+}
+
+impl<'a> ParentNotes<'a> {
+    fn of(
+        &mut self,
+        candidate: &'a NoteCandidate,
+        owner: Option<&'a ContainerBoundary>,
+        folders: &NoteFolders<'a>,
+    ) -> Option<&'a NoteCandidate> {
+        let root = owner.map(|boundary| boundary.root.as_path());
+        let folder = candidate.path.parent()?;
+        match self.nearest(folder, root, folders) {
+            // A main note is not its own parent.
+            Some(main) if main.path == candidate.path => {
+                if root == Some(folder) {
+                    return None;
+                }
+                self.nearest(folder.parent()?, root, folders)
+            }
+            found => found,
+        }
+    }
+
+    fn nearest(
+        &mut self,
+        folder: &'a Path,
+        root: Option<&'a Path>,
+        folders: &NoteFolders<'a>,
+    ) -> Option<&'a NoteCandidate> {
+        if let Some(known) = self.nearest.get(&(root, folder)) {
+            return *known;
+        }
+        let found = if root.is_some_and(|root| !folder.starts_with(root)) {
+            None
+        } else if let Some(main) = folders.mains.get(folder) {
+            Some(*main)
+        } else if root == Some(folder) {
+            None
+        } else {
+            folder
+                .parent()
+                .and_then(|outer| self.nearest(outer, root, folders))
+        };
+        self.nearest.insert((root, folder), found);
+        found
+    }
+
+    /// How many main notes stand above a main note, in any folder of the vault.
+    fn depth(&mut self, main: &'a NoteCandidate, folders: &NoteFolders<'a>) -> usize {
+        if let Some(known) = self.depths.get(main.path.as_path()) {
+            return *known;
+        }
+        let depth = self
+            .of(main, None, folders)
+            .map(|outer| self.depth(outer, folders) + 1)
+            .unwrap_or(0);
+        self.depths.insert(&main.path, depth);
+        depth
+    }
 }
 
 fn resolve_owner<'a>(
     note_path: &Path,
-    boundaries: &'a [ContainerBoundary],
+    containing: &[&'a ContainerBoundary],
     vault: &Path,
     diagnostics: &mut Vec<DiscoveryDiagnostic>,
 ) -> Option<&'a ContainerBoundary> {
-    let mut containing = boundaries
-        .iter()
-        .filter(|boundary| note_path.starts_with(&boundary.root))
-        .collect::<Vec<_>>();
-    containing.sort_by_key(|boundary| std::cmp::Reverse(boundary.root.components().count()));
-
-    for boundary in containing {
+    for boundary in containing.iter().copied() {
         if boundary.is_attached_main(note_path) {
             // An attached container's same-name main note is the row in its
             // outer database, not a row in the database it describes.
@@ -755,47 +872,6 @@ fn resolve_owner<'a>(
         return Some(boundary);
     }
     None
-}
-
-fn find_parent_path<'a>(
-    candidate: &NoteCandidate,
-    owner: Option<&ContainerBoundary>,
-    candidates: &'a HashMap<&Path, &'a NoteCandidate>,
-) -> Option<PathBuf> {
-    let root = owner.map(|boundary| boundary.root.as_path());
-    let mut directory = candidate.path.parent()?.to_path_buf();
-    while root.map(|root| directory.starts_with(root)).unwrap_or(true) {
-        let name = directory.file_name()?.to_string_lossy();
-        let main = directory.join(format!("{name}.md"));
-        if main != candidate.path && candidates.contains_key(main.as_path()) {
-            return Some(main);
-        }
-        if root == Some(directory.as_path()) {
-            break;
-        }
-        directory = directory.parent()?.to_path_buf();
-    }
-    None
-}
-
-fn note_depth(path: &Path, candidates: &HashMap<&Path, &NoteCandidate>) -> usize {
-    let mut depth = 0;
-    let mut current = path.to_path_buf();
-    let mut seen = HashSet::new();
-    loop {
-        if !seen.insert(current.clone()) {
-            break;
-        }
-        let Some(candidate) = candidates.get(current.as_path()) else {
-            break;
-        };
-        let Some(parent) = find_parent_path(candidate, None, candidates) else {
-            break;
-        };
-        depth += 1;
-        current = parent;
-    }
-    depth
 }
 
 fn category_path(root: &Path, note_path: &Path) -> Vec<String> {

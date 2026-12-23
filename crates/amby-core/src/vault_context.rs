@@ -266,12 +266,19 @@ impl VaultContext {
             progress,
         } = opening;
         let (connection, recovery_notices) = recover_before_load(&root)?;
-        let mut loaded = vault_index::load_vault_to_open(&connection, &root, assign_ids, progress)?;
-        progress(OpeningStage::Databases);
+        let mut loaded = vault_index::load_vault_to_open(
+            &connection,
+            &root,
+            assign_ids,
+            progress,
+            |progress| {
+                progress(OpeningStage::Databases);
+                let _ = crate::database::projection::rebuild_after_index_sync(&connection, &root);
+                // Files may have changed while the vault was closed.
+                let _ = crate::project::index::rebuild_project_index(&connection, &root);
+            },
+        )?;
         loaded.sync.warnings.extend(recovery_notices);
-        let _ = crate::database::projection::rebuild_after_index_sync(&connection, &root);
-        // Files may have changed while the vault was closed.
-        let _ = crate::project::index::rebuild_project_index(&connection, &root);
 
         Ok(PreparedVault {
             root,

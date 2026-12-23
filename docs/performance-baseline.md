@@ -223,7 +223,14 @@ be edited. Memory is the host process only, without WebKit's processes.
 | 50,000  | 18.8 s                        | 4.7 s         | 3.4 s           | 382 MB |
 | 100,000 | 36.5 s                        | 8.3 s         | 6.4 s           | 643 MB |
 
-The first-launch column is one sample. At 100,000 notes run each version in its own block: when two versions alternate,
+After card 38 (2026-12-23, same Mac and script; first launches with the files in the system cache, two runs):
+
+| Notes   | First launch | Next launches | Tree is visible | Memory |
+| ------- | ------------ | ------------- | --------------- | ------ |
+| 50,000  | 5.7 s        | 1.4 s         | 1.2 s           | 454 MB |
+| 100,000 | 11.0 s       | 2.3 s         | 1.9 s           | 793 MB |
+
+In the first table the first-launch column is one sample. At 100,000 notes run each version in its own block: when two versions alternate,
 each pushes the files of the other out of the system's cache and a launch takes 12 to 18 s in either.
 
 | Backend phase                                    | 10,000        | 50,000 | 100,000                     |

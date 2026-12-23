@@ -1025,15 +1025,24 @@ pub(crate) fn load_vault_with_policy(
 }
 
 /// The load of a vault that is being opened. Without `assign_ids` it fails with [`NEEDS_IDENTITY`]
-/// instead of writing an `amby-id` into a note.
+/// instead of writing an `amby-id` into a note. `with_index` runs once the index is up to date,
+/// while the tree is built from the notes on a thread of its own; it may not write into the vault.
 pub(crate) fn load_vault_to_open(
     conn: &Connection,
     vault: &Path,
     assign_ids: bool,
     progress: IndexProgress<'_>,
+    with_index: impl FnOnce(IndexProgress<'_>),
 ) -> Result<LoadVaultResult, String> {
     let sync = sync_vault_inner(conn, vault, &HashSet::new(), assign_ids, progress)?;
-    loaded_vault(conn, vault, sync)
+    let notes = list_notes(conn, vault)?;
+    let tree = std::thread::scope(|scope| {
+        let tree = scope.spawn(|| build_tree(vault, &notes));
+        with_index(progress);
+        tree.join()
+            .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+    })?;
+    Ok(loaded(vault, sync, notes, tree))
 }
 
 fn loaded_vault(
@@ -1043,13 +1052,22 @@ fn loaded_vault(
 ) -> Result<LoadVaultResult, String> {
     let notes = list_notes(conn, vault)?;
     let tree = build_tree(vault, &notes)?;
-    Ok(LoadVaultResult {
+    Ok(loaded(vault, sync, notes, tree))
+}
+
+fn loaded(
+    vault: &Path,
+    sync: SyncReport,
+    notes: Vec<IndexedNote>,
+    tree: Vec<TreeItem>,
+) -> LoadVaultResult {
+    LoadVaultResult {
         generation: 0,
         vault_path: path_string(vault),
         tree,
         notes,
         sync,
-    })
+    }
 }
 
 /// A full load of `vault` into `conn` that writes nothing to the vault: where [`load_vault`]
