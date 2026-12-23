@@ -9,6 +9,7 @@ import { useVaultData } from "./use-vault-data"
 import { useVaultStore } from "./use-vault-store"
 import { useTabsStore } from "./use-tabs-store"
 import { useSettingsStore } from "./use-settings-store"
+import { useViewStateStore } from "./use-view-state-store"
 
 vi.mock("@tauri-apps/api/event", () => ({
   listen: vi.fn(async () => () => {}),
@@ -47,7 +48,7 @@ const session = (tabs: { fileId: string; title: string }[]) => ({
 })
 const file = (id: string) => ({ id, path: id, name: id, type: "file", icon: "file" })
 const loaded = (tree: unknown[]) =>
-  ({ vaultPath: "/new", tree, generation: 2, sync: { pathToId: {}, warnings: [] } }) as never
+  ({ vaultPath: "/new", tree, generation: 2, sync: { warnings: [] } }) as never
 
 async function open() {
   const hook = renderHook(() => useVaultData())
@@ -121,5 +122,48 @@ describe("restoring the tabs of the last session", () => {
       await new Promise<void>((resolve) => setTimeout(resolve, 600))
     })
     expect(savedTabCounts()).toContain(0)
+  })
+})
+
+describe("restoring a session that names notes by their path", () => {
+  const NOTE = "01J00000000000000000000001"
+  const MAIN = "01J00000000000000000000002"
+  const note = { id: NOTE, path: "/new/a.md", name: "a", type: "file", icon: "file" }
+  const bundle = {
+    id: MAIN,
+    path: "/new/B/B.md",
+    name: "B",
+    type: "file",
+    icon: "file",
+    bundleMembers: [],
+  }
+
+  it("restores path tabs and a path layer key under the note ids", async () => {
+    vi.mocked(storage.loadVaultData).mockResolvedValue(loaded([note, bundle]))
+    vi.mocked(appConfig.loadSession).mockResolvedValue({
+      ...session([
+        { fileId: "/new/a.md", title: "a" },
+        { fileId: "/new/B/B.md", title: "B" },
+      ]),
+      activeFileId: "/new/B/B.md",
+      primaryLayers: { "/new/a.md": "canvas" },
+    })
+    await open()
+    const { tabs, activeTabKey } = useTabsStore.getState()
+    expect(tabs.map((tab) => tab.fileId)).toEqual([NOTE, MAIN])
+    expect(tabs.find((tab) => tab.key === activeTabKey)?.fileId).toBe(MAIN)
+    expect(useViewStateStore.getState().primaryLayers).toEqual({ [NOTE]: "canvas" })
+  })
+
+  it("opens the note that ?ambyFile names by path", async () => {
+    window.history.replaceState(null, "", "?ambyFile=%2Fnew%2Fa.md")
+    try {
+      vi.mocked(storage.loadVaultData).mockResolvedValue(loaded([note]))
+      vi.mocked(appConfig.loadSession).mockResolvedValue(session([]))
+      await open()
+      expect(useTabsStore.getState().tabs.map((tab) => tab.fileId)).toEqual([NOTE])
+    } finally {
+      window.history.replaceState(null, "", window.location.pathname)
+    }
   })
 })

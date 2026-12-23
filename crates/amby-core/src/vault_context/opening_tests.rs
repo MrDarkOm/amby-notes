@@ -2,6 +2,7 @@
 //! either opens the vault or refuses before anything is written into a note.
 use super::*;
 use crate::vault::apply_id_migration;
+use crate::vault::tree::TreeItem;
 use crate::vault_index::NEEDS_IDENTITY;
 use std::fs;
 
@@ -137,6 +138,14 @@ fn the_answer_to_the_window_leaves_out_the_list_that_it_does_not_use() {
     keys.sort();
     assert_eq!(keys, ["generation", "sync", "tree", "vaultPath"]);
     assert_eq!(answer["tree"][0]["id"], FIRST);
+    let mut sync: Vec<_> = answer["sync"]
+        .as_object()
+        .unwrap()
+        .keys()
+        .cloned()
+        .collect();
+    sync.sort();
+    assert_eq!(sync, ["deleted", "inserted", "updated", "warnings"]);
 }
 
 #[test]
@@ -161,4 +170,66 @@ fn building_the_index_tells_how_many_notes_are_read() {
     // With an index nothing is built, so nothing is told about the notes.
     let (_, _, stages) = vault.open(&VaultContext::new(), false).unwrap();
     assert_eq!(stages, [OpeningStage::Databases]);
+}
+
+/// The window no longer gets `path_to_id`: for the path ids of an old session it looks a note up in
+/// the tree, through `children` and `bundle_members`. Both have to name the same id.
+#[test]
+fn the_tree_names_the_same_id_for_every_path_of_the_sync_report() {
+    fn find<'a>(items: &'a [TreeItem], path: &str) -> Option<&'a TreeItem> {
+        items.iter().find_map(|item| {
+            (item.item_type == "file" && item.path == path)
+                .then_some(item)
+                .or_else(|| find(item.children.as_deref().unwrap_or_default(), path))
+                .or_else(|| find(item.bundle_members.as_deref().unwrap_or_default(), path))
+        })
+    }
+    let vault = Vault::new();
+    for folder in ["Bundle", "Attached", "Tasks"] {
+        fs::create_dir_all(vault.0.join(folder)).unwrap();
+    }
+    let manifest = |folder: &str, id: &str, kind: &str| {
+        let value = serde_json::json!({
+            "format": "amby-database",
+            "formatVersion": 1,
+            "containerKind": kind,
+            "databaseId": id,
+            "name": folder,
+            "locked": false,
+            "membership": {"kind": "filesystem-descendants", "recursive": true},
+            "properties": [],
+            "viewOrder": [],
+            "defaultViewId": null,
+            "templateOrder": [],
+            "defaultTemplateId": null
+        });
+        fs::write(
+            vault.0.join(folder).join("ambd.json"),
+            serde_json::to_vec(&value).unwrap(),
+        )
+        .unwrap();
+    };
+    manifest("Attached", "01J00000000000000000000010", "attached");
+    manifest("Tasks", "01J00000000000000000000011", "standalone");
+    vault.note("Plain.md", Some(FIRST));
+    vault.note("Duplicate.md", Some(FIRST));
+    vault.note("Bundle/Bundle.md", Some(SECOND));
+    vault.note("Bundle/Child.md", None);
+    vault.note("Attached/Attached.md", Some("01J00000000000000000000003"));
+    vault.note("Tasks/Tasks.md", Some("01J00000000000000000000004"));
+    vault.note("Tasks/Row.md", Some("01J00000000000000000000005"));
+    vault.note("Tasks/Second row.md", None);
+    fs::write(vault.0.join("Broken.md"), "---\n: [\n---\nText\n").unwrap();
+
+    // Once while the index is built, once with the index.
+    for _ in 0..2 {
+        let loaded = VaultContext::new()
+            .activate(vault.0.to_str().unwrap(), |_| Ok(()), |loaded, _| loaded)
+            .unwrap();
+        assert_eq!(loaded.sync.path_to_id.len(), 9);
+        for (path, id) in &loaded.sync.path_to_id {
+            let item = find(&loaded.tree, path).unwrap_or_else(|| panic!("{path} is not listed"));
+            assert_eq!(&item.id, id, "{path}");
+        }
+    }
 }

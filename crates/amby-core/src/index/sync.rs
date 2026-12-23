@@ -27,6 +27,9 @@ pub struct SyncReport {
     pub updated: usize,
     pub deleted: usize,
     pub warnings: Vec<String>,
+    /// Not sent to the window: the tree names the same ids, and in a large vault this is most of
+    /// what is left of the answer. The core still reads the paths.
+    #[serde(skip)]
     pub path_to_id: HashMap<String, String>,
 }
 

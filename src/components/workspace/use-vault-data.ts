@@ -34,6 +34,7 @@ import { adoptAsyncDisposer } from "@/lib/async-disposable"
 import { answerFlushRequests } from "@/lib/flush-all-windows"
 import {
   applySessionRemap,
+  sessionPathIds,
   collectRestorableTabFileIds,
   reconcileTreeBackedTabTitles,
 } from "./workspace-mutations"
@@ -386,7 +387,6 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
       if (switchRef.current.requestId !== requestId) return
       const activePath = loaded.vaultPath
       const tree = loaded.tree
-      const pathToId = loaded.sync.pathToId ?? {}
       const sessionTree = projectBundleFolders(tree)
       const allIds = collectRestorableTabFileIds(tree, sessionTree)
 
@@ -474,7 +474,12 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
       for (const { fileId } of session.tabs) {
         if (findTreeItem(sessionTree, fileId)?.bundleMember) allIds.add(fileId)
       }
-      const remapped = applySessionRemap(session, pathToId, allIds, restoreSession)
+      const remapped = applySessionRemap(
+        session,
+        sessionPathIds(session, tree),
+        allIds,
+        restoreSession,
+      )
 
       hydrateFromSession({
         viewModes: remapped.viewModes,
@@ -493,7 +498,7 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
       // Opening it from a separate tree effect races with loadSession and can
       // either append old tabs or clear the newly opened note afterward.
       if (launchFileId && !launchFileHandledRef.current) {
-        const item = findTreeItem(tree, pathToId[launchFileId] ?? launchFileId)
+        const item = findTreeItem(tree, launchFileId)
         valid = item?.type === "file" ? [{ fileId: item.id, title: item.name }] : []
         mappedActiveFileId = valid[0]?.fileId ?? ""
         launchFileHandledRef.current = true

@@ -61,7 +61,7 @@ const loaded = (warnings: string[] = []) =>
     vaultPath: "/new",
     tree: [],
     generation: 2,
-    sync: { pathToId: {}, warnings },
+    sync: { warnings },
   }) as never
 const clean: never[] = []
 const unfinished = [{ files: ["a", "b", "c"], journalPath: "journal.json" }] as never

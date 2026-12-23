@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest"
+import { describe, it, expect, vi } from "vitest"
 import {
   applySessionRemap,
   applyTreePatch,
@@ -12,7 +12,7 @@ import {
   reconcileTreeBackedTabTitles,
   removeTreeItem,
   remapPath,
-  remapStoredId,
+  sessionPathIds,
 } from "./workspace-mutations"
 import type { FsMutationResult } from "@/lib/storage"
 import type { SessionFile } from "./app-config"
@@ -594,15 +594,106 @@ describe("optimistic tree item lifecycle", () => {
   })
 })
 
-// ── remapStoredId ─────────────────────────────────────────────────────────────
+// ── sessionPathIds ────────────────────────────────────────────────────────────
 
-describe("remapStoredId", () => {
-  it("returns the remapped id when present", () => {
-    expect(remapStoredId("oldId", { oldId: "newId" })).toBe("newId")
+describe("sessionPathIds", () => {
+  const item = (
+    type: TreeItem["type"],
+    id: string,
+    path: string,
+    extra: Partial<TreeItem> = {},
+  ): TreeItem => ({ id, path, name: id, type, ...extra })
+  const stored = (patch: Partial<SessionFile> = {}): SessionFile => ({
+    schemaVersion: 1,
+    tabs: [],
+    activeFileId: "",
+    viewModes: {},
+    nestedNotesPlacements: {},
+    locked: [],
+    ...patch,
+  })
+  const tabs = (...ids: string[]) => ids.map((fileId) => ({ fileId, title: fileId }))
+
+  it("maps the path of a plain note and of a nested note", () => {
+    const tree = [
+      item("file", "A", "/v/a.md"),
+      item("folder", "folder:/v/d", "/v/d", { children: [item("file", "B", "/v/d/B.MD")] }),
+    ]
+    expect(sessionPathIds(stored({ tabs: tabs("/v/a.md", "/v/d/B.MD") }), tree)).toEqual({
+      "/v/a.md": "A",
+      "/v/d/B.MD": "B",
+    })
   })
 
-  it("returns the original id when not in table", () => {
-    expect(remapStoredId("missingId", {})).toBe("missingId")
+  it("maps the main note of a bundle and of a standalone database", () => {
+    const tree = [
+      item("file", "MAIN", "/v/B/B.md", { bundleMembers: [] }),
+      item("database", "DB", "/v/D", { bundleMembers: [item("file", "DMAIN", "/v/D/D.md")] }),
+    ]
+    expect(sessionPathIds(stored({ tabs: tabs("/v/B/B.md", "/v/D/D.md") }), tree)).toEqual({
+      "/v/B/B.md": "MAIN",
+      "/v/D/D.md": "DMAIN",
+    })
+  })
+
+  it("reads every field that the session remap rewrites", () => {
+    const names = [
+      "locked",
+      "closed",
+      "mode",
+      "layer",
+      "placement",
+      "width",
+      "label",
+      "position",
+      "tab",
+      "active",
+    ]
+    const tree = names.map((name) => item("file", `id-${name}`, `/v/${name}.md`))
+    const session = stored({
+      locked: ["/v/locked.md"],
+      closedTreeIds: ["/v/closed.md"],
+      viewModes: { "/v/mode.md": "source" },
+      primaryLayers: { "/v/layer.md": "canvas" },
+      nestedNotesPlacements: { "/v/placement.md": "bottom" },
+      contentWidths: { "/v/width.md": "wide" },
+      databaseTitleLabels: { "/v/label.md": "Name" },
+      viewPositions: { "/v/position.md": { scrollTop: 1 } },
+      tabs: tabs("/v/tab.md"),
+      activeFileId: "/v/active.md",
+    })
+    expect(sessionPathIds(session, tree)).toEqual(
+      Object.fromEntries(names.map((name) => [`/v/${name}.md`, `id-${name}`])),
+    )
+  })
+
+  it("leaves canvas, sketch, database and folder paths and missing notes alone", () => {
+    const tree = [
+      item("canvas", "canvas:/v/c.canvas", "/v/c.canvas"),
+      item("sketch", "sketch:/v/s.excalidraw", "/v/s.excalidraw"),
+      item("database", "DB", "/v/D", { bundleMembers: [] }),
+      item("folder", "folder:/v/odd.md", "/v/odd.md", { children: [] }),
+      item("file", "/v/own.md", "/v/own.md"),
+    ]
+    const ids = ["/v/c.canvas", "/v/s.excalidraw", "/v/D", "/v/odd.md", "/v/gone.md", "/v/own.md"]
+    expect(sessionPathIds(stored({ tabs: tabs(...ids), locked: ids }), tree)).toEqual({})
+  })
+
+  it("does not walk the tree when the session has no note path", () => {
+    const tree = [item("file", "A", "/v/a.md")]
+    const walked = vi.spyOn(tree, Symbol.iterator)
+    const forEach = vi.spyOn(tree, "forEach")
+    expect(sessionPathIds(stored({ tabs: tabs("A"), activeFileId: "A" }), tree)).toEqual({})
+    expect(walked).not.toHaveBeenCalled()
+    expect(forEach).not.toHaveBeenCalled()
+  })
+
+  it("returns a map without inherited keys", () => {
+    const map = sessionPathIds(stored({ tabs: tabs("/v/a.md", "__proto__") }), [
+      item("file", "A", "/v/a.md"),
+    ])
+    expect(map["__proto__"]).toBeUndefined()
+    expect(map["constructor"]).toBeUndefined()
   })
 })
 

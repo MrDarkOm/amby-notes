@@ -119,7 +119,6 @@ interface SyncReport {
   updated: number
   deleted: number
   warnings: string[]
-  pathToId: Record<string, string>
 }
 
 export interface LoadVaultResult {

@@ -142,15 +142,48 @@ export function hasRestorableTabFile(
 }
 
 /**
- * Remap a persisted id through the ULID migration table produced by the Rust
- * vault sync (sync.pathToId). Falls back to the original id if not remapped.
+ * The note ids for the old path ids of a saved session: `.md` path -> id, taken from the raw tree.
+ * The tree is walked once, and only when the session names a note by its path.
  */
-export function remapStoredId(id: string, pathToId: Record<string, string>): string {
-  return pathToId[id] ?? id
+export function sessionPathIds(session: SessionFile, tree: TreeItem[]): Record<string, string> {
+  // Every value that `applySessionRemap` remaps.
+  const stored = [
+    ...session.locked,
+    ...(session.closedTreeIds ?? []),
+    ...[
+      session.viewModes,
+      session.primaryLayers,
+      session.nestedNotesPlacements,
+      session.contentWidths,
+      session.databaseTitleLabels,
+      session.viewPositions,
+    ].flatMap((record) => Object.keys(record ?? {})),
+    ...session.tabs.map((tab) => tab.fileId),
+    session.activeFileId,
+  ]
+  const paths = new Set(
+    stored.filter((id) => typeof id === "string" && id.toLowerCase().endsWith(".md")),
+  )
+  // No prototype: a stored id such as `constructor` must not find an inherited value.
+  const ids: Record<string, string> = Object.create(null)
+  if (paths.size === 0) return ids
+
+  const walk = (items: TreeItem[]) => {
+    for (const item of items) {
+      if (item.type === "file" && item.id !== item.path && paths.has(item.path)) {
+        ids[item.path] = item.id
+      }
+      if (item.children) walk(item.children)
+      // The main note of a standalone database is listed only here.
+      if (item.bundleMembers) walk(item.bundleMembers)
+    }
+  }
+  walk(tree)
+  return ids
 }
 
 /**
- * Apply the pathToId remap table to a full persisted session, filtering out
+ * Apply the path -> id table (`sessionPathIds`) to a full persisted session, filtering out
  * any ids that no longer exist in the current vault tree (allIds).
  *
  * Returns plain data; the caller writes it into state / stores.

@@ -3342,7 +3342,6 @@ export type SyncReport = {
 	updated: number,
 	deleted: number,
 	warnings: string[],
-	pathToId: { [key in string]: string },
 };
 
 /**  The state of the connection as the interface needs it. No secrets. */

@@ -933,7 +933,7 @@ export class WebAdapterCore implements StoragePort {
       generation: 0,
       vaultPath: WEB_VAULT,
       tree: webTreeWithBundleMembers(tree),
-      sync: { inserted: 0, updated: 0, deleted: 0, warnings: [], pathToId: {} },
+      sync: { inserted: 0, updated: 0, deleted: 0, warnings: [] },
     }
   }
 
