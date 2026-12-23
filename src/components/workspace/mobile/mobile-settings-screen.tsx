@@ -43,6 +43,7 @@ import type { RefreshSyncState } from "../sync/use-refresh-sync"
 import { useSettingsStore } from "../use-settings-store"
 import { useVaultStore } from "../use-vault-store"
 import { useKeyboardToolbarConfig, type KeyboardToolId } from "./keyboard-toolbar-config"
+import { NOTE_TEXT_SIZE, useNoteTextSize } from "./note-text-size"
 import { useMobileShellStore, type MobileSettingsSection } from "./use-mobile-shell-store"
 
 const MOBILE_DOCS_URL = "https://ambynotes.com/docs/mobile"
@@ -261,7 +262,8 @@ export function MobileSettingsScreen({
   const openSettings = useMobileShellStore((s) => s.openSettings)
   const openSheet = useMobileShellStore((s) => s.openSheet)
   const [query, setQuery] = React.useState("")
-  const [notePreviewPx, setNotePreviewPx] = React.useState(17)
+  const noteTextSize = useNoteTextSize((s) => s.size) ?? NOTE_TEXT_SIZE.standard
+  const setNoteTextSize = useNoteTextSize((s) => s.setSize)
   const [appIcon, setAppIcon] = React.useState<AppIconId>(readStoredAppIcon)
 
   const handleSelectAppIcon = (id: AppIconId) => {
@@ -693,27 +695,27 @@ export function MobileSettingsScreen({
                     {t("mobile.settings.textSizeLabel")}
                   </span>
                   <span className="amby-mobile-slider-val">
-                    {t("mobile.settings.textSizeValue", { size: notePreviewPx })}
+                    {t("mobile.settings.textSizeValue", { size: noteTextSize })}
                   </span>
                 </div>
                 <input
                   type="range"
                   className="amby-mobile-range"
-                  min={13}
-                  max={24}
+                  min={NOTE_TEXT_SIZE.min}
+                  max={NOTE_TEXT_SIZE.max}
                   step={1}
-                  value={notePreviewPx}
+                  value={noteTextSize}
                   aria-label={t("mobile.settings.textSizeLabel")}
-                  onChange={(event) => setNotePreviewPx(Number(event.target.value))}
+                  onChange={(event) => setNoteTextSize(Number(event.target.value))}
                 />
                 <div className="amby-mobile-slider-ticks">
-                  <span>13</span>
-                  <span>17</span>
-                  <span>24</span>
+                  <span>{NOTE_TEXT_SIZE.min}</span>
+                  <span>{NOTE_TEXT_SIZE.standard}</span>
+                  <span>{NOTE_TEXT_SIZE.max}</span>
                 </div>
                 <p
                   className="amby-mobile-settings-preview"
-                  style={{ fontSize: `${notePreviewPx}px` }}
+                  style={{ fontSize: `${noteTextSize}px` }}
                 >
                   {t("mobile.settings.textPreview")}
                 </p>

@@ -52,6 +52,7 @@ import { MobileHelpSheetContent } from "./mobile-help-sheet"
 import { MobileVaultsSheetContent } from "./mobile-vault-picker"
 import { MobileSettingsScreen } from "./mobile-settings-screen"
 import { MobileTabsOverview } from "./mobile-tabs-overview"
+import { useNoteTextSize } from "./note-text-size"
 import { MobileNewTabScreen } from "./mobile-new-tab-screen"
 import { useNoteModulesStore } from "../note-modules/note-modules-store"
 import { searchNotes } from "@/lib/storage"
@@ -189,6 +190,7 @@ export function WorkspaceMobileLayout({
   const chromeTitle = useMobileChromeStore((s) => s.title)
   const chromeCrumbs = useMobileChromeStore((s) => s.crumbs)
   const noticesSummary = useNoticesDockSummary()
+  const noteTextSize = useNoteTextSize((s) => s.size)
   useKeyboardViewport()
   const keyboardOpen = useMobileKeyboardStore(selectKeyboardOpen)
   const keyboardCompact = useMobileKeyboardStore(selectKeyboardCompact)
@@ -393,7 +395,16 @@ export function WorkspaceMobileLayout({
     ) : undefined
 
   return (
-    <div data-mobile-shell="" data-help-area="content" className="amby-mobile-shell">
+    <div
+      data-mobile-shell=""
+      data-help-area="content"
+      className="amby-mobile-shell"
+      style={
+        noteTextSize === null
+          ? undefined
+          : ({ "--editor-font-size": `${noteTextSize}px` } as React.CSSProperties)
+      }
+    >
       {keyboardCompact ? null : (
         <HeaderIslands
           title={title}
