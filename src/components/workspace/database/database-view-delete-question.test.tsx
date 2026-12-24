@@ -39,7 +39,6 @@ function setup() {
       databaseId: "db1",
       isDatabaseLocked: false,
       activeView: undefined,
-      initialPresentation: undefined,
     }),
   )
   return { hook, setMutationBusy }

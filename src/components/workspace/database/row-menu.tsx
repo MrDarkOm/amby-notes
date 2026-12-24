@@ -536,7 +536,6 @@ function RowHeader({
 
 /** The icon picker inside the menu itself; choosing one returns to the menu. */
 function IconPage({ noteId, done }: { noteId: string; done: () => void }) {
-  const { t } = useTranslation()
   const setIcon = useViewStateStore((state) => state.setIcon)
   return (
     <EmojiPickerPanel
@@ -548,7 +547,6 @@ function IconPage({ noteId, done }: { noteId: string; done: () => void }) {
         setIcon(noteId, "")
         done()
       }}
-      clearLabel={t("tree.resetIcon")}
       onClose={done}
     />
   )

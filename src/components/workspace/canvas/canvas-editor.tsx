@@ -954,7 +954,6 @@ function CanvasEditorInner({
             onAddGroup={() => doc.addNode("group")}
             onOpenTemplates={handleOpenTemplates}
             onOpenMermaid={() => setMermaidOpen(true)}
-            onAutoLayout={() => doc.autoLayout()}
           />
         ) : null}
 
@@ -966,7 +965,6 @@ function CanvasEditorInner({
           onRedo={doc.redo}
           onZoomIn={() => rf.zoomIn({ duration: 180 })}
           onZoomOut={() => rf.zoomOut({ duration: 180 })}
-          onZoomReset={() => rf.zoomTo(1, { duration: 180 })}
           onFitView={() => rf.fitView({ padding: 0.2, duration: 220 })}
           isLocked={isLocked}
           onToggleLock={handleToggleLock}
@@ -1031,8 +1029,6 @@ function CanvasEditorInner({
                 if (selectedNodes[0]) doc.bringTo(selectedNodes[0].id, "back")
               },
               onDelete: doc.removeSelected,
-              edgeId: selectedEdges[0]?.id,
-              edgeLabel: (selectedEdges[0]?.data as CanvasEdgeData | undefined)?.label,
               edgeArrowMode: (() => {
                 const ed = selectedEdges[0]?.data as CanvasEdgeData | undefined
                 const toEnd = ed?.toEnd ?? "arrow"

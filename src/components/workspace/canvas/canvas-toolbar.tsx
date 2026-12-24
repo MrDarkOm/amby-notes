@@ -36,7 +36,6 @@ import {
   Settings2,
   Shapes,
   StickyNote,
-  Tag,
   Trash2,
   Undo2,
   Unlock,
@@ -293,7 +292,6 @@ export interface CanvasObjectsToolbarProps {
   onAddGroup: () => void
   onOpenTemplates?: (kind: "process" | "topic" | "project") => void
   onOpenMermaid?: () => void
-  onAutoLayout?: () => void
 }
 
 export function CanvasObjectsToolbar({
@@ -358,9 +356,6 @@ export function CanvasObjectsToolbar({
   )
 }
 
-export type CanvasToolbarProps = CanvasObjectsToolbarProps
-export const CanvasToolbar = CanvasObjectsToolbar
-
 export interface CanvasAreaControlsProps {
   canUndo: boolean
   canRedo: boolean
@@ -368,7 +363,6 @@ export interface CanvasAreaControlsProps {
   onRedo: () => void
   onZoomIn: () => void
   onZoomOut: () => void
-  onZoomReset?: () => void
   onFitView: () => void
   isLocked?: boolean
   onToggleLock?: () => void
@@ -378,7 +372,6 @@ export interface CanvasAreaControlsProps {
   onSnapGuidesChange?: (guides: boolean) => void
   bgVariant?: BackgroundVariant | "none"
   onBgVariantChange?: (variant: BackgroundVariant | "none") => void
-  onOpenHelp?: () => void
 }
 
 export function CanvasAreaControls({
@@ -602,9 +595,6 @@ export function CanvasAreaControls({
   )
 }
 
-export type CanvasBottomControlsProps = CanvasAreaControlsProps
-export const CanvasBottomControls = CanvasAreaControls
-
 export interface CanvasSelectionBarProps {
   anchor?: { x: number; y: number; popoverSide: "top" | "bottom" } | null
   selectedNodeCount: number
@@ -629,8 +619,6 @@ export interface CanvasSelectionBarProps {
   onSendToBack: () => void
   onDelete: () => void
   // For edge:
-  edgeId?: string
-  edgeLabel?: string
   edgeArrowMode?: "to" | "both" | "none"
   edgePathStyle?: CanvasEdgePathStyle
   edgeLineStyle?: CanvasEdgeLineStyle
@@ -638,7 +626,6 @@ export interface CanvasSelectionBarProps {
   onSetEdgePathStyle?: (style: CanvasEdgePathStyle) => void
   onSetEdgeLineStyle?: (style: CanvasEdgeLineStyle) => void
   onSetEdgeArrowStyle?: (style: CanvasEdgeArrowStyle) => void
-  onEditEdgeLabel?: () => void
   onCycleArrows?: (mode: "to" | "both" | "none") => void
 }
 
@@ -672,7 +659,6 @@ export function CanvasSelectionBar({
   onSetEdgePathStyle,
   onSetEdgeLineStyle,
   onSetEdgeArrowStyle,
-  onEditEdgeLabel,
   onCycleArrows,
 }: CanvasSelectionBarProps) {
   const { t } = useTranslation()
@@ -1103,12 +1089,6 @@ export function CanvasSelectionBar({
                 </div>
               </PopoverContent>
             </Popover>
-          ) : null}
-
-          {onEditEdgeLabel ? (
-            <ToolbarButton title={t("canvas.editLabel")} onClick={onEditEdgeLabel}>
-              <Tag className="size-3.5" />
-            </ToolbarButton>
           ) : null}
         </>
       ) : null}

@@ -7,10 +7,7 @@ export const INLINE_TOKEN_RE =
   /(?<=^|[\s([{>])#((?=[\p{L}\p{N}_/-]*[\p{L}_-])[\p{L}\p{N}_-]+(?:\/[\p{L}\p{N}_-]+)*)|\[\[([^\]\r\n]+)\]\]/gu
 
 export const HEX_RE = /^#[0-9a-fA-F]{6}$/
-export const SAFE_SPAN_RE = /^<span\s+style=["']([^"']*)["']>(.*?)<\/span>$/is
 export const SAFE_UNDERLINE_RE = /^<u>(.*?)<\/u>$/is
-
-export const EMOJIS = ["✨", "✅", "🔥", "💡", "📌", "⭐", "❤️", "🚀", "🧠", "🎯", "⚠️", "📝"]
 
 import type { AppendHeadingsResult } from "@/lib/modules/host/editor-types"
 export type { AppendHeadingsResult } from "@/lib/modules/host/editor-types"

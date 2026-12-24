@@ -185,7 +185,6 @@ export function PropertyEditor({
                   setDraft((value) => ({ ...value, icon: "" }))
                   setEmojiOpen(false)
                 }}
-                clearLabel={t("tree.resetIcon")}
                 onClose={() => setEmojiOpen(false)}
               />
             </PopoverContent>

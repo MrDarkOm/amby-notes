@@ -414,6 +414,3 @@ export function SketchToolbar({
     </div>
   )
 }
-
-export type SketchObjectsToolbarProps = SketchToolbarProps
-export const SketchObjectsToolbar = SketchToolbar

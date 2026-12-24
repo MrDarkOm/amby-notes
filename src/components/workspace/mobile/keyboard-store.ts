@@ -44,8 +44,3 @@ export function selectKeyboardCompact(
 ): boolean {
   return selectKeyboardOpen(state) && state.height < KEYBOARD_COMPACT_MAX_HEIGHT
 }
-
-/** Whether the keyboard (and so the formatting toolbar) is up. */
-export function useKeyboardOpen(): boolean {
-  return useMobileKeyboardStore(selectKeyboardOpen)
-}

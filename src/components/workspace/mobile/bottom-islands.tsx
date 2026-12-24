@@ -7,8 +7,6 @@ import { useMobileChromeStore } from "./mobile-chrome-store"
 import type { MobileSheetKind } from "./use-mobile-shell-store"
 
 export interface BottomIslandsProps {
-  /** Override viewport width (kept for deterministic tests). */
-  viewportWidth?: number
   isNoteScreen: boolean
   tabCount: number
   hidden: boolean

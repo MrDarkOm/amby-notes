@@ -209,7 +209,6 @@ export function PropertyHeaderMenu({
                     void onIconChange("")
                     setIconPickerOpen(false)
                   }}
-                  clearLabel={t("tree.resetIcon")}
                   onClose={() => setIconPickerOpen(false)}
                 />
               </div>

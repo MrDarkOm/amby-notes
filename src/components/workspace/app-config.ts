@@ -37,13 +37,7 @@ import type { Preset } from "./presets"
 import type { AiConfig, AiFamily } from "@/lib/ai"
 import { findProvider, type AiModel, type AiSettings } from "./ai/providers"
 import { projectAiConnections, readAiConnections, serializeAiSettings } from "./ai/connections"
-export {
-  AI_PROVIDERS,
-  findProvider,
-  type AiModel,
-  type AiSettings,
-  type ProviderInfo,
-} from "./ai/providers"
+export { AI_PROVIDERS, findProvider, type AiModel, type AiSettings } from "./ai/providers"
 import i18n, { isLanguageCode, type LanguageCode } from "@/lib/i18n"
 import { isThemeId, migrateThemeId, type ThemeDefinition } from "@/lib/themes"
 import {

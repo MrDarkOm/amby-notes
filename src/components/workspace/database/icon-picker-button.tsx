@@ -1,7 +1,6 @@
 import { IconButton } from "@/components/ui/icon-button"
 import * as React from "react"
 import { createPortal } from "react-dom"
-import { useTranslation } from "react-i18next"
 import { IconValue } from "@/components/workspace/icon-value"
 import { EmojiPickerPanel } from "@/components/workspace/tiptap/EmojiPickerPanel"
 import { cn } from "@/lib/utils"
@@ -42,7 +41,6 @@ export function IconPickerButton({
   className,
   iconClassName,
 }: IconPickerButtonProps) {
-  const { t } = useTranslation()
   const triggerRef = React.useRef<HTMLButtonElement>(null)
   const [position, setPosition] = React.useState<{ left: number; top: number } | null>(null)
 
@@ -105,7 +103,6 @@ export function IconPickerButton({
                 onChange("")
                 close()
               }}
-              clearLabel={t("tree.resetIcon")}
               onClose={close}
             />
           </div>,

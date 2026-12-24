@@ -153,5 +153,3 @@ export const useDatabaseStore = create<DatabaseStoreState>((set) => ({
   invalidateHosts: () => set((state) => ({ invalidationSeq: state.invalidationSeq + 1 })),
   setHost: (session) => set((state) => ({ hosts: pruneHosts(state.hosts, session) })),
 }))
-
-export const selectDatabaseHost = (key: string) => (state: DatabaseStoreState) => state.hosts[key]

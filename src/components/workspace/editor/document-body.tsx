@@ -108,8 +108,6 @@ export interface DocumentBodyProps {
   scrollPosition?: number
   onScrollPositionChange?: (position: number) => void
   viewSession?: EditorViewSession
-  viewModeMenuOpen: boolean
-  onViewModeMenuOpenChange: (open: boolean) => void
   /** The strip of the notices of the note; it is drawn by the floating bar, peeking out from behind it. */
   notices?: React.ReactNode
   /** Rendered directly below the document title inside the note scroll column. */
@@ -133,7 +131,6 @@ export function DocumentBody({
   onContentClean,
   activeLayer,
   viewMode,
-  onViewModeChange,
   contentWidth,
   onContentWidthChange,
   isLocked,
@@ -173,8 +170,6 @@ export function DocumentBody({
   scrollPosition,
   onScrollPositionChange,
   viewSession,
-  viewModeMenuOpen,
-  onViewModeMenuOpenChange,
   notices,
   afterTitle,
   embedded = false,
@@ -651,10 +646,6 @@ export function DocumentBody({
           <DocumentAreaControls
             docModified={docModified}
             wordCount={liveWordCount}
-            viewMode={viewMode}
-            onViewModeChange={onViewModeChange}
-            viewModeMenuOpen={viewModeMenuOpen}
-            onViewModeMenuOpenChange={onViewModeMenuOpenChange}
             isLocked={isLocked}
             onToggleLock={onToggleLock}
             onUndo={() => editorRef.current?.undo()}

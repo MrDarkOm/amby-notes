@@ -81,7 +81,6 @@ interface DatabaseViewContentProps {
   ) => Promise<string | void>
   titleColumnName: string | undefined
   onTitleColumnNameChange: ((name: string) => void) | undefined
-  onRenameProperty: ((propertyId: string, name: string) => Promise<void> | void) | undefined
   persistPropertyName: (propertyId: string, nextName: string) => Promise<void>
   persistPropertyType: (
     propertyId: string,
@@ -164,7 +163,6 @@ export function DatabaseViewContent({
   handleCreateRelationRow,
   titleColumnName,
   onTitleColumnNameChange,
-  onRenameProperty,
   persistPropertyName,
   persistPropertyType,
   computedErrors,
@@ -365,8 +363,7 @@ export function DatabaseViewContent({
               titleColumnName={titleColumnName ?? t("databaseTable.title")}
               onTitleColumnNameChange={onTitleColumnNameChange}
               onRenameProperty={
-                onRenameProperty ??
-                (!isDatabaseLocked && vaultGeneration !== null ? persistPropertyName : undefined)
+                isDatabaseLocked || vaultGeneration === null ? undefined : persistPropertyName
               }
               onChangePropertyType={
                 isDatabaseLocked || vaultGeneration === null ? undefined : persistPropertyType

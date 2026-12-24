@@ -1,6 +1,5 @@
 import type * as React from "react"
 import type { AutosaveCoordinator, AutosaveKey } from "../autosave/autosave-coordinator"
-import type { Document } from "../use-doc-store"
 import type { TreeItem } from "../sidebar-tree"
 import type { FsMutationResult } from "@/lib/storage"
 import type { RecoveryScope } from "@/lib/recovery-drafts"
@@ -41,5 +40,3 @@ export interface MarkdownAutosaveActions {
   recoveryScope: RecoveryScope
   releaseUnusedDocumentBuffers: () => Promise<void>
 }
-
-export type LoadedDocument = Document

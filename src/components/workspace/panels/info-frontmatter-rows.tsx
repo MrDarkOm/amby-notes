@@ -541,7 +541,6 @@ export function FrontmatterPropertyRow({
                 triggerRef={iconButtonRef}
                 onSelect={(emoji) => handleSelectIcon(emoji.native)}
                 onClear={handleClearIcon}
-                clearLabel={t("tree.resetIcon")}
                 onClose={() => setShowEmojiPicker(false)}
               />
             ) : (

@@ -78,7 +78,6 @@ function SidebarTreeView({
   onAttachSketch,
   onOpenInNewTab,
   onOpenSplitRight,
-  onOpenSplitDown,
   onOpenInNewWindow,
   onCloneFile,
   onConvertFolderToNote,
@@ -114,7 +113,6 @@ function SidebarTreeView({
   const stableOnAttachSketch = useStableCallback(onAttachSketch)
   const stableOnOpenInNewTab = useStableCallback(onOpenInNewTab)
   const stableOnOpenSplitRight = useStableCallback(onOpenSplitRight)
-  const stableOnOpenSplitDown = useStableCallback(onOpenSplitDown)
   const stableOnOpenInNewWindow = useStableCallback(onOpenInNewWindow)
   const stableOnCloneFile = useStableCallback(onCloneFile)
   const stableOnConvertFolderToNote = useStableCallback(onConvertFolderToNote)
@@ -533,7 +531,6 @@ function SidebarTreeView({
                     onAttachSketch={stableOnAttachSketch}
                     onOpenInNewTab={stableOnOpenInNewTab}
                     onOpenSplitRight={stableOnOpenSplitRight}
-                    onOpenSplitDown={stableOnOpenSplitDown}
                     onOpenInNewWindow={stableOnOpenInNewWindow}
                     onCloneFile={stableOnCloneFile}
                     onConvertFolderToNote={stableOnConvertFolderToNote}

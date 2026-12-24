@@ -44,12 +44,10 @@ interface UseDatabaseQueryOptions {
 const inFlightQueries = new Map<string, Promise<void>>()
 const querySequences = new Map<string, number>()
 
-export function clearInFlightQueries() {
+export function _clearInFlightQueriesForTesting() {
   inFlightQueries.clear()
   querySequences.clear()
 }
-
-export const _clearInFlightQueriesForTesting = clearInFlightQueries
 
 export function useDatabaseQuery({
   databaseId,
