@@ -13,6 +13,7 @@ import {
 import { SUPERNOTES_MODULE_DEFINITION } from "@/components/workspace/supernotes-module"
 import { moduleHost } from "@/lib/modules/host/module-host"
 import { pluginAiService } from "./plugin-ai-service"
+import { pluginNotesService } from "./plugin-notes-service"
 import { pluginSettingsService } from "./plugin-settings-service"
 import { pluginWorkspaceService } from "./plugin-workspace-service"
 
@@ -33,5 +34,6 @@ function registerBuiltinModules(): void {
 // Auto-register built-in module definitions
 registerBuiltinModules()
 moduleHost.setAiService(pluginAiService)
+moduleHost.setNotesService(pluginNotesService)
 moduleHost.setSettingsService(pluginSettingsService)
 moduleHost.setWorkspaceService(pluginWorkspaceService)

@@ -27,6 +27,7 @@ import {
   PluginPackageParts,
   type PluginPartReader,
 } from "./plugin-package"
+import { createPluginNotesApis, type PluginNotesService } from "./plugin-notes"
 import { createPluginSecretsApi } from "./plugin-secrets"
 import { createPluginSettingsApi, type PluginSettingsService } from "./plugin-settings"
 import { startSystemDictation, systemDictationAvailable } from "@/lib/ai"
@@ -274,6 +275,7 @@ export class ModuleHost {
   private aiService: PluginAiService | null = null
   private settingsService: PluginSettingsService | null = null
   private workspaceService: PluginWorkspaceService | null = null
+  private notesService: PluginNotesService | null = null
   private moduleLifetimes = new Map<string, AbortController>()
   private developmentPlugins = new Map<string, DevelopmentPlugin>()
   private packageParts = new Map<string, PluginPackageParts>()
@@ -330,6 +332,11 @@ export class ModuleHost {
   /** The workspace opens the tabs and panels plugins ask for. */
   setWorkspaceService(service: PluginWorkspaceService | null): void {
     this.workspaceService = service
+  }
+
+  /** Reads and changes notes for plugins; set by the workspace. */
+  setNotesService(service: PluginNotesService | null): void {
+    this.notesService = service
   }
 
   /** Updates the in-memory mirror of the global "Third-party plugins" switch (default off). */
@@ -504,7 +511,7 @@ export class ModuleHost {
       requirePermission: () => {},
       supports: (capability) => {
         if (capability === "dictation") return systemDictationAvailable()
-        if (capability === "network") return isTauri()
+        if (capability === "network" || capability === "attachments") return isTauri()
         if (capability === "package") return this.packageParts.has(canonicalId)
         if (capability === "secrets") return hasPluginSecrets()
         return [
@@ -516,6 +523,7 @@ export class ModuleHost {
           "tabs",
           "menus",
           "events",
+          "notes",
         ].includes(capability)
       },
       readFile: (relPath) => readVaultFile(context, relPath),
@@ -626,6 +634,13 @@ export class ModuleHost {
         moduleId: canonicalId,
         hasVault: context.vault !== null,
         getService: () => this.settingsService,
+        lifetime: lifetime.signal,
+      }),
+      ...createPluginNotesApis({
+        moduleId: canonicalId,
+        // The browser build keeps its notes without opening a vault.
+        hasVault: context.vault !== null || !isTauri(),
+        getService: () => this.notesService,
         lifetime: lifetime.signal,
       }),
       network: createPluginNetworkApi({

@@ -1,6 +1,6 @@
 # Plugin API: design of the next capabilities
 
-Status: stages 0, 1, 4 and 6 are implemented (2026-12-24); the rest is a proposal. The contract that
+Status: stages 0, 1, 4, 5 and 6 are implemented (2026-12-24); the rest is a proposal. The contract that
 exists today is described in the [package README](../../packages/plugin-api/README.md); distribution
 is in [plugins.md](plugins.md); target security rules are in [modules.md](modules.md) §7–§11.
 
@@ -275,20 +275,22 @@ How to use them is in the [package README](../../packages/plugin-api/README.md).
 - Events: `noteOpened`, `noteSaved`, `vaultChanged`; sent in a later task, without text. `noteCreated`
   and `noteTrashed` are left out until a plugin needs them.
 
-### Stage 5 · Notes and attachments
+### Stage 5 · Notes and attachments — done
 
-```ts
-api.notes.read(id): Promise<{ id: string; path: string; markdown: string; revision: string }>
-api.notes.create({ folder?, title, markdown }): Promise<{ id: string; path: string }>
-api.notes.edit(id, change: (markdown: string) => string): Promise<"saved" | "conflict">
-api.attachments.read(path): Promise<Uint8Array>
-api.attachments.add(noteId, { name, bytes }): Promise<{ path: string }>
-```
+How to use them is in the [package README](../../packages/plugin-api/README.md). Decisions:
 
-- `edit` hides the revision: the host reads, applies, writes only if nothing changed meanwhile. A note
-  that is open is edited through its editor; with unsaved changes the answer is `conflict`.
-- Edits make a version in History, creation never replaces a file, deletion goes to the trash.
-  Attachments: 50 MB, inside the vault, name checked by Rust. `.amby/` is not reachable.
+- **`api.notes.edit`** hides the revision: the host saves what is typed, reads, applies the function
+  and writes against what it read, in the queue autosaves use. Unsaved text, an open conflict or
+  a foreign write end in `conflict`; a locked note answers `readOnly`. The text before each edit is a
+  version in History that is kept even when History is off.
+- **`api.notes.list`** was added to the first draft: an export plugin needs it. `read` gives only the
+  text, because a revision has no use without a raw write.
+- **Properties are not in the text.** `edit` cannot change them; plugins that need it use the
+  database and property functions of the package.
+- **Attachments** are 25 MB each way, the limit of a pasted file and of a web answer, not 50 MB as first
+  planned. Rust checks paths and names (`plugin_notes.rs`); `.amby/` and hidden folders are refused.
+- **Left out until a plugin needs it:** deleting notes and files, a menu place for attachments, and
+  `create` in the browser build.
 
 ### Stage 6 · Network and secrets — done
 

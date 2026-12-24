@@ -145,7 +145,7 @@ pub fn open_daily_note(
 
 /// A note in a module's folder (vault-relative, empty for the root), made with the folder when
 /// it is missing. Returns the creation and the highest folder it had to make.
-fn create_in_folder(
+pub(super) fn create_in_folder(
     db: &VaultContext,
     watcher_state: &WatcherState,
     root: &Path,

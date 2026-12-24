@@ -5,7 +5,7 @@ import { errorType, logger } from "@/lib/logger"
 import { readNote } from "@/lib/storage"
 import { useVaultStore } from "../use-vault-store"
 import { useDocStore } from "../use-doc-store"
-import { isUnchangedNoteRevision } from "../external-note-reconciliation"
+import { adoptWrittenNote } from "./adopt-written-note"
 
 /** Brings open buffers up to date with a note that another window of the app saved. */
 export function useNoteWrittenSync({
@@ -19,8 +19,6 @@ export function useNoteWrittenSync({
   desktop: boolean
   windowLabel: string
 }) {
-  const { patchDoc, markSaved, setExternalConflict } = useDocStore.getState()
-
   // Amby-originated saves use an explicit IPC event rather than the filesystem
   // watcher. That makes two renderer windows converge even when watcher own-write
   // suppression intentionally hides the atomic write event.
@@ -47,26 +45,7 @@ export function useNoteWrittenSync({
             // A newer write won the race while this event was in flight; its event
             // will reconcile the buffer instead.
             if (note.revision !== revision) return
-            const latest = useDocStore.getState().openDocs[noteId]
-            if (!latest) return
-            if (isUnchangedNoteRevision(note.revision, latest.revision, undefined)) return
-            if (useDocStore.getState().unsavedFileIds.has(noteId)) {
-              setExternalConflict({
-                fileId: noteId,
-                path: latest.path,
-                localContent: latest.content,
-                externalContent: note.content,
-                externalRevision: note.revision,
-                sourceTemplate: note.source,
-              })
-              return
-            }
-            patchDoc(noteId, {
-              content: note.content,
-              revision: note.revision,
-              source: note.source,
-            })
-            markSaved(noteId)
+            adoptWrittenNote(noteId, note)
           } catch (error) {
             logger.warn("note_written.open_document_reload_failed", { errorType: errorType(error) })
           }
@@ -76,5 +55,5 @@ export function useNoteWrittenSync({
     )
 
     return cleanupListener
-  }, [backendGeneration, desktop, markSaved, patchDoc, setExternalConflict, vault, windowLabel])
+  }, [backendGeneration, desktop, vault, windowLabel])
 }

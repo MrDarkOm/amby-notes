@@ -309,6 +309,66 @@ await api.secrets.remove("token")
 - Codes: `invalidArgument`, `cancelled`, `failed` (the store refused or is locked), `unavailable`
   (the browser build, Android).
 
+### Notes (`api.notes`)
+
+```ts
+const notes = await api.notes.list() // [{ id, path, title }], by path
+const text = await api.notes.read(notes[0].id)
+
+const note = await api.notes.create({
+  folder: "Import/2026", // made when it is missing; the root of the vault when omitted
+  title: "Report",
+  markdown: "# Report\n",
+})
+
+const result = await api.notes.edit(note.id, (markdown) => `${markdown}\nOne more line\n`)
+if (result === "conflict") askToTryAgain()
+```
+
+Use these for notes instead of `api.readFile` and `api.writeFile`: they know about the open editor.
+
+- `edit` gives your function the current text and saves what it returns, unless the note changed
+  meanwhile. The function must return a string at once: do the slow work (the AI, the web) before
+  `edit`, and look for your place in the text you are given, not in an older copy.
+- `"saved"`: the text is on the disk and in the open editor, and the text before it is a version in
+  History. An unchanged text writes nothing. `"conflict"`: another program saved the note, or the
+  person is typing in it; nothing was written, try later. `"readOnly"`: the person locked the note.
+- `read` and `edit` first save what the person has just typed. When it cannot be saved, `read` gives
+  the text of the file.
+- The text comes without the YAML properties at the top, and `edit` leaves them alone. Do not
+  return a text with properties. In `create` the text may start with them, without `amby-id`: Amby
+  gives the note its own.
+- `create` never replaces a note: a taken name is `alreadyExists`. It does not open the note.
+- `list` leaves out drawings. A note has the same `id` after it is renamed or moved; its `path` changes.
+- To write where the cursor is, use `api.editor`: `edit` replaces the whole text, and the person
+  undoes it from History.
+- Codes: `notFound`, `alreadyExists`, `invalidArgument` (a bad name, a hidden folder or one outside
+  the vault), `tooLarge` (more than 10,000,000 characters), `unavailable` (no vault is open; for
+  `create` also the browser build), `cancelled`, `failed`. What your own function throws comes back
+  as it is.
+
+### Images and other files (`api.attachments`)
+
+```ts
+const answer = await api.network.fetch("https://example.com/chart.png")
+const file = await api.attachments.add(noteId, {
+  name: "chart.png",
+  bytes: await answer.arrayBuffer(),
+})
+await api.notes.edit(noteId, (markdown) => `${markdown}\n${file.markdown}\n`)
+
+const bytes = await api.attachments.read(file.path) // Uint8Array
+```
+
+- `add` stores the file where Amby keeps the attachments of this note and gives it a free name; `name` is
+  what people see in the link. The note itself is not changed: write `markdown` into it.
+- `read` takes a path from the root of the vault. Notes are refused (use `api.notes.read`), and so
+  are hidden folders such as `.amby/`.
+- Up to 25 MB each way. The whole file is in memory, so work with large files one at a time.
+- When `edit` does not answer `"saved"`, the file stays in the vault without a link.
+- Codes: `notFound`, `invalidArgument`, `tooLarge`, `unavailable` (no vault, the browser build),
+  `cancelled`, `failed`.
+
 ### Heavy code in a second file (`api.package.load`)
 
 Amby reads the entry of every plugin that is on at each start. Keep the entry small and put a large
@@ -346,7 +406,7 @@ api.documentEditors.register({
 
 ### What this version can do (`api.supports`)
 
-`api.supports("commands" | "settings" | "editor" | "ai" | "dictation" | "network" | "secrets" | "panels" | "tabs" | "menus" | "events" | "package")` says whether a capability
+`api.supports("commands" | "settings" | "editor" | "ai" | "dictation" | "network" | "secrets" | "panels" | "tabs" | "menus" | "events" | "package" | "notes" | "attachments")` says whether a capability
 works in this version of Amby on this system. An Amby older than these capabilities has no
 `supports` itself, so set `minAppVersion` to the version you tested with.
 
@@ -427,15 +487,15 @@ Take the revision before the text: a change in between then ends in a conflict, 
 
 ### Notices & Operation Errors
 
-| Export                          | Contract                                                                                                                                                                           |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ShownError`                    | Error wrapper carrying already-localized user text (never raw backend messages).                                                                                                   |
-| `operationErrorText(error, t?)` | Maps known storage, database, and project errors to localized user text by stable code.                                                                                            |
-| `projectErrorText(t, error)`    | Convenience wrapper with `t` first for workshop operations.                                                                                                                        |
-| `reportOperationError(error)`   | Logs the stable failure code and returns localized user text.                                                                                                                      |
-| `PluginApiError`                | What the plugin API throws; branch on `code`: `invalidArgument`, `unavailable`, `cancelled`, `timeout`, `network`, `tooLarge`, `failed`. Its `message` is English, for developers. |
-| `PluginAiError`                 | Subclass of `PluginApiError` for `api.ai` with a stable `code` and localized `message`.                                                                                            |
-| `NoticeLine`                    | Inline notice component following Amby notice level styling (`info`, `warning`, `error`, `decision`).                                                                              |
+| Export                          | Contract                                                                                                                                                                                                        |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ShownError`                    | Error wrapper carrying already-localized user text (never raw backend messages).                                                                                                                                |
+| `operationErrorText(error, t?)` | Maps known storage, database, and project errors to localized user text by stable code.                                                                                                                         |
+| `projectErrorText(t, error)`    | Convenience wrapper with `t` first for workshop operations.                                                                                                                                                     |
+| `reportOperationError(error)`   | Logs the stable failure code and returns localized user text.                                                                                                                                                   |
+| `PluginApiError`                | What the plugin API throws; branch on `code`: `invalidArgument`, `unavailable`, `cancelled`, `timeout`, `network`, `tooLarge`, `notFound`, `alreadyExists`, `failed`. Its `message` is English, for developers. |
+| `PluginAiError`                 | Subclass of `PluginApiError` for `api.ai` with a stable `code` and localized `message`.                                                                                                                         |
+| `NoticeLine`                    | Inline notice component following Amby notice level styling (`info`, `warning`, `error`, `decision`).                                                                                                           |
 
 ### UI Kit & Workspace Chrome
 

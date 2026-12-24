@@ -45,9 +45,9 @@ Run `npm run rust:test` to run both crates and regenerate
 [bindings.ts](../../src/lib/bindings.ts) through Specta. See the [tests map](../../tests/MAP.md)
 for live checks.
 
-Desktop and harness bootstrap use the same profile decision for AI API keys and sync secrets. Each uses a separate in-memory store in isolated profiles, cleared when the process exits. Regular profiles use the original OS services.
+Desktop and harness bootstrap use the same profile decision for AI API keys and sync secrets. Isolated profiles keep each in memory until the process exits. Regular profiles use the original OS services.
 
-Plugins: [requests](plugin_network.rs), [keys](plugin_secrets.rs), [IPC](commands/plugin_host.rs).
+Plugins: [requests](plugin_network.rs), [keys](plugin_secrets.rs), [IPC](commands/plugin_host.rs), [notes](commands/plugin_notes.rs).
 
 System key store UI policy: [keychain_access.rs](keychain_access.rs) serializes macOS access, suppresses dialogs for background sync, allows them in explicit account actions. AI keys share the lock.
 

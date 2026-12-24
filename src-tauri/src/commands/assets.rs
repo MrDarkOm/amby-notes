@@ -132,6 +132,17 @@ pub fn import_asset_bytes(
     bytes: Vec<u8>,
     suggested_ext: String,
 ) -> Result<ImportedAsset, String> {
+    import_asset_bytes_inner(&context, &watcher_state, &note_path, &bytes, &suggested_ext)
+}
+
+/// The body of `import_asset_bytes` without the Tauri state wrappers.
+pub(crate) fn import_asset_bytes_inner(
+    context: &VaultContext,
+    watcher_state: &WatcherState,
+    note_path: &str,
+    bytes: &[u8],
+    suggested_ext: &str,
+) -> Result<ImportedAsset, String> {
     let _mutation_guard = context.mutation_gate.lock_or_recover();
     if bytes.len() > MAX_PASTED_BYTES {
         return Err(format!(
@@ -140,17 +151,17 @@ pub fn import_asset_bytes(
             MAX_PASTED_BYTES / (1024 * 1024)
         ));
     }
-    let note = paths::guard(&context, &note_path)?;
+    let note = paths::guard(context, note_path)?;
     let vault = context.root()?;
     let dir = assets_dir_for(&vault, &note);
     let dir = paths::confine(&vault, &dir)?;
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
 
-    let sniffed = sniff_image_format(&bytes);
+    let sniffed = sniff_image_format(bytes);
     let raw_ext = if let Some(fmt) = sniffed {
         fmt
     } else {
-        &suggested_ext
+        suggested_ext
     };
     let ext = sanitize_ext(raw_ext);
     for _ in 0..1_000 {
@@ -159,8 +170,8 @@ pub fn import_asset_bytes(
         let dest = paths::confine(&vault, &dest)?;
         let prepared = watcher_state
             .self_writes
-            .prepare_write([(&dest, watcher::fingerprint_for_bytes(&bytes))]);
-        match frontmatter::atomic_write_bytes_new(&dest, &bytes) {
+            .prepare_write([(&dest, watcher::fingerprint_for_bytes(bytes))]);
+        match frontmatter::atomic_write_bytes_new(&dest, bytes) {
             Ok(()) => {
                 watcher_state.self_writes.confirm_prepared_write(&prepared);
                 return Ok(build_imported_asset(&vault, &note, dest, name));

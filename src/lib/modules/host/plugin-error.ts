@@ -1,6 +1,8 @@
 /** Codes shared by the capabilities of the plugin API. `api.ai` adds its own (`PluginAiErrorCode`). */
 export type PluginApiErrorCode =
   | "permissionDenied"
+  | "notFound"
+  | "alreadyExists"
   | "invalidArgument"
   | "unavailable"
   | "cancelled"

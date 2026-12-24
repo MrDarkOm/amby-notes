@@ -47,6 +47,7 @@ const FRONTEND_SUBSYSTEMS = new Set([
   "media_drop",
   "modules",
   "note_written",
+  "plugin_notes",
   "property",
   "refresh_vault",
   "search",

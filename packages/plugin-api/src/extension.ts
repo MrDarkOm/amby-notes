@@ -663,6 +663,63 @@ export interface PluginSecretsApi {
   remove: (name: string) => Promise<void>
 }
 
+// ── Notes and attachments ─────────────────────────────────────────────────────
+
+export interface PluginNote {
+  id: string
+  /** From the root of the vault, with `/`. */
+  path: string
+  title: string
+}
+
+export interface PluginNewNote {
+  title: string
+  /** The text; it may start with YAML properties, without `amby-id`. */
+  markdown: string
+  /** From the root of the vault, made when it is missing. The root when omitted. */
+  folder?: string
+}
+
+/**
+ * `conflict`: the note changed meanwhile or has text that is not saved; nothing was written.
+ * `readOnly`: the person locked the note.
+ */
+export type PluginNoteEditResult = "saved" | "conflict" | "readOnly"
+
+export interface PluginNotesApi {
+  /** Every note of the vault, by path. */
+  list: () => Promise<PluginNote[]>
+  /** The text without the YAML properties, with what the person has just typed. */
+  read: (noteId: string) => Promise<string>
+  /** A new note. A note with this name in the folder is refused with `alreadyExists`. */
+  create: (note: PluginNewNote) => Promise<PluginNote>
+  /**
+   * Gives the current text to `change` and saves what it returns. The properties stay as they are,
+   * and the text before the edit becomes a version in History.
+   */
+  edit: (noteId: string, change: (markdown: string) => string) => Promise<PluginNoteEditResult>
+}
+
+export interface PluginNewAttachment {
+  /** The name for people, with an extension. The file gets a name of its own. */
+  name: string
+  bytes: Uint8Array | ArrayBuffer
+}
+
+export interface PluginAttachment {
+  /** From the root of the vault, with `/`. */
+  path: string
+  /** Puts the file into the note: an image is shown, another file is a link. */
+  markdown: string
+}
+
+export interface PluginAttachmentsApi {
+  /** A file of the vault that is not a note, up to 25 MB. */
+  read: (path: string) => Promise<Uint8Array<ArrayBuffer>>
+  /** Stores a file for the note, up to 25 MB. Write `markdown` into the note to show it. */
+  add: (noteId: string, attachment: PluginNewAttachment) => Promise<PluginAttachment>
+}
+
 export interface PluginPackageApi {
   /**
    * Loads another JavaScript file of the plugin's package and resolves to its exports. The file is
@@ -674,6 +731,8 @@ export interface PluginPackageApi {
 /** Codes of `PluginApiError`. `api.ai` adds its own (`PluginAiErrorCode`). */
 export type PluginApiErrorCode =
   | "permissionDenied"
+  | "notFound"
+  | "alreadyExists"
   | "invalidArgument"
   | "unavailable"
   | "cancelled"
@@ -695,6 +754,8 @@ export type PluginCapability =
   | "menus"
   | "events"
   | "package"
+  | "notes"
+  | "attachments"
 
 // ── System dictation ──────────────────────────────────────────────────────────
 
@@ -844,6 +905,10 @@ export interface ExtensionApi {
   network: PluginNetworkApi
   /** Keys and tokens in the key store of the system. */
   secrets: PluginSecretsApi
+  /** Notes of the vault: read, create and change their text. */
+  notes: PluginNotesApi
+  /** Images and other files next to notes. */
+  attachments: PluginAttachmentsApi
   /** Files of the plugin's own package, loaded when they are needed. */
   package: PluginPackageApi
   /** The person's own AI models. Keys and endpoints stay in the host. */

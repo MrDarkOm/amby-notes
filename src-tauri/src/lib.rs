@@ -54,6 +54,8 @@ mod tree_patch_tests;
 
 #[cfg(test)]
 mod note_modules_tests;
+#[cfg(test)]
+mod plugin_notes_tests;
 
 #[cfg(test)]
 mod database_row_undo_tests;
@@ -452,6 +454,10 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::plugin_host::get_plugin_secret,
             commands::plugin_host::set_plugin_secret,
             commands::plugin_host::remove_plugin_secret,
+            commands::plugin_notes::plugin_list_notes,
+            commands::plugin_notes::plugin_create_note,
+            commands::plugin_notes::plugin_read_attachment,
+            commands::plugin_notes::plugin_add_attachment,
             commands::modules::verify_module_signature,
             commands::debug::open_log_folder,
             commands::debug::toggle_devtools,

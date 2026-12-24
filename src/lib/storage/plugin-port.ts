@@ -71,3 +71,11 @@ export const setPluginSecret = (...args: Parameters<typeof commands.setPluginSec
   commands.setPluginSecret(...args)
 export const removePluginSecret = (...args: Parameters<typeof commands.removePluginSecret>) =>
   commands.removePluginSecret(...args)
+export const pluginListNotes = (...args: Parameters<typeof commands.pluginListNotes>) =>
+  commands.pluginListNotes(...args)
+export const pluginCreateNote = (...args: Parameters<typeof commands.pluginCreateNote>) =>
+  commands.pluginCreateNote(...args)
+export const pluginReadAttachment = (...args: Parameters<typeof commands.pluginReadAttachment>) =>
+  commands.pluginReadAttachment(...args)
+export const pluginAddAttachment = (...args: Parameters<typeof commands.pluginAddAttachment>) =>
+  commands.pluginAddAttachment(...args)

@@ -13,6 +13,7 @@ import type { PluginEditorApi } from "./editor-targets"
 import type { PluginEventMap, PluginEventName } from "./plugin-events"
 import type { PluginMenuItem } from "./plugin-menus"
 import type { PluginNetworkApi } from "./plugin-network"
+import type { PluginAttachmentsApi, PluginNotesApi } from "./plugin-notes"
 import type { PluginPackageApi } from "./plugin-package"
 import type { PluginSecretsApi } from "./plugin-secrets"
 import type { PluginPanel, PluginTab, PluginTabOpenOptions } from "./plugin-surfaces"
@@ -315,6 +316,8 @@ export type PluginCapability =
   | "menus"
   | "events"
   | "package"
+  | "notes"
+  | "attachments"
 
 export interface PluginWriteOptions {
   /**
@@ -404,6 +407,10 @@ export interface ExtensionApi {
   network: PluginNetworkApi
   /** Keys and tokens in the key store of the system. */
   secrets: PluginSecretsApi
+  /** Notes of the vault: read, create and change their text. */
+  notes: PluginNotesApi
+  /** Images and other files next to notes. */
+  attachments: PluginAttachmentsApi
   /** Files of the plugin's own package, loaded when they are needed. */
   package: PluginPackageApi
   /** The person's own AI models. Keys and endpoints stay in the host. */

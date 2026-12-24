@@ -510,6 +510,12 @@ export const commands = {
 	getPluginSecret: (pluginId: string, name: string, options?: InvokeOptions) => typedError<string | null, string>(__TAURI_INVOKE("get_plugin_secret", { pluginId, name }, options)),
 	setPluginSecret: (pluginId: string, name: string, value: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("set_plugin_secret", { pluginId, name, value }, options)),
 	removePluginSecret: (pluginId: string, name: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("remove_plugin_secret", { pluginId, name }, options)),
+	pluginListNotes: (options?: InvokeOptions) => typedError<PluginNote[], StorageError>(__TAURI_INVOKE("plugin_list_notes", undefined, options)),
+	pluginCreateNote: (folder: string, title: string, markdown: string, options?: InvokeOptions) => typedError<PluginNote, StorageError>(__TAURI_INVOKE("plugin_create_note", { folder, title, markdown }, options)),
+	/**  The bytes of a visible file that is not a note, as Base64. */
+	pluginReadAttachment: (path: string, options?: InvokeOptions) => typedError<string, StorageError>(__TAURI_INVOKE("plugin_read_attachment", { path }, options)),
+	/**  Puts a new file where attachments of the note live, under a name that is free. */
+	pluginAddAttachment: (noteId: string, name: string, data: string, options?: InvokeOptions) => typedError<PluginAttachment, StorageError>(__TAURI_INVOKE("plugin_add_attachment", { noteId, name, data }, options)),
 	verifyModuleSignature: (publicKeyHex: string, messageHex: string, signatureStr: string, options?: InvokeOptions) => typedError<boolean, string>(__TAURI_INVOKE("verify_module_signature", { publicKeyHex, messageHex, signatureStr }, options)),
 	openLogFolder: (options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("open_log_folder", undefined, options)),
 	toggleDevtools: (options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("toggle_devtools", undefined, options)),
@@ -2516,6 +2522,12 @@ export type PlotLinksTarget =
 /**  The anchors database: it gets the "Arcs" and "Universe" relations. */
 "anchors";
 
+export type PluginAttachment = {
+	path: string,
+	/**  What to write into the note to show or link the file. */
+	markdown: string,
+};
+
 /**  Why there is no answer. An HTTP status such as 404 is an answer. */
 export type PluginHttpError = "invalidRequest" | "tooLarge" | "timeout" | "cancelled" | "network";
 
@@ -2535,6 +2547,12 @@ export type PluginHttpResponse = {
 	url: string,
 	headers: ([string, string])[],
 	bodyBase64: string,
+};
+
+export type PluginNote = {
+	id: string,
+	path: string,
+	title: string,
 };
 
 /**
