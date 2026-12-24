@@ -73,7 +73,7 @@ AI conversation persistence: [ai-chat-repository.ts](ai-chat-repository.ts) call
 generation-scoped native commands, refuses browser persistence and uses revisions
 to prevent stale overwrites. Native storage is [ai/chats.rs](../../../src-tauri/src/ai/chats.rs).
 
-Archive preview: `readTrashPreview(id, relativePath)` goes through `HistoryRepository` and the desktop adapter to Rust. It reads only the selected archived payload, without restoration; the browser adapter refuses filesystem archive access.
+Archive preview: `readArchivePreview(id, relativePath)` goes through `HistoryRepository` and the desktop adapter to Rust. It reads only the selected archived payload, without restoration; the browser adapter refuses filesystem archive access.
 
 Local archive listing and restore both carry the workspace path from the panel or note. Rust checks it against the active vault under the mutation gate before resolving the relative entry identifier.
 

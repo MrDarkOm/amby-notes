@@ -1732,10 +1732,6 @@ export class WebAdapterCore implements StoragePort {
     return webHistoryUnavailable()
   }
 
-  async readTrashPreview(_trashId: string, _relativePath: string): Promise<TrashPreview> {
-    return webTrashUnavailable()
-  }
-
   async listTrash(): Promise<TrashEntry[]> {
     return []
   }
@@ -1762,10 +1758,6 @@ export class WebAdapterCore implements StoragePort {
   }
 
   async restoreTrash(_trashId: string): Promise<FsMutationResult> {
-    return webTrashUnavailable()
-  }
-
-  async purgeTrash(_trashId: string): Promise<void> {
     return webTrashUnavailable()
   }
 
