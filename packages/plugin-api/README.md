@@ -131,9 +131,57 @@ try {
   deleted. `"readOnly"`: the note is locked now; the same target works again once it is unlocked.
 - It does not move the focus. One call takes up to 1,000,000 characters.
 
+### Web requests (`api.network.fetch`)
+
+The window of the app can reach no address by itself: `fetch`, `XMLHttpRequest`, `WebSocket` and
+pictures from the web are blocked. Ask the app instead. It takes what `fetch` takes and answers with
+an ordinary `Response`:
+
+```ts
+const response = await api.network.fetch("https://api.example.com/translate", {
+  method: "POST",
+  headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+  body: JSON.stringify({ text }),
+  signal: controller.signal,
+  timeoutMs: 60_000, // for the whole request; 30 seconds by default, 5 minutes at most
+})
+if (!response.ok) throw new Error(`The service answered ${response.status}`)
+const { translation } = await response.json()
+```
+
+- Any `http` or `https` address works, also a server on this computer. No CORS headers are needed.
+- As with `fetch`, a status such as 404 is an answer, not an error. Codes: `network` (not reached),
+  `timeout`, `tooLarge`, `cancelled` (your `signal`, or the plugin was turned off),
+  `invalidArgument` (address, method or header), `unavailable` (the browser build of Amby).
+- Up to 25 MB each way. The answer arrives whole: there is no streaming and there are no web sockets.
+  Eight requests of all plugins run at once, the others wait.
+- No cookies are kept. Redirects are followed, except from `https` to `http`. Headers of the
+  connection (`Host`, `Content-Length` and the like) are refused, and `Set-Cookie` of an answer is
+  not visible.
+- To show a picture from the web, fetch it and use `URL.createObjectURL(await response.blob())`.
+
+### Keys and tokens (`api.secrets`)
+
+`api.settings` is a plain text file. Keep the person's keys in the key store of the system: Keychain
+on macOS, Credential Manager on Windows, Secret Service on Linux.
+
+```ts
+await api.secrets.set("token", token)
+const token = await api.secrets.get("token") // null when nothing is saved
+await api.secrets.remove("token")
+```
+
+- Read a key when you need it, not at start: the system may ask the person to unlock the store.
+- A name is letters, digits, `.`, `_`, `-`, up to 64 characters; a value is up to 1280 characters.
+- Keys stay on this computer, and stay when the plugin is removed. Give people a button that
+  removes them.
+- Other plugins do not see your keys through the API, but plugins are not isolated from each other.
+- Codes: `invalidArgument`, `cancelled`, `failed` (the store refused or is locked), `unavailable`
+  (the browser build, Android).
+
 ### What this version can do (`api.supports`)
 
-`api.supports("commands" | "settings" | "editor" | "ai" | "dictation")` says whether a capability
+`api.supports("commands" | "settings" | "editor" | "ai" | "dictation" | "network" | "secrets")` says whether a capability
 works in this version of Amby on this system. An Amby older than these capabilities has no
 `supports` itself, so set `minAppVersion` to the version you tested with.
 
@@ -214,15 +262,15 @@ Take the revision before the text: a change in between then ends in a conflict, 
 
 ### Notices & Operation Errors
 
-| Export                          | Contract                                                                                                                                                     |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `ShownError`                    | Error wrapper carrying already-localized user text (never raw backend messages).                                                                             |
-| `operationErrorText(error, t?)` | Maps known storage, database, and project errors to localized user text by stable code.                                                                      |
-| `projectErrorText(t, error)`    | Convenience wrapper with `t` first for workshop operations.                                                                                                  |
-| `reportOperationError(error)`   | Logs the stable failure code and returns localized user text.                                                                                                |
-| `PluginApiError`                | What the plugin API throws; branch on `code`: `invalidArgument`, `unavailable`, `cancelled`, `tooLarge`, `failed`. Its `message` is English, for developers. |
-| `PluginAiError`                 | Subclass of `PluginApiError` for `api.ai` with a stable `code` and localized `message`.                                                                      |
-| `NoticeLine`                    | Inline notice component following Amby notice level styling (`info`, `warning`, `error`, `decision`).                                                        |
+| Export                          | Contract                                                                                                                                                                           |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ShownError`                    | Error wrapper carrying already-localized user text (never raw backend messages).                                                                                                   |
+| `operationErrorText(error, t?)` | Maps known storage, database, and project errors to localized user text by stable code.                                                                                            |
+| `projectErrorText(t, error)`    | Convenience wrapper with `t` first for workshop operations.                                                                                                                        |
+| `reportOperationError(error)`   | Logs the stable failure code and returns localized user text.                                                                                                                      |
+| `PluginApiError`                | What the plugin API throws; branch on `code`: `invalidArgument`, `unavailable`, `cancelled`, `timeout`, `network`, `tooLarge`, `failed`. Its `message` is English, for developers. |
+| `PluginAiError`                 | Subclass of `PluginApiError` for `api.ai` with a stable `code` and localized `message`.                                                                                            |
+| `NoticeLine`                    | Inline notice component following Amby notice level styling (`info`, `warning`, `error`, `decision`).                                                                              |
 
 ### UI Kit & Workspace Chrome
 

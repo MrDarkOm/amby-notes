@@ -945,7 +945,7 @@ export const fr = {
     installCommunityPlugin: {
       title: "Installer le plugin tiers « {{name}} » ?",
       description:
-        "Ce plugin de {{author}} n’a pas été vérifié par Amby. Il aura un accès complet à votre coffre. Installez uniquement des plugins d’auteurs en qui vous avez confiance.",
+        "Ce plugin de {{author}} n’a pas été vérifié par Amby. Il aura un accès complet à votre coffre et à Internet : il pourra lire et modifier vos notes et les envoyer n’importe où. Installez uniquement des plugins d’auteurs en qui vous avez confiance.",
       confirm: "Installer",
     },
     enableThirdPartyPlugins: {

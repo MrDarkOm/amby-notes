@@ -47,7 +47,9 @@ for live checks.
 
 Desktop and harness bootstrap use the same profile decision for AI API keys and sync secrets. Each uses a separate in-memory store in isolated profiles, cleared when the process exits. Regular profiles use the original OS services.
 
-System key store UI policy: [keychain_access.rs](keychain_access.rs) serializes macOS access, suppresses dialogs for background sync, allows them only in explicit account actions. AI credentials share the lock.
+Plugins: [requests](plugin_network.rs), [keys](plugin_secrets.rs), [IPC](commands/plugin_host.rs).
+
+System key store UI policy: [keychain_access.rs](keychain_access.rs) serializes macOS access, suppresses dialogs for background sync, allows them only in explicit account actions. AI keys share the lock.
 
 Backup catalog and verified restore into a separate folder: [sync/backup_restore.rs](sync/backup_restore.rs), called by [commands/backups.rs](commands/backups.rs); journals and scoping: [vault format](../../docs/vault-format.md#backup-and-git-policy).
 

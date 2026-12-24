@@ -933,7 +933,7 @@ export const ptBR = {
     installCommunityPlugin: {
       title: "Instalar o plugin de terceiros “{{name}}”?",
       description:
-        "O Amby não verificou este plugin de {{author}}. Ele terá acesso total ao seu cofre. Instale apenas plugins de autores em quem você confia.",
+        "O Amby não verificou este plugin de {{author}}. Ele terá acesso total ao seu cofre e à internet: poderá ler e alterar suas notas e enviá-las para qualquer lugar. Instale apenas plugins de autores em quem você confia.",
       confirm: "Instalar",
     },
     enableThirdPartyPlugins: {

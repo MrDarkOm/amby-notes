@@ -874,7 +874,7 @@ export const zhCN = {
     installCommunityPlugin: {
       title: "安装第三方插件“{{name}}”？",
       description:
-        "Amby 未审核 {{author}} 制作的此插件。它将获得对你的库的完整访问权限。请只安装你信任的作者提供的插件。",
+        "Amby 未审核 {{author}} 制作的此插件。它将获得对你的库和互联网的完整访问权限：可以读取和更改你的笔记，并将其发送到任何地方。请只安装你信任的作者提供的插件。",
       confirm: "安装",
     },
     enableThirdPartyPlugins: {

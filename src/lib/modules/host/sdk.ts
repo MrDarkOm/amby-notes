@@ -10,6 +10,8 @@ import type { ModuleManifest, ModulePermission } from "../types"
 import type { PluginAiApi } from "./plugin-ai"
 import type { PluginCommand } from "./plugin-commands"
 import type { PluginEditorApi } from "./editor-targets"
+import type { PluginNetworkApi } from "./plugin-network"
+import type { PluginSecretsApi } from "./plugin-secrets"
 import type { PluginSettingsApi } from "./plugin-settings"
 import { PluginApiError } from "./plugin-error"
 
@@ -296,7 +298,8 @@ export type PathsMovedListener = (vault: string, changes: PathChange[]) => void
 
 // ── Extension API ──────────────────────────────────────────────────────────────
 
-export type PluginCapability = "commands" | "editor" | "settings" | "ai" | "dictation"
+export type PluginCapability =
+  "commands" | "editor" | "settings" | "ai" | "dictation" | "network" | "secrets"
 
 export interface PluginWriteOptions {
   /**
@@ -362,6 +365,10 @@ export interface ExtensionApi {
   editor: PluginEditorApi
   /** The plugin's own settings, per vault or per device. */
   settings: PluginSettingsApi
+  /** Web requests to any address, made by the app. */
+  network: PluginNetworkApi
+  /** Keys and tokens in the key store of the system. */
+  secrets: PluginSecretsApi
   /** The person's own AI models. Keys and endpoints stay in the host. */
   ai: PluginAiApi
   /** The system's dictation. */

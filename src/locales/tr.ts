@@ -922,7 +922,7 @@ export const tr = {
     installCommunityPlugin: {
       title: "Üçüncü taraf eklentisi “{{name}}” yüklensin mi?",
       description:
-        "{{author}} tarafından oluşturulan bu eklenti Amby tarafından denetlenmedi ve kasanıza tam erişim elde eder. Yalnızca güvendiğiniz geliştiricilerin eklentilerini yükleyin.",
+        "{{author}} tarafından oluşturulan bu eklenti Amby tarafından denetlenmedi ve kasanıza ve internete tam erişim elde eder: notlarınızı okuyabilir, değiştirebilir ve istediği yere gönderebilir. Yalnızca güvendiğiniz geliştiricilerin eklentilerini yükleyin.",
       confirm: "Yükle",
     },
     enableThirdPartyPlugins: {

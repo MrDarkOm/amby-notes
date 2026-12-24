@@ -20,20 +20,28 @@ const KEYCHAIN_ERROR: &str = "OS credential storage unavailable";
 #[cfg(any(target_os = "android", test))]
 const ANDROID_STORE_NAME: &str = "amby-ai";
 
-/// The desktop AI key store. OS errors are kept at this boundary because they
+/// The desktop key store of one service (AI keys, plugin keys). OS errors are kept at this boundary because they
 /// can contain credential attributes.
 #[cfg(not(target_os = "android"))]
-struct KeyringCredentials;
+pub(crate) struct KeyringCredentials {
+    service: &'static str,
+}
 
 #[cfg(not(target_os = "android"))]
-fn desktop_entry(name: &str) -> keyring::Result<keyring::Entry> {
-    keyring::Entry::new(SERVICE_NAME, name)
+impl KeyringCredentials {
+    pub(crate) fn new(service: &'static str) -> Self {
+        Self { service }
+    }
+
+    fn entry(&self, name: &str) -> keyring::Result<keyring::Entry> {
+        keyring::Entry::new(self.service, name)
+    }
 }
 
 #[cfg(not(target_os = "android"))]
 impl SecretStore for KeyringCredentials {
     fn get(&self, name: &str) -> Result<Option<String>, SecretError> {
-        match crate::keychain_access::access(true, || desktop_entry(name)?.get_password()) {
+        match crate::keychain_access::access(true, || self.entry(name)?.get_password()) {
             Ok(value) => Ok(Some(value)),
             Err(keyring::Error::NoEntry) => Ok(None),
             Err(_) => Err(SecretError),
@@ -41,7 +49,7 @@ impl SecretStore for KeyringCredentials {
     }
 
     fn set(&self, name: &str, secret: &str) -> Result<(), SecretError> {
-        crate::keychain_access::access(true, || desktop_entry(name)?.set_password(secret))
+        crate::keychain_access::access(true, || self.entry(name)?.set_password(secret))
             .map_err(|_| SecretError)?;
         // A fresh entry must see the stored value. This also detects entry-local mock storage.
         match self.get(name)? {
@@ -51,7 +59,7 @@ impl SecretStore for KeyringCredentials {
     }
 
     fn delete(&self, name: &str) -> Result<(), SecretError> {
-        match crate::keychain_access::access(true, || desktop_entry(name)?.delete_credential()) {
+        match crate::keychain_access::access(true, || self.entry(name)?.delete_credential()) {
             Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
             Err(_) => Err(SecretError),
         }
@@ -62,7 +70,7 @@ impl SecretStore for KeyringCredentials {
 /// (keyring v3 has no Android backend and would silently keep keys in memory only).
 #[cfg(not(target_os = "android"))]
 fn system_store() -> KeyringCredentials {
-    KeyringCredentials
+    KeyringCredentials::new(SERVICE_NAME)
 }
 #[cfg(target_os = "android")]
 fn system_store() -> crate::sync::secrets_android::AndroidKeystoreSecrets {
@@ -293,7 +301,9 @@ mod tests {
     #[cfg(any(target_os = "macos", target_os = "linux"))]
     #[test]
     fn the_desktop_store_keeps_the_service_and_entry_names() {
-        let entry = desktop_entry("some-credential-id").unwrap();
+        let entry = KeyringCredentials::new(SERVICE_NAME)
+            .entry("some-credential-id")
+            .unwrap();
         #[cfg(target_os = "macos")]
         {
             let credential = entry

@@ -141,6 +141,8 @@ also preserved.
   configs (`mcp_clients.rs`: Claude Code, Codex, Cursor, Antigravity), and Amby's
   known preference keys in WebView `localStorage` (never `localStorage.clear()`,
   preserving module and unknown keys).
+- **Never removed:** keys saved by plugins (`com.ambynotes.plugins` OS keychain entries): they belong
+  to the plugins, which are the only ones that know their names.
 - **Optional (checkboxes):**
   - _Sync account on this device_ (default ON): local sign-out only—deletes
     `sync-connection.json` and `com.ambynotes.sync` OS keychain entries

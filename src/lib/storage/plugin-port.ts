@@ -3,6 +3,9 @@ import { commands } from "../bindings"
 export type {
   CommunityInstallResult,
   CommunityPluginPreview,
+  PluginHttpError,
+  PluginHttpRequest,
+  PluginHttpResponse,
   PluginPackageError,
   VerifiedCommunityModuleBundle,
   VerifiedOfficialModuleBundle,
@@ -55,3 +58,14 @@ export const stageModulePackage = (...args: Parameters<typeof commands.stageModu
 export const uninstallModulePackage = (
   ...args: Parameters<typeof commands.uninstallModulePackage>
 ) => commands.uninstallModulePackage(...args)
+export const pluginHttpRequest = (...args: Parameters<typeof commands.pluginHttpRequest>) =>
+  commands.pluginHttpRequest(...args)
+export const cancelPluginHttpRequest = (
+  ...args: Parameters<typeof commands.cancelPluginHttpRequest>
+) => commands.cancelPluginHttpRequest(...args)
+export const getPluginSecret = (...args: Parameters<typeof commands.getPluginSecret>) =>
+  commands.getPluginSecret(...args)
+export const setPluginSecret = (...args: Parameters<typeof commands.setPluginSecret>) =>
+  commands.setPluginSecret(...args)
+export const removePluginSecret = (...args: Parameters<typeof commands.removePluginSecret>) =>
+  commands.removePluginSecret(...args)

@@ -947,7 +947,7 @@ export const de = {
     installCommunityPlugin: {
       title: "Drittanbieter-Plugin „{{name}}“ installieren?",
       description:
-        "Amby hat dieses Plugin von {{author}} nicht geprüft. Es erhält vollständigen Zugriff auf Ihren Vault. Installieren Sie nur Plugins von Personen, denen Sie vertrauen.",
+        "Amby hat dieses Plugin von {{author}} nicht geprüft. Es erhält vollständigen Zugriff auf Ihren Vault und das Internet: Es kann Ihre Notizen lesen, ändern und beliebig versenden. Installieren Sie nur Plugins von Personen, denen Sie vertrauen.",
       confirm: "Installieren",
     },
     enableThirdPartyPlugins: {

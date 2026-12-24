@@ -943,7 +943,7 @@ export const es = {
     installCommunityPlugin: {
       title: "¿Instalar el complemento de terceros «{{name}}»?",
       description:
-        "Amby no ha revisado este complemento de {{author}}, que tendrá acceso completo a tu bóveda. Instala solo complementos de autores de confianza.",
+        "Amby no ha revisado este complemento de {{author}}, que tendrá acceso completo a tu bóveda y a internet: podrá leer y cambiar tus notas y enviarlas a cualquier lugar. Instala solo complementos de autores de confianza.",
       confirm: "Instalar",
     },
     enableThirdPartyPlugins: {
