@@ -1,6 +1,5 @@
 import { expect, type Page } from "@playwright/test"
 import { localeResources } from "../../src/locales/resources"
-import { HOST_IS_MAC } from "./platform"
 import {
   liveEditor,
   openInLive,
@@ -13,7 +12,7 @@ import {
 } from "./support"
 
 const { settings } = localeResources.ru.translation
-const mod = HOST_IS_MAC ? "Meta" : "Control"
+const mod = "ControlOrMeta"
 
 // The published bundle keeps the plugin host to itself; the dev server lets a test reach it.
 test.skip(process.env.AMBY_E2E_DEV !== "1", "needs AMBY_E2E_DEV=1")
