@@ -18,6 +18,8 @@
 | Development plugin folders and change events | [development-plugin-repository.ts](development-plugin-repository.ts)                                                                                                                                                                                        |
 | Executable shared contract                   | [storage-contract.ts](storage-contract.ts), [storage-contract.test-support.ts](storage-contract.test-support.ts)                                                                                                                                            |
 
+By area: `web-*-adapter.ts`.
+
 Trace a change from repository → port → adapter →
 [Rust commands](../../../src-tauri/src/commands/). Update both adapters' supported
 behavior explicitly; browser localStorage cannot reproduce native filesystem,
