@@ -253,7 +253,7 @@ export function AppIconSettings({
   return (
     <div className="space-y-3 py-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-[12px] font-medium text-[var(--color-fg-muted)]">
+        <span className="text-xs font-medium text-[var(--color-fg-muted)]">
           {t("settings.appearance.appIconToneLabel")}
         </span>
         <div
@@ -273,7 +273,7 @@ export function AppIconSettings({
                 data-app-icon-tone={option.id}
                 onClick={() => void handleSelectAppearance(option.id)}
                 className={cn(
-                  "rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors",
+                  "rounded-md px-2.5 py-1 text-2xs font-medium",
                   active
                     ? "bg-[var(--color-accent-soft)] text-[var(--color-fg)]"
                     : "text-[var(--color-fg-muted)] hover:text-[var(--color-fg)]",
@@ -304,13 +304,13 @@ export function AppIconSettings({
               data-app-icon={option.id}
               onClick={() => void handleSelectIcon(option.id)}
               className={cn(
-                "flex flex-col items-center gap-1.5 rounded-xl border p-2 text-center transition-colors",
+                "flex flex-col items-center gap-1.5 rounded-xl border p-2 text-center",
                 active
                   ? "border-[var(--color-accent)] bg-[var(--color-accent-soft)] text-[var(--color-fg)]"
                   : "border-[var(--color-line)] bg-[var(--color-surface-raised)] text-[var(--color-fg-muted)] hover:border-[var(--color-fg-subtle)]",
               )}
             >
-              <span className="relative block size-12 shrink-0 overflow-hidden rounded-xl shadow-sm">
+              <span className="relative block size-12 shrink-0 overflow-hidden rounded-xl shadow-1">
                 <img src={src} alt="" className="block size-full object-cover" />
                 {active ? (
                   <span
@@ -321,7 +321,7 @@ export function AppIconSettings({
                   </span>
                 ) : null}
               </span>
-              <span className="text-[11px] font-medium leading-tight">{t(option.labelKey)}</span>
+              <span className="text-2xs font-medium leading-tight">{t(option.labelKey)}</span>
             </Button>
           )
         })}
@@ -334,13 +334,13 @@ export function AppIconSettings({
           data-app-icon="custom"
           onClick={() => void handleSelectIcon("custom")}
           className={cn(
-            "flex flex-col items-center gap-1.5 rounded-xl border p-2 text-center transition-colors",
+            "flex flex-col items-center gap-1.5 rounded-xl border p-2 text-center",
             state.active === "custom"
               ? "border-[var(--color-accent)] bg-[var(--color-accent-soft)] text-[var(--color-fg)]"
               : "border-[var(--color-line)] bg-[var(--color-surface-raised)] text-[var(--color-fg-muted)] hover:border-[var(--color-fg-subtle)]",
           )}
         >
-          <span className="relative flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-dashed border-[var(--color-line)] bg-[var(--color-surface)] shadow-sm">
+          <span className="relative flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-dashed border-[var(--color-line)] bg-[var(--color-surface)] shadow-1">
             {state.customPreviewDataUrl ? (
               <img
                 src={state.customPreviewDataUrl}
@@ -359,14 +359,14 @@ export function AppIconSettings({
               </span>
             ) : null}
           </span>
-          <span className="text-[11px] font-medium leading-tight">
+          <span className="text-2xs font-medium leading-tight">
             {t("settings.appearance.appIconCustom")}
           </span>
         </Button>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[12px] text-[var(--color-fg-subtle)]">{t(persistenceHintKey)}</p>
+        <p className="text-xs text-[var(--color-fg-subtle)]">{t(persistenceHintKey)}</p>
         <div className="flex items-center gap-2">
           <input
             ref={fileInputRef}
@@ -402,7 +402,7 @@ export function AppIconSettings({
       </div>
 
       {errorKey ? (
-        <p role="alert" className="text-[12px] text-[var(--color-danger)]">
+        <p role="alert" className="text-xs text-[var(--color-danger)]">
           {t(errorKey)}
         </p>
       ) : null}
