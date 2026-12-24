@@ -21,6 +21,7 @@ import {
 import { getCurrentWindow } from "@tauri-apps/api/window"
 import { useDocStore } from "./use-doc-store"
 import { useVaultStore } from "./use-vault-store"
+import { holdInputOutsideDialogs } from "./hold-input-outside-dialog"
 import { emitAutosaveConflictResolution } from "./autosave/conflict-events"
 import {
   pendingSourceRewriteSnapshot,
@@ -52,6 +53,10 @@ export function ExternalConflictDialog() {
     setCopyPath(null)
     setError(null)
   }, [conflict?.fileId])
+
+  // The window opens by itself, often mid-sentence.
+  const shown = Boolean(conflict && currentDocument && conflict.externalContent !== null)
+  React.useEffect(() => (shown ? holdInputOutsideDialogs() : undefined), [shown])
 
   // A file that is gone has no window (К12): its card is in the notices of the note.
   if (!conflict || !currentDocument || conflict.externalContent === null) return null
@@ -162,7 +167,9 @@ export function ExternalConflictDialog() {
   }
 
   return (
+    // Keyed by the note: the next conflict starts from the dialog itself, not from the last button.
     <Dialog
+      key={activeConflict.fileId}
       open
       onOpenChange={(open) => {
         if (!open && !saving) closeConflictDialog()
@@ -170,6 +177,11 @@ export function ExternalConflictDialog() {
     >
       <DialogContent
         showCloseButton={!saving}
+        // Never a button: a Space or Enter already on its way would decide for the person.
+        onOpenAutoFocus={(event) => {
+          event.preventDefault()
+          ;(event.target as HTMLElement).focus({ preventScroll: true })
+        }}
         className="max-h-[calc(100vh-3rem)] overflow-y-auto sm:max-w-3xl"
       >
         <DialogHeader>

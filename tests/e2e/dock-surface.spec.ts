@@ -116,6 +116,42 @@ for (const theme of ["light", "dark"]) {
     await expectOneColour(page)
   })
 
+  test(`under native glass a floating panel does not show the page through: ${theme}`, async ({
+    page,
+  }) => {
+    await start(page, theme, { glassEffects: "true" })
+    // Set by the desktop window; the browser build has no window material.
+    await page.evaluate(() => {
+      document.documentElement.dataset.nativeGlass = "true"
+      document.documentElement.dataset.glassEffects = "true"
+    })
+    await page.setViewportSize({ width: 800, height: 753 })
+    for (const side of ["left", "right"]) {
+      const view = side === "left" ? "files" : "history"
+      await page.locator(`[data-activity-button='${view}']`).first().click()
+      const surface = page.locator(`.amby-panel-shell[data-panel-side='${side}'] .amby-panel-host`)
+      const style = await surface.first().evaluate((element) => {
+        const computed = getComputedStyle(element)
+        return {
+          background: computed.backgroundColor,
+          panel: computed.getPropertyValue("--color-panel-bg"),
+          filter:
+            computed.getPropertyValue("backdrop-filter") ||
+            computed.getPropertyValue("-webkit-backdrop-filter"),
+        }
+      })
+      expect(Number(/\/\s*([\d.]+)\)$/.exec(style.background)?.[1] ?? 1)).toBeGreaterThan(0.9)
+      expect(style.filter).toContain("blur")
+      const rail = page.locator(`[data-dock-strip='${side}']`).first()
+      await expect(rail).toHaveAttribute("data-dock-strip-joined", "true")
+      expect(
+        await rail.evaluate((element) =>
+          getComputedStyle(element).getPropertyValue("--color-panel-bg"),
+        ),
+      ).toBe(style.panel)
+    }
+  })
+
   test(`the slide-out sheet is one surface with its strip: ${theme}`, async ({ page }) => {
     await start(page, theme)
     await page

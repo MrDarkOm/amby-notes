@@ -7,7 +7,9 @@ import {
   clearSourceRewriteSnapshots,
   pendingSourceRewriteSnapshot,
 } from "../autosave/source-rewrite"
+import { flushBeforeLeaving } from "../autosave/autosave-lifecycle"
 import { onBurstDraft } from "../autosave/burst-draft"
+import { useNoteNoticesStore } from "../note-notices/use-note-notices-store"
 import { flushEditorSerializations } from "./editor-serialization-lifecycle"
 import { markEditorUserIntent } from "./editor-user-intent"
 import { buildExtensions } from "./extensions"
@@ -19,6 +21,18 @@ import {
   type EditorSerialization,
 } from "./use-editor-serialization"
 
+const serializer = vi.hoisted(() => ({ broken: false }))
+vi.mock("./markdown", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./markdown")>()
+  return {
+    ...actual,
+    composeMarkdown: (...args: Parameters<typeof actual.composeMarkdown>) => {
+      if (serializer.broken) throw new Error("cannot be written")
+      return actual.composeMarkdown(...args)
+    },
+  }
+})
+
 const editors: Editor[] = []
 
 beforeEach(() => {
@@ -26,6 +40,8 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  serializer.broken = false
+  useNoteNoticesStore.getState().setSaveFailed("note", false)
   cleanup()
   for (const editor of editors.splice(0)) editor.destroy()
   clearSourceRewriteSnapshots()
@@ -292,4 +308,28 @@ it("withdraws the draft of a burst whose text is taken back or replaced (D01)", 
   expect(draft).toHaveBeenLastCalledWith("note-1", null)
   stop()
   vi.unstubAllEnvs()
+})
+
+it("says a note that cannot be written is not saved, and keeps it unsaved until it can", async () => {
+  const { serialization, editor, insert, onChange, onContentDirty, onContentClean } = setup(
+    "Hello",
+    "note",
+  )
+  serializer.broken = true
+  act(() => serialization().markUserIntent())
+  insert("!")
+  expect(() => flushEditorSerializations()).not.toThrow()
+
+  expect(useNoteNoticesStore.getState().saveFailed.note).toBe(true)
+  expect(onContentDirty).toHaveBeenCalled()
+  expect(onContentClean).not.toHaveBeenCalled()
+  expect(onChange).not.toHaveBeenCalled()
+  expect(serialization().flush(editor)).toBe(false)
+  // Leaving would lose the text, and no recovery draft of it could be written: ask first.
+  await expect(flushBeforeLeaving(0)).resolves.toMatchObject({ flushed: false, safe: false })
+
+  serializer.broken = false
+  expect(serialization().flush(editor)).toBe(true)
+  expect(onChange).toHaveBeenCalledWith("H!ello")
+  expect(useNoteNoticesStore.getState().saveFailed.note).toBeUndefined()
 })

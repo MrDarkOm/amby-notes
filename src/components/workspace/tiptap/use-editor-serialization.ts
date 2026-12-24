@@ -2,10 +2,15 @@ import type { Editor } from "@tiptap/core"
 import type { Transaction } from "@tiptap/pm/state"
 import * as React from "react"
 
+import { errorType, logger } from "@/lib/logger"
 import { isMobileShell } from "@/lib/platform"
 import { publishBurstDraft } from "../autosave/burst-draft"
 import { requestSourceRewriteSnapshot } from "../autosave/source-rewrite"
-import { registerEditorSerialization } from "./editor-serialization-lifecycle"
+import { useNoteNoticesStore } from "../note-notices/use-note-notices-store"
+import {
+  registerEditorSerialization,
+  setEditorTextUnwritten,
+} from "./editor-serialization-lifecycle"
 import { registerEditorUserIntent } from "./editor-user-intent"
 import { composeMarkdown, restoreSourceFormatting } from "./markdown"
 
@@ -41,8 +46,11 @@ export interface EditorSerialization {
   handleTransaction(transaction: Transaction): void
   /** `onUpdate` of the editor: a change the person made is queued for serialization. */
   handleUpdate(editor: Editor, transaction: Transaction): void
-  /** Serializes a pending edit now; a no-op unless a real edit authorised a write. */
-  flush(editor: Editor): void
+  /**
+   * Serializes a pending edit now; a no-op unless a real edit authorised a write. `false`: the
+   * text could not be written; it stays in the editor, the note stays unsaved and says so.
+   */
+  flush(editor: Editor): boolean
   /**
    * The parent replaced the text (history navigation, a content reset): forget pending work and
    * the person's intent. Returns false when `value` is already what this editor holds.
@@ -96,19 +104,34 @@ export function useEditorSerialization(options: EditorSerializationOptions): Edi
       }
     }
 
+    let failedNoteId: string | null = null
+    /** Says on the note that its text is not saved, or takes that back. */
+    const setFailed = (failed: boolean) => {
+      const noteId = failed ? (noteIdRef.current ?? null) : failedNoteId
+      if (!noteId || failed === (failedNoteId !== null)) return
+      failedNoteId = failed ? noteId : null
+      setEditorTextUnwritten(noteId, failed)
+      useNoteNoticesStore.getState().setSaveFailed(noteId, failed)
+    }
+
     const serialize = (ed: Editor) => {
-      const composed = composeMarkdown(ed.state.doc)
-      return {
-        composed,
-        markdown: restoreSourceFormatting(composed.markdown, originalValueRef.current),
+      try {
+        const composed = composeMarkdown(ed.state.doc)
+        return {
+          composed,
+          markdown: restoreSourceFormatting(composed.markdown, originalValueRef.current),
+        }
+      } catch (error) {
+        logger.error("editor.serialize_failed", { errorType: errorType(error) })
+        return null
       }
     }
 
     const draftBurst = (ed: Editor) => {
       maxTimerRef.current = null
       if (!noteIdRef.current || !documentDirtyRef.current || ed.isDestroyed) return
-      const { markdown } = serialize(ed)
-      if (markdown === valueRef.current) return
+      const markdown = serialize(ed)?.markdown
+      if (markdown === undefined || markdown === valueRef.current) return
       burstDraftRef.current = true
       publishBurstDraft(noteIdRef.current, markdown)
     }
@@ -127,14 +150,17 @@ export function useEditorSerialization(options: EditorSerializationOptions): Edi
       // Serializing an untouched editor during those transitions can persist a
       // transient ProseMirror document and repeatedly materialise blank blocks.
       // Only a real editor update authorises a Markdown write.
-      if (!documentDirtyRef.current) return
-      if (ed.isDestroyed) return
-      const { composed, markdown } = serialize(ed)
+      if (!documentDirtyRef.current) return true
+      if (ed.isDestroyed) return failedNoteId === null
+      const result = serialize(ed)
+      setFailed(result === null)
+      if (!result) return false
+      const { composed, markdown } = result
       documentDirtyRef.current = false
       if (markdown === valueRef.current) {
         withdrawBurstDraft()
         onContentCleanRef.current?.()
-        return
+        return true
       }
       // The note holds text the editor would spell differently, and this edit may be the
       // one that rewrites it: the file being replaced must stay recoverable from history.
@@ -146,6 +172,7 @@ export function useEditorSerialization(options: EditorSerializationOptions): Edi
       originalValueRef.current = markdown
       burstDraftRef.current = false
       onChangeRef.current(markdown)
+      return true
     }
 
     return {
@@ -179,6 +206,7 @@ export function useEditorSerialization(options: EditorSerializationOptions): Edi
         if (next === valueRef.current) return false
         userInteractedRef.current = false
         documentDirtyRef.current = false
+        setFailed(false)
         clearTimer()
         withdrawBurstDraft()
         valueRef.current = next
@@ -203,7 +231,9 @@ export function useEditorSerializationLifecycle(
   // (document switch, view-mode toggle, tab close) so the latest edit is saved.
   React.useEffect(() => {
     if (!editor || editor.isDestroyed) return
-    return () => serialization.flush(editor)
+    return () => {
+      serialization.flush(editor)
+    }
   }, [editor, serialization])
 
   // Lifecycle boundaries happen before React unmounts this component, so register the same

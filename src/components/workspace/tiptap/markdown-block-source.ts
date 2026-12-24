@@ -1,5 +1,6 @@
 import { Fragment, type Node as PMNode } from "@tiptap/pm/model"
 import { blockSourceKey } from "./markdown-block-plugins"
+import { lowerUnknownContent } from "./markdown-unknown-content"
 import { markdownMeaning } from "./markdown-meaning"
 import { getMarkdownParser } from "./markdown-parser"
 import {
@@ -397,6 +398,8 @@ export function composeMarkdown(
   doc: PMNode,
   options: { forceFullReadBack?: boolean } = {},
 ): ComposedMarkdown {
+  // A plugin's own nodes and marks are written as ordinary text; everything below sees that.
+  doc = lowerUnknownContent(doc)
   const prepared = prepareForSerialization(doc)
   const kept: Array<string | null> = []
   const byItems: Array<string | null> = []
