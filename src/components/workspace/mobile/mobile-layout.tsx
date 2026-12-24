@@ -416,9 +416,7 @@ export function WorkspaceMobileLayout({
           title={title}
           crumbs={crumbs}
           canGoBack={canGoBack}
-          canGoForward={canGoForward}
           onBack={() => void handleBack()}
-          onForward={() => void handleForward()}
           onOpenCrumb={handleOpenCrumb}
           syncState={refreshSync.state}
           noticesCount={noticesSummary?.count ?? 0}
@@ -702,15 +700,7 @@ export function WorkspaceMobileLayout({
         ) : null}
       </MobileSheet>
 
-      {side && (
-        <SidePanel
-          loadVault={loadVault}
-          panels={panels}
-          side={side}
-          swipe={swipe}
-          graphEnabled={graphEnabled}
-        />
-      )}
+      {side && <SidePanel panels={panels} side={side} swipe={swipe} graphEnabled={graphEnabled} />}
       <WorkspaceOverlays
         mobile
         displayTreeItems={displayTreeItems}

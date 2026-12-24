@@ -22,15 +22,12 @@ describe("mobile shell islands", () => {
   describe("HeaderIslands", () => {
     it("always shows the Back button, disabled without history and clickable with history", () => {
       const onBack = vi.fn()
-      const onForward = vi.fn()
       const { rerender, container } = render(
         <HeaderIslands
           title="Plan"
           crumbs={[]}
           canGoBack={false}
-          canGoForward={false}
           onBack={onBack}
-          onForward={onForward}
           onOpenCrumb={vi.fn()}
           syncState="synced"
           noticesCount={0}
@@ -48,9 +45,7 @@ describe("mobile shell islands", () => {
           title="Plan"
           crumbs={[]}
           canGoBack={true}
-          canGoForward={false}
           onBack={onBack}
-          onForward={onForward}
           onOpenCrumb={vi.fn()}
           syncState="synced"
           noticesCount={0}
@@ -79,9 +74,7 @@ describe("mobile shell islands", () => {
           title="Plan"
           crumbs={crumbs}
           canGoBack={true}
-          canGoForward={false}
           onBack={vi.fn()}
-          onForward={vi.fn()}
           onOpenCrumb={onOpenCrumb}
           syncState="pending"
           noticesCount={2}
@@ -121,9 +114,7 @@ describe("mobile shell islands", () => {
           title="Plan"
           crumbs={[]}
           canGoBack={false}
-          canGoForward={false}
           onBack={vi.fn()}
-          onForward={vi.fn()}
           onOpenCrumb={vi.fn()}
           syncState="problem"
           noticesCount={3}
@@ -216,7 +207,6 @@ describe("mobile shell islands", () => {
 
       const { container, rerender } = render(
         <BottomIslands
-          viewportWidth={390}
           isNoteScreen={true}
           tabCount={1}
           hidden={false}
@@ -238,7 +228,6 @@ describe("mobile shell islands", () => {
 
       rerender(
         <BottomIslands
-          viewportWidth={390}
           isNoteScreen={false}
           tabCount={3}
           hidden={false}

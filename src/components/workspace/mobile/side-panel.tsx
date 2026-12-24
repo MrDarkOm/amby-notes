@@ -29,7 +29,6 @@ export function SidePanel({
   side: Side
   swipe: ReturnType<typeof usePanelSwipe>
   graphEnabled: boolean
-  loadVault?: (path: string) => Promise<void>
 }) {
   const { close, progress, handlers } = swipe
   const x = useTransform(progress, [0, 1], [side === "left" ? "-100%" : "100%", "0%"])

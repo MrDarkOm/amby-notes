@@ -31,8 +31,6 @@ export interface PtrDrag {
   sourceIds: string[]
   sourceName: string
   sourcePath: string
-  startX: number
-  startY: number
   ghostX: number
   ghostY: number
   active: boolean
@@ -104,7 +102,6 @@ export interface SidebarTreeProps {
   onAttachSketch?: (id: string) => void
   onOpenInNewTab?: (id: string) => void
   onOpenSplitRight?: (id: string) => void
-  onOpenSplitDown?: (id: string) => void
   onOpenInNewWindow?: (id: string) => void
   onCloneFile?: (id: string) => void
   onConvertFolderToNote?: (id: string) => void
@@ -191,7 +188,6 @@ export interface TreeNodeProps {
   renameHint?: { name: string; text: string } | null
   onStartEdit: (id: string) => void
   onFinishEdit: (id: string, newName: string | null) => void
-  selectedIds: ReadonlySet<string>
   isKeyboardFocused: boolean
   onKeyboardFocus: (id: string) => void
   onSelect: (id: string, event?: React.MouseEvent<HTMLElement>) => void
@@ -205,7 +201,6 @@ export interface TreeNodeProps {
   onAttachSketch?: (id: string) => void
   onOpenInNewTab?: (id: string) => void
   onOpenSplitRight?: (id: string) => void
-  onOpenSplitDown?: (id: string) => void
   onOpenInNewWindow?: (id: string) => void
   onCloneFile?: (id: string) => void
   onConvertFolderToNote?: (id: string) => void

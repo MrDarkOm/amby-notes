@@ -235,7 +235,6 @@ export function FilesPanel(props: PanelRenderProps) {
     onAttachSketch,
     onOpenInNewTab,
     onOpenSplitRight,
-    onOpenSplitDown,
     onOpenInNewWindow,
     onCloneFile,
     onConvertFolderToNote,
@@ -740,7 +739,6 @@ export function FilesPanel(props: PanelRenderProps) {
                 onNewFolder={onNewFolder}
                 onOpenInNewTab={onOpenInNewTab}
                 onOpenSplitRight={onOpenSplitRight}
-                onOpenSplitDown={onOpenSplitDown}
                 onOpenInNewWindow={onOpenInNewWindow}
                 onOpenInExplorer={onOpenInExplorer}
                 onSetIcon={onSetIcon}
@@ -807,7 +805,6 @@ export function FilesPanel(props: PanelRenderProps) {
                                   onAttachSketch={onAttachSketch}
                                   onOpenInNewTab={onOpenInNewTab}
                                   onOpenSplitRight={onOpenSplitRight}
-                                  onOpenSplitDown={onOpenSplitDown}
                                   onOpenInNewWindow={onOpenInNewWindow}
                                   onCloneFile={onCloneFile}
                                   onConvertFolderToNote={onConvertFolderToNote}

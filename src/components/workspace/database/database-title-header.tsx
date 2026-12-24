@@ -82,7 +82,6 @@ export function DatabaseTitleHeader({
                 onIconChange?.("")
                 setIconPickerOpen(false)
               }}
-              clearLabel={t("tree.resetIcon")}
               onClose={() => setIconPickerOpen(false)}
             />
           </div>

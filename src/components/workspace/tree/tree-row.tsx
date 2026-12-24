@@ -53,7 +53,7 @@ import { treeItemLayers } from "../workspace-tree-utils"
 import { useVaultStore } from "../use-vault-store"
 import { useTreeContextMenuItems } from "@/lib/modules/host"
 
-type TreeRowProps = Omit<TreeNodeProps, "selectedIds"> & {
+type TreeRowProps = TreeNodeProps & {
   isSelected: boolean
   multiSelectCount: number
   getSelectedIds?: () => string[]
@@ -323,7 +323,6 @@ export const TreeNode = React.memo(
               <EmojiPickerPanel
                 onSelect={(emojiData) => onSetIcon?.(item.id, emojiData.native)}
                 onClear={() => onSetIcon?.(item.id, defaultIcon)}
-                clearLabel={t("tree.resetIcon")}
                 onClose={() => {}}
               />
             </ContextMenuSubContent>

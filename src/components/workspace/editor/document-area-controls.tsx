@@ -6,17 +6,12 @@ import { PanelBottomClose, Files, Maximize2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { PageFloatingBar } from "../page-chrome/page-floating-bar"
 import { useSettingsStore } from "../use-settings-store"
-import type { DocumentViewMode } from "./use-document-view-mode"
 import type { ContentWidth } from "../app-config"
 import type { TreeItem } from "../sidebar-tree"
 
 export interface DocumentAreaControlsProps {
   docModified?: string
   wordCount: number
-  viewMode?: DocumentViewMode
-  onViewModeChange?: (mode: DocumentViewMode) => void
-  viewModeMenuOpen?: boolean
-  onViewModeMenuOpenChange?: (open: boolean) => void
   isLocked?: boolean
   onToggleLock?: () => void
   onUndo: () => void

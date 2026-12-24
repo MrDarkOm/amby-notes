@@ -111,7 +111,6 @@ interface PanelSectionsState extends StoredLayout {
    * "Create" was pressed in the window's header (left-click opens the modal, right-click menu picks
    * a specific item kind); `GlobalCreateDialogs` consumes and clears it. Session state.
    */
-  createPending: boolean
   createRequest: GlobalCreateKind | null
   requestCreate: (kind?: GlobalCreateKind) => void
   takeCreateRequest: () => GlobalCreateKind | null
@@ -136,13 +135,12 @@ export const usePanelSectionsStore = create<PanelSectionsState>((set, get) => {
     ...readLayout(),
     settingsOpen: false,
     setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
-    createPending: false,
     createRequest: null,
-    requestCreate: (kind = "dialog") => set({ createPending: true, createRequest: kind }),
+    requestCreate: (kind = "dialog") => set({ createRequest: kind }),
     takeCreateRequest: () => {
       const kind = get().createRequest
       if (!kind) return null
-      set({ createPending: false, createRequest: null })
+      set({ createRequest: null })
       return kind
     },
     filesPanelsMounted: 0,
