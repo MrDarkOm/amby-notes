@@ -652,7 +652,7 @@ pub fn read_preview(vault: &Path, id: &str, relative_path: &str) -> Result<Trash
     if !relative_path.is_empty() {
         return Err("An archived file has nothing below it".to_string());
     }
-    crate::recycle_bin::preview_payload(&path, relative_path)
+    Ok(crate::recycle_bin::preview_payload(&path, relative_path)?)
 }
 
 #[cfg(test)]
