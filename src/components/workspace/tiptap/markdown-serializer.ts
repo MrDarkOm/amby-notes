@@ -9,6 +9,7 @@ import {
   writeInnerEmphasis,
   type InnerEmphasis,
 } from "./constants"
+import { lowerUnknownContent } from "./markdown-unknown-content"
 import { COLUMN_OPEN, COLUMNS_CLOSE, COLUMNS_OPEN } from "./markdown-block-plugins"
 import { editorSchema } from "./schema"
 
@@ -828,7 +829,7 @@ export function transformForSerialization(node: PMNode): PMNode {
 
 /** The whole document in the editor's own form, ignoring the source text of its blocks. */
 export function docToNormalizedMarkdown(doc: PMNode): string {
-  return serializeFragment(transformForSerialization(doc))
+  return serializeFragment(transformForSerialization(lowerUnknownContent(doc)))
 }
 
 // ProseMirror documents represent neither a document's terminal line-breaks
