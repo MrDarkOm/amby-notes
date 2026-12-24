@@ -2,17 +2,7 @@ use std::path::Path;
 
 use super::path_ops::file_stem;
 
-pub(super) fn is_markdown(path: &Path) -> bool {
-    path.extension().is_some_and(|ext| ext == "md")
-}
-
-pub(super) fn is_canvas(path: &Path) -> bool {
-    path.extension().is_some_and(|ext| ext == "canvas")
-}
-
-pub(super) fn is_sketch(path: &Path) -> bool {
-    path.extension().is_some_and(|ext| ext == "excalidraw")
-}
+pub(super) use crate::vault::scan::{is_canvas, is_markdown, is_sketch};
 
 pub(super) fn is_database(path: &Path) -> bool {
     path.extension()

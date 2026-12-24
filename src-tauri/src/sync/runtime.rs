@@ -9,7 +9,6 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use amby_sync_client::{DeviceToken, ServerUrl, SyncClient};
 use amby_sync_core::crypto::keys::AccountKey;
-use amby_sync_core::engine::RenameHint;
 use zeroize::Zeroizing;
 
 use crate::sync::account_types::{AccountOverview, BoundVault};
@@ -925,10 +924,5 @@ impl SyncRuntime {
         if running {
             self.hints.record(vault, changes);
         }
-    }
-
-    /// Passes the hints on to the session (also done before each answer and each notification).
-    pub fn push_hints(&self, hints: Vec<RenameHint>) {
-        let _ = self.with_session(|session| session.add_rename_hints(hints));
     }
 }

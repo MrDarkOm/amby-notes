@@ -5,6 +5,7 @@
 //! cleaned by that one path and no second deletion exists.
 use std::path::PathBuf;
 
+use crate::commands::database::failed;
 use crate::commands::mutations::delete_item_locked;
 use crate::database::history::{DatabaseCreatedRow, DatabaseHistoryState, DatabaseUndoRedoResult};
 use crate::database::model::DatabaseError;
@@ -16,10 +17,6 @@ use crate::model::MutationOutcome;
 use crate::recycle_bin::DeleteMode;
 use crate::vault_context::VaultContext;
 use crate::watcher::WatcherState;
-
-fn failed(code: &'static str) -> impl Fn(String) -> DatabaseError {
-    move |message| DatabaseError::failed(code, message)
-}
 
 /// Removal is never permanent from an undo, whatever the setting says: the person did not confirm
 /// a permanent deletion, so "permanent" falls back to the system trash.

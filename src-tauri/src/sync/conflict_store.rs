@@ -315,7 +315,8 @@ fn is_text(path: &str, bytes: &[u8]) -> bool {
         && std::str::from_utf8(bytes).is_ok()
 }
 
-fn modified_ms(path: &Path) -> i64 {
+/// When a file was last written, in milliseconds since the epoch (0 when unknown; display only).
+pub(super) fn modified_ms(path: &Path) -> i64 {
     fs::metadata(path)
         .and_then(|meta| meta.modified())
         .ok()

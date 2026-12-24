@@ -9,10 +9,11 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::Path;
 
-use walkdir::{DirEntry, WalkDir};
+use walkdir::WalkDir;
 
 use super::format::{parse_story_file, parse_workshop_file, WorkshopDoc};
 use super::model::{ProjectDiagnostic, ROLE_STORIES, STORY_FILE_NAME, WORKSHOP_FILE_NAME};
+use crate::database::discovery::should_visit;
 use crate::database::format::parse_manifest;
 use crate::frontmatter::parse_markdown;
 
@@ -25,7 +26,6 @@ pub struct DiscoveredStory {
     pub card_note_id: Option<String>,
     pub database_id: Option<String>,
     pub file_revision: String,
-    #[allow(dead_code)]
     pub format_version: u64,
     pub text_json: Option<String>,
 }
@@ -42,14 +42,6 @@ pub struct DiscoveredWorkshop {
 pub struct WorkshopDiscovery {
     pub workshops: Vec<DiscoveredWorkshop>,
     pub diagnostics: Vec<ProjectDiagnostic>,
-}
-
-pub(super) fn should_visit(entry: &DirEntry) -> bool {
-    if entry.depth() == 0 || !entry.file_type().is_dir() {
-        return true;
-    }
-    let name = entry.file_name().to_string_lossy();
-    !name.starts_with('.') && !crate::vault::scan::is_service_directory(name.as_ref())
 }
 
 pub(super) fn relative(vault: &Path, path: &Path) -> String {

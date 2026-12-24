@@ -1,5 +1,3 @@
-#![allow(dead_code)]
-
 use crate::frontmatter;
 use crate::lock_util::LockExt;
 use serde::{Deserialize, Serialize};
