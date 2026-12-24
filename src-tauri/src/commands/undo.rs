@@ -453,7 +453,7 @@ fn undo_archive(
         watcher_state
             .self_writes
             .cancel_prepared_write(&prepared_writes);
-        return Err(StorageError::from(error));
+        return Err(StorageError::from(error.to_string()));
     }
     watcher_state
         .self_writes
