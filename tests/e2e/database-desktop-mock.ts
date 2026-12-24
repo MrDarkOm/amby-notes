@@ -475,6 +475,14 @@ export async function openWideDatabase(
           return true
         },
         inspect_id_migrations: () => [],
+        sync_app_icon_theme: () => ({
+          active: "default",
+          appearance: "dark",
+          effectiveTone: "dark",
+          hasCustom: false,
+          customPreviewDataUrl: null,
+          persistence: "skippedIsolated",
+        }),
         load_vault: (): LoadVaultResult => ({
           generation: 1,
           vaultPath,
