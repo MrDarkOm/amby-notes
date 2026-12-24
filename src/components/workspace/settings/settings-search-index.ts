@@ -38,6 +38,7 @@ export const SETTINGS_SEARCH_KEYS: ReadonlyArray<{
     section: "appearance",
     keys: [
       "settings.appearance.themeLibrary",
+      "settings.appearance.appIcon",
       "settings.appearance.theme",
       "settings.appearance.themeMode",
       "settings.appearance.themeEditor.rowLabel",

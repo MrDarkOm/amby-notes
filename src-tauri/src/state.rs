@@ -51,7 +51,10 @@ fn show_main_window<R: tauri::Runtime>(
                     .finish();
                 config.url = tauri::WebviewUrl::App(format!("index.html?{query}").into());
             }
-            tauri::WebviewWindowBuilder::from_config(app, &config)?.build()?
+            let window = tauri::WebviewWindowBuilder::from_config(app, &config)?.build()?;
+            #[cfg(all(desktop, not(target_os = "macos")))]
+            crate::app_icon::apply_saved_icon_to_window(app, &window);
+            window
         }
     };
     #[cfg(desktop)]
@@ -247,24 +250,6 @@ pub fn report_startup_error(error: &tauri::Error) {
         .set_description(&message)
         .set_level(rfd::MessageLevel::Error)
         .show();
-}
-
-/// Tauri applies the configured icon to `NSApplication` in development, but
-/// leaves release builds to macOS's bundle-icon fallback. On Tahoe that
-/// fallback adds a generic background to legacy `.icns` icons, so explicitly
-/// apply the same image at runtime for a consistent Dock appearance.
-#[cfg(target_os = "macos")]
-pub fn set_macos_application_icon() {
-    use objc2::{AllocAnyThread, MainThreadMarker};
-    use objc2_app_kit::{NSApplication, NSImage};
-    use objc2_foundation::NSData;
-
-    let marker = unsafe { MainThreadMarker::new_unchecked() };
-    let application = NSApplication::sharedApplication(marker);
-    let data = NSData::with_bytes(include_bytes!("../icons/icon-macos.png"));
-    if let Some(icon) = NSImage::initWithData(NSImage::alloc(), &data) {
-        unsafe { application.setApplicationIconImage(Some(&icon)) };
-    }
 }
 
 #[cfg(test)]

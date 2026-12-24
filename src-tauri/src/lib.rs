@@ -1,5 +1,6 @@
 mod ai;
 mod app_data;
+mod app_icon;
 mod cli_open;
 mod cli_path;
 mod cli_structural;
@@ -351,6 +352,11 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::mcp_clients::mcp_client_connect,
             commands::mcp_clients::mcp_client_disconnect,
             commands::start_over::start_over,
+            commands::app_icon::get_app_icon_state,
+            commands::app_icon::set_app_icon,
+            commands::app_icon::sync_app_icon_theme,
+            commands::app_icon::set_custom_app_icon,
+            commands::app_icon::clear_custom_app_icon,
             commands::external::fetch_page_info,
             commands::assets::import_asset,
             commands::assets::import_asset_bytes,
@@ -547,8 +553,7 @@ pub fn run() {
             #[cfg(desktop)]
             cli_structural::start(app.handle());
 
-            #[cfg(target_os = "macos")]
-            set_macos_application_icon();
+            app_icon::apply_saved_icon_on_startup(app.handle());
 
             if let Ok(modules_dir) = package_manager::modules_root(app.handle()) {
                 use tauri::Manager;

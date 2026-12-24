@@ -351,6 +351,11 @@ export const commands = {
 	mcpClientConnect: (client: McpClient, vault: string, write: boolean, options?: InvokeOptions) => typedError<McpClientStatus, McpClientError>(__TAURI_INVOKE("mcp_client_connect", { client, vault, write }, options)),
 	mcpClientDisconnect: (client: McpClient, options?: InvokeOptions) => typedError<McpClientStatus, McpClientError>(__TAURI_INVOKE("mcp_client_disconnect", { client }, options)),
 	startOver: (options: StartOverOptions, _options?: InvokeOptions) => typedError<StartOverReport, StartOverRefusal>(__TAURI_INVOKE("start_over", { options }, _options)),
+	getAppIconState: (options?: InvokeOptions) => typedError<AppIconState, string>(__TAURI_INVOKE("get_app_icon_state", undefined, options)),
+	setAppIcon: (iconId: AppIconId, appearance: AppIconAppearance, options?: InvokeOptions) => typedError<AppIconState, string>(__TAURI_INVOKE("set_app_icon", { iconId, appearance }, options)),
+	syncAppIconTheme: (tone: ResolvedThemeTone, options?: InvokeOptions) => typedError<AppIconState, string>(__TAURI_INVOKE("sync_app_icon_theme", { tone }, options)),
+	setCustomAppIcon: (desktopPngBytes: number[], macosPngBytes: number[], options?: InvokeOptions) => typedError<AppIconState, string>(__TAURI_INVOKE("set_custom_app_icon", { desktopPngBytes, macosPngBytes }, options)),
+	clearCustomAppIcon: (options?: InvokeOptions) => typedError<AppIconState, string>(__TAURI_INVOKE("clear_custom_app_icon", undefined, options)),
 	/**
 	 *  The title and the description of the page at a web address, fetched once because the
 	 *  person asked for it. The rules (public addresses only, size, time, plain text) are in
@@ -641,6 +646,21 @@ export type AiTurnResult = {
 	content: string,
 	steps: ChatStep[],
 	sources: ChatSource[],
+};
+
+export type AppIconAppearance = "auto" | "light" | "dark";
+
+export type AppIconId = "default" | "writer" | "minimal" | "custom";
+
+export type AppIconPersistenceStatus = "applied" | "runtimeOnly" | "unsupported" | "skippedIsolated" | "permissionDenied";
+
+export type AppIconState = {
+	active: AppIconId,
+	appearance: AppIconAppearance,
+	effectiveTone: ResolvedThemeTone,
+	hasCustom: boolean,
+	customPreviewDataUrl: string | null,
+	persistence: AppIconPersistenceStatus,
 };
 
 /**  Webview-owned Tauri updater resource; signed download details stay on the native side. */
@@ -2881,6 +2901,8 @@ export type ResolvedRecordReferences = {
 	/**  One entry per requested ID, in request order. */
 	references: RecordReference[],
 };
+
+export type ResolvedThemeTone = "light" | "dark";
 
 export type RestoreDeletedNoteRequest = {
 	expectedGeneration: number,

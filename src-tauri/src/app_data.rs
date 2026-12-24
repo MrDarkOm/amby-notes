@@ -42,7 +42,9 @@ pub fn app_root(app: &tauri::AppHandle) -> Result<PathBuf, String> {
 }
 
 /// Resolve the path and its isolation together so callers cannot disagree about the profile.
-pub(crate) fn app_root_with_isolation(app: &tauri::AppHandle) -> Result<(PathBuf, bool), String> {
+pub(crate) fn app_root_with_isolation<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+) -> Result<(PathBuf, bool), String> {
     #[cfg(feature = "native-contract")]
     let override_root = Some(
         app.try_state::<crate::native_contract::NativeAppDataRoot>()
