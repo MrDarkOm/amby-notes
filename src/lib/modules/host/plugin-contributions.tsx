@@ -13,6 +13,7 @@ import type {
   NoteProviderProps,
   TabKindContribution,
 } from "./sdk"
+import { sameHeadingHints } from "./same-heading-hints"
 
 export const STABLE_EDITOR_HOST_CONTRIBUTION_ID = "__amby_stable_editor_host__"
 
@@ -228,18 +229,6 @@ function useRegistryVersion(getRegistry: () => EditorExtensionRegistry | undefin
     registry ? () => registry.getVersion() : zeroSnapshot,
     zeroSnapshot,
   )
-}
-
-function sameHeadingHints(
-  a: ReadonlyMap<string, string> | null,
-  b: ReadonlyMap<string, string> | null,
-): boolean {
-  if (a === b) return true
-  if (!a || !b || a.size !== b.size) return false
-  for (const [key, value] of a) {
-    if (b.get(key) !== value) return false
-  }
-  return true
 }
 
 function sameBridgedValues(a: BridgedHostContextValues, b: BridgedHostContextValues): boolean {
