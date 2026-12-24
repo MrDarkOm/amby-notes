@@ -17,14 +17,14 @@ const sourceFiles = (dir: string): string[] =>
     const path = `${dir}${name}`
     if (statSync(path).isDirectory()) return sourceFiles(`${path}/`)
     // Tests count as users: a test that names a key states that the key must exist.
-    return /\.tsx?$/u.test(name) && name !== "unused-keys.test.ts" ? [path] : []
+    return /\.(?:tsx?|json)$/u.test(name) && name !== "unused-keys.test.ts" ? [path] : []
   })
 
 /**
  * Prefixes of keys that are built at run time and so never appear whole in the code. They are
  * found in the code itself: a string that starts like a key and continues with `${...}`
- * (`t(`help.guide.tips.${id}`)`, `t(`docEditor.copyPath_${mode}`)`). Everything under such a
- * prefix counts as used. Add a prefix here only when a key is built in a way that scan cannot
+ * (`t(`help.guide.tips.${id}`)`, `t(`docEditor.copyPath_${mode}`)`). A key under such a prefix
+ * counts as used when the added part is a word of the code. Add a prefix here only when a key is built in a way that scan cannot
  * see (for example from two variables), and say where it is built.
  */
 const manualDynamicPrefixes: readonly string[] = [
@@ -62,21 +62,40 @@ describe("localization resources", () => {
       .map((path) => readFileSync(path, "utf8"))
       .join("\n")
 
-    const dynamicPrefixes = [
-      // `foo.bar.${x}`, `foo.bar_${x}`
-      ...text.matchAll(/["'`]([A-Za-z]\w*(?:\.\w+)*[._]?)(?=\$\{)/gu),
-      // "foo.bar." + x
-      ...text.matchAll(/["'`]([A-Za-z]\w*(?:\.\w+)*\.)(?=["'`])/gu),
-    ]
-      .map((match) => match[1])
-      .filter((prefix) => roots.has(prefix.split(".")[0]))
-    dynamicPrefixes.push(...manualDynamicPrefixes)
+    // Whole keys only: `foo.barBaz` in the code does not make `foo.bar` used.
+    const mentioned = new Set(text.match(/[A-Za-z]\w*(?:\.\w+)+/gu))
+    const words = new Set(text.toLowerCase().match(/\w+/gu))
 
-    const unused = keys.filter(
-      (key) =>
-        !text.includes(key.replace(pluralSuffix, "")) &&
-        !dynamicPrefixes.some((prefix) => key.startsWith(prefix)),
-    )
+    const dynamicKeys = [
+      // `foo.bar.${x}`, `foo.bar_${x}`, `foo.${x}Title`
+      ...text.matchAll(/["'`]([A-Za-z]\w*(?:\.\w+)*[._]?)\$\{[^}]*\}(\w*)/gu),
+      // "foo.bar." + x
+      ...text.matchAll(/["'`]([A-Za-z]\w*(?:\.\w+)*\.)()(?=["'`])/gu),
+    ]
+      .map(([, prefix, suffix]) => ({ prefix, suffix }))
+      .filter(({ prefix }) => roots.has(prefix.split(".")[0]))
+
+    // The part a dynamic key adds must itself be a word somewhere in the code. Parts with other
+    // characters (`status:todo`, `color-accent`) come from Rust or the token registry.
+    const builtAtRunTime = (key: string) =>
+      dynamicKeys.some(
+        ({ prefix, suffix }) =>
+          key.startsWith(prefix) &&
+          key.endsWith(suffix) &&
+          key
+            .slice(prefix.length, key.length - suffix.length)
+            .split(".")
+            .every((part) => !/^\w+$/u.test(part) || words.has(part.toLowerCase())),
+      )
+
+    const unused = keys.filter((key) => {
+      const base = key.replace(pluralSuffix, "")
+      return (
+        !mentioned.has(base) &&
+        !builtAtRunTime(base) &&
+        !manualDynamicPrefixes.some((prefix) => key.startsWith(prefix))
+      )
+    })
     expect(unused).toEqual([])
   }, 60_000)
 })
