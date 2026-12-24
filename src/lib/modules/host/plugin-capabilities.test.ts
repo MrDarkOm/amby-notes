@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest"
+import * as storage from "@/lib/storage"
 import { editorTargets, type EditorTarget } from "./editor-targets"
 import { ModuleHost } from "./module-host"
 import { PluginApiError } from "./plugin-error"
@@ -144,6 +145,19 @@ it("does not check permissions: a plugin runs with the access of the app", async
   expect(api.hasPermission("vault.write")).toBe(true)
   expect(() => api.requirePermission("vault.write")).not.toThrow()
   await expect(api.readFile("../outside.md")).rejects.toThrow("Path traversal")
+})
+
+it("replaces a file only over the revision the plugin read", async () => {
+  vi.spyOn(storage, "getFileRevision").mockResolvedValue("r1")
+  const write = vi.spyOn(storage, "writeFile").mockResolvedValue("r2")
+  try {
+    const { api } = await activate()
+    const expectedRevision = await api.getFileRevision("data/a.json")
+    await expect(api.writeFile("data/a.json", "{}", { expectedRevision })).resolves.toBe("r2")
+    expect(write).toHaveBeenCalledWith("/vault/data/a.json", "{}", undefined, "r1")
+  } finally {
+    vi.restoreAllMocks()
+  }
 })
 
 it("answers which capabilities this app has", async () => {

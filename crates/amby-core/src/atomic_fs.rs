@@ -645,6 +645,79 @@ pub fn atomic_write_bytes(path: &Path, content: &[u8]) -> Result<(), String> {
     atomic_write_bytes_checked(path, content, || Ok(()))
 }
 
+/// Why [`replace_bytes`] did not replace the file. In both cases the file is as it was, unless
+/// `Failed` came after the rename (the folder could not be synced).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ReplaceError {
+    /// The file no longer holds the bytes the caller read: somebody else wrote or removed it.
+    Changed,
+    Failed(String),
+}
+
+impl std::fmt::Display for ReplaceError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Changed => write!(formatter, "The file changed meanwhile; nothing was written"),
+            Self::Failed(error) => write!(formatter, "{error}"),
+        }
+    }
+}
+
+impl From<ReplaceError> for String {
+    fn from(error: ReplaceError) -> Self {
+        error.to_string()
+    }
+}
+
+/// Replaces a file of the vault only while it still holds `expected`, the bytes the new content
+/// was made from. The look and the replacement happen under the text lock, so a save of the CLI,
+/// MCP or sync cannot fall between them; another program is left only that instant.
+pub fn replace_bytes(
+    vault: &Path,
+    path: &Path,
+    expected: &[u8],
+    content: &[u8],
+) -> Result<(), ReplaceError> {
+    let mut lock = None;
+    let written = replace_checked(path, expected, content, || {
+        lock = crate::paths::hold_text_write(vault)?;
+        Ok(())
+    });
+    drop(lock);
+    written
+}
+
+/// [`replace_bytes`] where the vault is not known, so the text lock is not held: the comparison
+/// still comes right before the rename.
+pub(crate) fn replace_unchanged(
+    path: &Path,
+    expected: &[u8],
+    content: &[u8],
+) -> Result<(), ReplaceError> {
+    replace_checked(path, expected, content, || Ok(()))
+}
+
+fn replace_checked(
+    path: &Path,
+    expected: &[u8],
+    content: &[u8],
+    before_compare: impl FnOnce() -> Result<(), String>,
+) -> Result<(), ReplaceError> {
+    let mut changed = false;
+    atomic_write_bytes_checked(path, content, || {
+        before_compare()?;
+        if fs::read(path).is_ok_and(|current| current == expected) {
+            return Ok(());
+        }
+        changed = true;
+        Err(ReplaceError::Changed.to_string())
+    })
+    .map_err(|error| match changed {
+        true => ReplaceError::Changed,
+        false => ReplaceError::Failed(error),
+    })
+}
+
 pub(crate) fn atomic_write_bytes_checked(
     path: &Path,
     content: &[u8],

@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 
 use sha2::{Digest, Sha256};
 
+use crate::atomic_fs::replace_bytes;
 use crate::bundle::{path_string, rollback_move_with_metadata, rollback_rename_with_metadata};
 use crate::model::{FsMutationResult, PathChange, RewrittenNote, UndoRecord};
 use crate::storage_error::{StorageError, StorageErrorCode};
@@ -79,21 +80,21 @@ pub fn prepare_restores(
 
 /// Writes the previous bytes back. A failure puts the files already written back to what the
 /// operation wrote, so the vault is as it was before the undo.
-pub fn write_previous(prepared: &[PreparedRestore]) -> Result<(), String> {
+pub fn write_previous(vault: &Path, prepared: &[PreparedRestore]) -> Result<(), String> {
     for (index, restore) in prepared.iter().enumerate() {
-        if let Err(error) = crate::frontmatter::atomic_write_bytes(&restore.path, &restore.previous)
+        if let Err(error) = replace_bytes(vault, &restore.path, &restore.current, &restore.previous)
         {
-            write_current(&prepared[..index]);
-            return Err(error);
+            write_current(vault, &prepared[..index]);
+            return Err(error.into());
         }
     }
     Ok(())
 }
 
 /// Puts back what the operation wrote (the rollback of [`write_previous`]).
-pub fn write_current(prepared: &[PreparedRestore]) {
+pub fn write_current(vault: &Path, prepared: &[PreparedRestore]) {
     for restore in prepared.iter().rev() {
-        if let Err(error) = crate::frontmatter::atomic_write_bytes(&restore.path, &restore.current)
+        if let Err(error) = replace_bytes(vault, &restore.path, &restore.previous, &restore.current)
         {
             tracing::warn!(event = "undo_rollback_write_failed", %error);
         }

@@ -3,6 +3,7 @@
 import { act, renderHook } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { serializeCanvas } from "@/lib/canvas-format"
+import * as confirmModule from "@/lib/confirm"
 import * as storage from "@/lib/storage"
 import { StorageOperationError } from "@/lib/storage/operation-error"
 import { useDocStore } from "../use-doc-store"
@@ -124,6 +125,83 @@ describe("useCanvasWorkspace: unreadable files and failed saves", () => {
     vi.spyOn(hook.result.current.fileRevisions, "baseline").mockResolvedValue()
     return hook
   }
+
+  // A canvas another program changed: "do not overwrite" used to switch its autosave off for good.
+  describe("after the person did not overwrite the version from outside", () => {
+    const openBoard = () =>
+      useDocStore.getState().setDoc("board", {
+        id: "board",
+        title: "Board",
+        path,
+        content: "",
+        source: "",
+        revision: "",
+        created: "",
+        modified: "",
+        wordCount: 0,
+      })
+    const flush = (result: { current: ReturnType<typeof useCanvasWorkspace> }) =>
+      act(async () => {
+        await result.current.autosave.flushAll().catch(() => {
+          // A refused save is what the cases look at.
+        })
+      })
+
+    async function declined() {
+      const answer = vi.spyOn(confirmModule, "confirm").mockResolvedValue(false)
+      vi.spyOn(storage, "getFileRevision").mockResolvedValue("outside")
+      const write = vi
+        .spyOn(storage, "writeFile")
+        .mockRejectedValueOnce(new storage.FileRevisionConflictError("outside"))
+      const { result } = setup()
+      openBoard()
+      result.current.fileRevisions.commit(path, "opened")
+      act(() => result.current.handleCanvasSave(path, sampleJson(1)))
+      await flush(result)
+      return { result, answer, write }
+    }
+
+    it("says that saving waits, and the choice saves the canvas and starts autosave again", async () => {
+      const { result, answer, write } = await declined()
+      expect(useNoteNoticesStore.getState().layerConflicts.board).toBeDefined()
+
+      answer.mockResolvedValue(true)
+      write
+        .mockRejectedValueOnce(new storage.FileRevisionConflictError("outside"))
+        .mockResolvedValue("mine")
+      await act(async () => {
+        useNoteNoticesStore.getState().layerConflicts.board.ask()
+        await vi.waitFor(() =>
+          expect(useNoteNoticesStore.getState().layerConflicts.board).toBeUndefined(),
+        )
+      })
+      expect(write).toHaveBeenLastCalledWith(
+        path,
+        sampleJson(1),
+        expect.anything(),
+        "outside",
+        true,
+      )
+
+      act(() => result.current.handleCanvasSave(path, sampleJson(0)))
+      await flush(result)
+      expect(write.mock.lastCall?.[1]).toBe(sampleJson(0))
+    })
+
+    it("saves again after the canvas is opened again", async () => {
+      const { result, write } = await declined()
+      write.mockResolvedValue("mine")
+      vi.spyOn(storage, "readFile").mockResolvedValue(sampleJson(1))
+      await act(async () => {
+        await result.current.loadCanvasBuffer(path)
+      })
+      expect(useNoteNoticesStore.getState().layerConflicts.board).toBeUndefined()
+
+      act(() => result.current.handleCanvasSave(path, sampleJson(0)))
+      await flush(result)
+      expect(write.mock.lastCall?.[1]).toBe(sampleJson(0))
+    })
+  })
 
   it("refuses to open a canvas whose content cannot be read, and never saves over it", async () => {
     vi.spyOn(storage, "readFile").mockResolvedValue("{ not json")

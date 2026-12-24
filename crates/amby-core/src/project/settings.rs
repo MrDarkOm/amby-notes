@@ -44,7 +44,6 @@ use crate::database::mutations::{
     plan_select_options, DatabaseOptionInput,
 };
 use crate::durable;
-use crate::frontmatter;
 use crate::self_write;
 
 const LABEL: &str = "Creative settings";
@@ -85,6 +84,40 @@ pub(super) fn check_writable_story(
             actual_revision: doc.revision.clone(),
         });
     }
+    Ok(())
+}
+
+/// Replaces a structure file that still is the revision the change was made from, after its version
+/// is kept.
+fn replace_revision(
+    env: &Env,
+    path: &Path,
+    expected_revision: &str,
+    bytes: &[u8],
+    history_kind: &'static str,
+) -> Result<(), ProjectError> {
+    let changed = || ProjectError::RevisionConflict {
+        actual_revision: std::fs::read(path)
+            .map(|bytes| raw_revision(&bytes))
+            .unwrap_or_default(),
+    };
+    let current = std::fs::read(path).map_err(|error| io_failure("read", error))?;
+    if raw_revision(&current) != expected_revision {
+        return Err(changed());
+    }
+    crate::history::snapshot_before_write(env.vault, path, bytes, history_kind)
+        .map_err(|error| io_failure("snapshot", error))?;
+    let prepared = env
+        .watcher
+        .prepare_write([(path, self_write::fingerprint_for_bytes(bytes))]);
+    if let Err(error) = crate::atomic_fs::replace_bytes(env.vault, path, &current, bytes) {
+        env.watcher.cancel_prepared_write(&prepared);
+        return Err(match error {
+            crate::atomic_fs::ReplaceError::Changed => changed(),
+            crate::atomic_fs::ReplaceError::Failed(error) => io_failure("write", error),
+        });
+    }
+    env.watcher.confirm_prepared_write(&prepared);
     Ok(())
 }
 
@@ -195,16 +228,13 @@ pub fn update_workshop(
     let file_path = workshop_dir.join(WORKSHOP_FILE_NAME);
 
     // Apply
-    crate::history::snapshot_before_write(env.vault, &file_path, &bytes, "workshop-structure")
-        .map_err(|e| io_failure("snapshot", e))?;
-    let prepared = env
-        .watcher
-        .prepare_write([(&file_path, self_write::fingerprint_for_bytes(&bytes))]);
-    if let Err(e) = frontmatter::atomic_write_bytes(&file_path, &bytes) {
-        env.watcher.cancel_prepared_write(&prepared);
-        return Err(io_failure("write", e));
-    }
-    env.watcher.confirm_prepared_write(&prepared);
+    replace_revision(
+        env,
+        &file_path,
+        &workshop.doc.revision,
+        &bytes,
+        "workshop-structure",
+    )?;
 
     let mut j = journal;
     j.status = STATUS_COMPLETED.to_owned();
@@ -306,16 +336,13 @@ pub fn remove_workshop_section(
     let workshop_dir = guarded(env.vault, &workshop.path)?;
     let file_path = workshop_dir.join(WORKSHOP_FILE_NAME);
 
-    crate::history::snapshot_before_write(env.vault, &file_path, &bytes, "workshop-structure")
-        .map_err(|e| io_failure("snapshot", e))?;
-    let prepared = env
-        .watcher
-        .prepare_write([(&file_path, self_write::fingerprint_for_bytes(&bytes))]);
-    if let Err(e) = frontmatter::atomic_write_bytes(&file_path, &bytes) {
-        env.watcher.cancel_prepared_write(&prepared);
-        return Err(io_failure("write", e));
-    }
-    env.watcher.confirm_prepared_write(&prepared);
+    replace_revision(
+        env,
+        &file_path,
+        &workshop.doc.revision,
+        &bytes,
+        "workshop-structure",
+    )?;
 
     let mut j = journal;
     j.status = STATUS_COMPLETED.to_owned();
@@ -404,16 +431,13 @@ pub fn reorder_workshop_sections(
     let workshop_dir = guarded(env.vault, &workshop.path)?;
     let file_path = workshop_dir.join(WORKSHOP_FILE_NAME);
 
-    crate::history::snapshot_before_write(env.vault, &file_path, &bytes, "workshop-structure")
-        .map_err(|e| io_failure("snapshot", e))?;
-    let prepared = env
-        .watcher
-        .prepare_write([(&file_path, self_write::fingerprint_for_bytes(&bytes))]);
-    if let Err(e) = frontmatter::atomic_write_bytes(&file_path, &bytes) {
-        env.watcher.cancel_prepared_write(&prepared);
-        return Err(io_failure("write", e));
-    }
-    env.watcher.confirm_prepared_write(&prepared);
+    replace_revision(
+        env,
+        &file_path,
+        &workshop.doc.revision,
+        &bytes,
+        "workshop-structure",
+    )?;
 
     let mut j = journal;
     j.status = STATUS_COMPLETED.to_owned();
@@ -744,6 +768,7 @@ pub fn update_text_levels(
     let story_bytes = document_bytes(&story_after, found.story_doc.has_bom)
         .map_err(|e| io_failure("serialize", e))?;
     let story_rev = raw_revision(&story_bytes);
+    let manifest_revision_before = raw_revision(found.manifest_raw_text.as_bytes());
 
     let expected = UpdatedTextLevels {
         operation_id: request.operation_id.clone(),
@@ -774,7 +799,7 @@ pub fn update_text_levels(
             workshop_file_text: None,
             manifest_write: Some(PlannedManifestWrite {
                 manifest_path: found.manifest_rel.clone(),
-                pre_revision: raw_revision(found.manifest_raw_text.as_bytes()),
+                pre_revision: manifest_revision_before.clone(),
                 post_revision: manifest_rev,
                 pre_text: found.manifest_raw_text,
                 post_text: manifest_post_text,
@@ -789,40 +814,22 @@ pub fn update_text_levels(
     create_journal(env.vault, &journal)?;
 
     // Write manifest first
-    crate::history::snapshot_before_write(
-        env.vault,
+    replace_revision(
+        env,
         &found.manifest_file_path,
+        &manifest_revision_before,
         &manifest_bytes,
         "database-manifest",
-    )
-    .map_err(|e| io_failure("snapshot", e))?;
-    let prep_m = env.watcher.prepare_write([(
-        &found.manifest_file_path,
-        self_write::fingerprint_for_bytes(&manifest_bytes),
-    )]);
-    if let Err(e) = frontmatter::atomic_write_bytes(&found.manifest_file_path, &manifest_bytes) {
-        env.watcher.cancel_prepared_write(&prep_m);
-        return Err(io_failure("write", e));
-    }
-    env.watcher.confirm_prepared_write(&prep_m);
+    )?;
 
     // Write amby-story.json (commit point)
-    crate::history::snapshot_before_write(
-        env.vault,
+    replace_revision(
+        env,
         &found.story_file_path,
+        &found.story_doc.revision,
         &story_bytes,
         "story-config",
-    )
-    .map_err(|e| io_failure("snapshot", e))?;
-    let prep_s = env.watcher.prepare_write([(
-        &found.story_file_path,
-        self_write::fingerprint_for_bytes(&story_bytes),
-    )]);
-    if let Err(e) = frontmatter::atomic_write_bytes(&found.story_file_path, &story_bytes) {
-        env.watcher.cancel_prepared_write(&prep_s);
-        return Err(io_failure("write", e));
-    }
-    env.watcher.confirm_prepared_write(&prep_s);
+    )?;
 
     let mut j = journal;
     j.status = STATUS_COMPLETED.to_owned();
@@ -900,6 +907,7 @@ pub fn add_text_status(
     let story_bytes = document_bytes(&story_after, found.story_doc.has_bom)
         .map_err(|e| io_failure("serialize", e))?;
     let story_rev = raw_revision(&story_bytes);
+    let manifest_revision_before = raw_revision(found.manifest_raw_text.as_bytes());
 
     let expected = AddedTextStatus {
         operation_id: request.operation_id.clone(),
@@ -930,7 +938,7 @@ pub fn add_text_status(
             workshop_file_text: None,
             manifest_write: Some(PlannedManifestWrite {
                 manifest_path: found.manifest_rel.clone(),
-                pre_revision: raw_revision(found.manifest_raw_text.as_bytes()),
+                pre_revision: manifest_revision_before.clone(),
                 post_revision: manifest_rev,
                 pre_text: found.manifest_raw_text,
                 post_text: manifest_post_text,
@@ -945,40 +953,22 @@ pub fn add_text_status(
     create_journal(env.vault, &journal)?;
 
     // Write manifest first
-    crate::history::snapshot_before_write(
-        env.vault,
+    replace_revision(
+        env,
         &found.manifest_file_path,
+        &manifest_revision_before,
         &manifest_bytes,
         "database-manifest",
-    )
-    .map_err(|e| io_failure("snapshot", e))?;
-    let prep_m = env.watcher.prepare_write([(
-        &found.manifest_file_path,
-        self_write::fingerprint_for_bytes(&manifest_bytes),
-    )]);
-    if let Err(e) = frontmatter::atomic_write_bytes(&found.manifest_file_path, &manifest_bytes) {
-        env.watcher.cancel_prepared_write(&prep_m);
-        return Err(io_failure("write", e));
-    }
-    env.watcher.confirm_prepared_write(&prep_m);
+    )?;
 
     // Write amby-story.json (commit point)
-    crate::history::snapshot_before_write(
-        env.vault,
+    replace_revision(
+        env,
         &found.story_file_path,
+        &found.story_doc.revision,
         &story_bytes,
         "story-config",
-    )
-    .map_err(|e| io_failure("snapshot", e))?;
-    let prep_s = env.watcher.prepare_write([(
-        &found.story_file_path,
-        self_write::fingerprint_for_bytes(&story_bytes),
-    )]);
-    if let Err(e) = frontmatter::atomic_write_bytes(&found.story_file_path, &story_bytes) {
-        env.watcher.cancel_prepared_write(&prep_s);
-        return Err(io_failure("write", e));
-    }
-    env.watcher.confirm_prepared_write(&prep_s);
+    )?;
 
     let mut j = journal;
     j.status = STATUS_COMPLETED.to_owned();

@@ -25,7 +25,13 @@ alter a same-named nested key or block-scalar content.
 
 ## Revisions and editor state
 
-Check the original file revision again at the publication boundary. Watcher
+Check the original file revision again at the publication boundary. An existing user file is
+replaced through `atomic_fs::replace_bytes`, which holds `.amby/text-write.lock` and compares the
+bytes the change was made from with the current ones just before the rename. The mutation gate of
+the desktop does not stop the CLI, MCP or sync; this lock does. An operation over several files
+holds it from its last check to its last write (`paths::hold_text_write`). The order is mutation
+gate, database connection, text lock. A changed file is a conflict, or the edit is made again on
+the new text; a rollback also restores only bytes the operation itself wrote. Watcher
 fingerprints of new output bytes suppress self-events; they are not a check of
 the original file. A serialized application mutation queue does not exclude
 external programs, so history and explicit conflict handling remain necessary.

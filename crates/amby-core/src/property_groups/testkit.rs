@@ -299,7 +299,7 @@ pub fn count_writes<T>(f: impl FnOnce() -> T) -> (T, u64) {
 }
 
 /// The paths whose bytes differ between two snapshots, without the history snapshots
-/// (`.amby/history/`, which depend on a setting).
+/// (`.amby/history/`, which depend on a setting) and the empty lock file of the writers.
 pub fn changed_paths(
     before: &BTreeMap<String, Vec<u8>>,
     after: &BTreeMap<String, Vec<u8>>,
@@ -308,6 +308,7 @@ pub fn changed_paths(
         .keys()
         .chain(after.keys())
         .filter(|path| !path.starts_with(".amby/history/"))
+        .filter(|path| *path != ".amby/text-write.lock")
         .filter(|path| before.get(*path) != after.get(*path))
         .cloned()
         .collect();

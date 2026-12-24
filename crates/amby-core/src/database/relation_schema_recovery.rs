@@ -1411,7 +1411,12 @@ fn rollback_written(
                     "manifest changed externally; rollback refused",
                 ));
             }
-            frontmatter::atomic_write_bytes(&path, &write.pre_bytes).map_err(Refusal::storage)
+            Ok(crate::atomic_fs::replace_bytes(
+                &journal.vault,
+                &path,
+                &current,
+                &write.pre_bytes,
+            )?)
         })();
         if let Err(error) = result {
             errors.push(Refusal::new(
@@ -1540,7 +1545,12 @@ fn publish_prepared(
                 ));
             }
             written.push(index);
-            frontmatter::atomic_write_bytes(&path, &write.post_bytes).map_err(Refusal::storage)?;
+            crate::atomic_fs::replace_bytes(
+                &journal.vault,
+                &path,
+                &write.pre_bytes,
+                &write.post_bytes,
+            )?;
             let after = fs::read(&path).map_err(Refusal::io)?;
             if after != write.post_bytes {
                 return Err(Refusal::new(
@@ -1895,7 +1905,7 @@ fn restore_single_schema(
             ));
         }
         if current != step.original {
-            frontmatter::atomic_write_bytes(&path, &step.original).map_err(Refusal::storage)?;
+            crate::atomic_fs::replace_bytes(&journal.vault, &path, &current, &step.original)?;
         }
         journal.journal.steps[index].status = "rolledBack".to_owned();
         journal.write()?;

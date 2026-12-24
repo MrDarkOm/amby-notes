@@ -296,7 +296,7 @@ const JOURNAL_FOLDERS: [&str; 6] = [
 /// half-done operation must never leave the computer (the folders `recovery/database_relations`,
 /// `database_relation_schemas`, `database_batches`, `creative`, `projects` and `migrations`; the
 /// drafts of the editors in `recovery/` are not journals; `quarantine/` is ignored).
-fn lock_publication(vault: &Path, relative: &str) -> Result<fs::File, FsError> {
+fn lock_publication(vault: &Path, relative: &str) -> Result<crate::paths::TextWriteLock, FsError> {
     let lock = crate::paths::lock_text_write(vault)
         .map_err(|error| FsError::Io(format!("the write lock for {relative} failed: {error}")))?;
     amby_core::structural::ensure_clean_for_text_edit(vault)

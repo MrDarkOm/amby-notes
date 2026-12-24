@@ -1,6 +1,10 @@
-import { readFile as storageReadFile, writeFile as storageWriteFile } from "@/lib/storage"
+import {
+  getFileRevision as storageFileRevision,
+  readFile as storageReadFile,
+  writeFile as storageWriteFile,
+} from "@/lib/storage"
 import type { ModuleManifest, ModulePermission } from "../types"
-import { SecurityPermissionError, type ModuleHostContext } from "./sdk"
+import { SecurityPermissionError, type ModuleHostContext, type PluginWriteOptions } from "./sdk"
 
 export function validateConfinedRelPath(relPath: string): string {
   const norm = relPath.replace(/\\/g, "/")
@@ -25,15 +29,27 @@ export async function readVaultFile(context: ModuleHostContext, relPath: string)
   return storageReadFile(`${context.vault}/${validateConfinedRelPath(relPath)}`)
 }
 
+export async function getVaultFileRevision(
+  context: ModuleHostContext,
+  relPath: string,
+): Promise<string> {
+  if (!context.vault) {
+    throw new Error(`Cannot read file "${relPath}": no workspace is currently open.`)
+  }
+  return storageFileRevision(`${context.vault}/${validateConfinedRelPath(relPath)}`)
+}
+
 export async function writeVaultFile(
   context: ModuleHostContext,
   relPath: string,
   contents: string,
-): Promise<void> {
+  options?: PluginWriteOptions,
+): Promise<string> {
   if (!context.vault) {
     throw new Error(`Cannot write file "${relPath}": no workspace is currently open.`)
   }
-  await storageWriteFile(`${context.vault}/${validateConfinedRelPath(relPath)}`, contents)
+  const fullPath = `${context.vault}/${validateConfinedRelPath(relPath)}`
+  return storageWriteFile(fullPath, contents, undefined, options?.expectedRevision)
 }
 
 /** Checks declared permissions for the community sandbox; plugins in the app window are not checked. */
@@ -62,8 +78,17 @@ export class CapabilityBroker {
     return readVaultFile(this.context, relPath)
   }
 
-  async writeFile(relPath: string, contents: string): Promise<void> {
+  async getFileRevision(relPath: string): Promise<string> {
+    this.requirePermission("vault.read")
+    return getVaultFileRevision(this.context, relPath)
+  }
+
+  async writeFile(
+    relPath: string,
+    contents: string,
+    options?: PluginWriteOptions,
+  ): Promise<string> {
     this.requirePermission("vault.write")
-    await writeVaultFile(this.context, relPath, contents)
+    return writeVaultFile(this.context, relPath, contents, options)
   }
 }

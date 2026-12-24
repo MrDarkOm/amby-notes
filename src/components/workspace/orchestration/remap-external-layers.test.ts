@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-const recovery = vi.hoisted(() => ({ remapRecoveryDraft: vi.fn(async () => {}) }))
+const recovery = vi.hoisted(() => ({
+  remapRecoveryDraft: vi.fn(async () => {}),
+  subscribeRecoveryProblems: vi.fn(() => () => {}),
+}))
 vi.mock("@/lib/recovery-drafts", () => recovery)
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), info: vi.fn() } }))
 

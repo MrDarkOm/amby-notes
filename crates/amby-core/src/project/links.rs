@@ -50,7 +50,6 @@ use crate::database::mutations::{find_database_container, resolve_note_path_for_
 use crate::database::rows::{
     create_database_row_in_directory, CreateDatabaseRowRequest, DatabaseRowTemplate,
 };
-use crate::frontmatter;
 use crate::self_write;
 
 /// The links a workshop keeps.
@@ -342,12 +341,12 @@ pub(super) fn write_planned_manifest(
     let prepared = env
         .watcher
         .prepare_write([(&path, self_write::fingerprint_for_bytes(bytes))]);
-    if let Err(error) = frontmatter::atomic_write_bytes(&path, bytes) {
+    if let Err(error) = crate::atomic_fs::replace_bytes(env.vault, &path, &current, bytes) {
         env.watcher.cancel_prepared_write(&prepared);
         if fs::read(&path).is_ok_and(|now| now == bytes) {
             return Ok(());
         }
-        return Err(Interrupt::Error(error));
+        return Err(Interrupt::Error(error.into()));
     }
     env.watcher.confirm_prepared_write(&prepared);
     Ok(())

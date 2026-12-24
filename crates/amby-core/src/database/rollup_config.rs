@@ -12,7 +12,6 @@ use super::format::{
 };
 use super::mutations::find_database_container;
 use super::validation::validate_manifest;
-use crate::frontmatter;
 use crate::self_write::{self, SelfWriteTracker};
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq, specta::Type)]
@@ -163,9 +162,8 @@ pub fn configure_database_rollup(
         ));
     }
     let prepared = prepare_json(&parsed, &manifest)?;
-    if raw_revision(&fs::read(&manifest_path).map_err(Refusal::io)?)
-        != request.expected_manifest_revision
-    {
+    let current = fs::read(&manifest_path).map_err(Refusal::io)?;
+    if raw_revision(&current) != request.expected_manifest_revision {
         return Err(Refusal::new(
             FailureReason::RevisionConflict,
             "Manifest revision conflict",
@@ -182,9 +180,11 @@ pub fn configure_database_rollup(
         &manifest_path,
         self_write::fingerprint_for_bytes(&prepared.bytes),
     )]);
-    if let Err(error) = frontmatter::atomic_write_bytes(&manifest_path, &prepared.bytes) {
+    if let Err(error) =
+        crate::atomic_fs::replace_bytes(vault, &manifest_path, &current, &prepared.bytes)
+    {
         watcher.cancel_prepared_write(&write);
-        return Err(Refusal::storage(error));
+        return Err(error.into());
     }
     watcher.confirm_prepared_write(&write);
     Ok(ConfiguredDatabaseRollup {

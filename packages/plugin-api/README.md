@@ -181,6 +181,27 @@ Errors from the host can be checked with `instanceof DatabaseOperationError`,
 | `listProjects`, `refreshProjects`, `initWorkshop`, `completeWorkshop`, `updateWorkshop`, `resolveWorkshopFolder`, `createStory`, `createWorkshopSection`, `removeWorkshopSection`, `reorderWorkshopSections`, `updateTextLevels`, `addTextStatus`, `previewStoryRestore`, `restoreStoryFile`, `addStoryLinks`, `ensurePlotLinks`, `createTextPage`, `moveTextPage`, `createWorkshopEntity`, `listTextStats`, `listNotebooks`, `getDossierTemplate`, `updateDossierTemplate`, `workshopImport` | Workshop vault-format operations (Rust-owned; idempotent per `operationId` where applicable). |
 | `ProjectOperationError`, `DatabaseOperationError`                                                                                                                                                                                                                                                                                                                                                                                                                                             | Typed error classes thrown by project and database operations.                                |
 
+### Files of the vault (`api.readFile`, `api.writeFile`)
+
+`api.writeFile(relPath, contents)` replaces whatever is in the file. Another program, the sync or a
+second window may have written it since your plugin read it, so pass the revision you started from:
+
+```ts
+const expectedRevision = await api.getFileRevision("data/board.json") // "" when there is no file
+const board = JSON.parse(await api.readFile("data/board.json"))
+board.columns.push({ title: "Done" })
+try {
+  await api.writeFile("data/board.json", JSON.stringify(board), { expectedRevision })
+} catch (error) {
+  if (!(error instanceof Error) || error.name !== "FileRevisionConflictError") throw error
+  // Nothing was written: read the file again and repeat the change.
+}
+```
+
+Take the revision before the text: a change in between then ends in a conflict, not in a loss.
+`writeFile` resolves to the new revision, which is the `expectedRevision` of the next write.
+`getFileRevision` and the third argument appeared in Amby 0.1.11.
+
 ### Localization (`i18n`)
 
 | Export                                        | Contract                                                                                                                                                                      |

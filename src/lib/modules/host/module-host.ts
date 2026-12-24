@@ -34,7 +34,7 @@ import {
   isTrustedOfficialRendererModule,
 } from "./execution-policy"
 import { isBuiltinModuleId, isReservedCommunityPluginId, toCanonicalModuleId } from "../types"
-import { readVaultFile, writeVaultFile } from "./capability-broker"
+import { getVaultFileRevision, readVaultFile, writeVaultFile } from "./capability-broker"
 import {
   CommandContributionRegistry,
   DocumentEditorRegistry,
@@ -464,7 +464,9 @@ export class ModuleHost {
           ? systemDictationAvailable()
           : ["commands", "editor", "settings", "ai"].includes(capability),
       readFile: (relPath) => readVaultFile(context, relPath),
-      writeFile: (relPath, contents) => writeVaultFile(context, relPath, contents),
+      getFileRevision: (relPath) => getVaultFileRevision(context, relPath),
+      writeFile: (relPath, contents, options) =>
+        writeVaultFile(context, relPath, contents, options),
       i18n: {
         addResources: (lang, bundle) => {
           i18n.addResourceBundle(lang, canonicalId, bundle, true, true)

@@ -222,11 +222,12 @@ export const writeFile = (
   content: string,
   operationId?: string,
   expectedRevision?: string,
+  overwritesConflict?: boolean,
 ): Promise<string> =>
   traceOperation(
     "storage.write_file",
     {},
-    () => notesRepository.writeFile(path, content, expectedRevision),
+    () => notesRepository.writeFile(path, content, expectedRevision, overwritesConflict),
     { operationId },
   )
 export const getFileRevision = (path: string): Promise<string> =>

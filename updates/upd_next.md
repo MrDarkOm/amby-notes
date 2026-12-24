@@ -63,6 +63,11 @@
 
 ## Fixes
 
+- **Text added while Amby changes the same note** — a bulk edit of a database, an edit of a property or a rename that updates links could replace text that the CLI, an AI tool over MCP or another program had just saved to the same note, and no version of it was left. Amby now checks the file right before replacing it: a single edit is made again on the new text, and a bulk edit stops, changes nothing and can be repeated.
+- **Canvas and sketch after "do not overwrite"** — when another program changed an open canvas and you did not overwrite it, Amby stopped saving that canvas without saying so. The note now shows that saving waits, with a button to decide, and saving works again after the choice or after reopening.
+- **Overwriting a version from outside** — when you choose to overwrite, the replaced version is kept in the history even if the history is switched off.
+- **Damaged drafts** — a recovery draft that cannot be read is no longer deleted when the vault opens. It stays in `.amby/recovery/` with `.unreadable-` in its name.
+
 - **Many open tabs** — In a narrow window the tab you are on now stays in view with its close button, and the other tabs scroll sideways instead of turning into empty gaps.
 
 - **Sync messages** — When a conflict cannot be opened or resolved, or the server gives up waiting for an upload, Amby now says what happened and what to do instead of showing a general error. "Save both" no longer adds another copy on every try when the first file is gone.
@@ -144,6 +149,9 @@
 - **Note outline** — the information panel lists the headings of the note and goes to the one you choose. Links to headings and blocks now work in Source mode too.
 
 ## For developers
+
+- **Checked replacement:** writers of existing files in `amby-core` and the desktop commands use `atomic_fs::replace_bytes`, which takes the shared `.amby/text-write.lock` and compares the current bytes right before the rename. The lock can be held for a whole operation (`paths::hold_text_write`), and taking it twice is an error instead of a hang.
+- **Plugin files:** `api.getFileRevision(path)` and `api.writeFile(path, contents, { expectedRevision })` let a plugin refuse to replace a file that changed since it was read. `writeFile` resolves to the new revision. The plugin API README has an example.
 
 - **Package manager:** the 5,200-line backend file is split into focused files (manifest, verification, installation, publication, versions, GitHub, community) with no change in behaviour. The database projection (2,200 lines) is split the same way into rebuild, incremental, inputs, publication, insert, keys and diagnostics.
 - **Import boundaries:** lint now fails when app code imports native file access or generated bindings outside the storage layer, when `src/lib` imports UI components, or when the plugin API imports app internals. Today's exceptions are listed in `eslint.config.js`.

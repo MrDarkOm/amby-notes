@@ -300,7 +300,14 @@ fn rollback_attempted_steps(
         journal.steps[index].status = "rolledBack".to_owned();
     }
     for (index, record_path, backup) in restores {
-        frontmatter::atomic_write_bytes(&record_path, &backup)?;
+        let written = fs::read(&record_path).map_err(|error| error.to_string())?;
+        if raw_revision(&written) != journal.steps[index].target_revision {
+            return Err(format!(
+                "record changed after the batch: {}",
+                record_path.display()
+            ));
+        }
+        crate::atomic_fs::replace_bytes(container, &record_path, &written, &backup)?;
         journal.steps[index].status = "rolledBack".to_owned();
     }
     journal.status = "rolledBack".to_owned();
@@ -710,12 +717,6 @@ impl BatchRecovery {
         })
     }
 
-    /// Restores the original bytes after a failed source write. The error
-    /// names the journal when the restore itself was incomplete.
-    pub(super) fn roll_back(self) -> Result<(), String> {
-        rollback_batch_journal(&self.vault, &self.journal_path, self.journal)
-    }
-
     /// Writes the planned notes in order, each only while it still holds the bytes that were
     /// backed up. On a failure the notes already written are restored and the refusal is
     /// returned; a note that someone else changed meanwhile is left as it is.
@@ -726,15 +727,17 @@ impl BatchRecovery {
     ) -> Result<Self, Refusal> {
         for (index, (path, bytes, pre_bytes, _)) in planned.iter().enumerate() {
             before_write(index);
-            let mut changed = false;
-            let written = crate::atomic_fs::atomic_write_bytes_checked(path, bytes, || {
-                if fs::read(path).is_ok_and(|current| current == *pre_bytes) {
-                    return Ok(());
+            let Err(error) = crate::atomic_fs::replace_bytes(&self.vault, path, pre_bytes, bytes)
+            else {
+                continue;
+            };
+            let changed = error == crate::atomic_fs::ReplaceError::Changed;
+            let error = match error {
+                crate::atomic_fs::ReplaceError::Changed => {
+                    format!("record changed meanwhile: {}", path.display())
                 }
-                changed = true;
-                Err(format!("record changed meanwhile: {}", path.display()))
-            });
-            let Err(error) = written else { continue };
+                crate::atomic_fs::ReplaceError::Failed(error) => error,
+            };
             // A write that reports an error may still have published its bytes.
             let attempted = if changed { index } else { index + 1 };
             let reason = if changed {

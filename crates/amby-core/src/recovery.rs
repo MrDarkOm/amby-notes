@@ -306,8 +306,23 @@ pub fn list_recovery(vault: &Path) -> Result<Vec<RecoveryEntry>, String> {
     Ok(entries)
 }
 
-/// Clean expired and corrupt entries and enforce storage limits.
-/// Returns the number of removed files.
+/// Renames a draft that cannot be read, so it is not looked at again; never over another file.
+fn set_unreadable_aside(path: &Path) -> bool {
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    (0..100)
+        .map(|number| path.with_file_name(format!("{name}.unreadable-{number}")))
+        .find(|target| fs::symlink_metadata(target).is_err())
+        .is_some_and(|target| match fs::rename(path, &target) {
+            Ok(()) => true,
+            Err(error) => {
+                tracing::warn!(event = "recovery_draft_quarantine_failed", %error);
+                false
+            }
+        })
+}
+
+/// Clean expired entries, set unreadable ones aside and enforce storage limits.
+/// Returns the number of files that are no longer drafts.
 pub fn sweep_expired_recovery(vault: &Path) -> Result<usize, String> {
     let _lock = recovery_io_lock().lock_or_recover();
     let root = recovery_root(vault);
@@ -332,8 +347,9 @@ pub fn sweep_expired_recovery(vault: &Path) -> Result<usize, String> {
                         }
                     }
                     Err(_) => {
-                        // Corrupted or invalid JSON.
-                        if fs::remove_file(&path).is_ok() {
+                        // Damaged, or written by a newer Amby. It may be the only copy of the text, so
+                        // it leaves the list of drafts and stays on the disk.
+                        if set_unreadable_aside(&path) {
                             removed += 1;
                         }
                     }
@@ -500,10 +516,19 @@ mod tests {
         // Reading directly returns None due to failed integrity validation
         assert!(read_recovery(&vault, id, None).unwrap().is_none());
 
-        // Sweep removes corrupted file
+        // The sweep takes it out of the drafts and keeps its bytes.
+        let damaged = fs::read(&file_path).unwrap();
         let swept = sweep_expired_recovery(&vault).unwrap();
         assert_eq!(swept, 1);
         assert!(!file_path.exists());
+        let aside = root.join(format!("{id}.json.unreadable-0"));
+        assert_eq!(fs::read(&aside).unwrap(), damaged);
+
+        // A second one of the same note does not replace the first.
+        fs::write(&file_path, b"{ torn").unwrap();
+        assert_eq!(sweep_expired_recovery(&vault).unwrap(), 1);
+        assert_eq!(fs::read(&aside).unwrap(), damaged);
+        assert_eq!(sweep_expired_recovery(&vault).unwrap(), 0);
 
         fs::remove_dir_all(vault).unwrap();
     }

@@ -911,8 +911,18 @@ export class DesktopAdapter implements StoragePort {
     return unwrapCommand(commands.readNote(noteId, operationId ?? null))
   }
 
-  async writeFile(path: string, content: string, expectedRevision?: string): Promise<string> {
-    const result = await commands.writeFile(path, content, expectedRevision ?? null)
+  async writeFile(
+    path: string,
+    content: string,
+    expectedRevision?: string,
+    overwritesConflict = false,
+  ): Promise<string> {
+    const result = await commands.writeFile(
+      path,
+      content,
+      expectedRevision ?? null,
+      overwritesConflict,
+    )
     if (result.status === "error") {
       if (result.error.kind === "revisionConflict") {
         throw new FileRevisionConflictError(result.error.actual_revision)

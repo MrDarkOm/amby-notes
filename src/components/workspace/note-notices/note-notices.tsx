@@ -69,6 +69,7 @@ function NoteNoticesOf({
   const externalConflict = useDocStore((state) => state.externalConflicts[document.id])
   const openConflictDialog = useDocStore((state) => state.openConflictDialog)
   const saveFailed = useNoteNoticesStore((state) => Boolean(state.saveFailed[document.id]))
+  const layerConflict = useNoteNoticesStore((state) => state.layerConflicts[document.id])
   const propertyFailed = useNoteNoticesStore((state) => Boolean(state.propertyFailed[document.id]))
   const recoveryProblem = useNoteNoticesStore((state) => state.recoveryProblems[document.id])
   const draftOffer = useNoteNoticesStore((state) => state.draftOffers[document.id])
@@ -276,6 +277,25 @@ function NoteNoticesOf({
               variant="outline"
               onClick={() => openConflictDialog(document.id)}
             >
+              {t("conflict.resolveConflict")}
+            </Button>
+          }
+        />
+      ),
+    })
+  }
+  if (layerConflict && !document.externallyDeleted) {
+    notices.push({
+      id: "layer-change",
+      card: (
+        <Card
+          key="layer-change"
+          testId="note-notice-layer-change"
+          level="decision"
+          title={t("conflict.pausedAutosaveBannerTitle")}
+          lines={[t("conflict.pausedAutosaveBannerDescription")]}
+          actions={
+            <Button type="button" size="sm" variant="outline" onClick={layerConflict.ask}>
               {t("conflict.resolveConflict")}
             </Button>
           }

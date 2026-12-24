@@ -82,7 +82,7 @@ export class FileRevisionTracker {
     }
     try {
       const current = await getFileRevision(path)
-      this.revisions.set(path, await writeFile(path, content, operationId, current))
+      this.revisions.set(path, await writeFile(path, content, operationId, current, true))
     } catch (error) {
       if (!(error instanceof FileRevisionConflictError)) throw error
       // Changed again while asking: stop and let the user decide again later.

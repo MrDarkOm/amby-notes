@@ -298,6 +298,14 @@ export type PathsMovedListener = (vault: string, changes: PathChange[]) => void
 
 export type PluginCapability = "commands" | "editor" | "settings" | "ai" | "dictation"
 
+export interface PluginWriteOptions {
+  /**
+   * The revision (`getFileRevision`) the new contents were made from. When the file has another one
+   * by now, nothing is written and the promise rejects with an error named `FileRevisionConflictError`.
+   */
+  expectedRevision?: string
+}
+
 export interface ExtensionApi {
   context: ModuleHostContext
   /** @deprecated Permissions are not checked: always true. */
@@ -307,9 +315,12 @@ export interface ExtensionApi {
   /** Whether a capability works in this version and on this system. */
   supports: (capability: PluginCapability) => boolean
 
-  // Vault file operations (confined to current vault, guarded by vault.read / vault.write)
+  // Vault file operations (confined to the current vault)
   readFile: (relPath: string) => Promise<string>
-  writeFile: (relPath: string, contents: string) => Promise<void>
+  /** The revision of a file; an empty string when there is no file. Take it before `readFile`. */
+  getFileRevision: (relPath: string) => Promise<string>
+  /** Writes the file and resolves to its new revision. */
+  writeFile: (relPath: string, contents: string, options?: PluginWriteOptions) => Promise<string>
 
   // Plugin-scoped localization resources (registered under namespace `context.moduleId`)
   i18n: {

@@ -161,16 +161,80 @@ pub(crate) fn open_vault_lock(vault: &Path, relative: &str) -> Result<fs::File, 
 
 const TEXT_LOCK: &str = ".amby/text-write.lock";
 
-/// Coordinate simple text writes with the desktop save revision check.
-pub fn lock_text_write(vault: &Path) -> Result<fs::File, String> {
-    lock_vault_file(vault, TEXT_LOCK)
+thread_local! {
+    /// The vaults whose text lock this thread holds: a second `flock` of the same file would
+    /// wait for the first one forever.
+    static HELD_TEXT_LOCKS: std::cell::RefCell<Vec<PathBuf>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The text lock of a vault, released on drop by the thread that took it.
+#[derive(Debug)]
+pub struct TextWriteLock {
+    vault: PathBuf,
+    _file: fs::File,
+    _this_thread: std::marker::PhantomData<*const ()>,
+}
+
+impl TextWriteLock {
+    fn new(vault: &Path, file: fs::File) -> Self {
+        let vault = lock_key(vault);
+        HELD_TEXT_LOCKS.with(|held| held.borrow_mut().push(vault.clone()));
+        Self {
+            vault,
+            _file: file,
+            _this_thread: std::marker::PhantomData,
+        }
+    }
+}
+
+impl Drop for TextWriteLock {
+    fn drop(&mut self) {
+        HELD_TEXT_LOCKS.with(|held| {
+            let mut held = held.borrow_mut();
+            if let Some(index) = held.iter().rposition(|vault| *vault == self.vault) {
+                held.remove(index);
+            }
+        });
+    }
+}
+
+fn lock_key(vault: &Path) -> PathBuf {
+    vault.canonicalize().unwrap_or_else(|_| vault.to_path_buf())
+}
+
+/// Coordinate simple text writes with the desktop save revision check. Every writer of a note or
+/// of a synced file holds it from its last look at the file until the replacement: the desktop,
+/// the CLI, MCP and sync are kept apart by nothing else (`mutation_gate` is one process only).
+pub fn lock_text_write(vault: &Path) -> Result<TextWriteLock, String> {
+    if holds_text_write(vault) {
+        // Waiting for ourselves would hang the operation for good.
+        return Err("The text lock is held by this operation already".to_owned());
+    }
+    Ok(TextWriteLock::new(
+        vault,
+        lock_vault_file(vault, TEXT_LOCK)?,
+    ))
+}
+
+/// [`lock_text_write`] for code that also runs inside an operation holding the lock: `None` when
+/// this thread has it already.
+pub fn hold_text_write(vault: &Path) -> Result<Option<TextWriteLock>, String> {
+    if holds_text_write(vault) {
+        return Ok(None);
+    }
+    lock_text_write(vault).map(Some)
+}
+
+fn holds_text_write(vault: &Path) -> bool {
+    let key = lock_key(vault);
+    HELD_TEXT_LOCKS.with(|held| held.borrow().contains(&key))
 }
 
 /// An index transaction must never wait for a writer that may need SQLite.
-pub(crate) fn try_lock_text_write(vault: &Path) -> Result<Option<fs::File>, String> {
+pub(crate) fn try_lock_text_write(vault: &Path) -> Result<Option<TextWriteLock>, String> {
     let file = open_vault_lock(vault, TEXT_LOCK)?;
     match file.try_lock() {
-        Ok(()) => Ok(Some(file)),
+        Ok(()) => Ok(Some(TextWriteLock::new(vault, file))),
         Err(fs::TryLockError::WouldBlock) => Ok(None),
         Err(fs::TryLockError::Error(error)) => Err(error.to_string()),
     }

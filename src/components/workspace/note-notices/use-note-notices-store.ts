@@ -24,6 +24,13 @@ interface NoteNoticesState {
    */
   recoveryProblems: Record<string, "write" | "read">
   setRecoveryProblem: (fileId: string, problem: "write" | "read" | null) => void
+  /**
+   * Notes (by document id) whose canvas or sketch was changed by another program and whose save waits for
+   * a choice, with what asks the question again. Ends with a save, or when the layer is loaded again.
+   */
+  layerConflicts: Record<string, { path: string; ask: () => void }>
+  setLayerConflict: (fileId: string, conflict: { path: string; ask: () => void }) => void
+  clearLayerConflict: (path: string) => void
   /** Unsaved drafts waiting for an answer, by document id. The note is read only until it comes. */
   draftOffers: Record<string, DraftOffer>
   /** Paths (in the vault) of open notes that came back after a deletion made here. */
@@ -65,6 +72,15 @@ export const useNoteNoticesStore = create<NoteNoticesState>((set) => ({
       if (state.recoveryProblems[fileId] === (problem ?? undefined)) return state
       const { [fileId]: _gone, ...rest } = state.recoveryProblems
       return { recoveryProblems: problem ? { ...rest, [fileId]: problem } : rest }
+    }),
+  layerConflicts: {},
+  setLayerConflict: (fileId, conflict) =>
+    set((state) => ({ layerConflicts: { ...state.layerConflicts, [fileId]: conflict } })),
+  clearLayerConflict: (path) =>
+    set((state) => {
+      const rest = Object.entries(state.layerConflicts).filter(([, item]) => item.path !== path)
+      if (rest.length === Object.keys(state.layerConflicts).length) return state
+      return { layerConflicts: Object.fromEntries(rest) }
     }),
   draftOffers: {},
   restored: [],

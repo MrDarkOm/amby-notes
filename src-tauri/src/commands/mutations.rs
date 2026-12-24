@@ -1619,7 +1619,7 @@ fn retitle_renamed_note(
         crate::history::RENAME_REASON,
     )?
     .ok_or("The retitle kept no version")?;
-    frontmatter::atomic_write_bytes(note_path, next.as_bytes())?;
+    amby_core::atomic_fs::replace_bytes(vault, note_path, original.as_bytes(), next.as_bytes())?;
     Ok(Some(RewrittenNote {
         path: path_string(note_path),
         snapshot_id,

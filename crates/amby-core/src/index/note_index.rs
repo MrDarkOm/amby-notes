@@ -59,6 +59,8 @@ pub struct PreparedNoteWrite {
     pub frontmatter_tags: Vec<String>,
     pub links: Vec<(String, String, String)>,
     pub persisted_bytes: Vec<u8>,
+    /// The bytes the save was made from: it replaces nothing else.
+    pub previous_bytes: Vec<u8>,
     pub preserve_opaque_bytes: bool,
 }
 
@@ -457,6 +459,7 @@ pub fn prepare_note_write_from_path(
         frontmatter_tags: parsed_next.frontmatter_tags,
         links: extract_links(&parsed_next.body),
         persisted_bytes,
+        previous_bytes: current.into_bytes(),
         preserve_opaque_bytes: opaque,
     })
 }
@@ -504,6 +507,20 @@ pub fn prepare_opaque_note_text(
     }
 }
 
+/// Another program wrote the note between the check and the replacement: the same conflict as if it
+/// had been a moment earlier.
+fn changed_meanwhile(prepared: &PreparedNoteWrite) -> WriteNoteError {
+    match fs::read_to_string(&prepared.path) {
+        Ok(current) if prepared.preserve_opaque_bytes => WriteNoteError::RevisionConflict {
+            actual_revision: body_revision(&current),
+        },
+        Ok(current) => WriteNoteError::RevisionConflict {
+            actual_revision: body_revision(&frontmatter::parse_markdown(&current).body),
+        },
+        Err(error) => WriteNoteError::failed(error.to_string()),
+    }
+}
+
 pub fn commit_prepared_note_write(
     vault: &Path,
     prepared: PreparedNoteWrite,
@@ -516,8 +533,16 @@ pub fn commit_prepared_note_write(
         history_reason,
     )
     .map_err(WriteNoteError::failed)?;
-    frontmatter::atomic_write_bytes(&prepared.path, &prepared.persisted_bytes)
-        .map_err(WriteNoteError::failed)?;
+    crate::atomic_fs::replace_bytes(
+        vault,
+        &prepared.path,
+        &prepared.previous_bytes,
+        &prepared.persisted_bytes,
+    )
+    .map_err(|error| match error {
+        crate::atomic_fs::ReplaceError::Changed => changed_meanwhile(&prepared),
+        crate::atomic_fs::ReplaceError::Failed(error) => WriteNoteError::failed(error),
+    })?;
     // Hash the exact bytes already prepared for publication. This avoids a
     // second disk read and keeps the CAS token tied to what atomic_write_bytes
     // actually published.
@@ -659,7 +684,7 @@ pub fn prepare_note_at_path_with_identities(
             }
         };
         history::snapshot_before_write(vault, path, next.as_bytes(), "id-assignment")?;
-        frontmatter::atomic_write_bytes(path, next.as_bytes())?;
+        crate::atomic_fs::replace_bytes(vault, path, content.as_bytes(), next.as_bytes())?;
         let reparsed = frontmatter::parse_markdown(&next);
         (id, reparsed.body)
     };
