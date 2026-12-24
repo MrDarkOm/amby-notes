@@ -464,7 +464,8 @@ Matching versions of Amby coordinate CLI edits, desktop text saves, history rest
 and incoming Markdown replacements with the local `.amby/text-write.lock` advisory
 lock. History operations share `.amby/history/.lock` across processes. These empty
 coordination files stay in place so processes lock the same filesystem entry. A CLI
-edit compares the prepared source bytes again immediately before publication.
+edit, like a property, link or database edit of the desktop, compares the source bytes again
+immediately before publication.
 External editors and older Amby versions can still write without this lock.
 
 Autosave work is serialized per file. A completed older write cannot clear the
@@ -684,8 +685,9 @@ text is saved; a draft nobody was told about is offered when the note is opened 
 
 Writes use atomic no-truncate publication. Draft entries are subject to per-entry
 size limits (5 MB), vault-wide storage caps (50 MB), entry count limits (100
-entries), and a 14-day TTL. On startup and vault activation, expired or corrupted
-entries are automatically swept, and quota limits are enforced by pruning the
+entries), and a 14-day TTL. On startup and vault activation, expired
+entries are swept, an entry that cannot be read is renamed to `<name>.json.unreadable-<N>` and
+kept, and quota limits are enforced by pruning the
 oldest drafts. When opening a document with an unpersisted draft differing from
 the on-disk version, Amby prompts the user to restore the recovered text. Tabs
 restored from the previous session use the same recovery-aware load path as an

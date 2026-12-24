@@ -76,7 +76,13 @@ export interface StoragePort
   readFile(path: string): Promise<string>
   readNote(vaultPath: string, noteId: string, operationId?: string): Promise<NoteReadOutcome>
   /** Returns the new revision. `expectedRevision` makes the write conditional. */
-  writeFile(path: string, content: string, expectedRevision?: string): Promise<string>
+  /** `overwritesConflict`: the person chose to replace another program's version, which is always kept. */
+  writeFile(
+    path: string,
+    content: string,
+    expectedRevision?: string,
+    overwritesConflict?: boolean,
+  ): Promise<string>
   /** SHA-256 of the raw bytes, or "" when the file does not exist. */
   getFileRevision(path: string): Promise<string>
   writeNote(

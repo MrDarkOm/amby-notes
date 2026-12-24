@@ -431,7 +431,8 @@ export class ModuleHost {
       hasPermission: (p) => broker.hasPermission(p),
       requirePermission: (p) => broker.requirePermission(p),
       readFile: (relPath) => broker.readFile(relPath),
-      writeFile: (relPath, contents) => broker.writeFile(relPath, contents),
+      getFileRevision: (relPath) => broker.getFileRevision(relPath),
+      writeFile: (relPath, contents, options) => broker.writeFile(relPath, contents, options),
       i18n: {
         addResources: (lang, bundle) => {
           i18n.addResourceBundle(lang, canonicalId, bundle, true, true)

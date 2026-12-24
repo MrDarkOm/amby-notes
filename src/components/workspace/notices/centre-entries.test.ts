@@ -29,6 +29,7 @@ function input(patch: Partial<CentreInput> = {}): CentreInput {
     openDocs: {},
     externalConflicts: {},
     saveFailed: {},
+    layerConflicts: {},
     propertyFailed: {},
     draftOffers: {},
     remoteDeleted: [],
@@ -109,6 +110,7 @@ describe("the copies of the cards of the open notes", () => {
     ["save-failed", "danger", { saveFailed: { n: true } }],
     ["property-failed", "danger", { propertyFailed: { n: { path: "/vault/Заметки/n.md" } } }],
     ["external-change", "decision", { externalConflicts: { n: {} } }],
+    ["external-change", "decision", { layerConflicts: { n: {} } }],
     ["draft", "decision", { draftOffers: { n: { accept() {}, reject() {} } } }],
   ])("has the %s of an open note as %s, with a way to the note", (card, level, patch) => {
     const { decision } = deriveCentre(

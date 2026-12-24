@@ -289,12 +289,17 @@ pub(super) fn write_file_safe(
             let prepared = env
                 .watcher
                 .prepare_write([(&path, self_write::fingerprint_for_bytes(bytes))]);
-            match frontmatter::atomic_write_bytes(path, bytes) {
+            match crate::atomic_fs::replace_bytes(env.vault, path, &current, bytes) {
                 Ok(()) => {
                     env.watcher.confirm_prepared_write(&prepared);
                     Ok(())
                 }
-                Err(error) => {
+                Err(crate::atomic_fs::ReplaceError::Changed) => {
+                    env.watcher.cancel_prepared_write(&prepared);
+                    let now = fs::read(path).map_err(|e| Interrupt::Error(e.to_string()))?;
+                    Err(Interrupt::Conflict(raw_revision(&now)))
+                }
+                Err(crate::atomic_fs::ReplaceError::Failed(error)) => {
                     env.watcher.cancel_prepared_write(&prepared);
                     if committed(path, planned_revision) {
                         Ok(())

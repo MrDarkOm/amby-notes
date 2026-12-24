@@ -329,7 +329,7 @@ impl MovedFolderMetadata {
 
 /// A checked pair of sidecar updates prepared before moving a folder.
 pub(crate) struct FolderRemap {
-    _lock: Option<fs::File>,
+    _lock: Option<paths::TextWriteLock>,
     changes: Vec<SidecarChange>,
 }
 

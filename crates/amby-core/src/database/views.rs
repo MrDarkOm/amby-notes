@@ -69,11 +69,18 @@ fn json_bytes(value: &Value) -> Result<Vec<u8>, Refusal> {
     Ok(bytes)
 }
 
-fn publish_existing(watcher: &SelfWriteTracker, path: &Path, bytes: &[u8]) -> Result<(), Refusal> {
+/// Writes over the view or the manifest the change was made from, and over nothing else.
+fn publish_existing(
+    vault: &Path,
+    watcher: &SelfWriteTracker,
+    path: &Path,
+    before: &[u8],
+    bytes: &[u8],
+) -> Result<(), Refusal> {
     let prepared = watcher.prepare_write([(path, self_write::fingerprint_for_bytes(bytes))]);
-    if let Err(error) = frontmatter::atomic_write_bytes(path, bytes) {
+    if let Err(error) = crate::atomic_fs::replace_bytes(vault, path, before, bytes) {
         watcher.cancel_prepared_write(&prepared);
-        return Err(Refusal::storage(error));
+        return Err(error.into());
     }
     watcher.confirm_prepared_write(&prepared);
     Ok(())
@@ -233,7 +240,7 @@ fn create_view_inner(
             "Unsupported view layout",
         ));
     }
-    let (container, _original_manifest, parsed_manifest) =
+    let (container, original_manifest, parsed_manifest) =
         read_manifest(vault, &request.database_id)?;
     ensure_writable_manifest(&parsed_manifest, &request.expected_manifest_revision)?;
     if let Some(group) = group_property_id {
@@ -289,7 +296,13 @@ fn create_view_inner(
     let manifest_bytes = json_bytes(&serde_json::to_value(&manifest)?)?;
     crate::history::snapshot_before_write(vault, &manifest_path, &manifest_bytes, "database-view")
         .map_err(Refusal::storage)?;
-    publish_existing(watcher, &manifest_path, &manifest_bytes)?;
+    publish_existing(
+        vault,
+        watcher,
+        &manifest_path,
+        &original_manifest,
+        &manifest_bytes,
+    )?;
     document(&request.database_id, &view_bytes)
 }
 
@@ -306,7 +319,8 @@ pub fn rename_view(
             "View name is invalid",
         ));
     }
-    let (container, _, parsed_manifest) = read_manifest(vault, &request.database_id)?;
+    let (container, original_manifest, parsed_manifest) =
+        read_manifest(vault, &request.database_id)?;
     if parsed_manifest.value.locked {
         return Err(Refusal::new(FailureReason::Locked, "Database is locked"));
     }
@@ -334,7 +348,13 @@ pub fn rename_view(
             "database-view",
         )
         .map_err(Refusal::storage)?;
-        publish_existing(watcher, &manifest_path, &next_manifest_bytes)?;
+        publish_existing(
+            vault,
+            watcher,
+            &manifest_path,
+            &original_manifest,
+            &next_manifest_bytes,
+        )?;
         return Ok(DatabaseViewMutationResult {
             database_id: request.database_id.clone(),
             view_id: request.view_id.clone(),
@@ -353,7 +373,7 @@ pub fn rename_view(
     let next = json_bytes(&value)?;
     crate::history::snapshot_before_write(vault, &path, &next, "database-view")
         .map_err(Refusal::storage)?;
-    publish_existing(watcher, &path, &next)?;
+    publish_existing(vault, watcher, &path, &bytes, &next)?;
     Ok(DatabaseViewMutationResult {
         database_id: request.database_id.clone(),
         view_id: request.view_id.clone(),
@@ -369,7 +389,8 @@ pub fn update_view_config(
     request: &UpdateDatabaseViewConfigRequest,
 ) -> Result<DatabaseViewMutationResult, Refusal> {
     super::recovery_scope::ensure_databases_writable(vault, &[request.database_id.as_str()])?;
-    let (container, _, parsed_manifest) = read_manifest(vault, &request.database_id)?;
+    let (container, original_manifest, parsed_manifest) =
+        read_manifest(vault, &request.database_id)?;
     if parsed_manifest.value.locked {
         return Err(Refusal::new(FailureReason::Locked, "Database is locked"));
     }
@@ -416,7 +437,13 @@ pub fn update_view_config(
             "database-view",
         )
         .map_err(Refusal::storage)?;
-        publish_existing(watcher, &manifest_path, &next_manifest_bytes)?;
+        publish_existing(
+            vault,
+            watcher,
+            &manifest_path,
+            &original_manifest,
+            &next_manifest_bytes,
+        )?;
         return Ok(DatabaseViewMutationResult {
             database_id: request.database_id.clone(),
             view_id: request.view_id.clone(),
@@ -433,7 +460,7 @@ pub fn update_view_config(
     let next_bytes = json_bytes(&serde_json::to_value(&next)?)?;
     crate::history::snapshot_before_write(vault, &path, &next_bytes, "database-view")
         .map_err(Refusal::storage)?;
-    publish_existing(watcher, &path, &next_bytes)?;
+    publish_existing(vault, watcher, &path, &current, &next_bytes)?;
     Ok(DatabaseViewMutationResult {
         database_id: request.database_id.clone(),
         view_id: request.view_id.clone(),
@@ -449,7 +476,7 @@ pub fn duplicate_view(
     request: &DatabaseViewRequest,
 ) -> Result<DatabaseViewDocument, Refusal> {
     super::recovery_scope::ensure_databases_writable(vault, &[request.database_id.as_str()])?;
-    let (container, _original_manifest, manifest) = read_manifest(vault, &request.database_id)?;
+    let (container, original_manifest, manifest) = read_manifest(vault, &request.database_id)?;
     let expected_manifest = request
         .expected_manifest_revision
         .as_deref()
@@ -483,7 +510,13 @@ pub fn duplicate_view(
             "database-view",
         )
         .map_err(Refusal::storage)?;
-        publish_existing(watcher, &manifest_path, &next_manifest_bytes)?;
+        publish_existing(
+            vault,
+            watcher,
+            &manifest_path,
+            &original_manifest,
+            &next_manifest_bytes,
+        )?;
         let dup_view_bytes = view_bytes(&dup_view)?;
         return document(&request.database_id, &dup_view_bytes);
     }
@@ -513,10 +546,12 @@ pub fn duplicate_view(
         watcher.cancel_prepared_write(&prepared);
         return Err(error);
     }
-    if let Err(error) = frontmatter::atomic_write_bytes(&manifest_path, &next_manifest) {
+    if let Err(error) =
+        crate::atomic_fs::replace_bytes(vault, &manifest_path, &original_manifest, &next_manifest)
+    {
         let _ = fs::remove_file(&path);
         watcher.cancel_prepared_write(&prepared);
-        return Err(Refusal::storage(error));
+        return Err(error.into());
     }
     watcher.confirm_prepared_write(&prepared);
     document(&request.database_id, &next_view)
@@ -575,7 +610,13 @@ pub fn delete_view(
             "database-view",
         )
         .map_err(Refusal::storage)?;
-        publish_existing(watcher, &manifest_path, &next_manifest_bytes)?;
+        publish_existing(
+            vault,
+            watcher,
+            &manifest_path,
+            &original_manifest,
+            &next_manifest_bytes,
+        )?;
         let path = view_path(&container, &request.view_id);
         if path.is_file() {
             let _ = fs::remove_file(&path);
@@ -607,10 +648,19 @@ pub fn delete_view(
         "database-view",
     )
     .map_err(Refusal::storage)?;
-    frontmatter::atomic_write_bytes(&manifest_path, &next_manifest_bytes)
-        .map_err(Refusal::storage)?;
+    crate::atomic_fs::replace_bytes(
+        vault,
+        &manifest_path,
+        &original_manifest,
+        &next_manifest_bytes,
+    )?;
     if let Err(error) = fs::remove_file(&path) {
-        let _ = frontmatter::atomic_write_bytes(&manifest_path, &original_manifest);
+        let _ = crate::atomic_fs::replace_bytes(
+            vault,
+            &manifest_path,
+            &next_manifest_bytes,
+            &original_manifest,
+        );
         return Err(Refusal::new(FailureReason::Io, error.to_string()));
     }
     let _ = watcher;
@@ -629,7 +679,7 @@ pub fn reorder_views(
     request: &ReorderDatabaseViewsRequest,
 ) -> Result<DatabaseViewMutationResult, Refusal> {
     super::recovery_scope::ensure_databases_writable(vault, &[request.database_id.as_str()])?;
-    let (container, _, manifest) = read_manifest(vault, &request.database_id)?;
+    let (container, original_manifest, manifest) = read_manifest(vault, &request.database_id)?;
     ensure_writable_manifest(&manifest, &request.expected_manifest_revision)?;
     let existing = manifest.value.view_order.clone();
     let requested = request
@@ -661,7 +711,7 @@ pub fn reorder_views(
     let path = super::discovery::manifest_path_for_container(&container);
     crate::history::snapshot_before_write(vault, &path, &bytes, "database-view")
         .map_err(Refusal::storage)?;
-    publish_existing(watcher, &path, &bytes)?;
+    publish_existing(vault, watcher, &path, &original_manifest, &bytes)?;
     Ok(DatabaseViewMutationResult {
         database_id: request.database_id.clone(),
         view_id: String::new(),
@@ -677,7 +727,7 @@ pub fn set_default_view(
     request: &DatabaseViewRequest,
 ) -> Result<DatabaseViewMutationResult, Refusal> {
     super::recovery_scope::ensure_databases_writable(vault, &[request.database_id.as_str()])?;
-    let (container, _, manifest) = read_manifest(vault, &request.database_id)?;
+    let (container, original_manifest, manifest) = read_manifest(vault, &request.database_id)?;
     let expected_manifest = request
         .expected_manifest_revision
         .as_deref()
@@ -717,7 +767,7 @@ pub fn set_default_view(
     let path = super::discovery::manifest_path_for_container(&container);
     crate::history::snapshot_before_write(vault, &path, &bytes, "database-view")
         .map_err(Refusal::storage)?;
-    publish_existing(watcher, &path, &bytes)?;
+    publish_existing(vault, watcher, &path, &original_manifest, &bytes)?;
     Ok(DatabaseViewMutationResult {
         database_id: request.database_id.clone(),
         view_id: request.view_id.clone(),

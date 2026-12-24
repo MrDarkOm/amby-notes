@@ -295,7 +295,12 @@ fn write_header(root: &Path, target: &Target, updated: &str) -> Result<(), &'sta
         frontmatter::text_bytes_for_write(&target.file, updated).map_err(|_| "unavailable")?;
     crate::history::snapshot_before_write(root, &target.file, &bytes, "cli-property")
         .map_err(|_| "historyFailed")?;
-    frontmatter::atomic_write_bytes(&target.file, &bytes).map_err(|_| "unavailable")
+    crate::atomic_fs::replace_bytes(root, &target.file, target.text.as_bytes(), &bytes).map_err(
+        |error| match error {
+            crate::atomic_fs::ReplaceError::Changed => "revisionConflict",
+            crate::atomic_fs::ReplaceError::Failed(_) => "unavailable",
+        },
+    )
 }
 
 /// The text with an empty header when it has none, keeping a BOM and the line ending.

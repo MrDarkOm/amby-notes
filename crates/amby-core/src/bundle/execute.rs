@@ -383,7 +383,7 @@ pub(super) fn rewrite_manifest_name(manifest_path: &Path, name: &str) -> Result<
     let Some(pretty) = render_manifest_name(&bytes, name)? else {
         return Ok(());
     };
-    crate::frontmatter::atomic_write_bytes(manifest_path, pretty.as_bytes()).map_err(|error| {
+    crate::atomic_fs::replace_unchanged(manifest_path, &bytes, pretty.as_bytes()).map_err(|error| {
         format!("Renamed, but could not update the database manifest name: {error}")
     })
 }

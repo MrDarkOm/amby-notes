@@ -287,7 +287,7 @@ pub(super) fn assign_missing_identities(
 fn assign_identities_locked(
     vault: &Path,
     notes: &mut [ScannedNote],
-    _text_write: fs::File,
+    _text_write: crate::paths::TextWriteLock,
 ) -> Result<(), String> {
     crate::structural::ensure_clean_for_text_edit(vault).map_err(str::to_owned)?;
     // Bound the extra text retained while sharing a history manifest write. A
@@ -344,15 +344,19 @@ fn publish_identities(vault: &Path, batch: &mut Vec<IdentityWrite<'_>>) -> Resul
         } = write;
         // Other editors do not hold our text lock. Never publish over a change
         // since planning, including when history is disabled or a file vanished.
-        if snapshot.is_some_and(|s| s.bytes != content.as_bytes())
-            || fs::read(&note.path).map_err(|e| e.to_string())? != content.as_bytes()
-        {
+        if snapshot.is_some_and(|s| s.bytes != content.as_bytes()) {
             return Err(format!(
                 "Note changed during ID assignment: {}",
                 note.rel_path
             ));
         }
-        frontmatter::atomic_write_bytes(&note.path, next.as_bytes())?;
+        crate::atomic_fs::replace_bytes(vault, &note.path, content.as_bytes(), next.as_bytes())
+            .map_err(|error| match error {
+                crate::atomic_fs::ReplaceError::Changed => {
+                    format!("Note changed during ID assignment: {}", note.rel_path)
+                }
+                crate::atomic_fs::ReplaceError::Failed(error) => error,
+            })?;
         let parsed = frontmatter::parse_markdown(&next);
         let FileStamp {
             mtime,

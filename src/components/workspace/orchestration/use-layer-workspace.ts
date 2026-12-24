@@ -70,6 +70,19 @@ export function useLayerWorkspace(
   const vaultGenerationRef = React.useRef({ generation })
   vaultGenerationRef.current.generation = generation
 
+  /** Layers whose save waits because the person did not overwrite another program's version. */
+  const conflictedRef = React.useRef(new Set<string>())
+  const holdForChoice = (key: AutosaveKey, path: string) => {
+    const coordinator = autosaveRef.current?.coordinator
+    if (!coordinator || vaultGenerationRef.current.generation !== key.generation) return
+    coordinator.pause(key)
+    conflictedRef.current.add(path)
+    // Saving again finds the same conflict and asks the same question.
+    const ask = () => coordinator.resume(key)
+    for (const docId of layerDocIds(path))
+      useNoteNoticesStore.getState().setLayerConflict(docId, { path, ask })
+  }
+
   const autosaveRef = React.useRef<{
     generation: number
     coordinator: AutosaveCoordinator<LayerAutosavePayload>
@@ -83,7 +96,7 @@ export function useLayerWorkspace(
         onDiagnostic: recordAutosaveDiagnostic,
         save: ({ key, value, operationId }) =>
           revisionsRef.current.save(value.path, value.json, operationId, () =>
-            autosaveRef.current?.coordinator.pause(key),
+            holdForChoice(key, value.path),
           ),
         onSaveSuccess: ({ key, value }) => {
           const pending = autosaveRef.current?.coordinator.inspect(key)
@@ -92,6 +105,8 @@ export function useLayerWorkspace(
             pending &&
             !pending.dirty
           ) {
+            conflictedRef.current.delete(value.path)
+            useNoteNoticesStore.getState().clearLayerConflict(value.path)
             void discardRecoveryDraft(value.path, recoveryScope)
             const docStore = useDocStore.getState()
             docStore.markSaved(value.path)
@@ -123,6 +138,12 @@ export function useLayerWorkspace(
     (path: string): Promise<string> =>
       loadsRef.current.run(generation, path, async () => {
         deletedRef.current.lift(path)
+        if (conflictedRef.current.delete(path)) {
+          // Opened again after "do not overwrite": the held save ends here, or every later save of
+          // this layer would wait with it. Its content is in the draft that is offered below.
+          autosave.discard(autosaveKey(path))
+          useNoteNoticesStore.getState().clearLayerConflict(path)
+        }
         let diskContent: string
         try {
           await revisionsRef.current.baseline(path)
@@ -206,6 +227,8 @@ export function useLayerWorkspace(
       for (const path of known) {
         autosave.discard(autosaveKey(path))
         revisionsRef.current.forget(path)
+        conflictedRef.current.delete(path)
+        useNoteNoticesStore.getState().clearLayerConflict(path)
         void discardRecoveryDraft(path, recoveryScope)
       }
       if (Object.keys(openBuffersRef.current).some(inside)) {

@@ -77,7 +77,8 @@ export function ExternalConflictDialog() {
           activeConflict.externalRevision ?? document.revision ?? "",
           originWindow,
           undefined,
-          rewriteSnapshot === null ? undefined : { rewritesSource: true },
+          // The version from outside is replaced: it is kept even with the history switched off.
+          { rewritesSource: true },
         )
         settleSourceRewriteSnapshot(activeConflict.fileId, rewriteSnapshot)
         patchDoc(activeConflict.fileId, {

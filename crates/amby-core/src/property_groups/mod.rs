@@ -57,6 +57,8 @@ mod tests_pages_flag;
 #[cfg(test)]
 mod tests_polish;
 #[cfg(test)]
+mod tests_races;
+#[cfg(test)]
 mod tests_scale;
 #[cfg(test)]
 mod tests_take;

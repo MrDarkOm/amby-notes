@@ -43,6 +43,7 @@ const emptyInput: CentreInput = {
   tabbedDocIds: [],
   externalConflicts: {},
   saveFailed: {},
+  layerConflicts: {},
   propertyFailed: {},
   draftOffers: {},
   remoteDeleted: [],

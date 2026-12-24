@@ -8,6 +8,7 @@ use super::links::{
     build_note_lookup, extract_links, normalize_wiki_target, protected_markdown_ranges,
 };
 use super::note_index::relative_path;
+use crate::atomic_fs::{replace_bytes, ReplaceError};
 use crate::frontmatter;
 use crate::history;
 use crate::vault::scan::{is_markdown, is_reserved_directory};
@@ -608,19 +609,47 @@ fn no_version() -> String {
     "The link rewrite kept no version".to_string()
 }
 
-/// The version that holds what `path` holds now. A note that changed since the batch took its
-/// version (another program, or an earlier entry of the plan) is versioned again before the write.
-fn version_of_current_bytes(
+/// How often the links of one note are rewritten again when a program that does not know the text lock
+/// saves it meanwhile.
+const REWRITE_ATTEMPTS: usize = 8;
+
+/// Rewrites the links in the text the note has now. It normally still is what the batch kept a
+/// version of; a note that changed since (another writer, or an earlier entry of the plan) is
+/// rendered and versioned again, so the text that came in stays. `None`: nothing to rewrite now.
+fn rewrite_note(
     vault: &Path,
-    path: &Path,
-    replacement: &[u8],
+    rewrite: &PlannedWikiRewrite,
     taken: history::BatchSnapshot,
-) -> Result<String, String> {
-    if fs::read(path).is_ok_and(|current| current == taken.bytes) {
-        return Ok(taken.id);
+) -> Result<Option<(RecordedRewrite, Vec<u8>)>, String> {
+    let path = &rewrite.source_path;
+    let _text_write = crate::paths::hold_text_write(vault)?;
+    for _ in 0..REWRITE_ATTEMPTS {
+        let original = fs::read_to_string(path).map_err(|error| error.to_string())?;
+        let next = match render_rewrite(rewrite, &original) {
+            Some(next) if next != original => next.into_bytes(),
+            _ => return Ok(None),
+        };
+        let snapshot_id = if original.as_bytes() == taken.bytes {
+            taken.id.clone()
+        } else {
+            history::snapshot_before_write(vault, path, &next, history::LINK_REFACTOR_REASON)?
+                .ok_or_else(no_version)?
+        };
+        match replace_bytes(vault, path, original.as_bytes(), &next) {
+            Ok(()) => {
+                let digest = crate::undo::digest(&next);
+                let note = RecordedRewrite {
+                    path: path.clone(),
+                    snapshot_id,
+                    digest,
+                };
+                return Ok(Some((note, original.into_bytes())));
+            }
+            Err(ReplaceError::Changed) => {}
+            Err(ReplaceError::Failed(error)) => return Err(error),
+        }
     }
-    history::snapshot_before_write(vault, path, replacement, history::LINK_REFACTOR_REASON)?
-        .ok_or_else(no_version)
+    Err(ReplaceError::Changed.to_string())
 }
 
 /// Applies the plan; every note it changes first becomes a kept `link-refactor` version (even with
@@ -629,7 +658,7 @@ pub fn apply_planned_wiki_rewrites_recorded(
     vault: &Path,
     plan: &[PlannedWikiRewrite],
 ) -> Result<Vec<RecordedRewrite>, String> {
-    let mut proposed = Vec::<(PathBuf, String, String)>::new();
+    let mut proposed = Vec::<(&PlannedWikiRewrite, String)>::new();
     for rewrite in plan {
         let original =
             fs::read_to_string(&rewrite.source_path).map_err(|error| error.to_string())?;
@@ -637,7 +666,7 @@ pub fn apply_planned_wiki_rewrites_recorded(
             continue;
         };
         if next != original {
-            proposed.push((rewrite.source_path.clone(), original, next));
+            proposed.push((rewrite, next));
         }
     }
 
@@ -645,7 +674,7 @@ pub fn apply_planned_wiki_rewrites_recorded(
     // the whole plan.
     let items = proposed
         .iter()
-        .map(|(path, _, next)| (path.as_path(), next.as_bytes()))
+        .map(|(rewrite, next)| (rewrite.source_path.as_path(), next.as_bytes()))
         .collect::<Vec<_>>();
     let snapshots =
         history::snapshot_batch_before_write(vault, &items, history::LINK_REFACTOR_REASON)?
@@ -653,29 +682,31 @@ pub fn apply_planned_wiki_rewrites_recorded(
             .map(|snapshot| snapshot.ok_or_else(no_version))
             .collect::<Result<Vec<_>, _>>()?;
 
-    let mut applied = Vec::<(RecordedRewrite, String)>::new();
-    for ((path, original, next), snapshot) in proposed.into_iter().zip(snapshots) {
-        let result = version_of_current_bytes(vault, &path, next.as_bytes(), snapshot)
-            .and_then(|id| frontmatter::atomic_write_bytes(&path, next.as_bytes()).map(|()| id));
-        match result {
-            Ok(snapshot_id) => applied.push((
-                RecordedRewrite {
-                    path,
-                    snapshot_id,
-                    digest: crate::undo::digest(next.as_bytes()),
-                },
-                original,
-            )),
+    let mut applied = Vec::<(RecordedRewrite, Vec<u8>)>::new();
+    for ((rewrite, _), snapshot) in proposed.into_iter().zip(snapshots) {
+        match rewrite_note(vault, rewrite, snapshot) {
+            Ok(Some(done)) => applied.push(done),
+            Ok(None) => {}
             Err(error) => {
-                for (applied, applied_original) in applied.into_iter().rev() {
-                    let _ =
-                        frontmatter::atomic_write_bytes(&applied.path, applied_original.as_bytes());
+                for (note, original) in applied.into_iter().rev() {
+                    put_back(vault, &note, &original);
                 }
                 return Err(error);
             }
         }
     }
     Ok(applied.into_iter().map(|(note, _)| note).collect())
+}
+
+/// Undoes one rewrite unless the note was edited since; the edit stays, its links are the new ones.
+fn put_back(vault: &Path, note: &RecordedRewrite, original: &[u8]) {
+    let written = match fs::read(&note.path) {
+        Ok(bytes) if crate::undo::digest(&bytes) == note.digest => bytes,
+        _ => return,
+    };
+    if let Err(error) = replace_bytes(vault, &note.path, &written, original) {
+        tracing::warn!(event = "link_rewrite_rollback_failed", %error);
+    }
 }
 
 pub fn refactor_links_for_rename(

@@ -22,7 +22,6 @@ use crate::database::discovery::manifest_path_for_container;
 use crate::database::format::{parse_manifest, prepare_json, raw_revision, DatabaseManifest};
 use crate::database::mutations::find_database_container;
 use crate::database::validation::validate_manifest;
-use crate::frontmatter;
 use crate::self_write;
 
 /// The key of the layout in a template object.
@@ -300,7 +299,9 @@ pub fn update_dossier_template(
         &manifest_path,
         self_write::fingerprint_for_bytes(&prepared.bytes),
     )]);
-    if let Err(error) = frontmatter::atomic_write_bytes(&manifest_path, &prepared.bytes) {
+    if let Err(error) =
+        crate::atomic_fs::replace_bytes(env.vault, &manifest_path, &current, &prepared.bytes)
+    {
         env.watcher.cancel_prepared_write(&write);
         return Err(io("writeManifest", error));
     }

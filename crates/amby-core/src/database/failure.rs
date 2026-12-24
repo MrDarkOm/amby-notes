@@ -373,6 +373,18 @@ impl From<std::io::Error> for Refusal {
     }
 }
 
+/// A file somebody else changed is a conflict; the rest is storage.
+impl From<crate::atomic_fs::ReplaceError> for Refusal {
+    fn from(error: crate::atomic_fs::ReplaceError) -> Self {
+        match error {
+            crate::atomic_fs::ReplaceError::Changed => {
+                Self::new(FailureReason::RevisionConflict, error.to_string())
+            }
+            crate::atomic_fs::ReplaceError::Failed(message) => Self::storage(message),
+        }
+    }
+}
+
 /// JSON that does not parse into what Amby expects. The parser quotes the file, so its words are
 /// for the logs only.
 impl From<serde_json::Error> for Refusal {

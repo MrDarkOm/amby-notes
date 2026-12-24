@@ -145,6 +145,7 @@ pub async fn write_file(
     path: String,
     content: String,
     expected_revision: Option<String>,
+    overwrites_conflict: Option<bool>,
 ) -> Result<String, crate::model::WriteFileError> {
     // The write is a fsync plus a history snapshot: off the main thread, strictly
     // in arrival order per path (see `WriteSequencer`).
@@ -152,7 +153,14 @@ pub async fn write_file(
     tauri::async_runtime::spawn_blocking(move || {
         let mut ticket = ticket;
         ticket.wait();
-        write_file_blocking(&window, path, content, expected_revision)
+        // The person chose to replace what another program wrote: that version is kept whatever
+        // the settings of the history say.
+        let reason = if overwrites_conflict == Some(true) {
+            history::SOURCE_REWRITE_REASON
+        } else {
+            "file-save"
+        };
+        write_file_blocking(&window, path, content, expected_revision, reason)
     })
     .await
     .map_err(|error| crate::model::WriteFileError::failed(format!("write task failed: {error}")))?
@@ -163,6 +171,7 @@ fn write_file_blocking(
     path: String,
     content: String,
     expected_revision: Option<String>,
+    history_reason: &str,
 ) -> Result<String, crate::model::WriteFileError> {
     use crate::model::WriteFileError;
     use tauri::Manager;
@@ -175,8 +184,17 @@ fn write_file_blocking(
     let generation = db.generation().map_err(WriteFileError::failed)?;
     let _text_write = paths::lock_text_write(&vault).map_err(WriteFileError::failed)?;
     amby_core::structural::ensure_clean_for_text_edit(&vault).map_err(WriteFileError::failed)?;
+    // The bytes this save replaces, and nothing else; `None`: the file is new.
+    let previous = match fs::read(&path) {
+        Ok(bytes) => Some(bytes),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+        Err(error) => return Err(WriteFileError::failed(error.to_string())),
+    };
     if let Some(expected) = &expected_revision {
-        let actual = file_revision(&path).map_err(WriteFileError::failed)?;
+        let actual = match &previous {
+            Some(bytes) => crate::database::format::raw_revision(bytes),
+            None => file_revision(&path).map_err(WriteFileError::failed)?,
+        };
         if &actual != expected {
             return Err(WriteFileError::RevisionConflict {
                 actual_revision: actual,
@@ -187,9 +205,28 @@ fn write_file_blocking(
         frontmatter::text_bytes_for_write(&path, &content).map_err(WriteFileError::failed)?;
     let expected = watcher::fingerprint_for_bytes(&bytes);
     let prepared = watcher_state.self_writes.prepare_write([(&path, expected)]);
-    let result = (|| {
-        history::snapshot_before_write(&vault, &path, content.as_bytes(), "file-save")?;
-        frontmatter::atomic_write(&path, &content)
+    let result = (|| -> Result<(), WriteFileError> {
+        history::snapshot_before_write(&vault, &path, &bytes, history_reason)
+            .map_err(WriteFileError::failed)?;
+        let written = match &previous {
+            Some(previous) => amby_core::atomic_fs::replace_bytes(&vault, &path, previous, &bytes),
+            None => match amby_core::atomic_fs::atomic_write_bytes_new(&path, &bytes) {
+                Ok(()) => Ok(()),
+                Err(amby_core::atomic_fs::AtomicCreateError::AlreadyExists) => {
+                    Err(amby_core::atomic_fs::ReplaceError::Changed)
+                }
+                Err(amby_core::atomic_fs::AtomicCreateError::Other(error)) => {
+                    Err(amby_core::atomic_fs::ReplaceError::Failed(error))
+                }
+            },
+        };
+        written.map_err(|error| match error {
+            amby_core::atomic_fs::ReplaceError::Changed => match file_revision(&path) {
+                Ok(actual_revision) => WriteFileError::RevisionConflict { actual_revision },
+                Err(error) => WriteFileError::failed(error),
+            },
+            amby_core::atomic_fs::ReplaceError::Failed(error) => WriteFileError::failed(error),
+        })
     })();
     match result {
         Ok(()) => {
@@ -205,7 +242,7 @@ fn write_file_blocking(
         }
         Err(error) => {
             watcher_state.self_writes.cancel_prepared_write(&prepared);
-            Err(WriteFileError::failed(error))
+            Err(error)
         }
     }
 }

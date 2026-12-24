@@ -45,7 +45,7 @@ export const commands = {
 	 *  gate first; a mismatch writes nothing. `None` keeps the unconditional
 	 *  overwrite used by explicit conflict resolution and tests.
 	 */
-	writeFile: (path: string, content: string, expectedRevision: string | null, options?: InvokeOptions) => typedError<string, WriteFileError>(__TAURI_INVOKE("write_file", { path, content, expectedRevision }, options)),
+	writeFile: (path: string, content: string, expectedRevision: string | null, overwritesConflict: boolean | null, options?: InvokeOptions) => typedError<string, WriteFileError>(__TAURI_INVOKE("write_file", { path, content, expectedRevision, overwritesConflict }, options)),
 	/**
 	 *  Revision of a non-note file: the SHA-256 of its raw bytes, or an empty
 	 *  string when the file does not exist. Notes use `read_note` revisions.

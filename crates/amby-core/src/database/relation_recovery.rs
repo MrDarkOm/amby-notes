@@ -890,7 +890,7 @@ fn restore_single_relation(
             ));
         }
         if current != step.original {
-            frontmatter::atomic_write_bytes(&path, &step.original).map_err(Refusal::storage)?;
+            crate::atomic_fs::replace_bytes(&journal.vault, &path, &current, &step.original)?;
         }
         journal.journal.steps[index].status = "rolledBack".to_owned();
         journal.write()?;

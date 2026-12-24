@@ -526,10 +526,14 @@ pub fn change_database_property_type(
             writes[0].path.clone(),
             self_write::fingerprint_for_bytes(&writes[0].post_bytes),
         )]);
-        if let Err(error) = frontmatter::atomic_write_bytes(&writes[0].path, &writes[0].post_bytes)
-        {
+        if let Err(error) = crate::atomic_fs::replace_bytes(
+            vault,
+            &writes[0].path,
+            &writes[0].pre_bytes,
+            &writes[0].post_bytes,
+        ) {
             watcher.cancel_prepared_write(&prepared_write);
-            return Err(Refusal::storage(error));
+            return Err(error.into());
         }
         watcher.confirm_prepared_write(&prepared_write);
         return Ok(result);

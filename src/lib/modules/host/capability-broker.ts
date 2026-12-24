@@ -1,6 +1,10 @@
-import { readFile as storageReadFile, writeFile as storageWriteFile } from "@/lib/storage"
+import {
+  getFileRevision as storageFileRevision,
+  readFile as storageReadFile,
+  writeFile as storageWriteFile,
+} from "@/lib/storage"
 import type { ModuleManifest, ModulePermission } from "../types"
-import { SecurityPermissionError, type ModuleHostContext } from "./sdk"
+import { SecurityPermissionError, type ModuleHostContext, type PluginWriteOptions } from "./sdk"
 
 export function validateConfinedRelPath(relPath: string): string {
   const norm = relPath.replace(/\\/g, "/")
@@ -48,13 +52,25 @@ export class CapabilityBroker {
     return storageReadFile(fullPath)
   }
 
-  async writeFile(relPath: string, contents: string): Promise<void> {
+  async getFileRevision(relPath: string): Promise<string> {
+    this.requirePermission("vault.read")
+    if (!this.context.vault) {
+      throw new Error(`Cannot read file "${relPath}": no workspace is currently open.`)
+    }
+    return storageFileRevision(`${this.context.vault}/${validateConfinedRelPath(relPath)}`)
+  }
+
+  async writeFile(
+    relPath: string,
+    contents: string,
+    options?: PluginWriteOptions,
+  ): Promise<string> {
     this.requirePermission("vault.write")
     if (!this.context.vault) {
       throw new Error(`Cannot write file "${relPath}": no workspace is currently open.`)
     }
     const cleanRel = validateConfinedRelPath(relPath)
     const fullPath = `${this.context.vault}/${cleanRel}`
-    await storageWriteFile(fullPath, contents)
+    return storageWriteFile(fullPath, contents, undefined, options?.expectedRevision)
   }
 }
