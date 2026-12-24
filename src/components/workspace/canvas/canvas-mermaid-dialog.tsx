@@ -4,7 +4,13 @@ import { Button } from "@/components/ui/button"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { AlertCircle, AlertTriangle, CheckCircle2, Workflow } from "lucide-react"
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
 import type { Edge } from "@xyflow/react"
 import type { CanvasFlowNode } from "@/lib/canvas-format"
@@ -18,23 +24,18 @@ export interface CanvasMermaidDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   onInsert: (nodes: CanvasFlowNode[], edges: Edge[]) => void
-  flowCenter: { x: number; y: number }
+  /** The middle of the visible board, asked for at the moment of insertion. */
+  getCenter: () => { x: number; y: number }
 }
-
-const DEFAULT_EXAMPLE = `flowchart TD
-  A[Начало] --> B[Обработка]
-  B -->|Успех| C[Готово]
-  B -->|Ошибка| D[Повтор]
-  D --> B`
 
 export function CanvasMermaidDialog({
   open,
   onOpenChange,
   onInsert,
-  flowCenter,
+  getCenter,
 }: CanvasMermaidDialogProps) {
   const { t } = useTranslation()
-  const [code, setCode] = React.useState(DEFAULT_EXAMPLE)
+  const [code, setCode] = React.useState(() => t("canvas.mermaidCodePlaceholder"))
   const [directionOverride, setDirectionOverride] = React.useState<"auto" | "TD" | "LR">("auto")
 
   const parsed = React.useMemo<MermaidParseResult>(() => {
@@ -45,9 +46,11 @@ export function CanvasMermaidDialog({
     return res
   }, [code, directionOverride])
 
+  const error = parsed.diagnostics.find((d) => d.severity === "error")
+
   const handleInsert = () => {
     if (!parsed.isValid) return
-    const result = convertMermaidToCanvas(parsed, flowCenter)
+    const result = convertMermaidToCanvas(parsed, getCenter())
     onInsert(result.nodes, result.edges)
     onOpenChange(false)
   }
@@ -62,7 +65,9 @@ export function CanvasMermaidDialog({
               {t("canvas.mermaidTitle")}
             </DialogTitle>
           </div>
-          <p className="text-xs text-fg-muted">{t("canvas.mermaidDesc")}</p>
+          <DialogDescription className="text-xs text-fg-muted">
+            {t("canvas.mermaidDesc")}
+          </DialogDescription>
         </DialogHeader>
 
         <div className="flex flex-col gap-3 pt-2">
@@ -73,6 +78,7 @@ export function CanvasMermaidDialog({
                 variant={null}
                 size={null}
                 type="button"
+                aria-pressed={directionOverride === "auto"}
                 onClick={() => setDirectionOverride("auto")}
                 className={cn(
                   cn(
@@ -90,6 +96,7 @@ export function CanvasMermaidDialog({
                 variant={null}
                 size={null}
                 type="button"
+                aria-pressed={directionOverride === "TD"}
                 onClick={() => setDirectionOverride("TD")}
                 className={cn(
                   cn(
@@ -107,6 +114,7 @@ export function CanvasMermaidDialog({
                 variant={null}
                 size={null}
                 type="button"
+                aria-pressed={directionOverride === "LR"}
                 onClick={() => setDirectionOverride("LR")}
                 className={cn(
                   cn(
@@ -124,6 +132,7 @@ export function CanvasMermaidDialog({
           </div>
 
           <textarea
+            aria-label={t("canvas.mermaidTitle")}
             value={code}
             onChange={(e) => setCode(e.target.value)}
             placeholder={t("canvas.mermaidCodePlaceholder")}
@@ -132,7 +141,10 @@ export function CanvasMermaidDialog({
           />
 
           {/* Diagnostics and preview stats */}
-          <div className="flex flex-col gap-1 rounded-md border border-line/60 bg-surface-sunken/30 p-2.5 text-xs">
+          <div
+            role="status"
+            className="flex flex-col gap-1 rounded-md border border-line/60 bg-surface-sunken/30 p-2.5 text-xs"
+          >
             {parsed.isValid ? (
               <div className="flex items-center gap-2 text-success-fg">
                 <CheckCircle2 className="size-3.5 shrink-0" />
@@ -146,8 +158,11 @@ export function CanvasMermaidDialog({
               <div className="flex items-center gap-2 text-danger">
                 <AlertCircle className="size-3.5 shrink-0" />
                 <span>
-                  {parsed.diagnostics.find((d) => d.severity === "error")?.message ??
-                    t("canvas.mermaidEmptyInput")}
+                  {error?.kind === "notFlowchart"
+                    ? t("canvas.mermaidNotFlowchart")
+                    : error
+                      ? t("canvas.mermaidBadLine", { line: error.line })
+                      : t("canvas.mermaidEmptyInput")}
                 </span>
               </div>
             ) : (
@@ -155,11 +170,13 @@ export function CanvasMermaidDialog({
             )}
 
             {parsed.diagnostics
-              .filter((d) => d.severity === "warning")
+              .filter((d) => d.kind === "skipped")
               .map((w, idx) => (
                 <div key={idx} className="flex items-center gap-2 text-warning-fg text-2xs">
                   <AlertTriangle className="size-3 shrink-0" />
-                  <span>{w.message}</span>
+                  <span>
+                    {t("canvas.mermaidSkippedLine", { line: w.line, construct: w.construct })}
+                  </span>
                 </div>
               ))}
           </div>

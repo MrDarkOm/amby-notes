@@ -3373,6 +3373,11 @@ export const fr = {
     inProgressGroup: "En cours",
     doneGroup: "Terminé",
     autoLayout: "Disposition automatique",
+    templates: "Modèles",
+    templateProcess: "Processus",
+    templateTopicMap: "Carte thématique",
+    templateProject: "Vue d’ensemble du projet",
+    templateTask: "Tâche",
     mermaidTitle: "Insérer du Mermaid",
     mermaidDesc: "Importer des organigrammes sous forme de cartes de canevas modifiables",
     mermaidCodePlaceholder: "flowchart TD\n  A[Start] --> B[Process]\n  B --> C[End]",
@@ -3385,6 +3390,11 @@ export const fr = {
     mermaidEdgesDetected: "Liens : {{count}}",
     mermaidSyntaxValid: "La syntaxe est valide",
     mermaidEmptyInput: "Saisissez le code du diagramme",
+    mermaidNotFlowchart:
+      "Seuls les organigrammes peuvent être ajoutés. Commencez par « flowchart TD ».",
+    mermaidBadLine: "La ligne {{line}} n’est pas claire. Vérifiez les crochets et les flèches.",
+    mermaidSkippedLine:
+      "Ligne {{line}} : « {{construct}} » n’est pas pris en charge et sera ignoré.",
     cancel: "Annuler",
     settings: "Réglages du canevas",
     snapGrid: "Aimanter à la grille",

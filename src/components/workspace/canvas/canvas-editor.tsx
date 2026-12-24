@@ -785,11 +785,16 @@ function CanvasEditorInner({
   }
 
   // Templates handler
-  const handleOpenTemplates = (kind: "process" | "topic" | "project") => {
-    const center = rf.screenToFlowPosition({
-      x: window.innerWidth / 2,
-      y: window.innerHeight / 2,
+  const visibleCenter = () => {
+    const rect = wrapRef.current!.getBoundingClientRect()
+    return rf.screenToFlowPosition({
+      x: rect.left + rect.width / 2,
+      y: rect.top + rect.height / 2,
     })
+  }
+
+  const handleOpenTemplates = (kind: "process" | "topic" | "project") => {
+    const center = visibleCenter()
     let res: { nodes: CanvasFlowNode[]; edges: Edge[] }
     if (kind === "process") {
       res = createProcessTemplate(center, t)
@@ -1110,10 +1115,7 @@ function CanvasEditorInner({
           open={mermaidOpen}
           onOpenChange={setMermaidOpen}
           onInsert={(nodes, edges) => doc.addNodesAndEdges(nodes, edges)}
-          flowCenter={rf.screenToFlowPosition({
-            x: window.innerWidth / 2,
-            y: window.innerHeight / 2,
-          })}
+          getCenter={visibleCenter}
         />
 
         {/* Arrow-drop quick create menu (Obsidian-style) */}
