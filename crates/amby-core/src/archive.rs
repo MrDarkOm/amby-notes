@@ -13,7 +13,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::model::FsMutationResult;
 use crate::recycle_bin::{DeleteMode, TrashPreview};
+
+#[path = "archive_error.rs"]
+mod error;
 use crate::system_recycle_bin::SystemTrash;
+pub use error::ArchiveError;
 
 /// Where the archive lies: `<vault>/.amby/archive` (К1).
 pub fn archive_root(vault: &Path) -> PathBuf {
@@ -51,20 +55,19 @@ pub struct ArchiveMeta {
 
 impl ArchiveMeta {
     /// Reads a record; the key names on disk are `path` and `archivedAtMs` (К8).
-    pub fn parse(bytes: &[u8]) -> Result<Self, String> {
-        let value: serde_json::Value =
-            serde_json::from_slice(bytes).map_err(|error| error.to_string())?;
+    pub fn parse(bytes: &[u8]) -> Result<Self, ArchiveError> {
+        let value: serde_json::Value = serde_json::from_slice(bytes)?;
         let serde_json::Value::Object(mut map) = value else {
-            return Err("An archive record is not an object".to_string());
+            return Err(ArchiveError::RecordNotObject);
         };
         let path = match map.remove("path") {
             Some(serde_json::Value::String(path)) => path,
-            _ => return Err("An archive record has no `path`".to_string()),
+            _ => return Err(ArchiveError::RecordWithoutPath),
         };
         let archived_at_ms = map
             .remove("archivedAtMs")
             .and_then(|value| value.as_u64())
-            .ok_or_else(|| "An archive record has no `archivedAtMs`".to_string())?;
+            .ok_or(ArchiveError::RecordWithoutTime)?;
         Ok(Self {
             path,
             archived_at_ms,
@@ -138,14 +141,14 @@ pub fn is_plain_relative(path: &str) -> bool {
             .all(|part| matches!(part, Component::Normal(_)))
 }
 
-fn archive_file_path(vault: &Path, id: &str) -> Result<PathBuf, String> {
+fn archive_file_path(vault: &Path, id: &str) -> Result<PathBuf, ArchiveError> {
     if !is_plain_relative(id) || id == ".meta" || id.starts_with(".meta/") {
-        return Err("Invalid archive identifier".to_string());
+        return Err(ArchiveError::InvalidId);
     }
     let path = crate::paths::confine_rel_no_symlinks(vault, &format!(".amby/archive/{id}"))?;
     match fs::symlink_metadata(&path) {
         Ok(metadata) if metadata.is_file() => Ok(path),
-        _ => Err("Archive entry not found".to_string()),
+        _ => Err(ArchiveError::EntryNotFound),
     }
 }
 
@@ -182,12 +185,12 @@ pub(crate) fn write_meta(
     archive_path: &str,
     original_path: &str,
     archived_at_ms: u64,
-) -> Result<(), String> {
+) -> Result<(), ArchiveError> {
     let meta = ArchiveMeta::new(archive_path, original_path, archived_at_ms);
-    crate::frontmatter::atomic_write_bytes(
+    Ok(crate::frontmatter::atomic_write_bytes(
         &meta_root(vault).join(format!("{id}.json")),
         &meta.to_bytes(),
-    )
+    )?)
 }
 
 /// Removes the records of the file at `archive_path` (К11 (г)). Records are ours, not the
@@ -236,19 +239,27 @@ pub fn move_to_archive_scoped(
     path: &Path,
     scope: crate::recycle_bin::TrashScope,
 ) -> Result<FsMutationResult, String> {
+    Ok(put_in_archive(vault, path, scope)?)
+}
+
+fn put_in_archive(
+    vault: &Path,
+    path: &Path,
+    scope: crate::recycle_bin::TrashScope,
+) -> Result<FsMutationResult, ArchiveError> {
     let preview = crate::recycle_bin::preview_move_to_trash_scoped(vault, path, scope)?;
-    let vault_path = vault.canonicalize().map_err(|error| error.to_string())?;
+    let vault_path = vault.canonicalize()?;
     let relative = preview
         .original_path
         .strip_prefix(&vault_path)
-        .map_err(|_| "Cannot determine the vault-relative archive path".to_string())?
+        .map_err(|_| ArchiveError::NoRelativePath)?
         .to_string_lossy()
         .replace('\\', "/");
     if relative.is_empty() {
-        return Err("The vault itself cannot be archived".to_string());
+        return Err(ArchiveError::VaultItself);
     }
     if amby_sync_core::engine::history::is_service_path(&relative) {
-        return Err("Service files cannot be archived".to_string());
+        return Err(ArchiveError::ServiceFiles);
     }
     let deleted_paths = preview
         .deleted_paths
@@ -256,21 +267,17 @@ pub fn move_to_archive_scoped(
         .map(|path| crate::bundle::path_string(path))
         .collect();
     let wanted = archive_root(&vault_path).join(&relative);
-    let parent = wanted
-        .parent()
-        .ok_or("Archive target has no parent")?
-        .to_path_buf();
-    fs::create_dir_all(&parent).map_err(|error| error.to_string())?;
+    let parent = wanted.parent().ok_or(ArchiveError::NoParent)?.to_path_buf();
+    fs::create_dir_all(&parent)?;
     let name = wanted
         .file_name()
-        .ok_or("Archive target has no name")?
+        .ok_or(ArchiveError::NoName)?
         .to_string_lossy()
         .into_owned();
     // `free_path` takes the place itself when it is free and never a taken one: nothing in the
     // archive is replaced.
     let target = crate::paths::free_path(&parent, &name);
-    crate::atomic_fs::rename_no_replace(&preview.original_path, &target)
-        .map_err(|error| error.to_string())?;
+    crate::atomic_fs::rename_no_replace(&preview.original_path, &target)?;
     let archived_at = now_ms();
     let mut files = Vec::new();
     if fs::symlink_metadata(&target).is_ok_and(|meta| meta.is_dir()) {
@@ -280,7 +287,7 @@ pub fn move_to_archive_scoped(
     }
     let archive_id = target
         .strip_prefix(archive_root(&vault_path))
-        .map_err(|_| "Archive target left the archive".to_string())?
+        .map_err(|_| ArchiveError::LeftArchive)?
         .to_string_lossy()
         .replace('\\', "/");
     for file in files {
@@ -495,43 +502,42 @@ fn release_dir(
 /// The archive identifier `move_to_archive_scoped` would give `original` now (its path in the
 /// archive, a free name when its own is taken). Called under the mutation gate, right before the
 /// move, so an undo of a merge knows where the merged note waits.
-pub fn planned_id(vault: &Path, original: &Path) -> Result<String, String> {
-    let vault_path = vault.canonicalize().map_err(|error| error.to_string())?;
+pub fn planned_id(vault: &Path, original: &Path) -> Result<String, ArchiveError> {
+    let vault_path = vault.canonicalize()?;
     let relative = original
         .strip_prefix(&vault_path)
-        .map_err(|_| "Cannot determine the vault-relative archive path".to_string())?
+        .map_err(|_| ArchiveError::NoRelativePath)?
         .to_string_lossy()
         .replace('\\', "/");
     let wanted = archive_root(&vault_path).join(&relative);
-    let parent = wanted.parent().ok_or("Archive target has no parent")?;
+    let parent = wanted.parent().ok_or(ArchiveError::NoParent)?;
     let name = wanted
         .file_name()
-        .ok_or("Archive target has no name")?
+        .ok_or(ArchiveError::NoName)?
         .to_string_lossy()
         .into_owned();
     let target = crate::paths::free_path(parent, &name);
     Ok(target
         .strip_prefix(archive_root(&vault_path))
-        .map_err(|_| "Archive target left the archive".to_string())?
+        .map_err(|_| ArchiveError::LeftArchive)?
         .to_string_lossy()
         .replace('\\', "/"))
 }
 
 /// Puts an archived file or folder back at exactly `destination`, never replacing anything (the
 /// undo of a merge). Refuses when the entry is gone or `destination` is taken.
-pub fn restore_exact(vault: &Path, id: &str, destination: &Path) -> Result<(), String> {
+pub fn restore_exact(vault: &Path, id: &str, destination: &Path) -> Result<(), ArchiveError> {
     if !is_plain_relative(id) || id == ".meta" || id.starts_with(".meta/") {
-        return Err("Invalid archive identifier".to_string());
+        return Err(ArchiveError::InvalidId);
     }
-    let vault_path = vault.canonicalize().map_err(|error| error.to_string())?;
+    let vault_path = vault.canonicalize()?;
     let source =
         crate::paths::confine_rel_no_symlinks(&vault_path, &format!(".amby/archive/{id}"))?;
     if fs::symlink_metadata(&source).is_err() {
-        return Err("Archive entry not found".to_string());
+        return Err(ArchiveError::EntryNotFound);
     }
-    fs::create_dir_all(destination.parent().ok_or("Restore target has no parent")?)
-        .map_err(|error| error.to_string())?;
-    crate::atomic_fs::rename_no_replace(&source, destination).map_err(|error| error.to_string())?;
+    fs::create_dir_all(destination.parent().ok_or(ArchiveError::NoRestoreParent)?)?;
+    crate::atomic_fs::rename_no_replace(&source, destination)?;
     let restored_to = vault_relative(&vault_path, destination).unwrap_or_else(|| id.to_string());
     let below = format!("{id}/");
     for record in meta_files(&vault_path) {
@@ -583,26 +589,22 @@ pub(crate) fn free_places(vault: &Path, id: &str) -> Vec<PathBuf> {
 
 /// Where «Вернуть» (К6) would put the file: the archived file and its final place, which is its
 /// path in the vault, or a free name next to it when that is taken. Creates nothing.
-pub fn restore_places(vault: &Path, id: &str) -> Result<(PathBuf, PathBuf), String> {
+pub fn restore_places(vault: &Path, id: &str) -> Result<(PathBuf, PathBuf), ArchiveError> {
     let source = archive_file_path(vault, id)?;
-    let vault_path = vault.canonicalize().map_err(|error| error.to_string())?;
+    let vault_path = vault.canonicalize()?;
     let place = free_places(&vault_path, id).into_iter().next();
-    Ok((
-        source,
-        place.ok_or("The archived item has no place to return to")?,
-    ))
+    Ok((source, place.ok_or(ArchiveError::NoPlaceToReturn)?))
 }
 
 /// «Вернуть» (К6): renames the file to its path in the vault **without replacing** anything; a
 /// taken path gives a free name next to it (`Name 2.md`, the rule of `free_path`); missing folders
 /// are created. With the last file of an archived folder its empty folders come back too.
 /// `primary_path` of the result is the final absolute path.
-pub fn restore(vault: &Path, id: &str) -> Result<FsMutationResult, String> {
+pub fn restore(vault: &Path, id: &str) -> Result<FsMutationResult, ArchiveError> {
     let (source, target) = restore_places(vault, id)?;
-    let vault_path = vault.canonicalize().map_err(|error| error.to_string())?;
-    fs::create_dir_all(target.parent().ok_or("Restore target has no parent")?)
-        .map_err(|error| error.to_string())?;
-    crate::atomic_fs::rename_no_replace(&source, &target).map_err(|error| error.to_string())?;
+    let vault_path = vault.canonicalize()?;
+    fs::create_dir_all(target.parent().ok_or(ArchiveError::NoRestoreParent)?)?;
+    crate::atomic_fs::rename_no_replace(&source, &target)?;
     remove_metas_for(&vault_path, id);
     let restored_to = vault_relative(&vault_path, &target).unwrap_or_else(|| id.to_string());
     let also_touched = release_empty_dirs(&vault_path, id, Some(&restored_to));
@@ -634,26 +636,34 @@ pub fn purge(
     id: &str,
     mode: DeleteMode,
     system_trash: &dyn SystemTrash,
-) -> Result<(), String> {
+) -> Result<(), ArchiveError> {
     let path = archive_file_path(vault, id)?;
     match mode {
         DeleteMode::System | DeleteMode::Archive => system_trash.trash(&path)?,
-        DeleteMode::Permanent => fs::remove_file(&path).map_err(|error| error.to_string())?,
+        DeleteMode::Permanent => fs::remove_file(&path)?,
     }
-    let vault_path = vault.canonicalize().map_err(|error| error.to_string())?;
+    let vault_path = vault.canonicalize()?;
     remove_metas_for(&vault_path, id);
     release_empty_dirs(&vault_path, id, None);
     Ok(())
 }
 
 /// A read-only look at an archived file (the panel's preview).
-pub fn read_preview(vault: &Path, id: &str, relative_path: &str) -> Result<TrashPreview, String> {
+pub fn read_preview(
+    vault: &Path,
+    id: &str,
+    relative_path: &str,
+) -> Result<TrashPreview, ArchiveError> {
     let path = archive_file_path(vault, id)?;
     if !relative_path.is_empty() {
-        return Err("An archived file has nothing below it".to_string());
+        return Err(ArchiveError::NothingBelow);
     }
-    crate::recycle_bin::preview_payload(&path, relative_path)
+    Ok(crate::recycle_bin::preview_payload(&path, relative_path)?)
 }
+
+#[cfg(test)]
+#[path = "archive_error_tests.rs"]
+mod error_tests;
 
 #[cfg(test)]
 #[path = "archive_tests.rs"]

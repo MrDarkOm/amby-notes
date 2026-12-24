@@ -1,0 +1,88 @@
+//! Why an operation on the archive did not happen. The `Display` text is what crosses IPC, where
+//! `storage_error` classifies it, so a change of wording is a change of contract.
+use std::fmt;
+
+use crate::recycle_bin::TrashError;
+
+#[derive(Debug)]
+pub enum ArchiveError {
+    InvalidId,
+    EntryNotFound,
+    NothingBelow,
+    RecordNotObject,
+    RecordWithoutPath,
+    RecordWithoutTime,
+    NoRelativePath,
+    VaultItself,
+    ServiceFiles,
+    NoParent,
+    NoName,
+    LeftArchive,
+    NoRestoreParent,
+    NoPlaceToReturn,
+    /// The rules of the trash, which the archive shares for what may be removed at all.
+    Trash(TrashError),
+    Io(std::io::Error),
+    Json(serde_json::Error),
+    /// The path guards, the atomic writes and the system trash still report a sentence.
+    Helper(String),
+}
+
+impl fmt::Display for ArchiveError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let sentence = match self {
+            Self::InvalidId => "Invalid archive identifier",
+            Self::EntryNotFound => "Archive entry not found",
+            Self::NothingBelow => "An archived file has nothing below it",
+            Self::RecordNotObject => "An archive record is not an object",
+            Self::RecordWithoutPath => "An archive record has no `path`",
+            Self::RecordWithoutTime => "An archive record has no `archivedAtMs`",
+            Self::NoRelativePath => "Cannot determine the vault-relative archive path",
+            Self::VaultItself => "The vault itself cannot be archived",
+            Self::ServiceFiles => "Service files cannot be archived",
+            Self::NoParent => "Archive target has no parent",
+            Self::NoName => "Archive target has no name",
+            Self::LeftArchive => "Archive target left the archive",
+            Self::NoRestoreParent => "Restore target has no parent",
+            Self::NoPlaceToReturn => "The archived item has no place to return to",
+            Self::Trash(error) => return error.fmt(f),
+            Self::Io(error) => return error.fmt(f),
+            Self::Json(error) => return error.fmt(f),
+            Self::Helper(sentence) => sentence,
+        };
+        f.write_str(sentence)
+    }
+}
+
+impl std::error::Error for ArchiveError {}
+
+impl From<TrashError> for ArchiveError {
+    fn from(error: TrashError) -> Self {
+        Self::Trash(error)
+    }
+}
+
+impl From<std::io::Error> for ArchiveError {
+    fn from(error: std::io::Error) -> Self {
+        Self::Io(error)
+    }
+}
+
+impl From<serde_json::Error> for ArchiveError {
+    fn from(error: serde_json::Error) -> Self {
+        Self::Json(error)
+    }
+}
+
+impl From<String> for ArchiveError {
+    fn from(sentence: String) -> Self {
+        Self::Helper(sentence)
+    }
+}
+
+/// For the callers that still carry text.
+impl From<ArchiveError> for String {
+    fn from(error: ArchiveError) -> Self {
+        error.to_string()
+    }
+}

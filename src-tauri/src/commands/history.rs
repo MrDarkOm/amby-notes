@@ -290,7 +290,11 @@ pub fn read_trash_preview(
     relative_path: String,
 ) -> Result<recycle_bin::TrashPreview, String> {
     let _mutation_guard = scope.mutation_gate.lock_or_recover();
-    recycle_bin::read_preview(&scope.get()?, &trash_id, &relative_path)
+    Ok(recycle_bin::read_preview(
+        &scope.get()?,
+        &trash_id,
+        &relative_path,
+    )?)
 }
 
 #[tauri::command]
@@ -326,7 +330,7 @@ pub fn restore_trash(
         }
         Err(error) => {
             watcher_state.self_writes.cancel_prepared_write(&prepared);
-            return Err(error);
+            return Err(error.into());
         }
     };
     let outcome = sync_mutation_result(&db, &vault, result);
@@ -345,7 +349,7 @@ pub fn purge_trash(
     trash_id: String,
 ) -> Result<(), String> {
     let _mutation_guard = db.mutation_gate.lock_or_recover();
-    recycle_bin::purge(&scope.get()?, &trash_id)
+    Ok(recycle_bin::purge(&scope.get()?, &trash_id)?)
 }
 
 /// The files of the archive `.amby/archive/` (docs/sync-plan.md, К6): the panel shows only these.
@@ -376,7 +380,11 @@ pub fn read_archive_preview(
     relative_path: String,
 ) -> Result<recycle_bin::TrashPreview, String> {
     let _mutation_guard = scope.mutation_gate.lock_or_recover();
-    crate::archive::read_preview(&scope.get()?, &archive_id, &relative_path)
+    Ok(crate::archive::read_preview(
+        &scope.get()?,
+        &archive_id,
+        &relative_path,
+    )?)
 }
 
 /// «Вернуть» from the archive (К6): without replacing, a free name when the path is taken; the
@@ -427,7 +435,7 @@ pub(crate) fn restore_archive_inner(
         }
         Err(error) => {
             watcher_state.self_writes.cancel_prepared_write(&prepared);
-            return Err(error);
+            return Err(error.into());
         }
     };
     let outcome = sync_mutation_result(db, &vault, result);
@@ -466,10 +474,10 @@ pub fn purge_archive(
     mode: recycle_bin::DeleteMode,
 ) -> Result<(), String> {
     let _mutation_guard = db.mutation_gate.lock_or_recover();
-    crate::archive::purge(
+    Ok(crate::archive::purge(
         &scope.get()?,
         &archive_id,
         mode,
         &crate::system_recycle_bin::OsTrash,
-    )
+    )?)
 }

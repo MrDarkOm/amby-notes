@@ -24,7 +24,7 @@ use std::time::UNIX_EPOCH;
 
 use serde::{Deserialize, Serialize};
 
-use crate::archive::{archive_root, files_below, is_plain_relative, write_meta};
+use crate::archive::{archive_root, files_below, is_plain_relative, write_meta, ArchiveError};
 use crate::frontmatter::atomic_write_bytes;
 use crate::recycle_bin::TrashEntry;
 
@@ -139,6 +139,18 @@ impl From<String> for RunError {
     }
 }
 
+impl From<ArchiveError> for RunError {
+    fn from(error: ArchiveError) -> Self {
+        Self::Failed(error.to_string())
+    }
+}
+
+impl From<std::io::Error> for RunError {
+    fn from(error: std::io::Error) -> Self {
+        Self::Failed(error.to_string())
+    }
+}
+
 /// What a rollback did (К9).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RollbackReport {
@@ -250,11 +262,11 @@ fn from_notes(notes: &[KeptNote]) -> Vec<Kept> {
         .collect()
 }
 
-fn write_json<T: Serialize>(path: &Path, value: &T) -> Result<(), String> {
-    atomic_write_bytes(
+fn write_json<T: Serialize>(path: &Path, value: &T) -> Result<(), ArchiveError> {
+    Ok(atomic_write_bytes(
         path,
-        &serde_json::to_vec_pretty(value).map_err(|error| error.to_string())?,
-    )
+        &serde_json::to_vec_pretty(value)?,
+    )?)
 }
 
 fn read_json<T: for<'a> Deserialize<'a>>(path: &Path) -> Option<T> {
@@ -603,8 +615,8 @@ fn move_entry(
             None => ".amby/archive".to_string(),
         };
         let parent = crate::paths::confine_rel_no_symlinks(vault, &parent_rel)?;
-        fs::create_dir_all(&parent).map_err(|error| error.to_string())?;
-        fs::rename(&source, &target).map_err(|error| error.to_string())?;
+        fs::create_dir_all(&parent)?;
+        fs::rename(&source, &target)?;
     } else if !in_archive {
         write_step(vault, &entry.id, "vanished")?;
         return Ok(false);
@@ -626,12 +638,11 @@ fn move_entry(
     }
     let manifest = trash_root(vault).join(format!("{}.json", entry.id));
     if fs::symlink_metadata(&manifest).is_ok() {
-        fs::create_dir_all(manifests_dir(vault)).map_err(|error| error.to_string())?;
+        fs::create_dir_all(manifests_dir(vault))?;
         fs::rename(
             &manifest,
             manifests_dir(vault).join(format!("{}.json", entry.id)),
-        )
-        .map_err(|error| error.to_string())?;
+        )?;
     }
     // Only an empty folder goes: `remove_dir` refuses one that holds anything.
     let _ = fs::remove_dir(&container);
@@ -639,8 +650,8 @@ fn move_entry(
     Ok(true)
 }
 
-fn write_step(vault: &Path, id: &str, state: &str) -> Result<(), String> {
-    atomic_write_bytes(&step_file(vault, id), state.as_bytes())
+fn write_step(vault: &Path, id: &str, state: &str) -> Result<(), ArchiveError> {
+    Ok(atomic_write_bytes(&step_file(vault, id), state.as_bytes())?)
 }
 
 // ----- the rollback -----
@@ -670,7 +681,7 @@ fn still_ours(target: &Path, entry: &Planned) -> bool {
 /// Puts every migrated entry back by reverse renames in the order of the journal (К9). The
 /// migration is then not completed. A file that is no longer where the migration put it (restored,
 /// moved, edited) is left alone and reported.
-pub fn rollback(vault: &Path) -> Result<RollbackReport, String> {
+pub fn rollback(vault: &Path) -> Result<RollbackReport, ArchiveError> {
     let Some(journal) = read_json::<Journal>(&journal_path(vault)) else {
         return Ok(RollbackReport {
             reverted: 0,
@@ -694,13 +705,13 @@ pub fn rollback(vault: &Path) -> Result<RollbackReport, String> {
             report.skipped.push(entry.id.clone());
             continue;
         }
-        fs::create_dir_all(&container).map_err(|error| error.to_string())?;
-        fs::rename(&target, &source).map_err(|error| error.to_string())?;
+        fs::create_dir_all(&container)?;
+        fs::rename(&target, &source)?;
         let moved_manifest = manifests_dir(vault).join(format!("{}.json", entry.id));
         let manifest = trash_root(vault).join(format!("{}.json", entry.id));
         if fs::symlink_metadata(&moved_manifest).is_ok() && fs::symlink_metadata(&manifest).is_err()
         {
-            fs::rename(&moved_manifest, &manifest).map_err(|error| error.to_string())?;
+            fs::rename(&moved_manifest, &manifest)?;
         }
         // The records are ours and made from the journal: they go with the files they described.
         for index in 0..entry.files.len() {
@@ -714,11 +725,11 @@ pub fn rollback(vault: &Path) -> Result<RollbackReport, String> {
     }
     // The run is kept as evidence next to the rest of the migration; a later run starts afresh.
     let evidence = migration_dir(vault).join(format!("rolled-back-{}", crate::archive::now_ms()));
-    fs::create_dir_all(&evidence).map_err(|error| error.to_string())?;
+    fs::create_dir_all(&evidence)?;
     for name in ["plan.json", "completed.json", "steps"] {
         let from = migration_dir(vault).join(name);
         if fs::symlink_metadata(&from).is_ok() {
-            fs::rename(&from, evidence.join(name)).map_err(|error| error.to_string())?;
+            fs::rename(&from, evidence.join(name))?;
         }
     }
     Ok(report)
