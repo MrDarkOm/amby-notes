@@ -1116,6 +1116,7 @@ function CanvasEditorInner({
           onOpenChange={setMermaidOpen}
           onInsert={(nodes, edges) => doc.addNodesAndEdges(nodes, edges)}
           getCenter={visibleCenter}
+          focusCanvas={() => wrapRef.current?.focus({ preventScroll: true })}
         />
 
         {/* Arrow-drop quick create menu (Obsidian-style) */}

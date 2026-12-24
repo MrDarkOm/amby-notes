@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 // The template and Mermaid buttons of the canvas toolbar, and the dialog behind the second one.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import * as React from "react"
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import i18n from "@/lib/i18n"
 import { CanvasMermaidDialog } from "./canvas-mermaid-dialog"
 import { CanvasObjectsToolbar } from "./canvas-toolbar"
@@ -61,6 +62,7 @@ describe("canvas Mermaid dialog", () => {
         onOpenChange={onOpenChange}
         onInsert={onInsert}
         getCenter={() => ({ x: 0, y: 0 })}
+        focusCanvas={noop}
       />,
     )
     return { onInsert, onOpenChange, code: screen.getByRole<HTMLTextAreaElement>("textbox") }
@@ -93,5 +95,39 @@ describe("canvas Mermaid dialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
     expect(onOpenChange).toHaveBeenCalledWith(false)
     expect(onInsert).not.toHaveBeenCalled()
+  })
+
+  // Cmd+Z of the canvas works only while the focus is inside it.
+  it("gives the focus to the canvas after an insertion, and to the button after Cancel", async () => {
+    function Board() {
+      const [open, setOpen] = React.useState(false)
+      const board = React.useRef<HTMLDivElement>(null)
+      return (
+        <div ref={board} tabIndex={0} data-testid="board">
+          <button onClick={() => setOpen(true)}>open</button>
+          <CanvasMermaidDialog
+            open={open}
+            onOpenChange={setOpen}
+            onInsert={noop}
+            getCenter={() => ({ x: 0, y: 0 })}
+            focusCanvas={() => board.current?.focus()}
+          />
+        </div>
+      )
+    }
+    const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 120)))
+    render(<Board />)
+    const opener = screen.getByText("open")
+    opener.focus()
+    fireEvent.click(opener)
+    fireEvent.click(insert())
+    await settle()
+    expect(document.activeElement).toBe(screen.getByTestId("board"))
+
+    opener.focus()
+    fireEvent.click(opener)
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" })
+    await settle()
+    expect(document.activeElement).toBe(opener)
   })
 })

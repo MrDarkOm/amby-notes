@@ -13,7 +13,24 @@ type MermaidDiagnostic =
 const EDGE_RE =
   /^(.*?)\s*((?:-->|-\.->|==>|---)\|(.*?)\|(?:-->)?|--(?![->])\s*(.*?)\s*-->|-->|---|-\.->|==>|--)\s*(.*)$/
 
-const unquote = (label: string) => label.trim().replace(/^"(.*)"$/, "$1")
+const unquote = (label: string) =>
+  label.trim().replace(/^["\u201c\u201d](.*)["\u201c\u201d]$/, "$1")
+
+// The labels of nodes and arrows. What is outside them is syntax.
+const LABEL_RE = /(\[[^\]]*\]|\([^)]*\)|\|[^|]*\||\w>[^[\]]*\])/
+
+/** macOS turns `--` into a dash while the text is typed; in an arrow it can only be `--`. */
+const restoreArrows = (line: string) =>
+  line
+    .split(LABEL_RE)
+    .map((part, index) => (index % 2 ? part : part.replace(/[\u2013\u2014]/g, "--")))
+    .join("")
+
+/** `A[One] ~> C[Done]`: two nodes and an arrow nobody knows, not one node with a long label. */
+function spansNodes(token: string): boolean {
+  const bare = token.replace(/["\u201c\u201d][^"\u201c\u201d]*["\u201c\u201d]/g, "")
+  return /^[^[(]*\(/.test(bare) ? /\).*\(/.test(bare) : /\].*\[/.test(bare)
+}
 
 interface ParsedMermaidNode {
   id: string
@@ -105,7 +122,7 @@ export function parseMermaidFlowchart(code: string): MermaidParseResult {
   for (let i = 0; i < lines.length; i++) {
     const rawLine = lines[i]
     const lineNum = i + 1
-    const trimmed = rawLine.trim().replace(/\s*;$/, "")
+    const trimmed = restoreArrows(rawLine.trim().replace(/\s*;$/, ""))
 
     // Skip comments and empty lines
     if (!trimmed || trimmed.startsWith("%%")) continue
@@ -154,7 +171,7 @@ export function parseMermaidFlowchart(code: string): MermaidParseResult {
     tokens.push(rest)
 
     const parsed = tokens.map(parseNodeToken)
-    if (parsed.some((node) => !node)) {
+    if (parsed.some((node) => !node) || tokens.some(spansNodes)) {
       diagnostics.push({ kind: "badLine", line: lineNum, severity: "error" })
       continue
     }

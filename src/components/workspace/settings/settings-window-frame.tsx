@@ -206,7 +206,8 @@ export function SettingsWindowFrame({
       >
         <header
           data-settings-titlebar=""
-          className="flex h-11 shrink-0 touch-none select-none items-center gap-2 px-3"
+          // The same second coat as the sections below, or the bar is greyer than they are on glass.
+          className="flex h-11 shrink-0 touch-none select-none items-center gap-2 bg-surface px-3"
           onPointerDown={mobile ? undefined : (event) => start(event)}
           onDoubleClick={(event) => {
             if (!mobile && !(event.target as Element).closest("button, input")) toggleMaximize()

@@ -53,6 +53,42 @@ flowchart TD
     expect(parsed.edges[1].label).toBe("No")
   })
 
+  it("reads arrows and quotes that macOS has replaced while typing", () => {
+    const code =
+      "flowchart LR\nA[\u201cOne, two\u201d] \u2014> B \u2014> C[Done]\nC \u2014- D \u2013> E"
+    const parsed = parseMermaidFlowchart(code)
+    expect(parsed.isValid).toBe(true)
+    expect([...parsed.nodes.values()].map((node) => node.label)).toEqual([
+      "One, two",
+      "B",
+      "Done",
+      "D",
+      "E",
+    ])
+    expect(parsed.edges.map((edge) => edge.arrow)).toEqual(["arrow", "arrow", "none", "arrow"])
+  })
+
+  it("keeps a dash that belongs to a label", () => {
+    const parsed = parseMermaidFlowchart(
+      "flowchart TD\nA[One \u2014 two] -->|yes \u2014 no| B(x \u2013 y)",
+    )
+    expect(parsed.isValid).toBe(true)
+    expect(parsed.nodes.get("A")?.label).toBe("One \u2014 two")
+    expect(parsed.nodes.get("B")?.label).toBe("x \u2013 y")
+    expect(parsed.edges[0].label).toBe("yes \u2014 no")
+  })
+
+  it("does not take two nodes with an unknown arrow for one node", () => {
+    for (const line of ["A[One] ~> C[Done]", "A(One) ~> C(Done)", "A((One)) ~> C((Done))"]) {
+      const parsed = parseMermaidFlowchart(`flowchart LR\n${line}`)
+      expect(parsed.isValid, line).toBe(false)
+      expect(parsed.diagnostics).toEqual([{ kind: "badLine", line: 2, severity: "error" }])
+    }
+    expect(parseMermaidFlowchart('flowchart LR\nA["[x] and [y]"]').nodes.get("A")?.label).toBe(
+      "[x] and [y]",
+    )
+  })
+
   it("handles unsupported constructs with warnings without failing valid parts", () => {
     const code = `
 flowchart TD
