@@ -378,7 +378,10 @@ export function useCanvasDocument({
         ...nodesRef.current.map((n) => ({ ...n, selected: false })),
         ...sanitizedNodes,
       ]
-      const nextEdges = [...edgesRef.current, ...sanitizedEdges]
+      const nextEdges = [
+        ...edgesRef.current.map((e) => ({ ...e, selected: false })),
+        ...sanitizedEdges,
+      ]
 
       setNodes(nextNodes)
       setEdges(nextEdges)

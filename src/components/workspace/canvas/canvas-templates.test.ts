@@ -33,5 +33,9 @@ describe("canvas-templates", () => {
     const groups = res.nodes.filter((n) => n.type === "group")
     expect(groups).toHaveLength(3)
     expect(res.nodes.length).toBeGreaterThanOrEqual(6)
+    const cards = res.nodes.filter((n) => n.type === "text")
+    expect(cards.map((n) => (n.data as { text: string }).text)).toEqual(
+      Array(3).fill("canvas.templateTask"),
+    )
   })
 })

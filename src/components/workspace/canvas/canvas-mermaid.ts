@@ -1,12 +1,19 @@
 import type { Edge } from "@xyflow/react"
 import { newCanvasId, arrowMarker, type CanvasFlowNode } from "@/lib/canvas-format"
+import { getNodeRect } from "./canvas-alignment"
 import { computeAutoLayout } from "./canvas-layout"
 
-export interface MermaidDiagnostic {
-  line: number
-  message: string
-  severity: "error" | "warning"
-}
+/** What is wrong with a line; the dialog turns it into text. */
+export type MermaidDiagnostic =
+  | { kind: "notFlowchart"; line: number; severity: "error" }
+  | { kind: "badLine"; line: number; severity: "error" }
+  | { kind: "skipped"; line: number; construct: string; severity: "warning" }
+
+// The arrow kinds, each with an optional label: `-->|yes|`, `-- yes -->`, `---`, `-.->`, `==>`.
+const EDGE_RE =
+  /^(.*?)\s*((?:-->|-\.->|==>|---)\|(.*?)\|(?:-->)?|--(?![->])\s*(.*?)\s*-->|-->|---|-\.->|==>|--)\s*(.*)$/
+
+const unquote = (label: string) => label.trim().replace(/^"(.*)"$/, "$1")
 
 export interface ParsedMermaidNode {
   id: string
@@ -62,31 +69,31 @@ export function parseMermaidFlowchart(code: string): MermaidParseResult {
 
     // 1. Stadium: id([label])
     const stadium = /^([a-zA-Z0-9_-]+)\(\[(.*?)\]\)$/.exec(trimmed)
-    if (stadium) return { id: stadium[1], label: stadium[2], shape: "stadium" }
+    if (stadium) return { id: stadium[1], label: unquote(stadium[2]), shape: "stadium" }
 
     // 2. Subroutine: id[[label]]
     const subr = /^([a-zA-Z0-9_-]+)\[\[(.*?)\]\]$/.exec(trimmed)
-    if (subr) return { id: subr[1], label: subr[2], shape: "subroutine" }
+    if (subr) return { id: subr[1], label: unquote(subr[2]), shape: "subroutine" }
 
     // 3. Cylinder: id[(label)]
     const cyl = /^([a-zA-Z0-9_-]+)\[\((.*?)\)\]$/.exec(trimmed)
-    if (cyl) return { id: cyl[1], label: cyl[2], shape: "cylinder" }
+    if (cyl) return { id: cyl[1], label: unquote(cyl[2]), shape: "cylinder" }
 
     // 4. Circle: id((label))
     const circle = /^([a-zA-Z0-9_-]+)\(\((.*?)\)\)$/.exec(trimmed)
-    if (circle) return { id: circle[1], label: circle[2], shape: "circle" }
+    if (circle) return { id: circle[1], label: unquote(circle[2]), shape: "circle" }
 
     // 5. Rounded: id(label)
     const rounded = /^([a-zA-Z0-9_-]+)\((.*?)\)$/.exec(trimmed)
-    if (rounded) return { id: rounded[1], label: rounded[2], shape: "rounded" }
+    if (rounded) return { id: rounded[1], label: unquote(rounded[2]), shape: "rounded" }
 
     // 6. Asymmetric: id>label]
     const asym = /^([a-zA-Z0-9_-]+)>(.*?)\]$/.exec(trimmed)
-    if (asym) return { id: asym[1], label: asym[2], shape: "asymmetric" }
+    if (asym) return { id: asym[1], label: unquote(asym[2]), shape: "asymmetric" }
 
     // 7. Rect: id[label]
     const rect = /^([a-zA-Z0-9_-]+)\[(.*?)\]$/.exec(trimmed)
-    if (rect) return { id: rect[1], label: rect[2], shape: "rect" }
+    if (rect) return { id: rect[1], label: unquote(rect[2]), shape: "rect" }
 
     // 8. Plain ID
     const plain = /^[a-zA-Z0-9_-]+$/.exec(trimmed)
@@ -98,100 +105,63 @@ export function parseMermaidFlowchart(code: string): MermaidParseResult {
   for (let i = 0; i < lines.length; i++) {
     const rawLine = lines[i]
     const lineNum = i + 1
-    const trimmed = rawLine.trim()
+    const trimmed = rawLine.trim().replace(/\s*;$/, "")
 
     // Skip comments and empty lines
     if (!trimmed || trimmed.startsWith("%%")) continue
 
-    // Check header
     if (!headerFound) {
-      const headerMatch = /^(?:flowchart|graph)\s+([A-Z]{2})/i.exec(trimmed)
-      if (headerMatch) {
-        const dir = headerMatch[1].toUpperCase()
-        if (["TD", "TB", "LR", "RL", "BT"].includes(dir)) {
-          direction = dir as MermaidParseResult["direction"]
-          headerFound = true
-          continue
-        }
+      const header = /^(?:flowchart|graph)(?:\s+(TD|TB|LR|RL|BT))?$/i.exec(trimmed)
+      if (!header) {
+        // Another kind of diagram, or plain text: its lines would only add noise.
+        diagnostics.push({ kind: "notFlowchart", line: lineNum, severity: "error" })
+        break
       }
+      if (header[1]) direction = header[1].toUpperCase() as MermaidParseResult["direction"]
+      headerFound = true
+      continue
     }
 
-    // Check unsupported keywords: subgraph, end, click, style, classDef, class
-    const unsupportedMatch = /^(subgraph|end|click|style|classDef|class)\b/i.exec(trimmed)
-    if (unsupportedMatch) {
-      if (unsupportedMatch[1].toLowerCase() !== "end") {
+    const skipped =
+      /^(subgraph|end|click|style|linkStyle|direction|classDef|class)(?=\s+[^-=\s]|$)/i.exec(
+        trimmed,
+      )
+    if (skipped) {
+      if (skipped[1].toLowerCase() !== "end") {
         diagnostics.push({
+          kind: "skipped",
           line: lineNum,
-          message: `Unsupported construct: "${unsupportedMatch[1]}" will be skipped.`,
+          construct: skipped[1],
           severity: "warning",
         })
       }
       continue
     }
 
-    // Edge check with arrow and optional label:
-    // Try longer / labeled patterns first!
-    const edgeRegex =
-      /^(.*?)\s*(-->\|(.*?)\||---\|(.*?)\|-->|--\s*(.*?)\s*-->|-->|---|--|-\.->|==>)\s*(.*)$/
-
-    const edgeMatch = edgeRegex.exec(trimmed)
-    if (edgeMatch) {
-      const leftToken = edgeMatch[1].trim()
-      const rawArrow = edgeMatch[2].trim()
-      const labelPipe = edgeMatch[3]
-      const labelPipeLine = edgeMatch[4]
-      const labelDashes = edgeMatch[5]
-      const rightToken = edgeMatch[6].trim()
-
-      const leftParsed = parseNodeToken(leftToken)
-      const rightParsed = parseNodeToken(rightToken)
-
-      if (!leftParsed) {
-        diagnostics.push({
-          line: lineNum,
-          message: `Invalid node syntax on left side: "${leftToken}"`,
-          severity: "error",
-        })
-        continue
-      }
-      if (!rightParsed) {
-        diagnostics.push({
-          line: lineNum,
-          message: `Invalid node syntax on right side: "${rightToken}"`,
-          severity: "error",
-        })
-        continue
-      }
-
-      ensureNode(leftParsed.id, leftParsed.label, leftParsed.shape)
-      ensureNode(rightParsed.id, rightParsed.label, rightParsed.shape)
-
-      let edgeLabel: string | undefined = labelPipe ?? labelPipeLine ?? labelDashes
-      if (edgeLabel) edgeLabel = edgeLabel.trim()
-
-      const isArrow = rawArrow.includes(">")
-      edges.push({
-        source: leftParsed.id,
-        target: rightParsed.id,
-        label: edgeLabel && edgeLabel.length > 0 ? edgeLabel : undefined,
-        arrow: isArrow ? "arrow" : "none",
+    // One node, or a chain of nodes joined by arrows: `A --> B --> C`.
+    const tokens: string[] = []
+    const arrows: Pick<ParsedMermaidEdge, "arrow" | "label">[] = []
+    let rest = trimmed
+    for (let match = EDGE_RE.exec(rest); match; match = EDGE_RE.exec(rest)) {
+      const label = unquote(match[3] ?? match[4] ?? "")
+      tokens.push(match[1])
+      arrows.push({
+        label: label || undefined,
+        arrow: match[2].replace(/\|.*?\|/, "").includes(">") ? "arrow" : "none",
       })
+      rest = match[5]
+    }
+    tokens.push(rest)
+
+    const parsed = tokens.map(parseNodeToken)
+    if (parsed.some((node) => !node)) {
+      diagnostics.push({ kind: "badLine", line: lineNum, severity: "error" })
       continue
     }
-
-    // Standalone node check: e.g. A[Label]
-    const singleNode = parseNodeToken(trimmed)
-    if (singleNode) {
-      ensureNode(singleNode.id, singleNode.label, singleNode.shape)
-      continue
-    }
-
-    // If neither edge nor node, report error
-    diagnostics.push({
-      line: lineNum,
-      message: `Unrecognized line: "${trimmed}"`,
-      severity: "error",
-    })
+    for (const node of parsed) ensureNode(node!.id, node!.label, node!.shape)
+    arrows.forEach((arrow, index) =>
+      edges.push({ source: parsed[index]!.id, target: parsed[index + 1]!.id, ...arrow }),
+    )
   }
 
   const hasErrors = diagnostics.some((d) => d.severity === "error")
@@ -275,5 +245,20 @@ export function convertMermaidToCanvas(
     gapY: 56,
   })
 
-  return { nodes: layoutedNodes, edges }
+  // The layout grows from its first row; put the whole diagram around the centre.
+  const rects = layoutedNodes.map(getNodeRect)
+  const left = Math.min(...rects.map((r) => r.x))
+  const right = Math.max(...rects.map((r) => r.x + r.width))
+  const top = Math.min(...rects.map((r) => r.y))
+  const bottom = Math.max(...rects.map((r) => r.y + r.height))
+  const dx = Math.round(center.x - (left + right) / 2)
+  const dy = Math.round(center.y - (top + bottom) / 2)
+
+  return {
+    nodes: layoutedNodes.map((n) => ({
+      ...n,
+      position: { x: n.position.x + dx, y: n.position.y + dy },
+    })),
+    edges,
+  }
 }

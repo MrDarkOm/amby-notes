@@ -83,4 +83,55 @@ flowchart LR
     const targetNode = canvasGraph.nodes.find((n) => (n.data as TextNodeData).text === "Target")!
     expect(sourceNode.position.x).toBeLessThan(targetNode.position.x)
   })
+
+  it("keeps every step of a chain and the labels of its arrows", () => {
+    const parsed = parseMermaidFlowchart(
+      "flowchart TD\n  A[One] --> B -->|yes| C -- no --> D ==> E;",
+    )
+    expect(parsed.diagnostics).toEqual([])
+    expect([...parsed.nodes.keys()]).toEqual(["A", "B", "C", "D", "E"])
+    expect(parsed.edges.map((e) => [e.source, e.target, e.label])).toEqual([
+      ["A", "B", undefined],
+      ["B", "C", "yes"],
+      ["C", "D", "no"],
+      ["D", "E", undefined],
+    ])
+  })
+
+  it("accepts a header without a direction and quoted labels", () => {
+    const parsed = parseMermaidFlowchart('graph\n  A["Start (here)"] --- B')
+    expect(parsed.isValid).toBe(true)
+    expect([...parsed.nodes.values()].map((n) => n.label)).toEqual(["Start (here)", "B"])
+    expect(parsed.edges[0].arrow).toBe("none")
+  })
+
+  it.each(["pie", "hello", "sequenceDiagram\n  Alice->>Bob: Hi"])(
+    "refuses text that is not a flowchart: %s",
+    (code) => {
+      const parsed = parseMermaidFlowchart(code)
+      expect(parsed.isValid).toBe(false)
+      expect(parsed.diagnostics).toEqual([{ kind: "notFlowchart", line: 1, severity: "error" }])
+    },
+  )
+
+  it("puts the diagram around the given centre", () => {
+    const parsed = parseMermaidFlowchart("flowchart LR\n  A --> B\n  A --> C")
+    const { nodes } = convertMermaidToCanvas(parsed, { x: 100, y: 50 })
+    const left = Math.min(...nodes.map((n) => n.position.x))
+    const right = Math.max(...nodes.map((n) => n.position.x + n.width!))
+    const top = Math.min(...nodes.map((n) => n.position.y))
+    const bottom = Math.max(...nodes.map((n) => n.position.y + n.height!))
+    expect(Math.abs((left + right) / 2 - 100)).toBeLessThanOrEqual(1)
+    expect(Math.abs((top + bottom) / 2 - 50)).toBeLessThanOrEqual(1)
+  })
+
+  it("does not take a node named like a keyword for one", () => {
+    const parsed = parseMermaidFlowchart(
+      "flowchart TD\n  class-1 --> Style\n  Style --> B\n  style B fill:#fff",
+    )
+    expect(parsed.edges).toHaveLength(2)
+    expect(parsed.diagnostics).toEqual([
+      { kind: "skipped", line: 4, construct: "style", severity: "warning" },
+    ])
+  })
 })
