@@ -5,13 +5,13 @@ import { useTheme } from "next-themes"
 
 import { isMobileShell } from "@/lib/platform"
 import {
+  readMobileAppIconAppearance,
   resolveAndroidAliasKey,
   resolveAppIconPort,
   type ResolvedThemeTone,
 } from "@/lib/storage/app-icon-port"
 
 const MOBILE_ICON_KEY = "amby.mobile.appIcon"
-const MOBILE_APPEARANCE_KEY = "amby.mobile.appIconAppearance"
 
 export function AppIconThemeSync() {
   const { resolvedTheme } = useTheme()
@@ -22,8 +22,7 @@ export function AppIconThemeSync() {
     const tone: ResolvedThemeTone = resolvedTheme === "dark" ? "dark" : "light"
     if (isMobileShell()) {
       try {
-        const appearance = localStorage.getItem(MOBILE_APPEARANCE_KEY) ?? "auto"
-        if (appearance !== "auto") return
+        if (readMobileAppIconAppearance() !== "auto") return
         const storedStyle = localStorage.getItem(MOBILE_ICON_KEY)
         const style =
           storedStyle === "writer" || storedStyle === "minimal" ? storedStyle : "default"

@@ -97,9 +97,10 @@ pub enum AppIconId {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum AppIconAppearance {
-    #[default]
     Auto,
     Light,
+    /// The bundled look. `Auto` is opt-in: it rewrites the icon of the installed app.
+    #[default]
     Dark,
 }
 
@@ -1032,8 +1033,9 @@ pub fn clear_custom_icon(app: &tauri::AppHandle) -> Result<AppIconState, String>
 #[cfg(test)]
 mod tests {
     use super::{
-        cache_bust_tag, replace_desktop_icon_line, resolve_tone, validate_png_bytes,
-        wrap_png_as_ico, AppIconAppearance, AppIconId, ResolvedThemeTone, PRESET_DEFAULT_DARK_PNG,
+        cache_bust_tag, is_native_bundle_default, read_config, replace_desktop_icon_line,
+        resolve_tone, validate_png_bytes, wrap_png_as_ico, AppIconAppearance, AppIconId,
+        ResolvedThemeTone, StoredAppIconConfig, CONFIG_FILE, PRESET_DEFAULT_DARK_PNG,
         PRESET_DEFAULT_LIGHT_PNG, PRESET_MINIMAL_DARK_PNG, PRESET_MINIMAL_LIGHT_PNG,
         PRESET_WRITER_DARK_PNG, PRESET_WRITER_LIGHT_PNG,
     };
@@ -1099,6 +1101,27 @@ mod tests {
             let (w, h) = validate_png_bytes(bytes).unwrap();
             assert_eq!((w, h), (512, 512));
         }
+    }
+
+    #[test]
+    fn the_icon_follows_the_theme_only_after_the_user_chose_auto() {
+        let dir = tempfile::tempdir().unwrap();
+        let tone = |config: &StoredAppIconConfig| {
+            resolve_tone(config.appearance, ResolvedThemeTone::Light)
+        };
+
+        assert_eq!(tone(&read_config(dir.path())), ResolvedThemeTone::Dark);
+
+        std::fs::write(
+            dir.path().join(CONFIG_FILE),
+            r#"{"active":"default","lastThemeTone":"light"}"#,
+        )
+        .unwrap();
+        let untouched = read_config(dir.path());
+        assert!(is_native_bundle_default(untouched.active, tone(&untouched)));
+
+        std::fs::write(dir.path().join(CONFIG_FILE), r#"{"appearance":"auto"}"#).unwrap();
+        assert_eq!(tone(&read_config(dir.path())), ResolvedThemeTone::Light);
     }
 
     #[test]
