@@ -2,6 +2,7 @@
 
 ## What's new
 
+- **Canvas templates and Mermaid** — the canvas toolbar has Templates (process, topic map, project overview) and Insert Mermaid. Mermaid import reads chains and quoted labels, names the line it cannot read, and explains when a diagram is not a flowchart. Inserted objects appear in the centre of the visible canvas, and one undo removes them.
 - **Note pages from templates** — In a note with pages, “+” → “Page from template” adds a page after the last one, filled from the chosen template. Existing pages stay as they are, and one undo removes the new page.
 
 - **Files in database tables** — A filled Files property now shows the file names in Table instead of a dash.
@@ -65,6 +66,12 @@
 
 ## Fixes
 
+- **Notes with a plugin's own block** — a note containing a block or formatting of a plugin is saved, as ordinary text. Such a note stopped saving without a word, and turning the plugin off lost the text typed since. If a note cannot be written, Amby says so and the note stays unsaved.
+- **Conflict window** — it no longer reacts to Space or Enter when it opens while you type, and the typing does not reach the note behind it.
+- **Properties with a taken name** — adding a property whose name the note already has no longer overwrites its value. The form shows a hint and does not save until the name is free.
+- **Simultaneous changes** — icons, order and settings of properties, two-way relations and first-open migrations no longer overwrite changes that sync, the CLI or another program saved at the same moment. An interrupted relation change no longer leaves databases read-only when Amby can prove that nothing was applied.
+- **Side panels with Liquid glass** — the floating panels are readable again in a narrow window.
+- **Settings** — plugin names no longer break inside a word, and after closing Settings opened from the dock you can keep typing in the note.
 - **Text added while Amby changes the same note** — a bulk edit of a database, an edit of a property or a rename that updates links could replace text that the CLI, an AI tool over MCP or another program had just saved to the same note, and no version of it was left. Amby now checks the file right before replacing it: a single edit is made again on the new text, and a bulk edit stops, changes nothing and can be repeated.
 - **Canvas and sketch after "do not overwrite"** — when another program changed an open canvas and you did not overwrite it, Amby stopped saving that canvas without saying so. The note now shows that saving waits, with a button to decide, and saving works again after the choice or after reopening.
 - **Overwriting a version from outside** — when you choose to overwrite, the replaced version is kept in the history even if the history is switched off.
@@ -152,6 +159,7 @@
 
 ## For developers
 
+- **Smaller modules (no change in behaviour):** the header tabs, vault data hook, browser storage adapter, storage facade and workspace orchestration are split by responsibility. Canvas and sketch commands, delete and archive, and the two relation recovery journals share their common parts, with new tests for refused removals and unreadable journals.
 - **Code cleanup (no visible change):** about 4,700 lines fewer. Unused Rust code (with the test-only writers of the old `properties.json`), UI modules, exports, props, phone styles, 83 texts in each language, the old log parser and the finished token codemod are gone. Repeated helpers and the two copies of Canvas/sketch creation are merged; YAML value conversion and the delete/archive commands have their own files.
 - **Knip works again:** four guard tests read the sources with `import.meta.glob`, which made every file count as used. They read from disk now, and the 170 unused exports Knip then found are removed. All script tests run in CI.
 - **Checked replacement:** writers of existing files in `amby-core` and the desktop commands use `atomic_fs::replace_bytes`, which takes the shared `.amby/text-write.lock` and compares the current bytes right before the rename. The lock can be held for a whole operation (`paths::hold_text_write`), and taking it twice is an error instead of a hang.

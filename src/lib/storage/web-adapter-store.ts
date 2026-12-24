@@ -66,7 +66,7 @@ export function webSaveTree(tree: TreeItem[]) {
   webSet(TREE_KEY, JSON.stringify(tree))
 }
 
-export function webDefaultTree(): TreeItem[] {
+function webDefaultTree(): TreeItem[] {
   return [
     {
       id: "web-vault/Welcome.md",
@@ -146,7 +146,7 @@ export function webRemoveItem(
   return { tree, item: removed }
 }
 
-export const WEB_BUNDLE_EXTENSIONS = [
+const WEB_BUNDLE_EXTENSIONS = [
   ["canvas", "canvas"],
   ["excalidraw", "sketch"],
 ] as const
@@ -205,7 +205,7 @@ export function webCollectFileIds(item: TreeItem): string[] {
   return ids
 }
 
-export function webMoveFileContent(oldPath: string, newPath: string) {
+function webMoveFileContent(oldPath: string, newPath: string) {
   if (!oldPath || !newPath || oldPath === newPath) return
   const content = webGet(FILE_PREFIX + oldPath) ?? webDefaultContent(oldPath)
   webSet(FILE_PREFIX + newPath, content)

@@ -4,7 +4,7 @@ import { getNodeRect } from "./canvas-alignment"
 import { computeAutoLayout } from "./canvas-layout"
 
 /** What is wrong with a line; the dialog turns it into text. */
-export type MermaidDiagnostic =
+type MermaidDiagnostic =
   | { kind: "notFlowchart"; line: number; severity: "error" }
   | { kind: "badLine"; line: number; severity: "error" }
   | { kind: "skipped"; line: number; construct: string; severity: "warning" }
