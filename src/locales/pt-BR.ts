@@ -1977,6 +1977,10 @@ export const ptBR = {
     addBookmark: "Adicionar aos marcadores",
     closeAll: "Fechar todas as abas",
     closeTab: "Fechar aba",
+    pluginOff: {
+      title: "O plugin “{{name}}” está desativado",
+      line: "Esta aba pertence a ele. Ative o plugin em Configurações → Plugins ou feche a aba.",
+    },
     missingFolder: {
       title: "Pasta “{{name}}” não encontrada",
       line: "Ela pode ter sido renomeada, movida ou excluída.",

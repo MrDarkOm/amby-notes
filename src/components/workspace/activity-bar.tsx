@@ -50,7 +50,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { type ActivityButton, type ButtonDef, type PanelId, type Side } from "./panel-registry"
-import { findButtonDef, buttonsForSide } from "./panel-definitions"
+import { buttonLabel, findButtonDef, buttonsForSide } from "./panel-definitions"
 import { canHideButton } from "./activity-buttons"
 import { moduleHost, usePanelContributionsVersion } from "@/lib/modules/host"
 import {
@@ -305,7 +305,7 @@ export function ActivityBar({
           className="gap-2 text-ui"
         >
           <Icon className="size-4 text-fg-muted" />
-          {t(def.labelKey)}
+          {buttonLabel(def, t)}
         </ContextMenuCheckboxItem>,
       ]
     })
@@ -380,7 +380,7 @@ export function ActivityBar({
           ? t("actions.noticesCount", { count: noticesSummary.count })
           : def.id === "help" && helpContext && helpContext !== "workspace"
             ? t("actions.helpWithContext", { context: t(`help.tabs.${helpContext}`) })
-            : t(def.labelKey)
+            : buttonLabel(def, t)
     const settingsTarget = settingsTargetForActivityButton(def.id)
     const settingsLabelKey = settingsLabelKeyForActivityButton(def.id)
     const element = (

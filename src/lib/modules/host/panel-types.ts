@@ -1,4 +1,5 @@
 import type * as React from "react"
+import type { PluginScopedId } from "./plugin-ids"
 import type { SettingsNavigationTarget } from "./settings-target"
 import type { TabTarget } from "./tab-types"
 import type {
@@ -25,7 +26,7 @@ export interface NodeLayers {
 export type DeleteModePref = "system" | "archive" | "permanent"
 export type Side = "left" | "right"
 
-export type PanelId =
+export type BuiltinPanelId =
   | "files"
   | "tags"
   | "favorites"
@@ -37,6 +38,9 @@ export type PanelId =
   | "links"
   | "ai"
   | "creativeTree"
+
+/** A panel the app knows, or one a plugin registered. */
+export type PanelId = BuiltinPanelId | PluginScopedId
 
 export interface AttachmentItem {
   id: string
@@ -217,6 +221,10 @@ export interface ActionContext {
 export interface PanelDef {
   id: PanelId
   labelKey: string
+  /** The name itself, for a panel whose words are not in the dictionary of the app. */
+  title?: () => string
+  /** The dock a button that has no saved place yet is added to. */
+  side?: Side
   icon: React.ComponentType<{ className?: string }>
   kind: "view"
   /** Legacy panel IDs in saved layouts that migrate to this panel when visible. */

@@ -1,6 +1,6 @@
 # Plugin API: design of the next capabilities
 
-Status: stages 0, 1 and 6 are implemented (2026-12-24); the rest is a proposal. The contract that
+Status: stages 0, 1, 4 and 6 are implemented (2026-12-24); the rest is a proposal. The contract that
 exists today is described in the [package README](../../packages/plugin-api/README.md); distribution
 is in [plugins.md](plugins.md); target security rules are in [modules.md](modules.md) §7–§11.
 
@@ -48,7 +48,8 @@ that forbids it for all or for chosen plugins (2026-12-24);
 
 ## 3. Stages
 
-Each stage is useful alone and can be released alone.
+Each stage is useful alone and can be released alone. Done: 0, 1, 4, 6. **Order from here** (owner,
+2026-12-24): 3, 5, 7, 8, and speech (2) last.
 
 | #   | Stage                                              | Size   | Opens the way for                     |
 | --- | -------------------------------------------------- | ------ | ------------------------------------- |
@@ -246,15 +247,20 @@ platform or the delay after a phrase is above 1.5 s on the owner's Mac.
   download button and is not changed.
 - Canvas follows only after the unified-board decision (Z04): extracting it first could be wasted.
 
-### Stage 4 · Own panels, tabs, menus and events
+### Stage 4 · Own panels, tabs, menus and events — done
 
-- `PanelId` and `TabKind` become `BuiltinId | PluginScopedId` (`` `${string}:${string}` ``). The names
-  `creative` and `creativeTree` stay as they are. A saved tab of a missing plugin stays in the session
-  and shows `ModuleRequiredFallback`.
-- `api.menus.register({ place: "note" | "editorSelection" | "attachment", … })`.
-- `api.events.on(name, listener)`: `noteOpened`, `noteSaved`, `noteCreated`, `noteTrashed`,
-  `vaultChanged`. Events carry an id and a path, never content; they arrive after the fact, grouped,
-  and cannot delay or cancel saving.
+How to use them is in the [package README](../../packages/plugin-api/README.md). Decisions:
+
+- `PanelId` and `TabKind` are `Builtin… | PluginScopedId` (`` `${string}:${string}` ``); the host adds the
+  plugin's ID. `creative` and `creativeTree` stay as they are, and so do the older low-level calls.
+- The dock keeps the place of a plugin's button while the plugin is off, and does not count it as a
+  change of the preset.
+- An open tab of a plugin that is off says so. Tabs of plugins are not saved in the session: only notes
+  are, as with the graph and the Workshop.
+- Menus: `note` and `selection`. `attachment` waits for `api.attachments` (stage 5): without it an item
+  could do nothing with the file.
+- Events: `noteOpened`, `noteSaved`, `vaultChanged`; sent in a later task, without text. `noteCreated`
+  and `noteTrashed` are left out until a plugin needs them.
 
 ### Stage 5 · Notes and attachments
 

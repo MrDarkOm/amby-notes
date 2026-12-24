@@ -1855,6 +1855,10 @@ export const zhCN = {
     addBookmark: "添加到书签",
     closeAll: "关闭所有标签页",
     closeTab: "关闭标签页",
+    pluginOff: {
+      title: "插件“{{name}}”已关闭",
+      line: "此标签页属于该插件。请在“设置 → 插件”中打开该插件，或关闭此标签页。",
+    },
     missingFolder: {
       title: "找不到文件夹“{{name}}”",
       line: "它可能已被重命名、移动或删除。",

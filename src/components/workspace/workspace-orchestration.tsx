@@ -58,6 +58,7 @@ import { useCompactWindow } from "./windows/use-compact-window"
 import { MAIN_WINDOW_LABEL } from "./windows/vault-window-lifecycle"
 import { WorkspaceSettingsOverlay } from "./orchestration/workspace-settings-overlay"
 import { useOpenPanelRequests } from "./panel-navigation"
+import { usePluginNoteOpened } from "./plugins/plugin-note-events"
 import { useCliOpenRequests } from "./windows/use-cli-open-requests"
 import { useOpenNoteRequests } from "./notices/note-open-request"
 import { relativeToVault } from "./editor/document-breadcrumbs-utils"
@@ -594,6 +595,8 @@ export function WorkspaceOrchestration() {
     activeTab,
     treeItemById,
   )
+
+  usePluginNoteOpened(currentDoc, vault)
 
   const currentPageLayer = visibleDocumentLayer(
     activeTab,

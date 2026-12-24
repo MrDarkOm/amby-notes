@@ -259,6 +259,7 @@ export function DocumentHeader({
     onLayerChange,
     onUnlinkLayer,
     onDeleteLayer,
+    docId,
     docPath,
     primaryLayer,
     onSetPrimaryLayer: handleSetPrimaryLayer,

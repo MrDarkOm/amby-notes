@@ -1975,6 +1975,10 @@ export const pl = {
     addBookmark: "Dodaj do zakładek",
     closeAll: "Zamknij wszystkie karty",
     closeTab: "Zamknij kartę",
+    pluginOff: {
+      title: "Wtyczka „{{name}}” jest wyłączona",
+      line: "Ta karta należy do niej. Włącz wtyczkę w Ustawienia → Wtyczki albo zamknij kartę.",
+    },
     missingFolder: {
       title: "Nie znaleziono folderu „{{name}}”",
       line: "Mógł zostać przemianowany, przeniesiony lub usunięty.",

@@ -6,6 +6,7 @@ import { dispatchArchiveChanged } from "./use-archive-tree-refresh"
 import { StorageOperationError } from "@/lib/storage/operation-error"
 import * as React from "react"
 import { isMobileShell } from "@/lib/platform"
+import { emitPluginVaultChanged } from "./plugins/plugin-note-events"
 import { captureAllViewPositions, positionsForSession } from "./editor/view-position"
 import { useVaultStore } from "./use-vault-store"
 import { deduplicateVaultRecords, reconcileVaultRecord } from "./vault-records"
@@ -937,6 +938,10 @@ export function useVaultData(options: UseVaultDataOptions = {}) {
               )
             : await refreshTree(vault)
         if (!isCurrent()) return
+        emitPluginVaultChanged(
+          changes.map((change) => change.path),
+          vault,
+        )
         const openDocs = useDocStore.getState().openDocs
 
         // A rename/move retains its frontmatter ID, so after rebuilding the

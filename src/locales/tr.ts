@@ -1946,6 +1946,10 @@ export const tr = {
     addBookmark: "Yer imlerine ekle",
     closeAll: "Tüm sekmeleri kapat",
     closeTab: "Sekmeyi kapat",
+    pluginOff: {
+      title: "“{{name}}” eklentisi kapalı",
+      line: "Bu sekme ona ait. Eklentiyi Ayarlar → Eklentiler bölümünde açın veya sekmeyi kapatın.",
+    },
     missingFolder: {
       title: "“{{name}}” klasörü bulunamadı",
       line: "Yeniden adlandırılmış, taşınmış veya silinmiş olabilir.",

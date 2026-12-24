@@ -18,6 +18,8 @@ import {
   CreativePluginRequiredFallback,
   ModuleRequiredFallback,
 } from "../editor/module-required-fallback"
+import { isPluginScopedId } from "@/lib/modules/host/plugin-ids"
+import { PluginTabUnavailable } from "../plugins/plugin-tab-unavailable"
 import { MobileFilesStart } from "../mobile/mobile-files-start"
 import { GraphTabView, LazyEditorFallback, SurfaceSuspense } from "./lazy-surfaces"
 
@@ -204,6 +206,8 @@ export function SinglePaneContent({
       </SurfaceSuspense>
     )
   }
+
+  if (activeTab && isPluginScopedId(activeTab.kind)) return <PluginTabUnavailable tab={activeTab} />
 
   if (activeTab?.kind === "creative") {
     return creativeEnabled && !creativeFailed ? (

@@ -1931,6 +1931,10 @@ export const en = {
     addBookmark: "Add to bookmarks",
     closeAll: "Close all tabs",
     closeTab: "Close tab",
+    pluginOff: {
+      title: "The “{{name}}” plugin is off",
+      line: "This tab belongs to it. Turn the plugin on in Settings → Plugins, or close the tab.",
+    },
     missingFolder: {
       title: "Folder “{{name}}” not found",
       line: "It may have been renamed, moved or deleted.",

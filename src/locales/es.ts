@@ -1990,6 +1990,10 @@ export const es = {
     addBookmark: "Añadir a marcadores",
     closeAll: "Cerrar todas las pestañas",
     closeTab: "Cerrar pestaña",
+    pluginOff: {
+      title: "El complemento «{{name}}» está desactivado",
+      line: "Esta pestaña le pertenece. Activa el complemento en Ajustes → Complementos o cierra la pestaña.",
+    },
     missingFolder: {
       title: "No se encontró la carpeta «{{name}}»",
       line: "Puede que se haya renombrado, movido o eliminado.",

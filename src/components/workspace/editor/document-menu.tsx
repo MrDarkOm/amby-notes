@@ -31,7 +31,10 @@ import {
 } from "lucide-react"
 
 import type { TreeItem } from "../sidebar-tree"
+import { usePluginNoteMenu } from "../plugins/plugin-menus"
 import { useSettingsStore } from "../use-settings-store"
+import { useVaultStore } from "../use-vault-store"
+import { toRelativeVaultPath } from "../workspace-tree-utils"
 import type { ContentWidth } from "../app-config"
 import {
   bottomBarMenuItem,
@@ -51,6 +54,7 @@ export interface DocumentMenuArgs {
   onLayerChange?: (layer: EditorLayer) => void
   onUnlinkLayer?: (layer: LayerKind) => void
   onDeleteLayer?: (layer: LayerKind) => void
+  docId?: string
   docPath?: string
   primaryLayer?: EditorLayer
   onSetPrimaryLayer?: (layer: EditorLayer) => void
@@ -100,6 +104,7 @@ export function useDocumentMenuGroups({
   onLayerChange,
   onUnlinkLayer,
   onDeleteLayer,
+  docId,
   docPath,
   primaryLayer,
   onSetPrimaryLayer,
@@ -138,6 +143,12 @@ export function useDocumentMenuGroups({
   onDeleteFile,
 }: DocumentMenuArgs): PageMenuGroup[] {
   const { t } = useTranslation()
+  const vault = useVaultStore((s) => s.vault)
+  const pluginItems = usePluginNoteMenu(
+    hasDocument && docId && docPath?.toLowerCase().endsWith(".md")
+      ? { noteId: docId, path: toRelativeVaultPath(docPath, vault) }
+      : null,
+  )
   const showAreaControls = useSettingsStore((s) => s.prefs.editor.showAreaControls ?? true)
   const notePagesMode = useSettingsStore((s) => s.prefs.editor.notePages)
   const notePagesDossier = React.useContext(NotePagesDossierContext)
@@ -550,5 +561,12 @@ export function useDocumentMenuGroups({
     },
   ]
 
-  return [viewGroup, nestedGroup, layerGroup, tabGroup, fileGroup, removeGroup]
+  const pluginGroup: PageMenuItem[] = pluginItems.map(({ key, title, icon: Icon, run }) => ({
+    id: `plugin-${key}`,
+    label: title,
+    icon: Icon ? icon(Icon) : undefined,
+    onSelect: run,
+  }))
+
+  return [viewGroup, nestedGroup, layerGroup, tabGroup, fileGroup, pluginGroup, removeGroup]
 }

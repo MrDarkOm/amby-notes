@@ -49,9 +49,10 @@ import { TreeItemIcon, TreeItemStatusIcon } from "./tree-icons"
 import { treeItemHasChildren, type AttachableLayer, type TreeNodeProps } from "./tree-types"
 import { isEnterKey } from "@/lib/keyboard"
 import { useNoteModulesStore } from "../note-modules/note-modules-store"
-import { treeItemLayers } from "../workspace-tree-utils"
+import { toRelativeVaultPath, treeItemLayers } from "../workspace-tree-utils"
 import { useVaultStore } from "../use-vault-store"
 import { useTreeContextMenuItems } from "@/lib/modules/host"
+import { PluginNoteMenuItems } from "../plugins/plugin-note-menu-items"
 
 type TreeRowProps = Omit<TreeNodeProps, "selectedIds"> & {
   isSelected: boolean
@@ -558,6 +559,9 @@ export const TreeNode = React.memo(
               )
             })}
           </>
+        )}
+        {!isMultiSelection && item.path.toLowerCase().endsWith(".md") && (
+          <PluginNoteMenuItems noteId={item.id} path={toRelativeVaultPath(item.path, vault)} />
         )}
       </ContextMenuContent>
     )

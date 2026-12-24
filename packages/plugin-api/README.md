@@ -14,11 +14,11 @@ Plugins may import only `@amby/plugin-api` (plus `@amby/plugin-api/testing` in t
 
 ### Version & Extension Contract
 
-| Export                                                                                                                                                                                                                                                                                                                                                                                                                                           | Contract                                                                                                                                                                                                                                                                                             |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PLUGIN_API_VERSION`                                                                                                                                                                                                                                                                                                                                                                                                                             | Numeric major API version (`1`). Matches `manifest.apiVersion`.                                                                                                                                                                                                                                      |
-| `ModuleDefinition`, `ModuleManifest`, `ModulePermission`, `ModuleHostContext`, `ExtensionApi`                                                                                                                                                                                                                                                                                                                                                    | Plugin lifecycle and host contribution API (`files`, `panels`, `commands`, `tasks`, `treeDecorations`, `tabKinds`, `editorExtensions`, `documentEditors`, `ai`, `dictation`, `workspaceEvents`, `i18n.addResources`). All registrations and i18n bundles are cleaned up automatically on deactivate. |
-| `PanelDef`, `ActionDef`, `PanelRenderProps`, `PanelId`, `ActionContext`, `Tab`, `TabKind`, `TabTarget`, `TabRenderHost`, `TabKindContribution`, `TreeDecorationProvider`, `FilesPanelViewContribution`, `CreateSectionProvider`, `EmptyTabSection`, `EditorExtensionContribution`, `EditorFrameProps`, `NoteTrailProps`, `NoteProviderProps`, `AppendHeadingsResult`, `PageCrumb`, `PageMenuItem`, `PageMenuGroup`, `PageFocusTabs`, `HeaderTab` | Typed host integration contracts for contributed panels, commands, tabs, tree decorations, and editor extensions.                                                                                                                                                                                    |
+| Export                                                                                                                                                                                                                                                                                                                                                                                                                                           | Contract                                                                                                                                                                                                                                                                                                                        |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PLUGIN_API_VERSION`                                                                                                                                                                                                                                                                                                                                                                                                                             | Numeric major API version (`1`). Matches `manifest.apiVersion`.                                                                                                                                                                                                                                                                 |
+| `ModuleDefinition`, `ModuleManifest`, `ModulePermission`, `ModuleHostContext`, `ExtensionApi`                                                                                                                                                                                                                                                                                                                                                    | Plugin lifecycle and host contribution API (`files`, `panels`, `commands`, `tasks`, `treeDecorations`, `tabKinds`, `tabs`, `menus`, `events`, `editorExtensions`, `documentEditors`, `ai`, `dictation`, `workspaceEvents`, `i18n.addResources`). All registrations and i18n bundles are cleaned up automatically on deactivate. |
+| `PanelDef`, `ActionDef`, `PanelRenderProps`, `PanelId`, `ActionContext`, `Tab`, `TabKind`, `TabTarget`, `TabRenderHost`, `TabKindContribution`, `TreeDecorationProvider`, `FilesPanelViewContribution`, `CreateSectionProvider`, `EmptyTabSection`, `EditorExtensionContribution`, `EditorFrameProps`, `NoteTrailProps`, `NoteProviderProps`, `AppendHeadingsResult`, `PageCrumb`, `PageMenuItem`, `PageMenuGroup`, `PageFocusTabs`, `HeaderTab` | Typed host integration contracts for contributed panels, commands, tabs, tree decorations, and editor extensions.                                                                                                                                                                                                               |
 
 Editor contributions keep the open editors alive while plugins are enabled, updated or disabled.
 A `NoteProvider` is context only: the editor is not rendered inside it, and DOM it renders next to
@@ -83,6 +83,104 @@ activate(api) {
 - `registerCommand` returns a function that removes the command. Turning the plugin off removes all.
 
 `api.commands.register` is something else: it adds a button to the dock.
+
+### A panel of your own (`api.panels.registerPanel`)
+
+```tsx
+api.panels.registerPanel({
+  id: "main",
+  title: () => t("panel.title"), // read each time, so it follows the language
+  icon: FileText,
+  side: "right", // where the button appears first; "right" when omitted
+  render: (props) => <ReportsPanel vault={props.vault} onOpenNote={props.onSelect} />,
+})
+
+api.commands.registerCommand({
+  id: "show",
+  title: () => t("commands.show"),
+  run: () => api.panels.open("main"),
+})
+```
+
+- The button is added after the others on its side. People can move it, hide it or drag it to the other
+  side; the place is saved under `id`, so do not rename it. It stays saved while the plugin is off.
+- `render` gets `PanelRenderProps`. A panel stays mounted after its first visit but is not drawn again
+  while another panel is in front.
+- `open` shows the panel, and works even if its button is hidden. Call it from a command, a menu or a
+  click, not inside `activate`: the dock does not have the button yet at that moment.
+
+`api.panels.register` is the older form with an id and a `labelKey` of the app. Use `registerPanel`.
+
+### Tabs of your own (`api.tabs`)
+
+```tsx
+api.tabs.register({
+  id: "report",
+  title: (key) => t("report.title", { key }),
+  icon: FileText,
+  render: (key, host) => <Report id={key} onOpenNote={host.onOpenNote} />,
+})
+
+api.tabs.open("report", { key: "2026-12", newTab: true })
+```
+
+- `key` tells apart several tabs of one kind: text of up to 512 characters, empty when omitted. Put an
+  id there, not the data. A tab that is open already is shown again; `newTab: true` always makes one.
+- Without `newTab` the tab replaces the page in front, and Back returns to it.
+- `host` is a `TabRenderHost`: `onRetitleTab`, `onOpenNote`, `onSplitRight` and others. Amby draws the
+  frame only; use the page header of this package if you want the same header as a note.
+- When the plugin is turned off, its open tab says so and comes back with the plugin. Like the graph,
+  plugin tabs are not opened again after a restart. On phones they show a card instead.
+
+### Menu items (`api.menus.register`)
+
+```ts
+api.menus.register({
+  place: "note", // the note in the file tree, and "⋯" of the open note
+  id: "report",
+  title: () => t("menu.report"),
+  isVisible: ({ path }) => path.startsWith("Projects/"),
+  run: ({ noteId, path }) => api.tabs.open("report", { key: noteId }),
+})
+
+api.menus.register({
+  place: "selection", // the toolbar over selected text, under the puzzle button
+  id: "translate",
+  title: () => t("menu.translate"),
+  run: async ({ text, target }) => {
+    if (target.insertText(` (${await translate(text)})`) !== "inserted") showInPanel()
+  },
+})
+```
+
+- `path` starts at the root of the vault and uses `/`. `isVisible` must be quick: read what you have.
+- `target` is the end of the selection and works as in "Text at the cursor" below. Amby releases it when
+  `run` ends, so return the promise of your work.
+- The selection menu is in Live Preview only, and not on touch screens. A plugin can have 20 items.
+- When `run` throws, Amby shows a notice with the title of the item.
+
+### What happens in the workspace (`api.events.on`)
+
+```ts
+const stop = api.events.on("noteSaved", ({ noteId, path }) => refresh(noteId))
+```
+
+| Event          | When                                                                     | What comes         |
+| -------------- | ------------------------------------------------------------------------ | ------------------ |
+| `noteOpened`   | A note came to the front: opened, or its tab was chosen                  | `{ noteId, path }` |
+| `noteSaved`    | The text of a note reached the disk from the editor in this window       | `{ noteId, path }` |
+| `vaultChanged` | Files changed outside this editor: another program, sync, another window | `{ paths }`        |
+
+- Events come after the fact. A listener cannot delay, change or stop a save, and its errors are only
+  written to the log.
+- They carry no text. Read the file when you need it, and expect that it has changed again since.
+- `vaultChanged` comes in groups, on computers only. A path in it may no longer exist, may be a folder,
+  and may be a file Amby itself has written.
+- Do not write to a note from its own `noteSaved` without a check that ends the circle.
+- Listeners end with the plugin. `api.workspaceEvents.onPathsMoved` reports renames and moves.
+
+In all four, `id` is unique inside your plugin: letters, digits, `.`, `_`, `-`, up to 64 characters. A
+bad or repeated id is refused with `invalidArgument`. `open` answers `unavailable` when no vault is open.
 
 ### Plugin settings (`api.settings`)
 
@@ -181,7 +279,7 @@ await api.secrets.remove("token")
 
 ### What this version can do (`api.supports`)
 
-`api.supports("commands" | "settings" | "editor" | "ai" | "dictation" | "network" | "secrets")` says whether a capability
+`api.supports("commands" | "settings" | "editor" | "ai" | "dictation" | "network" | "secrets" | "panels" | "tabs" | "menus" | "events")` says whether a capability
 works in this version of Amby on this system. An Amby older than these capabilities has no
 `supports` itself, so set `minAppVersion` to the version you tested with.
 

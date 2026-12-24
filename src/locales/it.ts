@@ -1984,6 +1984,10 @@ export const it = {
     addBookmark: "Aggiungi ai segnalibri",
     closeAll: "Chiudi tutte le schede",
     closeTab: "Chiudi scheda",
+    pluginOff: {
+      title: "Il plugin «{{name}}» è disattivato",
+      line: "Questa scheda gli appartiene. Attiva il plugin in Impostazioni → Plugin o chiudi la scheda.",
+    },
     missingFolder: {
       title: "Cartella «{{name}}» non trovata",
       line: "Potrebbe essere stata rinominata, spostata o eliminata.",

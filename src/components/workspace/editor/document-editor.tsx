@@ -638,6 +638,7 @@ export function DocumentEditor({
     onLayerChange,
     onUnlinkLayer,
     onDeleteLayer,
+    docId: document.id,
     docPath: document.path,
     databasesEnabled,
     canvasEnabled,

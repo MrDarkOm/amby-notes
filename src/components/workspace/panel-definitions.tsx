@@ -124,6 +124,13 @@ export function findPanelDef(panelId: PanelId | string): PanelDef | undefined {
   )
 }
 
+/** The name of a dock button: a plugin names its panel itself. */
+export function buttonLabel(definition: ButtonDef, t: (key: string) => string): string {
+  return definition.kind === "view" && definition.title
+    ? definition.title()
+    : t(definition.labelKey)
+}
+
 export function findButtonDef(defId: string): ButtonDef | undefined {
   return (
     findPanelDef(defId) ??

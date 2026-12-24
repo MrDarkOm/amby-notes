@@ -17,6 +17,7 @@ import { MobileVaultPicker } from "./mobile-vault-picker"
 import { Button } from "@/components/ui/button"
 import { PanelHost } from "../panel-host"
 import type { Side } from "../panel-registry"
+import { buttonLabel } from "../panel-definitions"
 import { sectionsFor, type MobilePanels } from "./mobile-panels"
 
 export function SidePanel({
@@ -84,7 +85,7 @@ export function SidePanel({
             style={{ x }}
             className={`amby-mobile-panel fixed inset-y-0 z-dialog flex flex-col overflow-hidden bg-panel-bg shadow-3 ${side === "left" ? "left-0 rounded-r-xl border-r" : "right-0 rounded-l-xl border-l"}`}
           >
-            <DialogTitle className="sr-only">{t(current.labelKey)}</DialogTitle>
+            <DialogTitle className="sr-only">{buttonLabel(current, t)}</DialogTitle>
             <div inert={choosing} className="min-h-0 flex-1" data-current-section={current.id}>
               <PanelHost
                 side={side}
@@ -149,11 +150,11 @@ export function SidePanel({
                             }}
                           >
                             <def.icon className="size-4" />
-                            <span className="min-w-0 truncate">{t(def.labelKey)}</span>
+                            <span className="min-w-0 truncate">{buttonLabel(def, t)}</span>
                             {current.id === def.id && <Check className="ml-auto" />}
                           </Button>
                         </ContextMenuTrigger>
-                        <ContextMenuContent aria-label={t(def.labelKey)}>
+                        <ContextMenuContent aria-label={buttonLabel(def, t)}>
                           <ContextMenuItem
                             data-move-section={def.id}
                             onSelect={() =>
@@ -190,7 +191,7 @@ export function SidePanel({
                 onClick={() => setChoosing(!choosing)}
               >
                 <current.icon className="size-5" />
-                <span className="min-w-0 truncate">{t(current.labelKey)}</span>
+                <span className="min-w-0 truncate">{buttonLabel(current, t)}</span>
                 <ChevronsUpDown className="ml-auto size-4" />
               </Button>
             </div>

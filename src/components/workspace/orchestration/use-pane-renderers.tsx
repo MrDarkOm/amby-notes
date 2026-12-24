@@ -38,6 +38,8 @@ import {
   ModuleRequiredFallback,
 } from "../editor/module-required-fallback"
 import { moduleHost, useIsModuleFailed, useTabKindsVersion } from "@/lib/modules/host"
+import { isPluginScopedId } from "@/lib/modules/host/plugin-ids"
+import { PluginTabUnavailable } from "../plugins/plugin-tab-unavailable"
 import type { DatabaseSummary } from "@/lib/storage/database-types"
 import { type DatabaseRow } from "@/lib/storage"
 import { showInFileManager } from "../show-in-file-manager"
@@ -662,6 +664,8 @@ export function usePaneRenderers({
     const leafContributedTab = leafActiveTab
       ? moduleHost.tabKinds.get(leafActiveTab.kind)
       : undefined
+    const leafPluginTabUnavailable =
+      leafActiveTab !== null && !leafContributedTab && isPluginScopedId(leafActiveTab.kind)
     // A folder tab whose folder is gone once the tree is loaded: say so, not an empty start page.
     const leafMissingFolder =
       leafActiveTab?.kind === "folder" && !leafActiveFolder && treeItemById.size > 0
@@ -669,6 +673,7 @@ export function usePaneRenderers({
       leafActiveTab?.kind !== "graph" &&
       leafActiveTab?.kind !== "creative" &&
       !leafContributedTab &&
+      !leafPluginTabUnavailable &&
       !leafMissingFolder &&
       leafActiveFolder?.type !== "folder"
     const isPaneFocused = leaf.id === activePaneId
@@ -804,6 +809,8 @@ export function usePaneRenderers({
                 {renderContributedTab(leafActiveTab, leaf.id)}
               </div>
             </SurfaceSuspense>
+          ) : leafPluginTabUnavailable && leafActiveTab ? (
+            <PluginTabUnavailable tab={leafActiveTab} />
           ) : leafActiveTab?.kind === "creative" ? (
             creativeEnabled && !creativeFailed ? (
               <LazyEditorFallback />
