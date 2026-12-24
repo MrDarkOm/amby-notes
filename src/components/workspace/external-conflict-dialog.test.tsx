@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // Accepting the external version resolves the conflict, so the recovery draft of the dirty local
 // text must go with it: otherwise the next open offers that discarded text again.
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import i18n from "@/lib/i18n"
 
@@ -13,6 +13,103 @@ vi.mock("@/lib/recovery-drafts", () => ({
 import { ExternalConflictDialog } from "./external-conflict-dialog"
 import { useDocStore } from "./use-doc-store"
 import { useVaultStore } from "./use-vault-store"
+
+// The dialog opens by itself while the person is typing: nothing they type may press a button of it
+// or reach the note behind it.
+describe("a conflict dialog that opens by itself", () => {
+  let editor: HTMLDivElement
+
+  beforeEach(async () => {
+    await i18n.changeLanguage("en")
+    useVaultStore.setState({ vault: "/v", backendGeneration: 3 } as never)
+    editor = document.createElement("div")
+    editor.setAttribute("contenteditable", "true")
+    editor.tabIndex = -1
+    editor.textContent = "local"
+    document.body.append(editor)
+    editor.focus()
+    window.getSelection()?.collapse(editor.firstChild, 5)
+  })
+  afterEach(() => {
+    cleanup()
+    editor.remove()
+    useDocStore.getState().clearDocs()
+  })
+
+  function openConflict(id = "n1") {
+    useDocStore.getState().setDoc(id, {
+      id,
+      title: id,
+      content: "local",
+      created: "",
+      modified: "",
+      wordCount: 1,
+      path: `/v/${id}.md`,
+      source: "local",
+      noteId: id,
+    })
+    useDocStore.getState().markUnsaved(id)
+    useDocStore.getState().setExternalConflict({
+      fileId: id,
+      path: `/v/${id}.md`,
+      localContent: "local",
+      externalContent: "external",
+      externalRevision: "r2",
+    })
+  }
+
+  it("focuses the dialog itself, not a button, and takes the caret out of the note", async () => {
+    render(<ExternalConflictDialog />)
+    act(() => openConflict())
+    const dialog = screen.getByRole("dialog")
+    await waitFor(() => expect(document.activeElement).toBe(dialog))
+    expect(window.getSelection()?.rangeCount).toBe(0)
+  })
+
+  it("refuses keys and text aimed at the note behind it", async () => {
+    render(<ExternalConflictDialog />)
+    act(() => openConflict())
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("dialog")))
+    const reached = vi.fn()
+    editor.addEventListener("keydown", reached)
+    expect(fireEvent.keyDown(editor, { key: "a" })).toBe(false)
+    expect(fireEvent.keyDown(editor, { key: "Enter" })).toBe(false)
+    expect(
+      editor.dispatchEvent(
+        new InputEvent("beforeinput", {
+          bubbles: true,
+          cancelable: true,
+          inputType: "insertText",
+          data: "a",
+        }),
+      ),
+    ).toBe(false)
+    expect(reached).not.toHaveBeenCalled()
+  })
+
+  it("leaves Tab and Escape working, and the note again once closed", async () => {
+    render(<ExternalConflictDialog />)
+    act(() => openConflict())
+    const dialog = screen.getByRole("dialog")
+    await waitFor(() => expect(document.activeElement).toBe(dialog))
+    expect(fireEvent.keyDown(dialog, { key: "Tab" })).toBe(true)
+    fireEvent.keyDown(dialog, { key: "Escape" })
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    expect(fireEvent.keyDown(editor, { key: "a" })).toBe(true)
+  })
+
+  it("starts from the dialog again when the next conflict takes its place", async () => {
+    render(<ExternalConflictDialog />)
+    act(() => {
+      openConflict("n1")
+      openConflict("n2")
+    })
+    const accept = screen.getByRole("button", { name: "Load text from disk" })
+    accept.focus()
+    fireEvent.click(accept)
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("dialog")))
+  })
+})
 
 describe("accepting the external version", () => {
   beforeEach(async () => {
