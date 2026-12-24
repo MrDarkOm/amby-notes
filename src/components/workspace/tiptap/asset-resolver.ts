@@ -77,10 +77,6 @@ function noteDir(notePath: string): string {
   return idx === -1 ? "" : norm.slice(0, idx)
 }
 
-export function resolveAssetSrc(editor: Editor | null, src: string): string {
-  return resolveAssetSrcCandidates(editor, src)[0] ?? src
-}
-
 /**
  * Return the URL variants that can represent a vault-relative attachment.
  * Imported assets in bundle notes are note-relative (`bundle/assets/x.png`),

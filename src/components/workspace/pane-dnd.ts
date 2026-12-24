@@ -25,16 +25,9 @@ export interface ActiveTabDragState extends TabDragPayload {
 }
 
 let pendingTabDrag: TabDragPayload | null = null
-const listeners = new Set<() => void>()
 
 export function beginTabPointerDown(payload: TabDragPayload): void {
   pendingTabDrag = payload
-  for (const listener of listeners) listener()
-}
-
-export function subscribeTabDragStart(listener: () => void): () => void {
-  listeners.add(listener)
-  return () => listeners.delete(listener)
 }
 
 export function getPendingTabDrag(): TabDragPayload | null {

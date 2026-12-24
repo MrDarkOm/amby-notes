@@ -358,9 +358,6 @@ export function CanvasObjectsToolbar({
   )
 }
 
-export type CanvasToolbarProps = CanvasObjectsToolbarProps
-export const CanvasToolbar = CanvasObjectsToolbar
-
 export interface CanvasAreaControlsProps {
   canUndo: boolean
   canRedo: boolean
@@ -601,9 +598,6 @@ export function CanvasAreaControls({
     </div>
   )
 }
-
-export type CanvasBottomControlsProps = CanvasAreaControlsProps
-export const CanvasBottomControls = CanvasAreaControls
 
 export interface CanvasSelectionBarProps {
   anchor?: { x: number; y: number; popoverSide: "top" | "bottom" } | null
