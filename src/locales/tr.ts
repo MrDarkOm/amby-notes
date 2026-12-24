@@ -1723,6 +1723,7 @@ export const tr = {
     notFound:
       "Bulunamadı: silinmiş veya taşınmış olabilir. Hiçbir şey değişmedi. Listeyi yenileyip yeniden deneyin.",
     alreadyExists: "Bu ad zaten kullanılıyor. Başka bir ad girin.",
+    propertyExists: "Bu notta bu adda bir özellik zaten var. Başka bir ad girin.",
     permissionDenied:
       "Erişim yok: sistem bu dosyanın veya klasörün değiştirilmesine izin vermedi. Hiçbir şey değişmedi. İzinleri kontrol edip yeniden deneyin.",
     invalidPath:

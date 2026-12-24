@@ -1765,6 +1765,7 @@ export const fr = {
     notFound:
       "Introuvable : l’élément a peut-être été supprimé ou déplacé. Rien n’a été modifié. Actualisez la liste et réessayez.",
     alreadyExists: "Ce nom est déjà pris. Saisissez-en un autre.",
+    propertyExists: "Cette note a déjà une propriété portant ce nom. Saisissez-en un autre.",
     permissionDenied:
       "Accès refusé : le système n’a pas autorisé la modification de ce fichier ou dossier. Rien n’a été modifié. Vérifiez les autorisations et réessayez.",
     invalidPath:

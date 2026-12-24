@@ -1708,6 +1708,7 @@ export const en = {
     notFound:
       "Not found: it may have been deleted or moved. Nothing was changed. Refresh the list and try again.",
     alreadyExists: "This name is already taken. Enter another one.",
+    propertyExists: "This note already has a property with this name. Enter another one.",
     permissionDenied:
       "No access: the system did not allow changing this file or folder. Nothing was changed. Check the permissions and try again.",
     invalidPath:

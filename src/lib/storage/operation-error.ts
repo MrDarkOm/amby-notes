@@ -1,6 +1,8 @@
 export type StorageOperationErrorCode =
   | "notFound"
   | "alreadyExists"
+  /** A new property has a name the note has already: nothing was written. */
+  | "propertyExists"
   | "permissionDenied"
   | "invalidPath"
   | "operationFailed"
@@ -61,6 +63,7 @@ function legacyCode(message: string): StorageOperationErrorCode {
   if (message === "vaultBusy") return "vaultBusy"
   if (message === "vaultNeedsIds") return "vaultNeedsIds"
   if (message === "recoveryRequired") return "recoveryRequired"
+  if (message === "propertyExists") return "propertyExists"
   if (message.startsWith("vaultRecoveryRequired: ")) return "vaultRecoveryRequired"
   // Rust io::Error includes a locale-independent OS code even on localized Windows.
   const os = /\(os error (\d+)\)\s*$/u.exec(message)?.[1]

@@ -43,6 +43,11 @@ describe("unwrapCommandResult", () => {
     ).toThrowError(expect.objectContaining({ code: "recoveryRequired" }))
   })
 
+  it("knows a property name the note has already by its code alone", () => {
+    expect(desktopOperationError("propertyExists").code).toBe("propertyExists")
+    expect(desktopOperationError("No such property: propertyExists").code).toBe("notFound")
+  })
+
   it("takes the category from the typed code when the command sends one", () => {
     expect(() =>
       unwrapCommandResult({

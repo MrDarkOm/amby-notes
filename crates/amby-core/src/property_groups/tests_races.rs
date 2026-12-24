@@ -202,7 +202,9 @@ fn a_property_another_writer_added_first_is_not_created_over_its_value() {
             crate::atomic_fs::before_replacing(&fx.vault.join("N.md"), save);
             create()
         };
-        assert!(created.is_err(), "waiting: {waiting}");
+        // in the last instant it is the refusal of a changed note
+        let refused = created.unwrap_err();
+        assert_eq!(is_name_taken(&refused), waiting, "{refused}");
         assert_eq!(fx.read("N.md"), added, "waiting: {waiting}");
         assert!(fx.line(&note).is_none(), "waiting: {waiting}");
     }

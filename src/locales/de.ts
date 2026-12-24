@@ -1773,6 +1773,8 @@ export const de = {
     notFound:
       "Nicht gefunden: Das Element wurde möglicherweise gelöscht oder verschoben. Es wurde nichts geändert. Aktualisieren Sie die Liste und versuchen Sie es erneut.",
     alreadyExists: "Dieser Name ist bereits vergeben. Geben Sie einen anderen ein.",
+    propertyExists:
+      "Diese Notiz hat bereits eine Eigenschaft mit diesem Namen. Geben Sie einen anderen ein.",
     permissionDenied:
       "Kein Zugriff: Das System hat die Änderung dieser Datei oder dieses Ordners nicht erlaubt. Es wurde nichts geändert. Prüfen Sie die Berechtigungen und versuchen Sie es erneut.",
     invalidPath:
