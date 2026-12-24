@@ -240,7 +240,7 @@ export async function undoFromJournal(entry: JournalEntry): Promise<UndoOutcome>
  * The notes whose links the operations rewrote, other than the moved or renamed items themselves and a
  * database description. This is the number the line and the entry name.
  */
-export function rewrittenNoteCount(records: UndoRecord[]): number {
+function rewrittenNoteCount(records: UndoRecord[]): number {
   const items = new Set(
     records.map((record) =>
       record.kind === "merge"

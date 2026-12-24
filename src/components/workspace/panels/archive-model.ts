@@ -6,7 +6,7 @@ export type ArchiveRow = { id: string; name: string; originalPath: string } & (
 const rowTime = (entry: ArchiveRow): number =>
   "archivedAtMs" in entry ? entry.archivedAtMs : entry.deletedAtMs
 
-export type ArchiveGroupKey = "today" | "yesterday" | "earlier"
+type ArchiveGroupKey = "today" | "yesterday" | "earlier"
 
 /** Use calendar boundaries, including days with a daylight-saving time change. */
 export function groupArchiveEntries<T extends ArchiveRow>(entries: T[], now: Date) {

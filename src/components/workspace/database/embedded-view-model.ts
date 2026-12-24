@@ -8,7 +8,7 @@ import {
 import { relationTargetDatabaseId } from "./rollup-model"
 
 /** The filter operand that stands for the page a view is embedded on. */
-export const CURRENT_PAGE_OPERAND = "@currentPage"
+const CURRENT_PAGE_OPERAND = "@currentPage"
 
 /**
  * The embedding's own filter next to the shared view's: both must hold. An

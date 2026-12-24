@@ -53,7 +53,7 @@ export function collectDocumentBufferUsage(
  * The entries one step back and one step forward in every tab's history. Their clean buffers stay
  * in memory, so Back and Forward show the note at once instead of reading it again.
  */
-export function historyNeighbours(tabs: Tab[]): Set<string> {
+function historyNeighbours(tabs: Tab[]): Set<string> {
   const ids = new Set<string>()
   for (const tab of tabs) {
     for (const index of [tab.historyIndex - 1, tab.historyIndex + 1]) {

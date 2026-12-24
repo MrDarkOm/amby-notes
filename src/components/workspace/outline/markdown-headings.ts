@@ -30,7 +30,7 @@ function columns(prefix: string): number {
 }
 
 /** The heading text as it is read: without link brackets and emphasis marks. */
-export function plainHeadingText(source: string): string {
+function plainHeadingText(source: string): string {
   return (
     source
       .replace(/!?\[\[([^\]|]*\|)?([^\]]*)\]\]/g, "$2")

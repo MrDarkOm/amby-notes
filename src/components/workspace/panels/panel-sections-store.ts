@@ -14,7 +14,7 @@ const LAYOUT_STORAGE_KEY = "amby:files-panel-layout"
  * What the file panel shows: the tree of sections, the bookmarks alone, or a plugin-contributed
  * alternate view (e.g. `"workshop"`).
  */
-export type FilesPanelView = "tree" | "favorites" | (string & {})
+type FilesPanelView = "tree" | "favorites" | (string & {})
 
 interface StoredLayout {
   order: PanelSectionId[]
@@ -93,7 +93,7 @@ export function moveInList(
   return next
 }
 
-export type GlobalCreateKind =
+type GlobalCreateKind =
   "dialog" | "note" | "template" | "daily" | "folder" | "canvas" | "sketch" | "database"
 
 interface PanelSectionsState extends StoredLayout {

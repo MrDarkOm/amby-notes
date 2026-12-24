@@ -11,9 +11,9 @@ export type TokenTier = "primitive" | "semantic" | "component" | "layout"
 export type TokenKind =
   "color" | "length" | "shadow" | "font-family" | "duration" | "easing" | "number"
 
-export type V1TokenAction = "rename" | "merge" | "keep" | "drop"
+type V1TokenAction = "rename" | "merge" | "keep" | "drop"
 
-export type V1ValueFormat = "hsl-triplet" | "color" | "other"
+type V1ValueFormat = "hsl-triplet" | "color" | "other"
 
 export interface V1TokenMapEntry {
   /** Target v2 custom property name, or `null` when dropped. */

@@ -15,7 +15,7 @@ import { mobileTransition } from "@/lib/motion-config"
 import { isMobileShell } from "@/lib/platform"
 
 /** How long a toast stays, in milliseconds (docs/notices.md, section 6). */
-export const TOAST_MS = 10_000
+const TOAST_MS = 10_000
 
 /** The most toasts seen at once; the rest are folded into "N more". */
 const MAX_VISIBLE = 3

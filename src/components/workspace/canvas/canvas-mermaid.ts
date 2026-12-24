@@ -2,19 +2,19 @@ import type { Edge } from "@xyflow/react"
 import { newCanvasId, arrowMarker, type CanvasFlowNode } from "@/lib/canvas-format"
 import { computeAutoLayout } from "./canvas-layout"
 
-export interface MermaidDiagnostic {
+interface MermaidDiagnostic {
   line: number
   message: string
   severity: "error" | "warning"
 }
 
-export interface ParsedMermaidNode {
+interface ParsedMermaidNode {
   id: string
   label: string
   shape: "rect" | "rounded" | "stadium" | "subroutine" | "cylinder" | "circle" | "asymmetric"
 }
 
-export interface ParsedMermaidEdge {
+interface ParsedMermaidEdge {
   source: string
   target: string
   label?: string

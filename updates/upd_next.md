@@ -150,6 +150,8 @@
 
 ## For developers
 
+- **Code cleanup (no visible change):** about 4,700 lines fewer. Unused Rust code (with the test-only writers of the old `properties.json`), UI modules, exports, props, phone styles, 83 texts in each language, the old log parser and the finished token codemod are gone. Repeated helpers and the two copies of Canvas/sketch creation are merged; YAML value conversion and the delete/archive commands have their own files.
+- **Knip works again:** four guard tests read the sources with `import.meta.glob`, which made every file count as used. They read from disk now, and the 170 unused exports Knip then found are removed. All script tests run in CI.
 - **Checked replacement:** writers of existing files in `amby-core` and the desktop commands use `atomic_fs::replace_bytes`, which takes the shared `.amby/text-write.lock` and compares the current bytes right before the rename. The lock can be held for a whole operation (`paths::hold_text_write`), and taking it twice is an error instead of a hang.
 - **Plugin files:** `api.getFileRevision(path)` and `api.writeFile(path, contents, { expectedRevision })` let a plugin refuse to replace a file that changed since it was read. `writeFile` resolves to the new revision. The plugin API README has an example.
 

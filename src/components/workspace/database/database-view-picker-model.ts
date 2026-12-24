@@ -48,7 +48,7 @@ export function filterDatabases(databases: DatabaseSummary[], query: string): Da
 }
 
 /** The view a freshly bound block starts on: the database's first saved view. */
-export function defaultView(database: DatabaseSummary): DatabaseViewSummary | null {
+function defaultView(database: DatabaseSummary): DatabaseViewSummary | null {
   return database.views[0] ?? null
 }
 

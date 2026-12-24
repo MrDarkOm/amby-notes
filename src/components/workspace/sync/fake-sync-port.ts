@@ -32,7 +32,7 @@ export const FAKE_CODE_GROUPS = [
 ]
 export const FAKE_CODE = FAKE_CODE_GROUPS.join("-")
 /** The groups the fake asks to type back (1-based). */
-export const FAKE_CONFIRM_GROUPS = [3, 9]
+const FAKE_CONFIRM_GROUPS = [3, 9]
 
 export const DISCONNECTED: SyncStatus = {
   connected: false,
@@ -220,7 +220,7 @@ export function vaultListenerCount(): number {
 }
 
 /** The fake's rule: the real one (12 characters, lower and upper case, a digit, a symbol) and a few well-known words are weak. */
-export function fakePasswordCheck(password: string): PasswordCheck {
+function fakePasswordCheck(password: string): PasswordCheck {
   const length = [...password].length
   const tooShort = length < 12
   const weak = /password|12345|qwerty/i.test(password)

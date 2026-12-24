@@ -23,7 +23,7 @@ const MESSAGES: Array<[code: string, key: string]> = [
 ]
 
 /** The key of the sentence that explains a refusal in words. */
-export function openErrorKey(error: unknown): string {
+function openErrorKey(error: unknown): string {
   const text = error instanceof Error ? error.message : String(error)
   const match = MESSAGES.find(([code]) => text.includes(code))
   return match ? match[1] : "externalOpen.openFailed"

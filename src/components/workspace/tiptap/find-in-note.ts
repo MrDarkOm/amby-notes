@@ -25,7 +25,7 @@ type FindAction =
   | { type: "select"; index: number }
   | { type: "clear" }
 
-export const findKey = new PluginKey<FindState>("ambyFindInNote")
+const findKey = new PluginKey<FindState>("ambyFindInNote")
 
 const EMPTY: FindState = { query: "", matches: [], current: -1, decorations: DecorationSet.empty }
 

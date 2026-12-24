@@ -6,7 +6,7 @@ import { Lock, LockOpen, Redo2, Settings2, Undo2 } from "lucide-react"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { ToolbarButton } from "../common/toolbar-button"
 
-export interface PageBarLock {
+interface PageBarLock {
   locked: boolean
   onToggle: () => void
   /** What the button says it will do. */
@@ -16,7 +16,7 @@ export interface PageBarLock {
   asToggle?: boolean
 }
 
-export interface PageBarSettings {
+interface PageBarSettings {
   title: string
   /** A popover of settings; without it the button calls `onClick`. */
   content?: React.ReactNode

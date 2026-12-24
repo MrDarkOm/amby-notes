@@ -61,7 +61,7 @@ const SHAPE_CONFIG: Record<
 
 const SHAPES_LIST: SketchShapeType[] = ["rectangle", "diamond", "ellipse"]
 
-export function SketchToolbarButton({
+function SketchToolbarButton({
   title,
   onClick,
   active,

@@ -1,9 +1,9 @@
 import type * as React from "react"
 
 /** Space before the icon of a top-level row, measured from the panel's own edge. */
-export const TREE_BASE_INDENT = 14
+const TREE_BASE_INDENT = 14
 /** One icon-sized branch step per nested level. */
-export const TREE_LEVEL_STEP = 22
+const TREE_LEVEL_STEP = 22
 
 /**
  * The left inset of a row at `level`. The tree's rows and every panel section drawn beside it

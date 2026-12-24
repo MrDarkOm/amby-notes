@@ -6,7 +6,7 @@ import { reportOperationError } from "@/lib/operation-errors"
 const PAGE_SIZE = 50
 const SEARCH_DELAY_MS = 200
 
-export type RelationCandidatesStatus = "idle" | "loading" | "loadingMore" | "ready" | "error"
+type RelationCandidatesStatus = "idle" | "loading" | "loadingMore" | "ready" | "error"
 
 export interface RelationCandidatesState {
   items: RelationCandidate[]

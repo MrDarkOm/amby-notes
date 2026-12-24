@@ -21,7 +21,7 @@ export const PRESET_MIGRATION_OUTCOME_FILE = "migrations/preset-own-v1/outcome.j
 const WORKSPACE_FILE = "workspace.json"
 const BUILTIN_IDS = new Set(["minimal", "simple", "standard"])
 
-export interface PresetMigrationOutcomeRecord {
+interface PresetMigrationOutcomeRecord {
   version: number
   migrationId: typeof PRESET_MIGRATION_ID
   status: "in_progress" | "completed" | "rolled_back" | "failed"

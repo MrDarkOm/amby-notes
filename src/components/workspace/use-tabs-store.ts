@@ -37,7 +37,7 @@ interface ClosedTab {
 const MAX_CLOSED_TABS = 20
 
 /** How `openItem` treats the tabs that are already open. */
-export interface OpenItemOptions {
+interface OpenItemOptions {
   /**
    * Steps the active tab to the target even where another tab of the pane shows it already: a
    * step within a page (a workshop section) must not jump to a different tab.

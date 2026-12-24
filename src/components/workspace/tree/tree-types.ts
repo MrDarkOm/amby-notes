@@ -6,7 +6,7 @@ import type { RenameOutcome } from "../file-actions/rename-outcome"
 export type { TreeItem }
 
 import type { AttachableLayer, NodeLayers } from "@/lib/modules/host/panel-types"
-export type { AttachableLayer, NodeLayers } from "@/lib/modules/host/panel-types"
+export type { AttachableLayer } from "@/lib/modules/host/panel-types"
 
 export const KNOWN_ICONS = new Set([
   "folder",

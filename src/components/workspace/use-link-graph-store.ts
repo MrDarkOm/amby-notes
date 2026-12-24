@@ -42,7 +42,7 @@ export const useLinkGraphStore = create<LinkGraphState>((set) => ({
 }))
 
 /** Marks the calling view as needing the graph for as long as it is mounted (and `active`). */
-export function useLinkGraphConsumer(active = true): void {
+function useLinkGraphConsumer(active = true): void {
   React.useEffect(() => {
     if (!active) return
     return useLinkGraphStore.getState().acquire()

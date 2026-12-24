@@ -37,7 +37,7 @@ Use Node.js 20.19+ or 22.12+ and npm 10+.
 - `npm run build` runs TypeScript checking and creates the frontend production bundle.
 - `npm run verify` is the full gate, run in CI on every push and locally before a release; see `package.json` for its current expansion. `npm run verify:fast` is a shorter development gate.
 - `npm run test` runs the Vitest suite once; `npm run test:watch` runs it interactively.
-- `npm run lint`, `npm run format:check`, and `npm run knip` run focused frontend checks.
+- `npm run lint`, `npm run format:check`, and `npm run knip` run focused frontend checks. A test that reads the sources uses `readSources` (`src/lib/read-sources.test-support.ts`), never `import.meta.glob`: Knip counts every file such a pattern matches as used.
 - `npm run rust:check`, `npm run rust:clippy`, `npm run rust:fmt`, and `npm run rust:test` run focused Rust checks.
 - `npm run tauri build` creates production desktop bundles.
 

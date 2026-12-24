@@ -22,7 +22,7 @@ import { openWebAddressInBrowser } from "../tiptap/external-open"
 import { toRelativeVaultPath } from "../workspace-tree-utils"
 import { renderChatMarkdown } from "./chat-markdown"
 
-export function AiMarkdown({
+function AiMarkdown({
   content,
   items,
   vault,

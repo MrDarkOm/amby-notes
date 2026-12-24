@@ -2,7 +2,7 @@ import { compareNames } from "@/lib/sort-names"
 
 export type TagSort = "name" | "count"
 
-export interface TagFile<T> {
+interface TagFile<T> {
   item: T
   path: string
 }

@@ -24,7 +24,7 @@ export function imageNodeAt(editor: Editor, pos: number): PMNode | null {
 }
 
 /** The element that shows the picture at `pos`. */
-export function shownImageAt(editor: Editor, pos: number): HTMLImageElement | null {
+function shownImageAt(editor: Editor, pos: number): HTMLImageElement | null {
   const dom = editor.view.nodeDOM(pos)
   return dom instanceof HTMLElement ? dom.querySelector("img") : null
 }

@@ -2,7 +2,7 @@ import { create } from "zustand"
 import { subscribeRecoveryProblems } from "@/lib/recovery-drafts"
 
 /** The two answers to an unsaved draft that was found when a note was opened. */
-export interface DraftOffer {
+interface DraftOffer {
   accept: () => void
   reject: () => void
 }

@@ -58,7 +58,7 @@ import {
 const BUILTIN_MODULES = MODULE_REGISTRY.filter((module) => !module.plugin)
 const MODULE_SETTINGS_ENTRIES = BUILTIN_MODULES.filter((module) => module.id !== "graph")
 
-export function HistorySettings() {
+function HistorySettings() {
   const { t, i18n } = useTranslation()
   const [maxCopies, setMaxCopies] = React.useState(20)
   const [maxAgeDays, setMaxAgeDays] = React.useState(30)
@@ -230,7 +230,7 @@ export function HistorySettings() {
   )
 }
 
-export function FavoritesSettings() {
+function FavoritesSettings() {
   const { t } = useTranslation()
   const inTree = useSettingsStore((s) => s.prefs.favoritesInTree)
   const panel = useSettingsStore((s) => s.prefs.favoritesPanel)
@@ -253,7 +253,7 @@ export function FavoritesSettings() {
   )
 }
 
-export function AiTab() {
+function AiTab() {
   const { t } = useTranslation()
   const [loadError, setLoadError] = React.useState(false)
   const [ai, setAi] = React.useState<AiSettings | null>(null)

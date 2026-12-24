@@ -130,7 +130,7 @@ function OptionValue({
   )
 }
 
-export function FrontmatterPropertyValue({
+function FrontmatterPropertyValue({
   property,
   propertyType,
   settings = "",

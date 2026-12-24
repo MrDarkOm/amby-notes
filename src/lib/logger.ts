@@ -26,7 +26,6 @@ export type {
   DebugEvent,
   DebugOperationContext,
   LogEntry,
-  LogLevel,
   LogMetadata,
 }
 

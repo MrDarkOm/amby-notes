@@ -44,8 +44,8 @@ import { useDatabaseStore } from "@/components/workspace/database/database-store
 import { newLinkedBlock, stringifyLinkedBlock } from "@/components/workspace/database/linked-block"
 import { viewFromChoice } from "@/components/workspace/database/linked-view-factory"
 
-export type BlockItemCategory = "text" | "list" | "media" | "embed"
-export type BlockItemSurface = "plus" | "slash" | "turn-into"
+type BlockItemCategory = "text" | "list" | "media" | "embed"
+type BlockItemSurface = "plus" | "slash" | "turn-into"
 
 export interface BlockMediaContext {
   vaultPath?: string

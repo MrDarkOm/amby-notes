@@ -8,7 +8,7 @@ import type {
   ProjectionVersion,
 } from "@/lib/storage"
 
-export type DatabaseCatalogStatus = "idle" | "loading" | "ready" | "disabled" | "error"
+type DatabaseCatalogStatus = "idle" | "loading" | "ready" | "disabled" | "error"
 export type DatabaseHostKind = "tab" | "layer" | "block"
 
 export interface DatabaseHostSession {
@@ -29,7 +29,7 @@ export interface DatabaseHostSession {
   totalCount: number | null
 }
 
-export interface DatabaseViewRequest {
+interface DatabaseViewRequest {
   databaseId: string
   viewId: string
 }
@@ -95,7 +95,7 @@ export function emptyDatabaseHost(
 
 const MAX_CACHED_HOSTS = 16
 
-export function pruneHosts(
+function pruneHosts(
   hosts: Record<string, DatabaseHostSession>,
   newSession: DatabaseHostSession,
   maxHosts = MAX_CACHED_HOSTS,

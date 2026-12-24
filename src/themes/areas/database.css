@@ -1,20 +1,3 @@
-/* Where a dragged database row or card would land. */
-.database-row-drop-before {
-  box-shadow: inset 0 2px 0 var(--color-accent) !important;
-}
-
-.database-row-drop-after {
-  box-shadow: inset 0 -2px 0 var(--color-accent) !important;
-}
-
-.database-row-drop-left {
-  box-shadow: inset 3px 0 0 var(--color-accent) !important;
-}
-
-.database-row-drop-right {
-  box-shadow: inset -3px 0 0 var(--color-accent) !important;
-}
-
 /* A row of a table or list lifted by its grip; it follows the pointer and the others make room. */
 .database-row-lifted {
   position: relative;

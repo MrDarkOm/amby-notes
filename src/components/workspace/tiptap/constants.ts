@@ -28,13 +28,13 @@ export function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value))
 }
 
-export function escapeHtml(text: string) {
+function escapeHtml(text: string) {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
 }
 
 // Reverses escapeHtml. Only the three entities escapeHtml produces are handled,
 // so this stays DOM-free (usable outside the browser, e.g. in tests).
-export function unescapeHtml(text: string) {
+function unescapeHtml(text: string) {
   return text.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&")
 }
 

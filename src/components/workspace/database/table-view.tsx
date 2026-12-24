@@ -50,7 +50,7 @@ import {
 
 export { PropertyHeaderMenu }
 
-export interface TableSavedSettings {
+interface TableSavedSettings {
   widths: Record<string, number>
   wrapped: string[]
   frozenKey: string | null

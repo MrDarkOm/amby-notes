@@ -16,7 +16,7 @@ import { moduleHost } from "@/lib/modules/host/module-host"
 import { pluginAiService } from "./plugin-ai-service"
 import { pluginSettingsService } from "./plugin-settings-service"
 
-export function registerBuiltinModules(): void {
+function registerBuiltinModules(): void {
   moduleHost.registerModule(TAGS_MODULE_DEFINITION)
   moduleHost.registerModule(HISTORY_MODULE_DEFINITION)
   moduleHost.registerModule(DATABASES_MODULE_DEFINITION)

@@ -1,7 +1,7 @@
 import { create } from "zustand"
 import type { SettingsNavigationTarget } from "./settings-navigation"
 
-export type QuickOpenMode = "current" | "new"
+type QuickOpenMode = "current" | "new"
 
 interface OverlaysState {
   /** Quick open is shown when set; `new` opens the chosen file in a new tab. */

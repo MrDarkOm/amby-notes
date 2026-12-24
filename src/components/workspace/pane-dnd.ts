@@ -30,11 +30,11 @@ export function beginTabPointerDown(payload: TabDragPayload): void {
   pendingTabDrag = payload
 }
 
-export function getPendingTabDrag(): TabDragPayload | null {
+function getPendingTabDrag(): TabDragPayload | null {
   return pendingTabDrag
 }
 
-export function clearPendingTabDrag(): void {
+function clearPendingTabDrag(): void {
   pendingTabDrag = null
 }
 

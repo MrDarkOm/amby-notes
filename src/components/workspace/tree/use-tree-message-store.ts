@@ -4,7 +4,7 @@ import { create } from "zustand"
 // a deletion, a drop of files from the system) is said where the person did it. One line at a time: a new answer
 // replaces the old one. The words are keys of the locale, never the text of an error.
 
-export interface TreeMessage {
+interface TreeMessage {
   id: string
   level: "danger" | "warning" | "info"
   titleKey: string

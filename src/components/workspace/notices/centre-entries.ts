@@ -8,14 +8,14 @@ import type { AppNotice } from "./use-app-notices-store"
 // What the notification centre says now (docs/notices.md, section 5). "Needs a decision" and "Attention"
 // are not kept anywhere: this derives them from the live causes each time, so a record leaves with its cause.
 
-export type CentreConflict = VaultSyncStatus["conflicts"][number]
+type CentreConflict = VaultSyncStatus["conflicts"][number]
 export type CentreStop = NonNullable<VaultSyncStatus["stop"]>
 
 /** Where a button of a record leads. */
-export type CentreAction =
+type CentreAction =
   { kind: "compare"; conflictId: string } | { kind: "settings" } | { kind: "note"; id: string }
 
-export type CentreKind =
+type CentreKind =
   | "sync-conflict"
   | "sync-stop"
   | "note-card"

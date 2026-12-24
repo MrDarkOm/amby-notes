@@ -5,22 +5,12 @@ import {
   STARTER_IDS,
   STARTER_PRESETS,
   toShortModuleId,
-  WRITER_MODULES,
   type StarterId,
-  type StarterPreset,
 } from "@/lib/modules"
 import type { ActivityButton, PanelId, Side } from "./panel-registry"
 import type { Preset } from "./presets"
 
-export {
-  DEFAULT_STARTER_ID,
-  findStarter,
-  STARTER_IDS,
-  STARTER_PRESETS,
-  WRITER_MODULES,
-  type StarterId,
-  type StarterPreset,
-}
+export { DEFAULT_STARTER_ID, findStarter, STARTER_IDS, STARTER_PRESETS, type StarterId }
 
 export interface OwnPresetLayout {
   layout?: ActivityButton[]

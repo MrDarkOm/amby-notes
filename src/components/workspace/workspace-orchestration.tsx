@@ -109,7 +109,7 @@ import { useWorkspaceSplits } from "./orchestration/use-workspace-splits"
 import { useLayerLoadEffects } from "./orchestration/use-layer-load-effects"
 import { useWorkspaceDock } from "./orchestration/use-workspace-dock"
 
-export const AMBY_MANUAL_SAVE_EVENT = "amby:manual-save"
+const AMBY_MANUAL_SAVE_EVENT = "amby:manual-save"
 
 export function WorkspaceOrchestration() {
   const { t } = useTranslation()

@@ -36,7 +36,7 @@ export function selectKeyboardOpen(state: Pick<MobileKeyboardState, "editor" | "
 }
 
 /** Above the keyboard there is less room than this: header, tab strip and spacing give way to the text. */
-export const KEYBOARD_COMPACT_MAX_HEIGHT = 480
+const KEYBOARD_COMPACT_MAX_HEIGHT = 480
 
 /** Keyboard open in a short window (landscape): only the text and the toolbar stay on screen. */
 export function selectKeyboardCompact(

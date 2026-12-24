@@ -73,7 +73,7 @@ export function getPreset(id: string | null | undefined): Preset {
  * buttons and unknown modules so a malformed or foreign preset can't wedge the
  * UI. Returns null if the basic shape is wrong.
  */
-export function validatePreset(raw: unknown): Preset | null {
+function validatePreset(raw: unknown): Preset | null {
   if (!raw || typeof raw !== "object") return null
   const r = raw as Record<string, unknown>
   if (typeof r.id !== "string" || typeof r.label !== "string") return null

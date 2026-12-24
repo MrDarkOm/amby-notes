@@ -278,7 +278,6 @@ export function MenuItem({
 }
 
 import { ToolbarButton } from "../common/toolbar-button"
-export { ToolbarButton }
 
 export interface CanvasObjectsToolbarProps {
   mode: "select" | "hand"

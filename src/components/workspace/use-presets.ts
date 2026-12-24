@@ -67,7 +67,7 @@ import {
   maybeNotifyPluginNeedsDownload,
 } from "@/lib/modules/host/plugin-download-notice"
 
-export interface ImportResult {
+interface ImportResult {
   ok: boolean
   error?: string
 }

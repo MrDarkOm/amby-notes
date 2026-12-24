@@ -138,7 +138,7 @@ function withItemSignatures(list: PMNode, prepared: PMNode): Fragment {
 }
 
 /** Records, for every block that has source text, what the editor would write for it. */
-export function attachBlockSignatures(doc: PMNode): PMNode {
+function attachBlockSignatures(doc: PMNode): PMNode {
   const prepared = transformForSerialization(doc)
   const children: PMNode[] = []
   doc.forEach((child, _offset, index) => {

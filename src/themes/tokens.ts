@@ -11,7 +11,7 @@
 
 import type { TokenKind, TokenTier } from "./v1-token-map"
 
-export type TokenCategory = "color" | "type" | "space" | "elevation" | "motion"
+type TokenCategory = "color" | "type" | "space" | "elevation" | "motion"
 
 export interface TokenSpec {
   readonly name: `--${string}`
