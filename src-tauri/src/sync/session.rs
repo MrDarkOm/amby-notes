@@ -33,8 +33,8 @@ use crate::sync::hints::RenameHints;
 
 use crate::sync::clock::SystemClock;
 use crate::sync::conflict_store::{
-    copy_name_id, ConflictEntry, ConflictError, ConflictSource, ConflictStore, FileConflictStore,
-    NotePick, Resolution,
+    copy_name_id, modified_ms, ConflictEntry, ConflictError, ConflictSource, ConflictStore,
+    FileConflictStore, NotePick, Resolution,
 };
 use crate::sync::remote::HttpRemote;
 use crate::sync::state_db::{
@@ -746,17 +746,6 @@ fn conflict_error_code(error: &ConflictError) -> &'static str {
         ConflictError::IncompletePicks => "conflict_incomplete_picks",
         ConflictError::Storage(_) => "storage_error",
     }
-}
-
-/// When a file was last written, in milliseconds since the epoch (0 when unknown; display only).
-fn modified_ms(path: &Path) -> i64 {
-    fs::metadata(path)
-        .and_then(|meta| meta.modified())
-        .ok()
-        .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
-        .map_or(0, |since| {
-            i64::try_from(since.as_millis()).unwrap_or(i64::MAX)
-        })
 }
 
 fn conflict_view(conflict: &ConflictEntry) -> ConflictView {

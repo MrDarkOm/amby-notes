@@ -9,7 +9,8 @@ use serde::{Deserialize, Serialize};
 
 use super::discovery::discover_vault;
 use super::format::{parse_manifest, parse_template, PropertyDefinition, PropertyValue};
-use crate::frontmatter::{self, AtomicCreateError};
+use crate::database::mutations::write_new;
+use crate::frontmatter;
 use crate::self_write::{self, SelfWriteTracker};
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq, specta::Type)]
@@ -703,17 +704,6 @@ fn unique_row_path(container: &Path, stem: &str) -> Result<std::path::PathBuf, R
         FailureReason::Failed,
         "Could not find an available filename for the database row",
     ))
-}
-
-fn write_new(path: &Path, bytes: &[u8]) -> Result<(), Refusal> {
-    match frontmatter::atomic_write_bytes_new(path, bytes) {
-        Ok(()) => Ok(()),
-        Err(AtomicCreateError::AlreadyExists) => Err(Refusal::new(
-            FailureReason::NameTaken,
-            format!("File already exists: {}", path.display()),
-        )),
-        Err(AtomicCreateError::Other(error)) => Err(Refusal::storage(error)),
-    }
 }
 
 #[cfg(test)]

@@ -7,7 +7,7 @@ use crate::model::{FsMutationResult, LayerResult, PathChange};
 use super::notes::{ensure_bundle_path, rollback_bundle_promotion};
 use super::path_ops::file_stem;
 use super::path_string;
-use super::scan::is_markdown;
+use super::scan::{is_canvas, is_markdown, is_sketch};
 
 pub(crate) const DEFAULT_CANVAS_JSON: &str = "{\n  \"nodes\": [],\n  \"edges\": []\n}\n";
 pub(crate) const DEFAULT_SKETCH_JSON: &str = "{\n  \"type\": \"excalidraw\",\n  \"version\": 2,\n  \"source\": \"amby-notes\",\n  \"elements\": [],\n  \"appState\": {\n    \"viewBackgroundColor\": \"#ffffff\",\n    \"gridSize\": null\n  },\n  \"files\": {}\n}\n";
@@ -159,14 +159,6 @@ fn layer_file_path(note_path: &Path, kind: &str) -> Result<PathBuf, String> {
     })
 }
 
-fn is_canvas_file(path: &Path) -> bool {
-    path.extension().is_some_and(|ext| ext == "canvas")
-}
-
-fn is_sketch_file(path: &Path) -> bool {
-    path.extension().is_some_and(|ext| ext == "excalidraw")
-}
-
 fn unique_note_path(base_dir: &Path, stem: &str) -> PathBuf {
     let mut index = 1;
     loop {
@@ -231,7 +223,7 @@ pub fn create_canvas_impl(parent_path: &Path, name: &str) -> Result<PathBuf, Str
 
 /// Promote a standalone `.canvas` into a freshly-created note's bundle as its canvas layer.
 pub fn attach_canvas_impl(canvas_path: &Path) -> Result<FsMutationResult, String> {
-    if !canvas_path.is_file() || !is_canvas_file(canvas_path) {
+    if !canvas_path.is_file() || !is_canvas(canvas_path) {
         return Err(format!("Not a canvas file: {}", path_string(canvas_path)));
     }
     let dir = canvas_path
@@ -342,7 +334,7 @@ pub fn create_sketch_impl(parent_path: &Path, name: &str) -> Result<PathBuf, Str
 
 /// Promote a standalone `.excalidraw` into a freshly-created note's bundle as its sketch layer.
 pub fn attach_sketch_impl(sketch_path: &Path) -> Result<FsMutationResult, String> {
-    if !sketch_path.is_file() || !is_sketch_file(sketch_path) {
+    if !sketch_path.is_file() || !is_sketch(sketch_path) {
         return Err(format!("Not a sketch file: {}", path_string(sketch_path)));
     }
     let dir = sketch_path

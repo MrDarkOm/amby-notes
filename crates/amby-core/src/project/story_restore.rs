@@ -17,7 +17,7 @@ use serde_json::{json, Value};
 use walkdir::WalkDir;
 
 use super::create::{guarded, io_failure, Env};
-use super::discovery::{discover_projects, relative, should_visit, DiscoveredWorkshop};
+use super::discovery::{discover_projects, relative, DiscoveredWorkshop};
 use super::format::{
     document_bytes, parse_story_file, valid_identifier, with_text_levels_updated,
     with_text_plot_properties, StoryDoc,
@@ -29,6 +29,7 @@ use super::model::{
     ROLE_ARCS, ROLE_CHARACTERS, ROLE_LOCATIONS, STORY_FILE_NAME,
 };
 use super::text_schema::{FORMAT_KINDS, MAX_TEXT_LEVELS};
+use crate::database::discovery::should_visit;
 use crate::database::format::{
     parse_manifest, raw_revision, DatabaseManifest, PropertyDefinition, SelectOption,
 };
