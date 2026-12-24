@@ -648,7 +648,9 @@ export type AiTurnResult = {
 	sources: ChatSource[],
 };
 
-export type AppIconAppearance = "auto" | "light" | "dark";
+export type AppIconAppearance = "auto" | "light" | 
+/**  The bundled look. `Auto` is opt-in: it rewrites the icon of the installed app. */
+"dark";
 
 export type AppIconId = "default" | "writer" | "minimal" | "custom";
 

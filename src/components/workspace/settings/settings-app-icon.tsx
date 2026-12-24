@@ -147,8 +147,8 @@ export function AppIconSettings({
   const fileInputRef = React.useRef<HTMLInputElement>(null)
   const [state, setState] = React.useState<AppIconState>({
     active: "default",
-    appearance: "auto",
-    effectiveTone: resolvedTheme === "light" ? "light" : "dark",
+    appearance: "dark",
+    effectiveTone: "dark",
     hasCustom: false,
     customPreviewDataUrl: null,
     persistence: "runtimeOnly",

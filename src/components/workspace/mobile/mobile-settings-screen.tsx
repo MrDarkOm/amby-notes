@@ -1,7 +1,12 @@
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { useTheme } from "next-themes"
-import { resolveAndroidAliasKey, type AppIconAppearance } from "@/lib/storage/app-icon-port"
+import {
+  MOBILE_APP_ICON_APPEARANCE_KEY,
+  readMobileAppIconAppearance,
+  resolveAndroidAliasKey,
+  type AppIconAppearance,
+} from "@/lib/storage/app-icon-port"
 import { motion, useReducedMotion } from "motion/react"
 import {
   ArrowLeft,
@@ -217,7 +222,6 @@ function KeyboardToolbarConfigurator() {
 }
 
 const APP_ICON_STORAGE_KEY = "amby.mobile.appIcon"
-const APP_ICON_APPEARANCE_KEY = "amby.mobile.appIconAppearance"
 
 type AppIconId = "default" | "writer" | "minimal"
 
@@ -269,16 +273,6 @@ function readStoredAppIcon(): AppIconId {
   return "default"
 }
 
-function readStoredAppIconAppearance(): AppIconAppearance {
-  try {
-    const stored = localStorage.getItem(APP_ICON_APPEARANCE_KEY)
-    if (stored === "auto" || stored === "light" || stored === "dark") return stored
-  } catch {
-    // ignore storage errors
-  }
-  return "auto"
-}
-
 export function MobileSettingsScreen({
   section,
   syncState,
@@ -298,7 +292,7 @@ export function MobileSettingsScreen({
   const setNoteTextSize = useNoteTextSize((s) => s.setSize)
   const [appIcon, setAppIcon] = React.useState<AppIconId>(readStoredAppIcon)
   const [appIconAppearance, setAppIconAppearance] = React.useState<AppIconAppearance>(
-    readStoredAppIconAppearance,
+    readMobileAppIconAppearance,
   )
 
   const effectiveIconTone =
@@ -326,7 +320,7 @@ export function MobileSettingsScreen({
   const handleSelectAppIconAppearance = (appearance: AppIconAppearance) => {
     setAppIconAppearance(appearance)
     try {
-      localStorage.setItem(APP_ICON_APPEARANCE_KEY, appearance)
+      localStorage.setItem(MOBILE_APP_ICON_APPEARANCE_KEY, appearance)
     } catch {
       // ignore storage errors
     }

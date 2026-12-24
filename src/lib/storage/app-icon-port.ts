@@ -18,6 +18,8 @@ export interface AppIconPort {
   clearCustomIcon(): Promise<AppIconState>
 }
 
+export const MOBILE_APP_ICON_APPEARANCE_KEY = "amby.mobile.appIconAppearance"
+
 const BROWSER_ICON_KEY = "amby.desktop.appIcon"
 const BROWSER_APPEARANCE_KEY = "amby.desktop.appIconAppearance"
 const BROWSER_TONE_KEY = "amby.desktop.appIconTone"
@@ -64,7 +66,7 @@ function readBrowserState(): AppIconState {
       : "default"
     const appearance: AppIconAppearance = isAppIconAppearance(rawAppearance)
       ? rawAppearance
-      : "auto"
+      : "dark"
     const lastTone: ResolvedThemeTone = isResolvedThemeTone(rawTone) ? rawTone : "dark"
     return {
       active,
@@ -77,7 +79,7 @@ function readBrowserState(): AppIconState {
   } catch {
     return {
       active: "default",
-      appearance: "auto",
+      appearance: "dark",
       effectiveTone: "dark",
       hasCustom: false,
       customPreviewDataUrl: null,
@@ -155,6 +157,20 @@ export function resolveAndroidAliasKey(
 ): string {
   if (style === "default") return tone === "light" ? "default-light" : "default"
   return tone === "dark" ? `${style}-dark` : style
+}
+
+/** The variant chosen on the phone; until a choice is made, the one its launcher already shows. */
+export function readMobileAppIconAppearance(): AppIconAppearance {
+  try {
+    const stored = localStorage.getItem(MOBILE_APP_ICON_APPEARANCE_KEY)
+    if (isAppIconAppearance(stored)) return stored
+  } catch {
+    // ignore storage errors
+  }
+  const current = window.AmbyAndroid?.appIcon?.()
+  return current === "default-light" || current === "writer" || current === "minimal"
+    ? "light"
+    : "dark"
 }
 
 export function resolveAppIconPort(): AppIconPort {
