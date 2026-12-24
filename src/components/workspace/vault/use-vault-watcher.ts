@@ -7,6 +7,7 @@ import { dispatchArchiveChanged } from "../use-archive-tree-refresh"
 import { useVaultStore } from "../use-vault-store"
 import { useDocStore } from "../use-doc-store"
 import { rereadOpenNoteProperties } from "../orchestration/reread-note-properties"
+import { emitPluginVaultChanged } from "../plugins/plugin-note-events"
 import {
   filterLocalTreeWatcherChanges,
   hasActiveLocalTreeMutation,
@@ -102,6 +103,10 @@ export function useVaultWatcher({
               )
             : await refreshTree(vault)
         if (!isCurrent()) return
+        emitPluginVaultChanged(
+          changes.map((change) => change.path),
+          vault,
+        )
         if (
           !(await reconcileOpenDocumentTree({
             vault,

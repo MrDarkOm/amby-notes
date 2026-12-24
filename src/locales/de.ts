@@ -1992,6 +1992,10 @@ export const de = {
     addBookmark: "Zu Lesezeichen hinzufügen",
     closeAll: "Alle Tabs schließen",
     closeTab: "Tab schließen",
+    pluginOff: {
+      title: "Das Plugin „{{name}}“ ist ausgeschaltet",
+      line: "Dieser Tab gehört zu ihm. Schalten Sie das Plugin unter Einstellungen → Plugins ein oder schließen Sie den Tab.",
+    },
     missingFolder: {
       title: "Ordner „{{name}}“ nicht gefunden",
       line: "Er wurde möglicherweise umbenannt, verschoben oder gelöscht.",

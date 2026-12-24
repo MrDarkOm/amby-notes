@@ -10,6 +10,16 @@ import {
 import { createPluginAiApi, type PluginAiService } from "./plugin-ai"
 import { createPluginEditorApi } from "./editor-targets"
 import { PluginCommandRegistry } from "./plugin-commands"
+import { PluginEventRegistry } from "./plugin-events"
+import { PluginMenuRegistry } from "./plugin-menus"
+import {
+  openPluginPanel,
+  openPluginTab,
+  registerPluginPanel,
+  registerPluginTab,
+  type PluginSurfaceGate,
+  type PluginWorkspaceService,
+} from "./plugin-surfaces"
 import { createPluginNetworkApi } from "./plugin-network"
 import { createPluginSecretsApi } from "./plugin-secrets"
 import { createPluginSettingsApi, type PluginSettingsService } from "./plugin-settings"
@@ -237,6 +247,8 @@ export class ModuleHost {
   public readonly editorExtensions: EditorExtensionRegistry
   public readonly documentEditors = new DocumentEditorRegistry()
   public readonly pluginCommands = new PluginCommandRegistry()
+  public readonly pluginMenus = new PluginMenuRegistry()
+  public readonly pluginEvents = new PluginEventRegistry()
   public readonly workspaceEvents: WorkspaceEventRegistry
   public readonly quarantine: QuarantineManager
   public readonly safeMode: SafeModeState
@@ -254,6 +266,7 @@ export class ModuleHost {
   private registeredI18nLangs = new Map<string, Set<string>>()
   private aiService: PluginAiService | null = null
   private settingsService: PluginSettingsService | null = null
+  private workspaceService: PluginWorkspaceService | null = null
   private moduleLifetimes = new Map<string, AbortController>()
   private developmentPlugins = new Map<string, DevelopmentPlugin>()
   private readDevelopmentBundle: CommunityBundleReader | null = null
@@ -302,6 +315,11 @@ export class ModuleHost {
   /** The workspace owns the files plugin settings live in. */
   setSettingsService(service: PluginSettingsService | null): void {
     this.settingsService = service
+  }
+
+  /** The workspace opens the tabs and panels plugins ask for. */
+  setWorkspaceService(service: PluginWorkspaceService | null): void {
+    this.workspaceService = service
   }
 
   /** Updates the in-memory mirror of the global "Third-party plugins" switch (default off). */
@@ -461,6 +479,13 @@ export class ModuleHost {
     this.moduleLifetimes.get(canonicalId)?.abort()
     const lifetime = new AbortController()
     this.moduleLifetimes.set(canonicalId, lifetime)
+    const surfaces: PluginSurfaceGate = {
+      moduleId: canonicalId,
+      panels: this.panels,
+      tabKinds: this.tabKinds,
+      getWorkspace: () => (context.vault === null ? null : this.workspaceService),
+      lifetime: lifetime.signal,
+    }
 
     return {
       context,
@@ -471,7 +496,16 @@ export class ModuleHost {
         if (capability === "dictation") return systemDictationAvailable()
         if (capability === "network") return isTauri()
         if (capability === "secrets") return hasPluginSecrets()
-        return ["commands", "editor", "settings", "ai"].includes(capability)
+        return [
+          "commands",
+          "editor",
+          "settings",
+          "ai",
+          "panels",
+          "tabs",
+          "menus",
+          "events",
+        ].includes(capability)
       },
       readFile: (relPath) => readVaultFile(context, relPath),
       getFileRevision: (relPath) => getVaultFileRevision(context, relPath),
@@ -510,6 +544,14 @@ export class ModuleHost {
               : panel,
             canonicalId,
           ),
+        registerPanel: (panel) =>
+          registerPluginPanel(
+            this.panels,
+            canonicalId,
+            panel,
+            scopePluginRender(canonicalId, (props) => panel.render(props)),
+          ),
+        open: (id) => openPluginPanel(surfaces, id),
         registerFilesView: (view) =>
           this.panels.registerFilesView(
             plugin
@@ -537,6 +579,22 @@ export class ModuleHost {
             plugin ? scopePluginTab(canonicalId, contribution) : contribution,
             canonicalId,
           ),
+      },
+      tabs: {
+        register: (tab) =>
+          registerPluginTab(
+            this.tabKinds,
+            canonicalId,
+            tab,
+            scopePluginRender(canonicalId, (key, host) => tab.render(key, host)),
+          ),
+        open: (id, options) => openPluginTab(surfaces, id, options),
+      },
+      menus: {
+        register: (item) => this.pluginMenus.register(item, canonicalId, lifetime.signal),
+      },
+      events: {
+        on: (name, listener) => this.pluginEvents.on(name, listener, canonicalId),
       },
       editorExtensions: {
         register: (contribution) =>
@@ -965,6 +1023,8 @@ export class ModuleHost {
     this.panels.unregisterAllForModule(canonicalId)
     this.commands.unregisterAllForModule(canonicalId)
     this.pluginCommands.unregisterAllForModule(canonicalId)
+    this.pluginMenus.unregisterAllForModule(canonicalId)
+    this.pluginEvents.unregisterAllForModule(canonicalId)
     this.treeDecorations.unregisterAllForModule(canonicalId)
     this.tabKinds.unregisterAllForModule(canonicalId)
     this.editorExtensions.unregisterAllForModule(canonicalId)
@@ -1146,6 +1206,8 @@ export class ModuleHost {
     this.editorExtensions.clear()
     this.documentEditors.clear()
     this.workspaceEvents.clear()
+    this.pluginMenus.clear()
+    this.pluginEvents.clear()
     this.quarantine.clear()
     this.failedModules.clear()
     this.loadedCommunityIds.clear()

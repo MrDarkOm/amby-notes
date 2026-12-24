@@ -1426,6 +1426,7 @@ export function TiptapEditor({
         <BubbleToolbar
           key={menu.linkRequest ?? 0}
           editor={editor}
+          noteId={noteId}
           left={menu.left}
           right={menu.right}
           top={menu.top}

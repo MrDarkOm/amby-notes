@@ -35,9 +35,11 @@ import {
 } from "../autosave/conflict-events"
 import { selectEvictableDocumentIds } from "../document-buffer-lifecycle"
 import { enqueueNoteMutation, propertyReadIsCurrent, propertyVersion } from "../note-mutation-queue"
+import { emitPluginNoteSaved } from "../plugins/plugin-note-events"
 import { useDocStore } from "../use-doc-store"
 import { useSettingsStore } from "../use-settings-store"
 import { useTabsStore } from "../use-tabs-store"
+import { useVaultStore } from "../use-vault-store"
 import { planMutation } from "../workspace-mutations"
 import type {
   MarkdownAutosaveActions,
@@ -220,6 +222,10 @@ export function useMarkdownAutosave({
           path: snapshot.value.path,
         })
         const current = useDocStore.getState().openDocs[snapshot.value.fileId]
+        emitPluginNoteSaved(
+          { id: snapshot.value.fileId, noteId: current?.noteId, path: snapshot.value.path },
+          useVaultStore.getState().vault,
+        )
         if (
           !current ||
           current.content !== snapshot.value.content ||

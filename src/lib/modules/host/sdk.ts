@@ -10,8 +10,11 @@ import type { ModuleManifest, ModulePermission } from "../types"
 import type { PluginAiApi } from "./plugin-ai"
 import type { PluginCommand } from "./plugin-commands"
 import type { PluginEditorApi } from "./editor-targets"
+import type { PluginEventMap, PluginEventName } from "./plugin-events"
+import type { PluginMenuItem } from "./plugin-menus"
 import type { PluginNetworkApi } from "./plugin-network"
 import type { PluginSecretsApi } from "./plugin-secrets"
+import type { PluginPanel, PluginTab, PluginTabOpenOptions } from "./plugin-surfaces"
 import type { PluginSettingsApi } from "./plugin-settings"
 import { PluginApiError } from "./plugin-error"
 
@@ -299,7 +302,17 @@ export type PathsMovedListener = (vault: string, changes: PathChange[]) => void
 // ── Extension API ──────────────────────────────────────────────────────────────
 
 export type PluginCapability =
-  "commands" | "editor" | "settings" | "ai" | "dictation" | "network" | "secrets"
+  | "commands"
+  | "editor"
+  | "settings"
+  | "ai"
+  | "dictation"
+  | "network"
+  | "secrets"
+  | "panels"
+  | "tabs"
+  | "menus"
+  | "events"
 
 export interface PluginWriteOptions {
   /**
@@ -336,6 +349,10 @@ export interface ExtensionApi {
   }
   panels: {
     register: (panel: PanelDef) => () => void
+    /** A panel of the plugin's own, with a button on the dock. */
+    registerPanel: (panel: PluginPanel) => () => void
+    /** Shows a panel made with `registerPanel`. */
+    open: (id: string) => void
     registerFilesView: (view: FilesPanelViewContribution) => () => void
     registerCreateSection: (section: CreateSectionProvider) => () => void
     registerEmptyTabSection: (section: EmptyTabSection) => () => void
@@ -354,6 +371,22 @@ export interface ExtensionApi {
   }
   tabKinds: {
     register: (contribution: TabKindContribution) => () => void
+  }
+  /** Tabs of the plugin's own. */
+  tabs: {
+    register: (tab: PluginTab) => () => void
+    open: (id: string, options?: PluginTabOpenOptions) => void
+  }
+  /** Items in the menu of a note and over selected text. */
+  menus: {
+    register: (item: PluginMenuItem) => () => void
+  }
+  /** What has happened in the workspace; a listener cannot delay or stop it. */
+  events: {
+    on: <Name extends PluginEventName>(
+      name: Name,
+      listener: (event: PluginEventMap[Name]) => void | Promise<void>,
+    ) => () => void
   }
   editorExtensions: {
     register: (contribution: EditorExtensionContribution) => () => void

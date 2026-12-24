@@ -1980,6 +1980,10 @@ export const fr = {
     addBookmark: "Ajouter aux signets",
     closeAll: "Fermer tous les onglets",
     closeTab: "Fermer l’onglet",
+    pluginOff: {
+      title: "Le plugin « {{name}} » est désactivé",
+      line: "Cet onglet lui appartient. Activez le plugin dans Réglages → Plugins ou fermez l’onglet.",
+    },
     missingFolder: {
       title: "Dossier « {{name}} » introuvable",
       line: "Il a peut-être été renommé, déplacé ou supprimé.",

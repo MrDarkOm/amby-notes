@@ -57,16 +57,27 @@ function commandState(command: RegisteredPluginCommand): { title: string; enable
 
 export async function runPluginCommand(command: RegisteredPluginCommand): Promise<void> {
   const { title, enabled } = commandState(command)
-  if (!enabled) return
+  if (enabled) await runPluginAction({ ...command, title })
+}
+
+/** Runs what the person chose; when it throws, a notice names it. */
+export async function runPluginAction({
+  key,
+  moduleId,
+  title,
+  run,
+}: {
+  key: string
+  moduleId: string
+  title: string
+  run: () => void | Promise<void>
+}): Promise<void> {
   try {
-    await command.run()
+    await run()
   } catch (error) {
-    logger.warn("module_host.command_failed", {
-      moduleId: command.moduleId,
-      errorType: errorType(error),
-    })
+    logger.warn("module_host.command_failed", { moduleId, errorType: errorType(error) })
     useAppNoticesStore.getState().post({
-      id: `plugin-command:${command.key}`,
+      id: `plugin-command:${key}`,
       level: "danger",
       titleKey: "notices.pluginCommand.title",
       params: { command: title },

@@ -131,8 +131,14 @@ export interface PageFocusTabs {
   onCloseAllTabs?: () => void
 }
 
-export type TabKind =
+/** A panel or a kind of tab of a plugin: `<pluginId>:<id the plugin chose>`. */
+export type PluginScopedId = `${string}:${string}`
+
+export type BuiltinTabKind =
   "document" | "folder" | "graph" | "canvas" | "database" | "sketch" | "creative" | "whatsNew"
+
+/** A kind the app knows, or one a plugin registered. */
+export type TabKind = BuiltinTabKind | PluginScopedId
 
 export interface Tab {
   key: string
@@ -147,7 +153,7 @@ export type TabTarget = Pick<Tab, "fileId" | "title"> & {
   kind: TabKind
 }
 
-export type PanelId =
+export type BuiltinPanelId =
   | "files"
   | "tags"
   | "favorites"
@@ -159,6 +165,9 @@ export type PanelId =
   | "links"
   | "ai"
   | "creativeTree"
+
+/** A panel the app knows, or one a plugin registered. */
+export type PanelId = BuiltinPanelId | PluginScopedId
 
 export type SettingsSectionId =
   | "general"
@@ -242,6 +251,10 @@ export interface PanelRenderProps {
 export interface PanelDef {
   id: PanelId
   labelKey: string
+  /** The name itself, for a panel whose words are not in the dictionary of the app. */
+  title?: () => string
+  /** The dock a button that has no saved place yet is added to. */
+  side?: "left" | "right"
   icon: React.ComponentType<{ className?: string }>
   kind: "view"
   legacyIds?: readonly string[]
@@ -519,6 +532,91 @@ export interface PluginEditorApi {
   captureTarget: () => EditorTarget | null
 }
 
+// ── Own panels, tabs, menus and events ────────────────────────────────────────
+
+export interface PluginPanel {
+  /** Unique inside the plugin. The place on the dock is saved under it, so do not rename it. */
+  id: string
+  /** Read each time it is shown, so a function can answer in the current language. */
+  title: string | (() => string)
+  icon: React.ComponentType<{ className?: string }>
+  /** The dock where the button appears first; people can move or hide it. "right" when omitted. */
+  side?: "left" | "right"
+  render: (props: PanelRenderProps) => React.ReactNode
+}
+
+export interface PluginTab {
+  /** Unique inside the plugin. */
+  id: string
+  /** The name of the tab for a `key`; `host.onRetitleTab` changes it later. */
+  title: string | ((key: string) => string)
+  icon?: React.ComponentType<{ className?: string }>
+  /** `key` is what the plugin gave to `open`, or an empty string. */
+  render: (key: string, host: TabRenderHost) => React.ReactNode
+}
+
+export interface PluginTabOpenOptions {
+  /** Tells apart several tabs of one kind, such as an id of a report. Up to 512 characters. */
+  key?: string
+  /** Leave the current tab as it is. */
+  newTab?: boolean
+}
+
+export interface PluginNoteMenuContext {
+  noteId: string
+  /** From the root of the vault, with `/`. */
+  path: string
+}
+
+export interface PluginSelectionMenuContext {
+  noteId: string
+  /** The selected text, without formatting. */
+  text: string
+  /** The end of the selection, to insert text after it. The host releases it after `run`. */
+  target: EditorTarget
+}
+
+interface PluginMenuItemBase {
+  /** Unique inside the plugin and the menu. */
+  id: string
+  /** Read each time it is shown, so a function can answer in the current language. */
+  title: string | (() => string)
+  icon?: React.ComponentType<{ className?: string }>
+}
+
+export interface PluginNoteMenuItem extends PluginMenuItemBase {
+  /** The menu of a note: in the file tree and "⋯" of the open note. */
+  place: "note"
+  /** Read before the menu is shown; an item without it is always there. */
+  isVisible?: (context: PluginNoteMenuContext) => boolean
+  run: (context: PluginNoteMenuContext) => void | Promise<void>
+}
+
+export interface PluginSelectionMenuItem extends PluginMenuItemBase {
+  /** The toolbar over selected text in Live Preview. */
+  place: "selection"
+  run: (context: PluginSelectionMenuContext) => void | Promise<void>
+}
+
+export type PluginMenuItem = PluginNoteMenuItem | PluginSelectionMenuItem
+
+export interface PluginNoteEvent {
+  noteId: string
+  /** From the root of the vault, with `/`. */
+  path: string
+}
+
+export interface PluginEventMap {
+  /** A note became the one in front: opened, or its tab was chosen. */
+  noteOpened: PluginNoteEvent
+  /** The text of a note reached the disk from the editor. */
+  noteSaved: PluginNoteEvent
+  /** Files were added, changed or removed, by Amby or by another program. */
+  vaultChanged: { paths: string[] }
+}
+
+export type PluginEventName = keyof PluginEventMap
+
 // ── Plugin settings ───────────────────────────────────────────────────────────
 
 /** `vault`: kept in this vault's folder. `device`: on this computer, for every vault. */
@@ -577,7 +675,17 @@ export type PluginApiErrorCode =
   | "failed"
 
 export type PluginCapability =
-  "commands" | "editor" | "settings" | "ai" | "dictation" | "network" | "secrets"
+  | "commands"
+  | "editor"
+  | "settings"
+  | "ai"
+  | "dictation"
+  | "network"
+  | "secrets"
+  | "panels"
+  | "tabs"
+  | "menus"
+  | "events"
 
 // ── System dictation ──────────────────────────────────────────────────────────
 
@@ -674,6 +782,10 @@ export interface ExtensionApi {
   }
   panels: {
     register: (panel: PanelDef) => () => void
+    /** A panel of the plugin's own, with a button on the dock. */
+    registerPanel: (panel: PluginPanel) => () => void
+    /** Shows a panel made with `registerPanel`. */
+    open: (id: string) => void
     registerFilesView: (view: FilesPanelViewContribution) => () => void
     registerCreateSection: (section: CreateSectionProvider) => () => void
     registerEmptyTabSection: (section: EmptyTabSection) => () => void
@@ -692,6 +804,22 @@ export interface ExtensionApi {
   }
   tabKinds: {
     register: (contribution: TabKindContribution) => () => void
+  }
+  /** Tabs of the plugin's own. */
+  tabs: {
+    register: (tab: PluginTab) => () => void
+    open: (id: string, options?: PluginTabOpenOptions) => void
+  }
+  /** Items in the menu of a note and over selected text. */
+  menus: {
+    register: (item: PluginMenuItem) => () => void
+  }
+  /** What has happened in the workspace; a listener cannot delay or stop it. */
+  events: {
+    on: <Name extends PluginEventName>(
+      name: Name,
+      listener: (event: PluginEventMap[Name]) => void | Promise<void>,
+    ) => () => void
   }
   editorExtensions: {
     register: (contribution: EditorExtensionContribution) => () => void

@@ -1941,6 +1941,10 @@ export const ja = {
     addBookmark: "ブックマークに追加",
     closeAll: "すべてのタブを閉じる",
     closeTab: "タブを閉じる",
+    pluginOff: {
+      title: "プラグイン「{{name}}」はオフです",
+      line: "このタブはこのプラグインのものです。設定 → プラグインでオンにするか、タブを閉じてください。",
+    },
     missingFolder: {
       title: "フォルダー「{{name}}」が見つかりません",
       line: "名前が変更されたか、移動または削除された可能性があります。",

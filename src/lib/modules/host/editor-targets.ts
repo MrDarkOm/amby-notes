@@ -54,6 +54,35 @@ export class EditorTargetRegistry {
 
 export const editorTargets = new EditorTargetRegistry()
 
+/** What a plugin gets: checked input, and nothing after the plugin was turned off. */
+export function guardEditorTarget(target: EditorTarget, lifetime: AbortSignal): EditorTarget {
+  let released = false
+  const release = () => {
+    if (released) return
+    released = true
+    lifetime.removeEventListener("abort", release)
+    target.release()
+  }
+  lifetime.addEventListener("abort", release, { once: true })
+  return {
+    noteId: target.noteId,
+    release,
+    insertText: (text) => {
+      if (released) return "targetGone"
+      if (typeof text !== "string") {
+        throw new PluginApiError("invalidArgument", "insertText expects a string")
+      }
+      if (text.length > MAX_INSERT_LENGTH) {
+        throw new PluginApiError("tooLarge", "The text is too long to insert at once")
+      }
+      const plain = text.replace(/\r\n?/g, "\n").split("\0").join("")
+      const result = plain ? target.insertText(plain) : "inserted"
+      if (result === "targetGone") release()
+      return result
+    },
+  }
+}
+
 export function createPluginEditorApi(
   /** Aborted when the plugin is turned off. */
   lifetime: AbortSignal,
@@ -62,32 +91,7 @@ export function createPluginEditorApi(
     captureTarget: () => {
       if (lifetime.aborted) return null
       const target = editorTargets.capture()
-      if (!target) return null
-      let released = false
-      const release = () => {
-        if (released) return
-        released = true
-        lifetime.removeEventListener("abort", release)
-        target.release()
-      }
-      lifetime.addEventListener("abort", release, { once: true })
-      return {
-        noteId: target.noteId,
-        release,
-        insertText: (text) => {
-          if (released) return "targetGone"
-          if (typeof text !== "string") {
-            throw new PluginApiError("invalidArgument", "insertText expects a string")
-          }
-          if (text.length > MAX_INSERT_LENGTH) {
-            throw new PluginApiError("tooLarge", "The text is too long to insert at once")
-          }
-          const plain = text.replace(/\r\n?/g, "\n").split("\0").join("")
-          const result = plain ? target.insertText(plain) : "inserted"
-          if (result === "targetGone") release()
-          return result
-        },
-      }
+      return target && guardEditorTarget(target, lifetime)
     },
   }
 }

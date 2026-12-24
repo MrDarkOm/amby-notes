@@ -70,9 +70,9 @@ import { TabsMenu } from "./tabs/tabs-menu"
 
 import type { HeaderTab } from "@/lib/modules/host/editor-types"
 export type { HeaderTab } from "@/lib/modules/host/editor-types"
-export { TabItem,  } from "./tabs/tab-item"
+export { TabItem } from "./tabs/tab-item"
 export { TabList } from "./tabs/tab-list"
-export { TabsMenu,  } from "./tabs/tabs-menu"
+export { TabsMenu } from "./tabs/tabs-menu"
 
 interface HeaderTabsProps {
   tabs: HeaderTab[]

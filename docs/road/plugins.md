@@ -233,6 +233,8 @@ existed:
   shortcut people can change; `api.commands.register` adds dock buttons.
 - **Settings (`api.settings`)**: the plugin's own object, per vault or per device.
 - **Editor (`api.editor`)**: text at the cursor of the open note, in Live Preview and Source.
+- **Own screens (`api.panels.registerPanel`, `api.tabs`, `api.menus`, `api.events`)**: panels with a
+  dock button, tabs, items in the note and selection menus, and news of opened, saved and changed files.
 - **Network and secrets (`api.network`, `api.secrets`)**: web requests made by Rust, keys in the
   system key store.
 - **AI and dictation (`api.ai`, `api.dictation`)**: chat with the person's own models without

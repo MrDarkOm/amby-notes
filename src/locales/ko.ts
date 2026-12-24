@@ -1915,6 +1915,10 @@ export const ko = {
     addBookmark: "북마크에 추가",
     closeAll: "모든 탭 닫기",
     closeTab: "탭 닫기",
+    pluginOff: {
+      title: "‘{{name}}’ 플러그인이 꺼져 있습니다",
+      line: "이 탭은 해당 플러그인의 탭입니다. 설정 → 플러그인에서 플러그인을 켜거나 탭을 닫으세요.",
+    },
     missingFolder: {
       title: "‘{{name}}’ 폴더를 찾을 수 없습니다",
       line: "이름이 바뀌었거나 이동 또는 삭제되었을 수 있습니다.",

@@ -27,6 +27,7 @@ import {
   presetFingerprint,
   serializePreset,
   mergeMissingButtons,
+  withPluginPanelButtons,
   uniqueButtons,
   visibleLayout,
   type Preset,
@@ -59,6 +60,7 @@ import { ensureOwnPreset } from "./starter-presets"
 import { migrateWorkspacePresetOnOpen } from "./preset-migration"
 import { onPresetMigrationRequested, onWorkspaceConfigChanged } from "./workspace-config-events"
 import { useVaultStore } from "./use-vault-store"
+import { isPluginScopedId } from "@/lib/modules/host/plugin-ids"
 import { usePanelContributionsVersion } from "@/lib/modules/host/use-contributions"
 import { scheduleAutomaticPluginUpdates } from "@/lib/modules/package-manager/plugin-auto-updates"
 import { isPackagedPluginInstall } from "@/lib/modules/package-manager/controls"
@@ -201,6 +203,12 @@ export function usePresets(
       return next.left === current.left && next.right === current.right ? current : next
     })
   }, [panelRegistryVersion])
+  // Runs again after any change of the buttons: another preset may not hold the panel's button.
+  React.useEffect(() => {
+    setActivityButtons((current) =>
+      withPluginPanelButtons(current, moduleHost.panels.getAllPanels()),
+    )
+  }, [panelRegistryVersion, activityButtons])
 
   // Suppress persistence until the current (scope, vault) finishes hydrating, so
   // an async load never races a save that would clobber the file with stale state.
@@ -412,8 +420,9 @@ export function usePresets(
       const savedSides =
         panelScope === "workspace" ? ws.layout.activeBySide : activeBySideRef.current
       const sides = sanitizeSide(savedSides ?? preset.activeBySide)
-      if (sides.left && !allowed.has(sides.left)) sides.left = null
-      if (sides.right && !allowed.has(sides.right)) sides.right = null
+      const shown = (id: PanelId) => allowed.has(id) || isPluginScopedId(id)
+      if (sides.left && !shown(sides.left)) sides.left = null
+      if (sides.right && !shown(sides.right)) sides.right = null
       if (cancelled || generation !== useVaultStore.getState().backendGeneration) return
       if (
         next.length !== activeModulesRef.current.length ||
