@@ -148,6 +148,22 @@ pub fn read_verified_official_module(
     package_manager::read_verified_official_module(&app, module_id)
 }
 
+/// Fails with a code: `partRefused`, `partVersionChanged`, `partMissing` or `partUnreadable`.
+#[tauri::command]
+#[specta::specta]
+pub async fn read_module_part(
+    app: tauri::AppHandle,
+    module_id: String,
+    version: String,
+    path: String,
+) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        package_manager::read_module_part(&app, &module_id, &version, &path)
+    })
+    .await
+    .map_err(|_| "partUnreadable".to_string())?
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn fetch_plugin_registry() -> Result<Vec<PluginRegistryEntry>, String> {

@@ -21,6 +21,12 @@ import {
   type PluginWorkspaceService,
 } from "./plugin-surfaces"
 import { createPluginNetworkApi } from "./plugin-network"
+import {
+  createPluginPackageApi,
+  importModuleText,
+  PluginPackageParts,
+  type PluginPartReader,
+} from "./plugin-package"
 import { createPluginSecretsApi } from "./plugin-secrets"
 import { createPluginSettingsApi, type PluginSettingsService } from "./plugin-settings"
 import { startSystemDictation, systemDictationAvailable } from "@/lib/ai"
@@ -87,6 +93,7 @@ export interface ModuleHostOptions {
   trustAnchor?: OfficialTrustAnchor
   readOfficialBundle?: OfficialBundleReader
   readCommunityBundle?: CommunityBundleReader
+  readModulePart?: PluginPartReader
   isThirdPartyPluginsEnabled?: () => boolean
   importBlobModule?: BlobModuleImporter
 }
@@ -269,6 +276,7 @@ export class ModuleHost {
   private workspaceService: PluginWorkspaceService | null = null
   private moduleLifetimes = new Map<string, AbortController>()
   private developmentPlugins = new Map<string, DevelopmentPlugin>()
+  private packageParts = new Map<string, PluginPackageParts>()
   private readDevelopmentBundle: CommunityBundleReader | null = null
   private attemptedDevelopmentIds = new Set<string>()
   private workspaceEnabled: string[] | null = null
@@ -281,6 +289,7 @@ export class ModuleHost {
   private readonly thirdPartySwitchReader: (() => boolean) | null
   private thirdPartyPluginsEnabled = false
   private readonly importBlobModule: BlobModuleImporter
+  private readonly readModulePart: PluginPartReader
 
   constructor(options?: ModuleHostOptions) {
     this.files = options?.files ?? new FileHandlerRegistry()
@@ -298,6 +307,7 @@ export class ModuleHost {
     this.readOfficialBundle = options?.readOfficialBundle ?? null
     this.readCommunityBundle = options?.readCommunityBundle ?? null
     this.thirdPartySwitchReader = options?.isThirdPartyPluginsEnabled ?? null
+    this.readModulePart = options?.readModulePart ?? pluginPort.readModulePart
     this.importBlobModule =
       options?.importBlobModule ?? ((blobUrl) => import(/* @vite-ignore */ blobUrl))
   }
@@ -495,6 +505,7 @@ export class ModuleHost {
       supports: (capability) => {
         if (capability === "dictation") return systemDictationAvailable()
         if (capability === "network") return isTauri()
+        if (capability === "package") return this.packageParts.has(canonicalId)
         if (capability === "secrets") return hasPluginSecrets()
         return [
           "commands",
@@ -623,6 +634,10 @@ export class ModuleHost {
           : null,
         lifetime: lifetime.signal,
       }),
+      package: createPluginPackageApi({
+        getParts: () => this.packageParts.get(canonicalId) ?? null,
+        lifetime: lifetime.signal,
+      }),
       secrets: createPluginSecretsApi({
         moduleId: canonicalId,
         store: hasPluginSecrets()
@@ -728,7 +743,7 @@ export class ModuleHost {
     entrySource: string,
     styleSource: string | null,
     isCommunity: boolean,
-    tokens: ModuleManifest["tokens"],
+    pkg: Pick<ModuleManifest, "version" | "tokens"> & { checksums: Record<string, string> },
   ): Promise<ModuleDefinition | null> {
     try {
       const { installSharedModulesRegistry } = await import("./shared-modules")
@@ -738,10 +753,8 @@ export class ModuleHost {
       return null
     }
 
-    const blob = new Blob([entrySource], { type: "text/javascript" })
-    const blobUrl = URL.createObjectURL(blob)
     try {
-      const imported = await this.importBlobModule(blobUrl)
+      const imported = await importModuleText(entrySource, this.importBlobModule)
       const def = extractModuleDefinition(imported, canonicalId)
       if (!def) {
         this.markPluginFailed(canonicalId, "invalid_module_export", undefined, isCommunity)
@@ -751,7 +764,14 @@ export class ModuleHost {
       if (isCommunity) {
         this.loadedCommunityIds.add(canonicalId)
       }
-      this.registerModule(def, styleSource, tokens ?? {})
+      // A folder in developer mode is not an installed package: Amby reads its two known files only.
+      if (!this.developmentPlugins.has(canonicalId)) {
+        this.packageParts.set(
+          canonicalId,
+          new PluginPackageParts(canonicalId, pkg, this.readModulePart, this.importBlobModule),
+        )
+      }
+      this.registerModule(def, styleSource, pkg.tokens ?? {})
       return def
     } catch (error) {
       if (!this.developmentPlugins.has(canonicalId)) {
@@ -759,8 +779,6 @@ export class ModuleHost {
       }
       this.markPluginFailed(canonicalId, "blob_import_failed", error, isCommunity)
       return null
-    } finally {
-      URL.revokeObjectURL(blobUrl)
     }
   }
 
@@ -818,7 +836,7 @@ export class ModuleHost {
       bundle.entrySource,
       bundle.styleSource,
       false,
-      normalizedManifest.tokens,
+      normalizedManifest,
     )
   }
 
@@ -887,7 +905,7 @@ export class ModuleHost {
       bundle.entrySource,
       bundle.styleSource,
       true,
-      normalizedManifest.tokens,
+      normalizedManifest,
     )
   }
 
@@ -1064,6 +1082,7 @@ export class ModuleHost {
     this.moduleStyles.delete(canonicalId)
     this.removePluginPresentation(canonicalId)
     this.declaredTokens.delete(canonicalId)
+    this.packageParts.delete(canonicalId)
     this.loadedCommunityIds.delete(canonicalId)
     this.attemptedDevelopmentIds.delete(canonicalId)
     if (!keepFailureNotice) this.clearPluginFailure(canonicalId)

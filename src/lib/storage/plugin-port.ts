@@ -51,6 +51,8 @@ export const readCommunityModule = (...args: Parameters<typeof commands.readComm
 export const readVerifiedOfficialModule = (
   ...args: Parameters<typeof commands.readVerifiedOfficialModule>
 ) => commands.readVerifiedOfficialModule(...args)
+export const readModulePart = (...args: Parameters<typeof commands.readModulePart>) =>
+  commands.readModulePart(...args)
 export const rollbackModule = (...args: Parameters<typeof commands.rollbackModule>) =>
   commands.rollbackModule(...args)
 export const stageModulePackage = (...args: Parameters<typeof commands.stageModulePackage>) =>

@@ -36,6 +36,22 @@ export function isTrustedOfficialRendererModule(moduleId: string): boolean {
   return TRUSTED_OFFICIAL_RENDERER_MODULES.includes(canonicalId)
 }
 
+/**
+ * Every supplied file must be declared and match. A declared file that was not supplied is a part the
+ * plugin loads later (`api.package.load`); it is checked against the same checksums then.
+ */
+async function suppliedFilesMatch(
+  files: Record<string, string>,
+  checksums: Record<string, string>,
+): Promise<boolean> {
+  const declared: Record<string, string> = {}
+  for (const path of Object.keys(files)) {
+    if (!Object.prototype.hasOwnProperty.call(checksums, path)) return false
+    declared[path] = checksums[path]
+  }
+  return (await validateChecksums(files, declared)).valid
+}
+
 export type OfficialExecutionRefusalReason =
   | "not_allowlisted"
   | "invalid_manifest"
@@ -60,7 +76,7 @@ export interface OfficialPackageExecutionInput {
 /**
  * Verifies every condition required before a downloaded official package may execute in
  * the main renderer: manifest validity, explicit allow-list + id match, `kind === "official"`,
- * app version range, safe relative paths, complete matching SHA-256 checksums, and real
+ * app version range, safe relative paths, matching SHA-256 checksums of the supplied files, and real
  * Ed25519 signature against the official trust anchor.
  */
 export async function evaluateTrustedOfficialPackageExecution(
@@ -107,18 +123,7 @@ export async function evaluateTrustedOfficialPackageExecution(
     return { allowed: false, reason: "checksum_mismatch" }
   }
 
-  // Every supplied file must be declared in checksums, and every declared file must match.
-  const expectedKeys = Object.keys(manifest.checksums).sort()
-  const actualKeys = filePaths.slice().sort()
-  if (
-    expectedKeys.length !== actualKeys.length ||
-    expectedKeys.some((key, idx) => key !== actualKeys[idx])
-  ) {
-    return { allowed: false, reason: "checksum_mismatch" }
-  }
-
-  const checksumResult = await validateChecksums(input.files, manifest.checksums)
-  if (!checksumResult.valid) {
+  if (!(await suppliedFilesMatch(input.files, manifest.checksums))) {
     return { allowed: false, reason: "checksum_mismatch" }
   }
 
@@ -216,17 +221,7 @@ export async function evaluateCommunityPluginExecution(
     return { allowed: false, reason: "checksum_mismatch" }
   }
 
-  const expectedKeys = Object.keys(manifest.checksums).sort()
-  const actualKeys = filePaths.slice().sort()
-  if (
-    expectedKeys.length !== actualKeys.length ||
-    expectedKeys.some((key, idx) => key !== actualKeys[idx])
-  ) {
-    return { allowed: false, reason: "checksum_mismatch" }
-  }
-
-  const checksumResult = await validateChecksums(input.files, manifest.checksums)
-  if (!checksumResult.valid) {
+  if (!(await suppliedFilesMatch(input.files, manifest.checksums))) {
     return { allowed: false, reason: "checksum_mismatch" }
   }
 

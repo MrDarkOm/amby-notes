@@ -663,6 +663,14 @@ export interface PluginSecretsApi {
   remove: (name: string) => Promise<void>
 }
 
+export interface PluginPackageApi {
+  /**
+   * Loads another JavaScript file of the plugin's package and resolves to its exports. The file is
+   * read and run once; later calls get the same exports.
+   */
+  load: <T = Record<string, unknown>>(path: string) => Promise<T>
+}
+
 /** Codes of `PluginApiError`. `api.ai` adds its own (`PluginAiErrorCode`). */
 export type PluginApiErrorCode =
   | "permissionDenied"
@@ -686,6 +694,7 @@ export type PluginCapability =
   | "tabs"
   | "menus"
   | "events"
+  | "package"
 
 // ── System dictation ──────────────────────────────────────────────────────────
 
@@ -835,6 +844,8 @@ export interface ExtensionApi {
   network: PluginNetworkApi
   /** Keys and tokens in the key store of the system. */
   secrets: PluginSecretsApi
+  /** Files of the plugin's own package, loaded when they are needed. */
+  package: PluginPackageApi
   /** The person's own AI models. Keys and endpoints stay in the host. */
   ai: PluginAiApi
   /** The system's dictation. */

@@ -240,8 +240,23 @@ platform or the delay after a phrase is above 1.5 s on the owner's Mac.
 
 - **Done** (this branch): `api.documentEditors`; both board editors use it; loading, autosave,
   recovery and conflicts stay in the host.
-- Export what the editor still imports from inside the app: popover, toolbar button, note picker,
-  opening a linked note, theme. No import from `canvas/`.
+- **Done: parts of a package.** The entry of a plugin is read at every start, so heavy code goes into a
+  second file that `api.package.load(path)` reads on demand and checks against the checksums of the
+  manifest that runs.
+- **Done: the editor uses only the contract.** `sketch/` imports `@amby/plugin-api`, React, npm packages
+  and its own files; ESLint refuses anything else. The one exception is `src/themes/sketch-palette.ts`,
+  which moves out with the editor. The `.excalidraw` format stays in the host
+  (`src/lib/sketch-format.ts`), and plugins get its functions.
+- **Trial** (2026-12-24, WebKit, development server): the editor built as one file, 9.7 MB (2.9 MB
+  gzip) with its fonts, was imported from a `blob:` under a CSP like the app's, in about 0.1 s. It drew
+  and saved text. Its styles were added by hand; the installed package and the native app are not
+  checked yet. Needed for the build script:
+  - `esmExternalRequirePlugin` of Vite, or libraries that call `require("react")` fail when they load;
+  - `sharedModuleImports()` refuses the bundle, because after inlining the file imports itself; allow
+    that one case;
+  - fonts as `data:` URLs: 21 files, 358 KB. The editor asks esm.sh for them, which the CSP forbids, so
+    **in the app today the hand-drawn font is replaced by a plain one**. Xiaolai (Chinese, 12 MB) is left
+    out; drawings with Chinese text keep the system font.
 - Build and sign `amby.excalidraw` like the Workshop. People who have it switched on get it
   downloaded once after the update; offline, the file opens as `ModuleRequiredFallback` with a
   download button and is not changed.
@@ -255,8 +270,8 @@ How to use them is in the [package README](../../packages/plugin-api/README.md).
   plugin's ID. `creative` and `creativeTree` stay as they are, and so do the older low-level calls.
 - The dock keeps the place of a plugin's button while the plugin is off, and does not count it as a
   change of the preset.
-- An open tab of a plugin that is off says so. Tabs of plugins are not saved in the session: only notes
-  are, as with the graph and the Workshop.
+- An open tab of a plugin that is off says so. Tabs of plugins are not saved in the session: only pages
+  of vault files are (notes, canvases, sketches, databases), so the graph and the Workshop are not either.
 - Menus: `note` and `selection`. `attachment` waits for `api.attachments` (stage 5): without it an item
   could do nothing with the file.
 - Events: `noteOpened`, `noteSaved`, `vaultChanged`; sent in a later task, without text. `noteCreated`

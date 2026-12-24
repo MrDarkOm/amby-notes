@@ -1,9 +1,6 @@
 "use client"
 
-import { Button } from "@/components/ui/button"
-import { IconButton } from "@/components/ui/icon-button"
 import * as React from "react"
-import { useTranslation } from "react-i18next"
 import {
   ArrowUpRight,
   Circle,
@@ -23,7 +20,8 @@ import {
   StickyNote,
   Type,
 } from "lucide-react"
-import { cn } from "@/lib/utils"
+import { Button, cn, IconButton, useT } from "@amby/plugin-api"
+import { SKETCH_PLUGIN_ID } from "./sketch-constants"
 
 export type SketchShapeType = "rectangle" | "diamond" | "ellipse"
 
@@ -112,7 +110,7 @@ export function SketchToolbar({
   onAddNoteCard,
   className,
 }: SketchToolbarProps) {
-  const { t } = useTranslation()
+  const { t } = useT(SKETCH_PLUGIN_ID)
 
   // Shape flyout state (click-to-toggle)
   const [isShapeFlyoutOpen, setIsShapeFlyoutOpen] = React.useState(false)

@@ -1,9 +1,10 @@
-import type { ModuleDefinition } from "@/lib/modules/host"
+import type { DocumentEditorProps, ModuleDefinition } from "@amby/plugin-api"
+import { SKETCH_PLUGIN_ID } from "./sketch-constants"
 
 export const SKETCH_MODULE_DEFINITION: ModuleDefinition = {
   manifest: {
     formatVersion: 1,
-    id: "amby.excalidraw",
+    id: SKETCH_PLUGIN_ID,
     name: "Draw",
     version: "1.0.0",
     publisher: "Amby",
@@ -21,16 +22,22 @@ export const SKETCH_MODULE_DEFINITION: ModuleDefinition = {
   activate: (api) => {
     api.documentEditors.register({
       layer: "sketch",
-      load: () => import("./sketch-editor").then((module) => ({ default: module.SketchEditor })),
+      load: async () => {
+        const { SketchEditor } = await import("./sketch-editor")
+        const Editor = (props: DocumentEditorProps) => (
+          <SketchEditor {...props} readFile={api.readFile} />
+        )
+        return { default: Editor }
+      },
     })
     api.files.register({
       extension: ".excalidraw",
-      moduleId: "amby.excalidraw",
+      moduleId: SKETCH_PLUGIN_ID,
       viewKind: "sketch",
     })
     api.files.register({
       extension: ".sketch",
-      moduleId: "amby.excalidraw",
+      moduleId: SKETCH_PLUGIN_ID,
       viewKind: "sketch",
     })
   },

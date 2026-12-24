@@ -208,6 +208,7 @@ module_host.installed_module_execution_disabled
 module_host.menu_item_failed
 module_host.missing_dependency
 module_host.official_plugin_load_failed
+module_host.plugin_part_failed
 module_host.plugin_request_cancel_failed
 module_host.plugin_secret_failed
 module_host.plugin_settings_failed

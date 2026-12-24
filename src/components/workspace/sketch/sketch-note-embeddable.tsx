@@ -1,26 +1,36 @@
 "use client"
 
 import * as React from "react"
-import { useTranslation } from "react-i18next"
 import { FileText, FileX } from "lucide-react"
-import { cn } from "@/lib/utils"
-import { readFile } from "@/lib/storage"
-import { pathStem, renderCardHtml, resolveVaultFilePath } from "../common/card-markdown"
-import { useViewStateStore } from "../use-view-state-store"
-import { TreeIcon } from "../tree/tree-icons"
+import {
+  cn,
+  renderNoteCardHtml,
+  toRelativeVaultPath,
+  TreeIcon,
+  useT,
+  useViewStateStore,
+} from "@amby/plugin-api"
+import { SKETCH_PLUGIN_ID } from "./sketch-constants"
 
 export interface SketchNoteEmbeddableProps {
   notePath: string
   vault?: string | null
+  readFile?: (relPath: string) => Promise<string>
   onOpenNote?: (file: string) => void
+}
+
+/** The name of the note: the last part of the path without its extension. */
+function pathStem(path: string): string {
+  return (path.split(/[\\/]/u).pop() ?? path).replace(/\.[^.]+$/u, "")
 }
 
 export const SketchNoteEmbeddable = React.memo(function SketchNoteEmbeddable({
   notePath,
   vault,
+  readFile,
   onOpenNote,
 }: SketchNoteEmbeddableProps) {
-  const { t } = useTranslation()
+  const { t } = useT(SKETCH_PLUGIN_ID)
   const title = notePath ? pathStem(notePath) : ""
 
   const [previewState, setPreviewState] = React.useState<{
@@ -40,21 +50,19 @@ export const SketchNoteEmbeddable = React.memo(function SketchNoteEmbeddable({
   )
 
   React.useEffect(() => {
-    if (!notePath) {
+    if (!notePath || !readFile) {
       setPreviewState({ loading: false, exists: true, html: "", hasHeading: false })
       return
     }
 
     let cancelled = false
-    const abs = resolveVaultFilePath(notePath, vault ?? undefined)
-
-    readFile(abs)
+    readFile(toRelativeVaultPath(notePath, vault))
       .then((raw) => {
         if (cancelled) return
         const body = raw.replace(/^---[\s\S]*?---\n?/u, "").trim()
         // Check if markdown already starts with an H1 or H2 title
         const hasHeading = /^#{1,2}\s+/m.test(body)
-        const rendered = renderCardHtml(body)
+        const rendered = renderNoteCardHtml(body)
         setPreviewState({ loading: false, exists: true, html: rendered, hasHeading })
       })
       .catch(() => {
@@ -65,7 +73,7 @@ export const SketchNoteEmbeddable = React.memo(function SketchNoteEmbeddable({
     return () => {
       cancelled = true
     }
-  }, [notePath, vault])
+  }, [notePath, vault, readFile])
 
   const handleOpen = (e?: React.MouseEvent) => {
     e?.stopPropagation()
