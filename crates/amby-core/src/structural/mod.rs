@@ -54,7 +54,7 @@ pub fn recover_desktop(root: &Path) -> Result<bool, String> {
         let _text = crate::paths::lock_text_write(root)?;
         journal::recover(root)
     };
-    resume().map_err(|error: String| format!("vaultRecoveryRequired: {error}"))
+    resume().map_err(|error: journal::JournalError| format!("vaultRecoveryRequired: {error}"))
 }
 
 pub fn ensure_clean_for_text_edit(root: &Path) -> Result<(), &'static str> {
