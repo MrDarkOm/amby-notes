@@ -157,6 +157,7 @@ dependencies = [
  "url",
  "walkdir",
  "webview2-com",
+ "windows",
  "windows-core",
  "zeroize",
  "zxcvbn",

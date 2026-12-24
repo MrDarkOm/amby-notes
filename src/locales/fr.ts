@@ -621,6 +621,20 @@ export const fr = {
       themeMaterialGruvbox: "Material Gruvbox",
       themeLibrary: "Bibliothèque de thèmes",
       themeLibraryHint: "Choisissez une palette visuelle parmi les thèmes intégrés ou importés.",
+      appIcon: "Icône de l'application",
+      appIconToneLabel: "Apparence de l'icône",
+      appIconToneAuto: "Auto",
+      appIconHint:
+        "Met à jour l'icône de l'application active dans le Dock ou la barre des tâches.",
+      appIconAppliedHint: "Appliqué à l'icône de l'application et au lanceur système.",
+      appIconPermissionHint:
+        "Mis à jour pour l'application en cours. Le dossier de l'application est en lecture seule, l'icône du paquet n'a donc pas été modifiée.",
+      appIconCustom: "Personnalisée",
+      appIconChooseCustom: "Choisir une image…",
+      appIconRemoveCustom: "Supprimer",
+      appIconInvalidImage:
+        "Impossible de lire cette image. Choisissez un fichier PNG, JPEG, WebP ou SVG.",
+      appIconApplyFailed: "Impossible de mettre à jour l'icône de l'application.",
       importTheme: "Importer un thème",
       exportTheme: "Exporter",
       removeTheme: "Retirer",
@@ -4994,7 +5008,6 @@ export const fr = {
       iconDefault: "Classique",
       iconWriter: "Écrivain",
       iconMinimal: "Minimal",
-      iconReading: "Lecture",
       uiScaleLabel: "Échelle de police de l'interface",
       textSizeLabel: "Taille du texte des notes",
       textSizeValue: "{{size}} px",

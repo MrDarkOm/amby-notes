@@ -10,6 +10,7 @@
         android:fullBackupContent="@xml/amby_backup_rules"
         android:dataExtractionRules="@xml/amby_data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
         android:theme="@style/Theme.amby_notes"
         android:usesCleartextTraffic="${usesCleartextTraffic}">
@@ -26,6 +27,7 @@
             android:enabled="true"
             android:exported="true"
             android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round"
             android:label="@string/main_activity_title">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -40,6 +42,7 @@
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_writer"
+            android:roundIcon="@mipmap/ic_launcher_writer"
             android:label="@string/main_activity_title">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -54,6 +57,7 @@
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_minimal"
+            android:roundIcon="@mipmap/ic_launcher_minimal"
             android:label="@string/main_activity_title">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -63,11 +67,42 @@
         </activity-alias>
 
         <activity-alias
-            android:name=".MainActivityReading"
+            android:name=".MainActivityDefaultLight"
             android:targetActivity=".MainActivity"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_reading"
+            android:icon="@mipmap/ic_launcher_default_light"
+            android:roundIcon="@mipmap/ic_launcher_default_light"
+            android:label="@string/main_activity_title">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivityWriterDark"
+            android:targetActivity=".MainActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_writer_dark"
+            android:roundIcon="@mipmap/ic_launcher_writer_dark"
+            android:label="@string/main_activity_title">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivityMinimalDark"
+            android:targetActivity=".MainActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_minimal_dark"
+            android:roundIcon="@mipmap/ic_launcher_minimal_dark"
             android:label="@string/main_activity_title">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
