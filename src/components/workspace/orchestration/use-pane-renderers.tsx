@@ -33,10 +33,7 @@ import { canvasLayerPath, sketchLayerPath } from "../workspace-tree-utils"
 import { FolderView } from "../folder-view"
 import type { TreeItem } from "../sidebar-tree"
 import type { DatabaseRowActions } from "../database/use-row-menu"
-import {
-  CreativePluginRequiredFallback,
-  ModuleRequiredFallback,
-} from "../editor/module-required-fallback"
+import { PluginRequiredFallback, ModuleRequiredFallback } from "../editor/module-required-fallback"
 import { moduleHost, useIsModuleFailed, useTabKindsVersion } from "@/lib/modules/host"
 import { isPluginScopedId } from "@/lib/modules/host/plugin-ids"
 import { PluginTabUnavailable } from "../plugins/plugin-tab-unavailable"
@@ -815,7 +812,9 @@ export function usePaneRenderers({
             creativeEnabled && !creativeFailed ? (
               <LazyEditorFallback />
             ) : (
-              <CreativePluginRequiredFallback
+              <PluginRequiredFallback
+                moduleId="amby.creative"
+                moduleName={t("settings.modules.creative")}
                 vault={vault}
                 onEnableModule={() => setModuleEnabled("creative", true, { vault })}
               />

@@ -92,7 +92,7 @@ Rust staging/verification/atomic publish (`package_manager.rs`), install flow
      the preset picker / active preset banner and the missing-modules install dialog, and run the
      install flow before applying the preset.
    - Opening Workshop pages while the plugin is missing, needs download, disabled, or failed shows
-     `ModuleRequiredFallback` / `CreativePluginRequiredFallback` with Install or Enable, keeps the
+     `ModuleRequiredFallback` / `PluginRequiredFallback` with Install or Enable, keeps the
      raw-source toggle and file-preserved guarantee, and leaves vault files as ordinary files and
      folders.
 5. **Contribution-point separation — done.**

@@ -54,8 +54,9 @@ is preserved. A fresh launch loads the published version.
 [Packaged developer mode](host/development-plugins.ts) loads picker-approved folders and reloads them via the community host. [SDK build CLI](../../../packages/plugin-api/cli.mjs).
 
 [dev-plugin-sources.ts](host/dev-plugin-sources.ts) lazy-loads checkouts by manifest ID from
-`AMBY_DEV_PLUGINS`. The Creative Workshop lives in `MrDarkOm/AmbyNotes-CreativeWorkshop` (external plugin repository).
-Development also finds the sibling checkout or `AMBY_CREATIVE_DIR`. Settings lists local
+`AMBY_DEV_PLUGINS`. The official plugins live in `MrDarkOm/AmbyNotes-CreativeWorkshop` (external plugin repository)
+and `MrDarkOm/AmbyNotes-Excalidraw` (external plugin repository).
+Development also finds these sibling checkouts or `AMBY_CREATIVE_DIR`. Settings lists local
 community checkouts for the dev run, with imports gated by the third-party switch.
 Production and app Vitest use an empty source map. Dev and package builds combine custom CSS
 with [layered Tailwind utilities](../../../packages/plugin-api/build-tailwind.mjs).

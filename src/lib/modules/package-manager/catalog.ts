@@ -87,14 +87,24 @@ function createOfficialPluginEntry(
   }
 }
 
-const CREATIVE_SNAPSHOT = BUILTIN_PLUGIN_REGISTRY_SNAPSHOT[0]!
-// The really published release of the plugin repository (a tag, not the app version).
-const CREATIVE_FALLBACK_VERSION = "0.0.1"
-const CREATIVE_FALLBACK_URL = pluginReleaseDownloadUrl(
-  CREATIVE_SNAPSHOT.repo,
-  CREATIVE_SNAPSHOT.id,
-  CREATIVE_FALLBACK_VERSION,
-)!
+/** The entry of a plugin from the built-in snapshot, at a version its repository really released. */
+function snapshotPluginEntry(
+  id: string,
+  version: string,
+  minAppVersion: string,
+): Record<string, CatalogModuleEntry> {
+  const snapshot = BUILTIN_PLUGIN_REGISTRY_SNAPSHOT.find((entry) => entry.id === id)!
+  return {
+    [id]: createOfficialPluginEntry(
+      id,
+      snapshot.name,
+      version,
+      ["vault.read", "vault.write"],
+      "index.js",
+      { downloadUrl: pluginReleaseDownloadUrl(snapshot.repo, id, version)!, minAppVersion },
+    ),
+  }
+}
 
 /**
  * Built-in fallback catalog of downloadable plugins (built-in app modules are never packaged).
@@ -104,17 +114,8 @@ export const OFFICIAL_PLUGIN_CATALOG: ModuleCatalog = {
   catalogRevision: CATALOG_REVISION,
   lastUpdated: "2026-12-07T00:00:00.000Z",
   modules: {
-    "amby.creative": createOfficialPluginEntry(
-      CREATIVE_SNAPSHOT.id,
-      CREATIVE_SNAPSHOT.name,
-      CREATIVE_FALLBACK_VERSION,
-      ["vault.read", "vault.write"],
-      "index.js",
-      {
-        downloadUrl: CREATIVE_FALLBACK_URL,
-        minAppVersion: "0.1.10-beta.4",
-      },
-    ),
+    ...snapshotPluginEntry("amby.creative", "0.0.1", "0.1.10-beta.4"),
+    ...snapshotPluginEntry("amby.excalidraw", "1.0.0", "0.1.11"),
   },
 }
 

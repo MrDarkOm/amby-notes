@@ -49,12 +49,6 @@ const pluginApiAppInternalImportPattern = {
   message: "packages/plugin-api/** must not import app internals (@/..., src/...).",
 }
 
-const sketchEditorImportPattern = {
-  // The palette is the one exception: colors must live in src/themes, and it moves out as well.
-  regex: "^(?:@/(?!themes/sketch-palette$)|\\.\\./|@tauri-apps/|react-i18next$|next-themes$)",
-  message: "The sketch editor must use @amby/plugin-api instead of app internals.",
-}
-
 const imeEnterSelectors = [
   {
     selector:
@@ -213,14 +207,6 @@ export default tseslint.config(
     files: ["packages/plugin-api/**/*.{ts,tsx}"],
     rules: {
       "no-restricted-imports": ["error", { patterns: [pluginApiAppInternalImportPattern] }],
-    },
-  },
-  {
-    // Rule 4: the Excalidraw editor is on its way into a package, so it uses only what plugins get.
-    files: ["src/components/workspace/sketch/**/*.{ts,tsx}"],
-    ignores: ["**/*.test.{ts,tsx}"],
-    rules: {
-      "no-restricted-imports": ["error", { patterns: [sketchEditorImportPattern] }],
     },
   },
   prettier,

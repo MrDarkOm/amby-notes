@@ -39,6 +39,13 @@ export const BUILTIN_PLUGIN_REGISTRY_SNAPSHOT: readonly PluginRegistryEntry[] = 
     description: "Novel and story writing workspace with scenes, dossiers, and plot tools.",
     repo: "MrDarkOm/AmbyNotes-CreativeWorkshop",
   }),
+  Object.freeze({
+    id: "amby.excalidraw",
+    name: "Excalidraw",
+    author: "Amby",
+    description: "Hand-drawn sketches in .excalidraw files, with cards that show your notes.",
+    repo: "MrDarkOm/AmbyNotes-Excalidraw",
+  }),
 ])
 
 const GITHUB_REPO_RE = /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/

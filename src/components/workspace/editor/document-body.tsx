@@ -21,7 +21,8 @@ import { TiptapEditor } from "../tiptap/TiptapEditor"
 import { StableEditorFrame } from "./stable-editor-frame"
 import { useScrollbarCompensation } from "./use-scrollbar-compensation"
 import { DocumentLayerEditor } from "./document-layer-editor"
-import { ModuleRequiredFallback } from "./module-required-fallback"
+import { useIsModuleFailed } from "@/lib/modules/host/module-host"
+import { ModuleRequiredFallback, PluginRequiredFallback } from "./module-required-fallback"
 
 const LazySourceEditor = React.lazy(() =>
   import("../source-editor").then((m) => ({ default: m.SourceEditor })),
@@ -179,6 +180,7 @@ export function DocumentBody({
   const notePagesMode = useSettingsStore((state) => state.prefs.editor.notePages)
   const [notePagesSlot, setNotePagesSlot] = React.useState<HTMLDivElement | null>(null)
   const { t } = useTranslation()
+  const sketchFailed = useIsModuleFailed("amby.excalidraw")
   const scrollRef = React.useRef<HTMLDivElement>(null)
   const contentRef = React.useRef<HTMLDivElement>(null)
   useScrollbarCompensation(scrollRef)
@@ -737,7 +739,7 @@ export function DocumentBody({
           }
         >
           <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
-            {sketchEnabled ? (
+            {sketchEnabled && !sketchFailed ? (
               <DocumentLayerEditor
                 key={`${docId}:sketch`}
                 layer="sketch"
@@ -752,9 +754,10 @@ export function DocumentBody({
                 onOpenNote={onOpenCanvasNote}
               />
             ) : (
-              <ModuleRequiredFallback
+              <PluginRequiredFallback
                 moduleId="amby.excalidraw"
-                moduleName="Excalidraw"
+                moduleName={t("settings.modules.excalidraw")}
+                vault={vault ?? null}
                 rawContent={sketchValue ?? defaultSketchJson()}
                 onEnableModule={() => onEnableModule?.("excalidraw")}
               />

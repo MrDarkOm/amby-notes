@@ -1,6 +1,6 @@
 # Canvas map
 
-Owns the React Flow canvas. Excalidraw has [a separate owner](../sketch/MAP.md).
+Owns the React Flow canvas. The Excalidraw editor is a plugin.
 
 | Concern                                  | Owner                                                                                                                                                                                                                               |
 | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

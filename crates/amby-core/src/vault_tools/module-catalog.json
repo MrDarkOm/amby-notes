@@ -84,18 +84,6 @@
     }
   },
   {
-    "id": "amby.excalidraw",
-    "requires": [],
-    "ru": {
-      "name": "Набросок",
-      "description": "Быстрые зарисовки, схемы и скетчи от руки."
-    },
-    "en": {
-      "name": "Sketch",
-      "description": "Hand-drawn diagrams, sketches, and visual notes."
-    }
-  },
-  {
     "id": "amby.canvas",
     "requires": [],
     "ru": {
@@ -153,6 +141,18 @@
     "en": {
       "name": "Creative Studio",
       "description": "Writers' studio: characters, locations, narrative relations, corkboards, and manuscript outlines."
+    }
+  },
+  {
+    "id": "amby.excalidraw",
+    "requires": [],
+    "ru": {
+      "name": "Набросок",
+      "description": "Быстрые зарисовки, схемы и скетчи от руки."
+    },
+    "en": {
+      "name": "Sketch",
+      "description": "Hand-drawn diagrams, sketches, and visual notes."
     }
   }
 ]

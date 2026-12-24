@@ -17,7 +17,6 @@ pub const BUILTIN_MODULE_IDS: &[&str] = &[
     "amby.graph",
     "amby.sync",
     "amby.ai",
-    "amby.excalidraw",
     "amby.canvas",
     "amby.supernotes",
     "amby.templates",

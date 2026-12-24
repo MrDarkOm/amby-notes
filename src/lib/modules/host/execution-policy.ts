@@ -29,7 +29,10 @@ export function canExecuteInstalledModules(): boolean {
  * both Rust and TypeScript signature, checksum, kind, id, and exact app-version checks.
  * Must stay identical to `TRUSTED_OFFICIAL_RENDERER_MODULES` in `src-tauri/src/package_manager/verification.rs`.
  */
-export const TRUSTED_OFFICIAL_RENDERER_MODULES: readonly string[] = Object.freeze(["amby.creative"])
+export const TRUSTED_OFFICIAL_RENDERER_MODULES: readonly string[] = Object.freeze([
+  "amby.creative",
+  "amby.excalidraw",
+])
 
 export function isTrustedOfficialRendererModule(moduleId: string): boolean {
   const canonicalId = toCanonicalModuleId(moduleId)

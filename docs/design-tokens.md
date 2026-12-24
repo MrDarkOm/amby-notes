@@ -196,12 +196,11 @@ The canonical, machine-readable map lives in [v1-token-map.ts](../src/themes/v1-
 | `--note-surface-shadow`                                                                                             | `--shadow-editor-surface`                                                                       | component | shadow          | Themable editor sheet shadow                                           |
 | `--panel-shadow`, `--menu-shadow`, `--drop-indicator-shadow`, `--sidebar-overlay-shadow-{left,right}` (5)           | `--shadow-{panel,menu,drop-indicator,sidebar-overlay-left,sidebar-overlay-right}`               | component | shadow          | Component shadows (`--shadow-menu` aliases `--shadow-3` in light mode) |
 
-### 4.3 Custom Properties Outside `src/themes/tokens/` (22 Local / Third-Party Variables)
+### 4.3 Custom Properties Outside `src/themes/tokens/` (20 Local / Third-Party Variables)
 
 These are **not** global design tokens and remain local in their files:
 
 - **Emoji Mart shadow-DOM API (`areas/emoji.css`, 9 vars):** `--border-radius`, `--color-accent` (remove declaration on `amby-emoji-picker` to inherit root `--color-accent` without cycle), `--color-background`, `--color-border`, `--color-border-over`, `--color-foreground`, `--font-family`, `--font-size`, `--shadow`.
-- **Excalidraw API (`areas/sketch.css`, 2 vars):** `--color-surface-low`, `--color-surface-lowest`.
 - **Tailwind internal reset (`base/reset.css`, 1 var):** `--tw-ring-shadow`.
 - **Local scoped styling variables (10 vars):** `--database-row-bg` (`areas/database.css`), `--debug-line`, `--debug-muted`, `--debug-surface` (`areas/debug.css`), `--graph-dim`, `--graph-font`, `--graph-label-display`, `--graph-label-opacity`, `--graph-stroke` (`areas/graph.css`), `--amby-sync-color` (`areas/sync.css`).
 

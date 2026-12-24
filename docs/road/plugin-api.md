@@ -243,22 +243,21 @@ platform or the delay after a phrase is above 1.5 s on the owner's Mac.
 - **Done: parts of a package.** The entry of a plugin is read at every start, so heavy code goes into a
   second file that `api.package.load(path)` reads on demand and checks against the checksums of the
   manifest that runs.
-- **Done: the editor uses only the contract.** `sketch/` imports `@amby/plugin-api`, React, npm packages
-  and its own files; ESLint refuses anything else. The one exception is `src/themes/sketch-palette.ts`,
-  which moves out with the editor. The `.excalidraw` format stays in the host
+- **Done: the editor uses only the contract.** The `.excalidraw` format stays in the host
   (`src/lib/sketch-format.ts`), and plugins get its functions.
-- **Done: the package.** `npm run plugin:excalidraw` builds `packages/excalidraw/dist/*.unsigned.amby-pkg`:
-  the entry (1 KB, read at every start), `editor.js` (8.2 MB, read when the first drawing opens) and the
-  styles; about 2.9 MB compressed. The sources are still those of the app (`sketch/`); only the entry
-  differs. The fonts are inside, without Xiaolai (Chinese, 12 MB): such text keeps the system font.
-- **Checked** in WebKit on the development server (2026-12-24): signed with a test key and loaded by the
-  real plugin host, with the editor and its styles removed from the app. It looks the same as the
-  built-in one, shows the hand-drawn font offline, saves, and keeps unknown fields of the file. Rust
-  installation and the native app are not checked: they refuse a built-in id until the switch.
-- **Next: the switch.** Take the id out of the built-in lists and into the trusted ones, sign and publish
-  the package. The app has the one-time download already (`needsDownload`, made for the Workshop). People who have it switched on get it
-  downloaded once after the update; offline, the file opens as `ModuleRequiredFallback` with a
-  download button and is not changed.
+- **Done: the switch** (2026-12-24, local, nothing published). The sources, texts, styles, tests and the
+  package build live in `MrDarkOm/AmbyNotes-Excalidraw`; the app has no Excalidraw code or dependency.
+  `amby.excalidraw` left the built-in lists for the trusted ones (Rust and TypeScript) and the Standard
+  set of new vaults. `npm run build:unsigned` there makes the package: the entry (14 KB, read at every
+  start), `editor.js` (read when the first drawing opens) and the styles, 8.5 MB before compression. The
+  fonts are inside, without Xiaolai (Chinese, 12 MB): such text keeps the system font.
+- **Drawings without the plugin** open as `PluginRequiredFallback` with an Install button and the stored
+  text; the file is not changed. People who had sketches on are offered the download once
+  (`needsDownload`, made for the Workshop).
+- **Development** loads `../AmbyNotes-Excalidraw`, or the folder named in `AMBY_DEV_PLUGINS`.
+- **Before an Amby version without the editor is released:** sign and publish the package, add it to
+  `plugins.json` of `MrDarkOm/AmbyNotes-Plugins`, and install it in the native packaged app. Until then
+  Install in a packaged build has nothing to download.
 - Canvas follows only after the unified-board decision (Z04): extracting it first could be wasted.
 
 ### Stage 4 · Own panels, tabs, menus and events — done

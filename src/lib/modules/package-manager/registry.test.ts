@@ -334,14 +334,12 @@ describe("plugin registry cache, snapshot, and resolution", () => {
     })
   })
 
-  it("ships a built-in snapshot pointing amby.creative at MrDarkOm/AmbyNotes-CreativeWorkshop", () => {
+  it("ships a built-in snapshot with the official plugins and their repositories", () => {
     expect(PLUGIN_REGISTRY_REPO).toBe("MrDarkOm/AmbyNotes-Plugins")
-    expect(BUILTIN_PLUGIN_REGISTRY_SNAPSHOT).toHaveLength(1)
-    expect(BUILTIN_PLUGIN_REGISTRY_SNAPSHOT[0]).toMatchObject({
-      id: "amby.creative",
-      repo: "MrDarkOm/AmbyNotes-CreativeWorkshop",
-      author: "Amby",
-    })
+    expect(BUILTIN_PLUGIN_REGISTRY_SNAPSHOT).toMatchObject([
+      { id: "amby.creative", repo: "MrDarkOm/AmbyNotes-CreativeWorkshop", author: "Amby" },
+      { id: "amby.excalidraw", repo: "MrDarkOm/AmbyNotes-Excalidraw", author: "Amby" },
+    ])
   })
 
   it("returns built-in snapshot on first run when cache is absent", async () => {

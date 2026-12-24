@@ -667,19 +667,6 @@
       "sharedButtons": 1
     },
     "src/components/workspace/sidebar-tree.tsx": {},
-    "src/components/workspace/sketch-editor.tsx": {},
-    "src/components/workspace/sketch/sketch-editor.tsx": {
-      "zIndexValues": ["z-10"]
-    },
-    "src/components/workspace/sketch/sketch-error-boundary.tsx": {
-      "sharedButtons": 1
-    },
-    "src/components/workspace/sketch/sketch-module.tsx": {},
-    "src/components/workspace/sketch/sketch-note-embeddable.tsx": {},
-    "src/components/workspace/sketch/sketch-objects-toolbar.tsx": {
-      "zIndexValues": ["z-dropdown"],
-      "sharedButtons": 4
-    },
     "src/components/workspace/source-editor.tsx": {},
     "src/components/workspace/surface-error-boundary.tsx": {
       "sharedButtons": 1
@@ -892,9 +879,6 @@
     "src/themes/areas/settings.css": {},
     "src/themes/areas/sidebar-tree.css": {
       "boxShadows": 2
-    },
-    "src/themes/areas/sketch.css": {
-      "boxShadows": 4
     },
     "src/themes/areas/startup.css": {},
     "src/themes/areas/sync-account.css": {},

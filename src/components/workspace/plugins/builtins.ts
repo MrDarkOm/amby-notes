@@ -6,7 +6,6 @@ import { LINKS_MODULE_DEFINITION } from "@/components/workspace/links/links-modu
 import { GRAPH_MODULE_DEFINITION } from "@/components/workspace/graph/graph-module"
 import { AI_MODULE_DEFINITION } from "@/components/workspace/ai/ai-module"
 import { CANVAS_MODULE_DEFINITION } from "@/components/workspace/canvas/canvas-module"
-import { SKETCH_MODULE_DEFINITION } from "@/components/workspace/sketch/sketch-module"
 import {
   DAILY_MODULE_DEFINITION,
   TEMPLATES_MODULE_DEFINITION,
@@ -26,7 +25,6 @@ function registerBuiltinModules(): void {
   moduleHost.registerModule(GRAPH_MODULE_DEFINITION)
   moduleHost.registerModule(AI_MODULE_DEFINITION)
   moduleHost.registerModule(CANVAS_MODULE_DEFINITION)
-  moduleHost.registerModule(SKETCH_MODULE_DEFINITION)
   moduleHost.registerModule(SUPERNOTES_MODULE_DEFINITION)
   moduleHost.registerModule(TEMPLATES_MODULE_DEFINITION)
   moduleHost.registerModule(DAILY_MODULE_DEFINITION)

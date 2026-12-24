@@ -1064,7 +1064,7 @@ fn staging_refuses_builtin_module_ids() {
     for id in BUILTIN_MODULE_IDS
         .iter()
         .copied()
-        .chain(["tags", "canvas", "excalidraw", "sync"])
+        .chain(["tags", "canvas", "sync"])
     {
         let mut files = BTreeMap::new();
         let entry_js = format!("export const id = {id:?};");

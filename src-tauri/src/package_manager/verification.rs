@@ -16,7 +16,7 @@ pub const OFFICIAL_ED25519_PUBLIC_KEY_HEX: &str =
 /// Official installed packages explicitly allow-listed to load into the renderer via
 /// `read_verified_official_module`. Must stay identical to `TRUSTED_OFFICIAL_RENDERER_MODULES`
 /// in `src/lib/modules/host/execution-policy.ts`.
-pub const TRUSTED_OFFICIAL_RENDERER_MODULES: &[&str] = &["amby.creative"];
+pub const TRUSTED_OFFICIAL_RENDERER_MODULES: &[&str] = &["amby.creative", "amby.excalidraw"];
 
 pub fn hex_decode(s: &str) -> Result<Vec<u8>, String> {
     let clean = s.trim();

@@ -124,24 +124,28 @@ export function ModuleRequiredFallback({
   )
 }
 
-export interface CreativePluginRequiredFallbackProps {
+export interface PluginRequiredFallbackProps {
+  /** Canonical id of an official plugin, such as `amby.creative`. */
+  moduleId: string
+  moduleName: string
   vault: string | null
   rawContent?: string
   onEnableModule: () => Promise<boolean | void> | void
 }
 
 /**
- * Fallback surface for Workshop pages when `amby.creative` is missing, needs download, turned off,
+ * Shown in place of a page whose official plugin is missing, needs download, turned off,
  * or failed to load. Picks the right action (Install vs Enable) from the registry and host state.
  */
-export function CreativePluginRequiredFallback({
+export function PluginRequiredFallback({
+  moduleId,
+  moduleName,
   vault,
   rawContent,
   onEnableModule,
-}: CreativePluginRequiredFallbackProps) {
-  const { t } = useTranslation()
-  const reactiveFailed = useIsModuleFailed("amby.creative")
-  const isFailed = reactiveFailed || moduleHost.isModuleFailed("amby.creative")
+}: PluginRequiredFallbackProps) {
+  const reactiveFailed = useIsModuleFailed(moduleId)
+  const isFailed = reactiveFailed || moduleHost.isModuleFailed(moduleId)
   const [installState, setInstallState] = useState<PluginInstallState | null>(null)
   const [installing, setInstalling] = useState(false)
   const [errorText, setErrorText] = useState("")
@@ -150,7 +154,7 @@ export function CreativePluginRequiredFallback({
     let active = true
     void loadGlobalModulesRegistry()
       .then((registry) => {
-        if (active) setInstallState(getPluginInstallState(registry, "amby.creative"))
+        if (active) setInstallState(getPluginInstallState(registry, moduleId))
       })
       .catch(() => {
         // Registry read failed: default to offering installation without modifying any files.
@@ -159,7 +163,7 @@ export function CreativePluginRequiredFallback({
     return () => {
       active = false
     }
-  }, [])
+  }, [moduleId])
 
   const pluginState: FallbackPluginState = isFailed
     ? "failed"
@@ -171,17 +175,17 @@ export function CreativePluginRequiredFallback({
     setInstalling(true)
     setErrorText("")
     try {
-      const outcome = await installPluginPackage("amby.creative")
+      const outcome = await installPluginPackage(moduleId)
       if (!outcome.ok) {
         setErrorText(outcome.errorText)
         return
       }
-      moduleHost.quarantine.releaseFromQuarantine("amby.creative")
-      dismissPluginDownloadNotice("amby.creative")
+      moduleHost.quarantine.releaseFromQuarantine(moduleId)
+      dismissPluginDownloadNotice(moduleId)
       setInstallState("installed")
       await onEnableModule()
-      if (!moduleHost.isModuleActive("amby.creative")) {
-        await moduleHost.activateModule("amby.creative", vault)
+      if (!moduleHost.isModuleActive(moduleId)) {
+        await moduleHost.activateModule(moduleId, vault)
       }
     } finally {
       setInstalling(false)
@@ -190,8 +194,8 @@ export function CreativePluginRequiredFallback({
 
   return (
     <ModuleRequiredFallback
-      moduleId="amby.creative"
-      moduleName={t("settings.modules.creative")}
+      moduleId={moduleId}
+      moduleName={moduleName}
       pluginState={pluginState}
       rawContent={rawContent}
       installing={installing}

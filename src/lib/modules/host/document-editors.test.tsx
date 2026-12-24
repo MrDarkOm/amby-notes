@@ -3,7 +3,6 @@ import { act, cleanup, render, screen } from "@testing-library/react"
 import * as React from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { CANVAS_MODULE_DEFINITION } from "@/components/workspace/canvas/canvas-module"
-import { SKETCH_MODULE_DEFINITION } from "@/components/workspace/sketch/sketch-module"
 import { ModuleHost } from "./module-host"
 import { QuarantineManager, SafeModeState } from "./safe-mode"
 import type { DocumentEditorContribution, DocumentEditorProps, ModuleDefinition } from "./sdk"
@@ -35,10 +34,15 @@ function definition(id: string, editor: DocumentEditorContribution): ModuleDefin
 const props: DocumentEditorProps = { value: "{}", onChange: () => {}, vault: null }
 
 describe("document editor contributions", () => {
-  it("lists the built-in board editors only while their modules are on", async () => {
+  it("lists the editors of a module and of a plugin only while they are on", async () => {
     const host = createHost()
     host.registerModule(CANVAS_MODULE_DEFINITION)
-    host.registerModule(SKETCH_MODULE_DEFINITION)
+    host.registerModule(
+      definition("amby.excalidraw", {
+        layer: "sketch",
+        load: async () => ({ default: () => null }),
+      }),
+    )
     expect(host.documentEditors.getComponent("canvas")).toBeNull()
 
     await host.syncWithWorkspace(["amby.canvas", "amby.excalidraw"], "/vault")

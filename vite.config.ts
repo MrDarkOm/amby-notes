@@ -79,7 +79,7 @@ function devPlugins(checkouts: DevPluginCheckout[]): Plugin {
     async resolveId(source, importer, options) {
       if (source === DEV_PLUGINS_SPEC) return DEV_PLUGINS_ID
 
-      // Resolve bare npm imports against the host node_modules for every checkout.
+      // Resolve bare npm imports of a checkout against the host node_modules.
       if (
         importer &&
         checkoutPrefixes.some((prefix) => importer.split("?")[0].startsWith(prefix)) &&
@@ -92,6 +92,16 @@ function devPlugins(checkouts: DevPluginCheckout[]): Plugin {
         source !== "@amby/plugin-api" &&
         !source.startsWith("@amby/plugin-api/")
       ) {
+        // A plugin may install packages of its own; React always comes from the host.
+        const packageName = source.split("/", source.startsWith("@") ? 2 : 1).join("/")
+        const checkout = checkouts.find(({ dir }) => importer.startsWith(normalizePath(dir) + "/"))
+        if (
+          checkout &&
+          !/^react(?:-dom)?$/.test(packageName) &&
+          existsSync(path.join(checkout.dir, "node_modules", packageName))
+        ) {
+          return null
+        }
         return this.resolve(source, fakeHostImporter, { ...options, skipSelf: true })
       }
       return null
@@ -164,6 +174,8 @@ export default defineConfig(({ command }) => {
       ),
     },
     resolve: {
+      // Packages installed in a plugin checkout must use this React, not look for their own.
+      dedupe: ["react", "react-dom"],
       alias: [
         {
           find: "@amby/plugin-api/testing",
@@ -188,12 +200,7 @@ export default defineConfig(({ command }) => {
       chunkSizeWarningLimit: 1800,
       modulePreload: {
         filter(url) {
-          if (
-            url.includes("vendor-excalidraw") ||
-            url.includes("vendor-xyflow") ||
-            url.includes("sketch-editor") ||
-            url.includes("canvas-editor")
-          ) {
+          if (url.includes("vendor-xyflow") || url.includes("canvas-editor")) {
             return false
           }
           return true

@@ -58,6 +58,25 @@ describe("resolveDevPluginCheckouts", () => {
     expect(warn).not.toHaveBeenCalled()
   })
 
+  it("finds the Excalidraw sibling too, and lets a named checkout replace it", () => {
+    const workshop = checkout(
+      "../AmbyNotes-CreativeWorkshop",
+      "amby.creative",
+      "src/creative-module.tsx",
+    )
+    const sibling = checkout("../AmbyNotes-Excalidraw", "amby.excalidraw", "src/main.tsx")
+    const named = checkout("fork", "amby.excalidraw", "src/main.tsx")
+    expect(resolveDevPluginCheckouts(root, {}, warn)).toEqual([
+      { id: "amby.creative", ...workshop },
+      { id: "amby.excalidraw", ...sibling },
+    ])
+    expect(resolveDevPluginCheckouts(root, { AMBY_DEV_PLUGINS: "fork" }, warn)).toEqual([
+      { id: "amby.excalidraw", ...named },
+      { id: "amby.creative", ...workshop },
+    ])
+    expect(warn).not.toHaveBeenCalled()
+  })
+
   it("warns and skips missing or invalid checkouts while keeping valid ones", () => {
     checkout("invalid-id", 1, "src/main.tsx")
     checkout("invalid-entry", "sample.bad", "src/main.tsx", { amby: { devEntry: 1 } })

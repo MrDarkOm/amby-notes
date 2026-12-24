@@ -19,11 +19,16 @@ export function resolveDevPluginCheckouts(root, env, warn = defaultWarn) {
     .map((dir) => dir.trim())
     .filter(Boolean)
   const legacyDir = env.AMBY_CREATIVE_DIR?.trim()
-  const defaultDir = path.resolve(root, "../AmbyNotes-CreativeWorkshop")
+  // The official plugins are found next to this repository without any setting.
+  const workshopDir = path.resolve(root, "../AmbyNotes-CreativeWorkshop")
+  const defaultDirs = [
+    ...(legacyDir ? [] : [workshopDir]),
+    path.resolve(root, "../AmbyNotes-Excalidraw"),
+  ]
   const dirs = new Set(explicitDirs.map((dir) => path.resolve(root, dir)))
   if (legacyDir) dirs.add(path.resolve(root, legacyDir))
-  const implicitWorkshop = !legacyDir && !dirs.has(defaultDir)
-  if (implicitWorkshop && existsSync(defaultDir)) dirs.add(defaultDir)
+  const implicitDirs = new Set(defaultDirs.filter((dir) => !dirs.has(dir) && existsSync(dir)))
+  for (const dir of implicitDirs) dirs.add(dir)
 
   /** @type {Map<string, DevPluginCheckout>} */
   const checkouts = new Map()
@@ -37,9 +42,9 @@ export function resolveDevPluginCheckouts(root, env, warn = defaultWarn) {
       const manifest = JSON.parse(readFileSync(path.join(dir, "manifest.json"), "utf8"))
       if (!isValidPackageModuleId(manifest?.id)) throw new Error("invalid manifest.json id")
       const id = toCanonicalModuleId(manifest.id)
-      const legacyWorkshop = configuredDir === defaultDir && implicitWorkshop
       if (checkouts.has(id)) {
-        if (legacyWorkshop && id === "amby.creative") continue
+        // A checkout that was named wins over the one that was found.
+        if (implicitDirs.has(configuredDir)) continue
         throw new Error(`duplicate plugin id "${id}"`)
       }
 
