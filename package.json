@@ -75,7 +75,7 @@
     "audit": "npm run audit:npm && npm run audit:rust",
     "knip": "knip",
     "prepare": "lefthook install",
-    "test:update-channels": "node --test scripts/update-channels.test.mjs scripts/module-signing-key.test.mjs scripts/release-dev.test.mjs scripts/promote.test.mjs scripts/check-project-map.test.mjs",
+    "test:update-channels": "node --test scripts/*.test.mjs",
     "build:site": "node scripts/build-site.mjs"
   },
   "dependencies": {

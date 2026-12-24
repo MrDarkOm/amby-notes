@@ -46,6 +46,8 @@ Stored-colour selector exceptions and fixed declaration exceptions live in the a
 Signing keys come from Keychain or `AMBY_MODULE_SIGNING_KEY`. Plugin `.amby-pkg` builds live in each
 plugin repository, for example `MrDarkOm/AmbyNotes-CreativeWorkshop` (external plugin repository).
 
+`npm run test:update-channels` runs every `scripts/*.test.mjs` with Node's test runner, in CI too.
+
 `npm run docs:check` resolves file paths in inline code relative to the document, then the
 repository root. A bare filename can also match a tracked file elsewhere in the tree. Put
 (runtime) immediately after a filename generated or stored at runtime. Lines marked
