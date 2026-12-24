@@ -27,6 +27,9 @@ pub struct SyncReport {
     pub updated: usize,
     pub deleted: usize,
     pub warnings: Vec<String>,
+    /// Not sent to the window: the tree names the same ids, and in a large vault this is most of
+    /// what is left of the answer. The core still reads the paths.
+    #[serde(skip)]
     pub path_to_id: HashMap<String, String>,
 }
 
@@ -588,7 +591,13 @@ pub fn sync_vault_with_changes(
     vault: &Path,
     changed_paths: &HashSet<PathBuf>,
 ) -> Result<SyncReport, String> {
-    sync_vault_inner(conn, vault, changed_paths, true, &mut |_| {})
+    sync_vault_inner(
+        conn,
+        vault,
+        changed_paths,
+        VaultWrites::HistoryAndIds,
+        &mut |_| {},
+    )
 }
 
 /// The error of a read-only load that would have had to write an `amby-id` into a note.
@@ -847,18 +856,39 @@ fn mark_identity_version(tx: &rusqlite::Transaction<'_>) -> Result<(), String> {
         .map(|_| ()).map_err(|error| error.to_string())
 }
 
+/// What an update of the index may write into the vault.
+#[derive(Clone, Copy, PartialEq)]
+enum VaultWrites {
+    Nothing,
+    /// Versions follow a note that got another path; no note is touched.
+    History,
+    /// The same, and a note without an `amby-id` gets one.
+    HistoryAndIds,
+}
+
+impl VaultWrites {
+    fn when_opening(assign_ids: bool) -> Self {
+        if assign_ids {
+            Self::HistoryAndIds
+        } else {
+            Self::History
+        }
+    }
+}
+
 fn sync_vault_inner(
     conn: &Connection,
     vault: &Path,
     changed_paths: &HashSet<PathBuf>,
-    allow_writes: bool,
+    writes: VaultWrites,
     progress: IndexProgress<'_>,
 ) -> Result<SyncReport, String> {
+    let assign_ids = writes == VaultWrites::HistoryAndIds;
     if !vault.is_dir() {
         return Err(format!("Not a directory: {}", path_string(vault)));
     }
     if !index_has_notes(conn)? {
-        if let Some(report) = rebuild_empty_index(conn, vault, allow_writes, progress)? {
+        if let Some(report) = rebuild_empty_index(conn, vault, assign_ids, progress)? {
             return Ok(report);
         }
     }
@@ -935,7 +965,7 @@ fn sync_vault_inner(
         (is_sync_conflict_copy(&note.rel_path), !previous_owner)
     });
 
-    if !allow_writes && notes.iter().any(needs_identity) {
+    if !assign_ids && notes.iter().any(needs_identity) {
         return Err(NEEDS_IDENTITY.to_string());
     }
     assign_missing_identities(vault, &mut notes)?;
@@ -985,7 +1015,7 @@ fn sync_vault_inner(
     }
     mark_identity_version(&tx)?;
     // Before the commit: if it fails, the next pass sees the same move and finds nothing left.
-    if allow_writes {
+    if writes != VaultWrites::Nothing {
         relink_history(vault, &detect_moves(vault, &db_by_id, &probes));
     }
     tx.commit().map_err(|e| e.to_string())?;
@@ -1017,20 +1047,41 @@ pub(crate) fn load_vault_with_policy(
     changed_paths: &HashSet<PathBuf>,
     assign_ids: bool,
 ) -> Result<LoadVaultResult, String> {
-    let sync = sync_vault_inner(conn, vault, changed_paths, assign_ids, &mut |_| {})?;
+    let sync = sync_vault_inner(
+        conn,
+        vault,
+        changed_paths,
+        VaultWrites::when_opening(assign_ids),
+        &mut |_| {},
+    )?;
     loaded_vault(conn, vault, sync)
 }
 
 /// The load of a vault that is being opened. Without `assign_ids` it fails with [`NEEDS_IDENTITY`]
-/// instead of writing an `amby-id` into a note.
+/// instead of writing an `amby-id` into a note. `with_index` runs once the index is up to date,
+/// while the tree is built from the notes on a thread of its own; it may not write into the vault.
 pub(crate) fn load_vault_to_open(
     conn: &Connection,
     vault: &Path,
     assign_ids: bool,
     progress: IndexProgress<'_>,
+    with_index: impl FnOnce(IndexProgress<'_>),
 ) -> Result<LoadVaultResult, String> {
-    let sync = sync_vault_inner(conn, vault, &HashSet::new(), assign_ids, progress)?;
-    loaded_vault(conn, vault, sync)
+    let sync = sync_vault_inner(
+        conn,
+        vault,
+        &HashSet::new(),
+        VaultWrites::when_opening(assign_ids),
+        progress,
+    )?;
+    let notes = list_notes(conn, vault)?;
+    let tree = std::thread::scope(|scope| {
+        let tree = scope.spawn(|| build_tree(vault, &notes));
+        with_index(progress);
+        tree.join()
+            .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+    })?;
+    Ok(loaded(vault, sync, notes, tree))
 }
 
 fn loaded_vault(
@@ -1040,20 +1091,35 @@ fn loaded_vault(
 ) -> Result<LoadVaultResult, String> {
     let notes = list_notes(conn, vault)?;
     let tree = build_tree(vault, &notes)?;
-    Ok(LoadVaultResult {
+    Ok(loaded(vault, sync, notes, tree))
+}
+
+fn loaded(
+    vault: &Path,
+    sync: SyncReport,
+    notes: Vec<IndexedNote>,
+    tree: Vec<TreeItem>,
+) -> LoadVaultResult {
+    LoadVaultResult {
         generation: 0,
         vault_path: path_string(vault),
         tree,
         notes,
         sync,
-    })
+    }
 }
 
 /// A full load of `vault` into `conn` that writes nothing to the vault: where [`load_vault`]
 /// would give a note an `amby-id` it fails with [`NEEDS_IDENTITY`] instead. For comparing the
 /// index against a fresh read of the disk.
 pub fn load_vault_read_only(conn: &Connection, vault: &Path) -> Result<LoadVaultResult, String> {
-    let sync = sync_vault_inner(conn, vault, &HashSet::new(), false, &mut |_| {})?;
+    let sync = sync_vault_inner(
+        conn,
+        vault,
+        &HashSet::new(),
+        VaultWrites::Nothing,
+        &mut |_| {},
+    )?;
     loaded_vault(conn, vault, sync)
 }
 

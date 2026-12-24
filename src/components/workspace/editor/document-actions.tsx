@@ -163,7 +163,10 @@ export function FilePickerModal({
   onMergeFile?: (targetId: string) => void
 }) {
   const { t } = useTranslation()
-  const isMoveMode = filePickerMode === "move"
+  // A closing picker still shows what it was opened for.
+  const [shownMode, setShownMode] = React.useState(filePickerMode)
+  if (filePickerMode !== null && filePickerMode !== shownMode) setShownMode(filePickerMode)
+  const isMoveMode = (filePickerMode ?? shownMode) === "move"
   const [activeIndex, setActiveIndex] = React.useState(0)
   const optionRefs = React.useRef<Array<HTMLButtonElement | null>>([])
 

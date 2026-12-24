@@ -1,5 +1,6 @@
 "use client"
 
+import { isMobileShell } from "@/lib/platform"
 import { MotionIconButton } from "@/components/ui/icon-button"
 import * as React from "react"
 import { Bookmark } from "lucide-react"
@@ -56,7 +57,9 @@ export function FavoritesPanel({
         <div className="flex flex-1 flex-col items-center justify-center gap-2 px-4 text-center">
           <Bookmark className="size-8 text-fg-muted" />
           <p className="text-xs/[inherit] text-fg-muted">{t("favoritesPanel.empty")}</p>
-          <p className="text-2xs text-fg-muted">{t("favoritesPanel.emptyHint")}</p>
+          <p className="text-2xs text-fg-muted">
+            {t(isMobileShell() ? "mobile.hints.favorites" : "favoritesPanel.emptyHint")}
+          </p>
         </div>
       ) : visibleItems.length === 0 ? (
         <div className="flex flex-1 items-center justify-center px-4 text-center">

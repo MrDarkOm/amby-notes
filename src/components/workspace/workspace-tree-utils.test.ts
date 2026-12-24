@@ -14,6 +14,7 @@ import {
   findTreeItem,
   updateInTree,
   applyIconOverrides,
+  getPrimaryLayerForItem,
   nextAvailableNoteName,
   treeItemLayers,
 } from "./workspace-tree-utils"
@@ -369,5 +370,124 @@ describe("applyIconOverrides", () => {
     const result = applyIconOverrides([noteItem], {}, { "note-1": "database" })
     expect(result[0].type).toBe("database")
     expect(result[0].icon).toBe("database")
+  })
+})
+
+// ── primary layers: matching and work per item ──────────────────────────────
+
+describe("applyIconOverrides with primary layers", () => {
+  const item = (id: string, path: string, type: TreeItem["type"] = "file"): TreeItem => ({
+    id,
+    path,
+    type,
+    name: id,
+    icon: type,
+  })
+  const samples: TreeItem[] = [
+    item("01A", "/v/Area/Note.md"),
+    item("01B", "/v/Area/Bundle/Bundle.md"),
+    item("01C", "/v/Area/Board/Board.canvas", "canvas"),
+    item("01D", "/v/Area/Drawing.excalidraw", "sketch"),
+    item("01E", "/v/Area/Drawing.excalidraw.md", "sketch"),
+    item("database:/v/Tasks", "/v/Tasks", "database"),
+    item("canvas:/v/Plan.canvas", "/v/Plan.canvas", "canvas"),
+    item("database:01F", "database:/v/Data", "database"),
+    item("01G", "/home/john.doe/v/Folder", "database"),
+    item("01H", "/v/Release 1.5 plan", "database"),
+    item("01I", "/v/Release/v1.5", "database"),
+    item("01J", "C:\\v\\Area\\Win.md"),
+    item("01K", "C:\\v\\Area\\Pack\\Pack.md"),
+    item("01L", "C:\\v\\Area\\Container", "database"),
+    item("note.v2.md", "/v/a.b.md"),
+    item("01M", "relative.md"),
+    item("01N", "/v/Trailing/"),
+  ]
+
+  /** Every spelling a stored preference may have for an item, and some it may not. */
+  function keysFor({ id, path }: TreeItem): string[] {
+    const strip = (value: string) => value.replace(/^(database|canvas|sketch):/u, "")
+    const noExt = (value: string) => value.replace(/\.[^.]+$/u, "")
+    const bases = [
+      id,
+      path,
+      strip(id),
+      strip(path),
+      noExt(id),
+      noExt(path),
+      noExt(strip(id)),
+      noExt(strip(path)),
+      noteLayerPath(path),
+      canvasLayerPath(path),
+      sketchLayerPath(path),
+      wsPathDir(path),
+    ]
+    return [...new Set(bases)]
+      .flatMap((base) => [base, `database:${base}`, `canvas:${base}`, `sketch:${base}`])
+      .filter(Boolean)
+  }
+
+  it("applies a layer to exactly the items the lookup of one item finds it for", () => {
+    const pool = [...new Set(samples.flatMap(keysFor))]
+    let matches = 0
+    for (const key of pool) {
+      const layers = { [key]: "canvas" }
+      const result = applyIconOverrides(samples, {}, layers)
+      samples.forEach((sample, index) => {
+        const found = getPrimaryLayerForItem(sample, layers) === "canvas"
+        if (found) matches++
+        const changed = result[index] !== sample
+        const differs = sample.type !== "canvas" || !sample.icon?.endsWith("canvas")
+        const isContainerIcon = result[index]!.icon === "supercanvas"
+        expect([key, sample.id, changed]).toEqual([
+          key,
+          sample.id,
+          found && (differs || isContainerIcon),
+        ])
+      })
+    }
+    expect(matches).toBeGreaterThan(samples.length * 5)
+  })
+
+  it("keeps the precedence of the candidates", () => {
+    const [note] = samples as [TreeItem]
+    const layers = { "database:01A": "sketch", "/v/Area/Note": "canvas" }
+    expect(applyIconOverrides([note], {}, layers)[0]!.type).toBe("canvas")
+    expect(applyIconOverrides([note], {}, { ...layers, "01A": "database" })[0]!.type).toBe(
+      "database",
+    )
+  })
+
+  it("ignores a key with an empty value", () => {
+    expect(applyIconOverrides(samples, {}, { "01A": "" })).toBe(samples)
+  })
+
+  function counted(path: string): { entry: TreeItem; reads: () => number } {
+    let reads = 0
+    const entry: TreeItem = {
+      id: "01Z",
+      name: "n",
+      type: "file",
+      icon: "file",
+      get path() {
+        reads++
+        return path
+      },
+    }
+    return { entry, reads: () => reads }
+  }
+
+  it("does not look at any item when there is nothing to apply", () => {
+    const { entry, reads } = counted("/v/n.md")
+    const items = [{ id: "folder:/v", name: "v", path: "/v", type: "folder", children: [entry] }]
+    expect(applyIconOverrides(items as TreeItem[], {}, {})).toBe(items)
+    expect(applyIconOverrides(items as TreeItem[], {})).toBe(items)
+    expect(reads()).toBe(0)
+  })
+
+  it("does not build the candidates of an item no preference can name", () => {
+    const { entry, reads } = counted("/v/n.md")
+    const items = [entry]
+    expect(applyIconOverrides(items, {}, { "/v/other.md": "canvas" })).toBe(items)
+    expect(reads()).toBeLessThanOrEqual(3)
   })
 })

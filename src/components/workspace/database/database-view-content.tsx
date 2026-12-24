@@ -68,7 +68,9 @@ interface DatabaseViewContentProps {
   boardEnabled: boolean
   groupDisplay: { sort: GroupSort; order: string[]; hidden: string[]; hideEmpty: boolean }
   openRowDialogInLane: (laneKey: string) => void
-  moveRowToGroup: (row: DatabaseRow, laneKey: string) => Promise<void>
+  moveRowToGroup?: (row: DatabaseRow, laneKey: string) => Promise<void>
+  /** Phone: the table shows values; it neither edits, renames nor deletes them. */
+  readOnly?: boolean
   groupField: DatabaseFieldRef | null
   updateViewSettings: (patch: SettingsPatch) => void
   databases: DatabaseSummary[]
@@ -154,6 +156,7 @@ export function DatabaseViewContent({
   groupDisplay,
   openRowDialogInLane,
   moveRowToGroup,
+  readOnly = false,
   groupField,
   updateViewSettings,
   databases,
@@ -370,7 +373,8 @@ export function DatabaseViewContent({
               }
               computedErrors={computedErrors}
               renderPropertySettings={renderPropertySettings}
-              onRenameRow={onRenameRow}
+              onRenameRow={readOnly ? undefined : onRenameRow}
+              openOnTitleTap={readOnly}
               filteredFieldKeys={filteredFieldKeys}
               onFilterColumn={(key) => {
                 setRequestedFilterField(key)
@@ -380,7 +384,7 @@ export function DatabaseViewContent({
               onSortValueChange={setSortValue}
               pendingCells={pendingCells}
               cellErrors={cellErrors}
-              onCellCommit={commitCell}
+              onCellCommit={readOnly ? undefined : commitCell}
               onDeleteProperty={
                 isDatabaseLocked || vaultGeneration === null ? undefined : deleteProperty
               }
@@ -394,7 +398,7 @@ export function DatabaseViewContent({
               openRowId={openRowId}
               rowMenu={rowMenu}
               rowReorder={rowReorder}
-              onDeleteRows={deleteRows}
+              onDeleteRows={readOnly ? undefined : deleteRows}
               onAddProperty={
                 isDatabaseLocked
                   ? undefined

@@ -1204,6 +1204,11 @@ export const de = {
     },
   },
   startup: {
+    oldWebView: {
+      title: "Android System WebView aktualisieren",
+      line: "Amby kann nicht starten, weil diese Systemkomponente auf dem Smartphone veraltet ist. Öffnen Sie Google Play, aktualisieren Sie Android System WebView und Google Chrome und starten Sie Amby dann erneut.",
+      safe: "Ihre Notizen wurden nicht verändert.",
+    },
     recover: "Amby muss sich wiederherstellen",
     title: "Die App konnte den Start nicht abschließen.",
     description:
@@ -2127,6 +2132,7 @@ export const de = {
       "# Willkommen bei Amby\n\nDies ist eine Web-Vorschau. Öffnen Sie die Desktop-App, um Notizen in Ihrem Dateisystem zu speichern.\n\nBeginnen Sie hier, Ihre Gedanken aufzuschreiben…",
   },
   infoPanel: {
+    outline: "Gliederung",
     groups: {
       dormantTitle: "Nicht im Kopf",
       restore: "Zurückholen",
@@ -3146,6 +3152,10 @@ export const de = {
     unlink: "Link entfernen",
     placeholder: "Schreiben Sie los...",
     slashHint: "Mit / Befehle aufrufen",
+    fold: {
+      collapse: "Abschnitt einklappen",
+      expand: "Abschnitt ausklappen",
+    },
     find: {
       placeholder: "In Notiz suchen",
       count: "{{current}} von {{total}}",
@@ -3292,6 +3302,12 @@ export const de = {
       untitled: "Seite {{number}}",
       addMenu: "Hinzufügen",
       add: "Seite hinzufügen",
+      fromTemplate: "Seite aus Vorlage",
+      fromTemplateHint:
+        "Die Seite wird nach der letzten eingefügt. Die Eigenschaften der Vorlage werden nicht übernommen.",
+      noTemplates: "Noch keine Vorlagen. Erstelle die erste über „Notiz aus Vorlage“.",
+      fromTemplateFailed:
+        "Die Seite konnte nicht hinzugefügt werden. Notiz und Vorlage sind unverändert.",
       addView: "Datenbankansicht hinzufügen",
       empty: "Leere Seite. Fangen Sie an zu schreiben",
       delete: "Seite löschen",
@@ -3908,6 +3924,8 @@ export const de = {
       "amby-id konnte nicht ermittelt werden: Beheben Sie das YAML oder den ID-Konflikt.",
     losslessSourceOnly:
       "Diese Notiz ist im Quelltextmodus geöffnet: Sie enthält Markdown, das der visuelle Editor nicht verlustfrei speichern kann (zum Beispiel Link-Definitionen oder gemischte Zeilenenden).",
+    tooLargeForPhone:
+      "Diese Notiz ist im Quelltextmodus geöffnet: Für den visuellen Editor auf dem Smartphone ist sie zu groß. Der Text kann bearbeitet werden.",
     invalidFrontmatter:
       "Ungültiges YAML: Eigenschaften sind nicht verfügbar, der Text kann bearbeitet werden.",
     unterminatedFrontmatter:
@@ -4940,6 +4958,10 @@ export const de = {
     retry: "Erneut versuchen",
   },
   mobile: {
+    hints: {
+      favorites: "Halten Sie eine Notiz gedrückt und wählen Sie „Zu Lesezeichen hinzufügen“",
+      databases: "Datenbanken werden auf dem Computer erstellt.",
+    },
     navigation: {
       label: "Untere Navigation",
       history: "Verlauf",
@@ -4976,9 +4998,6 @@ export const de = {
       hide: "Tastatur ausblenden",
     },
     sheets: {
-      noticesEmpty: "Keine neuen Benachrichtigungen.",
-      noticesCount: "{{count}} Benachrichtigungen",
-      noticesCount_one: "{{count}} Benachrichtigung",
       newNote: "Neue Notiz",
       newFolder: "Neuer Ordner",
       fromTemplate: "Notiz aus Vorlage…",

@@ -1182,6 +1182,11 @@ export const pl = {
     },
   },
   startup: {
+    oldWebView: {
+      title: "Zaktualizuj Android System WebView",
+      line: "Amby nie może się uruchomić, ponieważ ten składnik systemu w telefonie jest nieaktualny. Otwórz Google Play, zaktualizuj Android System WebView i Google Chrome, a potem ponownie uruchom Amby.",
+      safe: "Twoje notatki nie zostały zmienione.",
+    },
     recover: "Amby wymaga odzyskania",
     title: "Nie udało się dokończyć uruchamiania aplikacji.",
     description:
@@ -2094,6 +2099,7 @@ export const pl = {
       "# Witaj w Amby\n\nTo jest podgląd w przeglądarce. Otwórz aplikację na komputer, aby zapisywać notatki w systemie plików.\n\nZacznij tutaj zapisywać swoje myśli…",
   },
   infoPanel: {
+    outline: "Konspekt",
     groups: {
       dormantTitle: "Poza nagłówkiem",
       restore: "Przywróć",
@@ -3095,6 +3101,10 @@ export const pl = {
     unlink: "Usuń link",
     placeholder: "Zacznij pisać...",
     slashHint: "Naciśnij /, aby zobaczyć polecenia",
+    fold: {
+      collapse: "Zwiń sekcję",
+      expand: "Rozwiń sekcję",
+    },
     find: {
       placeholder: "Szukaj w notatce",
       count: "{{current}} z {{total}}",
@@ -3241,6 +3251,11 @@ export const pl = {
       untitled: "Strona {{number}}",
       addMenu: "Dodaj",
       add: "Dodaj stronę",
+      fromTemplate: "Strona z szablonu",
+      fromTemplateHint:
+        "Strona zostanie dodana po ostatniej. Właściwości szablonu nie są kopiowane.",
+      noTemplates: "Nie ma jeszcze szablonów. Utwórz pierwszy przez „Notatka z szablonu”.",
+      fromTemplateFailed: "Nie udało się dodać strony. Notatka i szablon nie zostały zmienione.",
       addView: "Dodaj widok bazy danych",
       empty: "Pusta strona. Zacznij pisać",
       delete: "Usuń stronę",
@@ -3853,6 +3868,8 @@ export const pl = {
     identityReadOnly: "Nie udało się ustalić amby-id: popraw YAML lub konflikt identyfikatorów.",
     losslessSourceOnly:
       "Ta notatka jest otwarta w trybie Źródło: zawiera Markdown, którego edytor wizualny nie może zapisać bez strat (na przykład definicje linków lub różne zakończenia wierszy).",
+    tooLargeForPhone:
+      "Ta notatka jest otwarta w trybie Źródło: jest za duża dla edytora wizualnego na telefonie. Tekst można edytować.",
     invalidFrontmatter: "Nieprawidłowy YAML: właściwości są niedostępne, tekst można edytować.",
     unterminatedFrontmatter:
       "Brak zamykającego „---” w YAML. Pokazano źródło; właściwości są niedostępne.",
@@ -4834,6 +4851,10 @@ export const pl = {
     retry: "Spróbuj ponownie",
   },
   mobile: {
+    hints: {
+      favorites: "Przytrzymaj notatkę i wybierz „Dodaj do zakładek”",
+      databases: "Bazy danych tworzy się na komputerze.",
+    },
     navigation: {
       label: "Dolna nawigacja",
       history: "Historia nawigacji",
@@ -4872,11 +4893,6 @@ export const pl = {
       hide: "Ukryj klawiaturę",
     },
     sheets: {
-      noticesEmpty: "Brak nowych powiadomień.",
-      noticesCount: "{{count}} powiadomienia",
-      noticesCount_one: "{{count}} powiadomienie",
-      noticesCount_few: "{{count}} powiadomienia",
-      noticesCount_many: "{{count}} powiadomień",
       newNote: "Nowa notatka",
       newFolder: "Nowy folder",
       fromTemplate: "Notatka z szablonu…",

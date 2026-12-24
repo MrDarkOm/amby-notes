@@ -77,7 +77,7 @@ const loaded = {
   vaultPath: "/vault",
   generation: 7,
   tree,
-  sync: { inserted: 0, updated: 0, deleted: 0, warnings: [], pathToId: {} },
+  sync: { inserted: 0, updated: 0, deleted: 0, warnings: [] },
 }
 
 beforeEach(() => {
@@ -169,7 +169,7 @@ describe("a whole super note deleted on another computer while its note is open 
             patch: {
               ops: [{ kind: "remove", parentPath: "/vault", paths: ["/vault/Note/Note.md"] }],
             },
-            sync: { inserted: 0, updated: 0, deleted: 0, warnings: [], pathToId: {} },
+            sync: { inserted: 0, updated: 0, deleted: 0, warnings: [] },
           }
         : null,
     )

@@ -16,7 +16,8 @@ import type { HeaderTab } from "../header-tabs"
 import { CLOSE_BLOCK_MENUS_EVENT, CLOSE_EDITOR_MENUS_EVENT } from "../tiptap/floating-menu-events"
 import type { TreeItem } from "../sidebar-tree"
 import type { NoteProperties } from "@/lib/storage"
-import { flattenTree, relativeToVault } from "./document-breadcrumbs-utils"
+import { relativeToVault } from "./document-breadcrumbs-utils"
+import { useFilePickerItems } from "./use-file-picker-items"
 import { FilePickerModal, LayerConfirmDialog, type LayerKind } from "./document-actions"
 import { DocumentHeader, type NoteTrailProps } from "./document-header"
 import { EmptyTab } from "./empty-tab"
@@ -27,11 +28,14 @@ import type { DocumentMenuArgs } from "./document-menu"
 import {
   hasMixedLineEndings,
   inspectMarkdownCompatibility,
+  type MarkdownCompatibility,
   noteEditingPolicy,
+  tooLargeForPhone,
 } from "./note-editing-policy"
 import { requestSourceRewriteSnapshot } from "../autosave/source-rewrite"
 import type { DocumentViewMode, EditorLayer } from "./use-document-view-mode"
 import { NoteNotices } from "../note-notices/note-notices"
+import { isLeavingVault, useVaultStore } from "../use-vault-store"
 import { useNoteNoticesStore } from "../note-notices/use-note-notices-store"
 import { editorSurfaceLeases, type EditorSurface } from "../database/peek/editor-surface-lease"
 import { WorkspaceSurfacePortalContext } from "./workspace-surface-context"
@@ -321,10 +325,17 @@ export function DocumentEditor({
   )
   const undo = React.useCallback(() => editorRef.current?.undo(), [])
   const redo = React.useCallback(() => editorRef.current?.redo(), [])
+  const checkForLive = React.useCallback(
+    (body: string, source?: string): MarkdownCompatibility =>
+      touch && tooLargeForPhone(body)
+        ? { ok: false, reason: "too_large_for_phone" }
+        : inspectMarkdownCompatibility(body, source),
+    [touch],
+  )
   // Compatibility of the note as loaded decides whether Live Preview is forced off.
   const loadedCompatibility = React.useMemo(
-    () => inspectMarkdownCompatibility(currentAdmission.content, currentAdmission.source),
-    [currentAdmission.content, currentAdmission.source],
+    () => checkForLive(currentAdmission.content, currentAdmission.source),
+    [checkForLive, currentAdmission.content, currentAdmission.source],
   )
   // Compatibility of the current text only gates the user's own switch back to Live. It
   // reads the whole note several times, so it is checked when the switch is asked for,
@@ -355,26 +366,20 @@ export function DocumentEditor({
   const draftPending = useNoteNoticesStore((state) =>
     Boolean(documentId && state.draftOffers[documentId]),
   )
+  // The text was saved when the change to another vault began. What would be typed while that vault
+  // is read could no longer be saved.
+  const leavingVault = useVaultStore(isLeavingVault)
   const effectiveLocked =
-    isLocked || editingPolicy.readOnly || blockedByOtherSurface || draftPending
+    isLocked || editingPolicy.readOnly || blockedByOtherSurface || draftPending || leavingVault
   const effectiveViewMode = editingPolicy.sourceOnly ? "source" : viewMode
 
-  const flatTreeItems = React.useMemo(() => flattenTree(treeItems ?? []), [treeItems])
-  const pickerQuery = filePickerQuery.trim().toLocaleLowerCase()
-  const pickerItems = React.useMemo(() => {
-    const candidates = flatTreeItems.filter((item) =>
-      filePickerMode === "move"
-        ? item.type === "folder"
-        : item.type === "file" && item.id !== document?.id,
-    )
-    return candidates.filter((item) => {
-      if (!pickerQuery) return true
-      const relativePath = vault ? relativeToVault(item.path, vault) : item.path
-      return [item.name, relativePath].some((value) =>
-        value.toLocaleLowerCase().includes(pickerQuery),
-      )
-    })
-  }, [document?.id, filePickerMode, flatTreeItems, pickerQuery, vault])
+  const pickerItems = useFilePickerItems({
+    mode: filePickerMode,
+    query: filePickerQuery,
+    treeItems,
+    documentId: document?.id,
+    vault,
+  })
 
   const copyPath = React.useCallback(
     async (kind: "app" | "vault" | "absolute") => {
@@ -480,15 +485,19 @@ export function DocumentEditor({
         // frontmatter envelope has no safe body and never allows it.
         const unterminated = document?.noteProperties?.frontmatterStatus === "unterminated"
         const current = currentTextRef.current
-        if (unterminated || !inspectMarkdownCompatibility(current.content, current.source).ok)
-          return
+        if (unterminated || !checkForLive(current.content, current.source).ok) return
         if (editingPolicy.sourceOnly) setAdmission((current) => ({ ...current, unlocked: true }))
       }
       editorRef.current?.flush()
       setEditorSelection(editorRef.current?.getMarkdownSelection() ?? editorSelectionRef.current)
       onViewModeChange?.(mode)
     },
-    [onViewModeChange, editingPolicy.sourceOnly, document?.noteProperties?.frontmatterStatus],
+    [
+      onViewModeChange,
+      checkForLive,
+      editingPolicy.sourceOnly,
+      document?.noteProperties?.frontmatterStatus,
+    ],
   )
 
   const notePagesFlag = readNotePagesFlag(document?.noteProperties?.properties)
@@ -601,9 +610,9 @@ export function DocumentEditor({
         <EmptyTab
           hasVault={Boolean(vault)}
           onNewNote={onNewFile}
-          onNewDatabase={databasesEnabled ? onNewDatabase : undefined}
-          onNewCanvas={canvasEnabled ? onNewCanvas : undefined}
-          onNewSketch={sketchEnabled ? onNewSketch : undefined}
+          onNewDatabase={databasesEnabled && !touch ? onNewDatabase : undefined}
+          onNewCanvas={canvasEnabled && !touch ? onNewCanvas : undefined}
+          onNewSketch={sketchEnabled && !touch ? onNewSketch : undefined}
           pluginActionContext={emptyTabActionContext}
           creative={creativeActions}
           onQuickOpen={onQuickOpen}

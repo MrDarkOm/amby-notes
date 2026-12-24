@@ -35,6 +35,7 @@ vi.mock("./use-database-query", () => ({
 
 import { useDatabaseStore } from "./database-store"
 import { DatabaseWorkspace } from "./database-workspace"
+import { EditorSurfaceProfileContext } from "../editor/editor-surface-profile"
 
 const DB = "01J00000000000000000000010"
 const TABLE_VIEW = "01J00000000000000000000011"
@@ -317,5 +318,69 @@ describe("DatabaseWorkspace", () => {
       expect(screen.queryByTestId("rename-hint")).toBeNull()
       expect((input as HTMLInputElement).value).toBe("Tasks")
     })
+  })
+})
+
+describe("DatabaseWorkspace on the phone", () => {
+  beforeEach(setup)
+  afterEach(() => {
+    cleanup()
+    useDatabaseStore.getState().reset(null)
+    vi.clearAllMocks()
+  })
+
+  it("opens a record as a page when its title is pressed", async () => {
+    const onOpenNote = vi.fn()
+    render(
+      <EditorSurfaceProfileContext.Provider value="touch">
+        <DatabaseWorkspace
+          databaseId={DB}
+          title="Tasks"
+          onOpenInNewTab={() => {}}
+          onOpenNote={onOpenNote}
+          onRenameRow={vi.fn()}
+        />
+      </EditorSurfaceProfileContext.Provider>,
+    )
+    fireEvent.click(await screen.findByRole("button", { name: "Write report" }))
+    expect(onOpenNote).toHaveBeenCalledWith("n1")
+    expect(screen.queryByRole("textbox", { name: "Write report" })).toBeNull()
+  })
+
+  // Owner decision 2026-12-16: databases on the phone are read-only lists and cards.
+  it("is read-only and offers no control that would only be refused", async () => {
+    render(
+      <EditorSurfaceProfileContext.Provider value="touch">
+        <DatabaseWorkspace
+          databaseId={DB}
+          title="Tasks"
+          onOpenInNewTab={() => {}}
+          onIconChange={() => {}}
+        />
+      </EditorSurfaceProfileContext.Provider>,
+    )
+    expect(await screen.findByText("Write report")).toBeTruthy()
+    const title = screen.getByRole("textbox", { name: i18n.t("databaseWorkspace.renameTitle") })
+    fireEvent.focus(title)
+    expect((title as HTMLInputElement).readOnly).toBe(true)
+    for (const key of [
+      "databaseWorkspace.changeIcon",
+      "databaseWorkspace.newPageButton",
+      "databaseWorkspace.settings",
+      "databaseWorkspace.addView",
+      "databaseWorkspace.addProperty",
+      "databaseWorkspace.propertyVisibility",
+      "docEditor.editMode",
+      "docEditor.viewMode",
+    ]) {
+      expect(screen.queryByRole("button", { name: i18n.t(key) })).toBeNull()
+    }
+    // The column headers are plain text: no menu, no resizing.
+    for (const header of screen.getAllByRole("columnheader")) {
+      expect(header.querySelector("button, [role=separator]")).toBeNull()
+    }
+    // Reading stays available: the other view and the search.
+    expect(screen.getAllByText("By status").length).toBeGreaterThan(0)
+    expect(screen.getByRole("button", { name: i18n.t("databaseWorkspace.search") })).toBeTruthy()
   })
 })

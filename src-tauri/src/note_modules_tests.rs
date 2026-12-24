@@ -2,7 +2,7 @@
 //! (fresh ID, indexed), today's note is made once, and a switched-off module refuses.
 
 use crate::commands::note_templates::{
-    create_from_template_inner, create_template_inner, open_daily_inner,
+    create_from_template_inner, create_template_inner, open_daily_inner, read_template_inner,
 };
 use crate::vault_context::VaultContext;
 use crate::watcher::WatcherState;
@@ -80,6 +80,33 @@ fn a_note_from_a_template_is_created_and_indexed_with_its_own_id() {
         fs::read_to_string(vault.path("Templates/Meeting.md")).unwrap(),
         before
     );
+}
+
+#[test]
+fn a_template_for_a_page_is_filled_in_without_its_properties_and_writes_nothing() {
+    let vault = Vault::new(None);
+    let template = vault.path("Templates/Page.md");
+    let source = "---\nkind: page\n---\n# {{title}}\n\n{{date}}\n\n%% unknown %%\n";
+    fs::write(&template, source).unwrap();
+    let context = activate(&vault.0);
+    // Opening the vault gives the template an ID of its own; it does not reach the page.
+    let source = fs::read_to_string(&template).unwrap();
+    let moment = Moment::on("2026-11-20").unwrap();
+    let read = |name: &str| read_template_inner(&context, name, "  Plan ", &moment);
+    assert_eq!(
+        read("Page").unwrap().trim_start(),
+        "# Plan\n\n2026-11-20\n\n%% unknown %%\n"
+    );
+    assert_eq!(fs::read_to_string(&template).unwrap(), source);
+    assert!(read("Missing").is_err());
+    assert!(read("../../outside").is_err());
+
+    let off = Vault::new(Some(
+        r#"{"profile":{"id":"custom","catalogRevision":"2026-11-20"},"enabledModules":[]}"#,
+    ));
+    let context = activate(&off.0);
+    let error = read_template_inner(&context, "Meeting", "Plan", &moment).unwrap_err();
+    assert_eq!(error.detail, "moduleDisabled");
 }
 
 #[test]

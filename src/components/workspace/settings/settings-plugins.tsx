@@ -1278,7 +1278,7 @@ function SidebarSwitchRow({
   return (
     <div className="flex min-h-8 items-center justify-between gap-2 rounded-md px-2 py-1">
       <div className="flex min-w-0 items-center gap-1">
-        <span className="truncate text-xs text-fg">{label}</span>
+        <span className="min-w-0 break-words text-xs text-fg">{label}</span>
         {hint && (
           <>
             <span

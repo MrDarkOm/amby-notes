@@ -2,7 +2,11 @@ import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { describe, expect, it, vi } from "vitest"
 import type { NoteProperties } from "@/lib/storage"
-import { inspectMarkdownCompatibility, noteEditingPolicy } from "./note-editing-policy"
+import {
+  inspectMarkdownCompatibility,
+  noteEditingPolicy,
+  tooLargeForPhone,
+} from "./note-editing-policy"
 
 const properties: NoteProperties = {
   hasFrontmatter: true,
@@ -217,5 +221,23 @@ describe("a failed admission check", () => {
       errorType: errorType(new TypeError("x")),
     })
     vi.doUnmock("../tiptap/markdown")
+  })
+})
+
+describe("a note that the visual editor of a phone cannot hold", () => {
+  it("is found by its length or by the number of its lines", () => {
+    expect(tooLargeForPhone("a".repeat(1_500_000))).toBe(false)
+    expect(tooLargeForPhone("a".repeat(1_500_001))).toBe(true)
+    expect(tooLargeForPhone("a\n".repeat(40_000))).toBe(false)
+    expect(tooLargeForPhone("a\n".repeat(40_001))).toBe(true)
+    expect(tooLargeForPhone("")).toBe(false)
+  })
+
+  it("opens as source, stays editable and says why", () => {
+    expect(noteEditingPolicy(undefined, { ok: false, reason: "too_large_for_phone" })).toEqual({
+      readOnly: false,
+      sourceOnly: true,
+      warningKey: "workspace.tooLargeForPhone",
+    })
   })
 })

@@ -3,7 +3,8 @@ import { isMacHost } from "./platform"
 /**
  * Tracks whether the user is actively navigating focus with Tab so colored focus
  * rings appear only during keyboard focus traversal, never after mouse clicks,
- * typing, Escape, or programmatic focus restoration when menus/dialogs close.
+ * typing, Escape, or programmatic focus restoration when menus/dialogs close. It stays
+ * on while another application is in front: the focus is still there on return.
  */
 export function initFocusModality(): () => void {
   if (typeof window === "undefined" || typeof document === "undefined") {
@@ -29,13 +30,11 @@ export function initFocusModality(): () => void {
   window.addEventListener("pointerdown", clearKeyboardNav, true)
   window.addEventListener("mousedown", clearKeyboardNav, true)
   window.addEventListener("touchstart", clearKeyboardNav, true)
-  window.addEventListener("blur", clearKeyboardNav)
 
   return () => {
     window.removeEventListener("keydown", enableKeyboardNav, true)
     window.removeEventListener("pointerdown", clearKeyboardNav, true)
     window.removeEventListener("mousedown", clearKeyboardNav, true)
     window.removeEventListener("touchstart", clearKeyboardNav, true)
-    window.removeEventListener("blur", clearKeyboardNav)
   }
 }

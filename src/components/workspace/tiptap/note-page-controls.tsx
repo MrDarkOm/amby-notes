@@ -12,6 +12,7 @@ import {
   FilePlus,
   GripVertical,
   FileOutput,
+  Files,
   LayoutList,
   Link2,
   PanelTop,
@@ -55,6 +56,9 @@ import type { DatabaseViewChoice } from "../database/database-view-picker-model"
 import { useDatabaseStore } from "../database/database-store"
 import { insertDatabaseView } from "./block-insert-items"
 import { markEditorUserIntent } from "./editor-user-intent"
+import { useNoteModulesStore } from "../note-modules/note-modules-store"
+import { TemplatePageDialog } from "../note-modules/template-page-dialog"
+import { addNotePageFromTemplate } from "./note-page-template"
 import { ExtractNotePageDialog, NotePagePicker } from "./note-page-dialogs"
 import { useNotePageDrag } from "./use-note-page-drag"
 import {
@@ -298,6 +302,8 @@ export function NotePageControls({
   /** The page just added from "+": Escape while naming it takes it back. */
   const created = React.useRef<number | null>(null)
   const [pickingView, setPickingView] = React.useState(false)
+  const templatesEnabled = useNoteModulesStore((state) => state.templatesEnabled)
+  const [pickingTemplate, setPickingTemplate] = React.useState(false)
   const [pickingPage, setPickingPage] = React.useState(false)
   const [extracting, setExtracting] = React.useState<ReturnType<typeof notePageExtraction>>(null)
   const fits = useTabsFit(stripRef, measureRef, active === null ? 0 : pages.length)
@@ -479,6 +485,20 @@ export function NotePageControls({
                 if (!editor.isDestroyed) editor.view.focus()
               })
             }
+          }}
+        />
+      )}
+      {pickingTemplate && canAdd && (
+        <TemplatePageDialog
+          initialName={t("docEditor.notePages.untitled", { number: pages.length + 1 })}
+          onClose={() => setPickingTemplate(false)}
+          onCreate={(name, markdown) => {
+            if (!editor || !addNotePageFromTemplate(editor, name, markdown)) return false
+            setPickingTemplate(false)
+            requestAnimationFrame(() => {
+              if (!editor.isDestroyed) editor.view.focus()
+            })
+            return true
           }}
         />
       )}
@@ -737,6 +757,12 @@ export function NotePageControls({
                     <FilePlus className="size-4" />
                     {t("docEditor.notePages.add")}
                   </DropdownMenuItem>
+                  {templatesEnabled ? (
+                    <DropdownMenuItem onSelect={() => setPickingTemplate(true)}>
+                      <Files className="size-4" />
+                      {t("docEditor.notePages.fromTemplate")}
+                    </DropdownMenuItem>
+                  ) : null}
                   <DropdownMenuItem onSelect={() => setPickingView(true)}>
                     <DatabaseZap className="size-4" />
                     {t("docEditor.notePages.addView")}

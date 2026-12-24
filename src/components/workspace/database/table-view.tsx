@@ -32,6 +32,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { PropertyHeaderMenu } from "./property-header-menu"
+import { useEditorSurfaceProfile } from "../editor/editor-surface-profile"
 import { useTableVirtualRange } from "./use-table-virtual-range"
 import {
   ACTION_COLUMN_WIDTH,
@@ -89,6 +90,8 @@ interface TableViewProps {
   titleColumnName?: string
   onTitleColumnNameChange?: (name: string) => void
   onRenameRow?: (rowId: string, name: string) => Promise<RenameOutcome | void> | void
+  /** Phone: the hover-only open button cannot be reached by touch, so the title opens the record. */
+  openOnTitleTap?: boolean
   onRenameProperty?: (propertyId: string, name: string) => Promise<void> | void
   onChangePropertyType?: (propertyId: string, propertyType: string) => Promise<void> | void
   /** The settings of a property (options, formats, ...) for its menu; `null` when it has none. */
@@ -148,6 +151,7 @@ export function TableView({
   titleColumnName,
   onTitleColumnNameChange,
   onRenameRow,
+  openOnTitleTap = false,
   onRenameProperty,
   onChangePropertyType,
   renderPropertySettings,
@@ -168,6 +172,8 @@ export function TableView({
   onDeleteRows,
 }: TableViewProps) {
   const { t } = useTranslation()
+  // On the phone the headers are plain text: databases are read-only there.
+  const readOnly = useEditorSurfaceProfile() === "touch"
   const iconOverrides = useViewStateStore((state) => state.iconOverrides)
   const setIcon = useViewStateStore((state) => state.setIcon)
   const [selectedNoteId, setSelectedNoteId] = React.useState<string | null>(null)
@@ -669,7 +675,7 @@ export function TableView({
                   frozenColumnKey === "title" && "database-frozen-edge",
                 )}
               >
-                {onTitleColumnNameChange ? (
+                {onTitleColumnNameChange && !readOnly ? (
                   <PropertyHeaderMenu
                     property={{
                       propertyId: "title",
@@ -706,26 +712,28 @@ export function TableView({
                     <span className="truncate">{titleColumnName ?? t("databaseTable.title")}</span>
                   </div>
                 )}
-                <span
-                  role="separator"
-                  aria-orientation="vertical"
-                  className="group/resizer absolute -right-1.5 top-0 z-30 flex h-full w-3 cursor-col-resize select-none items-center justify-center"
-                  onPointerDown={(event) => {
-                    try {
-                      event.currentTarget.setPointerCapture(event.pointerId)
-                    } catch {
-                      // Ignore pointer capture errors in test/synthetic environments
-                    }
-                    startResize(event, "title")
-                  }}
-                  onPointerUp={(event) => {
-                    if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
-                      event.currentTarget.releasePointerCapture(event.pointerId)
-                    }
-                  }}
-                >
-                  <span className="h-full w-px bg-line group-hover/resizer:w-0.5 group-hover/resizer:bg-accent" />
-                </span>
+                {!readOnly && (
+                  <span
+                    role="separator"
+                    aria-orientation="vertical"
+                    className="group/resizer absolute -right-1.5 top-0 z-30 flex h-full w-3 cursor-col-resize select-none items-center justify-center"
+                    onPointerDown={(event) => {
+                      try {
+                        event.currentTarget.setPointerCapture(event.pointerId)
+                      } catch {
+                        // Ignore pointer capture errors in test/synthetic environments
+                      }
+                      startResize(event, "title")
+                    }}
+                    onPointerUp={(event) => {
+                      if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+                        event.currentTarget.releasePointerCapture(event.pointerId)
+                      }
+                    }}
+                  >
+                    <span className="h-full w-px bg-line group-hover/resizer:w-0.5 group-hover/resizer:bg-accent" />
+                  </span>
+                )}
               </div>
               {visibleProperties.map((property, propertyIndex) => {
                 const frozen = hasFrozenColumns && propertyIndex <= frozenThroughIndex
@@ -743,7 +751,7 @@ export function TableView({
                     }
                     title={property.propertyType}
                   >
-                    {onRenameProperty ? (
+                    {onRenameProperty && !readOnly ? (
                       <PropertyHeaderMenu
                         property={property}
                         iconValue={
@@ -844,120 +852,124 @@ export function TableView({
                         <span className="truncate">{property.name}</span>
                       </div>
                     )}
-                    <span
-                      role="separator"
-                      aria-orientation="vertical"
-                      className="group/resizer absolute -right-1.5 top-0 z-30 flex h-full w-3 cursor-col-resize select-none items-center justify-center"
-                      onPointerDown={(event) => {
-                        try {
-                          event.currentTarget.setPointerCapture(event.pointerId)
-                        } catch {
-                          // Ignore pointer capture errors in test/synthetic environments
-                        }
-                        startResize(event, property.propertyId)
-                      }}
-                      onPointerUp={(event) => {
-                        if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
-                          event.currentTarget.releasePointerCapture(event.pointerId)
-                        }
-                      }}
-                    >
-                      <span className="h-full w-px bg-line group-hover/resizer:w-0.5 group-hover/resizer:bg-accent" />
-                    </span>
+                    {!readOnly && (
+                      <span
+                        role="separator"
+                        aria-orientation="vertical"
+                        className="group/resizer absolute -right-1.5 top-0 z-30 flex h-full w-3 cursor-col-resize select-none items-center justify-center"
+                        onPointerDown={(event) => {
+                          try {
+                            event.currentTarget.setPointerCapture(event.pointerId)
+                          } catch {
+                            // Ignore pointer capture errors in test/synthetic environments
+                          }
+                          startResize(event, property.propertyId)
+                        }}
+                        onPointerUp={(event) => {
+                          if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+                            event.currentTarget.releasePointerCapture(event.pointerId)
+                          }
+                        }}
+                      >
+                        <span className="h-full w-px bg-line group-hover/resizer:w-0.5 group-hover/resizer:bg-accent" />
+                      </span>
+                    )}
                   </div>
                 )
               })}
-              <div role="columnheader" className="flex items-center justify-center gap-0.5 px-1">
-                <IconButton
-                  size="icon-xs"
-                  label={t("databaseWorkspace.addProperty")}
-                  onClick={() => onAddProperty?.()}
-                >
-                  <Plus className="size-3.5" />
-                </IconButton>
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <IconButton size="icon-xs" label={t("databaseWorkspace.propertyVisibility")}>
-                      <MoreHorizontal className="size-3.5" />
-                    </IconButton>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-56 max-h-80 overflow-y-auto">
-                    <div className="flex items-center justify-between px-2 py-1.5 text-xs font-medium text-fg-muted">
-                      <span>{t("databaseWorkspace.propertyVisibility")}</span>
-                      <span>
-                        {visibleProperties.length}/{properties.length}
-                      </span>
-                    </div>
-                    {properties.length > 1 && (
-                      <>
-                        <DropdownMenuItem
-                          onSelect={(event) => {
-                            event.preventDefault()
-                            setHiddenPropertyIds(new Set())
-                          }}
-                        >
-                          <Eye className="size-4" />
-                          {t("databaseWorkspace.showAllProperties")}
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          onSelect={(event) => {
-                            event.preventDefault()
-                            setHiddenPropertyIds(new Set(properties.map((p) => p.propertyId)))
-                          }}
-                        >
-                          <EyeOff className="size-4" />
-                          {t("databaseWorkspace.hideAllProperties")}
-                        </DropdownMenuItem>
-                      </>
-                    )}
-                    <DropdownMenuSeparator />
-                    {properties.map((property) => {
-                      const isVisible = !hiddenPropertyIds.has(property.propertyId)
-                      return (
-                        <DropdownMenuItem
-                          key={property.propertyId}
-                          onSelect={(e) => {
-                            e.preventDefault()
-                            setHiddenPropertyIds((current) => {
-                              const next = new Set(current)
-                              if (next.has(property.propertyId)) {
-                                next.delete(property.propertyId)
-                              } else {
-                                next.add(property.propertyId)
-                              }
-                              return next
-                            })
-                          }}
-                          className="flex items-center gap-2"
-                        >
-                          {isVisible ? (
-                            <Eye className="size-4 text-accent shrink-0" />
-                          ) : (
-                            <EyeOff className="size-4 text-fg-muted shrink-0" />
-                          )}
-                          <span
-                            className={cn(
-                              "flex-1 truncate",
-                              !isVisible && "text-fg-muted line-through opacity-75",
-                            )}
+              {!readOnly && (
+                <div role="columnheader" className="flex items-center justify-center gap-0.5 px-1">
+                  <IconButton
+                    size="icon-xs"
+                    label={t("databaseWorkspace.addProperty")}
+                    onClick={() => onAddProperty?.()}
+                  >
+                    <Plus className="size-3.5" />
+                  </IconButton>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <IconButton size="icon-xs" label={t("databaseWorkspace.propertyVisibility")}>
+                        <MoreHorizontal className="size-3.5" />
+                      </IconButton>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-56 max-h-80 overflow-y-auto">
+                      <div className="flex items-center justify-between px-2 py-1.5 text-xs font-medium text-fg-muted">
+                        <span>{t("databaseWorkspace.propertyVisibility")}</span>
+                        <span>
+                          {visibleProperties.length}/{properties.length}
+                        </span>
+                      </div>
+                      {properties.length > 1 && (
+                        <>
+                          <DropdownMenuItem
+                            onSelect={(event) => {
+                              event.preventDefault()
+                              setHiddenPropertyIds(new Set())
+                            }}
                           >
-                            {property.name}
-                          </span>
-                        </DropdownMenuItem>
-                      )
-                    })}
-                    {onAddProperty && (
-                      <>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem onSelect={() => onAddProperty?.()}>
-                          <Plus className="size-4" />
-                          <span>{t("databaseWorkspace.addProperty")}</span>
-                        </DropdownMenuItem>
-                      </>
-                    )}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
+                            <Eye className="size-4" />
+                            {t("databaseWorkspace.showAllProperties")}
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onSelect={(event) => {
+                              event.preventDefault()
+                              setHiddenPropertyIds(new Set(properties.map((p) => p.propertyId)))
+                            }}
+                          >
+                            <EyeOff className="size-4" />
+                            {t("databaseWorkspace.hideAllProperties")}
+                          </DropdownMenuItem>
+                        </>
+                      )}
+                      <DropdownMenuSeparator />
+                      {properties.map((property) => {
+                        const isVisible = !hiddenPropertyIds.has(property.propertyId)
+                        return (
+                          <DropdownMenuItem
+                            key={property.propertyId}
+                            onSelect={(e) => {
+                              e.preventDefault()
+                              setHiddenPropertyIds((current) => {
+                                const next = new Set(current)
+                                if (next.has(property.propertyId)) {
+                                  next.delete(property.propertyId)
+                                } else {
+                                  next.add(property.propertyId)
+                                }
+                                return next
+                              })
+                            }}
+                            className="flex items-center gap-2"
+                          >
+                            {isVisible ? (
+                              <Eye className="size-4 text-accent shrink-0" />
+                            ) : (
+                              <EyeOff className="size-4 text-fg-muted shrink-0" />
+                            )}
+                            <span
+                              className={cn(
+                                "flex-1 truncate",
+                                !isVisible && "text-fg-muted line-through opacity-75",
+                              )}
+                            >
+                              {property.name}
+                            </span>
+                          </DropdownMenuItem>
+                        )
+                      })}
+                      {onAddProperty && (
+                        <>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem onSelect={() => onAddProperty?.()}>
+                            <Plus className="size-4" />
+                            <span>{t("databaseWorkspace.addProperty")}</span>
+                          </DropdownMenuItem>
+                        </>
+                      )}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+              )}
             </div>
             <div
               style={{
@@ -1015,6 +1027,14 @@ export function TableView({
                           value={row.title}
                           onCommit={
                             onRenameRow ? (name) => onRenameRow(row.noteId, name) : undefined
+                          }
+                          onOpen={
+                            openOnTitleTap
+                              ? () => {
+                                  setSelectedNoteId(row.noteId)
+                                  onRowSelect?.(row)
+                                }
+                              : undefined
                           }
                         />
                         {(() => {

@@ -14,14 +14,17 @@ never duplicates orchestration, autosave, or watcher reconciliation.
 | Tab overview grid and new tab screen   | [mobile-tabs-overview.tsx](mobile-tabs-overview.tsx), [mobile-new-tab-screen.tsx](mobile-new-tab-screen.tsx)                                                                                                                         |
 | Panel gestures and selection           | [panel-swipe.ts](panel-swipe.ts), [mobile-panels.ts](mobile-panels.ts), [side-panel.tsx](side-panel.tsx)                                                                                                                             |
 | Full-screen search, files start screen | [mobile-search-screen.tsx](mobile-search-screen.tsx), [mobile-files-start.tsx](mobile-files-start.tsx)                                                                                                                               |
-| Mobile Help and Settings               | [mobile-help-sheet.tsx](mobile-help-sheet.tsx), [mobile-settings-screen.tsx](mobile-settings-screen.tsx)                                                                                                                             |
-| Bottom sheet primitive                 | [mobile-sheet.tsx](mobile-sheet.tsx)                                                                                                                                                                                                 |
+| Mobile Help and Settings               | [mobile-help-sheet.tsx](mobile-help-sheet.tsx), [mobile-settings-screen.tsx](mobile-settings-screen.tsx), [note-text-size.ts](note-text-size.ts)                                                                                     |
+| Bottom sheet primitive                 | [mobile-sheet.tsx](mobile-sheet.tsx); [notices](mobile-notices-sheet.tsx)                                                                                                                                                            |
 | Keyboard state and toolbar             | [keyboard-store.ts](keyboard-store.ts), [keyboard-viewport.ts](keyboard-viewport.ts), [keyboard-toolbar.tsx](keyboard-toolbar.tsx), [keyboard-toolbar-config.ts](keyboard-toolbar-config.ts), [bottom-chrome.tsx](bottom-chrome.tsx) |
 | Scroll-hide visibility                 | [use-island-visibility.ts](use-island-visibility.ts)                                                                                                                                                                                 |
 | Ephemeral shell UI state               | [use-mobile-shell-store.ts](use-mobile-shell-store.ts)                                                                                                                                                                               |
 | Android Back (resolver, wiring)        | [back-stack.ts](back-stack.ts), [use-android-back.ts](use-android-back.ts)                                                                                                                                                           |
 | Editor-published chrome bridge         | [mobile-chrome-store.ts](mobile-chrome-store.ts)                                                                                                                                                                                     |
 | Styles and geometry tokens             | [mobile.css](../../../themes/areas/mobile.css), [space.css](../../../themes/tokens/space.css), [elevation.css](../../../themes/tokens/elevation.css)                                                                                 |
+
+Desktop-only actions are absent and databases are read-only; see the
+[screen inventory](../../../../docs/road/android-screen-inventory.md).
 
 Visual tokens follow [Appearance](../../../themes/MAP.md); animations use Motion (no CSS transitions or
 keyframes). Phone timings come from `mobileTransitions` / `mobileTransition` in
@@ -87,9 +90,9 @@ reveals the controls and ignores automatic scrolling until the next user input.
 
 The Android web view runs edge to edge (the native content view is padded only by side cutouts and the
 keyboard) and reports no `env(safe-area-inset-*)`. `MainActivity` therefore hands over the system-bar heights
-through `window.AmbyAndroid.insets()` and `window.__ambyApplyInsets`; [native-insets.ts](native-insets.ts) turns
+through `window.AmbyAndroid.insets()` and `window.__ambyApplyInsets`; [native-insets.ts](native-insets.ts), installed in `main.tsx`, turns
 them into `--amby-inset-top` and `--amby-inset-bottom`, which [mobile.css](../../../themes/areas/mobile.css) reads as `--amby-safe-top` and `--amby-safe-bottom` (falling back to
-`env()` elsewhere). Opaque `amby-mobile-system-strip` elements (editor background, as the prototype's status bar) cover those bar zones, so text disappears under them and only the islands float over it.
+`env()` elsewhere). Opaque `amby-mobile-system-strip` elements (editor background) cover those bar zones, so text disappears under them and only the islands float over it.
 The optional `AmbyAndroid.setSystemBarsLight` bridge selects dark icons for light backgrounds
 and light icons for dark backgrounds. The web view measures the editor background on theme changes
 and disconnects its observer when the shell unmounts.

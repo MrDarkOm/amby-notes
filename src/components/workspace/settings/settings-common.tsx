@@ -20,16 +20,17 @@ export function Row({
     <div
       role="group"
       aria-labelledby={labelId}
-      className="settings-row flex items-center justify-between gap-4 px-4"
+      className="settings-row flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4"
     >
-      <div className="min-w-0">
+      {/* A control too wide to leave this much room for the text moves under it. */}
+      <div className="min-w-0 flex-[1_1_13rem]">
         <div id={labelId} className="flex items-center gap-2 text-ui text-fg">
           {label}
           {badge && <Badge className="shrink-0 rounded px-1.5 text-3xs">{badge}</Badge>}
         </div>
         {hint && <div className="mt-0.5 text-2xs text-fg-muted">{hint}</div>}
       </div>
-      <div className="shrink-0">{children}</div>
+      <div className="max-w-full shrink-0">{children}</div>
     </div>
   )
 }

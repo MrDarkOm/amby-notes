@@ -52,6 +52,8 @@ interface DatabaseViewTabsProps {
   tabViews: DatabaseViewSummary[]
   setViewOrder: React.Dispatch<React.SetStateAction<string[]>>
   persistViewOrder: () => Promise<void>
+  /** Phone: views can be switched, not changed. */
+  readOnly?: boolean
 }
 
 export function DatabaseViewTabs({
@@ -72,6 +74,7 @@ export function DatabaseViewTabs({
   tabViews,
   setViewOrder,
   persistViewOrder,
+  readOnly = false,
 }: DatabaseViewTabsProps) {
   const { t } = useTranslation()
   return database && database.views.length > 0 ? (
@@ -123,7 +126,7 @@ export function DatabaseViewTabs({
                 // Focus must not jump back to the tab: the settings panel takes it.
                 onCloseAutoFocus={(event) => event.preventDefault()}
               >
-                {database.views.length > 1 && (
+                {(database.views.length > 1 || readOnly) && (
                   <>
                     <DropdownMenuLabel>{t("databaseWorkspace.views")}</DropdownMenuLabel>
                     {database.views.map((v) => {
@@ -148,63 +151,79 @@ export function DatabaseViewTabs({
                     <DropdownMenuSeparator />
                   </>
                 )}
-                <DropdownMenuItem onSelect={() => openViewSettings(activeView.viewId, true)}>
-                  <Pencil className="size-4" />
-                  {t("databaseWorkspace.renameView")}
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => openViewSettings(activeView.viewId, false)}>
-                  <SlidersHorizontal className="size-4" />
-                  {t("databaseWorkspace.editView")}
-                </DropdownMenuItem>
-                <DropdownMenuSub>
-                  <DropdownMenuSubTrigger>
-                    <Eye className="size-4" />
-                    <span>{t("databaseWorkspace.viewDisplay")}</span>
-                  </DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent className="w-48">
-                    <DropdownMenuItem
-                      onSelect={() => setViewDisplayMode(activeView.viewId, "both")}
-                    >
-                      <span className="flex-1">
-                        {t("databaseWorkspace.viewDisplayIconAndText")}
-                      </span>
-                      {activeViewDisplayMode === "both" && <Check className="size-4 text-accent" />}
+                {readOnly ? null : (
+                  <>
+                    <DropdownMenuItem onSelect={() => openViewSettings(activeView.viewId, true)}>
+                      <Pencil className="size-4" />
+                      {t("databaseWorkspace.renameView")}
                     </DropdownMenuItem>
-                    <DropdownMenuItem
-                      onSelect={() => setViewDisplayMode(activeView.viewId, "icon")}
-                    >
-                      <span className="flex-1">{t("databaseWorkspace.viewDisplayIconOnly")}</span>
-                      {activeViewDisplayMode === "icon" && <Check className="size-4 text-accent" />}
+                    <DropdownMenuItem onSelect={() => openViewSettings(activeView.viewId, false)}>
+                      <SlidersHorizontal className="size-4" />
+                      {t("databaseWorkspace.editView")}
                     </DropdownMenuItem>
+                    <DropdownMenuSub>
+                      <DropdownMenuSubTrigger>
+                        <Eye className="size-4" />
+                        <span>{t("databaseWorkspace.viewDisplay")}</span>
+                      </DropdownMenuSubTrigger>
+                      <DropdownMenuSubContent className="w-48">
+                        <DropdownMenuItem
+                          onSelect={() => setViewDisplayMode(activeView.viewId, "both")}
+                        >
+                          <span className="flex-1">
+                            {t("databaseWorkspace.viewDisplayIconAndText")}
+                          </span>
+                          {activeViewDisplayMode === "both" && (
+                            <Check className="size-4 text-accent" />
+                          )}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onSelect={() => setViewDisplayMode(activeView.viewId, "icon")}
+                        >
+                          <span className="flex-1">
+                            {t("databaseWorkspace.viewDisplayIconOnly")}
+                          </span>
+                          {activeViewDisplayMode === "icon" && (
+                            <Check className="size-4 text-accent" />
+                          )}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onSelect={() => setViewDisplayMode(activeView.viewId, "text")}
+                        >
+                          <span className="flex-1">
+                            {t("databaseWorkspace.viewDisplayTextOnly")}
+                          </span>
+                          {activeViewDisplayMode === "text" && (
+                            <Check className="size-4 text-accent" />
+                          )}
+                        </DropdownMenuItem>
+                      </DropdownMenuSubContent>
+                    </DropdownMenuSub>
                     <DropdownMenuItem
-                      onSelect={() => setViewDisplayMode(activeView.viewId, "text")}
+                      onSelect={() => void mutateView("duplicate", activeView.viewId)}
                     >
-                      <span className="flex-1">{t("databaseWorkspace.viewDisplayTextOnly")}</span>
-                      {activeViewDisplayMode === "text" && <Check className="size-4 text-accent" />}
+                      <Copy className="size-4" />
+                      {t("databaseWorkspace.duplicateView")}
                     </DropdownMenuItem>
-                  </DropdownMenuSubContent>
-                </DropdownMenuSub>
-                <DropdownMenuItem onSelect={() => void mutateView("duplicate", activeView.viewId)}>
-                  <Copy className="size-4" />
-                  {t("databaseWorkspace.duplicateView")}
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  className="text-danger focus:text-danger"
-                  disabled={database.views.length <= 1}
-                  onSelect={() => void mutateView("delete", activeView.viewId)}
-                >
-                  <Trash2 className="size-4" />
-                  {t("databaseWorkspace.deleteView")}
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  disabled={isDatabaseLocked || vaultGeneration === null}
-                  onSelect={openCreateViewDialog}
-                >
-                  <Plus className="size-4" />
-                  {t("databaseWorkspace.addView")}
-                </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      className="text-danger focus:text-danger"
+                      disabled={database.views.length <= 1}
+                      onSelect={() => void mutateView("delete", activeView.viewId)}
+                    >
+                      <Trash2 className="size-4" />
+                      {t("databaseWorkspace.deleteView")}
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      disabled={isDatabaseLocked || vaultGeneration === null}
+                      onSelect={openCreateViewDialog}
+                    >
+                      <Plus className="size-4" />
+                      {t("databaseWorkspace.addView")}
+                    </DropdownMenuItem>
+                  </>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
@@ -291,7 +310,10 @@ export function DatabaseViewTabs({
             const renderTab = (drag: ViewTabDrag) => {
               if (isActive) {
                 return (
-                  <DropdownMenu open={activeViewMenuOpen} onOpenChange={setActiveViewMenuOpen}>
+                  <DropdownMenu
+                    open={!readOnly && activeViewMenuOpen}
+                    onOpenChange={setActiveViewMenuOpen}
+                  >
                     <DropdownMenuTrigger asChild>
                       <DatabaseViewTabButton
                         className={cn(
@@ -374,15 +396,17 @@ export function DatabaseViewTabs({
             )
           })}
         </Reorder.Group>
-        <IconButton
-          size="icon-sm"
-          label={t("databaseWorkspace.addView")}
-          className="rounded-full opacity-0 group-hover/views:opacity-100 focus-visible:opacity-100 hover:bg-surface-hover/50"
-          disabled={isDatabaseLocked || vaultGeneration === null}
-          onClick={openCreateViewDialog}
-        >
-          <Plus className="size-4" />
-        </IconButton>
+        {readOnly ? null : (
+          <IconButton
+            size="icon-sm"
+            label={t("databaseWorkspace.addView")}
+            className="rounded-full opacity-0 group-hover/views:opacity-100 focus-visible:opacity-100 hover:bg-surface-hover/50"
+            disabled={isDatabaseLocked || vaultGeneration === null}
+            onClick={openCreateViewDialog}
+          >
+            <Plus className="size-4" />
+          </IconButton>
+        )}
       </div>
     )
   ) : (

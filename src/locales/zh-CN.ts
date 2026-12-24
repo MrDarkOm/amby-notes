@@ -1112,6 +1112,11 @@ export const zhCN = {
     },
   },
   startup: {
+    oldWebView: {
+      title: "请更新 Android System WebView",
+      line: "手机上的此系统组件版本过旧，Amby 无法启动。请打开 Google Play，更新 Android System WebView 和 Google Chrome，然后重新启动 Amby。",
+      safe: "您的笔记未被更改。",
+    },
     recover: "Amby 需要恢复",
     title: "应用未能完成启动。",
     description: "你的文件未被更改。请重启 Amby 再试一次，或导出一份安全的诊断报告以便排查问题。",
@@ -1971,6 +1976,7 @@ export const zhCN = {
       "# 欢迎使用 Amby\n\n这是网页预览版。请打开桌面应用，将笔记保存到你的文件系统。\n\n在这里开始写下你的想法…",
   },
   infoPanel: {
+    outline: "大纲",
     groups: {
       dormantTitle: "不在头部中",
       restore: "恢复",
@@ -2893,6 +2899,10 @@ export const zhCN = {
     unlink: "取消链接",
     placeholder: "开始写作…",
     slashHint: "按 / 调出命令",
+    fold: {
+      collapse: "折叠章节",
+      expand: "展开章节",
+    },
     find: {
       placeholder: "在笔记中查找",
       count: "第 {{current}} 个，共 {{total}} 个",
@@ -3039,6 +3049,10 @@ export const zhCN = {
       untitled: "页面 {{number}}",
       addMenu: "添加",
       add: "添加页面",
+      fromTemplate: "从模板新建页面",
+      fromTemplateHint: "页面将添加到最后一页之后。模板的属性不会复制。",
+      noTemplates: "还没有模板。请通过“从模板新建笔记”创建第一个。",
+      fromTemplateFailed: "无法添加页面。笔记和模板均未改变。",
       addView: "添加数据库视图",
       empty: "空白页面。开始写作吧",
       delete: "删除页面",
@@ -3645,6 +3659,7 @@ export const zhCN = {
     identityReadOnly: "无法确定 amby-id：请修复 YAML 或 ID 冲突。",
     losslessSourceOnly:
       "此笔记已在源码模式下打开：其中包含可视化编辑器无法无损保存的 Markdown（例如链接定义或混合换行符）。",
+    tooLargeForPhone: "此笔记已在源码模式下打开：它对手机上的可视化编辑器来说太大。文本可以编辑。",
     invalidFrontmatter: "YAML 无效：属性不可用，但可以编辑文本。",
     unterminatedFrontmatter: "缺少 YAML 结尾的“---”。显示的是源码，属性不可用。",
   },
@@ -4539,6 +4554,10 @@ export const zhCN = {
     retry: "重试",
   },
   mobile: {
+    hints: {
+      favorites: "长按笔记，然后选择“添加到书签”",
+      databases: "数据库需在电脑上创建。",
+    },
     navigation: {
       label: "底部导航",
       history: "浏览历史",
@@ -4574,8 +4593,6 @@ export const zhCN = {
       hide: "隐藏键盘",
     },
     sheets: {
-      noticesEmpty: "暂无新通知。",
-      noticesCount: "{{count}} 条通知",
       newNote: "新建笔记",
       newFolder: "新建文件夹",
       fromTemplate: "从模板创建笔记…",

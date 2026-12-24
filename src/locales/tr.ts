@@ -1166,6 +1166,11 @@ export const tr = {
     },
   },
   startup: {
+    oldWebView: {
+      title: "Android System WebView'u güncelleyin",
+      line: "Telefondaki bu sistem bileşeni eski olduğu için Amby başlatılamıyor. Google Play'i açın, Android System WebView ve Google Chrome uygulamalarını güncelleyin, ardından Amby'yi yeniden başlatın.",
+      safe: "Notlarınız değiştirilmedi.",
+    },
     recover: "Amby'nin kurtarılması gerekiyor",
     title: "Uygulama başlatılamadı.",
     description:
@@ -2063,6 +2068,7 @@ export const tr = {
       "# Amby'ye hoş geldiniz\n\nBu bir web önizlemesidir. Notları dosya sisteminize kaydetmek için masaüstü uygulamasını açın.\n\nDüşüncelerinizi buraya yazmaya başlayın…",
   },
   infoPanel: {
+    outline: "Ana hat",
     groups: {
       dormantTitle: "Başlıkta değil",
       restore: "Geri getir",
@@ -3042,6 +3048,10 @@ export const tr = {
     unlink: "Bağlantıyı kaldır",
     placeholder: "Yazmaya başlayın...",
     slashHint: "Komutlar için / tuşuna basın",
+    fold: {
+      collapse: "Bölümü daralt",
+      expand: "Bölümü genişlet",
+    },
     find: {
       placeholder: "Notta bul",
       count: "{{current}} / {{total}}",
@@ -3188,6 +3198,10 @@ export const tr = {
       untitled: "Sayfa {{number}}",
       addMenu: "Ekle",
       add: "Sayfa ekle",
+      fromTemplate: "Şablondan sayfa",
+      fromTemplateHint: "Sayfa sonuncunun arkasına eklenir. Şablonun özellikleri kopyalanmaz.",
+      noTemplates: "Henüz şablon yok. İlkini “Şablondan not” ile oluşturun.",
+      fromTemplateFailed: "Sayfa eklenemedi. Not ve şablon değişmedi.",
       addView: "Veritabanı görünümü ekle",
       empty: "Boş sayfa. Yazmaya başlayın",
       delete: "Sayfayı sil",
@@ -3798,6 +3812,8 @@ export const tr = {
     identityReadOnly: "amby-id belirlenemedi: YAML’yi veya kimlik çakışmasını düzeltin.",
     losslessSourceOnly:
       "Bu not Kaynak modunda açık: görsel düzenleyicinin kayıpsız kaydedemeyeceği Markdown içeriyor (örneğin bağlantı tanımları veya karışık satır sonları).",
+    tooLargeForPhone:
+      "Bu not Kaynak modunda açık: telefondaki görsel düzenleyici için çok büyük. Metin düzenlenebilir.",
     invalidFrontmatter: "Geçersiz YAML: özellikler kullanılamıyor, metin düzenlenebilir.",
     unterminatedFrontmatter:
       "YAML kapanış “---” satırı eksik. Kaynak gösteriliyor; özellikler kullanılamıyor.",
@@ -4770,6 +4786,10 @@ export const tr = {
     retry: "Yeniden dene",
   },
   mobile: {
+    hints: {
+      favorites: 'Bir nota basılı tutun ve "Yer imlerine ekle" seçeneğini seçin',
+      databases: "Veritabanları bilgisayarda oluşturulur.",
+    },
     navigation: {
       label: "Alt gezinme",
       history: "Gezinme geçmişi",
@@ -4806,9 +4826,6 @@ export const tr = {
       hide: "Klavyeyi gizle",
     },
     sheets: {
-      noticesEmpty: "Yeni bildirim yok.",
-      noticesCount: "{{count}} bildirim",
-      noticesCount_one: "{{count}} bildirim",
       newNote: "Yeni not",
       newFolder: "Yeni klasör",
       fromTemplate: "Şablondan not…",

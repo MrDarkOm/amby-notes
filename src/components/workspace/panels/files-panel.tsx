@@ -1,5 +1,6 @@
 "use client"
 
+import { isMobileShell } from "@/lib/platform"
 import * as React from "react"
 import { fileManagerPlace } from "../show-in-file-manager"
 import {
@@ -257,7 +258,9 @@ export function FilesPanel(props: PanelRenderProps) {
   // A module may present the tree differently here; the other panels keep the vault's own.
   const treeItems = fileTreeItems ?? vaultTreeItems
   const reveal = useTreeRevealTarget(vault)
-  const canCreateDatabase = Boolean(databaseRuntimeEnabled ?? canCreateDatabaseLayer)
+  // A shell that cannot create a kind (the phone) passes no handler for it.
+  const canCreateDatabase =
+    Boolean(onNewDatabase) && Boolean(databaseRuntimeEnabled ?? canCreateDatabaseLayer)
   const [newItemModalOpen, setNewItemModalOpen] = React.useState(false)
   const templatesEnabled = useNoteModulesStore((state) => state.templatesEnabled)
   const showTemplateDialog = useNoteModulesStore((state) => state.show)
@@ -720,7 +723,9 @@ export function FilesPanel(props: PanelRenderProps) {
                   {query.trim() ? t("favoritesPanel.noResults") : t("favoritesPanel.empty")}
                 </p>
                 {!query.trim() && (
-                  <p className="text-2xs text-fg-muted">{t("favoritesPanel.emptyHint")}</p>
+                  <p className="text-2xs text-fg-muted">
+                    {t(isMobileShell() ? "mobile.hints.favorites" : "favoritesPanel.emptyHint")}
+                  </p>
                 )}
               </div>
             ) : (
@@ -862,7 +867,7 @@ export function FilesPanel(props: PanelRenderProps) {
                           <FolderPlus className="size-3.5 text-fg-muted" />
                           {t("filesPanel.newFolder")}
                         </ContextMenuItem>
-                        {canvasEnabled && (
+                        {canvasEnabled && onNewCanvas && (
                           <ContextMenuItem
                             className="flex items-center gap-2 text-ui focus:bg-surface-hover focus:text-fg"
                             onSelect={() => {
@@ -874,7 +879,7 @@ export function FilesPanel(props: PanelRenderProps) {
                             {t("filesPanel.newCanvas")}
                           </ContextMenuItem>
                         )}
-                        {sketchEnabled && (
+                        {sketchEnabled && onNewSketch && (
                           <ContextMenuItem
                             className="flex items-center gap-2 text-ui focus:bg-surface-hover focus:text-fg"
                             onSelect={() => {
@@ -886,14 +891,16 @@ export function FilesPanel(props: PanelRenderProps) {
                             {t("filesPanel.newSketch")}
                           </ContextMenuItem>
                         )}
-                        <ContextMenuItem
-                          disabled={!canCreateDatabase}
-                          className="flex items-center gap-2 text-ui focus:bg-surface-hover focus:text-fg disabled:opacity-50"
-                          onSelect={() => handleNewDatabaseClick()}
-                        >
-                          <Database className="size-3.5" />
-                          {t("filesPanel.database")}
-                        </ContextMenuItem>
+                        {onNewDatabase && (
+                          <ContextMenuItem
+                            disabled={!canCreateDatabase}
+                            className="flex items-center gap-2 text-ui focus:bg-surface-hover focus:text-fg disabled:opacity-50"
+                            onSelect={() => handleNewDatabaseClick()}
+                          >
+                            <Database className="size-3.5" />
+                            {t("filesPanel.database")}
+                          </ContextMenuItem>
+                        )}
                         <ContextMenuSeparator />
                         <ContextMenuSub>
                           <ContextMenuSubTrigger className="gap-2 text-ui">
@@ -1080,8 +1087,8 @@ export function FilesPanel(props: PanelRenderProps) {
         onCreateFromTemplate={templatesEnabled ? () => showTemplateDialog(null) : undefined}
         onCreateDaily={openDaily ?? undefined}
         canCreateDatabase={canCreateDatabase}
-        canvasEnabled={canvasEnabled}
-        sketchEnabled={sketchEnabled}
+        canvasEnabled={canvasEnabled && Boolean(onNewCanvas)}
+        sketchEnabled={sketchEnabled && Boolean(onNewSketch)}
       />
 
       <Dialog open={databaseDialogOpen} onOpenChange={setDatabaseDialogOpen}>

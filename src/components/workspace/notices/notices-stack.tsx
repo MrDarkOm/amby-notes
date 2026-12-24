@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import type { JournalEntry } from "@/lib/notices/notice-journal"
 import { useNoticeJournalStore } from "@/lib/notices/use-notice-journal-store"
+import { isMobileShell } from "@/lib/platform"
 import { formatSize } from "@/lib/sync/format-size"
 import { syncErrorMessage } from "@/lib/sync/sync-errors"
 import {
@@ -119,6 +120,8 @@ function entryWords(
 }
 
 interface RowContext {
+  leave: () => void
+  openSync: () => void
   busy: boolean
   resolve: (id: string, choice: ConflictChoice) => void
   groups: {
@@ -139,10 +142,11 @@ function EntryCard({ entry, context }: { entry: CentreEntry; context: RowContext
   const appData = conflict ? appDataConflictKind(conflict.originalPath) : null
   const { title, line, button } = entryWords(entry, t, i18n.language)
   const go = () => {
+    context.leave()
     if (entry.appNotice?.action) void entry.appNotice.action.run()
     else if (entry.action.kind === "note") requestOpenNote({ id: entry.action.id })
     else if (entry.action.kind === "compare") openCompare(entry.action.conflictId)
-    else openSyncSettings()
+    else context.openSync()
   }
   const primary = button && (
     <Button
@@ -267,7 +271,7 @@ function formatWhen(at: number, language: string): string {
   ).format(date)
 }
 
-function JournalRow({ entry }: { entry: JournalEntry }) {
+function JournalRow({ entry, leave }: { entry: JournalEntry; leave: () => void }) {
   const { t, i18n } = useTranslation()
   const [busy, setBusy] = React.useState(false)
   const [outcome, setOutcome] = React.useState<RestoreOutcome | null>(null)
@@ -311,7 +315,10 @@ function JournalRow({ entry }: { entry: JournalEntry }) {
               size={null}
               type="button"
               className="text-2xs font-normal text-inherit underline-offset-2 hover:text-fg"
-              onClick={() => requestOpenNote({ path: entry.target as string })}
+              onClick={() => {
+                leave()
+                requestOpenNote({ path: entry.target as string })
+              }}
             >
               {t("notices.centre.open")}
             </Button>
@@ -362,17 +369,116 @@ function Heading({ children }: { children: React.ReactNode }) {
   )
 }
 
-function StackBody({ port }: { port: SyncPort }) {
+const stay = () => {}
+
+/**
+ * The cards and the journal, without a frame of their own: the stack beside the bell draws them on the
+ * desktop, a bottom sheet on the phone. `onLeave` is called before a card leads somewhere else.
+ */
+export function NoticesList({
+  port,
+  onLeave = stay,
+  onOpenSync = openSyncSettings,
+}: {
+  port: SyncPort
+  onLeave?: () => void
+  onOpenSync?: () => void
+}) {
   const { t } = useTranslation()
   const centre = useNoticesCentre()
   const journal = useNoticeJournalStore((state) => state.entries)
   const clearJournal = useNoticeJournalStore((state) => state.clear)
-  const close = useNoticesStackStore((state) => state.close)
-  const anchor = useBellAnchor(true)
-  const rootRef = React.useRef<HTMLDivElement>(null)
   const [resolving, setResolving] = React.useState<string | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [showAll, setShowAll] = React.useState(false)
+
+  const context: RowContext = {
+    leave: onLeave,
+    openSync: onOpenSync,
+    busy: resolving !== null,
+    resolve: (id, choice) => {
+      if (resolving !== null) return
+      setResolving(id)
+      setError(null)
+      port
+        .resolveConflict(id, choice)
+        .catch((caught) => setError(syncErrorMessage(caught, t)))
+        .finally(() => setResolving(null))
+    },
+    // З69: a conflict of a group of note properties is chosen by notes here as in the settings.
+    groups: {
+      read: (id) => port.readGroupConflict(id),
+      resolve: (id, picks, stamp) => {
+        setError(null)
+        return port.resolveGroupConflict(id, picks, stamp)
+      },
+      onError: (caught) => setError(syncErrorMessage(caught, t)),
+    },
+  }
+
+  const nothing =
+    centre.decision.length === 0 && centre.warning.length === 0 && journal.length === 0
+  const shownJournal = showAll ? journal : journal.slice(0, JOURNAL_PREVIEW)
+  return (
+    <>
+      {centre.decision.length > 0 && (
+        <section data-testid="notices-section-decision" className="space-y-2">
+          <Heading>{t("notices.centre.decision")}</Heading>
+          {error && <NoticeLine role="alert" text={error} className="px-1" />}
+          {centre.decision.map((entry) => (
+            <EntryCard key={entry.id} entry={entry} context={context} />
+          ))}
+        </section>
+      )}
+      {centre.warning.length > 0 && (
+        <section data-testid="notices-section-warning" className="space-y-2">
+          <Heading>{t("notices.centre.warning")}</Heading>
+          {centre.warning.map((entry) => (
+            <EntryCard key={entry.id} entry={entry} context={context} />
+          ))}
+        </section>
+      )}
+      {journal.length > 0 && (
+        <section data-testid="notices-section-journal" className="space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <Heading>{t("notices.centre.earlier")}</Heading>
+            <Button type="button" size="sm" variant="ghost" onClick={clearJournal}>
+              {t("notices.centre.clear")}
+            </Button>
+          </div>
+          <ul className="space-y-1">
+            {shownJournal.map((entry) => (
+              <JournalRow key={entry.id} entry={entry} leave={onLeave} />
+            ))}
+          </ul>
+          {journal.length > JOURNAL_PREVIEW && (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => setShowAll((value) => !value)}
+            >
+              {showAll
+                ? t("notices.centre.collapse")
+                : t("notices.centre.showAll", { count: journal.length })}
+            </Button>
+          )}
+        </section>
+      )}
+      {nothing && (
+        <p data-testid="notices-empty" className="px-1 py-1 text-xs/[inherit] text-fg-muted">
+          {t("notices.centre.journalEmpty")}
+        </p>
+      )}
+    </>
+  )
+}
+
+function StackBody({ port }: { port: SyncPort }) {
+  const { t } = useTranslation()
+  const close = useNoticesStackStore((state) => state.close)
+  const anchor = useBellAnchor(true)
+  const rootRef = React.useRef<HTMLDivElement>(null)
 
   // The focus goes into the stack when it opens and back to the bell when it closes by Escape or a click away.
   React.useEffect(() => {
@@ -407,31 +513,6 @@ function StackBody({ port }: { port: SyncPort }) {
     }
   }, [close])
 
-  const context: RowContext = {
-    busy: resolving !== null,
-    resolve: (id, choice) => {
-      if (resolving !== null) return
-      setResolving(id)
-      setError(null)
-      port
-        .resolveConflict(id, choice)
-        .catch((caught) => setError(syncErrorMessage(caught, t)))
-        .finally(() => setResolving(null))
-    },
-    // З69: a conflict of a group of note properties is chosen by notes here as in the settings.
-    groups: {
-      read: (id) => port.readGroupConflict(id),
-      resolve: (id, picks, stamp) => {
-        setError(null)
-        return port.resolveGroupConflict(id, picks, stamp)
-      },
-      onError: (caught) => setError(syncErrorMessage(caught, t)),
-    },
-  }
-
-  const nothing =
-    centre.decision.length === 0 && centre.warning.length === 0 && journal.length === 0
-  const shownJournal = showAll ? journal : journal.slice(0, JOURNAL_PREVIEW)
   return (
     <div
       ref={rootRef}
@@ -442,55 +523,7 @@ function StackBody({ port }: { port: SyncPort }) {
       style={anchor}
       className="fixed z-toast flex w-[min(22rem,calc(100vw-5rem))] flex-col gap-3 overflow-y-auto rounded-xl border border-line bg-surface-overlay p-2.5 text-fg shadow-3 outline-hidden"
     >
-      {centre.decision.length > 0 && (
-        <section data-testid="notices-section-decision" className="space-y-2">
-          <Heading>{t("notices.centre.decision")}</Heading>
-          {error && <NoticeLine role="alert" text={error} className="px-1" />}
-          {centre.decision.map((entry) => (
-            <EntryCard key={entry.id} entry={entry} context={context} />
-          ))}
-        </section>
-      )}
-      {centre.warning.length > 0 && (
-        <section data-testid="notices-section-warning" className="space-y-2">
-          <Heading>{t("notices.centre.warning")}</Heading>
-          {centre.warning.map((entry) => (
-            <EntryCard key={entry.id} entry={entry} context={context} />
-          ))}
-        </section>
-      )}
-      {journal.length > 0 && (
-        <section data-testid="notices-section-journal" className="space-y-1.5">
-          <div className="flex items-center justify-between gap-2">
-            <Heading>{t("notices.centre.earlier")}</Heading>
-            <Button type="button" size="sm" variant="ghost" onClick={clearJournal}>
-              {t("notices.centre.clear")}
-            </Button>
-          </div>
-          <ul className="space-y-1">
-            {shownJournal.map((entry) => (
-              <JournalRow key={entry.id} entry={entry} />
-            ))}
-          </ul>
-          {journal.length > JOURNAL_PREVIEW && (
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              onClick={() => setShowAll((value) => !value)}
-            >
-              {showAll
-                ? t("notices.centre.collapse")
-                : t("notices.centre.showAll", { count: journal.length })}
-            </Button>
-          )}
-        </section>
-      )}
-      {nothing && (
-        <p data-testid="notices-empty" className="px-1 py-1 text-xs/[inherit] text-fg-muted">
-          {t("notices.centre.journalEmpty")}
-        </p>
-      )}
+      <NoticesList port={port} />
     </div>
   )
 }
@@ -504,6 +537,7 @@ function StackBody({ port }: { port: SyncPort }) {
 export function NoticesStack({ port: given }: { port?: SyncPort }) {
   const isOpen = useNoticesStackStore((state) => state.isOpen)
   const port = React.useMemo(() => given ?? resolveSyncPort(), [given])
-  if (!isOpen) return null
+  // The phone shows the same cards in a bottom sheet (mobile/mobile-notices-sheet.tsx).
+  if (!isOpen || isMobileShell()) return null
   return <StackBody port={port} />
 }

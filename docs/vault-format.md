@@ -413,15 +413,23 @@ inspect it without opening the vault. Resume recognises a note that already
 matches the exact planned output when a crash occurred between the note write
 and the journal update. Rollback restores raw backup bytes only when the
 current bytes equal the original or the exact migration result; an unchanged
-ID alone is insufficient. Later body or frontmatter edits stop recovery rather
-than being overwritten. Both resume and rollback are idempotent.
+ID alone is insufficient. Edits made after a stop are never overwritten. Resume counts an
+edited note that already carries its planned ID as applied and stops at an edited note without
+one. Rollback of an unfinished migration leaves edited notes as they are, so that the vault can
+be opened again. A note deleted after the stop stays deleted and stops neither. Both resume and
+rollback are idempotent.
+
+A note that a journal cannot name safely (a symbolic link, or a name with `:`) is not planned and
+stays without an `amby-id`. A `planned` journal with no file started and with paths that do not
+pass validation touched nothing and is not surfaced.
 
 New journals use version 2. Version-1 journals remain recoverable: the old
 serialized and lossless generic-ID outputs are reconstructed only for
 read-only comparison with the backup. Already-applied v1 notes remain as-is
 on resume; pending writes use `amby-id`. No new write uses generic `id`.
 Rollback of a completed migration uses the same journal and restores its raw
-backups, provided subsequent edits have not changed the files. Do not delete
+backups, provided subsequent edits have not changed the files; otherwise it is refused before the
+first write. Do not delete
 backups or journals until recovery is no longer needed, and do not downgrade
 to an older Amby build against newly created namespaced-only notes: older
 builds do not understand this identity format.
@@ -840,6 +848,13 @@ written. A new template made from the app goes into the templates folder (made w
 missing), starts with `# {{title}}` and `{{date}}`, and never replaces an existing note. The note for a day is `<daily folder>/YYYY-MM-DD.md`, made once from the daily
 template when it is missing (its `{{title}}` is the date); an existing note is only
 opened. The rules live in `crates/amby-core/src/note_templates.rs`.
+
+A template can also fill a new page of an open note (see `amby-pages` above). The page is
+always added after the last one and existing text is not rewritten, also when a page of that name
+exists. The template's frontmatter is left out, and a first heading equal to the page's name is
+dropped because the page has it. Headings that would start further pages are lowered below the
+page's heading, so one template is one page; every other block is kept as written. A template that
+the editor cannot write back exactly is refused and nothing changes.
 
 ## Rename and move
 

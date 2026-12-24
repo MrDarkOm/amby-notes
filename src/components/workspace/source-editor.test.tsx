@@ -158,3 +158,21 @@ it("offers plugins a place at the cursor that follows the Markdown", () => {
   expect(late.insertText("x")).toBe("targetGone")
   expect(editorTargets.capture()).toBeNull()
 })
+
+it("follows a heading or block link to its line", () => {
+  const value = "# One\n\ntext ^mark\n\n## Two\n"
+  const { container } = render(<SourceEditor value={value} onChange={vi.fn()} />)
+  const element = container.querySelector<HTMLElement>(".amby-source-editor")!
+  const view = EditorView.findFromDOM(element.querySelector<HTMLElement>(".cm-editor")!)!
+  // happy-dom reports a selection change inside CodeMirror's own update once it has the focus.
+  const media = vi.spyOn(window, "matchMedia").mockReturnValue({ matches: false } as MediaQueryList)
+  const lineAfter = (anchor: string) => {
+    act(() => {
+      element.dispatchEvent(new CustomEvent("amby:navigate-markdown-anchor", { detail: anchor }))
+    })
+    return view.state.doc.lineAt(view.state.selection.main.head).text
+  }
+  expect(lineAfter("#two")).toBe("## Two")
+  expect(lineAfter("^mark")).toBe("text ^mark")
+  media.mockRestore()
+})

@@ -46,6 +46,31 @@ describe("tree view state", () => {
   })
 })
 
+describe("primary layers on hydration", () => {
+  const hydrate = (primaryLayers: Record<string, string>) => {
+    useViewStateStore.getState().hydrateFromSession({ ...session, primaryLayers })
+    return useViewStateStore.getState().primaryLayers
+  }
+
+  it("keeps the map when the session says the same, so the tree is not rebuilt", () => {
+    const empty = hydrate({})
+    expect(hydrate({})).toBe(empty)
+    const some = hydrate({ note: "canvas" })
+    expect(hydrate({ note: "canvas", bad: "nothing" })).toBe(some)
+  })
+
+  it("replaces the map when the session differs", () => {
+    const some = hydrate({ note: "canvas" })
+    const others: Record<string, string>[] = [{ note: "sketch" }, { other: "sketch" }, {}]
+    for (const next of others) {
+      const before = useViewStateStore.getState().primaryLayers
+      expect(hydrate(next)).not.toBe(before)
+      expect(useViewStateStore.getState().primaryLayers).toEqual(next)
+    }
+    expect(some).toEqual({ note: "canvas" })
+  })
+})
+
 describe("layer view state helpers", () => {
   it("tracks view mode and lock independently per layer", async () => {
     const { getLayerViewMode, isLayerLocked } = await import("./use-view-state-store")

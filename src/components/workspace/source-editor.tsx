@@ -28,7 +28,6 @@ import { search, searchKeymap } from "@codemirror/search"
 import i18n from "@/lib/i18n"
 import { CODE_EDITOR_THEME } from "@/lib/themes"
 import { HighlightStyle, indentUnit, syntaxHighlighting } from "@codemirror/language"
-import { markdown } from "@codemirror/lang-markdown"
 import { tags } from "@lezer/highlight"
 
 import { INLINE_TOKEN_RE, getWikiLinkParts, type EditorHandle } from "./tiptap/constants"
@@ -40,6 +39,9 @@ import { missingHeadingNodes } from "./tiptap/missing-headings"
 import { useEditorExtensions } from "@/lib/modules/host"
 import { editorTargets } from "@/lib/modules/host/editor-targets"
 import { captureSourceTarget, sourceTargetTracking } from "./source-insert-target"
+import { notifyOutlineChanged, registerOutlineSource } from "./outline/outline-registry"
+import { markdownHeadings } from "./outline/markdown-headings"
+import { revealSourceLine, sourceFolding } from "./source-folding"
 import type { EditorViewSession } from "./editor/editor-view-session"
 
 interface SourceEditorProps {
@@ -82,6 +84,23 @@ const theme = EditorView.theme(
       backgroundColor: CODE_EDITOR_THEME.selectionBackground,
     },
     ".cm-line": { padding: "0" },
+    // The fold arrows stand in the margin, so the text stays where it was without them.
+    ".cm-gutters": { backgroundColor: "transparent", border: "none", width: "1.25rem" },
+    ".cm-foldGutter": { width: "1.25rem" },
+    ".cm-foldGutter .cm-gutterElement": { padding: "0", textAlign: "center" },
+    ".cm-foldGutter span": {
+      padding: "0",
+      color: "var(--color-fg-muted)",
+      cursor: "pointer",
+    },
+    ".cm-foldPlaceholder": {
+      margin: "0 0.25rem",
+      padding: "0 0.375rem",
+      border: "1px solid var(--color-line)",
+      borderRadius: "0.375rem",
+      backgroundColor: "transparent",
+      color: "var(--color-fg-muted)",
+    },
     // Find in note (Mod-F): the panel and the matches follow the application theme.
     ".cm-panels": {
       backgroundColor: "var(--color-surface-overlay)",
@@ -206,6 +225,11 @@ const searchPhrases = () => ({
   replace: i18n.t("editor.find.replace"),
   "replace all": i18n.t("editor.find.replaceAll"),
   close: i18n.t("editor.find.close"),
+  // Folding.
+  "Fold line": i18n.t("editor.fold.collapse"),
+  "Unfold line": i18n.t("editor.fold.expand"),
+  unfold: i18n.t("editor.fold.expand"),
+  "folded code": i18n.t("editor.fold.expand"),
 })
 
 const editableCompartment = new Compartment()
@@ -362,7 +386,7 @@ export function SourceEditor({
         search({ top: true }),
         EditorState.phrases.of(searchPhrases()),
         indentUnit.of("\t"),
-        markdown(),
+        sourceFolding(),
         editableCompartment.of(editableExtension(editable)),
         pluginExtensionsCompartment.of(pluginCodeMirrorExtensions),
         syntaxHighlighting(markdownHighlight),
@@ -381,6 +405,7 @@ export function SourceEditor({
             selectionRef.current = { from: range.from, to: range.to }
             onSelectionChangeRef.current?.(selectionRef.current)
           }
+          if (update.docChanged) notifyOutlineChanged()
           if (!update.docChanged || applyingExternalValueRef.current) return
           onLocalEditRef.current?.()
           scheduleChange(update.state.doc)
@@ -438,6 +463,26 @@ export function SourceEditor({
         history: view.state.toJSON({ history: historyField }).history,
       }),
     }
+    const headings = () => markdownHeadings(view.state.doc.toString())
+    const unregisterOutline = registerOutlineSource(parent, {
+      headings,
+      reveal: (index) => {
+        const heading = headings()[index]
+        if (heading) revealSourceLine(view, heading.line)
+      },
+    })
+    // Heading and block links, sent by anchor navigation.
+    const navigate = (event: Event) => {
+      const anchor = (event as CustomEvent<string>).detail.slice(1).trim().toLowerCase()
+      const block = (event as CustomEvent<string>).detail.startsWith("^")
+      const lines = view.state.doc.toString().split("\n")
+      const line = block
+        ? lines.findIndex((text) => text.trimEnd().toLowerCase().endsWith(`^${anchor}`))
+        : (headings().find((heading) => heading.text.toLowerCase() === anchor)?.line ?? -1)
+      if (line >= 0) revealSourceLine(view, line)
+    }
+    parent.addEventListener("amby:navigate-markdown-anchor", navigate)
+
     if (viewSession) {
       viewSession.mounted = mounted
       if (viewSession.saved === savedView) delete viewSession.saved
@@ -445,6 +490,8 @@ export function SourceEditor({
 
     return () => {
       if (viewSession?.mounted === mounted) delete viewSession.mounted
+      unregisterOutline()
+      parent.removeEventListener("amby:navigate-markdown-anchor", navigate)
       flushChange()
       view.destroy()
       viewRef.current = null
@@ -559,5 +606,5 @@ export function SourceEditor({
     }
   }, [editorRef, flushChange])
 
-  return <div ref={containerRef} className="amby-source-editor relative min-h-[360px]" />
+  return <div ref={containerRef} className="amby-source-editor relative -ml-5 min-h-[360px]" />
 }

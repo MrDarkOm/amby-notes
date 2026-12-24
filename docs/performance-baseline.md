@@ -211,10 +211,12 @@ What still grows with the vault, and why:
 ## 0.1.11 reference values — 2026-12-23
 
 MacBook with 10 cores and 16 GB, macOS arm64. `8c1c7955` against `be64cec4` (2026-12-20), alternating. Generated vaults of
-`run-scale-benchmark.mjs`; medians of at least three runs, the first run is kept apart. No reproducible increase above 10%,
-so these are the values the next release is compared with. A rise above 10% that repeats has to be explained.
+`run-scale-benchmark.mjs`; medians of at least three runs, the first run is kept apart. In the launches nothing repeats above 10%. Two values are above it
+and stay open: the first page of a 10,000 by 60 database (2.14 to 2.38 ms) and its next page (3.17 to 3.60 ms), with partly
+overlapping ranges. The next release is compared with the newest table of each kind; a rise above 10% that repeats has to be explained.
+Raw data: `.release-evidence/card20/` and `.release-evidence/card38/` on the measuring Mac (not in git).
 
-Installed launch: production interface and release profile, isolated settings, from process start until the restored note can
+Launch: production interface and release profile in a local build with the measuring feature (not an installed copy), isolated settings, from process start until the restored note can
 be edited. Memory is the host process only, without WebKit's processes.
 
 | Notes   | First launch (index is built) | Next launches | Tree is visible | Memory |
@@ -223,7 +225,22 @@ be edited. Memory is the host process only, without WebKit's processes.
 | 50,000  | 18.8 s                        | 4.7 s         | 3.4 s           | 382 MB |
 | 100,000 | 36.5 s                        | 8.3 s         | 6.4 s           | 643 MB |
 
-The first-launch column is one sample. At 100,000 notes run each version in its own block: when two versions alternate,
+After card 38 (2026-12-23, `37ec254d` with the change of `1a76257e`, same Mac and script; first launches with the files in the system
+cache, two runs; 10,000 notes were not measured again). These rows replace the ones above:
+
+| Notes   | First launch | Next launches | Tree is visible | Memory |
+| ------- | ------------ | ------------- | --------------- | ------ |
+| 50,000  | 5.7 s        | 1.4 s         | 1.2 s           | 454 MB |
+| 100,000 | 11.0 s       | 2.3 s         | 1.9 s           | 793 MB |
+
+Memory is 19% and 23% higher than in the first table, but Amby does not hold more data (100,000 notes, `be64cec4` against `d37df0d7`,
+macOS 27, three runs each). About 13 MB of the allocator's memory is in use in both. The rest was freed after the opening: macOS keeps
+large freed blocks, 480 MB of them now and 230 to 460 MB before, and a 40-line C program shows the same. With that store switched
+off (`MallocLargeCache=0`, for measuring only) both versions stay at 300 to 320 MB, and the peak footprint is 376 MB instead of up to 446 MB.
+`malloc_zone_pressure_relief` returns nothing on this system. Compare memory between versions with the store switched off. The same
+runs opened 100,000 notes in 2.3 to 2.5 s on `d37df0d7`, when the Mac was quiet.
+
+In the first table the first-launch column is one sample. At 100,000 notes run each version in its own block: when two versions alternate,
 each pushes the files of the other out of the system's cache and a launch takes 12 to 18 s in either.
 
 | Backend phase                                    | 10,000        | 50,000 | 100,000                     |
@@ -232,15 +249,20 @@ each pushes the files of the other out of the system's cache and a launch takes 
 | Search (whole phase; p95 of one query at 10,000) | 0.54 s, 25 ms | 1.7 s  | 3.1 s                       |
 | Tree build                                       | 26 ms         | 127 ms | 266 ms                      |
 | Cold open                                        | 2.1 s         | 12.8 s | not conclusive (32 to 46 s) |
+| Refresh after 1 changed note                     | 9 ms          | 40 ms  | 80 ms                       |
+| Refresh after 100 changed notes                  | 65 ms         | 131 ms | 183 ms                      |
 
-- **Missing and duplicate IDs** (50,000 notes, 1,000 changed outside): the first open takes 22.8 s, the next ones 4.2 s, an
-  unchanged vault 3.4 s. The baseline differs by at most 3.5%.
-- **Database, 10,000 rows by 60 properties:** rebuild 5.6 s, first page 5.4 ms. Memory after the rebuild is about 400 MB, with
-  a peak of 756 MB during it. The 2.2 GB peak of the whole benchmark is the checksum of its own test, not the application.
+Warm open, search and cold open are the wall time of the whole benchmark process; tree build and the refreshes are timers inside it.
+These values were taken before card 38.
+
+- **Missing and duplicate IDs** (50,000 notes, 1,000 changed outside; median of three): the first open after the change takes 11.0 s,
+  the next ones 1.7 s, an unchanged vault 1.3 s. The two versions differ by at most 3.5%.
+- **Database, 10,000 rows by 60 properties:** rebuild 5.6 s, first page 5.4 ms. Memory after the rebuild was about 400 MB, with
+  a peak of 756 MB during it (read from the screen, not saved). The 2.2 GB peak of the whole benchmark is the checksum of its own test, not the application.
 - **Renaming a folder of 10,000 notes** takes 36 s in both versions: 978 notes are rewritten, each with its own disk flush.
 - **Installers** (0.1.9 → the last 0.1.10 betas; 0.1.11 has no installer yet): macOS arm64 32.0 → 34.8 MB, Windows x64 setup
-  28.5 → 31.2 MB, MSI 34.7 → 38.5 MB, AppImage x64 111.5 → 114.4 MB. That is 3 to 11%; 0.1.10 added the command line and MCP
-  programs to the installer. The size did not change between beta.9 and beta.11.
+  28.5 → 31.3 MB, MSI 34.7 → 38.5 MB, AppImage x64 111.5 → 114.4 MB. That is 3 to 11%; the cause was not
+  determined (0.1.9 already had the command line and MCP programs). The size did not change between beta.9 and beta.11.
 
 Decision: the reconciliation after applying synced changes and the read-back of footnotes stay as they are; no measurement
 shows them as a bottleneck. Keep the Mac awake (`caffeinate`) and the vaults out of Spotlight (`*.noindex`) while measuring.

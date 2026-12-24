@@ -1,4 +1,3 @@
-import { installNativeInsets } from "./native-insets"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { AnimatePresence, animate, useReducedMotion } from "motion/react"
@@ -31,6 +30,7 @@ import type { SpotlightCreateAction } from "../sidebar-search"
 import type { LayoutLeafItem } from "../split-tree"
 import type { RefreshSync } from "../sync/use-refresh-sync"
 import { useNoticesDockSummary } from "../sync/use-notices-dock-summary"
+import { useNoticesStackStore } from "../notices/use-notices-stack-store"
 import type { HelpContext } from "../help-modal"
 import type { Tab } from "../use-tabs-store"
 import { useTabsStore } from "../use-tabs-store"
@@ -49,9 +49,11 @@ import { useMobileChromeStore } from "./mobile-chrome-store"
 import { MobileSheet } from "./mobile-sheet"
 import { MobileSearchScreen } from "./mobile-search-screen"
 import { MobileHelpSheetContent } from "./mobile-help-sheet"
+import { MobileNoticesSheetContent } from "./mobile-notices-sheet"
 import { MobileVaultsSheetContent } from "./mobile-vault-picker"
 import { MobileSettingsScreen } from "./mobile-settings-screen"
 import { MobileTabsOverview } from "./mobile-tabs-overview"
+import { useNoteTextSize } from "./note-text-size"
 import { MobileNewTabScreen } from "./mobile-new-tab-screen"
 import { useNoteModulesStore } from "../note-modules/note-modules-store"
 import { searchNotes } from "@/lib/storage"
@@ -189,6 +191,14 @@ export function WorkspaceMobileLayout({
   const chromeTitle = useMobileChromeStore((s) => s.title)
   const chromeCrumbs = useMobileChromeStore((s) => s.crumbs)
   const noticesSummary = useNoticesDockSummary()
+  // A toast asks for the stack of the desktop; on the phone the cards are in the sheet.
+  const stackRequested = useNoticesStackStore((s) => s.isOpen)
+  React.useEffect(() => {
+    if (!stackRequested) return
+    useNoticesStackStore.getState().close()
+    openSheet("notices")
+  }, [stackRequested, openSheet])
+  const noteTextSize = useNoteTextSize((s) => s.size)
   useKeyboardViewport()
   const keyboardOpen = useMobileKeyboardStore(selectKeyboardOpen)
   const keyboardCompact = useMobileKeyboardStore(selectKeyboardCompact)
@@ -222,8 +232,6 @@ export function WorkspaceMobileLayout({
     registerScrollListener(onScrollPosition)
     return () => registerScrollListener(null)
   }, [registerScrollListener, onScrollPosition])
-
-  React.useLayoutEffect(() => installNativeInsets(), [])
 
   // Portalled menus and dialogs are siblings of the shell, so mobile.css keys them on this body
   // marker. A `body:has([data-mobile-shell])` rule would restyle the whole page on every DOM change.
@@ -393,7 +401,16 @@ export function WorkspaceMobileLayout({
     ) : undefined
 
   return (
-    <div data-mobile-shell="" data-help-area="content" className="amby-mobile-shell">
+    <div
+      data-mobile-shell=""
+      data-help-area="content"
+      className="amby-mobile-shell"
+      style={
+        noteTextSize === null
+          ? undefined
+          : ({ "--editor-font-size": `${noteTextSize}px` } as React.CSSProperties)
+      }
+    >
       {keyboardCompact ? null : (
         <HeaderIslands
           title={title}
@@ -668,13 +685,10 @@ export function WorkspaceMobileLayout({
         ) : null}
 
         {activeSheet === "notices" ? (
-          <div className="amby-mobile-sheet-list">
-            <p className="amby-mobile-sheet-hint">
-              {noticesSummary && noticesSummary.count > 0
-                ? t("mobile.sheets.noticesCount", { count: noticesSummary.count })
-                : t("mobile.sheets.noticesEmpty")}
-            </p>
-          </div>
+          <MobileNoticesSheetContent
+            onClose={closeSheet}
+            onOpenSync={() => openMobileSettings("sync")}
+          />
         ) : null}
 
         {activeSheet === "help" ? <MobileHelpSheetContent onClose={closeSheet} /> : null}

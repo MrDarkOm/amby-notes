@@ -1173,6 +1173,11 @@ export const ja = {
     },
   },
   startup: {
+    oldWebView: {
+      title: "Android System WebView を更新してください",
+      line: "スマートフォンのこのシステムコンポーネントが古いため、Amby を起動できません。Google Play を開き、Android System WebView と Google Chrome を更新してから、もう一度 Amby を起動してください。",
+      safe: "ノートは変更されていません。",
+    },
     recover: "Amby の復旧が必要です",
     title: "アプリの起動を完了できませんでした。",
     description:
@@ -2074,6 +2079,7 @@ export const ja = {
       "# Amby へようこそ\n\nこれはウェブプレビューです。ノートをファイルシステムに保存するには、デスクトップアプリを開いてください。\n\nここに思いを書き始めましょう…",
   },
   infoPanel: {
+    outline: "アウトライン",
     groups: {
       dormantTitle: "ヘッダーにないもの",
       restore: "元に戻す",
@@ -3057,6 +3063,10 @@ export const ja = {
     unlink: "リンクを解除",
     placeholder: "書き始めましょう…",
     slashHint: "/ を押すとコマンドを表示",
+    fold: {
+      collapse: "セクションを折りたたむ",
+      expand: "セクションを展開",
+    },
     find: {
       placeholder: "ノート内を検索",
       count: "{{total}}件中{{current}}件目",
@@ -3203,6 +3213,13 @@ export const ja = {
       untitled: "ページ {{number}}",
       addMenu: "追加",
       add: "ページを追加",
+      fromTemplate: "テンプレートからページを作成",
+      fromTemplateHint:
+        "ページは最後のページの後に追加されます。テンプレートのプロパティはコピーされません。",
+      noTemplates:
+        "テンプレートはまだありません。「テンプレートからノートを作成」で最初のテンプレートを作成してください。",
+      fromTemplateFailed:
+        "ページを追加できませんでした。ノートとテンプレートは変更されていません。",
       addView: "データベースビューを追加",
       empty: "空のページです。書き始めましょう",
       delete: "ページを削除",
@@ -3814,6 +3831,8 @@ export const ja = {
     identityReadOnly: "amby-idを特定できませんでした。YAMLまたはIDの競合を修正してください。",
     losslessSourceOnly:
       "このノートはソースモードで開いています。ビジュアルエディターでは損失なしに保存できないMarkdown（リンク定義や混在した改行コードなど）が含まれています。",
+    tooLargeForPhone:
+      "このノートはソースモードで開いています。スマートフォンのビジュアルエディターには大きすぎます。テキストは編集できます。",
     invalidFrontmatter:
       "YAMLが正しくありません。プロパティは利用できませんが、テキストは編集できます。",
     unterminatedFrontmatter:
@@ -4810,6 +4829,10 @@ export const ja = {
     retry: "再試行",
   },
   mobile: {
+    hints: {
+      favorites: "ノートを長押しして「ブックマークに追加」を選びます",
+      databases: "データベースはパソコンで作成します。",
+    },
     navigation: {
       label: "下部ナビゲーション",
       history: "移動履歴",
@@ -4845,8 +4868,6 @@ export const ja = {
       hide: "キーボードを隠す",
     },
     sheets: {
-      noticesEmpty: "新しい通知はありません。",
-      noticesCount: "通知 {{count}} 件",
       newNote: "新規ノート",
       newFolder: "新規フォルダー",
       fromTemplate: "テンプレートからノート…",

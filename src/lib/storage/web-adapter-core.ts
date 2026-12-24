@@ -933,7 +933,7 @@ export class WebAdapterCore implements StoragePort {
       generation: 0,
       vaultPath: WEB_VAULT,
       tree: webTreeWithBundleMembers(tree),
-      sync: { inserted: 0, updated: 0, deleted: 0, warnings: [], pathToId: {} },
+      sync: { inserted: 0, updated: 0, deleted: 0, warnings: [] },
     }
   }
 
@@ -1114,6 +1114,10 @@ export class WebAdapterCore implements StoragePort {
   // The note modules render templates and read their settings in Rust; the browser adapter
   // has neither, so it says so instead of creating a different note.
   async listNoteTemplates(): Promise<NoteTemplate[]> {
+    throw new StorageOperationError("operationFailed", "Templates require the desktop runtime")
+  }
+
+  async readNoteTemplate(): Promise<string> {
     throw new StorageOperationError("operationFailed", "Templates require the desktop runtime")
   }
 

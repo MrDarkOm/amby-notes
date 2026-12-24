@@ -85,7 +85,7 @@ const loaded = {
   vaultPath: "/vault",
   generation: 7,
   tree,
-  sync: { inserted: 0, updated: 0, deleted: 0, warnings: [], pathToId: {} },
+  sync: { inserted: 0, updated: 0, deleted: 0, warnings: [] },
 }
 
 beforeEach(() => {
@@ -306,7 +306,7 @@ describe("a note deleted on another computer while open", () => {
                   { kind: "remove", parentPath: "/vault/Folder", paths: ["/vault/Folder/Note.md"] },
                 ],
               },
-              sync: { inserted: 0, updated: 0, deleted: 0, warnings: [], pathToId: {} },
+              sync: { inserted: 0, updated: 0, deleted: 0, warnings: [] },
             }
           : null,
       )

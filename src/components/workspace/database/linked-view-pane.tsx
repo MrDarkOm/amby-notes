@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { useEditorSurfaceProfile } from "../editor/editor-surface-profile"
 import { useTranslation } from "react-i18next"
 import { ArrowDownUp, Filter, Maximize2, Plus, Search, SlidersHorizontal, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -92,7 +93,7 @@ export function LinkedViewPane({
   view,
   views,
   noteId,
-  editable,
+  editable: editableProp,
   tabs,
   focusNameSignal,
   minHeight,
@@ -105,6 +106,9 @@ export function LinkedViewPane({
   onSettingsOpenChange,
 }: LinkedViewPaneProps) {
   const { t } = useTranslation()
+  // Phone databases are read-only, also when embedded in a note.
+  const touch = useEditorSurfaceProfile() === "touch"
+  const editable = editableProp && !touch
   const hostId = React.useId()
   const runtime = useDatabaseStore((state) => state.runtime)
   const catalogStatus = useDatabaseStore((state) => state.catalogStatus)
@@ -615,7 +619,7 @@ export function LinkedViewPane({
           </PopoverAnchor>
           <PopoverContent
             align="end"
-            className="w-md max-w-[calc(100vw-2rem)] p-3"
+            className="max-h-(--radix-popover-content-available-height) w-md max-w-[calc(100vw-2rem)] overflow-y-auto p-3"
             aria-label={queryPanel === "sort" ? t("databaseSort.title") : t("databaseFilter.title")}
             onKeyDown={(event) => event.stopPropagation()}
           >
@@ -701,7 +705,7 @@ export function LinkedViewPane({
             contextPageId={noteId}
             enabled={enabled}
             onRowSelect={open}
-            onMoveRow={moveRowToGroup}
+            onMoveRow={touch ? undefined : moveRowToGroup}
             colorColumns={settings.colorColumns}
             groupDisplay={groupDisplay}
             onCreateCard={canCreate ? (laneKey) => createRecord(laneKey) : undefined}
@@ -793,7 +797,7 @@ function BoardHostLayout(props: {
   contextPageId?: string
   enabled: boolean
   onRowSelect: (row: DatabaseRow) => void
-  onMoveRow: (row: DatabaseRow, laneKey: string) => Promise<void>
+  onMoveRow?: (row: DatabaseRow, laneKey: string) => Promise<void>
   onCreateCard?: (laneKey: string) => void | Promise<void>
   colorColumns: boolean
   groupDisplay: GroupDisplay

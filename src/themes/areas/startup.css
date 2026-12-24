@@ -1,10 +1,16 @@
 @layer components {
   /* Keep the pre-vault panel fitted to the window and scroll longer steps from the top. */
+  /* The system bars of a phone lie over the page; the spacing is zero elsewhere. */
+  .amby-startup-header {
+    box-sizing: content-box;
+    padding-top: var(--amby-safe-top);
+  }
+
   .amby-startup-content {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    padding: 0.75rem 1rem 1rem;
+    padding: 0.75rem 1rem calc(1rem + var(--amby-safe-bottom));
   }
 
   .amby-startup-panel {

@@ -203,7 +203,18 @@ pub fn unfinished_id_migrations(vault: &Path) -> Result<Vec<IdMigrationRecovery>
                     IdMigrationStatus::Planned | IdMigrationStatus::InProgress
                 ) =>
             {
-                Some(recovery_from_journal(&path, &journal))
+                // Saved, but its paths were refused before anything was backed up or written:
+                // there is nothing to recover, and it could be neither resumed nor rolled back.
+                let untouched = journal.status == IdMigrationStatus::Planned
+                    && journal
+                        .files
+                        .iter()
+                        .all(|file| file.status == IdMigrationFileStatus::Pending);
+                if untouched && validate_migration_paths(vault, &path, &journal).is_err() {
+                    None
+                } else {
+                    Some(recovery_from_journal(&path, &journal))
+                }
             }
             _ => None,
         };
@@ -315,7 +326,8 @@ fn validate_migration_paths(
         if !sources.insert(source.clone()) || !backups.insert(backup.clone()) {
             return Err("Migration journal contains duplicate source or backup paths".into());
         }
-        if !source.is_file() || (backup.exists() && !backup.is_file()) {
+        // A note deleted since the journal was written has nothing left to migrate.
+        if !(source.is_file() || is_missing(&source)) || (backup.exists() && !backup.is_file()) {
             return Err("Migration source/backup must be a regular file".into());
         }
         if !is_amby_id(&file.id) {
@@ -324,6 +336,18 @@ fn validate_migration_paths(
         paths.push((source, backup));
     }
     Ok((backup_root, paths))
+}
+
+fn is_missing(path: &Path) -> bool {
+    fs::symlink_metadata(path).is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound)
+}
+
+/// Whether a journal can carry this note: not a link, and no name another system refuses. Such a
+/// note stays without an `amby-id`; planning it would stop the migration of the whole vault.
+fn is_migratable_path(vault: &Path, rel_path: &str) -> bool {
+    vault.canonicalize().is_ok_and(|root| {
+        confined_migration_relative_path(&root, rel_path, "Migration source").is_ok()
+    })
 }
 
 fn is_reserved_migration_source(path: &str) -> bool {
@@ -441,6 +465,9 @@ fn record_group(
 
 /// Publishes the raw bytes of a note as its backup; an existing backup is never replaced.
 fn back_up_note(source: &Path, backup: &Path) -> Result<(), String> {
+    if is_missing(source) {
+        return Ok(());
+    }
     let original = fs::read(source).map_err(|error| error.to_string())?;
     if let Some(parent) = backup.parent() {
         fs::create_dir_all(parent).map_err(|error| error.to_string())?;
@@ -451,13 +478,17 @@ fn back_up_note(source: &Path, backup: &Path) -> Result<(), String> {
     }
 }
 
-/// Writes the planned ID into a note whose bytes still equal its backup.
+/// Writes the planned ID into a note whose bytes still equal its backup. A note that was deleted,
+/// or that already carries the ID and was edited since, is done.
 fn write_planned_id(
     source: &Path,
     backup: &Path,
     file: &IdMigrationFile,
     version: u8,
 ) -> Result<(), String> {
+    if is_missing(source) {
+        return Ok(());
+    }
     let original = fs::read(backup).map_err(|error| error.to_string())?;
     let current = fs::read(source).map_err(|error| error.to_string())?;
     let outputs = migration_outputs(&original, &file.id, version)
@@ -466,6 +497,11 @@ fn write_planned_id(
         return Ok(());
     }
     if current != original {
+        let has_planned_id = std::str::from_utf8(&current)
+            .is_ok_and(|text| frontmatter::parse_markdown(text).note_id() == Some(&file.id));
+        if has_planned_id {
+            return Ok(());
+        }
         return Err(format!(
             "Refusing to overwrite a note changed after its migration backup: {}",
             file.path
@@ -557,6 +593,9 @@ fn migration_outputs(original: &[u8], id: &str, version: u8) -> Result<Vec<Vec<u
     Ok(outputs)
 }
 
+/// Restores the backups. Nothing changed since the migration is overwritten: after a stop an edited
+/// note keeps its text, so that the vault can be opened again; a finished migration is refused as a
+/// whole before the first write. A note deleted meanwhile stays deleted.
 pub fn rollback_migration_journal(
     vault: &Path,
     journal_path: &Path,
@@ -566,33 +605,47 @@ pub fn rollback_migration_journal(
     if matches!(journal.status, IdMigrationStatus::RolledBack) {
         return Ok(());
     }
+    // Every note is checked before the first one is written: a refusal half way would leave a
+    // journal that can be neither rolled back nor resumed.
+    let mut to_restore = HashSet::new();
     for (index, (source, backup)) in file_paths.iter().enumerate() {
         let file = &journal.files[index];
-        let file_path = file.path.clone();
-        let file_id = file.id.clone();
-        if matches!(file.status, IdMigrationFileStatus::RolledBack) {
+        if file.status == IdMigrationFileStatus::RolledBack || is_missing(source) {
             continue;
         }
         if !backup.is_file() {
-            if matches!(file.status, IdMigrationFileStatus::Pending) {
+            if file.status == IdMigrationFileStatus::Pending {
                 // No backup means this file has not reached a write boundary.
-                journal.files[index].status = IdMigrationFileStatus::RolledBack;
-                write_migration_journal(journal_path, journal)?;
                 continue;
             }
             return Err(format!("Migration backup is missing: {}", backup.display()));
         }
         let original = fs::read(backup).map_err(|error| error.to_string())?;
         let current = fs::read(source).map_err(|error| error.to_string())?;
-        if current != original {
-            let outputs = migration_outputs(&original, &file_id, journal.version)?;
-            if !outputs.contains(&current) {
-                return Err(format!(
-                    "Refusing to roll back a note changed after migration: {}",
-                    file_path
-                ));
+        if current == original {
+            continue;
+        }
+        if migration_outputs(&original, &file.id, journal.version)?.contains(&current) {
+            to_restore.insert(index);
+        } else if journal.status == IdMigrationStatus::Completed {
+            return Err(format!(
+                "Refusing to roll back a note changed after migration: {}",
+                file.path
+            ));
+        }
+    }
+    for (index, (source, backup)) in file_paths.iter().enumerate() {
+        if journal.files[index].status == IdMigrationFileStatus::RolledBack {
+            continue;
+        }
+        if to_restore.contains(&index) {
+            // Read again: the checks of a large vault take a while.
+            let original = fs::read(backup).map_err(|error| error.to_string())?;
+            let current = fs::read(source).map_err(|error| error.to_string())?;
+            let file = &journal.files[index];
+            if migration_outputs(&original, &file.id, journal.version)?.contains(&current) {
+                frontmatter::atomic_write_bytes(source, &original)?;
             }
-            frontmatter::atomic_write_bytes(source, &original)?;
         }
         journal.files[index].status = IdMigrationFileStatus::RolledBack;
         write_migration_journal(journal_path, journal)?;
@@ -656,7 +709,7 @@ pub fn preflight_vault(vault: &Path) -> Result<VaultPreflight, String> {
                     .push(format!("{id}: {first_path}, {rel_path}"));
             }
         }
-        if parsed.id.is_none() {
+        if parsed.id.is_none() && is_migratable_path(vault, &rel_path) {
             if frontmatter::body_with_id(&content, &Ulid::generate().to_string()).is_ok() {
                 planned.push(rel_path);
             } else {
@@ -725,7 +778,9 @@ pub fn apply_note_id_migration(vault: &Path, rel_path: &str) -> Result<(), Strin
     {
         return Ok(());
     }
-    if frontmatter::body_with_id(&content, &Ulid::generate().to_string()).is_err() {
+    if frontmatter::body_with_id(&content, &Ulid::generate().to_string()).is_err()
+        || !is_migratable_path(vault, rel_path)
+    {
         return Ok(());
     }
     apply_planned_id_writes(vault, &[rel_path.to_string()], &mut |_, _| {})?;
@@ -1149,6 +1204,114 @@ mod tests {
         fs::write(&edited, &originals[1]).unwrap();
         apply_migration_journal(&vault, &journal_path, &mut stored, &mut |_, _| {}).unwrap();
         assert_eq!(sources(&vault, &stored), migrated(&stored, &originals));
+        fs::remove_dir_all(vault).unwrap();
+    }
+
+    #[test]
+    fn a_note_edited_after_it_got_its_id_is_done_and_keeps_the_edit() {
+        let (vault, journal_path, mut journal, _) = stop_inside_a_group("group-edited-id");
+        // Written before the stop, not recorded yet, then edited in another application.
+        let edited = vault.join(&journal.files[2].path);
+        let mut text = fs::read_to_string(&edited).unwrap();
+        text.push_str("Added elsewhere\n");
+        fs::write(&edited, &text).unwrap();
+        apply_migration_journal(&vault, &journal_path, &mut journal, &mut |_, _| {}).unwrap();
+        assert_eq!(journal.status, IdMigrationStatus::Completed);
+        assert_eq!(fs::read_to_string(&edited).unwrap(), text);
+        fs::remove_dir_all(vault).unwrap();
+    }
+
+    #[test]
+    fn a_rollback_after_a_stop_leaves_edited_notes_as_they_are() {
+        let (vault, journal_path, mut journal, originals) = stop_inside_a_group("rollback-edited");
+        // One had only its backup, the other already had its ID.
+        let (plain, with_id) = (1, 2);
+        let mut texts = Vec::new();
+        for index in [plain, with_id] {
+            let path = vault.join(&journal.files[index].path);
+            let text = fs::read_to_string(&path).unwrap() + "Added elsewhere\n";
+            fs::write(&path, &text).unwrap();
+            texts.push(text.into_bytes());
+        }
+        rollback_migration_journal(&vault, &journal_path, &mut journal).unwrap();
+        assert_eq!(journal.status, IdMigrationStatus::RolledBack);
+        let mut expected = originals;
+        expected[with_id] = texts.pop().unwrap();
+        expected[plain] = texts.pop().unwrap();
+        assert_eq!(sources(&vault, &journal), expected);
+        fs::remove_dir_all(vault).unwrap();
+    }
+
+    #[test]
+    fn a_finished_migration_is_rolled_back_whole_or_not_at_all() {
+        let (vault, journal_path, mut journal) = planned_vault("rollback-whole", 5);
+        apply_migration_journal(&vault, &journal_path, &mut journal, &mut |_, _| {}).unwrap();
+        fs::write(vault.join(&journal.files[4].path), "# Edited\n").unwrap();
+        let before = sources(&vault, &journal);
+        let stored = fs::read(&journal_path).unwrap();
+        let error = rollback_migration_journal(&vault, &journal_path, &mut journal).unwrap_err();
+        assert!(error.contains("Refusing to roll back"), "{error}");
+        assert_eq!(sources(&vault, &journal), before);
+        assert_eq!(fs::read(&journal_path).unwrap(), stored);
+        fs::remove_dir_all(vault).unwrap();
+    }
+
+    #[test]
+    fn a_note_deleted_after_a_stop_blocks_neither_resume_nor_rollback() {
+        for rollback in [false, true] {
+            let (vault, journal_path, mut journal, _) = stop_inside_a_group("group-deleted");
+            let deleted: Vec<_> = journal.files[..4]
+                .iter()
+                .map(|file| vault.join(&file.path))
+                .collect();
+            for path in &deleted {
+                fs::remove_file(path).unwrap();
+            }
+            if rollback {
+                rollback_migration_journal(&vault, &journal_path, &mut journal).unwrap();
+            } else {
+                apply_migration_journal(&vault, &journal_path, &mut journal, &mut |_, _| {})
+                    .unwrap();
+            }
+            assert!(deleted.iter().all(|path| !path.exists()));
+            assert!(unfinished_id_migrations(&vault).unwrap().is_empty());
+            fs::remove_dir_all(vault).unwrap();
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_note_the_journal_cannot_name_is_left_out_and_does_not_block_the_vault() {
+        let vault = temp_vault("unusable-names");
+        let outside = temp_vault("unusable-names-outside");
+        fs::write(outside.join("Linked.md"), "# linked\n").unwrap();
+        std::os::unix::fs::symlink(outside.join("Linked.md"), vault.join("Linked.md")).unwrap();
+        fs::write(vault.join("At 10:30.md"), "# time\n").unwrap();
+        fs::write(vault.join("Plain.md"), "# plain\n").unwrap();
+
+        let result = apply_id_migration(&vault).unwrap();
+        assert_eq!(result.modified_paths, ["Plain.md"]);
+        apply_note_id_migration(&vault, "At 10:30.md").unwrap();
+        apply_note_id_migration(&vault, "Linked.md").unwrap();
+        assert!(unfinished_id_migrations(&vault).unwrap().is_empty());
+        assert_eq!(fs::read(vault.join("At 10:30.md")).unwrap(), b"# time\n");
+        assert_eq!(fs::read(outside.join("Linked.md")).unwrap(), b"# linked\n");
+        fs::remove_dir_all(vault).unwrap();
+        fs::remove_dir_all(outside).unwrap();
+    }
+
+    #[test]
+    fn a_journal_that_could_never_start_does_not_block_the_vault() {
+        let vault = temp_vault("never-started");
+        fs::write(vault.join("At 10:30.md"), "# time\n").unwrap();
+        let mut journal = pending_journal(".amby/backups/x", "At 10:30.md", "At 10:30.md");
+        let path = migration_directory(&vault).join("never.json");
+        write_migration_journal(&path, &journal).unwrap();
+        assert!(unfinished_id_migrations(&vault).unwrap().is_empty());
+        // Once something may have been written, it has to be recovered.
+        journal.status = IdMigrationStatus::InProgress;
+        write_migration_journal(&path, &journal).unwrap();
+        assert_eq!(unfinished_id_migrations(&vault).unwrap().len(), 1);
         fs::remove_dir_all(vault).unwrap();
     }
 

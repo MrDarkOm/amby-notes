@@ -1163,6 +1163,11 @@ export const en = {
     },
   },
   startup: {
+    oldWebView: {
+      title: "Update Android System WebView",
+      line: "Amby cannot start because this system component on the phone is out of date. Open Google Play, update Android System WebView and Google Chrome, then start Amby again.",
+      safe: "Your notes were not changed.",
+    },
     recover: "Amby needs to recover",
     title: "The app could not finish starting.",
     description:
@@ -2048,6 +2053,7 @@ export const en = {
       "# Welcome to Amby\n\nThis is a web preview. Open the desktop app to save notes to your filesystem.\n\nStart writing your thoughts here…",
   },
   infoPanel: {
+    outline: "Outline",
     groups: {
       dormantTitle: "Not in the header",
       restore: "Bring back",
@@ -3022,6 +3028,10 @@ export const en = {
     unlink: "Unlink",
     placeholder: "Start writing...",
     slashHint: "Press / for commands",
+    fold: {
+      collapse: "Collapse section",
+      expand: "Expand section",
+    },
     find: {
       placeholder: "Find in note",
       count: "{{current}} of {{total}}",
@@ -3164,6 +3174,11 @@ export const en = {
       untitled: "Page {{number}}",
       addMenu: "Add",
       add: "Add page",
+      fromTemplate: "Page from template",
+      fromTemplateHint:
+        "The page is added after the last one. The template's properties are not copied.",
+      noTemplates: "No templates yet. Create the first one with “Note from template”.",
+      fromTemplateFailed: "Could not add the page. The note and the template are unchanged.",
       addView: "Add database view",
       empty: "Empty page. Start writing",
       delete: "Delete page",
@@ -3691,6 +3706,8 @@ export const en = {
     identityReadOnly: "Could not determine amby-id: fix the YAML or the ID conflict.",
     losslessSourceOnly:
       "This note is open in Source mode: it contains Markdown the visual editor cannot save without loss (for example, link definitions or mixed line endings).",
+    tooLargeForPhone:
+      "This note is open in Source mode: it is too large for the visual editor on a phone. The text can be edited.",
     invalidFrontmatter: "Invalid YAML: properties are unavailable, the text can be edited.",
     unterminatedFrontmatter:
       "The YAML closing “---” is missing. The source is shown; properties are unavailable.",
@@ -4655,6 +4672,10 @@ export const en = {
     retry: "Try again",
   },
   mobile: {
+    hints: {
+      favorites: 'Touch and hold a note and choose "Add to bookmarks"',
+      databases: "Databases are created on your computer.",
+    },
     navigation: {
       label: "Bottom navigation",
       history: "Navigation history",
@@ -4691,9 +4712,6 @@ export const en = {
       hide: "Hide keyboard",
     },
     sheets: {
-      noticesEmpty: "No new notifications.",
-      noticesCount: "{{count}} notifications",
-      noticesCount_one: "{{count}} notification",
       newNote: "New note",
       newFolder: "New folder",
       fromTemplate: "Note from template…",

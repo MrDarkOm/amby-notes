@@ -503,3 +503,212 @@ fn an_unchanged_note_is_not_read_again() {
     drop(conn);
     fs::remove_dir_all(vault).unwrap();
 }
+
+/// What `list_databases` answers from a discovery, as the window receives it.
+fn listed(discovery: DiscoveryResult) -> serde_json::Value {
+    let conn = rusqlite::Connection::open_in_memory().unwrap();
+    let summaries = crate::database::summary::list_database_summaries(&conn, discovery);
+    serde_json::to_value(summaries).unwrap()
+}
+
+fn assert_listing_equals_a_full_read(vault: &Path) -> serde_json::Value {
+    let full = listed(discover_vault(vault).unwrap());
+    assert_eq!(listed(discover_database_listing(vault).unwrap()), full);
+    full
+}
+
+#[test]
+fn the_database_listing_equals_a_full_read() {
+    let vault = temp_vault("listing");
+    let id = |index: usize| format!("01J000000000000000000001{index:02}");
+    write_manifest(&vault.join("Outer"), OUTER_ID, "Outer");
+    write_manifest(&vault.join("Outer/Inner"), INNER_ID, "Inner");
+    write_manifest(&vault.join("Outer copy"), OUTER_ID, "Outer");
+    write_manifest(&vault.join("Zed/Late"), &id(90), "Late");
+    fs::create_dir_all(vault.join("Outer/Broken")).unwrap();
+    fs::write(vault.join("Outer/Broken/ambd.json"), b"{").unwrap();
+    let note = |path: &str, note_id: &str, title: &str| {
+        write_note(&vault.join(path), note_id, title);
+    };
+    let text = |path: &str, content: &[u8]| {
+        let path = vault.join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, content).unwrap();
+    };
+    note("Outer/Outer.md", &id(0), "Outer");
+    note("Outer/Inner/Inner.md", &id(1), "Inner");
+    note("Outer/Inner/Deep/Row.md", &id(2), "Row");
+    note("Outer/Same A.md", FIRST_NOTE_ID, "Same");
+    note("Outer/Same B.md", FIRST_NOTE_ID, "Same");
+    note("Outer copy/Same (conflict).md", FIRST_NOTE_ID, "Same");
+    note("Zed/Late/Row.md", "not-an-id", "Row");
+    note("Outer/Broken/Behind.md", &id(3), "Behind");
+    note("Loose/Same A.md", FIRST_NOTE_ID, "Same");
+    note("Outer other/Bad.md", "not-an-id", "Bad");
+    text("Outer/No id.md", b"text\n");
+    text("Outer/Malformed.md", b"---\n: [\n---\ntext\n");
+    text("Outer/Bytes.md", &[0xff, 0xfe]);
+    text("Outer/Metadata.md", &[0xff]);
+    text("Outer/.hidden/Bytes.md", &[0xff]);
+    text("Loose/Bytes.md", &[0xff]);
+    text("Bytes.md", &[0xff]);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::{symlink, PermissionsExt};
+        symlink("/etc/hosts", vault.join("Outer/Away.md")).unwrap();
+        symlink("/etc/hosts", vault.join("Loose/Away.md")).unwrap();
+        note("Outer/Closed.md", &id(4), "Closed");
+        fs::set_permissions(
+            vault.join("Outer/Closed.md"),
+            fs::Permissions::from_mode(0o000),
+        )
+        .unwrap();
+    }
+    let listing = assert_listing_equals_a_full_read(&vault).to_string();
+    for code in [
+        "BrokenNote",
+        "InvalidNoteId",
+        "DuplicateNoteId",
+        "DuplicateNoteTitle",
+        "NestedBoundary",
+    ] {
+        assert!(listing.contains(code), "{code}");
+    }
+
+    // Renamed, removed and new files between two listings.
+    fs::rename(vault.join("Loose/Same A.md"), vault.join("Outer/Moved.md")).unwrap();
+    fs::remove_file(vault.join("Outer/Bytes.md")).unwrap();
+    note("Outer/Inner/New.md", "not-an-id", "New");
+    assert_listing_equals_a_full_read(&vault);
+    fs::remove_dir_all(vault).unwrap();
+}
+
+#[test]
+fn the_listing_of_a_database_at_the_vault_root_equals_a_full_read() {
+    let vault = temp_vault("listing-root");
+    write_manifest(&vault, OUTER_ID, "Root");
+    write_manifest(&vault.join("Copy"), OUTER_ID, "Copy");
+    write_note(&vault.join("A.md"), FIRST_NOTE_ID, "A");
+    write_note(&vault.join("Copy/B.md"), FIRST_NOTE_ID, "B");
+    let listing = assert_listing_equals_a_full_read(&vault).to_string();
+    assert!(listing.contains("DuplicateNoteId"));
+    fs::remove_dir_all(vault).unwrap();
+}
+
+#[test]
+fn the_database_listing_does_not_read_notes_outside_databases() {
+    let vault = temp_vault("listing-not-read");
+    write_manifest(&vault.join("Db"), OUTER_ID, "Db");
+    fs::write(vault.join("Db/Inside.md"), [0xff]).unwrap();
+    fs::create_dir_all(vault.join("Loose")).unwrap();
+    fs::write(vault.join("Loose/Outside.md"), [0xff]).unwrap();
+    // A note that is read and is not text shows up as a diagnostic.
+    let found = discover_database_listing(&vault).unwrap();
+    assert_eq!(
+        found
+            .diagnostics
+            .iter()
+            .map(|diagnostic| diagnostic.path.as_str())
+            .collect::<Vec<_>>(),
+        ["Db/Inside.md"]
+    );
+    fs::remove_dir_all(vault).unwrap();
+}
+
+/// The parent and the depth of a note, looked up folder by folder for each note on its own.
+fn parent_by_walking(
+    note: &DiscoveredNote,
+    notes: &[DiscoveredNote],
+    root: Option<&Path>,
+) -> Option<PathBuf> {
+    let mut folder = note.path.parent()?.to_path_buf();
+    while root.is_none_or(|root| folder.starts_with(root)) {
+        let main = folder.join(format!("{}.md", folder.file_name()?.to_string_lossy()));
+        if main != note.path && notes.iter().any(|other| other.path == main) {
+            return Some(main);
+        }
+        if root == Some(folder.as_path()) {
+            break;
+        }
+        folder = folder.parent()?.to_path_buf();
+    }
+    None
+}
+
+#[test]
+fn every_note_gets_the_parent_and_depth_of_its_folders() {
+    let vault = temp_vault("parents");
+    write_manifest(&vault.join("A/Outer"), OUTER_ID, "Outer");
+    write_manifest(&vault.join("A/Outer/Inner"), INNER_ID, "Inner");
+    write_manifest(
+        &vault.join("A/Outer/Bare/Late"),
+        "01J00000000000000000000190",
+        "Late",
+    );
+    let paths = [
+        "Top.md",
+        "A/A.md",
+        "A/Loose.md",
+        "A/B/Plain.md",
+        "A/B/C/C.md",
+        "A/B/C/Row.md",
+        "A/B/C/D/D.md",
+        "A/B/C/D/E/Deep.md",
+        "A/Outer/Outer.md",
+        "A/Outer/Row.md",
+        "A/Outer/Group/Group.md",
+        "A/Outer/Group/In group.md",
+        "A/Outer/Group/Sub/Far.md",
+        "A/Outer/Inner/Inner.md",
+        "A/Outer/Inner/Row.md",
+        "A/Outer/Inner/X/X.md",
+        "A/Outer/Inner/X/Y/Row.md",
+        "A/Outer/Bare/Late/Row.md",
+        "v1.5/v1.5.md",
+        "v1.5/Note.md",
+        "Имя/Имя.md",
+        "Имя/Строка.md",
+        "Case/case.md",
+        "Case/Row.md",
+    ];
+    for (index, path) in paths.iter().enumerate() {
+        write_note(
+            &vault.join(path),
+            &format!("01J000000000000000000003{index:02}"),
+            path,
+        );
+    }
+    let vault = vault.canonicalize().unwrap();
+    let notes = discover_vault(&vault).unwrap().notes;
+    assert_eq!(notes.len(), paths.len());
+    let by_path = |path: &Path| notes.iter().find(|note| note.path == path).unwrap();
+    let mut nested = 0;
+    for note in &notes {
+        let root = note
+            .owner_container_path
+            .as_ref()
+            .map(|root| vault.join(root));
+        let parent = parent_by_walking(note, &notes, root.as_deref());
+        let mut depth = 0;
+        let mut above = parent.clone();
+        while let Some(path) = above {
+            depth += 1;
+            above = parent_by_walking(by_path(&path), &notes, None);
+        }
+        nested = nested.max(depth);
+        let parent_id = parent.and_then(|path| by_path(&path).note_id.clone());
+        assert_eq!(
+            (&note.parent_note_id, note.depth),
+            (&parent_id, depth),
+            "{}",
+            note.relative_path
+        );
+    }
+    assert!(nested >= 3);
+    let owner = |path: &str| by_path(&vault.join(path)).owner_database_id.clone();
+    assert_eq!(owner("A/Outer/Inner/Inner.md").as_deref(), Some(OUTER_ID));
+    assert_eq!(owner("A/Outer/Inner/X/Y/Row.md").as_deref(), Some(INNER_ID));
+    assert_eq!(owner("A/Outer/Row.md").as_deref(), Some(OUTER_ID));
+    assert_eq!(owner("A/B/C/Row.md"), None);
+    fs::remove_dir_all(vault).unwrap();
+}

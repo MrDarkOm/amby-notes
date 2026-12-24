@@ -242,6 +242,7 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::mutations::ensure_bundle,
             commands::mutations::create_note,
             commands::note_templates::list_note_templates,
+            commands::note_templates::read_note_template,
             commands::note_templates::create_note_from_template,
             commands::note_templates::open_daily_note,
             commands::note_templates::create_note_template,

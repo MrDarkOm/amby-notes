@@ -37,23 +37,55 @@ pub(super) fn rebuild_projection(
     changed: Option<&[&str]>,
 ) -> Result<ProjectionReport, String> {
     init_schema(conn)?;
-    publish_discovery(conn, vault, discover_vault(vault)?, changed)
+    let discovery = discover_vault(vault)?;
+    let manifests = read_manifests(&discovery)?;
+    publish_discovery(conn, vault, discovery, manifests, None, changed)
 }
 
 /// The full rebuild of a vault whose index was just compared with the disk.
 pub(super) fn rebuild_indexed(conn: &Connection, vault: &Path) -> Result<ProjectionReport, String> {
     init_schema(conn)?;
     let indexed = crate::index::indexed_notes(conn)?;
-    publish_discovery(conn, vault, discover_indexed_vault(vault, &indexed)?, None)
+    let discovery = discover_indexed_vault(vault, &indexed)?;
+    let manifests = read_manifests(&discovery)?;
+    let inputs = load_inputs(&discovery, manifests.clone(), &HashSet::new())?;
+    // The index vouched for these notes, so nobody has seen yet that one cannot be read. Only a
+    // full read says why, and keeps what its database had published.
+    if !every_member_has_a_record(&discovery, &inputs) {
+        return rebuild_projection(conn, vault, None);
+    }
+    publish_discovery(conn, vault, discovery, manifests, Some(inputs), None)
+}
+
+fn every_member_has_a_record(discovery: &DiscoveryResult, inputs: &[DatabaseInput]) -> bool {
+    let records: HashMap<&str, HashSet<&str>> = inputs
+        .iter()
+        .map(|input| {
+            let ids = input.records.iter();
+            (
+                input.database.database_id.as_str(),
+                ids.map(|record| record.value.note_id.as_str()).collect(),
+            )
+        })
+        .collect();
+    discovery.notes.iter().all(|note| {
+        let (Some(owner), Some(id)) = (&note.owner_database_id, &note.note_id) else {
+            return true;
+        };
+        records
+            .get(owner.as_str())
+            .is_none_or(|ids| ids.contains(id.as_str()))
+    })
 }
 
 fn publish_discovery(
     conn: &Connection,
     vault: &Path,
     discovery: DiscoveryResult,
+    manifests: Vec<ParsedJson<DatabaseManifest>>,
+    loaded: Option<Vec<DatabaseInput>>,
     changed: Option<&[&str]>,
 ) -> Result<ProjectionReport, String> {
-    let manifests = read_manifests(&discovery)?;
     // An error freezes only the database whose container holds the faulty file.
     // Errors outside every database container (an unreadable note elsewhere in
     // the vault) never block publishing: they are still stored as diagnostics.
@@ -65,7 +97,10 @@ fn publish_discovery(
         }
         None => HashSet::new(),
     };
-    let inputs = load_inputs(&discovery, manifests, &kept)?;
+    let inputs = match loaded {
+        Some(inputs) => inputs,
+        None => load_inputs(&discovery, manifests, &kept)?,
+    };
     let preserved: HashSet<String> = frozen.intersection(&stored).cloned().collect();
     let published = preserved.is_empty()
         || inputs

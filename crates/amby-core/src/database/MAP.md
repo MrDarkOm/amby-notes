@@ -23,6 +23,7 @@ Owns database files, queries and projections. See [commands/database.rs](../../.
 - **Runtime/module state and events** — [runtime_state.rs](runtime_state.rs), [events.rs](events.rs)
 - **Command sequence (gate, generation, lock, projection refresh, notification)** — [mutation_run.rs](mutation_run.rs): `run_database_mutation` / `_exclusive` / `_read`, `DatabaseScope`, `ProjectionOutcome`, `ProjectionWarning`
 - **Lists the UI reads from the projection (database list, note context, properties, options)** — [summary.rs](summary.rs)
+- **Database list** — `discover_database_listing` (database folders only) in [discovery.rs](discovery.rs)
 
 `mutations/` keeps a flat public surface (`database::mutations::*`, re-exported from `mod.rs`):
 `types.rs` request/result types; `create.rs` create/rename database; `property_create.rs`,

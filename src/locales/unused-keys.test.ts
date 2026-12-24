@@ -27,7 +27,10 @@ const sourceFiles = (dir: string): string[] =>
  * prefix counts as used. Add a prefix here only when a key is built in a way that scan cannot
  * see (for example from two variables), and say where it is built.
  */
-const manualDynamicPrefixes: readonly string[] = []
+const manualDynamicPrefixes: readonly string[] = [
+  // Read as an object by src/lib/old-webview-screen.ts, before i18n can run.
+  "startup.oldWebView.",
+]
 
 const pluralSuffix = /_(?:zero|one|two|few|many|other)$/u
 

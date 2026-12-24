@@ -1185,6 +1185,11 @@ export const ptBR = {
     },
   },
   startup: {
+    oldWebView: {
+      title: "Atualize o Android System WebView",
+      line: "O Amby não pode ser iniciado porque este componente do sistema está desatualizado no celular. Abra o Google Play, atualize o Android System WebView e o Google Chrome e inicie o Amby novamente.",
+      safe: "Suas notas não foram alteradas.",
+    },
     recover: "O Amby precisa se recuperar",
     title: "O app não conseguiu terminar de iniciar.",
     description:
@@ -2095,6 +2100,7 @@ export const ptBR = {
       "# Boas-vindas ao Amby\n\nEsta é uma prévia na web. Abra o app para computador para salvar notas no seu sistema de arquivos.\n\nComece a escrever seus pensamentos aqui…",
   },
   infoPanel: {
+    outline: "Estrutura",
     groups: {
       dormantTitle: "Fora do cabeçalho",
       restore: "Trazer de volta",
@@ -3099,6 +3105,10 @@ export const ptBR = {
     unlink: "Remover link",
     placeholder: "Comece a escrever...",
     slashHint: "Pressione / para ver os comandos",
+    fold: {
+      collapse: "Recolher seção",
+      expand: "Expandir seção",
+    },
     find: {
       placeholder: "Buscar na nota",
       count: "{{current}} de {{total}}",
@@ -3245,6 +3255,12 @@ export const ptBR = {
       untitled: "Página {{number}}",
       addMenu: "Adicionar",
       add: "Adicionar página",
+      fromTemplate: "Página a partir de modelo",
+      fromTemplateHint:
+        "A página é adicionada depois da última. As propriedades do modelo não são copiadas.",
+      noTemplates: "Ainda não há modelos. Crie o primeiro em “Nota a partir de modelo”.",
+      fromTemplateFailed:
+        "Não foi possível adicionar a página. A nota e o modelo não foram alterados.",
       addView: "Adicionar visualização de banco de dados",
       empty: "Página vazia. Comece a escrever",
       delete: "Excluir página",
@@ -3858,6 +3874,8 @@ export const ptBR = {
     identityReadOnly: "Não foi possível determinar o amby-id: corrija o YAML ou o conflito de ID.",
     losslessSourceOnly:
       "Esta nota está aberta no modo Código-fonte: ela contém Markdown que o editor visual não consegue salvar sem perdas (por exemplo, definições de links ou finais de linha mistos).",
+    tooLargeForPhone:
+      "Esta nota está aberta no modo Código-fonte: ela é grande demais para o editor visual no celular. O texto pode ser editado.",
     invalidFrontmatter:
       "YAML inválido: as propriedades estão indisponíveis, mas o texto pode ser editado.",
     unterminatedFrontmatter:
@@ -4858,6 +4876,10 @@ export const ptBR = {
     retry: "Tentar novamente",
   },
   mobile: {
+    hints: {
+      favorites: 'Toque e segure uma nota e escolha "Adicionar aos marcadores"',
+      databases: "Os bancos de dados são criados no computador.",
+    },
     navigation: {
       label: "Navegação inferior",
       history: "Histórico de navegação",
@@ -4895,10 +4917,6 @@ export const ptBR = {
       hide: "Ocultar teclado",
     },
     sheets: {
-      noticesEmpty: "Nenhuma notificação nova.",
-      noticesCount: "{{count}} notificações",
-      noticesCount_one: "{{count}} notificação",
-      noticesCount_many: "{{count}} notificações",
       newNote: "Nova nota",
       newFolder: "Nova pasta",
       fromTemplate: "Nota de modelo…",

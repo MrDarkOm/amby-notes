@@ -354,16 +354,18 @@ fn restore(root: &Path, path: &str) -> Result<(Outcome, Vec<Step>), &'static str
     if !source.exists() {
         return Err("notFound");
     }
-    let target = if source.is_file() {
-        archive::restore_places(root, &id)
-            .map_err(|_| "mutationConflict")?
-            .1
-    } else {
-        let original = archive::original_path(root, &id);
-        let wanted =
-            durable::guarded_path(root, &original, "restore").map_err(|_| "accessDenied")?;
-        free_at(&wanted)?
-    };
+    let places = archive::free_places(root, &id);
+    if places.is_empty() {
+        return Err("mutationConflict");
+    }
+    // A folder that differs only in letter case on the disk is not a place the journal accepts.
+    let target = places
+        .into_iter()
+        .find(|place| {
+            relative(root, place)
+                .is_ok_and(|place| durable::guarded_path(root, &place, "restore").is_ok())
+        })
+        .ok_or("accessDenied")?;
     let mut steps =
         journal::movement(root, &source, &source, &target, false).map_err(|_| "accessDenied")?;
     paths::confine_rel_no_symlinks(root, ".amby/archive/.meta").map_err(|_| "accessDenied")?;

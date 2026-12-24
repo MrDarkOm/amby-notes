@@ -487,7 +487,7 @@ export async function openWideDatabase(
               icon: "database",
             },
           ],
-          sync: { inserted: 0, updated: 0, deleted: 0, warnings: [], pathToId: {} },
+          sync: { inserted: 0, updated: 0, deleted: 0, warnings: [] },
         }),
         get_database_module_state: (): DatabaseModuleState => ({
           enabled: true,

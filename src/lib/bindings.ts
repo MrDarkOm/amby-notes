@@ -184,6 +184,11 @@ export const commands = {
 	ensureBundle: (path: string, options?: InvokeOptions) => typedError<MutationOutcome, string>(__TAURI_INVOKE("ensure_bundle", { path }, options)),
 	createNote: (parentPath: string, name: string, options?: InvokeOptions) => typedError<MutationOutcome, StorageError>(__TAURI_INVOKE("create_note", { parentPath, name }, options)),
 	listNoteTemplates: (options?: InvokeOptions) => typedError<NoteTemplate[], StorageError>(__TAURI_INVOKE("list_note_templates", undefined, options)),
+	/**
+	 *  A template's text for a page of an open note: filled in like a new note, without the
+	 *  template's properties. Nothing is written; the editor adds the page.
+	 */
+	readNoteTemplate: (template: string, title: string, options?: InvokeOptions) => typedError<string, StorageError>(__TAURI_INVOKE("read_note_template", { template, title }, options)),
 	createNoteFromTemplate: (parentPath: string, name: string, template: string, options?: InvokeOptions) => typedError<MutationOutcome, StorageError>(__TAURI_INVOKE("create_note_from_template", { parentPath, name, template }, options)),
 	openDailyNote: (options?: InvokeOptions) => typedError<DailyNoteOutcome, StorageError>(__TAURI_INVOKE("open_daily_note", undefined, options)),
 	createNoteTemplate: (name: string, options?: InvokeOptions) => typedError<MutationOutcome, StorageError>(__TAURI_INVOKE("create_note_template", { name }, options)),
@@ -3342,7 +3347,6 @@ export type SyncReport = {
 	updated: number,
 	deleted: number,
 	warnings: string[],
-	pathToId: { [key in string]: string },
 };
 
 /**  The state of the connection as the interface needs it. No secrets. */

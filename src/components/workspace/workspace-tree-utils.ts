@@ -275,6 +275,46 @@ export function getPrimaryLayerForItem(
   return undefined
 }
 
+function withoutPrefixes(value: string): string {
+  const bare = value.replace(/^(?:(?:database|canvas|sketch):)+/u, "")
+  return bare.includes("\\") ? bare.replace(/\\/gu, "/") : bare
+}
+
+function withoutExtension(value: string): string {
+  const dot = value.lastIndexOf(".")
+  return dot >= 0 && dot < value.length - 1 ? value.slice(0, dot) : value
+}
+
+/**
+ * What the stored preferences can name, so that the many items no preference names are passed over
+ * without building their candidates. It may let through more than `getPrimaryLayerForItem` matches,
+ * never less. `null` when there is no preference at all.
+ */
+function primaryLayerNames(primaryLayers: Record<string, string>): ReadonlySet<string> | null {
+  const names = new Set<string>()
+  for (const [key, layer] of Object.entries(primaryLayers)) {
+    if (!layer) continue
+    const name = withoutPrefixes(key)
+    names.add(name)
+    if (!/\.(?:md|canvas|excalidraw)$/u.test(name)) continue
+    // A layer file names its document: `dir/stem.md` any `dir/stem.*`, and `dir/x/x.md` also `dir/x`.
+    const stem = withoutExtension(name)
+    names.add(stem)
+    const slash = stem.lastIndexOf("/")
+    const parent = stem.slice(0, Math.max(slash, 0))
+    const base = stem.slice(slash + 1)
+    if (parent === base || parent.endsWith(`/${base}`)) names.add(parent)
+  }
+  return names.size > 0 ? names : null
+}
+
+function mayHavePrimaryLayer(item: TreeItem, names: ReadonlySet<string>): boolean {
+  const { id, path } = item
+  const named = (value: string) => names.has(withoutPrefixes(value))
+  if (named(id) || named(withoutExtension(id))) return true
+  return Boolean(path) && (named(path) || named(withoutExtension(path)) || named(wsPathDir(path)))
+}
+
 /**
  * Return a new tree with icon overrides and primary layer types/icons applied at every level.
  * If an id has an entry in `overrides`, its icon is replaced.
@@ -285,10 +325,21 @@ export function applyIconOverrides(
   overrides: Record<string, string>,
   primaryLayers?: Record<string, string>,
 ): TreeItem[] {
+  const names = primaryLayers ? primaryLayerNames(primaryLayers) : null
+  if (!names && Object.keys(overrides).length === 0) return items
+  return applyToTree(items, overrides, primaryLayers, names)
+}
+
+function applyToTree(
+  items: TreeItem[],
+  overrides: Record<string, string>,
+  primaryLayers: Record<string, string> | undefined,
+  names: ReadonlySet<string> | null,
+): TreeItem[] {
   let changed = false
   const next = items.map((item) => {
     let nextItem = item
-    if (primaryLayers && item.type !== "folder") {
+    if (names && item.type !== "folder" && mayHavePrimaryLayer(item, names)) {
       const primary = getPrimaryLayerForItem(item, primaryLayers)
       if (primary) {
         const hasChildren = Boolean(item.children && item.children.length > 0)
@@ -323,7 +374,7 @@ export function applyIconOverrides(
     }
     const icon = overrides[nextItem.id] ?? nextItem.icon
     const children = nextItem.children
-      ? applyIconOverrides(nextItem.children, overrides, primaryLayers)
+      ? applyToTree(nextItem.children, overrides, primaryLayers, names)
       : undefined
     if (icon === nextItem.icon && children === nextItem.children && nextItem === item) return item
     changed = true

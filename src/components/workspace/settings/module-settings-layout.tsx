@@ -150,7 +150,9 @@ export function ModuleSettingsList({
               className="min-w-0 flex-1 shrink justify-start px-2 py-2 text-left text-sm/[inherit] font-normal"
             >
               <ModuleSettingsIcon id={module.id} className="size-4 shrink-0 text-fg-muted" />
-              <span className="min-w-0 flex-1 truncate text-ui text-fg">{label}</span>
+              <span className="min-w-0 flex-1 whitespace-normal break-words text-ui text-fg">
+                {label}
+              </span>
               {badge && <Badge className="shrink-0 rounded px-1.5 text-3xs">{badge}</Badge>}
             </Button>
             {status ? (

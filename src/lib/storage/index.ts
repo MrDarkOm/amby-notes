@@ -584,6 +584,8 @@ export const initWorkshop = (request: InitWorkshopRequest) => {
 }
 export type { NoteTemplate } from "./note-modules-port"
 export const listNoteTemplates = () => getAdapter().listNoteTemplates()
+export const readNoteTemplate = (template: string, title: string) =>
+  getAdapter().readNoteTemplate(template, title)
 export const createNoteFromTemplate = (parentPath: string, name: string, template: string) => {
   logger.info("storage.create_note_from_template", { parentPath, name })
   return getAdapter().createNoteFromTemplate(parentPath, name, template)

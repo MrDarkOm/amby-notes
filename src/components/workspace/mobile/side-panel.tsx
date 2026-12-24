@@ -104,8 +104,13 @@ export function SidePanel({
                   onOpenSplitDown: undefined,
                   onOpenInExplorer: undefined,
                   onOpenInNewWindow: undefined,
+                  // Canvases, sketches, databases and note layers are made on the computer.
                   onNewCanvas: undefined,
                   onNewSketch: undefined,
+                  onNewDatabase: undefined,
+                  onAttachCanvas: undefined,
+                  onAttachSketch: undefined,
+                  onAttachLayer: undefined,
                 }}
               />
             </div>

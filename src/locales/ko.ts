@@ -1155,6 +1155,11 @@ export const ko = {
     },
   },
   startup: {
+    oldWebView: {
+      title: "Android System WebView를 업데이트하세요",
+      line: "휴대폰의 이 시스템 구성 요소가 오래되어 Amby를 시작할 수 없습니다. Google Play를 열어 Android System WebView와 Google Chrome을 업데이트한 다음 Amby를 다시 시작하세요.",
+      safe: "노트는 변경되지 않았습니다.",
+    },
     recover: "Amby를 복구해야 합니다",
     title: "앱 시작을 완료하지 못했습니다.",
     description:
@@ -2049,6 +2054,7 @@ export const ko = {
       "# Amby에 오신 것을 환영합니다\n\n웹 미리보기입니다. 노트를 파일 시스템에 저장하려면 데스크톱 앱을 여세요.\n\n여기에 생각을 적어 보세요…",
   },
   infoPanel: {
+    outline: "개요",
     groups: {
       dormantTitle: "머리글에 없음",
       restore: "복원",
@@ -3017,6 +3023,10 @@ export const ko = {
     unlink: "링크 해제",
     placeholder: "작성을 시작하세요...",
     slashHint: "/ 를 눌러 명령 보기",
+    fold: {
+      collapse: "섹션 접기",
+      expand: "섹션 펼치기",
+    },
     find: {
       placeholder: "노트에서 찾기",
       count: "{{total}}개 중 {{current}}번째",
@@ -3163,6 +3173,11 @@ export const ko = {
       untitled: "페이지 {{number}}",
       addMenu: "추가",
       add: "페이지 추가",
+      fromTemplate: "템플릿으로 페이지 만들기",
+      fromTemplateHint:
+        "페이지는 마지막 페이지 뒤에 추가됩니다. 템플릿의 속성은 복사되지 않습니다.",
+      noTemplates: "아직 템플릿이 없습니다. ‘템플릿으로 노트 만들기’에서 첫 템플릿을 만드세요.",
+      fromTemplateFailed: "페이지를 추가할 수 없습니다. 노트와 템플릿은 변경되지 않았습니다.",
       addView: "데이터베이스 보기 추가",
       empty: "빈 페이지입니다. 글을 써 보세요",
       delete: "페이지 삭제",
@@ -3773,6 +3788,8 @@ export const ko = {
     identityReadOnly: "amby-id를 확인할 수 없습니다. YAML 또는 ID 충돌을 수정하세요.",
     losslessSourceOnly:
       "이 노트는 소스 모드로 열려 있습니다. 시각 편집기가 손실 없이 저장할 수 없는 Markdown(예: 링크 정의, 혼합된 줄바꿈)이 포함되어 있습니다.",
+    tooLargeForPhone:
+      "이 노트는 소스 모드로 열려 있습니다. 휴대폰의 시각 편집기에는 너무 큽니다. 텍스트는 편집할 수 있습니다.",
     invalidFrontmatter: "올바르지 않은 YAML: 속성을 사용할 수 없으며 텍스트는 편집할 수 있습니다.",
     unterminatedFrontmatter:
       "YAML 닫는 “---”가 없습니다. 소스를 표시하며 속성은 사용할 수 없습니다.",
@@ -4734,6 +4751,10 @@ export const ko = {
     retry: "다시 시도",
   },
   mobile: {
+    hints: {
+      favorites: '노트를 길게 누른 다음 "북마크에 추가"을(를) 선택하세요',
+      databases: "데이터베이스는 컴퓨터에서 만듭니다.",
+    },
     navigation: {
       label: "하단 탐색",
       history: "탐색 기록",
@@ -4769,8 +4790,6 @@ export const ko = {
       hide: "키보드 숨기기",
     },
     sheets: {
-      noticesEmpty: "새 알림이 없습니다.",
-      noticesCount: "알림 {{count}}개",
       newNote: "새 노트",
       newFolder: "새 폴더",
       fromTemplate: "템플릿으로 노트 만들기…",
