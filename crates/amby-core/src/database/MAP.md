@@ -18,7 +18,7 @@ Owns database files, queries and projections. See [commands/database.rs](../../.
 - **Layout v2 / backed-up upgrade** — [layout.rs](layout.rs), [layout/tests.rs](layout/tests.rs)
 - **Mutation history** (in memory; row creations too) — [history.rs](history.rs), [row_history.rs](row_history.rs); Status default in `format.rs`
 - **Value-batch journal / startup rollback** — [value_batch_recovery.rs](value_batch_recovery.rs)
-- **Relation journals / activation recovery** — [relation_recovery.rs](relation_recovery.rs), [relation_schema_recovery.rs](relation_schema_recovery.rs)
+- **Relation journals / activation recovery** — [values](relation_recovery.rs), [schemas](relation_schema_recovery.rs); [shared parts](relation_journal.rs)
 - **Relation picker search / reference lookup** — [relation_lookup.rs](relation_lookup.rs)
 - **Runtime/module state and events** — [runtime_state.rs](runtime_state.rs), [events.rs](events.rs)
 - **Command sequence (gate, generation, lock, projection refresh, notification)** — [mutation_run.rs](mutation_run.rs): `run_database_mutation` / `_exclusive` / `_read`, `DatabaseScope`, `ProjectionOutcome`, `ProjectionWarning`

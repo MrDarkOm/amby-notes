@@ -14,43 +14,29 @@ use super::mutations::{
     RelationPlannedWrite, UpdateDatabaseRelationValueRequest, UpdateDatabaseRelationValueResult,
 };
 use super::recovery_scope::{
-    BlockedDatabaseScope, BlockedRecoveryJournal, PendingJournalSummary, RecoveryNamespace,
+    BlockedDatabaseScope, BlockedRecoveryJournal, JournalState, PendingJournalSummary,
+    RecoveryNamespace,
 };
+use super::relation_journal::{
+    read_journal_entries, sync_directory, JournalFamily, JournalStep, LoadedJournal,
+    RecoveryJournal, RestoreStep,
+};
+use crate::durable::{valid_operation_id, valid_revision};
 use crate::frontmatter;
 
 const RECOVERY_ROOT: &str = ".amby/recovery/database_relations";
 
-use crate::durable::{self, valid_operation_id};
-
-const LABEL: &str = "Relation recovery";
-
-fn revision_is_valid(value: &str) -> bool {
-    durable::valid_revision(value)
-}
-
-fn relative_components(relative: &str) -> Result<Vec<&str>, Refusal> {
-    durable::relative_components(relative, LABEL).map_err(Refusal::storage)
-}
-
-fn guarded_path(vault: &Path, relative: &str) -> Result<PathBuf, Refusal> {
-    durable::guarded_path(vault, relative, LABEL).map_err(Refusal::storage)
-}
-
-fn relative_string(vault: &Path, path: &Path) -> Result<String, Refusal> {
-    durable::relative_string(vault, path, LABEL).map_err(Refusal::storage)
-}
-
-fn create_new(path: &Path, bytes: &[u8]) -> Result<(), Refusal> {
-    durable::create_new(path, bytes, LABEL).map_err(Refusal::storage)
-}
-
-fn sync_directory(path: &Path) -> Result<(), Refusal> {
-    durable::sync_directory(path).map_err(Refusal::storage)
-}
+const JOURNALS: JournalFamily = JournalFamily {
+    root: RECOVERY_ROOT,
+    label: "Relation recovery",
+    subject: "Relation",
+    namespace: RecoveryNamespace::Relation,
+    quarantined_event: "relation_orphan_backup_quarantined",
+};
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct RelationRecoveryStep {
+pub(super) struct RelationRecoveryStep {
     database_id: String,
     note_id: String,
     record_path: String,
@@ -64,7 +50,7 @@ struct RelationRecoveryStep {
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct RelationRecoveryJournal {
+pub(super) struct RelationRecoveryJournal {
     format: String,
     format_version: u64,
     operation_id: String,
@@ -77,12 +63,27 @@ struct RelationRecoveryJournal {
     extra: ExtraFields,
 }
 
-pub(super) struct RelationJournal {
-    vault: PathBuf,
-    path: PathBuf,
-    persisted_revision: String,
-    journal: RelationRecoveryJournal,
+impl RecoveryJournal for RelationRecoveryJournal {
+    const FAMILY: JournalFamily = JOURNALS;
+
+    fn read(path: &Path) -> Result<(Self, String), Refusal> {
+        read_journal_with_revision(path)
+    }
+
+    fn status(&self) -> &str {
+        &self.status
+    }
+
+    fn steps(&self) -> impl Iterator<Item = JournalStep<'_>> {
+        self.steps.iter().map(|step| JournalStep {
+            database_id: &step.database_id,
+            file_path: &step.record_path,
+            backup_path: &step.backup_path,
+        })
+    }
 }
+
+pub(super) type RelationJournal = LoadedJournal<RelationRecoveryJournal>;
 
 fn request_value(request: &UpdateDatabaseRelationValueRequest) -> Result<Value, Refusal> {
     serde_json::to_value(request).map_err(Refusal::from)
@@ -109,7 +110,7 @@ fn journal_path(vault: &Path, operation_id: &str) -> Result<PathBuf, Refusal> {
             "Invalid Relation operationId",
         ));
     }
-    guarded_path(vault, &format!("{RECOVERY_ROOT}/{operation_id}.json"))
+    JOURNALS.guarded_path(vault, &format!("{RECOVERY_ROOT}/{operation_id}.json"))
 }
 
 fn journal_bytes(journal: &RelationRecoveryJournal) -> Result<Vec<u8>, Refusal> {
@@ -147,7 +148,7 @@ fn validate_journal(journal: &RelationRecoveryJournal, path: &Path) -> Result<()
         || !frontmatter::is_amby_id(&request.database_id)
         || !frontmatter::is_amby_id(&request.note_id)
         || !frontmatter::is_amby_id(&request.property_id)
-        || !revision_is_valid(&request.expected_revision)
+        || !valid_revision(&request.expected_revision)
         || request
             .target_note_ids
             .iter()
@@ -163,11 +164,11 @@ fn validate_journal(journal: &RelationRecoveryJournal, path: &Path) -> Result<()
     let mut affected = BTreeSet::new();
     let mut revisions = BTreeSet::new();
     for (index, step) in journal.steps.iter().enumerate() {
-        let components = relative_components(&step.record_path)?;
+        let components = JOURNALS.relative_components(&step.record_path)?;
         if !frontmatter::is_amby_id(&step.database_id)
             || !frontmatter::is_amby_id(&step.note_id)
-            || !revision_is_valid(&step.original_revision)
-            || !revision_is_valid(&step.target_revision)
+            || !valid_revision(&step.original_revision)
+            || !valid_revision(&step.target_revision)
             || !matches!(step.status.as_str(), "planned" | "applied" | "rolledBack")
             || (journal.status == "completed" && step.status != "applied")
             || (journal.status == "rolledBack" && step.status != "rolledBack")
@@ -314,157 +315,6 @@ pub(super) fn replay(
     }
 }
 
-/// What the journal file at `path` holds back; a link or a folder in its place is unreadable.
-pub(crate) fn journal_state(path: &Path) -> super::recovery_scope::JournalState {
-    use super::recovery_scope::JournalState;
-    if !fs::symlink_metadata(path).is_ok_and(|metadata| metadata.is_file()) {
-        return JournalState::Unreadable;
-    }
-    match read_journal(path) {
-        Ok(journal) if matches!(journal.status.as_str(), "planned" | "inProgress") => {
-            JournalState::Pending(journal_database_ids(&journal))
-        }
-        Ok(_) => JournalState::Finished,
-        Err(_) => JournalState::Unreadable,
-    }
-}
-
-pub(super) fn pending_summary(vault: &Path) -> PendingJournalSummary {
-    let mut summary = PendingJournalSummary::default();
-    let Ok(vault) = vault.canonicalize() else {
-        summary.scope = BlockedDatabaseScope::All;
-        return summary;
-    };
-    match super::recovery_scope::recovery_parent_absent_or_file(&vault) {
-        Ok(true) => return summary,
-        Ok(false) => {}
-        Err(()) => {
-            summary.scope = BlockedDatabaseScope::All;
-            return summary;
-        }
-    }
-    let Ok(root) = guarded_path(&vault, RECOVERY_ROOT) else {
-        summary.scope = BlockedDatabaseScope::All;
-        return summary;
-    };
-    let paths = match super::recovery_scope::list_recovery_entries(&vault, &root) {
-        Ok(Some(paths)) => paths,
-        Ok(None) => return summary,
-        Err(()) => {
-            summary.scope = BlockedDatabaseScope::All;
-            return summary;
-        }
-    };
-    for path in paths {
-        if path.extension().and_then(|ext| ext.to_str()) != Some("json") {
-            continue;
-        }
-        let Ok(relative) = relative_string(&vault, &path) else {
-            summary.scope = BlockedDatabaseScope::All;
-            return summary;
-        };
-        if guarded_path(&vault, &relative).is_err() {
-            summary.scope = BlockedDatabaseScope::All;
-            return summary;
-        }
-        let Ok((journal, _)) = read_journal_with_revision(&path) else {
-            summary.scope = BlockedDatabaseScope::All;
-            return summary;
-        };
-        if !matches!(journal.status.as_str(), "planned" | "inProgress") {
-            continue;
-        }
-        for step in &journal.steps {
-            summary.scope.extend_databases([step.database_id.clone()]);
-            summary.paths.insert(step.record_path.clone());
-            summary.paths.insert(step.backup_path.clone());
-        }
-    }
-    summary
-}
-
-fn quarantine_orphan_dir(recovery_root: &Path, dir: &Path) -> Result<PathBuf, Refusal> {
-    use crate::recovery_quarantine::{move_into_quarantine, QuarantineError};
-
-    let name = dir
-        .file_name()
-        .map(|name| name.to_string_lossy().into_owned())
-        .ok_or_else(|| {
-            Refusal::new(
-                FailureReason::RecoveryRequired,
-                "Cannot quarantine orphan Relation backup directory without a name",
-            )
-        })?;
-    if name == "quarantine" {
-        return Err(Refusal::new(
-            FailureReason::RecoveryRequired,
-            "Refusing to quarantine the Relation quarantine directory itself",
-        ));
-    }
-    let quarantine = recovery_root.join("quarantine");
-    let mut targets = move_into_quarantine(&quarantine, &[dir]).map_err(|error| match error {
-        QuarantineError::MissingName => Refusal::new(
-            FailureReason::RecoveryRequired,
-            "Cannot quarantine orphan Relation backup directory without a name",
-        ),
-        QuarantineError::CreateDir(_) => Refusal::new(
-            FailureReason::RecoveryRequired,
-            format!("Cannot create Relation quarantine directory for '{name}'"),
-        ),
-        QuarantineError::ExhaustedNames => Refusal::new(
-            FailureReason::RecoveryRequired,
-            format!("No free quarantine name for orphan Relation backup directory '{name}'"),
-        ),
-        QuarantineError::Rename(_) => Refusal::new(
-            FailureReason::RecoveryRequired,
-            format!("Cannot quarantine orphan Relation backup directory '{name}'"),
-        ),
-    })?;
-    let target = targets.pop().ok_or_else(|| {
-        Refusal::new(
-            FailureReason::RecoveryRequired,
-            format!("Cannot quarantine orphan Relation backup directory '{name}'"),
-        )
-    })?;
-    tracing::warn!(
-        event = "relation_orphan_backup_quarantined",
-        operation_id = %name,
-        target = %target.display()
-    );
-    Ok(target)
-}
-
-fn quarantine_orphan_backup_dirs(vault: &Path) -> Result<(), Refusal> {
-    let vault = vault.canonicalize().map_err(Refusal::io)?;
-    let root = guarded_path(&vault, RECOVERY_ROOT)?;
-    if !root.try_exists().map_err(Refusal::io)? {
-        return Ok(());
-    }
-    let mut paths = fs::read_dir(&root)?
-        .map(|entry| entry.map(|entry| entry.path()).map_err(Refusal::from))
-        .collect::<Result<Vec<_>, _>>()?;
-    paths.sort();
-    for path in paths {
-        if !path.is_dir() {
-            continue;
-        }
-        let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
-            continue;
-        };
-        if name == "quarantine" {
-            continue;
-        }
-        let relative = relative_string(&vault, &path)?;
-        guarded_path(&vault, &relative)?;
-        let journal = root.join(format!("{name}.json"));
-        if journal.try_exists().map_err(Refusal::io)? {
-            continue;
-        }
-        quarantine_orphan_dir(&root, &path)?;
-    }
-    Ok(())
-}
-
 fn prepare_backup_directory(
     vault: &Path,
     recovery_root: &Path,
@@ -473,11 +323,11 @@ fn prepare_backup_directory(
     journal_path: &Path,
 ) -> Result<(), Refusal> {
     fs::create_dir_all(recovery_root)?;
-    guarded_path(vault, RECOVERY_ROOT)?;
+    JOURNALS.guarded_path(vault, RECOVERY_ROOT)?;
     // Publishing a synced file is insufficient if a newly created ancestor's
     // directory entry has not reached disk yet.
     for relative in [".amby", ".amby/recovery", RECOVERY_ROOT] {
-        let directory = guarded_path(vault, relative)?;
+        let directory = JOURNALS.guarded_path(vault, relative)?;
         sync_directory(
             directory
                 .parent()
@@ -491,11 +341,11 @@ fn prepare_backup_directory(
                 "Relation operation requires recovery before retrying",
             ));
         }
-        quarantine_orphan_dir(recovery_root, backup_root)?;
+        JOURNALS.quarantine_orphan_dir(recovery_root, backup_root)?;
     }
     crate::atomic_fs::create_dir_with_retry(backup_root)
         .map_err(|error| Refusal::io(error).context("Cannot create Relation backup directory"))?;
-    guarded_path(vault, backup_root_relative)?;
+    JOURNALS.guarded_path(vault, backup_root_relative)?;
     sync_directory(recovery_root)?;
     Ok(())
 }
@@ -509,7 +359,7 @@ pub(super) fn prepare(
     let vault = vault.canonicalize()?;
     let path = journal_path(&vault, &request.operation_id)?;
     let backup_root_relative = format!("{RECOVERY_ROOT}/{}", request.operation_id);
-    let backup_root = guarded_path(&vault, &backup_root_relative)?;
+    let backup_root = JOURNALS.guarded_path(&vault, &backup_root_relative)?;
     let request = request_value(request)?;
     let steps = writes
         .iter()
@@ -518,7 +368,7 @@ pub(super) fn prepare(
             Ok(RelationRecoveryStep {
                 database_id: write.affected_note.database_id.clone(),
                 note_id: write.affected_note.note_id.clone(),
-                record_path: relative_string(&vault, &write.path)?,
+                record_path: JOURNALS.relative_string(&vault, &write.path)?,
                 backup_path: format!("{backup_root_relative}/{index}.bin"),
                 original_revision: raw_revision(&write.pre_bytes),
                 target_revision: raw_revision(&write.post_bytes),
@@ -542,8 +392,8 @@ pub(super) fn prepare(
     let bytes = journal_bytes(&journal)?;
     // Validate all paths and source bytes before creating any backups.
     for (step, write) in journal.steps.iter().zip(writes) {
-        let record = guarded_path(&vault, &step.record_path)?;
-        guarded_path(&vault, &step.backup_path)?;
+        let record = JOURNALS.guarded_path(&vault, &step.record_path)?;
+        JOURNALS.guarded_path(&vault, &step.backup_path)?;
         if fs::read(record)? != write.pre_bytes {
             return Err(Refusal::new(
                 FailureReason::RevisionConflict,
@@ -551,7 +401,7 @@ pub(super) fn prepare(
             ));
         }
     }
-    let recovery_root = guarded_path(&vault, RECOVERY_ROOT)?;
+    let recovery_root = JOURNALS.guarded_path(&vault, RECOVERY_ROOT)?;
     prepare_backup_directory(
         &vault,
         &recovery_root,
@@ -560,8 +410,8 @@ pub(super) fn prepare(
         &path,
     )?;
     for (step, write) in journal.steps.iter().zip(writes) {
-        let backup = guarded_path(&vault, &step.backup_path)?;
-        create_new(&backup, &write.pre_bytes)?;
+        let backup = JOURNALS.guarded_path(&vault, &step.backup_path)?;
+        JOURNALS.create_new(&backup, &write.pre_bytes)?;
         if fs::read(backup)? != write.pre_bytes {
             return Err(Refusal::new(
                 FailureReason::Io,
@@ -570,7 +420,7 @@ pub(super) fn prepare(
         }
     }
     let path = journal_path(&vault, &journal.operation_id)?;
-    create_new(&path, &bytes)?;
+    JOURNALS.create_new(&path, &bytes)?;
     Ok(RelationJournal {
         vault,
         path,
@@ -626,133 +476,6 @@ impl RelationJournal {
     }
 }
 
-fn journal_database_ids(journal: &RelationRecoveryJournal) -> BTreeSet<String> {
-    journal
-        .steps
-        .iter()
-        .map(|step| step.database_id.clone())
-        .collect()
-}
-
-fn read_journal_entries(vault: &Path) -> (Vec<RelationJournal>, Vec<BlockedRecoveryJournal>) {
-    let mut loaded = Vec::new();
-    let mut blocked = Vec::new();
-    let vault = match vault.canonicalize() {
-        Ok(vault) => vault,
-        Err(error) => {
-            blocked.push(BlockedRecoveryJournal {
-                namespace: RecoveryNamespace::Relation,
-                operation_id: "unknown".to_owned(),
-                scope: BlockedDatabaseScope::All,
-                detail: error.to_string(),
-            });
-            return (loaded, blocked);
-        }
-    };
-    let root = match guarded_path(&vault, RECOVERY_ROOT) {
-        Ok(root) => root,
-        Err(error) => {
-            blocked.push(BlockedRecoveryJournal {
-                namespace: RecoveryNamespace::Relation,
-                operation_id: "unknown".to_owned(),
-                scope: BlockedDatabaseScope::All,
-                detail: error.message,
-            });
-            return (loaded, blocked);
-        }
-    };
-    match root.try_exists() {
-        Ok(false) => return (loaded, blocked),
-        Ok(true) => {}
-        Err(error) => {
-            blocked.push(BlockedRecoveryJournal {
-                namespace: RecoveryNamespace::Relation,
-                operation_id: "unknown".to_owned(),
-                scope: BlockedDatabaseScope::All,
-                detail: error.to_string(),
-            });
-            return (loaded, blocked);
-        }
-    }
-    let entries = match fs::read_dir(&root) {
-        Ok(entries) => entries,
-        Err(error) => {
-            blocked.push(BlockedRecoveryJournal {
-                namespace: RecoveryNamespace::Relation,
-                operation_id: "unknown".to_owned(),
-                scope: BlockedDatabaseScope::All,
-                detail: error.to_string(),
-            });
-            return (loaded, blocked);
-        }
-    };
-    let mut paths = Vec::new();
-    for entry in entries {
-        match entry {
-            Ok(entry) => paths.push(entry.path()),
-            Err(error) => blocked.push(BlockedRecoveryJournal {
-                namespace: RecoveryNamespace::Relation,
-                operation_id: "unknown".to_owned(),
-                scope: BlockedDatabaseScope::All,
-                detail: error.to_string(),
-            }),
-        }
-    }
-    paths.sort();
-    for path in paths {
-        if path.extension().and_then(|ext| ext.to_str()) != Some("json") {
-            continue;
-        }
-        let op_id = path
-            .file_stem()
-            .and_then(|name| name.to_str())
-            .unwrap_or("unknown")
-            .to_owned();
-        let relative = match relative_string(&vault, &path) {
-            Ok(relative) => relative,
-            Err(error) => {
-                blocked.push(BlockedRecoveryJournal {
-                    namespace: RecoveryNamespace::Relation,
-                    operation_id: op_id,
-                    scope: BlockedDatabaseScope::All,
-                    detail: error.message,
-                });
-                continue;
-            }
-        };
-        if let Err(error) = guarded_path(&vault, &relative) {
-            blocked.push(BlockedRecoveryJournal {
-                namespace: RecoveryNamespace::Relation,
-                operation_id: op_id,
-                scope: BlockedDatabaseScope::All,
-                detail: error.message,
-            });
-            continue;
-        }
-        match read_journal_with_revision(&path) {
-            Ok((journal, persisted_revision)) => loaded.push(RelationJournal {
-                vault: vault.clone(),
-                path,
-                persisted_revision,
-                journal,
-            }),
-            Err(error) => blocked.push(BlockedRecoveryJournal {
-                namespace: RecoveryNamespace::Relation,
-                operation_id: op_id,
-                scope: BlockedDatabaseScope::All,
-                detail: error.message,
-            }),
-        }
-    }
-    (loaded, blocked)
-}
-
-struct RestoreStep {
-    path: PathBuf,
-    original: Vec<u8>,
-    current_revision: String,
-}
-
 /// Opaque read-only recovery plan shared with vault activation so value and
 /// schema journals can both be preflighted before either namespace is
 /// restored. The fields intentionally remain private to this module.
@@ -767,16 +490,25 @@ impl PendingRelationRecovery {
     }
 
     pub(crate) fn database_ids(&self) -> BTreeSet<String> {
-        journal_database_ids(&self.journal.journal)
+        self.journal.journal.database_ids()
     }
+}
+
+/// What the journal file at `path` holds back; a link or a folder in its place is unreadable.
+pub(crate) fn journal_state(path: &Path) -> JournalState {
+    super::relation_journal::journal_state::<RelationRecoveryJournal>(path)
+}
+
+pub(super) fn pending_summary(vault: &Path) -> PendingJournalSummary {
+    super::relation_journal::pending_summary::<RelationRecoveryJournal>(vault)
 }
 
 fn preflight_restore(journal: &RelationJournal) -> Result<Vec<RestoreStep>, Refusal> {
     journal.check_revision()?;
     let mut restore = Vec::new();
     for step in &journal.journal.steps {
-        let path = guarded_path(&journal.vault, &step.record_path)?;
-        let backup = guarded_path(&journal.vault, &step.backup_path)?;
+        let path = JOURNALS.guarded_path(&journal.vault, &step.record_path)?;
+        let backup = JOURNALS.guarded_path(&journal.vault, &step.backup_path)?;
         let original = fs::read(backup)
             .map_err(|error| Refusal::io(error).context("Relation backup unavailable"))?;
         if raw_revision(&original) != step.original_revision {
@@ -827,15 +559,15 @@ fn preflight_restore(journal: &RelationJournal) -> Result<Vec<RestoreStep>, Refu
 pub(crate) fn prepare_pending_relations(
     vault: &Path,
 ) -> (Vec<PendingRelationRecovery>, Vec<BlockedRecoveryJournal>) {
-    let (journals, mut blocked) = read_journal_entries(vault);
+    let (journals, mut blocked) = read_journal_entries::<RelationRecoveryJournal>(vault);
     let mut pending = Vec::new();
     let mut records = BTreeSet::new();
     for journal in journals {
-        if !matches!(journal.journal.status.as_str(), "planned" | "inProgress") {
+        if !journal.journal.is_pending() {
             continue;
         }
         let op_id = journal.journal.operation_id.clone();
-        let db_ids = journal_database_ids(&journal.journal);
+        let db_ids = journal.journal.database_ids();
         let restore = match preflight_restore(&journal) {
             Ok(restore) => restore,
             Err(error) => {
@@ -865,7 +597,7 @@ pub(crate) fn prepare_pending_relations(
     }
     // Orphans only hold copies of notes that were never replaced. Moving
     // them is housekeeping and must never block opening the vault.
-    if let Err(error) = quarantine_orphan_backup_dirs(vault) {
+    if let Err(error) = JOURNALS.quarantine_orphan_backup_dirs(vault) {
         tracing::warn!(
             event = "relation_orphan_backup_quarantine_failed",
             detail = %error.message
@@ -880,8 +612,8 @@ fn restore_single_relation(
 ) -> Result<(), Refusal> {
     for (index, step) in restore.into_iter().enumerate().rev() {
         journal.check_revision()?;
-        let relative = relative_string(&journal.vault, &step.path)?;
-        let path = guarded_path(&journal.vault, &relative)?;
+        let relative = JOURNALS.relative_string(&journal.vault, &step.path)?;
+        let path = JOURNALS.guarded_path(&journal.vault, &relative)?;
         let current = fs::read(&path)?;
         if raw_revision(&current) != step.current_revision {
             return Err(Refusal::new(
@@ -911,7 +643,7 @@ pub(crate) fn restore_prepared_relations(
     } in pending
     {
         let op_id = journal.journal.operation_id.clone();
-        let db_ids = journal_database_ids(&journal.journal);
+        let db_ids = journal.journal.database_ids();
         if blocked_scope.blocks_any(db_ids.iter().map(String::as_str)) {
             blocked.push(BlockedRecoveryJournal {
                 namespace: RecoveryNamespace::Relation,

@@ -858,7 +858,7 @@ fn quarantine_orphan_dir_uses_dash_suffixes_for_collisions() {
         let dir = root.join(name);
         fs::create_dir_all(&dir).unwrap();
         fs::write(dir.join("0.bin"), format!("orphan-{index}-{label}")).unwrap();
-        quarantine_orphan_dir(&root, &dir).unwrap();
+        JOURNALS.quarantine_orphan_dir(&root, &dir).unwrap();
         assert!(!dir.exists());
     }
 
