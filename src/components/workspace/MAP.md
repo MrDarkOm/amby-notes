@@ -28,6 +28,8 @@ hooks and surfaces (pane renderers, layouts, dock, splits: [orchestration/](orch
 | Sync settings and connect screen       | [sync map](sync/MAP.md)                                                                                                                                                                                                                                                  |
 | Optional feature registration/profiles | [module host map](../../lib/modules/MAP.md), [modules/](modules/), feature `*-module.tsx` files                                                                                                                                                                          |
 
+Split modules: one tab, the tab strip and the tabs menu of `header-tabs.tsx` are in [tabs/](tabs/).
+
 Tree drops use `src-tauri/src/commands/import_files.rs`. The [editor](editor/MAP.md) and graph
 use the page header and floating bar. Plugins access them through the [plugin API](../../../packages/plugin-api/).
 Graph preferences live in [graph settings](graph/graph-settings.ts).
