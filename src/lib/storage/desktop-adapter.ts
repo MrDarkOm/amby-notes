@@ -1230,10 +1230,6 @@ export class DesktopAdapter implements StoragePort {
     return unwrapCommand(commands.readSnapshotText(snapshotId))
   }
 
-  async readTrashPreview(trashId: string, relativePath: string): Promise<TrashPreview> {
-    return unwrapCommand(commands.readTrashPreview(trashId, relativePath))
-  }
-
   async listTrash(): Promise<TrashEntry[]> {
     return unwrapCommand(commands.listTrash())
   }
@@ -1261,10 +1257,6 @@ export class DesktopAdapter implements StoragePort {
   async restoreTrash(trashId: string): Promise<FsMutationResult> {
     return unwrapMutation(commands.restoreTrash(trashId))
   }
-  async purgeTrash(trashId: string): Promise<void> {
-    await unwrapCommand(commands.purgeTrash(trashId))
-  }
-
   async listArchive(vaultPath: string): Promise<ArchiveEntry[]> {
     return unwrapCommand(commands.listArchive(vaultPath))
   }

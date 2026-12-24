@@ -866,8 +866,6 @@ export const deleteSnapshot = (snapshotId: string): Promise<void> =>
   historyRepository.deleteSnapshot(snapshotId)
 export const readSnapshotText = (snapshotId: string): Promise<SnapshotText> =>
   historyRepository.readSnapshotText(snapshotId)
-export const readTrashPreview = (trashId: string, relativePath = ""): Promise<TrashPreview> =>
-  historyRepository.readTrashPreview(trashId, relativePath)
 export const listTrash = (): Promise<TrashEntry[]> => historyRepository.listTrash()
 export const listRecoveryIssues = (vaultPath: string): Promise<RecoveryIssue[]> =>
   getAdapter().listRecoveryIssues(vaultPath)
@@ -881,7 +879,6 @@ export const deleteStagingRecovery = (id: string): Promise<void> =>
   getAdapter().deleteStagingRecovery(id)
 export const restoreTrash = (trashId: string): Promise<FsMutationResult> =>
   historyRepository.restoreTrash(trashId)
-export const purgeTrash = (trashId: string): Promise<void> => historyRepository.purgeTrash(trashId)
 export const listArchive = (vaultPath: string): Promise<ArchiveEntry[]> =>
   historyRepository.listArchive(vaultPath)
 export const readArchivePreview = (archiveId: string, relativePath = ""): Promise<TrashPreview> =>

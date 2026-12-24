@@ -5,7 +5,6 @@ import {
 import { StorageOperationError } from "./operation-error"
 import i18n from "@/lib/i18n"
 import type { StoragePort } from "./port"
-import type { DailyNote, NoteTemplate } from "./note-modules-port"
 import { NoteRevisionConflictError } from "./types"
 import { FILE_PREFIX, TREE_KEY, WEB_VAULT } from "./web-tree"
 import {
@@ -63,61 +62,17 @@ import type {
   WriteNoteOutcome,
 } from "./types"
 import type {
-  CreateDatabaseRequest,
-  CreateDatabaseOfKindRequest,
-  DatabaseAgentGuide,
-  CreatedDatabase,
-  CreateDatabasePropertyRequest,
-  ChangeDatabasePropertyTypeRequest,
-  ChangedDatabasePropertyType,
-  DeleteDatabasePropertyRequest,
-  DeletedDatabaseProperty,
-  RenameDatabasePropertyRequest,
-  RenamedDatabaseProperty,
-  UpdateDatabasePropertyOptionsRequest,
-  UpdatedDatabasePropertyOptions,
-  UpdateDatabasePropertyConfigRequest,
-  UpdatedDatabasePropertyConfig,
-  CreatedDatabaseProperty,
   DatabaseNoteContext,
-  ReorderDatabasePropertiesRequest,
-  ReorderedDatabaseProperties,
-  RenameDatabaseRequest,
-  RenamedDatabase,
   DatabaseModuleState,
   DatabaseQueryRequest,
   DatabaseQueryResult,
   DatabaseSummary,
-  DatabaseValueBatchRequest,
-  DatabaseValueBatchResult,
-  UpdateDatabaseRelationValueRequest,
-  UpdateDatabaseRelationValueResult,
-  CreateDatabaseRowRequest,
-  DuplicateDatabaseRowRequest,
-  CreatedDatabaseRow,
-  ImportDatabaseAssetRequest,
-  ImportedDatabaseAsset,
-  ConfigureDatabaseRollupRequest,
-  ConfiguredDatabaseRollup,
   ResolveDatabaseAssetPathsRequest,
   ResolvedDatabaseAssetPaths,
   SearchRelationCandidatesRequest,
   RelationCandidatePage,
   ResolveRecordReferencesRequest,
   ResolvedRecordReferences,
-  DatabaseYamlSyncRequest,
-  DatabaseYamlSyncResult,
-  DatabaseYamlResolveRequest,
-  CreateDatabaseViewRequest,
-  DatabaseViewDocument,
-  DatabaseViewMutationResult,
-  DatabaseViewRequest,
-  DeleteDatabaseViewRequest,
-  RenameDatabaseViewRequest,
-  ReorderDatabaseViewsRequest,
-  UpdateDatabaseViewConfigRequest,
-  DatabaseAggregateRequest,
-  DatabaseAggregateResult,
   DatabaseChangedPayload,
   DatabaseUndoRedoResult,
   DatabaseHistoryStatus,
@@ -128,45 +83,11 @@ import { isValidItemName } from "./item-name"
 import { DatabaseOperationError } from "./database-types"
 import { ProjectOperationError } from "./project-types"
 import type {
-  AddStoryLinksRequest,
-  EnsurePlotLinksRequest,
-  EnsuredPlotLinks,
-  DossierTemplate,
-  UpdateDossierTemplateRequest,
-  UpdatedDossierTemplate,
-  InitWorkshopRequest,
-  AddTextStatusRequest,
-  AddedStoryLinks,
-  AddedTextStatus,
-  RestoreStoryFileRequest,
-  RestoredStoryFile,
-  StoryRestorePreview,
-  CreateStoryRequest,
-  CreateWorkshopEntityRequest,
-  CompleteWorkshopRequest,
-  CompletedWorkshop,
-  CreateWorkshopSectionRequest,
-  CreatedStory,
-  CreatedWorkshop,
-  CreatedWorkshopEntity,
-  CreatedWorkshopSectionResult,
-  CreatedTextPage,
-  CreateTextPageRequest,
-  MoveTextPageRequest,
-  MovedTextPage,
   NoteReference,
   NotebookCatalog,
   WorkshopImportRequest,
   WorkshopImportResult,
-  RemoveWorkshopSectionRequest,
-  RemovedWorkshopSection,
-  ReorderWorkshopSectionsRequest,
-  ReorderedWorkshopSections,
   TextPageStat,
-  UpdateTextLevelsRequest,
-  UpdateWorkshopRequest,
-  UpdatedTextLevels,
-  UpdatedWorkshop,
   ProjectCatalog,
 } from "./project-types"
 
@@ -456,6 +377,28 @@ function webCreateDrawing(kind: "canvas" | "sketch", parentPath: string | null, 
   }
 }
 
+// What the browser cannot do at all is refused with the error of its domain. `StoragePort` still
+// checks the arguments of the callers.
+type Refusal = (...request: unknown[]) => Promise<never>
+
+const refuseDatabase =
+  (message: string, code?: string): Refusal =>
+  async () => {
+    throw new DatabaseOperationError("failed", message, code)
+  }
+
+const refuseProject =
+  (message: string): Refusal =>
+  async () => {
+    throw new ProjectOperationError("failed", message)
+  }
+
+const refuseStorage =
+  (message: string): Refusal =>
+  async () => {
+    throw new StorageOperationError("operationFailed", message)
+  }
+
 /**
  * Browser storage port implementation. Kept behind the public adapter façade
  * so caller imports remain stable while browser-only domains are isolated.
@@ -489,141 +432,65 @@ export class WebAdapterCore implements StoragePort {
     return { ...this.databaseModuleState }
   }
 
-  async rebuildDatabaseProjection(): Promise<DatabaseModuleState> {
-    throw new DatabaseOperationError(
-      "failed",
-      "Database projection rebuild requires the desktop runtime",
-    )
-  }
+  readonly rebuildDatabaseProjection = refuseDatabase(
+    "Database projection rebuild requires the desktop runtime",
+  )
 
   async refreshDatabaseChange(_change: DatabaseChangedPayload): Promise<DatabaseModuleState> {
     return { ...this.databaseModuleState }
   }
 
-  async createDatabase(_request: CreateDatabaseRequest): Promise<CreatedDatabase> {
-    throw new DatabaseOperationError("failed", "Database creation requires the desktop runtime")
-  }
+  readonly createDatabase = refuseDatabase("Database creation requires the desktop runtime")
 
   // Nor can it tell an agent how to work in a vault it does not have.
   readonly supportsAgentGuide = false
 
-  async getDatabaseAgentGuide(
-    _databaseId: string,
-    _expectedGeneration: number,
-  ): Promise<DatabaseAgentGuide> {
-    throw new DatabaseOperationError("failed", "Agent instructions require the desktop runtime")
-  }
+  readonly getDatabaseAgentGuide = refuseDatabase("Agent instructions require the desktop runtime")
 
   // The browser fallback makes no databases at all, so it offers no ready ones.
   readonly supportsDatabaseKinds = false
 
-  async createDatabaseOfKind(_request: CreateDatabaseOfKindRequest): Promise<CreatedDatabase> {
-    throw new DatabaseOperationError("failed", "Database creation requires the desktop runtime")
-  }
-
-  async createDatabaseProperty(
-    _request: CreateDatabasePropertyRequest,
-  ): Promise<CreatedDatabaseProperty> {
-    throw new DatabaseOperationError(
-      "failed",
-      "Database property creation requires the desktop runtime",
-    )
-  }
-
-  async changeDatabasePropertyType(
-    _request: ChangeDatabasePropertyTypeRequest,
-  ): Promise<ChangedDatabasePropertyType> {
-    throw new DatabaseOperationError(
-      "failed",
-      "Database property type changes require the desktop runtime",
-    )
-  }
-
-  async deleteDatabaseProperty(
-    _request: DeleteDatabasePropertyRequest,
-  ): Promise<DeletedDatabaseProperty> {
-    throw new DatabaseOperationError(
-      "failed",
-      "Database property deletion requires the desktop runtime",
-    )
-  }
-
-  async renameDatabaseProperty(
-    _request: RenameDatabasePropertyRequest,
-  ): Promise<RenamedDatabaseProperty> {
-    throw new DatabaseOperationError(
-      "failed",
-      "Database property rename requires the desktop runtime",
-    )
-  }
-
-  async updateDatabasePropertyConfig(
-    _request: UpdateDatabasePropertyConfigRequest,
-  ): Promise<UpdatedDatabasePropertyConfig> {
-    throw new DatabaseOperationError(
-      "failed",
-      "Editing database property settings requires the desktop runtime",
-    )
-  }
-
-  async updateDatabasePropertyOptions(
-    _request: UpdateDatabasePropertyOptionsRequest,
-  ): Promise<UpdatedDatabasePropertyOptions> {
-    throw new DatabaseOperationError(
-      "failed",
-      "Editing database options requires the desktop runtime",
-    )
-  }
+  readonly createDatabaseOfKind = refuseDatabase("Database creation requires the desktop runtime")
+  readonly createDatabaseProperty = refuseDatabase(
+    "Database property creation requires the desktop runtime",
+  )
+  readonly changeDatabasePropertyType = refuseDatabase(
+    "Database property type changes require the desktop runtime",
+  )
+  readonly deleteDatabaseProperty = refuseDatabase(
+    "Database property deletion requires the desktop runtime",
+  )
+  readonly renameDatabaseProperty = refuseDatabase(
+    "Database property rename requires the desktop runtime",
+  )
+  readonly updateDatabasePropertyConfig = refuseDatabase(
+    "Editing database property settings requires the desktop runtime",
+  )
+  readonly updateDatabasePropertyOptions = refuseDatabase(
+    "Editing database options requires the desktop runtime",
+  )
 
   async getDatabaseNoteContext(_noteId: string): Promise<DatabaseNoteContext | null> {
     return null
   }
 
-  async reorderDatabaseProperties(
-    _request: ReorderDatabasePropertiesRequest,
-  ): Promise<ReorderedDatabaseProperties> {
-    throw new DatabaseOperationError(
-      "failed",
-      "Database property reordering requires the desktop runtime",
-    )
-  }
-
-  async renameDatabase(_request: RenameDatabaseRequest): Promise<RenamedDatabase> {
-    throw new DatabaseOperationError("failed", "Database rename requires the desktop runtime")
-  }
-
-  async applyDatabaseValueBatch(
-    _request: DatabaseValueBatchRequest,
-  ): Promise<DatabaseValueBatchResult> {
-    throw new DatabaseOperationError(
-      "failed",
-      "Database value editing requires the desktop runtime",
-    )
-  }
-
-  async updateDatabaseRelationValue(
-    _request: UpdateDatabaseRelationValueRequest,
-  ): Promise<UpdateDatabaseRelationValueResult> {
-    throw new DatabaseOperationError(
-      "failed",
-      "Database relation editing requires the desktop runtime",
-    )
-  }
-
-  async createDatabaseRow(_request: CreateDatabaseRowRequest): Promise<CreatedDatabaseRow> {
-    throw new DatabaseOperationError("failed", "Database row creation requires the desktop runtime")
-  }
-
-  async duplicateDatabaseRow(_request: DuplicateDatabaseRowRequest): Promise<CreatedDatabaseRow> {
-    throw new DatabaseOperationError(
-      "failed",
-      "Database row duplication requires the desktop runtime",
-    )
-  }
-
-  async importDatabaseAsset(_request: ImportDatabaseAssetRequest): Promise<ImportedDatabaseAsset> {
-    throw new DatabaseOperationError("failed", "Database asset import requires the desktop runtime")
-  }
+  readonly reorderDatabaseProperties = refuseDatabase(
+    "Database property reordering requires the desktop runtime",
+  )
+  readonly renameDatabase = refuseDatabase("Database rename requires the desktop runtime")
+  readonly applyDatabaseValueBatch = refuseDatabase(
+    "Database value editing requires the desktop runtime",
+  )
+  readonly updateDatabaseRelationValue = refuseDatabase(
+    "Database relation editing requires the desktop runtime",
+  )
+  readonly createDatabaseRow = refuseDatabase("Database row creation requires the desktop runtime")
+  readonly duplicateDatabaseRow = refuseDatabase(
+    "Database row duplication requires the desktop runtime",
+  )
+  readonly importDatabaseAsset = refuseDatabase(
+    "Database asset import requires the desktop runtime",
+  )
 
   async resolveDatabaseAssetPaths(
     request: ResolveDatabaseAssetPathsRequest,
@@ -651,24 +518,13 @@ export class WebAdapterCore implements StoragePort {
     }
   }
 
-  async configureDatabaseRollup(
-    _request: ConfigureDatabaseRollupRequest,
-  ): Promise<ConfiguredDatabaseRollup> {
-    throw new DatabaseOperationError("failed", "Rollup configuration requires the desktop runtime")
-  }
-
-  async syncDatabaseYaml(_request: DatabaseYamlSyncRequest): Promise<DatabaseYamlSyncResult> {
-    throw new DatabaseOperationError("failed", "Database YAML sync requires the desktop runtime")
-  }
-
-  async resolveDatabaseYamlConflict(
-    _request: DatabaseYamlResolveRequest,
-  ): Promise<DatabaseYamlSyncResult> {
-    throw new DatabaseOperationError(
-      "failed",
-      "Database YAML conflict resolution requires the desktop runtime",
-    )
-  }
+  readonly configureDatabaseRollup = refuseDatabase(
+    "Rollup configuration requires the desktop runtime",
+  )
+  readonly syncDatabaseYaml = refuseDatabase("Database YAML sync requires the desktop runtime")
+  readonly resolveDatabaseYamlConflict = refuseDatabase(
+    "Database YAML conflict resolution requires the desktop runtime",
+  )
 
   // Workshops are files plus databases on disk; the browser fallback has neither.
   async listProjects(): Promise<ProjectCatalog> {
@@ -679,102 +535,32 @@ export class WebAdapterCore implements StoragePort {
     return this.listProjects()
   }
 
-  async initWorkshop(_request: InitWorkshopRequest): Promise<CreatedWorkshop> {
-    throw new ProjectOperationError("failed", "Workshop creation requires the desktop runtime")
-  }
-
-  async resolveWorkshopFolder(_pickedPath: string): Promise<string> {
-    throw new ProjectOperationError("failed", "Workshop folders require the desktop runtime")
-  }
-
-  async completeWorkshop(_request: CompleteWorkshopRequest): Promise<CompletedWorkshop> {
-    throw new ProjectOperationError("failed", "Workshop completion requires the desktop runtime")
-  }
-
-  async createStory(_request: CreateStoryRequest): Promise<CreatedStory> {
-    throw new ProjectOperationError("failed", "Story creation requires the desktop runtime")
-  }
-
-  async createWorkshopSection(
-    _request: CreateWorkshopSectionRequest,
-  ): Promise<CreatedWorkshopSectionResult> {
-    throw new ProjectOperationError(
-      "failed",
-      "Workshop section creation requires the desktop runtime",
-    )
-  }
-
-  async updateWorkshop(_request: UpdateWorkshopRequest): Promise<UpdatedWorkshop> {
-    throw new ProjectOperationError("failed", "Workshop update requires the desktop runtime")
-  }
-
-  async removeWorkshopSection(
-    _request: RemoveWorkshopSectionRequest,
-  ): Promise<RemovedWorkshopSection> {
-    throw new ProjectOperationError(
-      "failed",
-      "Workshop section removal requires the desktop runtime",
-    )
-  }
-
-  async reorderWorkshopSections(
-    _request: ReorderWorkshopSectionsRequest,
-  ): Promise<ReorderedWorkshopSections> {
-    throw new ProjectOperationError(
-      "failed",
-      "Workshop section reordering requires the desktop runtime",
-    )
-  }
-
-  async updateTextLevels(_request: UpdateTextLevelsRequest): Promise<UpdatedTextLevels> {
-    throw new ProjectOperationError("failed", "Updating text levels requires the desktop runtime")
-  }
-
-  async addTextStatus(_request: AddTextStatusRequest): Promise<AddedTextStatus> {
-    throw new ProjectOperationError("failed", "Adding text status requires the desktop runtime")
-  }
-
-  async previewStoryRestore(
-    _expectedGeneration: number,
-    _folderPath: string,
-  ): Promise<StoryRestorePreview> {
-    throw new ProjectOperationError("failed", "Restoring a story requires the desktop runtime")
-  }
-
-  async restoreStoryFile(_request: RestoreStoryFileRequest): Promise<RestoredStoryFile> {
-    throw new ProjectOperationError("failed", "Restoring a story requires the desktop runtime")
-  }
-
-  async addStoryLinks(_request: AddStoryLinksRequest): Promise<AddedStoryLinks> {
-    throw new ProjectOperationError("failed", "Linking a section requires the desktop runtime")
-  }
-
-  async getDossierTemplate(_databaseId: string): Promise<DossierTemplate> {
-    throw new ProjectOperationError("failed", "Dossier templates require the desktop runtime")
-  }
-
-  async updateDossierTemplate(
-    _request: UpdateDossierTemplateRequest,
-  ): Promise<UpdatedDossierTemplate> {
-    throw new ProjectOperationError("failed", "Dossier templates require the desktop runtime")
-  }
-
-  async ensurePlotLinks(_request: EnsurePlotLinksRequest): Promise<EnsuredPlotLinks> {
-    throw new ProjectOperationError(
-      "failed",
-      "Linking anchors and arcs requires the desktop runtime",
-    )
-  }
-
-  async createWorkshopEntity(
-    _request: CreateWorkshopEntityRequest,
-  ): Promise<CreatedWorkshopEntity> {
-    throw new ProjectOperationError("failed", "Creating a world page requires the desktop runtime")
-  }
-
-  async createTextPage(_request: CreateTextPageRequest): Promise<CreatedTextPage> {
-    throw new ProjectOperationError("failed", "Creating a page requires the desktop runtime")
-  }
+  readonly initWorkshop = refuseProject("Workshop creation requires the desktop runtime")
+  readonly resolveWorkshopFolder = refuseProject("Workshop folders require the desktop runtime")
+  readonly completeWorkshop = refuseProject("Workshop completion requires the desktop runtime")
+  readonly createStory = refuseProject("Story creation requires the desktop runtime")
+  readonly createWorkshopSection = refuseProject(
+    "Workshop section creation requires the desktop runtime",
+  )
+  readonly updateWorkshop = refuseProject("Workshop update requires the desktop runtime")
+  readonly removeWorkshopSection = refuseProject(
+    "Workshop section removal requires the desktop runtime",
+  )
+  readonly reorderWorkshopSections = refuseProject(
+    "Workshop section reordering requires the desktop runtime",
+  )
+  readonly updateTextLevels = refuseProject("Updating text levels requires the desktop runtime")
+  readonly addTextStatus = refuseProject("Adding text status requires the desktop runtime")
+  readonly previewStoryRestore = refuseProject("Restoring a story requires the desktop runtime")
+  readonly restoreStoryFile = refuseProject("Restoring a story requires the desktop runtime")
+  readonly addStoryLinks = refuseProject("Linking a section requires the desktop runtime")
+  readonly getDossierTemplate = refuseProject("Dossier templates require the desktop runtime")
+  readonly updateDossierTemplate = refuseProject("Dossier templates require the desktop runtime")
+  readonly ensurePlotLinks = refuseProject("Linking anchors and arcs requires the desktop runtime")
+  readonly createWorkshopEntity = refuseProject(
+    "Creating a world page requires the desktop runtime",
+  )
+  readonly createTextPage = refuseProject("Creating a page requires the desktop runtime")
 
   async listNoteReferences(_noteId: string): Promise<NoteReference[]> {
     return []
@@ -802,9 +588,7 @@ export class WebAdapterCore implements StoragePort {
     }
   }
 
-  async moveTextPage(_request: MoveTextPageRequest): Promise<MovedTextPage> {
-    throw new ProjectOperationError("failed", "Moving a page requires the desktop runtime")
-  }
+  readonly moveTextPage = refuseProject("Moving a page requires the desktop runtime")
 
   async listDatabases(): Promise<DatabaseSummary[]> {
     if (!this.databaseModuleState.enabled) {
@@ -823,85 +607,42 @@ export class WebAdapterCore implements StoragePort {
     )
   }
 
-  async getDatabaseView(_request: DatabaseViewRequest): Promise<DatabaseViewDocument> {
-    throw new DatabaseOperationError(
-      "failed",
-      "Database view access requires the desktop runtime",
-      "unsupported",
-    )
-  }
-
-  async createDatabaseView(_request: CreateDatabaseViewRequest): Promise<DatabaseViewDocument> {
-    throw new DatabaseOperationError(
-      "failed",
-      "Database view creation requires the desktop runtime",
-      "unsupported",
-    )
-  }
-
-  async renameDatabaseView(
-    _request: RenameDatabaseViewRequest,
-  ): Promise<DatabaseViewMutationResult> {
-    throw new DatabaseOperationError(
-      "failed",
-      "Database view rename requires the desktop runtime",
-      "unsupported",
-    )
-  }
-
-  async updateDatabaseViewConfig(
-    _request: UpdateDatabaseViewConfigRequest,
-  ): Promise<DatabaseViewMutationResult> {
-    throw new DatabaseOperationError(
-      "failed",
-      "Database view editing requires the desktop runtime",
-      "unsupported",
-    )
-  }
-
-  async duplicateDatabaseView(_request: DatabaseViewRequest): Promise<DatabaseViewDocument> {
-    throw new DatabaseOperationError(
-      "failed",
-      "Database view duplication requires the desktop runtime",
-      "unsupported",
-    )
-  }
-
-  async deleteDatabaseView(
-    _request: DeleteDatabaseViewRequest,
-  ): Promise<DatabaseViewMutationResult> {
-    throw new DatabaseOperationError(
-      "failed",
-      "Database view deletion requires the desktop runtime",
-      "unsupported",
-    )
-  }
-
-  async reorderDatabaseViews(
-    _request: ReorderDatabaseViewsRequest,
-  ): Promise<DatabaseViewMutationResult> {
-    throw new DatabaseOperationError(
-      "failed",
-      "Database view reordering requires the desktop runtime",
-      "unsupported",
-    )
-  }
-
-  async setDefaultDatabaseView(_request: DatabaseViewRequest): Promise<DatabaseViewMutationResult> {
-    throw new DatabaseOperationError(
-      "failed",
-      "Database default view requires the desktop runtime",
-      "unsupported",
-    )
-  }
-
-  async aggregateDatabase(_request: DatabaseAggregateRequest): Promise<DatabaseAggregateResult> {
-    throw new DatabaseOperationError(
-      "failed",
-      "Database aggregation requires the desktop runtime",
-      "unsupported",
-    )
-  }
+  readonly getDatabaseView = refuseDatabase(
+    "Database view access requires the desktop runtime",
+    "unsupported",
+  )
+  readonly createDatabaseView = refuseDatabase(
+    "Database view creation requires the desktop runtime",
+    "unsupported",
+  )
+  readonly renameDatabaseView = refuseDatabase(
+    "Database view rename requires the desktop runtime",
+    "unsupported",
+  )
+  readonly updateDatabaseViewConfig = refuseDatabase(
+    "Database view editing requires the desktop runtime",
+    "unsupported",
+  )
+  readonly duplicateDatabaseView = refuseDatabase(
+    "Database view duplication requires the desktop runtime",
+    "unsupported",
+  )
+  readonly deleteDatabaseView = refuseDatabase(
+    "Database view deletion requires the desktop runtime",
+    "unsupported",
+  )
+  readonly reorderDatabaseViews = refuseDatabase(
+    "Database view reordering requires the desktop runtime",
+    "unsupported",
+  )
+  readonly setDefaultDatabaseView = refuseDatabase(
+    "Database default view requires the desktop runtime",
+    "unsupported",
+  )
+  readonly aggregateDatabase = refuseDatabase(
+    "Database aggregation requires the desktop runtime",
+    "unsupported",
+  )
 
   async undoDatabaseMutation(
     databaseId: string,
@@ -1113,25 +854,11 @@ export class WebAdapterCore implements StoragePort {
 
   // The note modules render templates and read their settings in Rust; the browser adapter
   // has neither, so it says so instead of creating a different note.
-  async listNoteTemplates(): Promise<NoteTemplate[]> {
-    throw new StorageOperationError("operationFailed", "Templates require the desktop runtime")
-  }
-
-  async readNoteTemplate(): Promise<string> {
-    throw new StorageOperationError("operationFailed", "Templates require the desktop runtime")
-  }
-
-  async createNoteFromTemplate(): Promise<FsMutationResult> {
-    throw new StorageOperationError("operationFailed", "Templates require the desktop runtime")
-  }
-
-  async createNoteTemplate(): Promise<FsMutationResult> {
-    throw new StorageOperationError("operationFailed", "Templates require the desktop runtime")
-  }
-
-  async openDailyNote(): Promise<DailyNote> {
-    throw new StorageOperationError("operationFailed", "Daily notes require the desktop runtime")
-  }
+  readonly listNoteTemplates = refuseStorage("Templates require the desktop runtime")
+  readonly readNoteTemplate = refuseStorage("Templates require the desktop runtime")
+  readonly createNoteFromTemplate = refuseStorage("Templates require the desktop runtime")
+  readonly createNoteTemplate = refuseStorage("Templates require the desktop runtime")
+  readonly openDailyNote = refuseStorage("Daily notes require the desktop runtime")
 
   async createFolder(vaultPath: string, rawName: string): Promise<string> {
     const name = rawName.trim()
@@ -1732,10 +1459,6 @@ export class WebAdapterCore implements StoragePort {
     return webHistoryUnavailable()
   }
 
-  async readTrashPreview(_trashId: string, _relativePath: string): Promise<TrashPreview> {
-    return webTrashUnavailable()
-  }
-
   async listTrash(): Promise<TrashEntry[]> {
     return []
   }
@@ -1762,10 +1485,6 @@ export class WebAdapterCore implements StoragePort {
   }
 
   async restoreTrash(_trashId: string): Promise<FsMutationResult> {
-    return webTrashUnavailable()
-  }
-
-  async purgeTrash(_trashId: string): Promise<void> {
     return webTrashUnavailable()
   }
 

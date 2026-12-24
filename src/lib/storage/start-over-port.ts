@@ -4,7 +4,7 @@ import {
   type StartOverRefusal,
   type StartOverReport,
 } from "../bindings"
-import type { Result } from "./ipc-result"
+import { callCommand, type Result } from "./ipc-result"
 
 export type { StartOverOptions, StartOverRefusal, StartOverReport }
 
@@ -20,18 +20,8 @@ export interface StartOverPort {
   startOver(options: StartOverOptions): Promise<StartOverReport>
 }
 
-async function call(
-  request: Promise<Result<StartOverReport, StartOverRefusal>>,
-): Promise<StartOverReport> {
-  let result: Result<StartOverReport, StartOverRefusal>
-  try {
-    result = await request
-  } catch {
-    throw new StartOverRefusalError("busy")
-  }
-  if (result.status === "ok") return result.data
-  throw new StartOverRefusalError(result.error)
-}
+const call = (command: Promise<Result<StartOverReport, StartOverRefusal>>) =>
+  callCommand(command, (error) => new StartOverRefusalError(error ?? "busy"))
 
 const unavailable = async (): Promise<never> => {
   throw new StartOverRefusalError("appDataUnavailable")

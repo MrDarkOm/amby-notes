@@ -101,7 +101,7 @@ Even with property-specific namespaces available, Amby adopts **flat `--color-*`
 
 ## 4. Full Old → New Token Map
 
-The canonical, machine-readable map lives in [v1-token-map.ts](../src/themes/v1-token-map.ts) (155 entries covering 100% of custom properties in `src/themes/tokens/`, plus `V1_UTILITY_COLOR_MAP` for all 19 bridged Tailwind utility stems and `V1_ARBITRARY_VAR_UTILITY_MAP` for arbitrary-var shorthands).
+The canonical, machine-readable map lives in [v1-token-map.ts](../src/themes/v1-token-map.ts) (155 entries covering 100% of custom properties in `src/themes/tokens/`).
 
 ### 4.1 Semantic Utility Colour Stems (`packages/plugin-api/theme.css`)
 
@@ -306,21 +306,10 @@ importing an old file and when migrating installed themes. See
 [portable themes and rollback](themes-and-localization.md#installed-theme-migration-and-rollback)
 for the storage contract.
 
-## 8. Codemod Design (`scripts/codemod-tokens.mjs`)
+## 8. Codemod
 
-[codemod-tokens.mjs](../scripts/codemod-tokens.mjs) reads [v1-token-map.ts](../src/themes/v1-token-map.ts) directly (single source of truth; zero duplicated tables) and defaults to `--dry-run` (never edits files unless `--write` is passed).
-
-- **CSS rewriting (`transformCss`, PostCSS AST):**
-  - Inside `src/themes/tokens/`: renames `--old` definitions to `newName`, drops `action: "drop"` declarations (`--workspace-bg`), deduplicates merged targets inside the same rule, and wraps raw HSL triplet definitions (`220 20% 97%`) into `hsl(220 20% 97%)`.
-  - Across all non-excluded CSS files: rewrites `hsl(var(--old) / alpha)` → `color-mix(in srgb, var(--new) pct%, transparent)`, `hsl(var(--old))` → `var(--new)`, `var(--old)` → `var(--new)`, collapses duplicate fallbacks (`var(--editor-caret-color, var(--caret-color))` → `var(--color-editor-caret)`), and rewrites `@apply` utility lists (`base/reset.css`).
-  - **Self-cycle guard:** refuses to emit `--prop: var(--prop)` (catches `src/themes/areas/emoji.css:19`) and prints it in `skipped`.
-- **TS/TSX rewriting (`transformTs`, TypeScript AST):**
-  - Rewrites only whitespace-delimited tokens that parse as valid Tailwind colour candidates with a known colour utility prefix (`bg-`, `text-`, `border-`, `ring-`, `divide-`, `outline-`, `fill-`, `stroke-`, `placeholder-`, `caret-`, `decoration-`, `accent-`, `shadow-`, `from-`/`via-`/`to-`) and valid variant prefixes (`hover:`, `dark:`, `data-[...]:`, etc.), plus Tailwind 4 arbitrary-var shorthands (`bg-(--notice-danger-bg)` → `bg-danger-soft`, `bg-[var(--note-surface)]` → `bg-editor-bg`, `[color:var(--editor-fg)]` → `text-editor-fg`).
-  - Rewrites CSS `var(--old)` and `hsl(var(--old))` expressions inside inline style / template strings.
-  - **Ambiguous-match refusal:** never touches comments, `import`/`export` specifiers, `describe`/`it`/`test` names, `t(...)` i18n keys, `addEventListener`/`emit`/`listen` event names, `logger.*` codes, `data-testid`/`role`/`id` attributes, object keys, plain unprefixed words (`accent`, `muted`, `border`, `primary`), or standalone `"--old"` strings outside `style`/`setProperty`/`getPropertyValue` APIs. Every skipped occurrence is printed with `file:line`, reason, and snippet.
-- **Dry-run results on `src/` (production files, saved in `.agent-artifacts/codemod-dry-run.txt`):**
-  - **854** files scanned, **257** files modified, **4,674** total rewrites, **2** skipped occurrences (`src/components/workspace/use-settings-store.ts:208` standalone `"--background"` for bootstrap storage, and `src/themes/areas/emoji.css:19` self-cycle `--color-accent: hsl(var(--primary))`).
-  - Breakdown by rule: `tw-color-utility` 3,227 · `css-def-rename` 516 · `css-var-rename` 354 · `css-hsl-unwrap` 251 · `css-def-wrap-hsl` 124 · `css-hsl-alpha-to-color-mix` 87 · `tw-arb-var-to-utility` 55 · `css-def-merge-dedup` 50 · `css-def-drop` 4 · `css-var-collapse-fallback` 3 · `css-apply-utility` 3.
+The v1 → v2 rewrite of `src/` finished in December 2026 and its script was removed; Git history keeps it.
+[The v1 map](../src/themes/v1-token-map.ts) stays for the format-1 theme converter.
 
 ## 9. Design Guards
 

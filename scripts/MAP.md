@@ -32,7 +32,6 @@ Pinned dev-only SVGO preserves license comments and records input Git blobs and 
 | Real-browser editor checks (WebKit)                                                                                | [playwright.config.ts](../playwright.config.ts), `npm run test:browser`; first `npm run test:browser:install`. See [the verification map](../tests/MAP.md)                                                                                            |
 | Design-system counts and reference JSON                                                                            | [design-audit.mjs](design-audit.mjs), `npm run design:audit`, [baseline](design-audit-baseline.json)                                                                                                                                                  |
 | CSS split equivalence and cascade-order check                                                                      | [css-split-check.mjs](css-split-check.mjs), [css-split-check.test.mjs](css-split-check.test.mjs), `node scripts/css-split-check.mjs`                                                                                                                  |
-| Token inventory and v1 → v2 codemod                                                                                | [token-inventory.mjs](token-inventory.mjs), [token-inventory.test.mjs](token-inventory.test.mjs), [codemod-tokens.mjs](codemod-tokens.mjs), [codemod-tokens.test.mjs](codemod-tokens.test.mjs)                                                        |
 | CI gates and release automation                                                                                    | [.github/workflows/](../.github/workflows/), [Android arm64 checks and unsigned APK](../.github/workflows/android.yml)                                                                                                                                |
 
 The design audit reports counts per TSX and CSS file. Use
@@ -46,6 +45,8 @@ Stored-colour selector exceptions and fixed declaration exceptions live in the a
 
 Signing keys come from Keychain or `AMBY_MODULE_SIGNING_KEY`. Plugin `.amby-pkg` builds live in each
 plugin repository, for example `MrDarkOm/AmbyNotes-CreativeWorkshop` (external plugin repository).
+
+`npm run test:update-channels` runs every `scripts/*.test.mjs` with Node's test runner, in CI too.
 
 `npm run docs:check` resolves file paths in inline code relative to the document, then the
 repository root. A bare filename can also match a tracked file elsewhere in the tree. Put

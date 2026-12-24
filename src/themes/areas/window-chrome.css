@@ -589,14 +589,6 @@ html[data-density="compact"] {
   will-change: transform;
 }
 
-.amby-activity-button.bg-accent.text-white {
-  background: var(--color-accent);
-  color: var(--color-fg-on-accent);
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--color-accent) 30%, transparent),
-    0 4px 12px color-mix(in srgb, var(--color-accent) 22%, transparent);
-}
-
 .amby-panel-shell {
   box-shadow: none;
 }

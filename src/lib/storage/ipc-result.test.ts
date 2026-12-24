@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { unwrapCommandResult } from "./ipc-result"
+import { callCommand, unwrapCommandResult } from "./ipc-result"
 import { desktopOperationError } from "./operation-error"
 
 describe("unwrapCommandResult", () => {
@@ -60,5 +60,17 @@ describe("unwrapCommandResult", () => {
     expect(() => unwrapCommandResult({ status: "error", error: "No vault open" })).toThrow(
       "No vault open",
     )
+  })
+})
+
+describe("callCommand", () => {
+  const failure = (error: { code: string } | null) => new Error(error?.code ?? "broken")
+
+  it("gives the data, or the port's own error for a refusal and for a broken call", async () => {
+    expect(await callCommand(Promise.resolve({ status: "ok", data: 1 }), failure)).toBe(1)
+    await expect(
+      callCommand(Promise.resolve({ status: "error", error: { code: "busy" } }), failure),
+    ).rejects.toThrow("busy")
+    await expect(callCommand(Promise.reject(new Error("ipc")), failure)).rejects.toThrow("broken")
   })
 })
