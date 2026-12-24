@@ -309,9 +309,6 @@ export function configureLogger(newConfig: Partial<DebugConfig>): void {
   }
 }
 
-export function getLoggerConfig(): Readonly<DebugConfig> {
-  return config
-}
 export function getLogEntries(): LogEntry[] {
   return [...logBuffer]
 }
@@ -354,100 +351,6 @@ export function getLoggerStatus(): {
     transportError,
     backend: backendStatus,
   }
-}
-
-export function formatLogsForExport(entries: readonly LogEntry[] = logBuffer): string {
-  return entries.map((entry) => JSON.stringify(sanitizeDebugEvent(entry))).join("\n")
-}
-
-const ANSI_REGEX = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*[a-zA-Z]`, "g")
-function stripAnsi(text: string): string {
-  return text.replace(ANSI_REGEX, "")
-}
-
-/** Compatibility parser for imported legacy log lines. Parsed fields are privacy-filtered. */
-export function parseLogLine(raw: string): LogEntry | null {
-  if (typeof raw !== "string" || raw.length > 16_384) return null
-  const line = stripAnsi(raw).trim()
-  if (!line) return null
-  const custom = line.match(
-    /^\[([^\]]+)\]\s+\[(DEBUG|INFO|WARN|ERROR)\]\s+\[(frontend|backend)\]\s+([^\s{]+)(?:\s+(.*))?$/i,
-  )
-  if (custom) {
-    let metadata: unknown
-    if (custom[5]) {
-      try {
-        metadata = JSON.parse(custom[5])
-      } catch {
-        metadata = undefined
-      }
-    }
-    return sanitizeDebugEvent({
-      id: randomId("legacy"),
-      timestamp: custom[1],
-      level: custom[2].toLowerCase(),
-      source: custom[3].toLowerCase(),
-      event: custom[4],
-      metadata,
-    })
-  }
-  const tracing = line.match(/^([0-9T:.-]+Z?)\s+(DEBUG|INFO|WARN|ERROR)\s+([^:]+):\s*(.*)$/i)
-  if (tracing) {
-    const [, timestamp, level, , rest] = tracing
-    const eventMatch = rest.match(/event="?([a-z][a-z0-9_.-]*)"?/i)
-    const event = eventMatch?.[1] ?? "diagnostic.legacy_event"
-    const metadata: Record<string, unknown> = {}
-    const fields = /([a-zA-Z0-9_-]+)=(?:"([^"]*)"|([^\s]+))/g
-    let match: RegExpExecArray | null
-    while ((match = fields.exec(rest)) !== null)
-      if (match[1] !== "event") {
-        const rawValue = match[2] ?? match[3]
-        const normalizedKey = match[1].toLowerCase().replace(/[^a-z0-9]/g, "")
-        metadata[match[1]] =
-          /^(?:count|items|bytes|durationms|elapsedms|status|attempt|attempts|retries|updatescount|participants|scheduled|inflight|paused|dirty|errors|open|conflicts|livepreview|enabled|dropped|pending|buffered|filebytes|sequence|size|total|successes|failures|rows|columns|documents|files|modules|percent|depth|queue|capacity)$/.test(
-            normalizedKey,
-          ) && /^-?\d+(?:\.\d+)?$/.test(rawValue)
-            ? Number(rawValue)
-            : rawValue
-      }
-    return sanitizeDebugEvent({
-      id: randomId("legacy"),
-      timestamp,
-      level: level.toLowerCase(),
-      event,
-      source: "backend",
-      metadata,
-    })
-  }
-  return sanitizeDebugEvent({
-    id: randomId("legacy"),
-    timestamp: new Date().toISOString(),
-    level: "info",
-    event: "diagnostic.legacy_line",
-    source: "backend",
-  })
-}
-
-export function ingestLogLine(raw: string): LogEntry | null {
-  if (typeof raw !== "string" || raw.length > 64_000) return null
-  const clean = stripAnsi(raw).trim()
-  if (!clean) return null
-  let last: LogEntry | null = null
-  for (const line of clean.split("\n")) {
-    const entry = parseLogLine(line)
-    if (
-      entry &&
-      logBuffer.some(
-        (existing) =>
-          existing.timestamp === entry.timestamp &&
-          existing.event === entry.event &&
-          existing.source === entry.source,
-      )
-    )
-      continue
-    if (entry && addEntry(entry)) last = entry
-  }
-  return last
 }
 
 let backendListenerInitialized = false
