@@ -26,7 +26,7 @@ native-contract = []
 
 [dependencies]
 amby-core = { path = "../crates/amby-core" }
-tauri = { version = "2", features = ["macos-private-api", "protocol-asset", "devtools"] }
+tauri = { version = "2", features = ["macos-private-api", "protocol-asset", "devtools", "image-png"] }
 tauri-plugin-dialog = "2"
 tauri-plugin-updater = { version = "2", default-features = false, features = ["rustls-tls", "system-proxy"] }
 tauri-plugin-process = "2"

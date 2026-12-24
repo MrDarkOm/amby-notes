@@ -2,19 +2,12 @@ import {
   commands,
   type AppIconAppearance,
   type AppIconId,
-  type AppIconPersistenceStatus,
   type AppIconState,
   type ResolvedThemeTone,
 } from "../bindings"
 import { callCommand } from "./ipc-result"
 
-export type {
-  AppIconAppearance,
-  AppIconId,
-  AppIconPersistenceStatus,
-  AppIconState,
-  ResolvedThemeTone,
-}
+export type { AppIconAppearance, AppIconId, AppIconState, ResolvedThemeTone }
 
 export interface AppIconPort {
   available: boolean

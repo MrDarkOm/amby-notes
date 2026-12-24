@@ -532,10 +532,11 @@ fn apply_windows_persistent_shortcuts(
                 continue;
             };
             let lower = name.to_ascii_lowercase();
-            if lower.starts_with("amby") && lower.ends_with(".lnk") {
-                if update_windows_shortcut_icon(path, &exe_path, icon_target) {
-                    updated += 1;
-                }
+            if lower.starts_with("amby")
+                && lower.ends_with(".lnk")
+                && update_windows_shortcut_icon(path, &exe_path, icon_target)
+            {
+                updated += 1;
             }
         }
     }
@@ -784,7 +785,10 @@ pub fn apply_saved_icon_on_startup(app: &tauri::AppHandle) {
 
 /// Applies the active icon to a newly created secondary window on Windows/Linux.
 #[cfg(all(desktop, not(target_os = "macos")))]
-pub fn apply_saved_icon_to_window(app: &tauri::AppHandle, window: &tauri::WebviewWindow) {
+pub fn apply_saved_icon_to_window<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    window: &tauri::WebviewWindow<R>,
+) {
     let Ok((root, _)) = app_data::app_root_with_isolation(app) else {
         return;
     };
