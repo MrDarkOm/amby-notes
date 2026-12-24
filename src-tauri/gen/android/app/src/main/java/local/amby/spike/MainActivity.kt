@@ -76,14 +76,18 @@ class MainActivity : TauriActivity() {
     })
   }
 
+  private var pendingAppIcon: String? = null
+
   private val iconAliases = mapOf(
     "default" to "local.amby.spike.MainActivityDefault",
+    "default-light" to "local.amby.spike.MainActivityDefaultLight",
     "writer" to "local.amby.spike.MainActivityWriter",
+    "writer-dark" to "local.amby.spike.MainActivityWriterDark",
     "minimal" to "local.amby.spike.MainActivityMinimal",
-    "reading" to "local.amby.spike.MainActivityReading",
+    "minimal-dark" to "local.amby.spike.MainActivityMinimalDark",
   )
 
-  private fun currentAppIcon(): String {
+  private fun activeManifestAppIcon(): String {
     for ((id, className) in iconAliases) {
       val state = packageManager.getComponentEnabledSetting(ComponentName(this, className))
       if (state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) return id
@@ -91,13 +95,30 @@ class MainActivity : TauriActivity() {
     return "default"
   }
 
+  private fun currentAppIcon(): String = pendingAppIcon ?: activeManifestAppIcon()
+
+  // Queue the alias switch while in foreground and commit it in onStop(), so OEM launchers
+  // (One UI, HyperOS, Pixel) do not kill the app while the user is still tapping in Settings.
+  private fun queueAppIcon(targetId: String) {
+    if (!iconAliases.containsKey(targetId)) return
+    pendingAppIcon = if (targetId == activeManifestAppIcon()) null else targetId
+  }
+
   // The chosen alias is enabled before the others are disabled, so the app always keeps a launcher entry.
-  private fun applyAppIcon(targetId: String) {
+  private fun flushPendingAppIcon() {
+    val targetId = pendingAppIcon ?: return
+    pendingAppIcon = null
+    if (targetId == activeManifestAppIcon()) return
     val target = iconAliases[targetId] ?: return
     setAliasState(target, PackageManager.COMPONENT_ENABLED_STATE_ENABLED)
     for ((id, className) in iconAliases) {
       if (id != targetId) setAliasState(className, PackageManager.COMPONENT_ENABLED_STATE_DISABLED)
     }
+  }
+
+  override fun onStop() {
+    flushPendingAppIcon()
+    super.onStop()
   }
 
   private fun setAliasState(className: String, state: Int) {
@@ -128,7 +149,7 @@ class MainActivity : TauriActivity() {
 
       @JavascriptInterface
       fun setAppIcon(iconId: String) {
-        runOnUiThread { applyAppIcon(iconId) }
+        runOnUiThread { queueAppIcon(iconId) }
       }
 
       @JavascriptInterface

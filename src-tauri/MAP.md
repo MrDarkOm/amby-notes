@@ -11,7 +11,7 @@ Use this map for app bootstrap, permissions and packaging; use
 | Platform bundle overrides                          | [tauri.macos.conf.json](tauri.macos.conf.json)                                                                                           |
 | Narrow capability declarations (`default` = all platforms; `main-desktop` and `note-window` = desktop only, `main-mobile` (Back button listener) = Android only, via `platforms`) | [capabilities/](capabilities/) |
 | Build hook                                         | [build.rs](build.rs)                                                                                                                     |
-| App icons                                          | [icons/](icons/)                                                                                                                         |
+| App icons & runtime/persistent switching           | [icons/](icons/), [src/app_icon.rs](src/app_icon.rs), [src/commands/app_icon.rs](src/commands/app_icon.rs)                               |
 | Frontend integration guards                        | [tauri-capabilities.test.ts](../src/lib/tauri-capabilities.test.ts), [tauri-build-config.test.ts](../src/lib/tauri-build-config.test.ts) |
 
 `lib.rs` composes state/plugins/windows and the Specta command builder. Put new

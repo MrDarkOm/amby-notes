@@ -623,6 +623,19 @@ export const de = {
       themeLibrary: "Designbibliothek",
       themeLibraryHint:
         "Wählen Sie eine visuelle Palette aus den integrierten oder importierten Designs.",
+      appIcon: "App-Symbol",
+      appIconToneLabel: "Symbol-Design",
+      appIconToneAuto: "Auto",
+      appIconHint: "Aktualisiert das Symbol der laufenden App im Dock oder in der Taskleiste.",
+      appIconAppliedHint: "Für das App-Symbol und den System-Launcher übernommen.",
+      appIconPermissionHint:
+        "Für die laufende App aktualisiert. Der App-Ordner ist schreibgeschützt, daher blieb das statische Paket-Symbol unverändert.",
+      appIconCustom: "Eigene",
+      appIconChooseCustom: "Bild wählen…",
+      appIconRemoveCustom: "Eigenes entfernen",
+      appIconInvalidImage:
+        "Das Bild konnte nicht gelesen werden. Wählen Sie eine PNG-, JPEG-, WebP- oder SVG-Datei.",
+      appIconApplyFailed: "Das App-Symbol konnte nicht aktualisiert werden.",
       importTheme: "Design importieren",
       exportTheme: "Exportieren",
       removeTheme: "Entfernen",
@@ -4990,7 +5003,6 @@ export const de = {
       iconDefault: "Klassisch",
       iconWriter: "Schreiber",
       iconMinimal: "Minimal",
-      iconReading: "Lesen",
       uiScaleLabel: "Schriftgröße der Oberfläche",
       textSizeLabel: "Textgröße der Notizen",
       textSizeValue: "{{size}} px",

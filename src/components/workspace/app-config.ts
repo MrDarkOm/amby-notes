@@ -1203,7 +1203,7 @@ export function saveWorkspaceActivePreset(
 // ── Per-vault: session.json (requires an open vault) ─────────────────────────
 
 /** Tabs of vault files that are no notes; a note has no kind in the session. */
-export type SessionTabKind = "canvas" | "sketch" | "database"
+type SessionTabKind = "canvas" | "sketch" | "database"
 export interface SessionTab {
   fileId: string
   title: string

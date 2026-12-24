@@ -66,6 +66,7 @@ import {
   UpdateSettings,
   CliPathSettings,
   AboutSettings,
+  AppIconSettings,
   ThemeLibrary,
   ShortcutsTab,
   ModulesTab,
@@ -321,6 +322,9 @@ export function SettingsDialog({
                     onSelect={(theme: ThemePref) => setPrefs({ theme })}
                     onThemesChange={setThemes}
                   />
+                </SettingsGroup>
+                <SettingsGroup title={t("settings.appearance.appIcon")} icon={Sparkles}>
+                  <AppIconSettings />
                 </SettingsGroup>
                 <SettingsGroup title={t("settings.groups.glass")} icon={GlassWater}>
                   <Row

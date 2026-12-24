@@ -13,6 +13,7 @@ import { motionTransitions } from "./lib/motion-config"
 import { runAutomaticAppUpdate, type StartupUpdateResult } from "./lib/app-updater"
 import { isTauri } from "./lib/storage"
 import { EmojiPickerWarmup } from "./components/workspace/emoji-picker-warmup"
+import { AppIconThemeSync } from "./components/workspace/settings/app-icon-theme-sync"
 import { Workspace } from "./components/workspace/workspace"
 import { VaultPreparing } from "./components/workspace/vault-preparing"
 import { ExternalConflictDialog } from "./components/workspace/external-conflict-dialog"
@@ -83,6 +84,7 @@ function PreferencesGate() {
     <>
       <Workspace />
       <EmojiPickerWarmup />
+      <AppIconThemeSync />
       <ExternalConflictDialog />
       <VaultPreparing />
     </>

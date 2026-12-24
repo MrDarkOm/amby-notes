@@ -97,8 +97,8 @@ Forwarding budget (IPC-10): [forwarding-budget.test.ts](forwarding-budget.test.t
 [Recovery drafts](recovery-drafts.ts) retain localStorage fallback, per-vault generations and SAVE-08 reporting.
 [Property groups](property-groups-port.ts) return null in the browser. [Sync](sync-port.ts)
 and [AI](ai-port.ts) own their command adapters. Existing domain imports re-export these ports.
-[Plugins](plugin-port.ts) and [updates](updater-port.ts) expose only named commands.
-[Asset URLs](asset-url.ts) use the synchronous bridge while the converter loads.
+[Plugins](plugin-port.ts), [updates](updater-port.ts), [app icon](app-icon-port.ts) expose named commands.
+[Asset URLs](asset-url.ts) use the sync bridge while the converter loads.
 
 The main window consumes validated CLI launch requests through `takeCliOpen`.
 [CLI open hook](../../components/workspace/windows/use-cli-open-requests.ts)

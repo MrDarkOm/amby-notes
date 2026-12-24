@@ -1,6 +1,12 @@
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { useTheme } from "next-themes"
+import {
+  MOBILE_APP_ICON_APPEARANCE_KEY,
+  readMobileAppIconAppearance,
+  resolveAndroidAliasKey,
+  type AppIconAppearance,
+} from "@/lib/storage/app-icon-port"
 import { motion, useReducedMotion } from "motion/react"
 import {
   ArrowLeft,
@@ -217,28 +223,48 @@ function KeyboardToolbarConfigurator() {
 
 const APP_ICON_STORAGE_KEY = "amby.mobile.appIcon"
 
-type AppIconId = "default" | "writer" | "minimal" | "reading"
+type AppIconId = "default" | "writer" | "minimal"
 
-const APP_ICONS: readonly { id: AppIconId; labelKey: string; src: string }[] = [
-  { id: "default", labelKey: "mobile.settings.iconDefault", src: "/app-icons/default.png" },
-  { id: "writer", labelKey: "mobile.settings.iconWriter", src: "/app-icons/writer.png" },
-  { id: "minimal", labelKey: "mobile.settings.iconMinimal", src: "/app-icons/minimal.png" },
-  { id: "reading", labelKey: "mobile.settings.iconReading", src: "/app-icons/reading.png" },
+const APP_ICONS: readonly {
+  id: AppIconId
+  labelKey: string
+  lightSrc: string
+  darkSrc: string
+}[] = [
+  {
+    id: "default",
+    labelKey: "mobile.settings.iconDefault",
+    lightSrc: "/app-icons/default-light.png",
+    darkSrc: "/app-icons/default.png",
+  },
+  {
+    id: "writer",
+    labelKey: "mobile.settings.iconWriter",
+    lightSrc: "/app-icons/writer.png",
+    darkSrc: "/app-icons/writer-dark.png",
+  },
+  {
+    id: "minimal",
+    labelKey: "mobile.settings.iconMinimal",
+    lightSrc: "/app-icons/minimal.png",
+    darkSrc: "/app-icons/minimal-dark.png",
+  },
 ]
 
+function parseNativeStyle(native: string | undefined): AppIconId | null {
+  if (!native) return null
+  if (native === "default" || native === "default-light") return "default"
+  if (native === "writer" || native === "writer-dark") return "writer"
+  if (native === "minimal" || native === "minimal-dark") return "minimal"
+  return null
+}
+
 function readStoredAppIcon(): AppIconId {
-  const native = window.AmbyAndroid?.appIcon?.()
-  if (native === "default" || native === "writer" || native === "minimal" || native === "reading") {
-    return native
-  }
+  const native = parseNativeStyle(window.AmbyAndroid?.appIcon?.())
+  if (native) return native
   try {
     const stored = localStorage.getItem(APP_ICON_STORAGE_KEY)
-    if (
-      stored === "default" ||
-      stored === "writer" ||
-      stored === "minimal" ||
-      stored === "reading"
-    ) {
+    if (stored === "default" || stored === "writer" || stored === "minimal") {
       return stored
     }
   } catch {
@@ -255,7 +281,7 @@ export function MobileSettingsScreen({
 }: MobileSettingsScreenProps) {
   const { t, i18n } = useTranslation()
   const reducedMotion = useReducedMotion()
-  const { theme, setTheme } = useTheme()
+  const { theme, setTheme, resolvedTheme } = useTheme()
   const prefs = useSettingsStore((s) => s.prefs)
   const setPrefs = useSettingsStore((s) => s.setPrefs)
   const vault = useVaultStore((s) => s.vault)
@@ -265,6 +291,21 @@ export function MobileSettingsScreen({
   const noteTextSize = useNoteTextSize((s) => s.size) ?? NOTE_TEXT_SIZE.standard
   const setNoteTextSize = useNoteTextSize((s) => s.setSize)
   const [appIcon, setAppIcon] = React.useState<AppIconId>(readStoredAppIcon)
+  const [appIconAppearance, setAppIconAppearance] = React.useState<AppIconAppearance>(
+    readMobileAppIconAppearance,
+  )
+
+  const effectiveIconTone =
+    appIconAppearance === "auto"
+      ? resolvedTheme === "light"
+        ? "light"
+        : "dark"
+      : appIconAppearance
+
+  const applyMobileIcon = (id: AppIconId, appearance: AppIconAppearance) => {
+    const tone = appearance === "auto" ? (resolvedTheme === "light" ? "light" : "dark") : appearance
+    window.AmbyAndroid?.setAppIcon?.(resolveAndroidAliasKey(id, tone))
+  }
 
   const handleSelectAppIcon = (id: AppIconId) => {
     setAppIcon(id)
@@ -273,7 +314,17 @@ export function MobileSettingsScreen({
     } catch {
       // ignore storage errors
     }
-    window.AmbyAndroid?.setAppIcon?.(id)
+    applyMobileIcon(id, appIconAppearance)
+  }
+
+  const handleSelectAppIconAppearance = (appearance: AppIconAppearance) => {
+    setAppIconAppearance(appearance)
+    try {
+      localStorage.setItem(MOBILE_APP_ICON_APPEARANCE_KEY, appearance)
+    } catch {
+      // ignore storage errors
+    }
+    applyMobileIcon(appIcon, appearance)
   }
 
   const sectionTitle = React.useMemo(() => {
@@ -613,12 +664,39 @@ export function MobileSettingsScreen({
             <section className="amby-mobile-settings-section">
               <p className="amby-mobile-search-heading">{t("mobile.settings.appIconHeading")}</p>
               <div
+                className="amby-mobile-segmented"
+                role="group"
+                aria-label={t("settings.appearance.appIconToneLabel")}
+                style={{ marginBottom: 8 }}
+              >
+                {(
+                  [
+                    ["auto", "settings.appearance.appIconToneAuto"],
+                    ["light", "settings.appearance.themeLight"],
+                    ["dark", "settings.appearance.themeDark"],
+                  ] as const
+                ).map(([mode, labelKey]) => (
+                  <Button
+                    variant="custom"
+                    key={mode}
+                    type="button"
+                    className={`amby-mobile-segmented-item${appIconAppearance === mode ? " is-active" : ""}`}
+                    aria-pressed={appIconAppearance === mode}
+                    onClick={() => handleSelectAppIconAppearance(mode)}
+                  >
+                    {t(labelKey)}
+                  </Button>
+                ))}
+              </div>
+              <div
                 className="amby-mobile-icon-grid"
                 role="group"
                 aria-label={t("mobile.settings.appIconHeading")}
               >
                 {APP_ICONS.map((iconOption) => {
                   const active = appIcon === iconOption.id
+                  const src =
+                    effectiveIconTone === "light" ? iconOption.lightSrc : iconOption.darkSrc
                   return (
                     <Button
                       variant="custom"
@@ -630,7 +708,7 @@ export function MobileSettingsScreen({
                       onClick={() => handleSelectAppIcon(iconOption.id)}
                     >
                       <span className="amby-mobile-icon-frame">
-                        <img src={iconOption.src} alt="" className="amby-mobile-icon-img" />
+                        <img src={src} alt="" className="amby-mobile-icon-img" />
                         {active ? (
                           <span className="amby-mobile-icon-check" aria-hidden="true">
                             <Check className="size-3" />
