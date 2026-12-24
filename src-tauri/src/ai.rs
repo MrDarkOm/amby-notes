@@ -1,5 +1,5 @@
-//! AI inference, provider-abstracted and routed through Rust so the webview CSP
-//! stays locked (`connect-src 'self'`). The backend is stateless: the frontend
+//! AI inference, provider-abstracted and routed through Rust, so keys never
+//! enter the webview. The backend is stateless: the frontend
 //! passes the resolved provider config on each call.
 //!
 //! Providers are reduced to four wire "families" (`config.provider`):

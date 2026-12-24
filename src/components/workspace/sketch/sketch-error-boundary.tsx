@@ -1,8 +1,7 @@
 import * as React from "react"
 import { AlertTriangle } from "lucide-react"
-import { useTranslation } from "react-i18next"
-import { Button } from "@/components/ui/button"
-import { errorType, logger } from "@/lib/logger"
+import { Button, logger, useT } from "@amby/plugin-api"
+import { SKETCH_PLUGIN_ID } from "./sketch-constants"
 
 interface SketchErrorBoundaryProps {
   children: React.ReactNode
@@ -15,7 +14,7 @@ interface SketchErrorBoundaryState {
 }
 
 function SketchErrorFallback({ onReset }: { onReset: () => void }) {
-  const { t } = useTranslation()
+  const { t } = useT(SKETCH_PLUGIN_ID)
 
   return (
     <div className="flex h-full w-full flex-col items-center justify-center p-6 text-center bg-surface text-fg">
@@ -46,7 +45,7 @@ export class SketchErrorBoundary extends React.Component<
 
   override componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
     logger.error("sketch_render_error", {
-      errorType: errorType(error),
+      errorType: error instanceof Error ? error.name : typeof error,
       componentStackPresent: Boolean(errorInfo.componentStack),
     })
   }

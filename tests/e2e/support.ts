@@ -114,9 +114,10 @@ const fileKey = (name: string) => `amby:file:${VAULT}/${name}.md`
 
 /** Fills the localStorage vault before the app starts. Runs once per browser context. */
 export async function seedVault(page: Page, notes: Record<string, string>) {
-  // Nothing outside the dev server is ever fetched (fixture image addresses included).
+  // Nothing outside the dev server is ever fetched (fixture image addresses included). A `blob:`
+  // address has no host and stays inside the page: the code of plugins is loaded from one.
   await page.route(
-    (url) => url.hostname !== "localhost",
+    (url) => url.protocol !== "blob:" && url.hostname !== "localhost",
     (route) => route.abort(),
   )
   const tree = Object.keys(notes).map((name) => ({

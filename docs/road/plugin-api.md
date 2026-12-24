@@ -240,9 +240,23 @@ platform or the delay after a phrase is above 1.5 s on the owner's Mac.
 
 - **Done** (this branch): `api.documentEditors`; both board editors use it; loading, autosave,
   recovery and conflicts stay in the host.
-- Export what the editor still imports from inside the app: popover, toolbar button, note picker,
-  opening a linked note, theme. No import from `canvas/`.
-- Build and sign `amby.excalidraw` like the Workshop. People who have it switched on get it
+- **Done: parts of a package.** The entry of a plugin is read at every start, so heavy code goes into a
+  second file that `api.package.load(path)` reads on demand and checks against the checksums of the
+  manifest that runs.
+- **Done: the editor uses only the contract.** `sketch/` imports `@amby/plugin-api`, React, npm packages
+  and its own files; ESLint refuses anything else. The one exception is `src/themes/sketch-palette.ts`,
+  which moves out with the editor. The `.excalidraw` format stays in the host
+  (`src/lib/sketch-format.ts`), and plugins get its functions.
+- **Done: the package.** `npm run plugin:excalidraw` builds `packages/excalidraw/dist/*.unsigned.amby-pkg`:
+  the entry (1 KB, read at every start), `editor.js` (8.2 MB, read when the first drawing opens) and the
+  styles; about 2.9 MB compressed. The sources are still those of the app (`sketch/`); only the entry
+  differs. The fonts are inside, without Xiaolai (Chinese, 12 MB): such text keeps the system font.
+- **Checked** in WebKit on the development server (2026-12-24): signed with a test key and loaded by the
+  real plugin host, with the editor and its styles removed from the app. It looks the same as the
+  built-in one, shows the hand-drawn font offline, saves, and keeps unknown fields of the file. Rust
+  installation and the native app are not checked: they refuse a built-in id until the switch.
+- **Next: the switch.** Take the id out of the built-in lists and into the trusted ones, sign and publish
+  the package. The app has the one-time download already (`needsDownload`, made for the Workshop). People who have it switched on get it
   downloaded once after the update; offline, the file opens as `ModuleRequiredFallback` with a
   download button and is not changed.
 - Canvas follows only after the unified-board decision (Z04): extracting it first could be wasted.
@@ -255,8 +269,8 @@ How to use them is in the [package README](../../packages/plugin-api/README.md).
   plugin's ID. `creative` and `creativeTree` stay as they are, and so do the older low-level calls.
 - The dock keeps the place of a plugin's button while the plugin is off, and does not count it as a
   change of the preset.
-- An open tab of a plugin that is off says so. Tabs of plugins are not saved in the session: only notes
-  are, as with the graph and the Workshop.
+- An open tab of a plugin that is off says so. Tabs of plugins are not saved in the session: only pages
+  of vault files are (notes, canvases, sketches, databases), so the graph and the Workshop are not either.
 - Menus: `note` and `selection`. `attachment` waits for `api.attachments` (stage 5): without it an item
   could do nothing with the file.
 - Events: `noteOpened`, `noteSaved`, `vaultChanged`; sent in a later task, without text. `noteCreated`
@@ -281,12 +295,16 @@ api.attachments.add(noteId, { name, bytes }): Promise<{ path: string }>
 
 How to use them is in the [package README](../../packages/plugin-api/README.md). Decisions:
 
+- **The window is open for plugin code** (owner's decision, 2026-12-24): `connect-src` allows `https:`,
+  `wss:` and this computer, `font-src` allows `https:`. Libraries inside plugins need it, and a plugin
+  could send anything through `api.network.fetch` already. `img-src`, media, frames and scripts stay
+  closed: a remote picture in a note or in an answer of the AI would send data without any plugin.
 - **`api.network.fetch`** goes to any address. Rust makes the request (`plugin_network.rs`), so there
-  are no CORS refusals and the CSP of the window stays closed. No cookies; 25 MB, 5 minutes, 8 requests
+  are no CORS refusals. No cookies; 25 MB, 5 minutes, 8 requests
   at once. The warning before the install says that a plugin can send notes anywhere.
 - **`api.secrets`** keeps keys in the system key store, service `com.ambynotes.plugins`. The first
   draft had no `get`; plugins are trusted now, and many services want a key in the address or body.
-- **Left out:** streaming and web sockets, until a plugin needs them; secrets on Android, where the
+- **Left out:** streaming in `api.network.fetch` (the `fetch` of the window has it); secrets on Android, where the
   store would have to join "Reset secure storage".
 
 ### Stage 7 · Tools for the AI

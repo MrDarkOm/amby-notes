@@ -1,4 +1,5 @@
 import ts from "typescript"
+import { esmExternalRequirePlugin } from "vite"
 
 const SHARED_MODULES = new Set(["react", "react-dom", "react/jsx-runtime", "@amby/plugin-api"])
 
@@ -67,7 +68,12 @@ function rewriteSharedImports(code) {
   return helper + output
 }
 
+/** Vite plugins: React and `@amby/plugin-api` come from the app, also for libraries that `require` them. */
 export function sharedModuleImports() {
+  return [esmExternalRequirePlugin({ external: [...SHARED_MODULES] }), sharedExternals()]
+}
+
+function sharedExternals() {
   return {
     name: "amby-community-shared-externals",
     enforce: "pre",
@@ -78,7 +84,8 @@ export function sharedModuleImports() {
     generateBundle(_options, bundle) {
       for (const item of Object.values(bundle)) {
         if (item.type === "chunk" && item.isEntry) {
-          if (item.dynamicImports.length > 0) {
+          // An inlined dynamic import is listed as an import of the file by itself.
+          if (item.dynamicImports.some((file) => file !== item.fileName)) {
             this.error(
               "Bundle dynamic imports into the plugin entry and import shared modules statically.",
             )

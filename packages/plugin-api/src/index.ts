@@ -132,14 +132,20 @@ import type {
   InputProps,
   MotionSpinnerProps,
   NoticeLineProps,
+  NotePickerProps,
   PageFloatingBarProps,
   PageHeaderBarProps,
   PanelHeaderProps,
   PanelSearchProps,
   PanelSectionHeadingProps,
+  PopoverContentProps,
+  PopoverProps,
+  PopoverTriggerProps,
   PropertyValueProps,
   SettingsRowProps,
   SwitchProps,
+  ToolbarButtonProps,
+  TreeIconProps,
 } from "./ui"
 import type {
   ContentWidth,
@@ -156,6 +162,9 @@ import type {
   RowDropPlacement,
   SettingsPatch,
   SettingsStoreState,
+  SketchFile,
+  SketchScene,
+  SketchTemplate,
   StoreHook,
   UnlistenFn,
   ViewSettings,
@@ -636,6 +645,10 @@ export const Switch = hostComponent<SwitchProps>("Switch")
 export const Fold = hostComponent<FoldProps>("Fold")
 export const AmbySelect = hostComponent<AmbySelectProps>("AmbySelect")
 
+export const Popover = hostComponent<PopoverProps>("Popover")
+export const PopoverTrigger = hostComponent<PopoverTriggerProps>("PopoverTrigger")
+export const PopoverContent = hostComponent<PopoverContentProps>("PopoverContent")
+export const ToolbarButton = hostComponent<ToolbarButtonProps>("ToolbarButton")
 export const Dialog = hostComponent<DialogProps>("Dialog")
 export const DialogContent = hostComponent<DialogContentProps>("DialogContent")
 export const DialogHeader = hostComponent<React.HTMLAttributes<HTMLDivElement>>("DialogHeader")
@@ -685,6 +698,8 @@ export const PanelSectionHeading = hostComponent<PanelSectionHeadingProps>("Pane
 export const SettingsRow = hostComponent<SettingsRowProps>("SettingsRow")
 export const IconValue = hostComponent<IconValueProps>("IconValue")
 export const IconPickerButton = hostComponent<IconPickerButtonProps>("IconPickerButton")
+export const TreeIcon = hostComponent<TreeIconProps>("TreeIcon")
+export const NotePicker = hostComponent<NotePickerProps>("NotePicker")
 export const DatabaseCell = hostComponent<DatabaseCellProps>("DatabaseCell")
 export const PropertyValue = hostComponent<PropertyValueProps>("PropertyValue")
 export const GalleryCover = hostComponent<GalleryCoverProps>("GalleryCover")
@@ -709,6 +724,65 @@ export function bottomBarMenuItem(t: TFunction, shown: boolean, disabled?: boole
 
 export function makeIconValue(name: string, color: string): string {
   return getHostExport<typeof makeIconValue>("makeIconValue")(name, color)
+}
+
+/** Safe HTML of a short Markdown text for a card: no raw HTML, wiki links as `data-wikilink`. */
+export function renderNoteCardHtml(text: string): string {
+  return getHostExport<typeof renderNoteCardHtml>("renderNoteCardHtml")(text)
+}
+
+/** "Mod+Shift+Z" as people see it: ⌘⇧Z on macOS, Ctrl+Shift+Z elsewhere. */
+export function formatShortcut(binding: string): string {
+  return getHostExport<typeof formatShortcut>("formatShortcut")(binding)
+}
+
+/** The path from the root of the vault, with `/`. A path outside the vault stays as it is. */
+export function toRelativeVaultPath(path: string, vault?: string | null): string {
+  return getHostExport<typeof toRelativeVaultPath>("toRelativeVaultPath")(path, vault)
+}
+
+/** The full path of a file given from the root of the vault. */
+export function resolveVaultPath(file: string, vault?: string | null): string {
+  return getHostExport<typeof resolveVaultPath>("resolveVaultPath")(file, vault)
+}
+
+/** Whether the app is dark now; the component is drawn again when that changes. */
+export function useIsDarkTheme(): boolean {
+  return getHostExport<typeof useIsDarkTheme>("useIsDarkTheme")()
+}
+
+// ── The .excalidraw format ─────────────────────────────────────────────────────
+
+/** Reads a drawing; text that is not one gives an empty drawing. */
+export function parseSketch(json: string | null | undefined): SketchFile {
+  return getHostExport<typeof parseSketch>("parseSketch")(json)
+}
+
+export function serializeSketch(scene: SketchScene): string {
+  return getHostExport<typeof serializeSketch>("serializeSketch")(scene)
+}
+
+/** What a save must bring back from the file: unknown fields, the background, an Obsidian wrapper. */
+export function sketchTemplateOf(
+  file: SketchFile,
+  defaultBackground: string,
+  source?: string,
+): SketchTemplate {
+  return getHostExport<typeof sketchTemplateOf>("sketchTemplateOf")(file, defaultBackground, source)
+}
+
+export function serializeSketchWithTemplate(scene: SketchScene, template: SketchTemplate): string {
+  return getHostExport<typeof serializeSketchWithTemplate>("serializeSketchWithTemplate")(
+    scene,
+    template,
+  )
+}
+
+export function sketchDisplayBackground(stored: unknown, defaultBackground?: string): unknown {
+  return getHostExport<typeof sketchDisplayBackground>("sketchDisplayBackground")(
+    stored,
+    defaultBackground,
+  )
 }
 
 export function fileManagerPlace(platform?: string): string {

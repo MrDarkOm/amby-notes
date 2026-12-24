@@ -46,3 +46,50 @@ test("the desktop CSP loads Windows assets and still blocks unrelated image host
     expect(requested.includes(src), src).toBe(allowed)
   }
 })
+
+test("the desktop CSP lets plugin code fetch from the web but not run remote scripts", async ({
+  page,
+}) => {
+  await page.route("**/*", (route) =>
+    route.request().resourceType() === "document"
+      ? route.fulfill({
+          contentType: "text/html",
+          headers: { "Content-Security-Policy": config.app.security.csp },
+          body: "<!doctype html><title>Plugin network policy</title>",
+        })
+      : route.fulfill({
+          contentType: "text/javascript",
+          headers: { "Access-Control-Allow-Origin": "*" },
+          body: "window.remoteScriptRan = true",
+        }),
+  )
+  await page.goto("http://tauri.localhost/")
+
+  for (const [url, allowed] of [
+    ["https://example.test/data", true],
+    ["http://localhost:11434/api", true],
+    ["http://example.test/data", false],
+  ] as const) {
+    const reached = await page.evaluate(
+      (address) =>
+        fetch(address).then(
+          (response) => response.ok,
+          () => false,
+        ),
+      url,
+    )
+    expect(reached, url).toBe(allowed)
+  }
+
+  const ran = await page.evaluate(
+    () =>
+      new Promise<boolean>((resolve) => {
+        const script = document.createElement("script")
+        script.onload = () => resolve(true)
+        script.onerror = () => resolve(false)
+        script.src = "https://example.test/remote.js"
+        document.body.append(script)
+      }),
+  )
+  expect(ran).toBe(false)
+})

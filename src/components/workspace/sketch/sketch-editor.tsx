@@ -1,8 +1,6 @@
 "use client"
 
-import { IconButton } from "@/components/ui/icon-button"
 import * as React from "react"
-import { formatShortcut } from "../keyboard-shortcuts"
 import {
   Excalidraw,
   MainMenu,
@@ -11,9 +9,6 @@ import {
   viewportCoordsToSceneCoords,
 } from "@excalidraw/excalidraw"
 import "@excalidraw/excalidraw/index.css"
-import { useTheme } from "next-themes"
-import { useTranslation } from "react-i18next"
-import { SUPPORTED_LANGUAGES } from "@/lib/i18n"
 import {
   ArrowUpRight,
   ChevronUp,
@@ -43,21 +38,29 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-react"
-import { cn } from "@/lib/utils"
 import {
-  displayBackground,
+  cn,
+  formatShortcut,
+  IconButton,
+  NotePicker,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  registerEditorSerialization,
+  ToolbarButton,
+  toRelativeVaultPath,
+  useIsDarkTheme,
+  useT,
+  sketchDisplayBackground,
   parseSketch,
   serializeSketch,
   serializeSketchWithTemplate,
   sketchTemplateOf,
-} from "@/lib/sketch-format"
-import { registerEditorSerialization } from "../tiptap/editor-serialization-lifecycle"
-import { ToolbarButton } from "../common/toolbar-button"
-import { NotePickerModal } from "../common/note-picker-modal"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { toRelativeVaultPath } from "../workspace-tree-utils"
-import { EXCALIDRAW_DEFAULT_BG, SKETCH_UI_CARD_COLORS } from "@/themes"
-import type { TreeItem } from "../tree/tree-types"
+  type DocumentEditorProps,
+} from "@amby/plugin-api"
+import { EXCALIDRAW_DEFAULT_BG, SKETCH_UI_CARD_COLORS } from "@/themes/sketch-palette"
+import { SKETCH_PLUGIN_ID } from "./sketch-constants"
+import { excalidrawLanguage } from "./excalidraw-language"
 import { SketchErrorBoundary } from "./sketch-error-boundary"
 import { SketchNoteEmbeddable } from "./sketch-note-embeddable"
 import { SketchToolbar, type SketchShapeType } from "./sketch-objects-toolbar"
@@ -99,16 +102,10 @@ function getToolIcon(toolType: string, activeShape: SketchShapeType) {
   }
 }
 
-export interface SketchEditorProps {
-  value: string
-  onChange: (json: string) => void
-  onLocalEdit?: () => void
+export interface SketchEditorProps extends Omit<DocumentEditorProps, "vault"> {
   vault?: string | null
-  notePath?: string
-  isLocked?: boolean
-  onToggleLock?: () => void
-  treeItems?: TreeItem[]
-  onOpenNote?: (file: string) => void
+  /** Reads a file by its path from the root of the vault, for the notes shown on cards. */
+  readFile?: (relPath: string) => Promise<string>
 }
 
 interface ExcalidrawImperativeAPI {
@@ -177,9 +174,10 @@ export function SketchEditor({
   onToggleLock,
   treeItems,
   onOpenNote,
+  readFile,
 }: SketchEditorProps) {
-  const { resolvedTheme, theme } = useTheme()
-  const { t, i18n } = useTranslation()
+  const isDark = useIsDarkTheme()
+  const { t, language } = useT(SKETCH_PLUGIN_ID)
   const containerRef = React.useRef<HTMLDivElement>(null)
   const excalidrawAPIRef = React.useRef<ExcalidrawImperativeAPI | null>(null)
   const targetEmbeddableIdRef = React.useRef<string | null>(null)
@@ -262,9 +260,9 @@ export function SketchEditor({
       elements: parsed.elements,
       appState: {
         ...safeAppState,
-        theme: resolvedTheme === "dark" || theme === "dark" ? "dark" : "light",
+        theme: isDark ? "dark" : "light",
         viewModeEnabled: Boolean(isLocked),
-        viewBackgroundColor: displayBackground(
+        viewBackgroundColor: sketchDisplayBackground(
           safeAppState.viewBackgroundColor,
           EXCALIDRAW_DEFAULT_BG,
         ),
@@ -457,9 +455,7 @@ export function SketchEditor({
     [scheduleSketchPublish, syncHistoryState],
   )
 
-  const isDark = resolvedTheme === "dark" || theme === "dark"
-  const langCode =
-    SUPPORTED_LANGUAGES.find(({ code }) => code === i18n.language)?.sketchCode ?? "en"
+  const langCode = excalidrawLanguage(language)
 
   const uiOptions: ExcalidrawProps["UIOptions"] = React.useMemo(
     () => ({
@@ -730,11 +726,18 @@ export function SketchEditor({
       if (element.link?.startsWith("amby://note/")) {
         const rawPath = element.link.slice("amby://note/".length)
         const notePath = decodeURIComponent(rawPath)
-        return <SketchNoteEmbeddable notePath={notePath} vault={vault} onOpenNote={onOpenNote} />
+        return (
+          <SketchNoteEmbeddable
+            notePath={notePath}
+            vault={vault}
+            readFile={readFile}
+            onOpenNote={onOpenNote}
+          />
+        )
       }
       return null
     },
-    [vault, onOpenNote],
+    [vault, onOpenNote, readFile],
   )
 
   const handleLinkOpen: NonNullable<ExcalidrawProps["onLinkOpen"]> = React.useCallback(
@@ -1254,7 +1257,7 @@ export function SketchEditor({
       </div>
 
       {/* Vault Note Picker Modal */}
-      <NotePickerModal
+      <NotePicker
         open={notePickerOpen}
         onOpenChange={handleNotePickerOpenChange}
         treeItems={treeItems ?? []}

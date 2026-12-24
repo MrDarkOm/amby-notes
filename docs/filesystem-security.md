@@ -46,8 +46,8 @@ outside, so the rule is a list of what may be opened, not a list of what may not
 
 The "Fetch title" button of a bookmark card is the only place where a note leads the app
 to make a network request, and it is made by the backend (`fetch_page_info`,
-`src-tauri/src/page_info.rs`), not by the webview, whose CSP still allows no remote
-address. One press is one request, to one page the person has already written in the note:
+`src-tauri/src/page_info.rs`), not by the webview, whose CSP allows no remote
+picture, media or frame. One press is one request, to one page the person has already written in the note:
 
 - Only `http`/`https`; no credentials in the address; no cookies, no proxy, a neutral
   `User-Agent`, nothing about the user or the vault is sent.

@@ -486,6 +486,8 @@ export const commands = {
 	listInstalledModulePackages: (options?: InvokeOptions) => typedError<InstalledModuleInfo[], string>(__TAURI_INVOKE("list_installed_module_packages", undefined, options)),
 	getModuleEntryPath: (moduleId: string, options?: InvokeOptions) => typedError<string, string>(__TAURI_INVOKE("get_module_entry_path", { moduleId }, options)),
 	readVerifiedOfficialModule: (moduleId: string, options?: InvokeOptions) => typedError<VerifiedOfficialModuleBundle, string>(__TAURI_INVOKE("read_verified_official_module", { moduleId }, options)),
+	/**  Fails with a code: `partRefused`, `partVersionChanged`, `partMissing` or `partUnreadable`. */
+	readModulePart: (moduleId: string, version: string, path: string, options?: InvokeOptions) => typedError<string, string>(__TAURI_INVOKE("read_module_part", { moduleId, version, path }, options)),
 	pickPluginPackageFile: (options?: InvokeOptions) => typedError<string | null, string>(__TAURI_INVOKE("pick_plugin_package_file", undefined, options)),
 	inspectCommunityPluginFile: (path: string, options?: InvokeOptions) => typedError<CommunityPluginPreview, PluginPackageError>(__TAURI_INVOKE("inspect_community_plugin_file", { path }, options)),
 	installCommunityPluginFile: (path: string, options?: InvokeOptions) => typedError<CommunityInstallResult, PluginPackageError>(__TAURI_INVOKE("install_community_plugin_file", { path }, options)),

@@ -1,5 +1,5 @@
 // Frontend client for the Rust `ai_chat` command. All inference is routed
-// through the Rust backend (so the webview CSP stays locked); this wrapper just
+// through the Rust backend (so keys never enter the webview); this wrapper just
 // resolves the call and, in browser-only dev mode, fails with a clear message.
 
 import { isTauri, resolveAiChatRepository } from "../storage"

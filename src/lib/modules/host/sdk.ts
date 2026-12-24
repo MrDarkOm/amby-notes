@@ -13,6 +13,7 @@ import type { PluginEditorApi } from "./editor-targets"
 import type { PluginEventMap, PluginEventName } from "./plugin-events"
 import type { PluginMenuItem } from "./plugin-menus"
 import type { PluginNetworkApi } from "./plugin-network"
+import type { PluginPackageApi } from "./plugin-package"
 import type { PluginSecretsApi } from "./plugin-secrets"
 import type { PluginPanel, PluginTab, PluginTabOpenOptions } from "./plugin-surfaces"
 import type { PluginSettingsApi } from "./plugin-settings"
@@ -313,6 +314,7 @@ export type PluginCapability =
   | "tabs"
   | "menus"
   | "events"
+  | "package"
 
 export interface PluginWriteOptions {
   /**
@@ -402,6 +404,8 @@ export interface ExtensionApi {
   network: PluginNetworkApi
   /** Keys and tokens in the key store of the system. */
   secrets: PluginSecretsApi
+  /** Files of the plugin's own package, loaded when they are needed. */
+  package: PluginPackageApi
   /** The person's own AI models. Keys and endpoints stay in the host. */
   ai: PluginAiApi
   /** The system's dictation. */

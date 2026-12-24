@@ -296,7 +296,7 @@ Rust fetches the catalog using the same connection settings and key that are use
 for sending. Support pagination, deduplication, a response size limit,
 a timeout, safe errors, and cancellation/ignoring of a stale result.
 The endpoint goes through the existing validation; keys and responses containing secrets do not end up
-in the log or error text. The browser CSP is not widened.
+in the log or error text. The browser CSP is not widened for it.
 
 Not all models from the catalog are suitable for text chat or the current transport.
 Account separately for transport and model capabilities: text chat, tools,

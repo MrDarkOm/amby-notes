@@ -429,6 +429,7 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::modules::list_installed_module_packages,
             commands::modules::get_module_entry_path,
             commands::modules::read_verified_official_module,
+            commands::modules::read_module_part,
             commands::modules::pick_plugin_package_file,
             commands::modules::inspect_community_plugin_file,
             commands::modules::install_community_plugin_file,

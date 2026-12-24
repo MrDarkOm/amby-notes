@@ -1,5 +1,5 @@
-//! Web requests of plugins (`api.network.fetch`). The window's CSP allows no address but the app's
-//! own, so the request is made here: no CORS refusals, no cookies kept between requests, limits on
+//! Web requests of plugins (`api.network.fetch`). A plugin can also call `fetch` in the window, where
+//! CORS applies. A request made here has no CORS refusals, no cookies kept between requests, limits on
 //! size and time. Any address may be asked for: plugins are trusted (docs/road/plugin-api.md §2).
 
 use std::collections::HashMap;

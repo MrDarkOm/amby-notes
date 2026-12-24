@@ -245,9 +245,26 @@ try {
 
 ### Web requests (`api.network.fetch`)
 
-The window of the app can reach no address by itself: `fetch`, `XMLHttpRequest`, `WebSocket` and
-pictures from the web are blocked. Ask the app instead. It takes what `fetch` takes and answers with
-an ordinary `Response`:
+There are two ways to the web:
+
+|                                     | `fetch`, `XMLHttpRequest`, `WebSocket`, `FontFace`                               | `api.network.fetch`   |
+| ----------------------------------- | -------------------------------------------------------------------------------- | --------------------- |
+| Addresses                           | `https`, `wss`; `http` and `ws` only on this computer (`localhost`, `127.0.0.1`) | any `http` or `https` |
+| CORS                                | the service must allow it, as in a browser                                       | not needed            |
+| Streaming, web sockets              | yes                                                                              | no                    |
+| Stops when the plugin is turned off | no: stop it yourself in `deactivate`                                             | yes                   |
+
+The first way is what libraries you bundle use by themselves; it needs Amby newer than 0.1.10. A
+streamed answer:
+
+```ts
+const response = await fetch("https://api.example.com/stream", { signal: controller.signal })
+const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader()
+for (let part = await reader.read(); !part.done; part = await reader.read()) show(part.value)
+```
+
+Most services refuse calls from a page, so for an ordinary request ask the app. It takes what `fetch`
+takes and answers with an ordinary `Response`:
 
 ```ts
 const response = await api.network.fetch("https://api.example.com/translate", {
@@ -270,7 +287,8 @@ const { translation } = await response.json()
 - No cookies are kept. Redirects are followed, except from `https` to `http`. Headers of the
   connection (`Host`, `Content-Length` and the like) are refused, and `Set-Cookie` of an answer is
   not visible.
-- To show a picture from the web, fetch it and use `URL.createObjectURL(await response.blob())`.
+- Pictures, media, frames and scripts from the web stay blocked, so that a note cannot send anything
+  out by itself. To show a picture, fetch it and use `URL.createObjectURL(await response.blob())`.
 
 ### Keys and tokens (`api.secrets`)
 
@@ -291,9 +309,44 @@ await api.secrets.remove("token")
 - Codes: `invalidArgument`, `cancelled`, `failed` (the store refused or is locked), `unavailable`
   (the browser build, Android).
 
+### Heavy code in a second file (`api.package.load`)
+
+Amby reads the entry of every plugin that is on at each start. Keep the entry small and put a large
+library, such as a drawing editor, into another JavaScript file of the package:
+
+```ts
+interface EditorPart {
+  Editor: React.ComponentType<DocumentEditorProps>
+}
+
+api.documentEditors.register({
+  layer: "sketch",
+  load: async () => {
+    // `import.meta.env.DEV`: the plugin runs from source. A build drops that branch; with a check at
+    // run time the editor would end up in the entry as well.
+    const part = import.meta.env.DEV
+      ? await import("./editor")
+      : await api.package.load<EditorPart>("editor.js")
+    return { default: part.Editor }
+  },
+})
+```
+
+- `path` is the name of the file in the package. The file is read and run once; later calls get the
+  same exports. After a failure the next call tries again.
+- Build it like the entry: one ESM file without further imports, with React and `@amby/plugin-api`
+  taken from the shared modules. It has its **own copy** of everything it bundles, so a store or a
+  context of the entry is another one there. Hand such things over as arguments or props.
+- Only a `.amby-pkg` can hold more files. A ZIP, separate files of a GitHub release and a folder in
+  developer mode have just `main.js` and `styles.css`; there `api.supports("package")` may be true, but
+  the file is missing.
+- Codes: `invalidArgument` (the package has no such `.js` file), `unavailable` (the plugin does not run
+  from an installed package, or it was updated and Amby must restart), `failed` (the file is damaged or
+  could not be read), `cancelled` (the plugin was turned off).
+
 ### What this version can do (`api.supports`)
 
-`api.supports("commands" | "settings" | "editor" | "ai" | "dictation" | "network" | "secrets" | "panels" | "tabs" | "menus" | "events")` says whether a capability
+`api.supports("commands" | "settings" | "editor" | "ai" | "dictation" | "network" | "secrets" | "panels" | "tabs" | "menus" | "events" | "package")` says whether a capability
 works in this version of Amby on this system. An Amby older than these capabilities has no
 `supports` itself, so set `minAppVersion` to the version you tested with.
 
@@ -389,6 +442,7 @@ Take the revision before the text: a change in between then ends in a conflict, 
 | Export                                                                                                                                                                                                                  | Contract                                                                                                                                                                         |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Button`, `IconButton`                                                                                                                                                                                                  | Text and square icon actions. Button includes toolbar, danger, link and row variants. IconButton requires a localized label and accepts an optional shortcut displayed with Kbd. |
+| `ToolbarButton`                                                                                                                                                                                                         | Small icon button for a bar over a page; `title` is its tooltip and its name, `active` marks a tool in use.                                                                      |
 | `Input`, `Textarea`, `Checkbox`, `Switch`, `Fold`, `AmbySelect`                                                                                                                                                         | Themed controls with native text entry and checkbox semantics.                                                                                                                   |
 | `MenuSurface`, `MenuItem`, `MenuLabel`, `MenuSeparator`                                                                                                                                                                 | Inline or anchored actions with shared menu styling and keyboard navigation. Provide `onEscape` or let the containing popover handle dismissal.                                  |
 | `Badge`, `Chip`, `Kbd`                                                                                                                                                                                                  | Status labels, interactive pills, and keyboard shortcut hints.                                                                                                                   |
@@ -396,12 +450,15 @@ Take the revision before the text: a change in between then ends in a conflict, 
 | `EmptyState`, `Spinner`, `Skeleton`, `Separator`                                                                                                                                                                        | Empty states with optional hints and actions, loading indicators and placeholders, and dividers.                                                                                 |
 | `Dialog`, `DialogContent`, `DialogHeader`, `DialogFooter`, `DialogTitle`, `DialogDescription`                                                                                                                           | Accessible modal dialog primitives with host focus-return handling.                                                                                                              |
 | `DialogLayer`                                                                                                                                                                                                           | In-place modal layer for editors whose popups need external portal targets. Supply one panel element and a localized label.                                                      |
+| `Popover`, `PopoverTrigger`, `PopoverContent`                                                                                                                                                                           | Themed popover; `asChild` on the trigger uses your own button.                                                                                                                   |
 | `DropdownMenu`, `DropdownMenuTrigger`, `DropdownMenuContent`, `DropdownMenuItem`, `DropdownMenuLabel`, `DropdownMenuSeparator`, `DropdownMenuSub`, `DropdownMenuSubTrigger`, `DropdownMenuSubContent`                   | Themed dropdown menu primitives.                                                                                                                                                 |
 | `ContextMenu`, `ContextMenuTrigger`, `ContextMenuContent`, `ContextMenuItem`, `ContextMenuCheckboxItem`, `ContextMenuLabel`, `ContextMenuSeparator`, `ContextMenuSub`, `ContextMenuSubTrigger`, `ContextMenuSubContent` | Themed context menu primitives.                                                                                                                                                  |
 | `PageHeaderBar`, `PageFloatingBar`, `contentWidthMenuItem`, `bottomBarMenuItem`                                                                                                                                         | Standard Amby tab page header, focus-mode chrome, and bottom floating bar.                                                                                                       |
 | `PanelHeader`, `PanelSearch`, `PanelSectionHeading`, `SettingsRow`, `MotionSpinner`                                                                                                                                     | Sidebar section heading, settings row, and loading spinner matching native surfaces.                                                                                             |
 | `IconValue`, `IconPickerButton`, `makeIconValue`                                                                                                                                                                        | Encoded icon/emoji renderer, picker, and encoder (`amby-icon:<name>:<color>`).                                                                                                   |
 | `DatabaseCell`, `PropertyValue`, `GalleryCover`                                                                                                                                                                         | Host database property editor, value chips, and lazy cover image renderer.                                                                                                       |
+| `NotePicker`                                                                                                                                                                                                            | Dialog to choose a note; `onSelectNote` gets its path from the root of the vault.                                                                                                |
+| `TreeIcon`                                                                                                                                                                                                              | The icon of a note as the file tree shows it.                                                                                                                                    |
 
 ### Workspace Stores, Config, Editor Contexts & Helpers
 
@@ -411,10 +468,49 @@ Take the revision before the text: a change in between then ends in a conflict, 
 | `loadWorkspaceConfig`, `saveWorkspaceConfigPatch`                                                                                                                                            | Reads and patches per-vault workspace configuration (including `moduleSettings`).                                                                                                                                                       |
 | `HeadingHintsContext`, `NotePageAboveContext`, `NotePagesDossierContext`                                                                                                                     | Host editor React contexts for heading hints and paged-note dossier frames.                                                                                                                                                             |
 | `registerEditorSerialization`                                                                                                                                                                | Publishes an editor's delayed changes before the host saves or closes.                                                                                                                                                                  |
+| `useIsDarkTheme()`                                                                                                                                                                           | Whether the app is dark now; the component is drawn again when that changes.                                                                                                                                                            |
+| `formatShortcut(binding)`                                                                                                                                                                    | `"Mod+Shift+Z"` as people see it on their system.                                                                                                                                                                                       |
+| `toRelativeVaultPath(path, vault)`, `resolveVaultPath(file, vault)`                                                                                                                          | Path from the root of the vault, and the full path back.                                                                                                                                                                                |
+| `renderNoteCardHtml(text)`                                                                                                                                                                   | Safe HTML of a short Markdown text for a card: raw HTML is escaped, wiki links become `data-wikilink`.                                                                                                                                  |
+| `parseSketch`, `sketchTemplateOf`, `serializeSketchWithTemplate`, `serializeSketch`, `sketchDisplayBackground`                                                                               | The `.excalidraw` format, see below.                                                                                                                                                                                                    |
 | `assetUrlForAbsolutePath`, `getMarkdownParser`, `missingHeadingNodes`                                                                                                                        | Host Tauri asset URL converter, Tiptap Markdown parser, and ProseMirror missing-heading helper.                                                                                                                                         |
 | `ProseMirrorPlugin`, `ProseMirrorPluginKey`, `ProseMirrorDecoration`, `ProseMirrorDecorationSet`                                                                                             | Shared host ProseMirror runtime classes for Tiptap plugin bridges.                                                                                                                                                                      |
 | `createCoverResolver`, `useCoverResolver`, `resolveGalleryPreview`, `cardProperties`, `draftsFromProperty`, `moveRowInOrder`, `parseViewSettings`, `applySettingsPatch`                      | Database cover resolution, card formatting, option drafts, row ordering, and view-config serialization helpers.                                                                                                                         |
 | `cn`, `isEnterKey`, `adoptAsyncDisposer`, `logger`, `listenEvent`, `emitEvent`, `motionTransitions`, `EDITOR_CONTENT_WIDTH`, `ARC_COLORS`, `fileManagerPlace`, `remapPath`, `formatModified` | Shared utilities: class merging, IME-safe Enter check, async listener cleanup, structured logger, host event bus, motion presets, theme layout/palette tokens, OS file-manager label, path remapping, and relative modified timestamps. |
+
+#### Choose a note
+
+```tsx
+const [open, setOpen] = React.useState(false)
+
+<ToolbarButton title={t("insertNote")} onClick={() => setOpen(true)}>
+  <FileText />
+</ToolbarButton>
+<NotePicker
+  open={open}
+  onOpenChange={setOpen}
+  treeItems={treeItems} // a prop of document editors and panels
+  vault={vault}
+  onSelectNote={(path) => insertCard(path)}
+/>
+```
+
+#### Read and save a drawing
+
+A `.excalidraw` file can hold fields of other programs, and an Obsidian drawing is wrapped in
+Markdown. Keep the template of the open file and give it back at every save, or those parts are lost:
+
+```ts
+const file = parseSketch(value) // text that is not a drawing gives an empty one
+const template = sketchTemplateOf(file, "#ffffff", value)
+
+// …the person draws…
+onChange(serializeSketchWithTemplate({ elements, appState, files }, template))
+```
+
+`serializeSketch(scene)` is for a new file. The editor shows the default white background as
+`transparent`, so that the theme is visible: take it from `sketchDisplayBackground(stored)`; the save
+puts the stored one back.
 
 ## Exports (`@amby/plugin-api/testing`)
 
