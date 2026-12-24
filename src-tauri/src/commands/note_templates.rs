@@ -68,6 +68,30 @@ pub fn list_note_templates(
     note_templates::list(&root, &settings.templates_folder).map_err(refused)
 }
 
+/// A template's text for a page of an open note: filled in like a new note, without the
+/// template's properties. Nothing is written; the editor adds the page.
+#[tauri::command]
+#[specta::specta]
+pub fn read_note_template(
+    db: tauri::State<'_, VaultContext>,
+    template: String,
+    title: String,
+) -> Result<String, StorageError> {
+    read_template_inner(&db, &template, &title, &Moment::now())
+}
+
+pub(crate) fn read_template_inner(
+    db: &VaultContext,
+    template: &str,
+    title: &str,
+    moment: &Moment,
+) -> Result<String, StorageError> {
+    let root = db.root()?;
+    let settings = settings(&root, Module::Templates)?;
+    let text = rendered(&root, &settings, template, title.trim(), moment)?;
+    Ok(amby_core::frontmatter::parse_markdown(&text).body)
+}
+
 #[tauri::command]
 #[specta::specta]
 pub fn create_note_from_template(

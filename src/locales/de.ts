@@ -3295,6 +3295,12 @@ export const de = {
       untitled: "Seite {{number}}",
       addMenu: "Hinzufügen",
       add: "Seite hinzufügen",
+      fromTemplate: "Seite aus Vorlage",
+      fromTemplateHint:
+        "Die Seite wird nach der letzten eingefügt. Die Eigenschaften der Vorlage werden nicht übernommen.",
+      noTemplates: "Noch keine Vorlagen. Erstelle die erste über „Notiz aus Vorlage“.",
+      fromTemplateFailed:
+        "Die Seite konnte nicht hinzugefügt werden. Notiz und Vorlage sind unverändert.",
       addView: "Datenbankansicht hinzufügen",
       empty: "Leere Seite. Fangen Sie an zu schreiben",
       delete: "Seite löschen",

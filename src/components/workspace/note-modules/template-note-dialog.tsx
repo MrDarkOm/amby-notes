@@ -1,6 +1,6 @@
 import * as React from "react"
 import { useTranslation } from "react-i18next"
-import { Files, Plus } from "lucide-react"
+import { Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -11,12 +11,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
-import { cn } from "@/lib/utils"
 import { logger } from "@/lib/logger"
 import { operationErrorCode } from "@/lib/operation-errors"
 import { listNoteTemplates, type NoteTemplate } from "@/lib/storage"
 import { NoticeLine } from "../notices/notice-line"
 import { useNoteModulesStore } from "./note-modules-store"
+import { TemplateList } from "./template-list"
 
 interface TemplateNoteDialogProps {
   /** Makes the note and opens it; rejects when it cannot be made. */
@@ -160,32 +160,12 @@ export function TemplateNoteDialog({ onCreate, onCreateTemplate }: TemplateNoteD
                   </Button>
                 </div>
               ) : (
-                <div
-                  role="radiogroup"
-                  aria-labelledby="template-note-list"
-                  className="grid max-h-60 gap-1 overflow-y-auto"
+                <TemplateList
+                  labelledBy="template-note-list"
+                  items={items}
+                  selected={template}
+                  onSelect={setTemplate}
                 >
-                  {items.map((item) => (
-                    <Button
-                      variant={null}
-                      size={null}
-                      key={item.path}
-                      type="button"
-                      role="radio"
-                      aria-checked={template === item.name}
-                      onClick={() => setTemplate(item.name)}
-                      className={cn(
-                        "gap-2 rounded-md border px-2.5 py-1.5 text-sm",
-                        template === item.name
-                          ? "border-accent/60 bg-surface-hover/40"
-                          : "border-line hover:bg-surface-hover/30",
-                        "justify-start font-normal",
-                      )}
-                    >
-                      <Files className="size-3.5 shrink-0 text-fg-muted" />
-                      <span className="truncate">{item.name}</span>
-                    </Button>
-                  ))}
                   <Button
                     variant={null}
                     size={null}
@@ -196,7 +176,7 @@ export function TemplateNoteDialog({ onCreate, onCreateTemplate }: TemplateNoteD
                     <Plus className="size-3.5 shrink-0" />
                     <span className="min-w-0">{t("templates.dialog.newTemplate")}</span>
                   </Button>
-                </div>
+                </TemplateList>
               )}
             </div>
           )}

@@ -1004,6 +1004,10 @@ export class DesktopAdapter implements StoragePort {
     return unwrapCommand(commands.listNoteTemplates())
   }
 
+  async readNoteTemplate(template: string, title: string): Promise<string> {
+    return unwrapCommand(commands.readNoteTemplate(template, title))
+  }
+
   async createNoteFromTemplate(
     parentPath: string,
     name: string,

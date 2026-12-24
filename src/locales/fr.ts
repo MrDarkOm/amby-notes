@@ -3283,6 +3283,11 @@ export const fr = {
       untitled: "Page {{number}}",
       addMenu: "Ajouter",
       add: "Ajouter une page",
+      fromTemplate: "Page depuis un modèle",
+      fromTemplateHint:
+        "La page est ajoutée après la dernière. Les propriétés du modèle ne sont pas copiées.",
+      noTemplates: "Aucun modèle pour l’instant. Créez le premier avec « Note depuis un modèle ».",
+      fromTemplateFailed: "Impossible d’ajouter la page. La note et le modèle sont inchangés.",
       addView: "Ajouter une vue de base de données",
       empty: "Page vide. Commencez à écrire",
       delete: "Supprimer la page",

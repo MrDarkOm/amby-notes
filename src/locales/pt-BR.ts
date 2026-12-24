@@ -3248,6 +3248,12 @@ export const ptBR = {
       untitled: "Página {{number}}",
       addMenu: "Adicionar",
       add: "Adicionar página",
+      fromTemplate: "Página a partir de modelo",
+      fromTemplateHint:
+        "A página é adicionada depois da última. As propriedades do modelo não são copiadas.",
+      noTemplates: "Ainda não há modelos. Crie o primeiro em “Nota a partir de modelo”.",
+      fromTemplateFailed:
+        "Não foi possível adicionar a página. A nota e o modelo não foram alterados.",
       addView: "Adicionar visualização de banco de dados",
       empty: "Página vazia. Comece a escrever",
       delete: "Excluir página",

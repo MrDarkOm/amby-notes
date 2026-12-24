@@ -843,6 +843,13 @@ missing), starts with `# {{title}}` and `{{date}}`, and never replaces an existi
 template when it is missing (its `{{title}}` is the date); an existing note is only
 opened. The rules live in `crates/amby-core/src/note_templates.rs`.
 
+A template can also fill a new page of an open note (see `amby-pages` above). The page is
+always added after the last one and existing text is not rewritten, also when a page of that name
+exists. The template's frontmatter is left out, and a first heading equal to the page's name is
+dropped because the page has it. Headings that would start further pages are lowered below the
+page's heading, so one template is one page; every other block is kept as written. A template that
+the editor cannot write back exactly is refused and nothing changes.
+
 ## Rename and move
 
 For notes that Amby renames or moves, resolved inbound wikilinks are rewritten

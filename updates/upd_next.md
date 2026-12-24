@@ -2,6 +2,8 @@
 
 ## What's new
 
+- **Note pages from templates** — In a note with pages, “+” → “Page from template” adds a page after the last one, filled from the chosen template. Existing pages stay as they are, and one undo removes the new page.
+
 - **Files in database tables** — A filled Files property now shows the file names in Table instead of a dash.
 
 - **Complete database exports** — CSV and SQLite files now include checkboxes, select, status and multi-select options, the end of a date range, files, related pages and formula and rollup results. Files and related pages are written as paths inside your vault. A cell whose formula or rollup has failed is written as `#ERROR`.

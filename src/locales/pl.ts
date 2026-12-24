@@ -3244,6 +3244,11 @@ export const pl = {
       untitled: "Strona {{number}}",
       addMenu: "Dodaj",
       add: "Dodaj stronę",
+      fromTemplate: "Strona z szablonu",
+      fromTemplateHint:
+        "Strona zostanie dodana po ostatniej. Właściwości szablonu nie są kopiowane.",
+      noTemplates: "Nie ma jeszcze szablonów. Utwórz pierwszy przez „Notatka z szablonu”.",
+      fromTemplateFailed: "Nie udało się dodać strony. Notatka i szablon nie zostały zmienione.",
       addView: "Dodaj widok bazy danych",
       empty: "Pusta strona. Zacznij pisać",
       delete: "Usuń stronę",

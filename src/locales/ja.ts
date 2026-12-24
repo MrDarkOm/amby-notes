@@ -3206,6 +3206,13 @@ export const ja = {
       untitled: "ページ {{number}}",
       addMenu: "追加",
       add: "ページを追加",
+      fromTemplate: "テンプレートからページを作成",
+      fromTemplateHint:
+        "ページは最後のページの後に追加されます。テンプレートのプロパティはコピーされません。",
+      noTemplates:
+        "テンプレートはまだありません。「テンプレートからノートを作成」で最初のテンプレートを作成してください。",
+      fromTemplateFailed:
+        "ページを追加できませんでした。ノートとテンプレートは変更されていません。",
       addView: "データベースビューを追加",
       empty: "空のページです。書き始めましょう",
       delete: "ページを削除",

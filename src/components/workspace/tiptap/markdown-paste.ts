@@ -90,7 +90,7 @@ const KEPT_SOURCE_ATTRIBUTES = [
 ]
 
 /** The same content with nothing remembered about how its Markdown was spelled. */
-function asNewBlocks(node: PMNode): PMNode {
+export function asNewBlocks(node: PMNode): PMNode {
   if (node.isText) return node
   const children: PMNode[] = []
   node.forEach((child) => children.push(asNewBlocks(child)))

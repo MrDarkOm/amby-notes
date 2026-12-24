@@ -392,6 +392,8 @@ tab.split_right
 tab.switch
 templates.create_failed
 templates.list_failed
+templates.page_failed
+templates.page_refused
 terminate_cancelled_for_flush
 terminate_flush_timeout
 terminate_hook_failed

@@ -3258,6 +3258,12 @@ export const it = {
       untitled: "Pagina {{number}}",
       addMenu: "Aggiungi",
       add: "Aggiungi pagina",
+      fromTemplate: "Pagina da modello",
+      fromTemplateHint:
+        "La pagina viene aggiunta dopo l’ultima. Le proprietà del modello non vengono copiate.",
+      noTemplates: "Non ci sono ancora modelli. Crea il primo con «Nota da modello».",
+      fromTemplateFailed:
+        "Impossibile aggiungere la pagina. La nota e il modello non sono cambiati.",
       addView: "Aggiungi vista database",
       empty: "Pagina vuota. Inizia a scrivere",
       delete: "Elimina pagina",

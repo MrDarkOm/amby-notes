@@ -3166,6 +3166,11 @@ export const ko = {
       untitled: "페이지 {{number}}",
       addMenu: "추가",
       add: "페이지 추가",
+      fromTemplate: "템플릿으로 페이지 만들기",
+      fromTemplateHint:
+        "페이지는 마지막 페이지 뒤에 추가됩니다. 템플릿의 속성은 복사되지 않습니다.",
+      noTemplates: "아직 템플릿이 없습니다. ‘템플릿으로 노트 만들기’에서 첫 템플릿을 만드세요.",
+      fromTemplateFailed: "페이지를 추가할 수 없습니다. 노트와 템플릿은 변경되지 않았습니다.",
       addView: "데이터베이스 보기 추가",
       empty: "빈 페이지입니다. 글을 써 보세요",
       delete: "페이지 삭제",

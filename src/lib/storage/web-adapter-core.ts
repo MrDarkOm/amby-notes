@@ -1117,6 +1117,10 @@ export class WebAdapterCore implements StoragePort {
     throw new StorageOperationError("operationFailed", "Templates require the desktop runtime")
   }
 
+  async readNoteTemplate(): Promise<string> {
+    throw new StorageOperationError("operationFailed", "Templates require the desktop runtime")
+  }
+
   async createNoteFromTemplate(): Promise<FsMutationResult> {
     throw new StorageOperationError("operationFailed", "Templates require the desktop runtime")
   }

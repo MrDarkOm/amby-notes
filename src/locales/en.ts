@@ -3167,6 +3167,11 @@ export const en = {
       untitled: "Page {{number}}",
       addMenu: "Add",
       add: "Add page",
+      fromTemplate: "Page from template",
+      fromTemplateHint:
+        "The page is added after the last one. The template's properties are not copied.",
+      noTemplates: "No templates yet. Create the first one with “Note from template”.",
+      fromTemplateFailed: "Could not add the page. The note and the template are unchanged.",
       addView: "Add database view",
       empty: "Empty page. Start writing",
       delete: "Delete page",

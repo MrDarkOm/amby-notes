@@ -3263,6 +3263,11 @@ export const es = {
       untitled: "Página {{number}}",
       addMenu: "Añadir",
       add: "Añadir página",
+      fromTemplate: "Página desde plantilla",
+      fromTemplateHint:
+        "La página se añade después de la última. Las propiedades de la plantilla no se copian.",
+      noTemplates: "Aún no hay plantillas. Crea la primera con «Nota desde plantilla».",
+      fromTemplateFailed: "No se pudo añadir la página. La nota y la plantilla no han cambiado.",
       addView: "Añadir vista de base de datos",
       empty: "Página vacía. Empieza a escribir",
       delete: "Eliminar página",
