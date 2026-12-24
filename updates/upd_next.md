@@ -154,6 +154,7 @@
 - **Narrow windows** — a settings row with wide buttons moves them below its text, plugin details fit the window, and long plugin and module names wrap instead of being cut.
 - **Mermaid in the canvas** — arrows and quotes that macOS changes while you type are read correctly, and two cards with an unknown arrow between them are reported instead of becoming one card. Statements divided by semicolons on one line, as in `graph TD; A --> B; B --> C`, are read too. Cmd+Z works right after the insertion.
 - **Settings and the note** — after a plugin is turned on or off, closing Settings returns the cursor to the note. With glass in the light theme the top bar of Settings has the colour of the rest of the window.
+- **App icon variants** — the default, writer, minimal and reading icons are kept in `src-tauri/icons/variants` for macOS, Windows, Linux and Android. The desktop app does not offer the choice yet.
 - **Tabs after a restart** — canvases, sketches and database pages come back with the notes, and the page that was in front stays in front.
 - **Menu items of plugins** — in the file tree they stand above the file actions, as in the menu of the open note; an item without an icon gets the puzzle.
 - **Focus and Escape** — the accent border on tabs, buttons, switches and selects appears only while you move with Tab. Escape closes the emoji and icon picker wherever the focus is.
