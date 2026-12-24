@@ -708,21 +708,3 @@ fn put_back(vault: &Path, note: &RecordedRewrite, original: &[u8]) {
         tracing::warn!(event = "link_rewrite_rollback_failed", %error);
     }
 }
-
-pub fn refactor_links_for_rename(
-    conn: &Connection,
-    vault: &Path,
-    changes: &[crate::model::PathChange],
-) -> Result<Vec<PathBuf>, String> {
-    let plan = plan_inbound_wiki_rewrites(conn, vault, changes)?;
-    apply_planned_wiki_rewrites(vault, &plan)
-}
-
-pub fn refactor_links_for_move(
-    conn: &Connection,
-    vault: &Path,
-    changes: &[crate::model::PathChange],
-) -> Result<Vec<PathBuf>, String> {
-    let plan = plan_inbound_wiki_rewrites(conn, vault, changes)?;
-    apply_planned_wiki_rewrites(vault, &plan)
-}

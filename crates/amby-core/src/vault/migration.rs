@@ -502,14 +502,23 @@ fn write_planned_id(
         if has_planned_id {
             return Ok(());
         }
-        return Err(format!(
-            "Refusing to overwrite a note changed after its migration backup: {}",
-            file.path
-        ));
+        return Err(changed_after_backup(file));
     }
     let original_text = std::str::from_utf8(&original).map_err(|error| error.to_string())?;
     let next = frontmatter::body_with_id(original_text, &file.id)?;
-    frontmatter::atomic_write_bytes(source, next.as_bytes())
+    // The caller has the text lock; this may be another thread, which must not wait for it.
+    match crate::atomic_fs::replace_unchanged(source, &original, next.as_bytes()) {
+        Err(crate::atomic_fs::ReplaceError::Changed) if is_missing(source) => Ok(()),
+        Err(crate::atomic_fs::ReplaceError::Changed) => Err(changed_after_backup(file)),
+        written => written.map_err(String::from),
+    }
+}
+
+fn changed_after_backup(file: &IdMigrationFile) -> String {
+    format!(
+        "Refusing to overwrite a note changed after its migration backup: {}",
+        file.path
+    )
 }
 
 /// Applies the plan group by group. In a group every backup is durable and recorded before the
@@ -539,6 +548,9 @@ pub fn apply_migration_journal(
     progress(0, total);
     for start in (0..total).step_by(MIGRATION_GROUP) {
         let end = (start + MIGRATION_GROUP).min(total);
+        // From the backup to the replacement of a group: sync, the CLI and MCP wait for one group,
+        // not for the whole vault.
+        let text_write = crate::paths::hold_text_write(vault)?;
         let with_status = |journal: &IdMigrationJournal, status: IdMigrationFileStatus| {
             (start..end)
                 .filter(|&index| journal.files[index].status == status)
@@ -565,6 +577,7 @@ pub fn apply_migration_journal(
             let reached = IdMigrationFileStatus::Applied;
             record_group(journal_path, journal, results, reached)?;
         }
+        drop(text_write);
         progress(end, total);
     }
 
@@ -639,12 +652,17 @@ pub fn rollback_migration_journal(
             continue;
         }
         if to_restore.contains(&index) {
+            let _text_write = crate::paths::hold_text_write(vault)?;
             // Read again: the checks of a large vault take a while.
             let original = fs::read(backup).map_err(|error| error.to_string())?;
             let current = fs::read(source).map_err(|error| error.to_string())?;
             let file = &journal.files[index];
             if migration_outputs(&original, &file.id, journal.version)?.contains(&current) {
-                frontmatter::atomic_write_bytes(source, &original)?;
+                match crate::atomic_fs::replace_bytes(vault, source, &current, &original) {
+                    // Edited in this instant: it keeps its text, as any other edited note.
+                    Ok(()) | Err(crate::atomic_fs::ReplaceError::Changed) => {}
+                    Err(error) => return Err(error.into()),
+                }
             }
         }
         journal.files[index].status = IdMigrationFileStatus::RolledBack;
@@ -1240,6 +1258,77 @@ mod tests {
         expected[plain] = texts.pop().unwrap();
         assert_eq!(sources(&vault, &journal), expected);
         fs::remove_dir_all(vault).unwrap();
+    }
+
+    #[test]
+    fn a_note_saved_in_the_last_instant_is_kept_by_the_migration_and_by_its_rollback() {
+        for rollback in [false, true] {
+            // One note is written on this thread, where the hook is.
+            let (vault, journal_path, mut journal) = planned_vault("last-instant", 1);
+            if rollback {
+                apply_migration_journal(&vault, &journal_path, &mut journal, &mut |_, _| {})
+                    .unwrap();
+            }
+            let note = vault.canonicalize().unwrap().join(&journal.files[0].path);
+            let mut saved = fs::read(&note).unwrap();
+            saved.extend_from_slice(b"Saved in the last instant\r\n");
+            let (target, bytes) = (note.clone(), saved.clone());
+            crate::atomic_fs::before_replacing(&note, move || fs::write(target, bytes).unwrap());
+            if rollback {
+                rollback_migration_journal(&vault, &journal_path, &mut journal).unwrap();
+                assert_eq!(journal.status, IdMigrationStatus::RolledBack);
+            } else {
+                let error =
+                    apply_migration_journal(&vault, &journal_path, &mut journal, &mut |_, _| {})
+                        .unwrap_err();
+                assert!(error.contains("Refusing to overwrite"), "{error}");
+                assert_eq!(
+                    journal.files[0].status,
+                    IdMigrationFileStatus::BackupCreated
+                );
+            }
+            assert_eq!(fs::read(&note).unwrap(), saved, "rollback: {rollback}");
+            fs::remove_dir_all(vault).unwrap();
+        }
+    }
+
+    #[test]
+    fn a_migration_and_its_rollback_wait_for_a_writer_with_the_text_lock() {
+        for rollback in [false, true] {
+            // Several notes, so the writes run on other threads than the one with the lock.
+            let (vault, journal_path, mut journal) = planned_vault("text-lock", 20);
+            if rollback {
+                apply_migration_journal(&vault, &journal_path, &mut journal, &mut |_, _| {})
+                    .unwrap();
+            }
+            let note = vault.join(&journal.files[7].path);
+            let mut saved = fs::read(&note).unwrap();
+            saved.extend_from_slice(b"Appended under the lock\n");
+            let (locked, wait) = std::sync::mpsc::channel();
+            let before = sources(&vault, &journal);
+            let paths: Vec<_> = journal.files.iter().map(|f| vault.join(&f.path)).collect();
+            std::thread::scope(|scope| {
+                scope.spawn(|| {
+                    let _lock = crate::paths::lock_text_write(&vault).unwrap();
+                    locked.send(()).unwrap();
+                    std::thread::sleep(std::time::Duration::from_millis(400));
+                    let now: Vec<_> = paths.iter().map(|path| fs::read(path).unwrap()).collect();
+                    assert_eq!(now, before, "written behind the lock");
+                    fs::write(&note, &saved).unwrap();
+                });
+                wait.recv().unwrap();
+                if rollback {
+                    rollback_migration_journal(&vault, &journal_path, &mut journal).unwrap();
+                } else {
+                    apply_migration_journal(&vault, &journal_path, &mut journal, &mut |_, _| {})
+                        .unwrap();
+                }
+            });
+            let text = fs::read_to_string(&note).unwrap();
+            assert!(text.ends_with("Appended under the lock\n"), "{text}");
+            assert!(text.contains(&journal.files[7].id));
+            fs::remove_dir_all(vault).unwrap();
+        }
     }
 
     #[test]

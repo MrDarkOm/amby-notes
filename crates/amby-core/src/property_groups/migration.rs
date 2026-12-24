@@ -21,6 +21,7 @@ use super::legacy::{
     OldFile, OldProps,
 };
 use super::{Hint, KeyMatch, LegacyMark, StorageMode, OLD_VERSION_WARNING};
+use crate::atomic_fs::{replace_bytes, write_bytes_over, ReplaceError};
 use crate::frontmatter::{self, HeaderKeys};
 use crate::property_template::TEMPLATE_VERSION;
 
@@ -574,22 +575,30 @@ fn mark_file_path(vault: &Path, id: &str) -> PathBuf {
 }
 
 /// Writes one planned file: as it is when it is not there, line by line when something else is.
-fn put_planned(path: &Path, kind: GroupKind, entries: &[(String, String)]) -> Result<bool, String> {
+fn put_planned(
+    vault: &Path,
+    path: &Path,
+    kind: GroupKind,
+    entries: &[(String, String)],
+) -> Result<bool, String> {
     let planned = file_bytes(entries);
+    let _text_write = crate::paths::hold_text_write(vault)?;
     match fs::read(path) {
-        Ok(existing) if existing == planned => Ok(false),
-        Ok(_) => {
-            for (id, line) in entries {
-                write_line(kind, path, id, Some(line.clone()))?;
-            }
-            Ok(true)
-        }
+        Ok(existing) if existing == planned => return Ok(false),
+        Ok(_) => {}
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            frontmatter::atomic_write_bytes(path, &planned)?;
-            Ok(true)
+            match write_bytes_over(vault, path, None, &planned) {
+                // It appeared this instant, so the lines go into it one by one.
+                Err(ReplaceError::Changed) => {}
+                written => return written.map(|()| true).map_err(String::from),
+            }
         }
-        Err(error) => Err(error.to_string()),
+        Err(error) => return Err(error.to_string()),
     }
+    for (id, line) in entries {
+        write_line(vault, kind, path, id, Some(line.clone()))?;
+    }
+    Ok(true)
 }
 
 fn execute(vault: &Path, dir: &Path, journal: &Journal) -> Result<Outcome, String> {
@@ -605,7 +614,7 @@ fn execute(vault: &Path, dir: &Path, journal: &Journal) -> Result<Outcome, Strin
         vault,
     );
     for (path, entries) in &groups {
-        if put_planned(path, GroupKind::Props, entries)? {
+        if put_planned(vault, path, GroupKind::Props, entries)? {
             outcome.groups_written += 1;
         }
     }
@@ -615,11 +624,12 @@ fn execute(vault: &Path, dir: &Path, journal: &Journal) -> Result<Outcome, Strin
         vault,
     );
     for (path, entries) in &marks {
-        put_planned(path, GroupKind::Legacy, entries)?;
+        put_planned(vault, path, GroupKind::Legacy, entries)?;
     }
     // The headers: done is done, «до» is done now, anything else is left alone (З41).
     for edit in &journal.edits {
         let path = vault.join(&edit.path);
+        let _text_write = crate::paths::hold_text_write(vault)?;
         let Ok(current) = fs::read(&path) else {
             outcome.skipped_changed.push(edit.note_id.clone());
             continue;
@@ -632,7 +642,8 @@ fn execute(vault: &Path, dir: &Path, journal: &Journal) -> Result<Outcome, Strin
             outcome.skipped_changed.push(edit.note_id.clone());
             continue;
         }
-        let mut content = String::from_utf8(current).map_err(|error| error.to_string())?;
+        let before = std::str::from_utf8(&current).map_err(|error| error.to_string())?;
+        let mut content = before.to_string();
         for op in &edit.ops {
             content = frontmatter::upsert_frontmatter_property(
                 &content,
@@ -642,14 +653,17 @@ fn execute(vault: &Path, dir: &Path, journal: &Journal) -> Result<Outcome, Strin
                 &op.property_type,
             )?;
         }
-        let bytes = frontmatter::text_bytes_for_write(&path, &content)?;
+        let bytes = frontmatter::text_bytes_from_template(before, &content)?;
         if blake3_hex(&bytes) != edit.after {
             outcome.skipped_changed.push(edit.note_id.clone());
             continue;
         }
         let _ = crate::history::snapshot_before_write(vault, &path, &bytes, "property-migration");
-        frontmatter::atomic_write_bytes(&path, &bytes)?;
-        outcome.headers_written.push(edit.note_id.clone());
+        match replace_bytes(vault, &path, &current, &bytes) {
+            Ok(()) => outcome.headers_written.push(edit.note_id.clone()),
+            Err(ReplaceError::Changed) => outcome.skipped_changed.push(edit.note_id.clone()),
+            Err(error) => return Err(error.into()),
+        }
     }
     // The memo of this device, then the layout: the mark of the end (З21, З36).
     if let Some(old) = read_old_file(vault)? {
@@ -696,6 +710,7 @@ pub fn rollback(
     let mut report = RollbackReport::default();
     for edit in &journal.edits {
         let path = vault.join(&edit.path);
+        let _text_write = crate::paths::hold_text_write(vault)?;
         let Ok(current) = fs::read(&path) else {
             report.not_restored.push(edit.note_id.clone());
             continue;
@@ -710,9 +725,13 @@ pub fn rollback(
         }
         let original = fs::read(dir.join("notes").join(&edit.note_id))
             .map_err(|error| format!("The copy of the note is missing: {error}"))?;
-        frontmatter::atomic_write_bytes(&path, &original)?;
-        report.headers_restored.push(edit.note_id.clone());
+        match replace_bytes(vault, &path, &current, &original) {
+            Ok(()) => report.headers_restored.push(edit.note_id.clone()),
+            Err(ReplaceError::Changed) => report.not_restored.push(edit.note_id.clone()),
+            Err(error) => return Err(error.into()),
+        }
     }
+    let _text_write = crate::paths::hold_text_write(vault)?;
     if layout_path(vault).exists() {
         // After the end the groups go to the trash of the vault, nothing is deleted (З42).
         let trash = vault

@@ -15,6 +15,7 @@ pub mod mutations;
 pub mod projection;
 pub mod query;
 pub(crate) mod recovery_scope;
+mod relation_journal;
 pub mod relation_lookup;
 pub mod relation_recovery;
 pub mod relation_schema_recovery;
