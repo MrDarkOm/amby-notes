@@ -4,7 +4,7 @@ import {
   type CliPathSettingsStatus,
   type CliPathStatus,
 } from "../bindings"
-import type { Result } from "./ipc-result"
+import { callCommand, type Result } from "./ipc-result"
 export type { CliPathSettingsStatus, CliPathStatus }
 
 /** A failed change of the `amby` command; the code is turned into text by the interface. */
@@ -23,16 +23,8 @@ export interface CliPathPort {
   remove(): Promise<CliPathStatus>
 }
 
-async function call<T>(request: Promise<Result<T, CliPathError>>): Promise<T> {
-  let result: Result<T, CliPathError>
-  try {
-    result = await request
-  } catch {
-    throw new CliPathOperationError("failed")
-  }
-  if (result.status === "ok") return result.data
-  throw new CliPathOperationError(result.error)
-}
+const call = <T>(command: Promise<Result<T, CliPathError>>) =>
+  callCommand(command, (error) => new CliPathOperationError(error ?? "failed"))
 
 const unavailable = async (): Promise<never> => {
   throw new CliPathOperationError("unavailable")

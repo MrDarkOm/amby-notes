@@ -20,3 +20,19 @@ export async function unwrapCommand<T>(
 ): Promise<T> {
   return unwrapCommandResult(await command) as T
 }
+
+/** Run a command of a port that has its own error class. `failure` makes that error from the refusal,
+ * or from `null` when the call itself broke. */
+export async function callCommand<T, E>(
+  command: Promise<Result<T, E>>,
+  failure: (error: E | null) => Error,
+): Promise<T> {
+  let result: Result<T, E>
+  try {
+    result = await command
+  } catch {
+    throw failure(null)
+  }
+  if (result.status === "ok") return result.data
+  throw failure(result.error)
+}

@@ -5,7 +5,7 @@ import {
   type RestoredBackup,
   type SyncError,
 } from "../bindings"
-import type { Result } from "./ipc-result"
+import { callCommand, type Result } from "./ipc-result"
 export type { BackupCatalog, BackupInfo }
 
 export class BackupOperationError extends Error {
@@ -22,16 +22,8 @@ export interface BackupPort {
   remove(generation: number, id: string): Promise<void>
   reveal(generation: number, id: string): Promise<void>
 }
-async function call<T>(request: Promise<Result<T, SyncError>>): Promise<T> {
-  let result: Result<T, SyncError>
-  try {
-    result = await request
-  } catch {
-    throw new BackupOperationError("backup_failed")
-  }
-  if (result.status === "ok") return result.data
-  throw new BackupOperationError(result.error.code)
-}
+const call = <T>(command: Promise<Result<T, SyncError>>) =>
+  callCommand(command, (error) => new BackupOperationError(error?.code ?? "backup_failed"))
 const unavailable = async (): Promise<never> => {
   throw new BackupOperationError("unavailable")
 }
