@@ -886,7 +886,7 @@
     "src/themes/areas/history.css": {},
     "src/themes/areas/mermaid.css": {},
     "src/themes/areas/mobile.css": {
-      "boxShadows": 18
+      "boxShadows": 15
     },
     "src/themes/areas/notices.css": {},
     "src/themes/areas/settings.css": {},
@@ -903,7 +903,7 @@
     },
     "src/themes/areas/sync.css": {},
     "src/themes/areas/window-chrome.css": {
-      "boxShadows": 14
+      "boxShadows": 13
     },
     "src/themes/base/interaction.css": {},
     "src/themes/base/prosemirror-base.css": {},
@@ -968,6 +968,6 @@
     "declarationColors": 0,
     "selectorColors": 0,
     "literalDurations": 6,
-    "boxShadows": 86
+    "boxShadows": 82
   }
 }
