@@ -1,9 +1,9 @@
 import * as React from "react"
 import { isMobileShell } from "@/lib/platform"
 import { captureAllViewPositions, positionsForSession } from "../editor/view-position"
-import { useTabsStore } from "../use-tabs-store"
+import { useTabsStore, type Tab } from "../use-tabs-store"
 import { useViewStateStore } from "../use-view-state-store"
-import { saveSession, SESSION_SCHEMA_VERSION } from "../app-config"
+import { saveSession, SESSION_SCHEMA_VERSION, type SessionTab } from "../app-config"
 
 const EMPTY_SESSION_MAP: Record<string, string> = {}
 
@@ -22,17 +22,29 @@ export function useEmptyRestoreGuard() {
   return { emptyRestoreGuardRef, sessionWriteBlocked }
 }
 
+/** The tabs that come back after a restart: pages of vault files, not the graph or plugin pages. */
+function sessionTabs(tabs: readonly Tab[], activeTabKey: string) {
+  const entries: SessionTab[] = []
+  let activeFileId = ""
+  for (const { key, kind, fileId, title } of tabs) {
+    if (kind === "document") entries.push({ fileId, title })
+    else if (kind === "canvas" || kind === "sketch" || kind === "database")
+      entries.push({ fileId, title, kind })
+    else continue
+    if (key === activeTabKey) activeFileId = fileId
+  }
+  return { tabs: entries, activeFileId: activeFileId || (entries[0]?.fileId ?? "") }
+}
+
 /** Writes the session of the open tabs now, from the stores. */
 export async function saveOpenSession(sessionWriteBlocked: SessionWriteBlocked) {
   const tabsState = useTabsStore.getState()
   const viewState = useViewStateStore.getState()
-  const documents = tabsState.tabs.filter((tab) => tab.kind === "document")
-  const active = documents.find((tab) => tab.key === tabsState.activeTabKey)
-  if (!sessionWriteBlocked(documents.length))
+  const open = sessionTabs(tabsState.tabs, tabsState.activeTabKey)
+  if (!sessionWriteBlocked(open.tabs.length))
     await saveSession({
       schemaVersion: SESSION_SCHEMA_VERSION,
-      tabs: documents.map((tab) => ({ fileId: tab.fileId, title: tab.title })),
-      activeFileId: active?.fileId ?? documents[0]?.fileId ?? "",
+      ...open,
       viewModes: viewState.viewModes,
       primaryLayers: viewState.primaryLayers,
       contentWidths: viewState.contentWidths,
@@ -73,16 +85,13 @@ export function useSessionPersistence({
   const saveSessionRef = React.useRef<(() => void) | null>(null)
   React.useEffect(() => {
     if (!ownsPersistence || !vault || !sessionHydratedRef.current) return
-    const docTabs = tabs.filter((t) => t.kind === "document")
-    const entries = docTabs.map((t) => ({ fileId: t.fileId, title: t.title }))
-    const active = docTabs.find((t) => t.key === activeTabKey)
+    const open = sessionTabs(tabs, activeTabKey)
     const save = () =>
-      sessionWriteBlocked(docTabs.length)
+      sessionWriteBlocked(open.tabs.length)
         ? Promise.resolve()
         : saveSession({
             schemaVersion: SESSION_SCHEMA_VERSION,
-            tabs: entries,
-            activeFileId: active?.fileId ?? entries[0]?.fileId ?? "",
+            ...open,
             viewModes,
             primaryLayers,
             contentWidths,

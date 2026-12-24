@@ -1,4 +1,5 @@
 import * as React from "react"
+import { Puzzle } from "lucide-react"
 import { errorType, logger } from "@/lib/logger"
 import { guardEditorTarget, type EditorTarget } from "@/lib/modules/host/editor-targets"
 import { moduleHost } from "@/lib/modules/host/module-host"
@@ -8,7 +9,8 @@ import { runPluginAction } from "./plugin-commands"
 export interface PluginMenuEntry<Args extends unknown[]> {
   key: string
   title: string
-  icon?: React.ComponentType<{ className?: string }>
+  /** The plugin's own, or the puzzle: an item without one would not line up with its neighbours. */
+  icon: React.ComponentType<{ className?: string }>
   run: (...args: Args) => void
 }
 
@@ -38,7 +40,7 @@ export function usePluginNoteMenu(context: PluginNoteMenuContext | null): Plugin
   if (!context) return []
   return moduleHost.pluginMenus.noteItems(context).map((item) => {
     const title = titleOf(item)
-    const { key, moduleId, icon } = item
+    const { key, moduleId, icon = Puzzle } = item
     return {
       key,
       title,
@@ -54,7 +56,7 @@ export function usePluginSelectionMenu(): PluginMenuEntry<[text: string, target:
   useMenusVersion()
   return moduleHost.pluginMenus.selectionItems().map((item) => {
     const title = titleOf(item)
-    const { key, moduleId, icon } = item
+    const { key, moduleId, icon = Puzzle } = item
     return {
       key,
       title,

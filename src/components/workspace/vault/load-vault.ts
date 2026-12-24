@@ -300,7 +300,7 @@ export async function loadVaultInto(
         const item = findTreeItem(sessionTree, entry.fileId)
         return {
           key: newTabKey(),
-          kind: item ? treeItemTabTarget(item).kind : "document",
+          kind: entry.kind ?? (item ? treeItemTabTarget(item).kind : "document"),
           fileId: entry.fileId,
           title: entry.title,
           history: [entry.fileId],

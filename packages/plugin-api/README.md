@@ -166,6 +166,7 @@ api.menus.register({
 })
 ```
 
+- `icon` is optional; without one the item gets the puzzle icon.
 - `path` starts at the root of the vault and uses `/`. `isVisible` must be quick: read what you have.
 - `target` is the end of the selection and works as in "Text at the cursor" below. Amby releases it when
   `run` ends, so return the promise of your work.

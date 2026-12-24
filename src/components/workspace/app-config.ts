@@ -1202,11 +1202,24 @@ export function saveWorkspaceActivePreset(
 
 // ── Per-vault: session.json (requires an open vault) ─────────────────────────
 
+/** Tabs of vault files that are no notes; a note has no kind in the session. */
+export type SessionTabKind = "canvas" | "sketch" | "database"
+export interface SessionTab {
+  fileId: string
+  title: string
+  kind?: SessionTabKind
+}
+
+/** A kind this build does not know is left out: the tree then tells what the file is. */
+function knownTabKind({ kind, ...tab }: SessionTab): SessionTab {
+  return kind === "canvas" || kind === "sketch" || kind === "database" ? { ...tab, kind } : tab
+}
+
 /** Session memory restored when a vault re-opens. `viewModes` values are the
  *  editor's DocumentViewMode (kept as string here to avoid a UI-type import). */
 export interface SessionFile {
   schemaVersion: number
-  tabs: { fileId: string; title: string }[]
+  tabs: SessionTab[]
   activeFileId: string
   viewModes: Record<string, string>
   /** Per-page primary layer chosen by the user. */
@@ -1256,7 +1269,7 @@ export async function loadSession(vaultPath: string): Promise<SessionFile> {
   const d = await loadVaultJSON<Partial<SessionFile>>(SESSION_FILE, {}, generation)
   return {
     schemaVersion: typeof d.schemaVersion === "number" ? d.schemaVersion : SESSION_SCHEMA_VERSION,
-    tabs: Array.isArray(d.tabs) ? d.tabs : [],
+    tabs: Array.isArray(d.tabs) ? d.tabs.map(knownTabKind) : [],
     activeFileId: typeof d.activeFileId === "string" ? d.activeFileId : "",
     viewModes: isRecord(d.viewModes) ? d.viewModes : {},
     primaryLayers: isRecord(d.primaryLayers) ? d.primaryLayers : {},
