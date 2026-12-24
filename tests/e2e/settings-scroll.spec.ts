@@ -37,6 +37,18 @@ for (const way of ["the shortcut and Escape", "the shortcut and the close button
   })
 }
 
+test("closing Settings opened from the dock gives typing back to the note", async ({ page }) => {
+  const before = await openScrolledAway(page)
+  await page.locator("[data-activity-button='settings']").first().click()
+  const dialog = page.getByRole("dialog", { name: settings.window.title })
+  await expect(dialog).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(dialog).toHaveCount(0)
+  await page.waitForTimeout(500)
+  await expect(page.locator(".ProseMirror:visible")).toBeFocused()
+  expect(await scrollTop(page)).toBe(before)
+})
+
 test("closing Settings keeps the scroll of the source editor", async ({ page }) => {
   await seedVault(page, { Long: note })
   await openInLive(page, "Long")
