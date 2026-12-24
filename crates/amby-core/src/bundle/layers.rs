@@ -38,10 +38,6 @@ pub fn create_layer_impl(note_path: &Path, kind: &str) -> Result<LayerResult, St
             bundle_dir.join(format!("{stem}.canvas")),
             DEFAULT_CANVAS_JSON.to_string(),
         ),
-        "database" => (
-            bundle_dir.join(format!("{stem}.json")),
-            "# Metadata\n\n```amby-db\n[]\n```\n".to_string(),
-        ),
         "sketch" => (
             bundle_dir.join(format!("{stem}.excalidraw")),
             DEFAULT_SKETCH_JSON.to_string(),
@@ -176,118 +172,52 @@ fn unique_note_path(base_dir: &Path, stem: &str) -> PathBuf {
     }
 }
 
-fn unique_canvas_path(base_dir: &Path, stem: &str) -> PathBuf {
-    let mut index = 1;
-    loop {
-        let candidate_stem = if index == 1 {
-            stem.to_string()
-        } else {
-            format!("{stem}_{index}")
-        };
-        let canvas = base_dir.join(format!("{candidate_stem}.canvas"));
-        let note = base_dir.join(format!("{candidate_stem}.md"));
-        let bundle = base_dir.join(&candidate_stem);
-        if !canvas.exists() && !note.exists() && !bundle.exists() {
-            return canvas;
-        }
-        index += 1;
-    }
+/// What differs between the two kinds of drawings that can stand alone or be a layer of a note.
+struct DrawingKind {
+    name: &'static str,
+    title: &'static str,
+    extension: &'static str,
+    empty: &'static str,
+    matches: fn(&Path) -> bool,
 }
+
+const CANVAS: DrawingKind = DrawingKind {
+    name: "canvas",
+    title: "Canvas",
+    extension: "canvas",
+    empty: DEFAULT_CANVAS_JSON,
+    matches: is_canvas,
+};
+
+const SKETCH: DrawingKind = DrawingKind {
+    name: "sketch",
+    title: "Sketch",
+    extension: "excalidraw",
+    empty: DEFAULT_SKETCH_JSON,
+    matches: is_sketch,
+};
 
 /// Create a standalone `.canvas` file inside the given container (or next to a note).
 pub fn create_canvas_impl(parent_path: &Path, name: &str) -> Result<PathBuf, String> {
-    let trimmed = super::path_ops::validate_item_name("canvas", name)?;
-    let container = if parent_path.is_dir() {
-        parent_path.to_path_buf()
-    } else if parent_path.is_file() {
-        parent_path
-            .parent()
-            .ok_or_else(|| format!("Path has no parent: {}", path_string(parent_path)))?
-            .to_path_buf()
-    } else {
-        parent_path.to_path_buf()
-    };
-    if !container.is_dir() {
-        return Err(format!("Not a directory: {}", path_string(&container)));
-    }
-    let path = unique_canvas_path(&container, trimmed);
-    match frontmatter::atomic_write_new(&path, DEFAULT_CANVAS_JSON) {
-        Ok(()) => {}
-        Err(frontmatter::AtomicCreateError::AlreadyExists) => {
-            return Err(format!("Canvas already exists: {}", path_string(&path)));
-        }
-        Err(frontmatter::AtomicCreateError::Other(error)) => return Err(error),
-    }
-    Ok(path)
+    create_drawing(&CANVAS, parent_path, name)
 }
 
 /// Promote a standalone `.canvas` into a freshly-created note's bundle as its canvas layer.
 pub fn attach_canvas_impl(canvas_path: &Path) -> Result<FsMutationResult, String> {
-    if !canvas_path.is_file() || !is_canvas(canvas_path) {
-        return Err(format!("Not a canvas file: {}", path_string(canvas_path)));
-    }
-    let dir = canvas_path
-        .parent()
-        .ok_or_else(|| format!("Canvas has no parent: {}", path_string(canvas_path)))?;
-    let stem = file_stem(canvas_path)?;
-
-    // Create a sibling note (unique name), then turn it into a bundle that owns the canvas.
-    let note_path = unique_note_path(dir, &stem);
-    match frontmatter::atomic_write_new(&note_path, "") {
-        Ok(()) => {}
-        Err(frontmatter::AtomicCreateError::AlreadyExists) => {
-            return Err(format!("Note already exists: {}", path_string(&note_path)));
-        }
-        Err(frontmatter::AtomicCreateError::Other(error)) => return Err(error),
-    }
-    let (main_note, mut path_changes) = match ensure_bundle_path(&note_path) {
-        Ok(result) => result,
-        Err(error) => {
-            let _ = fs::remove_file(&note_path);
-            return Err(error);
-        }
-    };
-    let bundle_dir = main_note
-        .parent()
-        .ok_or_else(|| "Bundle note has no parent".to_string())?;
-    let note_stem = file_stem(&main_note)?;
-    let target = bundle_dir.join(format!("{note_stem}.canvas"));
-    if let Err(error) = fs::rename(canvas_path, &target) {
-        if let Err(rollback_error) = rollback_bundle_promotion(&note_path, &main_note) {
-            return Err(format!(
-                "Could not attach canvas: {error}; bundle rollback failed: {rollback_error}"
-            ));
-        }
-        if let Err(cleanup_error) = fs::remove_file(&note_path) {
-            return Err(format!(
-                "Could not attach canvas: {error}; temporary note cleanup failed: {cleanup_error}"
-            ));
-        }
-        return Err(error.to_string());
-    }
-
-    path_changes.push(PathChange {
-        old_path: path_string(canvas_path),
-        new_path: path_string(&target),
-    });
-    path_changes.push(PathChange {
-        old_path: String::new(),
-        new_path: path_string(&main_note),
-    });
-
-    Ok(FsMutationResult {
-        tree_patch: None,
-        also_touched: Vec::new(),
-        undo: None,
-        primary_id: None,
-        primary_path: Some(path_string(&main_note)),
-        path_changes,
-        deleted_paths: Vec::new(),
-        deleted_ids: Vec::new(),
-    })
+    attach_drawing(&CANVAS, canvas_path)
 }
 
-fn unique_sketch_path(base_dir: &Path, stem: &str) -> PathBuf {
+/// Create a standalone `.excalidraw` file inside the given container (or next to a note).
+pub fn create_sketch_impl(parent_path: &Path, name: &str) -> Result<PathBuf, String> {
+    create_drawing(&SKETCH, parent_path, name)
+}
+
+/// Promote a standalone `.excalidraw` into a freshly-created note's bundle as its sketch layer.
+pub fn attach_sketch_impl(sketch_path: &Path) -> Result<FsMutationResult, String> {
+    attach_drawing(&SKETCH, sketch_path)
+}
+
+fn unique_drawing_path(base_dir: &Path, stem: &str, extension: &str) -> PathBuf {
     let mut index = 1;
     loop {
         let candidate_stem = if index == 1 {
@@ -295,19 +225,19 @@ fn unique_sketch_path(base_dir: &Path, stem: &str) -> PathBuf {
         } else {
             format!("{stem}_{index}")
         };
-        let sketch = base_dir.join(format!("{candidate_stem}.excalidraw"));
+        let drawing = base_dir.join(format!("{candidate_stem}.{extension}"));
         let note = base_dir.join(format!("{candidate_stem}.md"));
         let bundle = base_dir.join(&candidate_stem);
-        if !sketch.exists() && !note.exists() && !bundle.exists() {
-            return sketch;
+        if !drawing.exists() && !note.exists() && !bundle.exists() {
+            return drawing;
         }
         index += 1;
     }
 }
 
-/// Create a standalone `.excalidraw` file inside the given container (or next to a note).
-pub fn create_sketch_impl(parent_path: &Path, name: &str) -> Result<PathBuf, String> {
-    let trimmed = super::path_ops::validate_item_name("sketch", name)?;
+/// Create a standalone drawing file inside the given container (or next to a note).
+fn create_drawing(kind: &DrawingKind, parent_path: &Path, name: &str) -> Result<PathBuf, String> {
+    let trimmed = super::path_ops::validate_item_name(kind.name, name)?;
     let container = if parent_path.is_dir() {
         parent_path.to_path_buf()
     } else if parent_path.is_file() {
@@ -321,28 +251,40 @@ pub fn create_sketch_impl(parent_path: &Path, name: &str) -> Result<PathBuf, Str
     if !container.is_dir() {
         return Err(format!("Not a directory: {}", path_string(&container)));
     }
-    let path = unique_sketch_path(&container, trimmed);
-    match frontmatter::atomic_write_new(&path, DEFAULT_SKETCH_JSON) {
+    let path = unique_drawing_path(&container, trimmed, kind.extension);
+    match frontmatter::atomic_write_new(&path, kind.empty) {
         Ok(()) => {}
         Err(frontmatter::AtomicCreateError::AlreadyExists) => {
-            return Err(format!("Sketch already exists: {}", path_string(&path)));
+            return Err(format!(
+                "{} already exists: {}",
+                kind.title,
+                path_string(&path)
+            ));
         }
         Err(frontmatter::AtomicCreateError::Other(error)) => return Err(error),
     }
     Ok(path)
 }
 
-/// Promote a standalone `.excalidraw` into a freshly-created note's bundle as its sketch layer.
-pub fn attach_sketch_impl(sketch_path: &Path) -> Result<FsMutationResult, String> {
-    if !sketch_path.is_file() || !is_sketch(sketch_path) {
-        return Err(format!("Not a sketch file: {}", path_string(sketch_path)));
+/// Promote a standalone drawing into a freshly-created note's bundle as its layer.
+fn attach_drawing(kind: &DrawingKind, drawing_path: &Path) -> Result<FsMutationResult, String> {
+    if !drawing_path.is_file() || !(kind.matches)(drawing_path) {
+        return Err(format!(
+            "Not a {} file: {}",
+            kind.name,
+            path_string(drawing_path)
+        ));
     }
-    let dir = sketch_path
-        .parent()
-        .ok_or_else(|| format!("Sketch has no parent: {}", path_string(sketch_path)))?;
-    let stem = file_stem(sketch_path)?;
+    let dir = drawing_path.parent().ok_or_else(|| {
+        format!(
+            "{} has no parent: {}",
+            kind.title,
+            path_string(drawing_path)
+        )
+    })?;
+    let stem = file_stem(drawing_path)?;
 
-    // Create a sibling note (unique name), then turn it into a bundle that owns the sketch.
+    // Create a sibling note (unique name), then turn it into a bundle that owns the drawing.
     let note_path = unique_note_path(dir, &stem);
     match frontmatter::atomic_write_new(&note_path, "") {
         Ok(()) => {}
@@ -362,23 +304,25 @@ pub fn attach_sketch_impl(sketch_path: &Path) -> Result<FsMutationResult, String
         .parent()
         .ok_or_else(|| "Bundle note has no parent".to_string())?;
     let note_stem = file_stem(&main_note)?;
-    let target = bundle_dir.join(format!("{note_stem}.excalidraw"));
-    if let Err(error) = fs::rename(sketch_path, &target) {
+    let target = bundle_dir.join(format!("{note_stem}.{}", kind.extension));
+    if let Err(error) = fs::rename(drawing_path, &target) {
         if let Err(rollback_error) = rollback_bundle_promotion(&note_path, &main_note) {
             return Err(format!(
-                "Could not attach sketch: {error}; bundle rollback failed: {rollback_error}"
+                "Could not attach {}: {error}; bundle rollback failed: {rollback_error}",
+                kind.name
             ));
         }
         if let Err(cleanup_error) = fs::remove_file(&note_path) {
             return Err(format!(
-                "Could not attach sketch: {error}; temporary note cleanup failed: {cleanup_error}"
+                "Could not attach {}: {error}; temporary note cleanup failed: {cleanup_error}",
+                kind.name
             ));
         }
         return Err(error.to_string());
     }
 
     path_changes.push(PathChange {
-        old_path: path_string(sketch_path),
+        old_path: path_string(drawing_path),
         new_path: path_string(&target),
     });
     path_changes.push(PathChange {
