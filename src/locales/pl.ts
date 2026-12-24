@@ -1768,6 +1768,7 @@ export const pl = {
     notFound:
       "Nie znaleziono: mógł zostać usunięty lub przeniesiony. Nic nie zostało zmienione. Odśwież listę i spróbuj ponownie.",
     alreadyExists: "Ta nazwa jest już zajęta. Wpisz inną.",
+    propertyExists: "Ta notatka ma już właściwość o tej nazwie. Wpisz inną nazwę.",
     permissionDenied:
       "Brak dostępu: system nie pozwolił zmienić tego pliku lub folderu. Nic nie zostało zmienione. Sprawdź uprawnienia i spróbuj ponownie.",
     invalidPath:

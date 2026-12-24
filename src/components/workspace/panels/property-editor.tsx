@@ -13,6 +13,8 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { operationErrorCode } from "@/lib/operation-errors"
+import { propertyNameKey } from "@/lib/properties/property-name"
 import type { CustomProperty } from "@/lib/storage"
 import { EmojiPickerPanel } from "../tiptap/EmojiPickerPanel"
 import { IconValue } from "../icon-value"
@@ -45,7 +47,11 @@ export interface PropertyEditorProps {
   onSave: (property: CustomProperty, options?: { addToDatabase?: boolean }) => Promise<void>
   onDelete: (propertyId: string) => Promise<void>
   databaseContext?: { databaseId: string; name?: string } | null
+  /** The keys of the header of the note: a new property may not take the name of one of them. */
+  takenNames?: readonly string[]
 }
+
+const NO_NAMES: readonly string[] = []
 
 export function PropertyEditor({
   property,
@@ -54,6 +60,7 @@ export function PropertyEditor({
   onSave,
   onDelete,
   databaseContext,
+  takenNames = NO_NAMES,
 }: PropertyEditorProps) {
   const { t } = useTranslation()
   const [draft, setDraft] = React.useState<CustomProperty>({
@@ -71,6 +78,9 @@ export function PropertyEditor({
   const [saving, setSaving] = React.useState(false)
   const [error, setError] = React.useState("")
   const [addToDatabase, setAddToDatabase] = React.useState(true)
+  // The name the backend refused as taken, when `takenNames` did not have it yet.
+  const [refusedName, setRefusedName] = React.useState<string | null>(null)
+  const nameHintId = React.useId()
 
   React.useEffect(() => {
     saveAttempt.current++
@@ -88,6 +98,7 @@ export function PropertyEditor({
     )
     setEmojiOpen(false)
     setError("")
+    setRefusedName(null)
     setOptionsInvalid(false)
     setAddToDatabase(true)
   }, [open, property])
@@ -96,8 +107,16 @@ export function PropertyEditor({
   const options = parseOptions(draft.settings).options
   const PropertyTypeIcon = propertyTypeIcon(draft.propertyType)
 
+  const nameKey = propertyNameKey(draft.name.trim())
+  const nameTaken =
+    !draft.id &&
+    nameKey !== "" &&
+    (nameKey === refusedName || takenNames.some((name) => propertyNameKey(name) === nameKey))
+  // While the property is being created, and while the form closes, the taken name is its own.
+  const showNameTaken = nameTaken && open && !saving
+
   async function save() {
-    if (!draft.name.trim() || saving) return
+    if (!draft.name.trim() || saving || nameTaken) return
     if (hasOptions(draft.propertyType) && !validateOptions(options)) {
       setOptionsInvalid(true)
       return
@@ -126,9 +145,10 @@ export function PropertyEditor({
       })
       if (attempt === saveAttempt.current) onOpenChange(false)
     } catch (error) {
+      if (attempt !== saveAttempt.current) return
+      if (!draft.id && operationErrorCode(error) === "propertyExists") setRefusedName(nameKey)
       // The card of the note already says it: the dialog stays open for a retry without a second line.
-      if (attempt === saveAttempt.current && !isSaidByNoteCard(error))
-        setError(t("infoPanel.saveFailed"))
+      else if (!isSaidByNoteCard(error)) setError(t("infoPanel.saveFailed"))
     } finally {
       if (attempt === saveAttempt.current) setSaving(false)
     }
@@ -195,9 +215,19 @@ export function PropertyEditor({
             value={draft.name}
             onChange={(event) => setDraft((value) => ({ ...value, name: event.target.value }))}
             placeholder={t("infoPanel.propertyName")}
+            aria-invalid={showNameTaken ? true : undefined}
+            aria-describedby={showNameTaken ? nameHintId : undefined}
             className="h-9 text-xs"
           />
         </div>
+        {showNameTaken && (
+          <NoticeLine
+            id={nameHintId}
+            role="status"
+            text={t("operationErrors.propertyExists")}
+            className="-mt-1"
+          />
+        )}
         {!draft.name.trim() && (
           <p className="-mt-1 text-xs text-fg-muted">{t("infoPanel.nameRequired")}</p>
         )}
@@ -342,7 +372,7 @@ export function PropertyEditor({
           <Button
             size="sm"
             className="h-8 text-xs"
-            disabled={!draft.name.trim() || saving}
+            disabled={!draft.name.trim() || saving || nameTaken}
             onClick={save}
           >
             {t("common.save")}

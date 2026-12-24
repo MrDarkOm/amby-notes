@@ -1774,6 +1774,7 @@ export const it = {
     notFound:
       "Non trovato: potrebbe essere stato eliminato o spostato. Non è cambiato nulla. Aggiorna l'elenco e riprova.",
     alreadyExists: "Questo nome è già in uso. Inseriscine un altro.",
+    propertyExists: "Questa nota ha già una proprietà con questo nome. Inseriscine un altro.",
     permissionDenied:
       "Accesso negato: il sistema non ha consentito di modificare questo file o questa cartella. Non è cambiato nulla. Controlla i permessi e riprova.",
     invalidPath:

@@ -1768,6 +1768,7 @@ export const ptBR = {
     notFound:
       "Não encontrado: pode ter sido excluído ou movido. Nada foi alterado. Atualize a lista e tente novamente.",
     alreadyExists: "Este nome já está em uso. Digite outro.",
+    propertyExists: "Esta nota já tem uma propriedade com este nome. Digite outro.",
     permissionDenied:
       "Sem acesso: o sistema não permitiu alterar este arquivo ou pasta. Nada foi alterado. Verifique as permissões e tente novamente.",
     invalidPath: "O nome não é permitido: tem caracteres proibidos ou é muito longo. Digite outro.",

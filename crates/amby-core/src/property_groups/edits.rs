@@ -207,6 +207,16 @@ fn move_prop(
 
 // ----- creation (З28) -----
 
+fn name_taken(name: &str) -> String {
+    format!("A property named {name} exists already")
+}
+
+/// The note has a property of this name already: a new one is not created and none is renamed
+/// to it. The commands turn this refusal into a stable code for the interface.
+pub fn is_name_taken(error: &str) -> bool {
+    error.starts_with("A property named ") && error.ends_with(" exists already")
+}
+
 /// A new property: the key goes into the header first, then the record, if any (З28). Returns
 /// the name it was given (trimmed).
 pub fn create_property(
@@ -218,30 +228,20 @@ pub fn create_property(
 ) -> Result<String, String> {
     let name = design.name.trim().to_string();
     check_name(&name)?;
-    // Looked at before waiting for another writer: a key it adds is not the one asked for here.
-    let was_missing = |access: &NoteAccess| resolve(&access.keys, &name, None) == KeyMatch::Missing;
-    let missing = was_missing(&open_note(conn, vault, note_id)?);
     let ctx = prepare(conn, vault, note_id)?;
-    if missing && !was_missing(&ctx.access) {
-        return Err(format!("A property named {name} exists already"));
-    }
-    if ctx
+    // A key of the header holds a value of the person, with a record of its look or not, in one
+    // spelling or several: it is never created again over that value.
+    let has_record = ctx
         .entry
         .as_ref()
-        .is_some_and(|e| e.props.keys().any(|k| same_name(k, &name)))
-    {
-        return Err(format!("A property named {name} exists already"));
+        .is_some_and(|e| e.props.keys().any(|k| same_name(k, &name)));
+    let has_key = matches!(
+        resolve(&ctx.access.keys, &name, None),
+        KeyMatch::Found { .. } | KeyMatch::Ambiguous { .. }
+    );
+    if has_record || has_key {
+        return Err(name_taken(&name));
     }
-    let key = match resolve(&ctx.access.keys, &name, None) {
-        KeyMatch::Found { key, complex, .. } => {
-            if complex {
-                return Err("The value of this key cannot be rewritten without loss".to_string());
-            }
-            key
-        }
-        KeyMatch::Ambiguous { .. } => return Err("Several keys match this name".to_string()),
-        _ => name.clone(),
-    };
     let journal = begin_op(
         vault,
         json!({"version": 1, "op": "create", "noteId": note_id, "name": name}),
@@ -256,7 +256,7 @@ pub fn create_property(
             frontmatter::upsert_frontmatter_property(
                 text,
                 note_id,
-                &key,
+                &name,
                 value,
                 &design.property_type,
             )
@@ -653,7 +653,7 @@ pub fn rename_property(
                 .any(|k| k != &property.name && same_name(k, &new_name))
         });
     if others {
-        return Err(format!("A property named {new_name} exists already"));
+        return Err(name_taken(&new_name));
     }
     let look_before = look_of(
         &property.name,

@@ -520,7 +520,7 @@ fn the_cache_takes_the_value_from_the_header_and_a_rebuild_migrates_and_deletes_
     let (a, b) = ids_in_different_groups();
     fx.note(&a, "A.md", "Заказчик: Иван\n");
     fx.note(&b, "B.md", "");
-    create_property(&fx.conn, &fx.vault, &a, design("Заказчик"), "Иван").unwrap();
+    set_appearance(&fx.conn, &fx.vault, &a, "Заказчик", "📌", "").unwrap();
     create_property(&fx.conn, &fx.vault, &b, design("Автор"), "x").unwrap();
     fx.note(&a, "A.md", "Заказчик: Пётр\n");
     fx.write(".amby/properties.json", "{\"version\":1,\"notes\":{}}\n");
