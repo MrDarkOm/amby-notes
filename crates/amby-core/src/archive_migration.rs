@@ -263,7 +263,10 @@ fn from_notes(notes: &[KeptNote]) -> Vec<Kept> {
 }
 
 fn write_json<T: Serialize>(path: &Path, value: &T) -> Result<(), ArchiveError> {
-    Ok(atomic_write_bytes(path, &serde_json::to_vec_pretty(value)?)?)
+    Ok(atomic_write_bytes(
+        path,
+        &serde_json::to_vec_pretty(value)?,
+    )?)
 }
 
 fn read_json<T: for<'a> Deserialize<'a>>(path: &Path) -> Option<T> {

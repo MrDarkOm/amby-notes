@@ -25,8 +25,7 @@ impl Scratch {
 
     fn refusal(&self) -> String {
         let text = recover(&self.0)
-            .err()
-            .expect("recovery must be refused")
+            .expect_err("recovery must be refused")
             .to_string();
         assert_eq!(
             super::super::recover_desktop(&self.0).unwrap_err(),
