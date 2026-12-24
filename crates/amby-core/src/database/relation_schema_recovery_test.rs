@@ -876,3 +876,153 @@ fn quarantine_orphan_dir_uses_dash_suffixes_for_collisions() {
     );
     let _ = fs::remove_dir_all(fixture.vault);
 }
+
+/// The manifest at `path` as another program saves it, still a valid manifest.
+fn foreign_edit(bytes: &[u8], mark: &str) -> Vec<u8> {
+    let mut value: Value = serde_json::from_slice(bytes).unwrap();
+    value["foreignEdit"] = json!(mark);
+    serde_json::to_vec_pretty(&value).unwrap()
+}
+
+fn journal_status(fixture: &SchemaRecoveryFixture) -> Value {
+    let journal: Value = serde_json::from_slice(&fs::read(journal_path(fixture)).unwrap()).unwrap();
+    journal["status"].clone()
+}
+
+fn assert_databases_writable(fixture: &SchemaRecoveryFixture) {
+    let ids: Vec<&str> = fixture
+        .writes
+        .iter()
+        .map(|write| write.database_id.as_str())
+        .collect();
+    super::super::recovery_scope::ensure_databases_writable(&fixture.vault, &ids).unwrap();
+}
+
+#[test]
+fn a_manifest_saved_right_before_its_replacement_is_kept_and_the_operation_rolls_back() {
+    for index in [0, 1] {
+        let fixture = schema_recovery_fixture();
+        let path = fixture.writes[index].path.clone();
+        let foreign = foreign_edit(&fixture.writes[index].pre_bytes, "in the last instant");
+        let (target, bytes) = (path.clone(), foreign.clone());
+        crate::atomic_fs::before_replacing(&path, move || fs::write(&target, &bytes).unwrap());
+
+        let error = publish(
+            &fixture.vault,
+            &SelfWriteTracker::new(),
+            &fixture.request,
+            &fixture.writes,
+            &fixture.result,
+        )
+        .unwrap_err();
+        assert_ne!(error.reason, FailureReason::RecoveryRequired, "{error}");
+        assert_eq!(fs::read(&path).unwrap(), foreign, "step {index}");
+        let other = &fixture.writes[1 - index];
+        assert_eq!(fs::read(&other.path).unwrap(), other.pre_bytes);
+        assert_eq!(journal_status(&fixture), "rolledBack");
+        assert_databases_writable(&fixture);
+        let _ = fs::remove_dir_all(fixture.vault);
+    }
+}
+
+#[test]
+fn a_writer_with_the_text_lock_finishes_before_the_schema_operation_checks_the_manifests() {
+    let fixture = schema_recovery_fixture();
+    let foreign = foreign_edit(&fixture.source_pre, "sync");
+    let (locked, wait) = std::sync::mpsc::channel();
+    let error = std::thread::scope(|scope| {
+        scope.spawn(|| {
+            let _lock = crate::paths::lock_text_write(&fixture.vault).unwrap();
+            locked.send(()).unwrap();
+            std::thread::sleep(std::time::Duration::from_millis(400));
+            fs::write(&fixture.source_path, &foreign).unwrap();
+        });
+        wait.recv().unwrap();
+        publish(
+            &fixture.vault,
+            &SelfWriteTracker::new(),
+            &fixture.request,
+            &fixture.writes,
+            &fixture.result,
+        )
+        .unwrap_err()
+    });
+    assert_ne!(error.reason, FailureReason::RecoveryRequired, "{error}");
+    assert_eq!(fs::read(&fixture.source_path).unwrap(), foreign);
+    assert_eq!(fs::read(&fixture.target_path).unwrap(), fixture.target_pre);
+    assert!(
+        !journal_path(&fixture).exists(),
+        "a stale plan needs no journal"
+    );
+    assert_databases_writable(&fixture);
+    let _ = fs::remove_dir_all(fixture.vault);
+}
+
+/// The state after a stop: the journal of the fixture is pending and nothing is recorded as applied.
+fn stopped_operation() -> SchemaRecoveryFixture {
+    let fixture = schema_recovery_fixture();
+    prepare_journal(
+        &fixture.vault,
+        &fixture.request,
+        &fixture.writes,
+        &fixture.result,
+    )
+    .unwrap();
+    fixture
+}
+
+#[test]
+fn recovery_keeps_a_manifest_edited_after_a_stop_when_its_step_was_never_reached() {
+    // The source was replaced but not recorded, so the target cannot have been written.
+    let fixture = stopped_operation();
+    fs::write(&fixture.source_path, &fixture.source_post).unwrap();
+    let foreign = foreign_edit(&fixture.target_pre, "after the stop");
+    fs::write(&fixture.target_path, &foreign).unwrap();
+
+    assert_eq!(recover_pending_relation_schemas(&fixture.vault).unwrap(), 1);
+    assert_eq!(fs::read(&fixture.source_path).unwrap(), fixture.source_pre);
+    assert_eq!(fs::read(&fixture.target_path).unwrap(), foreign);
+    assert_eq!(journal_status(&fixture), "rolledBack");
+    assert_databases_writable(&fixture);
+    let _ = fs::remove_dir_all(fixture.vault);
+}
+
+#[test]
+fn recovery_keeps_an_edited_first_manifest_that_has_nothing_of_the_operation() {
+    let fixture = stopped_operation();
+    let foreign = foreign_edit(&fixture.source_pre, "after the stop");
+    fs::write(&fixture.source_path, &foreign).unwrap();
+
+    assert_eq!(recover_pending_relation_schemas(&fixture.vault).unwrap(), 1);
+    assert_eq!(fs::read(&fixture.source_path).unwrap(), foreign);
+    assert_eq!(fs::read(&fixture.target_path).unwrap(), fixture.target_pre);
+    assert_eq!(journal_status(&fixture), "rolledBack");
+    let _ = fs::remove_dir_all(fixture.vault);
+}
+
+#[test]
+fn recovery_still_refuses_an_edited_manifest_that_may_hold_the_operation() {
+    // Either the new property is in the edited file, or the journal says the step was applied.
+    for recorded in [false, true] {
+        let fixture = stopped_operation();
+        let mark = match recorded {
+            true => "no trace",
+            false => fixture.result.property_id.as_str(),
+        };
+        if recorded {
+            rewrite_journal(&fixture, |value| {
+                value["steps"][0]["status"] = json!("applied");
+            });
+        }
+        let foreign = foreign_edit(&fixture.source_pre, mark);
+        fs::write(&fixture.source_path, &foreign).unwrap();
+        fs::write(&fixture.target_path, &fixture.target_post).unwrap();
+        let journal = fs::read(journal_path(&fixture)).unwrap();
+
+        assert!(recover_pending_relation_schemas(&fixture.vault).is_err());
+        assert_eq!(fs::read(&fixture.source_path).unwrap(), foreign);
+        assert_eq!(fs::read(&fixture.target_path).unwrap(), fixture.target_post);
+        assert_eq!(fs::read(journal_path(&fixture)).unwrap(), journal);
+        let _ = fs::remove_dir_all(fixture.vault);
+    }
+}

@@ -14,7 +14,7 @@ use rusqlite::{Connection, OptionalExtension};
 use serde_json::{Map, Value};
 
 use super::{BadLine, GroupFile, LegacyMark, NoteEntry, StorageMode};
-use crate::frontmatter;
+use crate::atomic_fs::{replace_bytes, write_bytes_over, ReplaceError};
 use crate::property_template::TEMPLATE_VERSION;
 
 thread_local! {
@@ -251,11 +251,28 @@ pub(super) fn classify(kind: GroupKind, bytes: &[u8]) -> Result<Classified, Stri
 }
 
 fn read_classified(kind: GroupKind, path: &Path) -> Result<Option<Classified>, String> {
+    Ok(read_file(kind, path)?.map(|file| file.classified))
+}
+
+/// A file as it was read: the bytes a new content is compared with, and its lines.
+struct ReadFile {
+    bytes: Vec<u8>,
+    classified: Classified,
+}
+
+fn read_file(kind: GroupKind, path: &Path) -> Result<Option<ReadFile>, String> {
     match fs::read(path) {
-        Ok(bytes) => classify(kind, &bytes).map(Some),
+        Ok(bytes) => classify(kind, &bytes).map(|classified| Some(ReadFile { bytes, classified })),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(error.to_string()),
     }
+}
+
+/// The text of the line of a note in a file that was read.
+fn line_text<'a>(file: Option<&'a ReadFile>, note_id: &str) -> Option<&'a str> {
+    let classified = &file?.classified;
+    let info = classified.find(note_id)?;
+    Some(&classified.raw.lines[info.index])
 }
 
 fn relative(vault: &Path, path: &Path) -> String {
@@ -362,50 +379,96 @@ pub(super) fn normalized(mut entry: NoteEntry, note_id: &str) -> Option<NoteEntr
 /// Returns whether the file was written. A file with a line that cannot be used is never written
 /// (З51), nor a file with an unreadable first line (З48).
 pub(super) fn write_line(
+    vault: &Path,
     kind: GroupKind,
     path: &Path,
     note_id: &str,
     line: Option<String>,
 ) -> Result<bool, String> {
-    let existing = read_classified(kind, path)?;
-    if existing.as_ref().is_some_and(Classified::has_bad) {
-        return Err("The file has a line that cannot be used; nothing is written".to_string());
+    let _text_write = crate::paths::hold_text_write(vault)?;
+    let read = read_file(kind, path)?;
+    write_line_over(vault, kind, path, read, note_id, line)
+}
+
+/// How often an edit is made again when a program that does not know the text lock saves meanwhile.
+pub(super) const EDIT_ATTEMPTS: usize = 8;
+
+/// [`write_line`] for a line made from `read`. The caller holds the text lock, so only a program
+/// that does not know it can save meanwhile: its other lines are kept and the line is put among
+/// them; when it changed the line of this very note, nothing is written.
+fn write_line_over(
+    vault: &Path,
+    kind: GroupKind,
+    path: &Path,
+    read: Option<ReadFile>,
+    note_id: &str,
+    line: Option<String>,
+) -> Result<bool, String> {
+    let known = line_text(read.as_ref(), note_id).map(str::to_string);
+    let mut now = read;
+    for _ in 0..EDIT_ATTEMPTS {
+        match put_line(vault, path, now.as_ref(), note_id, line.as_deref()) {
+            Err(ReplaceError::Changed) => now = read_file(kind, path)?,
+            written => return written.map_err(String::from),
+        }
+        if line_text(now.as_ref(), note_id) != known.as_deref() {
+            break;
+        }
     }
-    let existed = existing.is_some();
-    let classified = existing.unwrap_or_else(Classified::empty);
+    Err(ReplaceError::Changed.to_string())
+}
+
+/// One attempt of [`write_line`] over the file as it was read; `None` is no file.
+fn put_line(
+    vault: &Path,
+    path: &Path,
+    read: Option<&ReadFile>,
+    note_id: &str,
+    line: Option<&str>,
+) -> Result<bool, ReplaceError> {
+    if read.is_some_and(|file| file.classified.has_bad()) {
+        return Err(ReplaceError::Failed(
+            "The file has a line that cannot be used; nothing is written".to_string(),
+        ));
+    }
+    let classified = read.map_or_else(Classified::empty, |file| file.classified.clone());
+    let before = read.map(|file| file.bytes.as_slice());
     let mut raw = classified.raw.clone();
     let position = classified.find(note_id).map(|info| info.index);
     match (&position, &line) {
         (Some(index), Some(new)) => {
-            if &raw.lines[*index] == new {
+            if raw.lines[*index] == *new {
                 return Ok(false);
             }
-            raw.lines[*index] = new.clone();
+            raw.lines[*index] = (*new).to_string();
         }
         (Some(index), None) => {
             raw.lines.remove(*index);
         }
         (None, Some(new)) => {
-            let before = classified
+            let next = classified
                 .lines
                 .iter()
                 .find(|info| info.id.as_deref().is_some_and(|id| id > note_id))
                 .map_or(raw.lines.len(), |info| info.index);
-            raw.lines.insert(before, new.clone());
+            raw.lines.insert(next, (*new).to_string());
         }
         (None, None) => return Ok(false),
     }
+    let content = raw.join();
     if raw.lines.len() <= 1 {
-        if existed {
-            // A file with only its first line holds nothing; it is written that way first, so the
-            // removal is as safe as any other edit, and then the file goes (З4, З50).
-            frontmatter::atomic_write_bytes(path, &raw.join())?;
-            fs::remove_file(path).map_err(|error| error.to_string())?;
-            return Ok(true);
+        let Some(before) = before else {
+            return Ok(false);
+        };
+        // A file with only its first line holds nothing; it is written that way first, so the
+        // removal is as safe as any other edit, and then the file goes (З4, З50).
+        replace_bytes(vault, path, before, &content)?;
+        if fs::read(path).is_ok_and(|now| now == content) {
+            fs::remove_file(path).map_err(|error| ReplaceError::Failed(error.to_string()))?;
         }
-        return Ok(false);
+        return Ok(true);
     }
-    frontmatter::atomic_write_bytes(path, &raw.join())?;
+    write_bytes_over(vault, path, before, &content)?;
     Ok(true)
 }
 
@@ -419,14 +482,15 @@ pub(super) fn update_entry(
     change: impl FnOnce(Option<NoteEntry>) -> Result<Option<NoteEntry>, String>,
 ) -> Result<(Option<NoteEntry>, Option<NoteEntry>), String> {
     super::files::require_groups(vault)?;
+    let _text_write = crate::paths::hold_text_write(vault)?;
     let path = group_path(vault, note_id);
-    let classified = read_classified(GroupKind::Props, &path)?;
-    if classified.as_ref().is_some_and(Classified::has_bad) {
+    let read = read_file(GroupKind::Props, &path)?;
+    if read.as_ref().is_some_and(|file| file.classified.has_bad()) {
         return Err("The file of the group has a line that cannot be used".to_string());
     }
-    let old = classified
+    let old = read
         .as_ref()
-        .and_then(|c| c.find(note_id))
+        .and_then(|file| file.classified.find(note_id))
         .and_then(entry_of_line);
     let wanted = change(old.clone())?;
     let mut new = wanted.and_then(|entry| normalized(entry, note_id));
@@ -449,7 +513,7 @@ pub(super) fn update_entry(
         }
     }
     let line = new.as_ref().map(canonical_line);
-    write_line(GroupKind::Props, &path, note_id, line)?;
+    write_line_over(vault, GroupKind::Props, &path, read, note_id, line)?;
     Ok((old, new))
 }
 
@@ -476,7 +540,13 @@ pub(super) fn put_entry_unchecked(
 ) -> Result<bool, String> {
     let entry = entry.and_then(|e| normalized(e, note_id));
     let line = entry.as_ref().map(canonical_line);
-    write_line(GroupKind::Props, &group_path(vault, note_id), note_id, line)
+    write_line(
+        vault,
+        GroupKind::Props,
+        &group_path(vault, note_id),
+        note_id,
+        line,
+    )
 }
 
 /// Writes or removes the mark of a note in `legacy_<x>.jsonl` by the same rules (З53).
@@ -486,6 +556,7 @@ pub fn put_mark(vault: &Path, note_id: &str, mark: Option<LegacyMark>) -> Result
     }
     let line = mark.as_ref().map(canonical_mark);
     write_line(
+        vault,
         GroupKind::Legacy,
         &legacy_path(vault, note_id),
         note_id,

@@ -103,6 +103,29 @@ fn nth_write_fault() -> Option<bool> {
 }
 
 #[cfg(test)]
+type BeforeReplaceHook = (std::path::PathBuf, Box<dyn FnOnce()>);
+
+#[cfg(test)]
+thread_local! {
+    static BEFORE_REPLACE: std::cell::RefCell<Option<BeforeReplaceHook>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Runs `hook` once, when the replacement of `path` on this thread is ready and only its last
+/// check is left: the instant in which a program that does not know the text lock can save.
+#[cfg(test)]
+pub(crate) fn before_replacing(path: &Path, hook: impl FnOnce() + 'static) {
+    BEFORE_REPLACE.with(|slot| *slot.borrow_mut() = Some((path.to_path_buf(), Box::new(hook))));
+}
+
+#[cfg(test)]
+fn run_before_replace_hook(path: &Path) {
+    let hook = BEFORE_REPLACE.with(|slot| slot.borrow_mut().take_if(|(target, _)| target == path));
+    if let Some((_, hook)) = hook {
+        hook();
+    }
+}
+
+#[cfg(test)]
 fn fail_if_requested(stage: u64) -> Result<(), String> {
     if FAIL_ATOMIC_WRITE_STAGE.with(|requested| requested.get()) == stage {
         return Err(format!("injected atomic-write failure at stage {stage}"));
@@ -678,6 +701,17 @@ pub fn replace_bytes(
     expected: &[u8],
     content: &[u8],
 ) -> Result<(), ReplaceError> {
+    write_bytes_over(vault, path, Some(expected), content)
+}
+
+/// [`replace_bytes`] for a file that may be new: `None` means there was no file, and one that
+/// appeared since counts as changed.
+pub(crate) fn write_bytes_over(
+    vault: &Path,
+    path: &Path,
+    expected: Option<&[u8]>,
+    content: &[u8],
+) -> Result<(), ReplaceError> {
     let mut lock = None;
     let written = replace_checked(path, expected, content, || {
         lock = crate::paths::hold_text_write(vault)?;
@@ -687,26 +721,31 @@ pub fn replace_bytes(
     written
 }
 
-/// [`replace_bytes`] where the vault is not known, so the text lock is not held: the comparison
-/// still comes right before the rename.
+/// [`replace_bytes`] without taking the text lock: the vault is not known, or the caller holds the
+/// lock on another thread. The comparison still comes right before the rename.
 pub(crate) fn replace_unchanged(
     path: &Path,
     expected: &[u8],
     content: &[u8],
 ) -> Result<(), ReplaceError> {
-    replace_checked(path, expected, content, || Ok(()))
+    replace_checked(path, Some(expected), content, || Ok(()))
 }
 
 fn replace_checked(
     path: &Path,
-    expected: &[u8],
+    expected: Option<&[u8]>,
     content: &[u8],
     before_compare: impl FnOnce() -> Result<(), String>,
 ) -> Result<(), ReplaceError> {
     let mut changed = false;
     atomic_write_bytes_checked(path, content, || {
         before_compare()?;
-        if fs::read(path).is_ok_and(|current| current == expected) {
+        let unchanged = match expected {
+            Some(expected) => fs::read(path).is_ok_and(|current| current == expected),
+            None => fs::symlink_metadata(path)
+                .is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound),
+        };
+        if unchanged {
             return Ok(());
         }
         changed = true;
@@ -750,6 +789,8 @@ pub(crate) fn atomic_write_bytes_checked(
         drop(file);
         copy_existing_permissions(path, &tmp);
         fail_if_requested(4)?;
+        #[cfg(test)]
+        run_before_replace_hook(path);
         before_publish()?;
         atomic_rename_with_retry(&tmp, path).map_err(|e| e.to_string())?;
         if nth_fault == Some(true) {
