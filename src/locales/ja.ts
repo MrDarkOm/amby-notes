@@ -385,6 +385,7 @@ export const ja = {
       conflict: "このショートカットはすでに「{{action}}」に割り当てられています。",
       needsModifier:
         "Ctrl、Command、Alt、Shift のいずれかを加えるか、F1〜F12 キーを使ってください。",
+      notSet: "未設定",
       resetOne: "既定のショートカットに戻す",
       resetAll: "すべてリセット",
       quickOpen: "ノートをすばやく開く",
@@ -568,6 +569,8 @@ export const ja = {
             "この GitHub リポジトリに互換性のあるプラグインリリースが見つかりませんでした。リンクと接続を確認してください。インストールは行われていません。",
           THIRD_PARTY_DISABLED:
             "サードパーティ製プラグインは無効です。使用するにはプラグイン設定で有効にしてください。",
+          PERMISSIONS_NOT_APPROVED:
+            "権限が許可されなかったため、プラグインはインストールされませんでした。変更はありません。",
           VERSION_NOT_NEWER:
             "このバージョンか、それより新しいバージョンがすでにインストールされています。変更はありません。",
           general:
@@ -928,6 +931,13 @@ export const ja = {
       clearRecent: "消去",
     },
   },
+  pluginPermissions: {
+    vault_read: "ボールト内のファイルの読み取り",
+    vault_write: "ボールト内のファイルの変更",
+    editor_insert: "開いているノートのカーソル位置へのテキスト挿入",
+    ai_chat: "接続済みの AI モデルへのメッセージ送信",
+    dictation: "システムの音声入力の開始",
+  },
   confirmations: {
     removePlugin: {
       title: "プラグイン「{{name}}」を削除しますか？",
@@ -939,6 +949,11 @@ export const ja = {
       description:
         "{{author}} のこのプラグインは Amby による確認を受けておらず、ボールトに完全にアクセスできます。信頼できる作者のプラグインのみをインストールしてください。",
       confirm: "インストール",
+    },
+    allowPluginPermissions: {
+      title: "「{{name}}」に権限を許可しますか？",
+      description: "プラグインは次の権限を求めています。同意がない場合はインストールされません。",
+      confirm: "許可",
     },
     enableThirdPartyPlugins: {
       title: "サードパーティ製プラグインを許可しますか？",
@@ -1985,6 +2000,7 @@ export const ja = {
     keyEscape: "esc",
     noFiles: "ファイルなし",
     namesHeading: "名前",
+    commandsHeading: "プラグインのコマンド",
     textHeading: "テキスト内",
     everywhere: "すべて",
     everywhereIn: "「{{name}}」内のすべて",
@@ -2350,6 +2366,10 @@ export const ja = {
     wikiLink: "Wiki リンク",
   },
   notices: {
+    pluginCommand: {
+      title: "コマンド「{{command}}」を実行できませんでした",
+      line: "プラグインが処理を完了できませんでした。もう一度お試しください。解決しない場合は、設定 → プラグインでプラグインをオフにしてから再度オンにしてください。",
+    },
     app: {
       nothingChanged: "データには影響ありません。",
       pastedPicturesLine:

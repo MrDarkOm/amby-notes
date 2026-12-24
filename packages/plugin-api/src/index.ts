@@ -21,7 +21,7 @@ export const PluginRoot = (props: { pluginId: string; children: React.ReactNode 
 export function usePluginPortalContainer(): HTMLElement | null {
   return getHostExport<() => HTMLElement | null>("usePluginPortalContainer")()
 }
-import type { PageMenuItem, PluginAiErrorCode } from "./extension"
+import type { PageMenuItem, PluginAiErrorCode, PluginApiErrorCode } from "./extension"
 import type { PluginI18nTools, PluginTranslationResult } from "./i18n"
 import type {
   AddStoryLinksRequest,
@@ -202,6 +202,18 @@ export const ProjectOperationError =
   hostError<ProjectOperationErrorConstructor>("ProjectOperationError")
 export const DatabaseOperationError =
   hostError<DatabaseOperationErrorConstructor>("DatabaseOperationError")
+
+export interface PluginApiErrorLike extends Error {
+  readonly code: PluginApiErrorCode | PluginAiErrorCode
+}
+
+export interface PluginApiErrorConstructor {
+  new (code: PluginApiErrorCode, message: string): PluginApiErrorLike
+  readonly prototype: PluginApiErrorLike
+}
+
+/** What the plugin API throws, also when a permission is missing. Branch on `code`. */
+export const PluginApiError = hostError<PluginApiErrorConstructor>("PluginApiError")
 
 export interface PluginAiErrorLike extends Error {
   readonly code: PluginAiErrorCode

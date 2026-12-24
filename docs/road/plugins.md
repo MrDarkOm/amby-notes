@@ -229,6 +229,10 @@ existed:
   sketch layer, accepted only from the module that owns the format. Both built-in board editors use
   it. The host keeps loading, autosave, recovery and conflicts. Default without the module:
   `ModuleRequiredFallback`.
+- **Commands (`api.commands.registerCommand`)**: found in search and Settings → Shortcuts, with a
+  shortcut people can change; `api.commands.register` adds dock buttons.
+- **Settings (`api.settings`)**: the plugin's own object, per vault or per device.
+- **Editor (`api.editor`)**: text at the cursor of the open note, in Live Preview and Source.
 - **AI and dictation (`api.ai`, `api.dictation`)**: chat with the person's own models without
   exposing keys or endpoints, refused while the AI module is off; the system's dictation on macOS.
 - **Commands, tasks & workspace events (`api.commands`, `api.tasks`, `api.workspaceEvents`)**: dock

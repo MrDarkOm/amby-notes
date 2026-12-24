@@ -409,5 +409,6 @@ export function emitEvent(event: string, payload?: unknown): Promise<void> {
 }
 
 export { PluginAiError } from "@/lib/modules/host/plugin-ai"
+export { PluginApiError } from "@/lib/modules/host/plugin-error"
 export { PluginRoot } from "@/lib/modules/host/plugin-root"
 export { usePluginPortalContainer } from "@/lib/modules/host/plugin-portals"

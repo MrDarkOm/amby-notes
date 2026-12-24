@@ -1,3 +1,4 @@
+import { ObservableRegistry } from "./observable-registry"
 import type { Extension as CodeMirrorExtension } from "@codemirror/state"
 import type { AnyExtension, Editor as TiptapEditorInstance } from "@tiptap/core"
 import type { TFunction } from "i18next"
@@ -26,29 +27,6 @@ import type {
   TreeItemDecoration,
   TreeItemSelectContext,
 } from "./sdk"
-
-class ObservableRegistry {
-  private version = 0
-  private listeners = new Set<() => void>()
-
-  getVersion(): number {
-    return this.version
-  }
-
-  subscribe(listener: () => void): () => void {
-    this.listeners.add(listener)
-    return () => {
-      this.listeners.delete(listener)
-    }
-  }
-
-  protected notify(): void {
-    this.version += 1
-    for (const listener of this.listeners) {
-      listener()
-    }
-  }
-}
 
 export class FileHandlerRegistry {
   private handlers = new Map<string, FileHandlerDefinition>()

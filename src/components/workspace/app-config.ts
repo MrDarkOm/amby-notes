@@ -48,6 +48,7 @@ import i18n, { isLanguageCode, type LanguageCode } from "@/lib/i18n"
 import { isThemeId, migrateThemeId, type ThemeDefinition } from "@/lib/themes"
 import {
   DEFAULT_SHORTCUTS,
+  normalizePluginShortcuts,
   normalizeShortcutBindings,
   type ShortcutBindings,
 } from "./keyboard-shortcuts"
@@ -449,6 +450,10 @@ export interface AppPreferences {
   docks: DockPreferences
   window: WindowPreferences
   shortcuts: ShortcutBindings
+  /** Shortcuts chosen for plugin commands, by `<pluginId>:<commandId>`. */
+  pluginShortcuts: Record<string, string>
+  /** What plugins keep on this computer (`api.settings`, scope `device`), by plugin ID. */
+  pluginSettings: Record<string, unknown>
 }
 
 export const GLASS_STYLES = ["liquid", "frosted", "clear"] as const
@@ -505,6 +510,8 @@ export const DEFAULT_PREFS: AppPreferences = {
     maximized: false,
   },
   shortcuts: { ...DEFAULT_SHORTCUTS },
+  pluginShortcuts: {},
+  pluginSettings: {},
 }
 
 function oneOf<T extends string>(v: unknown, allowed: readonly T[], fallback: T): T {
@@ -676,6 +683,8 @@ export function normalizeAppPreferences(
       maximized: typeof wi.maximized === "boolean" ? wi.maximized : false,
     },
     shortcuts: normalizeShortcutBindings(d.shortcuts),
+    pluginShortcuts: normalizePluginShortcuts(d.pluginShortcuts),
+    pluginSettings: isRecord(d.pluginSettings) ? d.pluginSettings : {},
   }
 }
 
@@ -1171,6 +1180,19 @@ export function saveWorkspaceConfigPatch({
     }
     return next
   })
+}
+
+/** Changes one plugin's object in `moduleSettings` from what the file holds at that moment. */
+export function updateModuleSettings(
+  moduleId: string,
+  change: (current: unknown) => Record<string, unknown>,
+): Promise<void> {
+  return queueWorkspaceUpdate((current) => ({
+    moduleSettings: {
+      ...current.moduleSettings,
+      [moduleId]: change(current.moduleSettings?.[moduleId]),
+    },
+  }))
 }
 
 /** Record the running preset and its switches as part of an explicit preset or module action. */

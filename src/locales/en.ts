@@ -378,6 +378,7 @@ export const en = {
       change: "Change the shortcut for “{{action}}”",
       conflict: "This shortcut is already assigned to “{{action}}”.",
       needsModifier: "Add Ctrl, Command, Alt, or Shift, or use an F1–F12 key.",
+      notSet: "Not set",
       resetOne: "Restore the default shortcut",
       resetAll: "Reset all",
       quickOpen: "Quick open a note",
@@ -559,6 +560,8 @@ export const en = {
             "Could not find a compatible plugin release in this GitHub repository. Check the link and connection; nothing was installed.",
           THIRD_PARTY_DISABLED:
             "Third-party plugins are turned off. Turn them on in Plugins settings to run third-party plugins.",
+          PERMISSIONS_NOT_APPROVED:
+            "The plugin was not installed: its permissions were not allowed. Nothing changed.",
           VERSION_NOT_NEWER: "This version (or a newer one) is already installed. Nothing changed.",
           general:
             "The plugin operation failed. Nothing changed. Try again. If it fails again, report this code {{code}}.",
@@ -916,6 +919,13 @@ export const en = {
       clearRecent: "Clear",
     },
   },
+  pluginPermissions: {
+    vault_read: "Read files in your vault",
+    vault_write: "Change files in your vault",
+    editor_insert: "Insert text at the cursor in an open note",
+    ai_chat: "Send messages to the AI models you connected",
+    dictation: "Start the system’s dictation",
+  },
   confirmations: {
     removePlugin: {
       title: "Remove the “{{name}}” plugin?",
@@ -928,6 +938,12 @@ export const en = {
       description:
         "This plugin by {{author}} was not checked by Amby and gets full access to your vault. Install only plugins from authors you trust.",
       confirm: "Install",
+    },
+    allowPluginPermissions: {
+      title: "Allow permissions for “{{name}}”?",
+      description:
+        "The plugin asks for the following. It will not be installed without your consent.",
+      confirm: "Allow",
     },
     enableThirdPartyPlugins: {
       title: "Allow third-party plugins?",
@@ -1958,6 +1974,7 @@ export const en = {
     keyEscape: "esc",
     noFiles: "No files",
     namesHeading: "By name",
+    commandsHeading: "Plugin commands",
     textHeading: "In text",
     everywhere: "Everywhere",
     everywhereIn: "Everywhere in “{{name}}”",
@@ -2324,6 +2341,10 @@ export const en = {
     wikiLink: "wiki link",
   },
   notices: {
+    pluginCommand: {
+      title: "Command “{{command}}” failed",
+      line: "The plugin could not finish it. Try again; if it fails again, turn the plugin off and on in Settings → Plugins.",
+    },
     app: {
       nothingChanged: "Your data is not affected.",
       pastedPicturesLine:

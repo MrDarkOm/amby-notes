@@ -8,6 +8,10 @@ import type { ActionDef, PanelDef, PanelId, PanelRenderProps } from "./panel-typ
 import type { Tab, TabKind, TabTarget } from "./tab-types"
 import type { ModuleManifest, ModulePermission } from "../types"
 import type { PluginAiApi } from "./plugin-ai"
+import type { PluginCommand } from "./plugin-commands"
+import type { PluginEditorApi } from "./editor-targets"
+import type { PluginSettingsApi } from "./plugin-settings"
+import { PluginApiError } from "./plugin-error"
 
 export const AMBY_SDK_VERSION = "0.1.0"
 
@@ -17,12 +21,15 @@ export interface ModuleHostContext {
   isSafeMode: boolean
 }
 
-export class SecurityPermissionError extends Error {
+export class SecurityPermissionError extends PluginApiError {
   constructor(
     public readonly permission: ModulePermission,
     public readonly moduleId: string,
   ) {
-    super(`Permission denied: Module "${moduleId}" does not have "${permission}" permission.`)
+    super(
+      "permissionDenied",
+      `Permission denied: Module "${moduleId}" does not have "${permission}" permission.`,
+    )
     this.name = "SecurityPermissionError"
   }
 }
@@ -289,10 +296,14 @@ export type PathsMovedListener = (vault: string, changes: PathChange[]) => void
 
 // ── Extension API ──────────────────────────────────────────────────────────────
 
+export type PluginCapability = "commands" | "editor" | "settings" | "ai" | "dictation"
+
 export interface ExtensionApi {
   context: ModuleHostContext
   hasPermission: (permission: ModulePermission) => boolean
   requirePermission: (permission: ModulePermission) => void
+  /** Whether a capability works in this version and on this system. */
+  supports: (capability: PluginCapability) => boolean
 
   // Vault file operations (confined to current vault, guarded by vault.read / vault.write)
   readFile: (relPath: string) => Promise<string>
@@ -314,7 +325,10 @@ export interface ExtensionApi {
     registerEmptyTabSection: (section: EmptyTabSection) => () => void
   }
   commands: {
+    /** A button on the dock. */
     register: (action: ActionDef) => () => void
+    /** A command found in search and Settings → Shortcuts, with an optional shortcut. */
+    registerCommand: (command: PluginCommand) => () => void
   }
   tasks: {
     register: (task: BackgroundTaskHandle) => () => void
@@ -331,6 +345,10 @@ export interface ExtensionApi {
   documentEditors: {
     register: (contribution: DocumentEditorContribution) => () => void
   }
+  /** Text at the cursor of the open note (permission `editor.insert`). */
+  editor: PluginEditorApi
+  /** The plugin's own settings, per vault or per device. No permission is needed. */
+  settings: PluginSettingsApi
   /** The person's own AI models (permission `ai.chat`). Keys and endpoints stay in the host. */
   ai: PluginAiApi
   /** The system's dictation (permission `dictation`). */

@@ -99,6 +99,12 @@ pub struct PluginRepoManifest {
 pub struct PluginPackageError {
     pub code: String,
     pub detail: String,
+    /// Permissions still to be approved; only with `PERMISSIONS_NOT_APPROVED`.
+    #[serde(default)]
+    pub permissions: Vec<String>,
+    /// The name in the refused package; only with `PERMISSIONS_NOT_APPROVED`.
+    #[serde(default, rename = "pluginName")]
+    pub plugin_name: Option<String>,
 }
 
 impl PluginPackageError {
@@ -106,6 +112,8 @@ impl PluginPackageError {
         Self {
             code: code.into(),
             detail: detail.into(),
+            permissions: Vec::new(),
+            plugin_name: None,
         }
     }
 }

@@ -5,6 +5,7 @@ import {
   saveSettingsPatch,
   loadWorkspaceConfig,
   saveWorkspaceConfigPatch,
+  updateModuleSettings,
   loadSession,
   saveSession,
   loadWorkspaces,
@@ -69,6 +70,17 @@ describe("app-config & settings storage resilience (WP-19)", () => {
   afterEach(() => {
     vi.unstubAllGlobals()
     vi.restoreAllMocks()
+  })
+
+  it("changes the settings of one plugin and keeps those of the others", async () => {
+    await saveWorkspaceConfigPatch({ moduleSettings: { "me.other": { keep: true } } })
+    const add = (key: string) =>
+      updateModuleSettings("me.voice", (saved) => ({ ...(saved as object), [key]: 1 }))
+    await Promise.all([add("a"), add("b")])
+    expect((await loadWorkspaceConfig()).moduleSettings).toEqual({
+      "me.other": { keep: true },
+      "me.voice": { a: 1, b: 1 },
+    })
   })
 
   it("persists Settings geometry across unrelated preference saves", async () => {

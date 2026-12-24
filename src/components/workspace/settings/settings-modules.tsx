@@ -28,6 +28,7 @@ import {
   readExistingWorkspaceConfig,
   saveSettingsPatch,
   saveWorkspaceConfigPatch,
+  updateModuleSettings,
   type AiSettings,
 } from "../app-config"
 import { ModelsManager } from "../models-manager"
@@ -105,21 +106,13 @@ export function HistorySettings() {
     autoPrune?: boolean
   }) => {
     try {
-      const cfg = await loadWorkspaceConfig()
-      const existingHistory = (cfg?.moduleSettings?.history as Record<string, unknown>) ?? {}
-      const updatedHistory = {
-        ...existingHistory,
+      await updateModuleSettings("history", (current) => ({
+        ...(current as Record<string, unknown> | undefined),
         enabled: next.enabled ?? enabled,
         maxCopies: next.maxCopies ?? maxCopies,
         maxAgeDays: next.maxAgeDays ?? maxAgeDays,
         autoPrune: next.autoPrune ?? autoPrune,
-      }
-      await saveWorkspaceConfigPatch({
-        moduleSettings: {
-          ...(cfg?.moduleSettings ?? {}),
-          history: updatedHistory,
-        },
-      })
+      }))
     } catch (err) {
       console.error("Failed to save history settings to workspace.json:", err)
     }

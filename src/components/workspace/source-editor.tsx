@@ -38,6 +38,8 @@ import { docToNormalizedMarkdown } from "./tiptap/markdown-serializer"
 import { getMarkdownParser } from "./tiptap/markdown-parser"
 import { missingHeadingNodes } from "./tiptap/missing-headings"
 import { useEditorExtensions } from "@/lib/modules/host"
+import { editorTargets } from "@/lib/modules/host/editor-targets"
+import { captureSourceTarget, sourceTargetTracking } from "./source-insert-target"
 import type { EditorViewSession } from "./editor/editor-view-session"
 
 interface SourceEditorProps {
@@ -52,6 +54,7 @@ interface SourceEditorProps {
   editable?: boolean
   onLocalEdit?: () => void
   viewSession?: EditorViewSession
+  noteId?: string
 }
 
 // Theme-aware source editor. The values intentionally come from the shared
@@ -226,6 +229,7 @@ export function SourceEditor({
   editable = true,
   onLocalEdit,
   viewSession,
+  noteId,
 }: SourceEditorProps) {
   const [savedView] = React.useState(() => viewSession?.saved)
   const editorExtensionContributions = useEditorExtensions()
@@ -365,6 +369,7 @@ export function SourceEditor({
         theme,
         tokenDecorations,
         clickHandler,
+        sourceTargetTracking,
         EditorView.lineWrapping,
         // Not a Tab stop: Tab moves between the app's buttons and never lands in the text,
         // where it would type a tab. The text is entered by a click or from the title (Enter).
@@ -448,6 +453,19 @@ export function SourceEditor({
     // reconfigure the editor below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [flushChange, scheduleChange])
+
+  // Plugins put text at the cursor of the note editor used last (`api.editor`).
+  React.useEffect(() => {
+    const view = viewRef.current
+    if (!view || !noteId) return
+    const port = editorTargets.register({ capture: () => captureSourceTarget(view, noteId) })
+    if (view.hasFocus) port.used()
+    view.contentDOM.addEventListener("focus", port.used)
+    return () => {
+      view.contentDOM.removeEventListener("focus", port.used)
+      port.unregister()
+    }
+  }, [noteId])
 
   React.useEffect(() => registerEditorSerialization({ flush: flushChange }), [flushChange])
 

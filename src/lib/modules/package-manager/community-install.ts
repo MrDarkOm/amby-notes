@@ -4,6 +4,8 @@ import {
   type CommunityPluginPreview,
   type PluginPackageError,
 } from "@/lib/storage/plugin-port"
+import { confirm } from "@/lib/confirm"
+import { confirmations } from "@/lib/confirmations"
 import { errorType, logger } from "@/lib/logger"
 import { isTauri } from "@/lib/storage"
 import { updateGlobalModulesRegistry } from "../global-registry"
@@ -20,6 +22,26 @@ export type CommunityInstallOutcome =
 
 function toErrorCode(error: PluginPackageError): InstallErrorCode {
   return error.code as InstallErrorCode
+}
+
+/**
+ * Installs, and when the package asks for permissions nobody approved yet, names exactly those and
+ * tries once more. An automatic update never asks: it stays available for a manual update.
+ */
+async function installWithApproval(
+  install: (approved: string[]) => ReturnType<typeof pluginPort.installCommunityPluginFile>,
+  automatic = false,
+): ReturnType<typeof pluginPort.installCommunityPluginFile> {
+  const first = await install([])
+  if (first.status !== "error" || first.error.code !== "PERMISSIONS_NOT_APPROVED" || automatic) {
+    return first
+  }
+  const { permissions = [], pluginName } = first.error
+  if (
+    !(await confirm(confirmations.allowPluginPermissions({ name: pluginName ?? "", permissions })))
+  )
+    return first
+  return install(permissions)
 }
 
 async function recordCommunityInstall(
@@ -105,7 +127,9 @@ export async function installCommunityPluginFile(path: string): Promise<Communit
       detail: "Local plugin file installation requires the desktop app",
     }
   }
-  const res = await pluginPort.installCommunityPluginFile(path)
+  const res = await installWithApproval((approved) =>
+    pluginPort.installCommunityPluginFile(path, approved),
+  )
   if (res.status === "error") {
     return {
       ok: false,
@@ -131,10 +155,15 @@ export async function installCommunityPluginFromGithub(
       detail: "GitHub plugin installation requires the desktop app",
     }
   }
-  const res = await pluginPort.installCommunityPluginFromGithub(
-    repo,
-    version,
-    expectedModuleId ?? null,
+  const res = await installWithApproval(
+    (approved) =>
+      pluginPort.installCommunityPluginFromGithub(
+        repo,
+        version,
+        expectedModuleId ?? null,
+        automatic,
+        approved,
+      ),
     automatic,
   )
   if (res.status === "error") {

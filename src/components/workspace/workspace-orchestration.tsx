@@ -92,6 +92,7 @@ import { usePropertyActions } from "./orchestration/use-property-actions"
 import { useVaultActions } from "./orchestration/use-vault-actions"
 import { WorkspaceLayout } from "./workspace-layout"
 import { matchesShortcut } from "./keyboard-shortcuts"
+import { handlePluginShortcut } from "./plugins/plugin-commands"
 import {
   clearWorkspaceUndo,
   hasWorkspaceUndo,
@@ -1082,6 +1083,8 @@ export function WorkspaceOrchestration() {
       } else if (matchesShortcut(event, "Mod+P")) {
         // Printing is removed from Amby; prevent the host WebView from opening a browser print dialog even if quickOpen is rebound.
         event.preventDefault()
+      } else {
+        handlePluginShortcut(event)
       }
     }
     window.addEventListener("keydown", onKey)

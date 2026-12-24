@@ -493,6 +493,7 @@ export function DocumentBody({
           selection={editorSelection}
           onSelectionChange={onEditorSelectionChange}
           editable={!isLocked}
+          noteId={docId}
         />
       </React.Suspense>
     ) : (

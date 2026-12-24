@@ -7,6 +7,7 @@ import { motionTransition } from "@/lib/motion-config"
 import { SidebarSearch, type SpotlightCreateAction } from "./sidebar-search"
 import { searchScopesFor, topLevelSearchScopes } from "./search-scope"
 import { spotlightOriginFrom, spotlightTransition } from "./spotlight-motion"
+import { usePluginCommands } from "./plugins/plugin-commands"
 import type { TreeItem } from "./sidebar-tree"
 import type { SearchResult } from "@/lib/storage"
 
@@ -96,6 +97,16 @@ export function SearchModal({
     [createActions, onClose],
   )
 
+  const closingCommands = usePluginCommands()
+    .filter((command) => command.enabled)
+    .map((command) => ({
+      ...command,
+      run: () => {
+        onClose()
+        command.run()
+      },
+    }))
+
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
       <DialogContent
@@ -123,6 +134,7 @@ export function SearchModal({
           vaultName={vaultName}
           onCreateNote={onCreateNote ? handleCreateNote : undefined}
           createActions={closingCreateActions}
+          commands={closingCommands}
         />
       </DialogContent>
     </Dialog>

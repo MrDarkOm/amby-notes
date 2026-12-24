@@ -18,6 +18,8 @@ import { moduleHost, useEditorExtensionsVersion } from "@/lib/modules/host"
 import { useNoteProviderOutlet } from "@/lib/modules/host/plugin-contributions"
 import { NotePageControls, type NotePagesSource } from "./note-page-controls"
 import { appendMissingHeadings, revealNotePageAt } from "./note-pages"
+import { editorTargets } from "@/lib/modules/host/editor-targets"
+import { captureTiptapTarget } from "./insert-target"
 import { buildExtensions } from "./extensions"
 import {
   applyRuntimePluginExtensions,
@@ -578,6 +580,18 @@ export function TiptapEditor({
     },
     [schemaState.revision],
   )
+
+  // Plugins put text at the cursor of the note editor used last (`api.editor`).
+  React.useEffect(() => {
+    if (!editor || !noteId) return
+    const port = editorTargets.register({ capture: () => captureTiptapTarget(editor, noteId) })
+    if (editor.isFocused) port.used()
+    editor.on("focus", port.used)
+    return () => {
+      editor.off("focus", port.used)
+      port.unregister()
+    }
+  }, [editor, noteId])
 
   const composingRef = React.useRef(false)
   const pendingSchemaExtensionsRef = React.useRef<AnyExtension[] | null>(null)

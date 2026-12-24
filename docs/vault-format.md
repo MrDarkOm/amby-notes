@@ -813,6 +813,12 @@ local recovery data. Amby must not silently initialise repositories, create
 commits, rewrite history, or push to a remote: each can conflict with a user's
 existing workflow and is itself a data-changing operation.
 
+## Plugin settings
+
+`moduleSettings` in `.amby/workspace.json` also holds one object per plugin, under the plugin's ID,
+written by `api.settings` (scope `vault`, up to 256 KB). Amby does not read what is inside and keeps
+it when the plugin is off or removed. Each writer changes only its own key.
+
 ## Templates and daily notes
 
 Two workspace modules: Templates is on in the Standard set, Daily notes is opt-in. Their settings live in

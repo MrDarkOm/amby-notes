@@ -1,8 +1,10 @@
 // @vitest-environment happy-dom
 import * as React from "react"
 import { act, cleanup, render } from "@testing-library/react"
+import { undo } from "@codemirror/commands"
 import { EditorView } from "@codemirror/view"
 import { afterEach, expect, it, vi } from "vitest"
+import { editorTargets } from "@/lib/modules/host/editor-targets"
 import { SourceEditor } from "./source-editor"
 import { flushAutosaveGeneration } from "./autosave/autosave-lifecycle"
 import type { EditorHandle } from "./tiptap/constants"
@@ -125,4 +127,34 @@ it("opens a find panel on Mod-F, in the language of the interface", () => {
   // Typing a query and stepping through matches is covered in the browser suite.
   // Searching is not an edit.
   expect(view.state.doc.toString()).toBe("one two\ntwo three")
+})
+
+it("offers plugins a place at the cursor that follows the Markdown", () => {
+  const open = (value: string) => (
+    <SourceEditor value={value} onChange={vi.fn()} noteId="n1" key="note" />
+  )
+  const { container, rerender, unmount } = render(open("one two"))
+  const view = EditorView.findFromDOM(container.querySelector(".cm-editor")!)!
+  expect(editorTargets.capture()).toBeNull()
+  act(() => {
+    view.contentDOM.dispatchEvent(new FocusEvent("focus"))
+    view.dispatch({ selection: { anchor: 3 } })
+  })
+  const target = editorTargets.capture()!
+  expect(target.noteId).toBe("n1")
+  act(() => view.dispatch({ changes: { from: 0, insert: "zero " } }))
+  expect(target.insertText(" A\nB")).toBe("inserted")
+  expect(view.state.doc.toString()).toBe("zero one A\nB two")
+  expect(view.state.selection.main.head).toBe("zero one A\nB".length)
+  act(() => void undo(view))
+  expect(view.state.doc.toString()).toBe("zero one two")
+
+  const gone = editorTargets.capture()!
+  act(() => view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: "new" } }))
+  expect(gone.insertText("x")).toBe("targetGone")
+  const late = editorTargets.capture()!
+  rerender(open("new"))
+  unmount()
+  expect(late.insertText("x")).toBe("targetGone")
+  expect(editorTargets.capture()).toBeNull()
 })

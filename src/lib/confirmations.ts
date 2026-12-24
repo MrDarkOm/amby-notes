@@ -30,6 +30,13 @@ export const confirmations = {
   removePlugin: (params: { name: string }) => ask("removePlugin", params, true),
   installCommunityPlugin: (params: { name: string; author: string }) =>
     ask("installCommunityPlugin", params, true),
+  /** Names what a third-party package may use beyond what its installed version already may. */
+  allowPluginPermissions: (params: { name: string; permissions: string[] }): ConfirmOptions => ({
+    ...ask("allowPluginPermissions", { name: params.name }),
+    details: params.permissions.map(
+      (id) => i18n.t(`pluginPermissions.${id.replace(".", "_")}`) as string,
+    ),
+  }),
   enableThirdPartyPlugins: () => ask("enableThirdPartyPlugins"),
   resetSettings: () => ask("resetSettings", {}, true),
   resetSecureStorage: () => ask("resetSecureStorage", {}, true),

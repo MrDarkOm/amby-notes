@@ -1,5 +1,5 @@
 import { create } from "zustand"
-import { loadWorkspaceConfig, saveWorkspaceConfigPatch } from "../app-config"
+import { loadWorkspaceConfig, updateModuleSettings } from "../app-config"
 import {
   DEFAULT_GRAPH_SETTINGS,
   normalizeGraphSettings,
@@ -26,10 +26,7 @@ function scheduleSave(settings: GraphSettings) {
     saveTimer = null
     void (async () => {
       try {
-        const config = await loadWorkspaceConfig()
-        await saveWorkspaceConfigPatch({
-          moduleSettings: { ...(config.moduleSettings ?? {}), graph: settings },
-        })
+        await updateModuleSettings("graph", () => ({ ...settings }))
       } catch (error) {
         console.error("Failed to save graph settings to workspace.json:", error)
       }

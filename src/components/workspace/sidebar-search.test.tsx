@@ -49,6 +49,31 @@ describe("SidebarSearch", () => {
     ])
   })
 
+  it("lists matching plugin commands after the files and runs the chosen one", () => {
+    const run = vi.fn()
+    const command = { key: "me.voice:road", pluginName: "Voice", shortcut: null, run }
+    render(
+      <SidebarSearch
+        items={TREE}
+        vault="/vault"
+        onSelect={vi.fn()}
+        commands={[
+          { ...command, title: "Record the road" },
+          { ...command, key: "me.voice:other", title: "Something else" },
+        ]}
+      />,
+    )
+    const input = screen.getByRole("combobox")
+    expect(screen.queryByText("Record the road")).toBeNull()
+    fireEvent.change(input, { target: { value: "road" } })
+    const options = screen.getAllByRole("option")
+    expect(options).toHaveLength(5)
+    expect(options[4].textContent).toContain("Record the road")
+    for (let i = 0; i < 4; i++) fireEvent.keyDown(input, { key: "ArrowDown" })
+    fireEvent.keyDown(input, { key: "Enter" })
+    expect(run).toHaveBeenCalledOnce()
+  })
+
   it("merges index search results with tree paths after debounce", async () => {
     vi.useFakeTimers()
     const searchNotes = vi.fn(async () => [

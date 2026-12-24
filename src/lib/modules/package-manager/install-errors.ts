@@ -34,6 +34,7 @@ const KNOWN: ReadonlySet<string> = new Set<InstallErrorCode>([
   "RELEASE_NOT_FOUND",
   "THIRD_PARTY_DISABLED",
   "VERSION_NOT_NEWER",
+  "PERMISSIONS_NOT_APPROVED",
 ])
 
 /** The code of a failure: the code the installer gave, the kind of a thrown error, or `unknown`. */

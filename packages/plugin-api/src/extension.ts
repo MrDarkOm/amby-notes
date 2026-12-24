@@ -26,6 +26,7 @@ export type ModulePermission =
   | "background.run"
   | "ai.chat"
   | "dictation"
+  | "editor.insert"
   | "ui-panel"
   | "ui-action"
   | "read-notes"
@@ -134,7 +135,7 @@ export interface PageFocusTabs {
 }
 
 export type TabKind =
-  "document" | "folder" | "graph" | "canvas" | "database" | "sketch" | "creative"
+  "document" | "folder" | "graph" | "canvas" | "database" | "sketch" | "creative" | "whatsNew"
 
 export interface Tab {
   key: string
@@ -479,6 +480,69 @@ export interface DocumentEditorContribution {
   load: () => Promise<{ default: React.ComponentType<DocumentEditorProps> }>
 }
 
+// ── Commands ──────────────────────────────────────────────────────────────────
+
+export interface PluginCommand {
+  /** Unique inside the plugin; the host adds the plugin's ID. */
+  id: string
+  /** Read each time it is shown, so a function can answer in the current language. */
+  title: string | (() => string)
+  icon?: React.ComponentType<{ className?: string }>
+  /**
+   * A wish such as "Mod+Shift+D" (Mod is ⌘ on macOS, Ctrl elsewhere). It is left out while the
+   * person or another plugin uses the same keys; people can change it in Settings.
+   */
+  defaultShortcut?: string
+  /** Read before the command is shown or run; a command without it is always enabled. */
+  isEnabled?: () => boolean
+  run: () => void | Promise<void>
+}
+
+// ── Text in the open note ─────────────────────────────────────────────────────
+
+export type InsertTextResult = "inserted" | "readOnly" | "targetGone"
+
+/** A place in an open note. It moves with the text around it while the person keeps typing. */
+export interface EditorTarget {
+  readonly noteId: string
+  /**
+   * Puts plain text there, as one undo step, and moves the place behind it. `targetGone`: the note
+   * was closed, its view was switched, or the text around the place was deleted.
+   */
+  insertText: (text: string) => InsertTextResult
+  /** Stop following the place. */
+  release: () => void
+}
+
+export interface PluginEditorApi {
+  /**
+   * The cursor of the note editor the person used last (permission `editor.insert`). Null when no
+   * note is open for editing.
+   */
+  captureTarget: () => EditorTarget | null
+}
+
+// ── Plugin settings ───────────────────────────────────────────────────────────
+
+/** `vault`: kept in this vault's folder. `device`: on this computer, for every vault. */
+export type PluginSettingsScope = "vault" | "device"
+export type PluginSettingsData = Record<string, unknown>
+
+export interface PluginSettingsApi {
+  /** What the plugin saved, or an empty object. Check each value: the file can be edited by hand. */
+  read: (scope: PluginSettingsScope) => Promise<PluginSettingsData>
+  /** Replaces the given keys and keeps the others; `undefined` removes a key. */
+  update: (scope: PluginSettingsScope, patch: PluginSettingsData) => Promise<void>
+  /** Called after an `update` of this plugin in this window. */
+  onChange: (listener: (scope: PluginSettingsScope) => void) => () => void
+}
+
+/** Codes of `PluginApiError`. `api.ai` adds its own (`PluginAiErrorCode`). */
+export type PluginApiErrorCode =
+  "permissionDenied" | "invalidArgument" | "unavailable" | "cancelled" | "tooLarge" | "failed"
+
+export type PluginCapability = "commands" | "editor" | "settings" | "ai" | "dictation"
+
 // ── System dictation ──────────────────────────────────────────────────────────
 
 export interface PluginDictationApi {
@@ -545,6 +609,8 @@ export interface ExtensionApi {
   context: ModuleHostContext
   hasPermission: (permission: ModulePermission) => boolean
   requirePermission: (permission: ModulePermission) => void
+  /** Whether a capability works in this version and on this system. */
+  supports: (capability: PluginCapability) => boolean
 
   readFile: (relPath: string) => Promise<string>
   writeFile: (relPath: string, contents: string) => Promise<void>
@@ -564,7 +630,10 @@ export interface ExtensionApi {
     registerEmptyTabSection: (section: EmptyTabSection) => () => void
   }
   commands: {
+    /** A button on the dock. */
     register: (action: ActionDef) => () => void
+    /** A command found in search and Settings → Shortcuts, with an optional shortcut. */
+    registerCommand: (command: PluginCommand) => () => void
   }
   tasks: {
     register: (task: BackgroundTaskHandle) => () => void
@@ -581,6 +650,10 @@ export interface ExtensionApi {
   documentEditors: {
     register: (contribution: DocumentEditorContribution) => () => void
   }
+  /** Text at the cursor of the open note (permission `editor.insert`). */
+  editor: PluginEditorApi
+  /** The plugin's own settings, per vault or per device. No permission is needed. */
+  settings: PluginSettingsApi
   /** The person's own AI models (permission `ai.chat`). Keys and endpoints stay in the host. */
   ai: PluginAiApi
   /** The system's dictation (permission `dictation`). */

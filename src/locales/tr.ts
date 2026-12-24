@@ -383,6 +383,7 @@ export const tr = {
       change: "“{{action}}” kısayolunu değiştir",
       conflict: "Bu kısayol zaten “{{action}}” eylemine atanmış.",
       needsModifier: "Ctrl, Command, Alt veya Shift ekleyin ya da bir F1–F12 tuşu kullanın.",
+      notSet: "Ayarlanmadı",
       resetOne: "Varsayılan kısayolu geri yükle",
       resetAll: "Tümünü sıfırla",
       quickOpen: "Notu hızlı aç",
@@ -563,6 +564,8 @@ export const tr = {
             "Bu GitHub deposunda uyumlu bir eklenti sürümü bulunamadı. Bağlantı adresini ve ağ bağlantınızı kontrol edin. Hiçbir şey yüklenmedi.",
           THIRD_PARTY_DISABLED:
             "Üçüncü taraf eklentileri kapalı. Kullanmak için Eklentiler ayarlarından açın.",
+          PERMISSIONS_NOT_APPROVED:
+            "Eklenti yüklenmedi: istediği izinler verilmedi. Hiçbir şey değişmedi.",
           VERSION_NOT_NEWER: "Bu sürüm veya daha yenisi zaten yüklü. Hiçbir şey değişmedi.",
           general:
             "Eklenti üzerindeki eylem başarısız oldu. Hiçbir şey değişmedi. Yeniden deneyin; yine olursa şu kodu bildirin: {{code}}.",
@@ -922,6 +925,13 @@ export const tr = {
       clearRecent: "Temizle",
     },
   },
+  pluginPermissions: {
+    vault_read: "Kasanızdaki dosyaları okuma",
+    vault_write: "Kasanızdaki dosyaları değiştirme",
+    editor_insert: "Açık bir notta imlecin yerine metin ekleme",
+    ai_chat: "Bağladığınız yapay zekâ modellerine mesaj gönderme",
+    dictation: "Sistemin dikte özelliğini başlatma",
+  },
   confirmations: {
     removePlugin: {
       title: "“{{name}}” eklentisi kaldırılsın mı?",
@@ -933,6 +943,11 @@ export const tr = {
       description:
         "{{author}} tarafından oluşturulan bu eklenti Amby tarafından denetlenmedi ve kasanıza tam erişim elde eder. Yalnızca güvendiğiniz geliştiricilerin eklentilerini yükleyin.",
       confirm: "Yükle",
+    },
+    allowPluginPermissions: {
+      title: "“{{name}}” için izin verilsin mi?",
+      description: "Eklenti aşağıdakileri istiyor. Onayınız olmadan yüklenmez.",
+      confirm: "İzin ver",
     },
     enableThirdPartyPlugins: {
       title: "Üçüncü taraf eklentilere izin verilsin mi?",
@@ -1973,6 +1988,7 @@ export const tr = {
     keyEscape: "esc",
     noFiles: "Dosya yok",
     namesHeading: "Ada göre",
+    commandsHeading: "Eklenti komutları",
     textHeading: "Metinde",
     everywhere: "Her yerde",
     everywhereIn: "“{{name}}” içinde her yerde",
@@ -2337,6 +2353,10 @@ export const tr = {
     wikiLink: "wiki bağlantısı",
   },
   notices: {
+    pluginCommand: {
+      title: "“{{command}}” komutu başarısız oldu",
+      line: "Eklenti komutu tamamlayamadı. Yeniden deneyin; yine olmazsa Ayarlar → Eklentiler bölümünde eklentiyi kapatıp açın.",
+    },
     app: {
       nothingChanged: "Verileriniz etkilenmedi.",
       pastedPicturesLine:

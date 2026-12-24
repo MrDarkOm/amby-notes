@@ -387,6 +387,7 @@ export const pl = {
       change: "Zmień skrót dla „{{action}}”",
       conflict: "Ten skrót jest już przypisany do „{{action}}”.",
       needsModifier: "Dodaj Ctrl, Command, Alt lub Shift albo użyj klawisza F1–F12.",
+      notSet: "Nie ustawiono",
       resetOne: "Przywróć domyślny skrót",
       resetAll: "Zresetuj wszystko",
       quickOpen: "Szybkie otwieranie notatki",
@@ -570,6 +571,8 @@ export const pl = {
             "Nie znaleziono zgodnego wydania wtyczki w tym repozytorium GitHub. Sprawdź link i połączenie. Niczego nie zainstalowano.",
           THIRD_PARTY_DISABLED:
             "Wtyczki zewnętrzne są wyłączone. Włącz je w ustawieniach wtyczek, aby z nich korzystać.",
+          PERMISSIONS_NOT_APPROVED:
+            "Wtyczka nie została zainstalowana: nie udzielono jej uprawnień. Nic się nie zmieniło.",
           VERSION_NOT_NEWER: "Ta wersja lub nowsza jest już zainstalowana. Nic się nie zmieniło.",
           general:
             "Nie udało się wykonać operacji na wtyczce. Nic się nie zmieniło. Spróbuj ponownie. Jeśli problem się powtórzy, podaj kod {{code}}.",
@@ -930,6 +933,13 @@ export const pl = {
       clearRecent: "Wyczyść",
     },
   },
+  pluginPermissions: {
+    vault_read: "Odczyt plików w sejfie",
+    vault_write: "Zmiana plików w sejfie",
+    editor_insert: "Wstawianie tekstu przy kursorze w otwartej notatce",
+    ai_chat: "Wysyłanie wiadomości do połączonych przez Ciebie modeli AI",
+    dictation: "Uruchamianie dyktowania systemowego",
+  },
   confirmations: {
     removePlugin: {
       title: "Usunąć wtyczkę „{{name}}”?",
@@ -942,6 +952,12 @@ export const pl = {
       description:
         "Amby nie sprawdziło tej wtyczki autorstwa {{author}}. Otrzyma ona pełny dostęp do Twojego sejfu. Instaluj wtyczki tylko od zaufanych autorów.",
       confirm: "Zainstaluj",
+    },
+    allowPluginPermissions: {
+      title: "Zezwolić wtyczce „{{name}}” na dostęp?",
+      description:
+        "Wtyczka prosi o poniższe uprawnienia. Bez Twojej zgody nie zostanie zainstalowana.",
+      confirm: "Zezwól",
     },
     enableThirdPartyPlugins: {
       title: "Zezwolić na wtyczki innych firm?",
@@ -2002,6 +2018,7 @@ export const pl = {
     keyEscape: "esc",
     noFiles: "Brak plików",
     namesHeading: "Według nazwy",
+    commandsHeading: "Polecenia wtyczek",
     textHeading: "W tekście",
     everywhere: "Wszędzie",
     everywhereIn: "Wszędzie w „{{name}}”",
@@ -2379,6 +2396,10 @@ export const pl = {
     wikiLink: "link wiki",
   },
   notices: {
+    pluginCommand: {
+      title: "Polecenie „{{command}}” nie powiodło się",
+      line: "Wtyczka nie mogła go dokończyć. Spróbuj ponownie; jeśli to nie pomoże, wyłącz i włącz wtyczkę w Ustawienia → Wtyczki.",
+    },
     app: {
       nothingChanged: "Twoje dane nie zostały naruszone.",
       pastedPicturesLine: "Reszta tekstu została wklejona. Dodaj brakujące obrazy z ich plików.",

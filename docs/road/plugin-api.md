@@ -1,27 +1,27 @@
 # Plugin API: design of the next capabilities
 
-Status: proposal, 2026-12-23. Nothing below is implemented unless marked **done**. The contract that
+Status: stages 0 and 1 are implemented (2026-12-24); the rest is a proposal. The contract that
 exists today is described in the [package README](../../packages/plugin-api/README.md); distribution
 is in [plugins.md](plugins.md); target security rules are in [modules.md](modules.md) §7–§11.
 
 Owner decisions so far: dictation produces **text only**; recorded audio is **not stored**; a **local**
 speech model is preferred; Canvas and Excalidraw should leave the app as plugins.
 
-## 1. What a plugin cannot do today
+## 1. What a plugin could not do before this plan
 
-| Wanted                             | What stops it                                                                                   |
-| ---------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Ask for a permission as community  | `community.rs` replaces the declared list with an empty one, so every checked call is refused   |
-| Put text at the cursor             | Only a ProseMirror bridge (`TiptapPluginBridge`); nothing for Source mode                       |
-| Have a hotkey                      | `SHORTCUT_DEFINITIONS` is a fixed list; `api.commands` adds dock buttons only                   |
-| Keep its own settings              | It must read and write the whole `workspace.json` by itself                                     |
-| Add its own panel or tab           | `PanelId` and `TabKind` are closed unions; only the Workshop has names there                    |
-| React to a note being opened/saved | The only event is `onPathsMoved`                                                                |
-| Work with images and attachments   | `readFile`/`writeFile` are text only                                                            |
-| Record and recognize speech        | No microphone capture in the app; only the system dictation of macOS                            |
-| Reach a web service                | CSP `connect-src 'self'`; the `network` permission exists by name only                          |
-| Add a file format                  | `md`/`canvas`/`excalidraw` are written into scan, tree, bundle, trash and mutation code in Rust |
-| Give the AI a new tool             | Tools are fixed in the host                                                                     |
+| Wanted                             | What stops it                                                                                                |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Ask for a permission as community  | The manifest's list was dropped, while the list in the plugin's own code was believed: consent meant nothing |
+| Put text at the cursor             | Only a ProseMirror bridge (`TiptapPluginBridge`); nothing for Source mode                                    |
+| Have a hotkey                      | `SHORTCUT_DEFINITIONS` is a fixed list; `api.commands` adds dock buttons only                                |
+| Keep its own settings              | It must read and write the whole `workspace.json` by itself                                                  |
+| Add its own panel or tab           | `PanelId` and `TabKind` are closed unions; only the Workshop has names there                                 |
+| React to a note being opened/saved | The only event is `onPathsMoved`                                                                             |
+| Work with images and attachments   | `readFile`/`writeFile` are text only                                                                         |
+| Record and recognize speech        | No microphone capture in the app; only the system dictation of macOS                                         |
+| Reach a web service                | CSP `connect-src 'self'`; the `network` permission exists by name only                                       |
+| Add a file format                  | `md`/`canvas`/`excalidraw` are written into scan, tree, bundle, trash and mutation code in Rust              |
+| Give the AI a new tool             | Tools are fixed in the host                                                                                  |
 
 ## 2. Rules for every new capability
 
@@ -63,50 +63,28 @@ Each stage is useful alone and can be released alone.
 Excalidraw does not wait for stage 8: `.canvas` and `.excalidraw` stay **known to the core** forever,
 so the files are listed, moved, trashed and synced without the plugin. Only the editor leaves.
 
-### Stage 0 · Permissions that arrive
+### Stage 0 · Permissions that arrive — done
 
-- Rust keeps the declared `permissions` of a community package (known names only, bounded length)
-  instead of `Vec::new()`. The install screen lists them in plain words.
-- An update that asks for more permissions is not applied silently: it waits for consent.
-- Plugins installed before this change keep an empty list until they are updated.
-- `PluginApiError` is exported at run time; `PluginAiError` becomes its subclass.
+- Rust keeps the declared `permissions` of a community package (known names only, bounded length),
+  and the host grants exactly those. Before, `ModuleHost` believed the list in the plugin's own code.
+- Install and update are refused with `PERMISSIONS_NOT_APPROVED` until the person has agreed to the
+  added permissions, listed in plain words. Automatic updates never ask; they leave the update.
+- Plugins installed before this change have no permissions until they are updated.
+- `PluginApiError` is exported at run time; `PluginAiError` is its subclass.
 
-### Stage 1 · Commands, settings, text at the cursor
+### Stage 1 · Commands, settings, text at the cursor — done
 
-```ts
-api.commands.registerCommand({
-  id: "dictate",
-  title: (t) => t("commands.dictate"),
-  defaultShortcut: "Mod+Shift+D", // a wish: dropped when it is already taken
-  isEnabled: (ctx) => ctx.editor !== null,
-  run: (ctx) => void,
-})
+How to use them is in the [package README](../../packages/plugin-api/README.md). Decisions:
 
-interface PluginSettingsApi {
-  get<T>(scope: "vault" | "device", schema: SettingsSchema<T>): Promise<T>
-  update<T>(scope: "vault" | "device", schema: SettingsSchema<T>, patch: Partial<T>): Promise<void>
-  onChange(scope: "vault" | "device", listener: () => void): () => void
-}
-
-interface PluginEditorApi {
-  /** Null when the page is read-only, locked or shows a conflict. Permission: `editor.insert`. */
-  captureTarget(): EditorTarget | null
-}
-interface EditorTarget {
-  readonly noteId: string
-  /** Follows the place while the person keeps typing; one call is one undo step. */
-  insertText(text: string): "inserted" | "targetGone"
-  release(): void
-}
-```
-
-- Commands appear in the palette and in Settings → Shortcuts under the plugin's name and can be
-  rebound. A built-in shortcut always wins; a saved binding of a missing plugin is kept, not erased.
-- `vault` settings live in `workspace.json` under `moduleSettings[pluginId]` through the existing
-  serialized writer; `device` settings live in app data. 256 KB per plugin. Unknown fields survive.
-- `insertText` works in Live Preview and Source, goes through the editor (undo, autosave, conflicts)
-  and never writes the file behind it. It inserts plain text: Markdown signs are escaped by the
-  serializer. `insertMarkdown` is left out until somebody needs it.
+- **Commands** are found in search and rebound in Settings → Shortcuts. Order: the app, the person's
+  choice, plugin wishes. Choices live in `prefs.pluginShortcuts`; those of missing plugins are kept.
+- **Settings** are an untyped object per plugin and scope, merged by key. The schema argument of the
+  first draft was dropped: a plugin checks what it reads. `vault` is `moduleSettings[pluginId]` in
+  `workspace.json`, changed inside the serialized writer; `device` is `prefs.pluginSettings`.
+- **`insertText`** goes through the open editor (undo, autosave, conflicts) and never writes the file
+  behind it. It answers `readOnly` besides `inserted` and `targetGone`. `insertMarkdown` is left out
+  until somebody needs it.
+- **Phone:** commands are not in the phone's search and have no shortcuts there.
 
 ### Stage 2 · Speech
 

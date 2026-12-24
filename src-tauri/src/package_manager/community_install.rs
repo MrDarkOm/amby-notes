@@ -200,6 +200,7 @@ pub fn install_community_plugin_file(
     app: &tauri::AppHandle,
     grants: &crate::path_grants::PathGrants,
     path: String,
+    approved_permissions: Vec<String>,
 ) -> Result<CommunityInstallResult, PluginPackageError> {
     let (filename, bytes) = read_granted_package_file(grants, &path)?;
     let prepared = parse_local_plugin_package_bytes(
@@ -213,6 +214,7 @@ pub fn install_community_plugin_file(
         .lock()
         .map_err(|e| PluginPackageError::new("STAGING_FAILED", e.to_string()))?;
     let root = modules_root(app).map_err(|e| PluginPackageError::new("STAGING_FAILED", e))?;
+    require_approved_permissions(&root, &prepared, &approved_permissions)?;
     publish_prepared_package_at(
         &root,
         prepared,
@@ -336,6 +338,7 @@ pub async fn install_community_plugin_from_github(
     version: String,
     expected_module_id: Option<String>,
     automatic: bool,
+    approved_permissions: Vec<String>,
 ) -> Result<CommunityInstallResult, PluginPackageError> {
     let (owner, name) = validate_github_repo(&repo)
         .map_err(|e| PluginPackageError::new("INVALID_GITHUB_REPO", e))?;
@@ -404,6 +407,7 @@ pub async fn install_community_plugin_from_github(
             ));
         }
     }
+    require_approved_permissions(&root, &prepared, &approved_permissions)?;
     publish_prepared_package_at(
         &root,
         prepared,

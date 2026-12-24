@@ -364,6 +364,7 @@ export const zhCN = {
       change: "更改“{{action}}”的快捷键",
       conflict: "此快捷键已分配给“{{action}}”。",
       needsModifier: "请添加 Ctrl、Command、Alt 或 Shift，或使用 F1–F12 键。",
+      notSet: "未设置",
       resetOne: "恢复默认快捷键",
       resetAll: "全部重置",
       quickOpen: "快速打开笔记",
@@ -527,6 +528,7 @@ export const zhCN = {
           RELEASE_NOT_FOUND:
             "此 GitHub 仓库中未找到兼容的插件版本。请检查链接和网络连接。未安装任何内容。",
           THIRD_PARTY_DISABLED: "第三方插件已关闭。请在插件设置中开启后再使用。",
+          PERMISSIONS_NOT_APPROVED: "插件未安装：未授予其所需权限。未做任何更改。",
           VERSION_NOT_NEWER: "已安装此版本或更新版本。未做任何更改。",
           general: "对插件的操作失败。未做任何更改。请重试；如果再次失败，请报告此代码：{{code}}。",
         },
@@ -874,6 +876,13 @@ export const zhCN = {
       clearRecent: "清除",
     },
   },
+  pluginPermissions: {
+    vault_read: "读取库中的文件",
+    vault_write: "更改库中的文件",
+    editor_insert: "在打开的笔记的光标处插入文本",
+    ai_chat: "向你连接的 AI 模型发送消息",
+    dictation: "启动系统听写",
+  },
   confirmations: {
     removePlugin: {
       title: "移除插件“{{name}}”？",
@@ -885,6 +894,11 @@ export const zhCN = {
       description:
         "Amby 未审核 {{author}} 制作的此插件。它将获得对你的库的完整访问权限。请只安装你信任的作者提供的插件。",
       confirm: "安装",
+    },
+    allowPluginPermissions: {
+      title: "允许“{{name}}”使用这些权限吗？",
+      description: "该插件请求以下权限。未经你同意，将不会安装。",
+      confirm: "允许",
     },
     enableThirdPartyPlugins: {
       title: "允许第三方插件？",
@@ -1882,6 +1896,7 @@ export const zhCN = {
     keyEscape: "esc",
     noFiles: "没有文件",
     namesHeading: "按名称",
+    commandsHeading: "插件命令",
     textHeading: "在文本中",
     everywhere: "所有位置",
     everywhereIn: "“{{name}}”中的所有位置",
@@ -2233,6 +2248,10 @@ export const zhCN = {
     wikiLink: "维基链接",
   },
   notices: {
+    pluginCommand: {
+      title: "命令“{{command}}”执行失败",
+      line: "插件未能完成该命令。请重试；如果仍然失败，请在“设置 → 插件”中关闭再打开该插件。",
+    },
     app: {
       nothingChanged: "你的数据不受影响。",
       pastedPicturesLine: "其余文本已粘贴。请从文件添加缺少的图片。",

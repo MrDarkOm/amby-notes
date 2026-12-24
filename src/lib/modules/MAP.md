@@ -8,6 +8,7 @@ Feature UI lives under [workspace](../../components/workspace/MAP.md).
 - **Shared-module bridge and plugin API** (query projection and error identity in [runtime tests](host/plugin-api-runtime.test.tsx)) — [host/shared-modules.ts](host/shared-modules.ts), [workspace runtime](../../components/workspace/plugins/plugin-api-runtime.ts), [testing runtime](../../components/workspace/plugins/plugin-api-testing.ts), [packages/plugin-api](../../../packages/plugin-api/README.md)
 - **Plugin scopes, portals and tokens** — [host/plugin-root.tsx](host/plugin-root.tsx), [host/plugin-portals.ts](host/plugin-portals.ts), [host/plugin-contributions.tsx](host/plugin-contributions.tsx) (stable `NoteProvider` / `EditorFrame` / `NoteTrail` host keeping open editors mounted across plugin toggles), [theme token validation](../../themes/plugin-tokens.ts), [native token validation](../../../src-tauri/src/package_manager/plugin_tokens.rs)
 - **Document editors and AI for plugins** — `DocumentEditorRegistry` in [host/registries.ts](host/registries.ts), drawn by [document-layer-editor.tsx](../../components/workspace/editor/document-layer-editor.tsx); [host/plugin-ai.ts](host/plugin-ai.ts) gates `api.ai`, and [plugin-ai-service.ts](../../components/workspace/plugins/plugin-ai-service.ts) keeps connections and keys in the host
+- **Plugin commands, settings, text insertion, permissions** — `plugin-commands`, `plugin-settings`, `editor-targets`, `plugin-error` in [host/](host/); [workspace side](../../components/workspace/plugins/plugin-commands.ts); consent in [community-install.ts](package-manager/community-install.ts)
 - **Shared contracts** — [catalog.ts](catalog.ts), [panel types](host/panel-types.ts), [editor types](host/editor-types.ts), [tab types](host/tab-types.ts), [settings](host/settings-target.ts)
 - **Registries / SDK / capabilities / hooks** — [host/registries.ts](host/registries.ts), [host/sdk.ts](host/sdk.ts), [host/use-contributions.ts](host/use-contributions.ts), [host/capability-broker.ts](host/capability-broker.ts)
 - **Built-in feature definitions** — [workspace built-ins](../../components/workspace/plugins/builtins.ts), workspace feature `*-module.tsx` files
@@ -31,11 +32,11 @@ Profile snapshots are unsigned; readers ignore legacy signatures and [app-config
 
 [CLI catalog](../../../crates/amby-core/src/vault_tools/module-catalog.json) mirrors Settings modules (checked by [module-catalog.test.ts](module-catalog.test.ts)); [workspace-config-events.ts](../../components/workspace/workspace-config-events.ts) debounces native config reloads.
 
-A disabled module must not retain active capabilities or duplicate core persistence.
-Keep crash recovery available independently of optional history UI. Validate
-packages at both boundaries; a valid version is not an execution permission.
+A disabled module must not keep capabilities or duplicate core persistence.
+Keep crash recovery independent of optional history UI. Validate
+packages at both boundaries; validity is not permission to run.
 Read the package-version contract in [engineering.md](../../../docs/engineering.md)
-and current implementation before changing installation or activation semantics.
+and the code before changing installation or activation.
 The official signing trust anchor (`OFFICIAL_ED25519_*` in `validator.ts` and [package_manager/verification.rs](../../../src-tauri/src/package_manager/verification.rs)) is provisioned for `amby-official-2026-11`; tests sign with ephemeral keys from [package-manager/test-signing.ts](package-manager/test-signing.ts), guarded by [signing-trust.test.ts](package-manager/signing-trust.test.ts). Generic unguarded execution stays off (`INSTALLED_MODULE_EXECUTION_ENABLED = false`, `THIRD_PARTY_PACKAGES_ENABLED = false`).
 
 Official allow-listed packages (`TRUSTED_OFFICIAL_RENDERER_MODULES`, currently `amby.creative`) load via `read_verified_official_module` + `evaluateTrustedOfficialPackageExecution` (Ed25519 signature over `canonicalManifestBytes` including optional `style` and `tokens`, SHA-256 checksums, `kind === "official"`, `PLUGIN_API_VERSION = 1`, app-version range). Community plugins follow the Obsidian trust model: Settings → Plugins → **Add your own plugin** accepts `.zip` (`manifest.json` + `main.js` + optional `styles.css`), GitHub `<owner>/<name>` / URL (`releases/download/<version>/{manifest.json,main.js,styles.css}`), or `.amby-pkg`, after explicit warning confirmation. Built-in IDs and `amby.` are refused (`RESERVED_ID`); missing `apiVersion` is refused (`NOT_FOR_AMBY`). Community packages publish atomically with `trust: "community"`, `source`, and local SHA-256 checksums; `read_community_module` + `evaluateCommunityPluginExecution` load them via revoked `blob:` URL and `SHARED_MODULES` only when `prefs.thirdPartyPluginsEnabled` (default off) is on in both Rust and TS. Switching it off deactivates and disposes all community plugins without uninstalling. Plugin `styles.css` (official + community) is injected as `<style data-amby-module-style="<id>">` on activation and removed on deactivation/removal.
@@ -66,7 +67,7 @@ Tests: host lifecycle/capability/workspace tests, community tests, package-manag
 tests, [modular-acceptance.test.ts](modular-acceptance.test.ts) and native package
 tests in [package_manager/tests.rs](../../../src-tauri/src/package_manager/tests.rs). Shared version cases live in
 [package-versions.json](../../../tests/fixtures/package-versions.json).
-The modular documents under `docs/road/` are plans/audits, not an API reference.
+`docs/road/` holds plans, not an API reference.
 
 Plugin namespace and host translations share [the interface locale](../i18n.ts).
 For a locale other than Russian or English, a missing plugin translation falls back to English first.

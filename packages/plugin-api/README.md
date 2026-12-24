@@ -44,6 +44,110 @@ A layer accepts an editor only from the module that owns its format: `canvas` fr
 official package is one JavaScript file, so its `load` delays running the editor code but not
 reading the file.
 
+### Permissions
+
+A plugin gets only the permissions its `manifest.json` lists, whatever `permissions` its code
+exports. A call without the permission fails with `PluginApiError`, code `permissionDenied`; ask
+first with `api.hasPermission("ai.chat")`.
+
+| Permission      | Gives                                           |
+| --------------- | ----------------------------------------------- |
+| `vault.read`    | `api.readFile`                                  |
+| `vault.write`   | `api.writeFile`                                 |
+| `editor.insert` | `api.editor`: put text at the cursor            |
+| `ai.chat`       | `api.ai`: ask the person's own models           |
+| `dictation`     | `api.dictation`: start the dictation of the Mac |
+
+Amby shows a community plugin's permissions in plain words before it is installed. An update that
+asks for more waits for the same consent, and automatic updates leave it alone until the person
+installs it by hand. Unknown names are ignored. Commands and settings need no permission.
+
+Permissions are consent and a predictable refusal, not a sandbox: a plugin runs inside the app.
+
+### Commands and shortcuts (`api.commands.registerCommand`)
+
+A command appears in search once the typed text matches its title, and in **Settings → Shortcuts**
+under the plugin's name, where people give it keys of their own.
+
+```ts
+activate(api) {
+  api.commands.registerCommand({
+    id: "stamp",
+    title: () => t("commands.stamp"), // read each time, so it follows the language
+    defaultShortcut: "Mod+Shift+D",
+    isEnabled: () => ready,
+    run: async () => { await stamp() },
+  })
+}
+```
+
+- `id` is unique inside your plugin: letters, digits, `.`, `_`, `-`, up to 64 characters. The saved
+  shortcut belongs to it, so do not rename it. A plugin can have 100 commands.
+- `defaultShortcut` is a wish. Write modifiers in the order `Mod`, `Ctrl`, `Alt`, `Shift` (`Mod` is ⌘
+  on macOS and Ctrl elsewhere), then a key: `Mod+Shift+D`, `Mod+Alt+Space`, or a function key such as
+  `F6`. Letters need two modifiers, because `Mod+D` and the like belong to the app and the editor. A
+  form that is not allowed is refused with `invalidArgument`.
+- The app's shortcuts win, then the person's choices, then plugin wishes. A command whose keys are
+  taken still works from search. Shortcuts do nothing while a dialog is open.
+- When `run` throws, Amby shows a notice with the command's title. Handle the failures you expect
+  yourself.
+- `registerCommand` returns a function that removes the command. Turning the plugin off removes all.
+
+`api.commands.register` is something else: it adds a button to the dock.
+
+### Plugin settings (`api.settings`)
+
+```ts
+const saved = await api.settings.read("device")
+const language = typeof saved.language === "string" ? saved.language : "en"
+
+await api.settings.update("device", { language: "ru" }) // other keys stay
+await api.settings.update("device", { language: undefined }) // removes the key
+
+const stop = api.settings.onChange((scope) => reload(scope))
+```
+
+- `"vault"` is kept in the vault's folder, in `.amby/workspace.json`; `"device"` is kept in the app's
+  own data and is the same for every vault. Amby's sync carries neither to other devices, so save
+  what must travel as a file in the vault. Neither is a place for passwords or keys: both are plain text.
+- Values are plain JSON, up to 256 KB for each scope. The file can be edited by hand or by an older
+  version of your plugin, so check what you read.
+- `onChange` reports the updates made by your plugin in this window, not edits of the file from outside.
+- Settings stay when the plugin is turned off or removed.
+- Codes: `unavailable` (no vault is open), `tooLarge`, `invalidArgument`, `cancelled` (the plugin was
+  turned off), `failed`.
+
+### Text at the cursor (`api.editor`)
+
+Needs `editor.insert`. Take the place first, then do the slow work: the place follows the text while
+the person keeps typing.
+
+```ts
+const target = api.editor.captureTarget()
+if (!target) return // no note is open for editing
+try {
+  const result = target.insertText(await makeText())
+  if (result !== "inserted") showInPanel() // never lose the text
+} finally {
+  target.release()
+}
+```
+
+- The place is the cursor (or the end of the selection) of the note editor used last, in Live
+  Preview or Source. Opening your panel or search does not lose it.
+- `insertText` can be called many times; each call is one undo step and continues after the last.
+- The text is plain. In Live Preview each line becomes a paragraph and Markdown signs stay ordinary
+  characters. In Source it is inserted as if typed.
+- `"targetGone"`: the note was closed, its view was switched, or the text around the place was
+  deleted. `"readOnly"`: the note is locked now; the same target works again once it is unlocked.
+- It does not move the focus. One call takes up to 1,000,000 characters.
+
+### What this version can do (`api.supports`)
+
+`api.supports("commands" | "settings" | "editor" | "ai" | "dictation")` says whether a capability
+works in this version of Amby on this system. An Amby older than these capabilities has no
+`supports` itself, so set `minAppVersion` to the version you tested with.
+
 ### AI and dictation (`api.ai`, `api.dictation`)
 
 `api.ai` needs the `ai.chat` permission and uses the models the person set up in Amby. The plugin
@@ -68,7 +172,7 @@ Failures are `PluginAiError` with a stable `code` and a localized `message`.
 focused field, so focus your field first. It exists on macOS only: check `isAvailable()`. Plugins
 receive no audio; recording and speech recognition are not part of the API yet.
 
-To put text into the open note, use the editor given to a `TiptapPluginBridge` (`api.editorExtensions`).
+The focused field can also be the note itself. To insert text your plugin made, use `api.editor`.
 
 ### Storage Facade (Vault, Databases, Workshop Format)
 
@@ -100,14 +204,15 @@ Errors from the host can be checked with `instanceof DatabaseOperationError`,
 
 ### Notices & Operation Errors
 
-| Export                          | Contract                                                                                              |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `ShownError`                    | Error wrapper carrying already-localized user text (never raw backend messages).                      |
-| `operationErrorText(error, t?)` | Maps known storage, database, and project errors to localized user text by stable code.               |
-| `projectErrorText(t, error)`    | Convenience wrapper with `t` first for workshop operations.                                           |
-| `reportOperationError(error)`   | Logs the stable failure code and returns localized user text.                                         |
-| `PluginAiError`                 | Error of `api.ai` with a stable `code` and localized `message`.                                       |
-| `NoticeLine`                    | Inline notice component following Amby notice level styling (`info`, `warning`, `error`, `decision`). |
+| Export                          | Contract                                                                                                                                                                         |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ShownError`                    | Error wrapper carrying already-localized user text (never raw backend messages).                                                                                                 |
+| `operationErrorText(error, t?)` | Maps known storage, database, and project errors to localized user text by stable code.                                                                                          |
+| `projectErrorText(t, error)`    | Convenience wrapper with `t` first for workshop operations.                                                                                                                      |
+| `reportOperationError(error)`   | Logs the stable failure code and returns localized user text.                                                                                                                    |
+| `PluginApiError`                | What the plugin API throws; branch on `code`: `permissionDenied`, `invalidArgument`, `unavailable`, `cancelled`, `tooLarge`, `failed`. Its `message` is English, for developers. |
+| `PluginAiError`                 | Subclass of `PluginApiError` for `api.ai` with a stable `code` and localized `message`.                                                                                          |
+| `NoticeLine`                    | Inline notice component following Amby notice level styling (`info`, `warning`, `error`, `decision`).                                                                            |
 
 ### UI Kit & Workspace Chrome
 
@@ -214,7 +319,7 @@ Restart the dev server to change the checkout list, entry paths, or manifest dec
 ```
 
 - **Required fields:** `id`, `name`, `version` (strict SemVer, e.g. `1.0.0`), `minAppVersion` (strict SemVer), `apiVersion` (must be `1`), `author`, `description`.
-- **Optional fields:** `maxAppVersion` (strict SemVer), `authorUrl` (`http://` or `https://`), and the `tokens` map described below.
+- **Optional fields:** `permissions` (a list from [Permissions](#permissions), for example `["editor.insert", "ai.chat"]`), `maxAppVersion` (strict SemVer), `authorUrl` (`http://` or `https://`), and the `tokens` map described below.
 - **Reserved IDs:** built-in module IDs and the `amby.` prefix are reserved and refused for third-party plugins.
 - **API compatibility:** Obsidian plugins are not compatible with Amby; manifests missing `apiVersion` are refused with a clear message.
 

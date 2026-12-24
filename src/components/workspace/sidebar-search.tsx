@@ -5,7 +5,7 @@ import { Kbd } from "@/components/ui/primitives"
 import { IconButton } from "@/components/ui/icon-button"
 import { Button } from "@/components/ui/button"
 import * as React from "react"
-import { Check, ChevronDown, Folder, Hash, Plus, Search, X } from "lucide-react"
+import { Check, ChevronDown, Folder, Hash, Plus, Search, SquareTerminal, X } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { motion } from "motion/react"
@@ -22,6 +22,7 @@ import { cn } from "@/lib/utils"
 import type { SearchResult as StorageSearchResult } from "@/lib/storage"
 import type { TreeItem } from "./sidebar-tree"
 import { TreeItemIcon } from "./tree/tree-icons"
+import { formatShortcut } from "./keyboard-shortcuts"
 import { caseInsensitiveRange } from "./search-text"
 import { isInSearchScope, type SearchScope } from "./search-scope"
 import { rankQuickOpenFiles } from "./quick-open-utils"
@@ -41,6 +42,15 @@ export interface SpotlightCreateAction {
   id: string
   label: string
   icon: LucideIcon
+  run: () => void
+}
+
+export interface SpotlightCommand {
+  key: string
+  title: string
+  pluginName: string
+  icon?: React.ComponentType<{ className?: string }>
+  shortcut: string | null
   run: () => void
 }
 
@@ -66,6 +76,8 @@ interface SidebarSearchProps {
    */
   onCreateNote?: () => void
   createActions?: SpotlightCreateAction[]
+  /** Commands of plugins, listed under the files when their name matches what is typed. */
+  commands?: SpotlightCommand[]
 }
 
 /** Names matched in the tree, shown first and without waiting for the index. */
@@ -113,6 +125,7 @@ export function SidebarSearch({
   vaultName,
   onCreateNote,
   createActions = [],
+  commands = [],
 }: SidebarSearchProps) {
   const { t } = useTranslation()
   const browsing = Boolean(onCreateNote)
@@ -199,8 +212,13 @@ export function SidebarSearch({
     }
   }, [nameResults, indexResults, indexWanted])
   const results = React.useMemo(() => [...nameGroup, ...textGroup], [nameGroup, textGroup])
-  const createIndex = browsing ? results.length : -1
-  const lastIndex = browsing ? results.length : results.length - 1
+  const shownCommands =
+    kind === "all" && !activeScope && nameQuery
+      ? commands.filter(({ title }) => caseInsensitiveRange(title, nameQuery))
+      : []
+  const rowCount = results.length + shownCommands.length
+  const createIndex = browsing ? rowCount : -1
+  const lastIndex = browsing ? rowCount : rowCount - 1
 
   React.useEffect(() => {
     setSelectedIndex(0)
@@ -262,6 +280,7 @@ export function SidebarSearch({
   function activate(index: number) {
     if (index === createIndex) onCreateNote?.()
     else if (results[index]) onSelect(results[index].item.id)
+    else shownCommands[index - results.length]?.run()
   }
 
   function handleKeyDown(e: React.KeyboardEvent) {
@@ -273,7 +292,7 @@ export function SidebarSearch({
       setSelectedIndex((i) => Math.max(i - 1, 0))
     } else if (isEnterKey(e)) {
       e.preventDefault()
-      if (results.length === 0 && searching) openFirstWhenReadyRef.current = true
+      if (rowCount === 0 && searching) openFirstWhenReadyRef.current = true
       else activate(selectedIndex)
     } else if (e.key === "Tab") {
       // Tab steps through the kinds instead of leaving the field.
@@ -350,6 +369,39 @@ export function SidebarSearch({
     )
   }
 
+  function renderCommand(command: SpotlightCommand, i: number) {
+    const Icon = command.icon ?? SquareTerminal
+    return (
+      <Button
+        variant={null}
+        size={null}
+        key={command.key}
+        type="button"
+        id={`${listId}-result-${i}`}
+        role="option"
+        aria-selected={i === selectedIndex}
+        data-result={i}
+        onClick={command.run}
+        onMouseEnter={() => setSelectedIndex(i)}
+        className={cn(
+          "h-auto w-full min-w-0 justify-start gap-2 rounded-md px-2.5 py-1.5 text-left font-normal",
+          i === selectedIndex ? "bg-surface-hover" : "hover:bg-surface-hover/60",
+        )}
+      >
+        <Icon className="size-4 shrink-0 text-fg-muted" />
+        <span className="min-w-0 truncate text-ui text-fg">
+          {highlight(command.title, nameQuery)}
+        </span>
+        <span className="min-w-12 shrink-4 truncate text-2xs text-fg-muted">
+          {command.pluginName}
+        </span>
+        {command.shortcut && (
+          <Kbd className="ml-auto shrink-0">{formatShortcut(command.shortcut)}</Kbd>
+        )}
+      </Button>
+    )
+  }
+
   const scopeLabelClass = "text-2xs font-medium uppercase tracking-wider text-fg-muted"
 
   function renderScopeItem(scope: SearchScope) {
@@ -397,7 +449,7 @@ export function SidebarSearch({
           aria-controls={listId}
           aria-autocomplete="list"
           aria-activedescendant={
-            showList && results.length > 0 ? `${listId}-result-${selectedIndex}` : undefined
+            showList && rowCount > 0 ? `${listId}-result-${selectedIndex}` : undefined
           }
           placeholder={
             activeScope
@@ -527,7 +579,7 @@ export function SidebarSearch({
                       <span className="text-accent">#{t("search.exampleTag")}</span>
                     </span>
                   </div>
-                ) : results.length === 0 ? (
+                ) : rowCount === 0 ? (
                   <div className="flex items-center gap-3 px-4 py-3 text-xs/[inherit] text-fg-muted">
                     <span className="min-w-0 truncate">
                       {searching
@@ -564,6 +616,10 @@ export function SidebarSearch({
                       </div>
                     )}
                     {textGroup.map((result, i) => renderResult(result, nameGroup.length + i))}
+                    {shownCommands.length > 0 && (
+                      <div className={groupHeadingClass}>{t("search.commandsHeading")}</div>
+                    )}
+                    {shownCommands.map((command, i) => renderCommand(command, results.length + i))}
                   </div>
                 )}
               </div>

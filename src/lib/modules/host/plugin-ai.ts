@@ -1,4 +1,5 @@
 import i18n from "@/lib/i18n"
+import { PluginApiError } from "./plugin-error"
 
 export interface PluginAiModel {
   id: string
@@ -38,12 +39,9 @@ export type PluginAiErrorCode =
   | "requestFailed"
 
 /** `message` is localized text for the person; branch on `code`. */
-export class PluginAiError extends Error {
-  constructor(
-    readonly code: PluginAiErrorCode,
-    message: string,
-  ) {
-    super(message)
+export class PluginAiError extends PluginApiError<PluginAiErrorCode> {
+  constructor(code: PluginAiErrorCode, message: string) {
+    super(code, message)
     this.name = "PluginAiError"
   }
 }
