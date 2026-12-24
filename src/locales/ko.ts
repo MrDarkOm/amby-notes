@@ -922,7 +922,7 @@ export const ko = {
     installCommunityPlugin: {
       title: "타사 플러그인 ‘{{name}}’을(를) 설치할까요?",
       description:
-        "Amby에서 {{author}}의 이 플러그인을 검토하지 않았으며, 이 플러그인은 보관함에 완전히 접근할 수 있습니다. 신뢰하는 제작자의 플러그인만 설치하세요.",
+        "Amby에서 {{author}}의 이 플러그인을 검토하지 않았으며, 이 플러그인은 보관함과 인터넷에 완전히 접근할 수 있습니다. 노트를 읽고 변경하고 어디로든 보낼 수 있습니다. 신뢰하는 제작자의 플러그인만 설치하세요.",
       confirm: "설치",
     },
     enableThirdPartyPlugins: {

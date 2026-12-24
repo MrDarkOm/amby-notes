@@ -941,7 +941,7 @@ export const pl = {
     installCommunityPlugin: {
       title: "Zainstalować wtyczkę zewnętrzną „{{name}}”?",
       description:
-        "Amby nie sprawdziło tej wtyczki autorstwa {{author}}. Otrzyma ona pełny dostęp do Twojego sejfu. Instaluj wtyczki tylko od zaufanych autorów.",
+        "Amby nie sprawdziło tej wtyczki autorstwa {{author}}. Otrzyma ona pełny dostęp do Twojego sejfu i internetu: będzie mogła czytać i zmieniać notatki oraz wysyłać je w dowolne miejsce. Instaluj wtyczki tylko od zaufanych autorów.",
       confirm: "Zainstaluj",
     },
     enableThirdPartyPlugins: {

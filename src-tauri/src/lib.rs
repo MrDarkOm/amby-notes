@@ -13,6 +13,8 @@ mod package_manager;
 mod page_info;
 mod path_grants;
 pub mod plugin_development;
+mod plugin_network;
+mod plugin_secrets;
 mod plugin_zip;
 mod release_identity;
 #[cfg(any(target_os = "android", test))]
@@ -112,6 +114,7 @@ pub(crate) fn manage_profile_services(app: &tauri::App) -> Result<(), String> {
 
     let (root, isolated) = app_data::app_root_with_isolation(app.handle())?;
     app.manage(credentials::AiCredentials::for_profile(isolated));
+    app.manage(plugin_secrets::PluginSecrets::for_profile(isolated));
 
     // Pre-sync copies of vaults live in app data, never beside a vault.
     sync::backup::set_home(root.join("backups"));
@@ -437,6 +440,11 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::modules::fetch_plugin_versions,
             commands::modules::fetch_plugin_store_details,
             commands::modules::fetch_plugin_readme_image,
+            commands::plugin_host::plugin_http_request,
+            commands::plugin_host::cancel_plugin_http_request,
+            commands::plugin_host::get_plugin_secret,
+            commands::plugin_host::set_plugin_secret,
+            commands::plugin_host::remove_plugin_secret,
             commands::modules::verify_module_signature,
             commands::debug::open_log_folder,
             commands::debug::toggle_devtools,

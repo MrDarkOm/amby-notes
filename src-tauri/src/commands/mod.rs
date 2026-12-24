@@ -17,6 +17,7 @@ pub mod modules;
 pub mod mutations;
 pub mod note_templates;
 pub mod notes;
+pub mod plugin_host;
 pub mod project;
 pub mod properties;
 pub mod secure_storage;

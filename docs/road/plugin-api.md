@@ -1,11 +1,11 @@
 # Plugin API: design of the next capabilities
 
-Status: stages 0 and 1 are implemented (2026-12-24); the rest is a proposal. The contract that
+Status: stages 0, 1 and 6 are implemented (2026-12-24); the rest is a proposal. The contract that
 exists today is described in the [package README](../../packages/plugin-api/README.md); distribution
 is in [plugins.md](plugins.md); target security rules are in [modules.md](modules.md) §7–§11.
 
-Owner decisions so far: dictation produces **text only**; recorded audio is **not stored**; a **local**
-speech model is preferred; plugins may receive sound from the microphone, with a warning and a setting
+Owner decisions so far: dictation produces **text only**; recorded audio is **not stored**; recognition starts
+with the system, a **local** model is optional; plugins may receive sound from the microphone, with a warning and a setting
 that forbids it for all or for chosen plugins (2026-12-24);
 **no permissions**: like Obsidian, one plain warning before a third-party plugin (2026-12-24); Canvas and Excalidraw should leave the app as plugins.
 
@@ -26,8 +26,8 @@ that forbids it for all or for chosen plugins (2026-12-24);
 
 ## 2. Rules for every new capability
 
-1. **The host does the dangerous part, the plugin gets the result.** Keys, file handles, model
-   files and raw generation/revision arguments never cross into plugin code.
+1. **The host does the dangerous part, the plugin gets the result.** Amby's own keys, file
+   handles and raw generation/revision arguments never cross into plugin code.
 2. **Plugins are trusted, and people are told so.** Plugins run in the main renderer with the access
    of the app, as in Obsidian. A list of permissions would promise a protection that is not there, so
    there is none. The warning before the install says in plain words what a plugin can do, and grows
@@ -54,7 +54,7 @@ Each stage is useful alone and can be released alone.
 | --- | -------------------------------------------------- | ------ | ------------------------------------- |
 | 0   | One error type                                     | small  | everything below for other authors    |
 | 1   | Commands and hotkeys, settings, text at the cursor | medium | the voice plugin, most small plugins  |
-| 2   | Speech: local model, dictation                     | large  | the voice plugin                      |
+| 2   | Speech: system, optional models                    | large  | the voice plugin                      |
 | 3   | Excalidraw as a package                            | medium | a smaller app; proof of the board API |
 | 4   | Own panels, tabs, menus, events                    | medium | plugins with their own screens        |
 | 5   | Notes and attachments                              | medium | import, export, image plugins         |
@@ -87,7 +87,25 @@ How to use them is in the [package README](../../packages/plugin-api/README.md).
 
 ### Stage 2 · Speech
 
-#### Choice of model
+Owner decision, 2026-12-24: dictation is a **basic function of Amby**. It starts with the **recognition
+of the system**; a downloaded model is optional and chosen by language. Plugins get the text through
+`api.speech` and do not know which of the two produced it. An engine inside the voice plugin was
+considered and dropped: WebAssembly is slower, and a helper program needs a build per system.
+
+#### Recognition of the system
+
+| System      | State                                                                                           |
+| ----------- | ----------------------------------------------------------------------------------------------- |
+| macOS 26+   | `DictationTranscriber`, on the device. 54 locales on macOS 27.3, Russian included (asked there) |
+| macOS 13–15 | `SFSpeechRecognizer`; some languages only through Apple's servers                               |
+| Windows     | `Windows.Media.SpeechRecognition`; Russian and work without internet are not confirmed          |
+| Linux       | None in common; Amby offers a model at once                                                     |
+
+Amby asks the system for its languages and never keeps a list of its own. Only recognition on the device
+is used silently; where the system would send speech to a server, Amby says so and asks first.
+`SpeechTranscriber` has no Russian on macOS 27.3. The quality of the system is not measured yet.
+
+#### Optional models
 
 Published figures, not our own measurement. Word error rate is on FLEURS, speed on an ordinary
 laptop processor without a graphics card (Ryzen 7 PRO 4750U), all from the transcribe.cpp catalog.
@@ -101,8 +119,8 @@ laptop processor without a graphics card (Ryzen 7 PRO 4750U), all from the trans
 | Whisper small          | about 100   | 270 MB   | 11.9% / 6.5%   | 6×           | Apache-2.0 |
 
 **Recommendation:** GigaAM v4 for Russian and English; Parakeet Ultra for other European languages;
-Whisper turbo for the rest. The first release ships with GigaAM v4 alone, the list is data. It adds
-punctuation and capitals itself. The licences are compatible with distribution by an AGPL-3.0 app;
+Whisper turbo for the rest. The person picks one in Settings, where languages and size are shown; the
+list is data. GigaAM adds punctuation and capitals itself. The licences are compatible with distribution by an AGPL-3.0 app;
 CC BY needs a visible credit.
 
 **Engine:** [`transcribe-cpp`](https://github.com/handy-computer/transcribe.cpp) (MIT, Rust bindings,
@@ -111,16 +129,20 @@ on Tauri. One engine runs every model in the table. Risk: it is young (first rel
 version 0.6) and needs CMake in all release builds. The fallback is
 [`transcribe-rs`](https://github.com/cjpais/transcribe-rs) over ONNX Runtime.
 
+**Size of the engine**, unpacked files of the 0.6.0 release: macOS arm64 with Metal 9.4 MB, macOS x86_64
+4.1 MB, Windows about 13 MB and Linux about 23 MB for the processor alone. Vulkan adds 41 MB on either,
+so it is left out: only Whisper turbo needs it.
+
 #### Contract
 
 ```ts
 interface PluginSpeechApi {
   status(): Promise<
     | { state: "ready"; languages: string[] }
-    | { state: "needsModel"; downloadBytes: number }
+    | { state: "needsSetup" }
     | { state: "unavailable"; reason: "platform" | "noMicrophone" | "microphoneDenied" }
   >
-  /** The host's own dialog: explains, downloads the model, asks for the microphone. */
+  /** The host's own dialog: system or model, download, the microphone question. */
   openSetup(): Promise<void>
   /** One recording in the app at a time. */
   start(options?: { language?: string }): Promise<SpeechSession>
@@ -164,7 +186,7 @@ interface MicrophoneSession {
   switch for all is therefore checked in Rust at every start, and turning it back on needs a
   confirmation outside the web view. The interface must describe the two accordingly.
 
-GigaAM v4 does not transcribe live in this engine. Text therefore appears **phrase by phrase**: a
+GigaAM v4 does not transcribe live in this engine. With a model the text therefore appears **phrase by phrase**: a
 small voice detector finds a pause, the finished phrase is recognized and handed over.
 
 #### Host side
@@ -175,15 +197,15 @@ small voice detector finds a pause, the finished phrase is recognized and handed
   cancel; never in a log, crash report, recovery data or the vault. Logs get duration and error code.
 - **The host shows the recording indicator** with Stop, whatever the plugin draws. Closing the vault,
   switching the plugin off, sleep and a lost microphone end the session.
-- **Recognition runs in a separate process**: the same Amby binary in a worker mode. A crash in the
+- **Recognition by a model runs in a separate process**: the same Amby binary in a worker mode. A crash in the
   native library then costs one dictation, not an unsaved note, and the memory returns to the system
   after 5 idle minutes.
-- **The model** is downloaded only after a click in the host's dialog, from an address pinned to a
+- **A model** is downloaded only after a click in the host's dialog, from an address pinned to a
   revision, with size and SHA-256 built into the app; resumable `.part` file, check, atomic rename.
   It is kept in app data, outside the vault, sync and backups, and can be removed in Settings.
-- **Privacy text:** speech never leaves the computer; the download itself shows the person's IP
-  address to the file host.
-- **macOS** needs `NSMicrophoneUsageDescription`; the `audio-input` entitlement if hardened runtime
+- **Privacy text:** a downloaded model works on the computer only; the download itself shows the
+  person's IP address to the file host. For the system the text depends on what the system reports.
+- **macOS** needs `NSMicrophoneUsageDescription` and `NSSpeechRecognitionUsageDescription`; the `audio-input` entitlement if hardened runtime
   is used. The app is signed ad hoc, so macOS may ask for the microphone again after each update.
   This must be checked on a real build.
 - **Order of platforms:** macOS, then Windows and Linux; Android separately (runtime permission,
@@ -200,11 +222,17 @@ small voice detector finds a pause, the finished phrase is recognized and handed
 3. "Talk to the AI": the recognized text is shown and sent through `api.ai.chat` as an ordinary
    message. Answers are text; speaking them aloud is outside this plan.
 
-#### Test before building
+#### Order of work
 
-One small program: 20 phrases of the owner in Russian with English terms, through GigaAM v4 and
-Parakeet Ultra. Measure errors, delay after a phrase, memory, growth of the app, and that
-`transcribe-cpp` builds in CI for all desktop targets. **Stop if** the build fails on a supported
+1. Microphone, indicator, switches and recognition of the system on macOS; `api.speech`.
+2. The test below. If the system is good enough for the owner, models can wait.
+3. Download and choice of models; then Windows and Linux.
+
+#### Test before the models
+
+20 phrases of the owner in Russian with English terms, through the system, GigaAM v4 and Parakeet
+Ultra. Measure errors, delay after a phrase, memory, growth of the app, and that
+`transcribe-cpp` builds in CI for all desktop targets. **No models if** the build fails on a supported
 platform or the delay after a phrase is above 1.5 s on the owner's Mac.
 
 ### Stage 3 · Excalidraw as a package
@@ -243,13 +271,17 @@ api.attachments.add(noteId, { name, bytes }): Promise<{ path: string }>
 - Edits make a version in History, creation never replaces a file, deletion goes to the trash.
   Attachments: 50 MB, inside the vault, name checked by Rust. `.amby/` is not reachable.
 
-### Stage 6 · Network and secrets
+### Stage 6 · Network and secrets — done
 
-- `api.network.fetch` to any address; Rust makes the request, so there are no CORS refusals: no
-  cookies, limits on size and time. The CSP of the window stays closed. The warning before the install
-  adds that a plugin can send data to the internet. This stage may go before stage 2.
-- `api.secrets.set/has/remove` keep a key in the system keychain. It can be used only as
-  `{{secret:name}}` in a header of a request; there is no `get`.
+How to use them is in the [package README](../../packages/plugin-api/README.md). Decisions:
+
+- **`api.network.fetch`** goes to any address. Rust makes the request (`plugin_network.rs`), so there
+  are no CORS refusals and the CSP of the window stays closed. No cookies; 25 MB, 5 minutes, 8 requests
+  at once. The warning before the install says that a plugin can send notes anywhere.
+- **`api.secrets`** keeps keys in the system key store, service `com.ambynotes.plugins`. The first
+  draft had no `get`; plugins are trusted now, and many services want a key in the address or body.
+- **Left out:** streaming and web sockets, until a plugin needs them; secrets on Android, where the
+  store would have to join "Reset secure storage".
 
 ### Stage 7 · Tools for the AI
 
@@ -270,7 +302,7 @@ compatibility tests and older synced devices come first. Do it when a real plugi
 ## 4. What stays closed
 
 Direct Tauri `invoke`, shell and programs, native libraries inside a package, paths outside the vault,
-`.amby/` internals, reading secrets, hooks that can block or change a save.
+`.amby/` internals, reading the keys of the app, hooks that can block or change a save.
 
 ## 5. Checks
 
@@ -279,7 +311,7 @@ Direct Tauri `invoke`, shell and programs, native libraries inside a package, pa
 - The type-drift test of `@amby/plugin-api`; the Creative Workshop build and tests on every stage.
 - `insertText`: both editor modes, typing during dictation, undo, conflict, closed note.
 - Speech in CI uses a fake recognizer; the real model, microphone question, sleep and unplugging are
-  checked by hand on each platform. A test asserts that no sound reaches the disk or the log.
+  checked by hand on each platform. A test asserts that Amby itself writes no sound to the disk or log.
 - Stages 2, 6 and 8 change IPC or packaging: Rust tests, regenerated bindings and a native build.
 
 ## Sources

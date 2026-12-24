@@ -10,6 +10,8 @@ import {
 import { createPluginAiApi, type PluginAiService } from "./plugin-ai"
 import { createPluginEditorApi } from "./editor-targets"
 import { PluginCommandRegistry } from "./plugin-commands"
+import { createPluginNetworkApi } from "./plugin-network"
+import { createPluginSecretsApi } from "./plugin-secrets"
 import { createPluginSettingsApi, type PluginSettingsService } from "./plugin-settings"
 import { startSystemDictation, systemDictationAvailable } from "@/lib/ai"
 import type { ModuleManifest, PluginTokenDeclaration } from "../types"
@@ -25,6 +27,7 @@ import {
   type VerifiedOfficialModuleBundle,
 } from "@/lib/storage/plugin-port"
 import i18n from "@/lib/i18n"
+import { isMobileShell } from "@/lib/platform"
 import { errorType, logger } from "@/lib/logger"
 import { OFFICIAL_TRUST_ANCHOR, type OfficialTrustAnchor } from "../package-manager/validator"
 import {
@@ -94,6 +97,11 @@ function pluginDisplayName(canonicalId: string): string {
   const mod = findModule(canonicalId)
   if (mod) return i18n.t(mod.labelKey)
   return canonicalId
+}
+
+/** Android keeps no plugin keys yet. */
+function hasPluginSecrets(): boolean {
+  return isTauri() && !isMobileShell()
 }
 
 function postPluginFailureNotice(canonicalId: string, developmentName?: string): void {
@@ -459,10 +467,12 @@ export class ModuleHost {
       // Plugins run with the access of the app; the warning before the install says so.
       hasPermission: () => true,
       requirePermission: () => {},
-      supports: (capability) =>
-        capability === "dictation"
-          ? systemDictationAvailable()
-          : ["commands", "editor", "settings", "ai"].includes(capability),
+      supports: (capability) => {
+        if (capability === "dictation") return systemDictationAvailable()
+        if (capability === "network") return isTauri()
+        if (capability === "secrets") return hasPluginSecrets()
+        return ["commands", "editor", "settings", "ai"].includes(capability)
+      },
       readFile: (relPath) => readVaultFile(context, relPath),
       getFileRevision: (relPath) => getVaultFileRevision(context, relPath),
       writeFile: (relPath, contents, options) =>
@@ -547,6 +557,23 @@ export class ModuleHost {
         moduleId: canonicalId,
         hasVault: context.vault !== null,
         getService: () => this.settingsService,
+        lifetime: lifetime.signal,
+      }),
+      network: createPluginNetworkApi({
+        transport: isTauri()
+          ? { request: pluginPort.pluginHttpRequest, cancel: pluginPort.cancelPluginHttpRequest }
+          : null,
+        lifetime: lifetime.signal,
+      }),
+      secrets: createPluginSecretsApi({
+        moduleId: canonicalId,
+        store: hasPluginSecrets()
+          ? {
+              get: pluginPort.getPluginSecret,
+              set: pluginPort.setPluginSecret,
+              remove: pluginPort.removePluginSecret,
+            }
+          : null,
         lifetime: lifetime.signal,
       }),
       ai: createPluginAiApi({

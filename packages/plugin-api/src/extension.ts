@@ -534,11 +534,50 @@ export interface PluginSettingsApi {
   onChange: (listener: (scope: PluginSettingsScope) => void) => () => void
 }
 
+// ── Network and secrets ───────────────────────────────────────────────────────
+
+export interface PluginFetchOptions {
+  /** "GET" when omitted. */
+  method?: string
+  headers?: HeadersInit
+  /** Text, bytes, a Blob, URLSearchParams or FormData; the content type is set as `fetch` does. */
+  body?: BodyInit | null
+  signal?: AbortSignal
+  /** For the whole request, 30 seconds when omitted, 5 minutes at most. */
+  timeoutMs?: number
+}
+
+export interface PluginNetworkApi {
+  /**
+   * Like the web `fetch`, but to any http or https address: Amby makes the request, so the server
+   * needs no CORS headers. Resolves with any HTTP status. No cookies are kept between requests.
+   * Up to 25 MB each way; the answer arrives whole, not as a stream.
+   */
+  fetch: (url: string | URL, options?: PluginFetchOptions) => Promise<Response>
+}
+
+export interface PluginSecretsApi {
+  /** The saved value, or null. The system may ask the person to unlock its key store. */
+  get: (name: string) => Promise<string | null>
+  /** Up to 1280 characters. The name: letters, digits, `.`, `_`, `-`, up to 64 characters. */
+  set: (name: string, value: string) => Promise<void>
+  /** Removing a value that is not there is not an error. */
+  remove: (name: string) => Promise<void>
+}
+
 /** Codes of `PluginApiError`. `api.ai` adds its own (`PluginAiErrorCode`). */
 export type PluginApiErrorCode =
-  "permissionDenied" | "invalidArgument" | "unavailable" | "cancelled" | "tooLarge" | "failed"
+  | "permissionDenied"
+  | "invalidArgument"
+  | "unavailable"
+  | "cancelled"
+  | "timeout"
+  | "network"
+  | "tooLarge"
+  | "failed"
 
-export type PluginCapability = "commands" | "editor" | "settings" | "ai" | "dictation"
+export type PluginCapability =
+  "commands" | "editor" | "settings" | "ai" | "dictation" | "network" | "secrets"
 
 // ── System dictation ──────────────────────────────────────────────────────────
 
@@ -664,6 +703,10 @@ export interface ExtensionApi {
   editor: PluginEditorApi
   /** The plugin's own settings, per vault or per device. */
   settings: PluginSettingsApi
+  /** Web requests to any address, made by the app. */
+  network: PluginNetworkApi
+  /** Keys and tokens in the key store of the system. */
+  secrets: PluginSecretsApi
   /** The person's own AI models. Keys and endpoints stay in the host. */
   ai: PluginAiApi
   /** The system's dictation. */

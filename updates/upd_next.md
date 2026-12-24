@@ -61,6 +61,8 @@
 
 - **Plugin commands, shortcuts and settings** — Commands added by plugins appear in search and in Settings → Shortcuts, where you can give them your own keys. Plugins can keep their own settings, for the vault or only for this computer, and put text at the cursor of the open note in Live Preview and Source; one Undo takes it back.
 
+- **Plugins can use the internet** — A plugin can now talk to web services, for example to translate or import, and keep its keys in the password store of your system. The warning before you install a community plugin says that it can read your notes and send them anywhere.
+
 ## Fixes
 
 - **Text added while Amby changes the same note** — a bulk edit of a database, an edit of a property or a rename that updates links could replace text that the CLI, an AI tool over MCP or another program had just saved to the same note, and no version of it was left. Amby now checks the file right before replacing it: a single edit is made again on the new text, and a bulk edit stops, changes nothing and can be repeated.

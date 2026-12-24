@@ -495,6 +495,11 @@ export const commands = {
 	fetchPluginVersions: (repo: string, options?: InvokeOptions) => typedError<{ [key in string]: string }, string>(__TAURI_INVOKE("fetch_plugin_versions", { repo }, options)),
 	fetchPluginStoreDetails: (repo: string, options?: InvokeOptions) => typedError<PluginStoreDetails, string>(__TAURI_INVOKE("fetch_plugin_store_details", { repo }, options)),
 	fetchPluginReadmeImage: (url: string, options?: InvokeOptions) => typedError<string, string>(__TAURI_INVOKE("fetch_plugin_readme_image", { url }, options)),
+	pluginHttpRequest: (request: PluginHttpRequest, options?: InvokeOptions) => typedError<PluginHttpResponse, PluginHttpError>(__TAURI_INVOKE("plugin_http_request", { request }, options)),
+	cancelPluginHttpRequest: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("cancel_plugin_http_request", { id }, options),
+	getPluginSecret: (pluginId: string, name: string, options?: InvokeOptions) => typedError<string | null, string>(__TAURI_INVOKE("get_plugin_secret", { pluginId, name }, options)),
+	setPluginSecret: (pluginId: string, name: string, value: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("set_plugin_secret", { pluginId, name, value }, options)),
+	removePluginSecret: (pluginId: string, name: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("remove_plugin_secret", { pluginId, name }, options)),
 	verifyModuleSignature: (publicKeyHex: string, messageHex: string, signatureStr: string, options?: InvokeOptions) => typedError<boolean, string>(__TAURI_INVOKE("verify_module_signature", { publicKeyHex, messageHex, signatureStr }, options)),
 	openLogFolder: (options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("open_log_folder", undefined, options)),
 	toggleDevtools: (options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("toggle_devtools", undefined, options)),
@@ -2483,6 +2488,27 @@ export type PlotLinksTarget =
 "story" | 
 /**  The anchors database: it gets the "Arcs" and "Universe" relations. */
 "anchors";
+
+/**  Why there is no answer. An HTTP status such as 404 is an answer. */
+export type PluginHttpError = "invalidRequest" | "tooLarge" | "timeout" | "cancelled" | "network";
+
+export type PluginHttpRequest = {
+	/**  Chosen by the caller; names the request for `cancel_plugin_http_request`. */
+	id: string,
+	url: string,
+	method: string,
+	headers: ([string, string])[],
+	bodyBase64: string | null,
+	timeoutMs: number | null,
+};
+
+export type PluginHttpResponse = {
+	status: number,
+	/**  The address that answered, after redirects. */
+	url: string,
+	headers: ([string, string])[],
+	bodyBase64: string,
+};
 
 /**
  *  Structured, localized-code error returned by community plugin commands.
