@@ -103,6 +103,7 @@ import { Row as SettingsRow } from "@/components/workspace/settings/settings-com
 import { fileManagerPlace } from "@/components/workspace/show-in-file-manager"
 import { assetUrlForAbsolutePath } from "@/components/workspace/tiptap/asset-resolver"
 import { getMarkdownParser } from "@/components/workspace/tiptap/markdown-parser"
+import { registerEditorSerialization } from "@/components/workspace/tiptap/editor-serialization-lifecycle"
 import { missingHeadingNodes } from "@/components/workspace/tiptap/missing-headings"
 import { useDocStore } from "@/components/workspace/use-doc-store"
 import { useSettingsStore } from "@/components/workspace/use-settings-store"
@@ -336,6 +337,7 @@ export {
   assetUrlForAbsolutePath,
   getMarkdownParser,
   missingHeadingNodes,
+  registerEditorSerialization,
   // Host workspace stores & config
   useDatabaseStore,
   useDocStore,
@@ -406,5 +408,6 @@ export function emitEvent(event: string, payload?: unknown): Promise<void> {
   return tauriEmit(event, payload)
 }
 
+export { PluginAiError } from "@/lib/modules/host/plugin-ai"
 export { PluginRoot } from "@/lib/modules/host/plugin-root"
 export { usePluginPortalContainer } from "@/lib/modules/host/plugin-portals"

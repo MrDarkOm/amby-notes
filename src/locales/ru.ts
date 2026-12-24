@@ -2902,6 +2902,7 @@ export const ru = {
     generating: "Генерация…",
     noteFallback: "Заметка",
     unavailable: "AI доступен только в десктоп-версии Amby",
+    moduleOff: "Модуль ИИ выключен",
     errors: {
       cancelled: "Запрос отменён",
       missingCredential: "Не задан API-ключ для выбранного провайдера.",

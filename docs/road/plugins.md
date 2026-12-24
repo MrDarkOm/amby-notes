@@ -198,6 +198,9 @@ in the app.
 
 ## Plugin contribution API (`ExtensionApi`)
 
+The next capabilities (commands and hotkeys, speech, own tabs, network, formats) are designed in
+[plugin-api.md](plugin-api.md).
+
 Plugins integrate with the host exclusively through registries in `src/lib/modules/host/registries.ts`
 (exposed on `ExtensionApi` in `src/lib/modules/host/sdk.ts`, consumed via React hooks in
 `src/lib/modules/host/use-contributions.ts`). `ModuleHost.deactivateModule` unregisters every
@@ -222,6 +225,12 @@ existed:
   `Compartment`), note-level React providers (`NoteProvider`), editor frames (`EditorFrame`), header
   breadcrumb trails (`NoteTrail`), and hidden database property filters (`getHiddenDatabasePropertyIds`).
   Default without plugin: plain text with no mention extension or dossier chrome.
+- **Document editors (`api.documentEditors.register`)**: the lazily loaded editor of the canvas or
+  sketch layer, accepted only from the module that owns the format. Both built-in board editors use
+  it. The host keeps loading, autosave, recovery and conflicts. Default without the module:
+  `ModuleRequiredFallback`.
+- **AI and dictation (`api.ai`, `api.dictation`)**: chat with the person's own models without
+  exposing keys or endpoints, refused while the AI module is off; the system's dictation on macOS.
 - **Commands, tasks & workspace events (`api.commands`, `api.tasks`, `api.workspaceEvents`)**: dock
   commands with generic `activatePanel`/`openTab`, managed background tasks stopped on deactivate,
   and vault path-move notifications (`onPathsMoved`).

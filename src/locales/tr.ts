@@ -2881,6 +2881,7 @@ export const tr = {
     generating: "Oluşturuluyor…",
     noteFallback: "Not",
     unavailable: "Yapay zekâ yalnızca Amby'nin masaüstü sürümünde kullanılabilir",
+    moduleOff: "Yapay zekâ modülü kapalı",
     errors: {
       cancelled: "İstek iptal edildi",
       missingCredential: "Seçilen sağlayıcı için API anahtarı yapılandırılmadı.",

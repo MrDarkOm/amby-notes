@@ -2979,6 +2979,7 @@ export const de = {
     generating: "Wird erzeugt…",
     noteFallback: "Notiz",
     unavailable: "Die KI ist nur in der Desktop-Version von Amby verfügbar",
+    moduleOff: "Das KI-Modul ist ausgeschaltet",
     errors: {
       cancelled: "Anfrage abgebrochen",
       missingCredential: "Für den ausgewählten Anbieter ist kein API-Schlüssel konfiguriert.",

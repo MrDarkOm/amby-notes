@@ -19,6 +19,10 @@ export const SKETCH_MODULE_DEFINITION: ModuleDefinition = {
     },
   },
   activate: (api) => {
+    api.documentEditors.register({
+      layer: "sketch",
+      load: () => import("./sketch-editor").then((module) => ({ default: module.SketchEditor })),
+    })
     api.files.register({
       extension: ".excalidraw",
       moduleId: "amby.excalidraw",

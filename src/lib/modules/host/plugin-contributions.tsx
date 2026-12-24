@@ -7,7 +7,12 @@ import { createPortal } from "react-dom"
 import type { EditorFrameProps, NoteTrailProps } from "./editor-types"
 import { PluginRoot, PluginScopeProvider } from "./plugin-root"
 import type { EditorExtensionRegistry } from "./registries"
-import type { EditorExtensionContribution, NoteProviderProps, TabKindContribution } from "./sdk"
+import type {
+  DocumentEditorContribution,
+  EditorExtensionContribution,
+  NoteProviderProps,
+  TabKindContribution,
+} from "./sdk"
 
 export const STABLE_EDITOR_HOST_CONTRIBUTION_ID = "__amby_stable_editor_host__"
 
@@ -516,6 +521,25 @@ export function scopePluginTab(
   return {
     ...contribution,
     render: scopePluginRender(pluginId, contribution.render.bind(contribution)),
+  }
+}
+
+export function scopePluginDocumentEditor(
+  pluginId: string,
+  contribution: DocumentEditorContribution,
+): DocumentEditorContribution {
+  return {
+    ...contribution,
+    load: async () => {
+      const { default: Editor } = await contribution.load()
+      return {
+        default: (props) => (
+          <PluginRoot pluginId={pluginId}>
+            <Editor {...props} />
+          </PluginRoot>
+        ),
+      }
+    },
   }
 }
 

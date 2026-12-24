@@ -18,6 +18,8 @@ export type ModulePermission =
   | "external.open"
   | "secrets.use"
   | "background.run"
+  | "ai.chat"
+  | "dictation"
   | "ui-panel"
   | "ui-action"
   | "read-notes"

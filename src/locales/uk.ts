@@ -2924,6 +2924,7 @@ export const uk = {
     generating: "Генерація…",
     noteFallback: "Нотатка",
     unavailable: "ШІ доступний лише в версії Amby для комп’ютера",
+    moduleOff: "Модуль ШІ вимкнено",
     errors: {
       cancelled: "Запит скасовано",
       missingCredential: "Для вибраного провайдера не налаштовано ключ API.",

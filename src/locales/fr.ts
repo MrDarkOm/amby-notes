@@ -2970,6 +2970,7 @@ export const fr = {
     generating: "Génération…",
     noteFallback: "Note",
     unavailable: "L’IA n’est disponible que dans la version de bureau d’Amby",
+    moduleOff: "Le module IA est désactivé",
     errors: {
       cancelled: "Requête annulée",
       missingCredential: "Aucune clé API n’est configurée pour le fournisseur sélectionné.",

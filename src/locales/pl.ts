@@ -2936,6 +2936,7 @@ export const pl = {
     generating: "Generowanie…",
     noteFallback: "Notatka",
     unavailable: "AI jest dostępne tylko w wersji Amby na komputer",
+    moduleOff: "Moduł AI jest wyłączony",
     errors: {
       cancelled: "Żądanie anulowane",
       missingCredential: "Dla wybranego dostawcy nie skonfigurowano klucza API.",

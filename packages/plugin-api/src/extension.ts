@@ -24,6 +24,8 @@ export type ModulePermission =
   | "external.open"
   | "secrets.use"
   | "background.run"
+  | "ai.chat"
+  | "dictation"
   | "ui-panel"
   | "ui-action"
   | "read-notes"
@@ -448,6 +450,91 @@ export interface EditorExtensionContribution {
   subscribe?: (listener: () => void) => () => void
 }
 
+// ── Document editor contributions ─────────────────────────────────────────────
+
+/** Document layers whose editor is contributed by a module. */
+export type DocumentEditorLayer = "canvas" | "sketch"
+
+/**
+ * The host owns the file: it loads `value`, saves what `onChange` publishes, and keeps recovery
+ * drafts and conflicts. The editor only draws and edits.
+ */
+export interface DocumentEditorProps {
+  value: string
+  onChange: (value: string) => void
+  /** Call at the first keystroke or stroke, before a delayed `onChange`. */
+  onLocalEdit?: () => void
+  vault: string | null
+  notePath?: string
+  isLocked?: boolean
+  onToggleLock?: () => void
+  onOpenNote?: (file: string) => void
+  treeItems?: TreeItem[]
+}
+
+export interface DocumentEditorContribution {
+  /** A layer accepts an editor only from the module that owns its file format. */
+  layer: DocumentEditorLayer
+  /** Called when the first document of this layer is shown, never on activation. */
+  load: () => Promise<{ default: React.ComponentType<DocumentEditorProps> }>
+}
+
+// ── System dictation ──────────────────────────────────────────────────────────
+
+export interface PluginDictationApi {
+  /** Whether this system has dictation Amby can start (macOS). */
+  isAvailable: () => boolean
+  /** Starts the system's dictation into the focused field. Amby receives no audio. */
+  start: () => Promise<"started" | "unsupported" | "failed">
+}
+
+// ── AI access ─────────────────────────────────────────────────────────────────
+
+export interface PluginAiModel {
+  id: string
+  label: string
+  /** The model runs on this computer or the local network. */
+  local: boolean
+  /** The model used when a request names none. */
+  isDefault: boolean
+}
+
+export interface PluginAiMessage {
+  role: "user" | "assistant"
+  content: string
+}
+
+export interface PluginAiChatOptions {
+  messages: PluginAiMessage[]
+  system?: string
+  /** An ID from `listModels`; the person's own default model when omitted. */
+  modelId?: string
+  /** Receives each piece of the answer as it arrives. */
+  onToken?: (delta: string) => void
+  signal?: AbortSignal
+}
+
+export type PluginAiErrorCode =
+  | "disabled"
+  | "unavailable"
+  | "noModel"
+  | "cancelled"
+  | "missingCredential"
+  | "invalidConfiguration"
+  | "providerRejected"
+  | "invalidResponse"
+  | "agentBoundary"
+  | "network"
+  | "requestFailed"
+
+export interface PluginAiApi {
+  /** Whether the person keeps the AI module on. */
+  isEnabled: () => boolean
+  listModels: () => Promise<PluginAiModel[]>
+  /** Resolves with the whole answer; rejects with an error whose `code` is a `PluginAiErrorCode`. */
+  chat: (options: PluginAiChatOptions) => Promise<string>
+}
+
 export type PathsMovedListener = (vault: string, changes: PathChange[]) => void
 
 /**
@@ -491,6 +578,13 @@ export interface ExtensionApi {
   editorExtensions: {
     register: (contribution: EditorExtensionContribution) => () => void
   }
+  documentEditors: {
+    register: (contribution: DocumentEditorContribution) => () => void
+  }
+  /** The person's own AI models (permission `ai.chat`). Keys and endpoints stay in the host. */
+  ai: PluginAiApi
+  /** The system's dictation (permission `dictation`). */
+  dictation: PluginDictationApi
   workspaceEvents: {
     onPathsMoved: (listener: PathsMovedListener) => () => void
   }

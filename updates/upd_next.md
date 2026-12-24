@@ -55,6 +55,8 @@
 - **Excalidraw:** Obsidian `.excalidraw.md` files (`compressed-json` and `json` fences) now open directly in the Excalidraw editor and save edits back inside their Markdown wrapper without losing frontmatter or comments.
 - **What is still loading** — when a large vault opens, a small line at the bottom of the window says what Amby is still loading (databases, the graph of links). It updates itself and disappears when everything is ready.
 
+- **Plugin API for boards, AI and voice** — Canvas and Excalidraw now plug into Amby through the same editor interface a plugin can use, the first step to moving them out of the app. Plugins can ask the AI models you have connected without seeing your keys, only while the AI module is on, and on a Mac can start the system's dictation.
+
 ## Fixes
 
 - **Many open tabs** — In a narrow window the tab you are on now stays in view with its close button, and the other tabs scroll sideways instead of turning into empty gaps.
@@ -209,6 +211,7 @@
 - **Bulk edits from the terminal and AI clients** — a note that cannot be read (locked or damaged) is now listed as failed instead of being skipped in silence, and a filter that finds more than 200 notes says so instead of "unavailable".
 - **Test tooling** — the bundled CLI check knows the current help header, and the large-vault test closes the vault before it opens it again.
 - **Test tooling** — the native UI harness can run plugins from a development folder.
+- **Plugin API design** — `docs/road/plugin-api.md` describes the next plugin capabilities in stages: permissions, hotkeys, text at the cursor, local speech recognition, own tabs, notes, network, AI tools and file formats.
 - **Test tooling** — the WebKit browser job in CI may run for 35 minutes; the grown suite no longer fitted in 20.
 - **Properties** — a new or converted vault no longer shows "Properties converted to the new format" in every note. The notice appears only when values differed and you may want the old ones.
 - **Crash while typing** — on the desktop, text typed in Live Preview without a pause reached neither the file nor the recovery draft, so a crash lost everything since the last pause. The draft now follows nonstop typing about once a second, without slowing it in a note of 10,000 blocks.

@@ -1,0 +1,286 @@
+# Plugin API: design of the next capabilities
+
+Status: proposal, 2026-12-23. Nothing below is implemented unless marked **done**. The contract that
+exists today is described in the [package README](../../packages/plugin-api/README.md); distribution
+is in [plugins.md](plugins.md); target security rules are in [modules.md](modules.md) §7–§11.
+
+Owner decisions so far: dictation produces **text only**; recorded audio is **not stored**; a **local**
+speech model is preferred; Canvas and Excalidraw should leave the app as plugins.
+
+## 1. What a plugin cannot do today
+
+| Wanted                             | What stops it                                                                                   |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Ask for a permission as community  | `community.rs` replaces the declared list with an empty one, so every checked call is refused   |
+| Put text at the cursor             | Only a ProseMirror bridge (`TiptapPluginBridge`); nothing for Source mode                       |
+| Have a hotkey                      | `SHORTCUT_DEFINITIONS` is a fixed list; `api.commands` adds dock buttons only                   |
+| Keep its own settings              | It must read and write the whole `workspace.json` by itself                                     |
+| Add its own panel or tab           | `PanelId` and `TabKind` are closed unions; only the Workshop has names there                    |
+| React to a note being opened/saved | The only event is `onPathsMoved`                                                                |
+| Work with images and attachments   | `readFile`/`writeFile` are text only                                                            |
+| Record and recognize speech        | No microphone capture in the app; only the system dictation of macOS                            |
+| Reach a web service                | CSP `connect-src 'self'`; the `network` permission exists by name only                          |
+| Add a file format                  | `md`/`canvas`/`excalidraw` are written into scan, tree, bundle, trash and mutation code in Rust |
+| Give the AI a new tool             | Tools are fixed in the host                                                                     |
+
+## 2. Rules for every new capability
+
+1. **The host does the dangerous part, the plugin gets the result.** Keys, audio, file handles, model
+   files and raw generation/revision arguments never cross into plugin code.
+2. **A permission is consent and a predictable refusal, not a sandbox.** Plugins run in the main
+   renderer; hostile code could go around the API. The interface must not claim otherwise. The
+   warning before a community plugin stays as it is.
+3. **Refusal is a normal result.** Every call fails with `PluginApiError` and a stable `code`
+   (`permissionDenied`, `unavailable`, `cancelled`, `conflict`, `notFound`, `tooLarge`, `failed`).
+   No raw system text reaches the plugin or the person.
+4. **Everything ends with the plugin.** Registrations, subscriptions, requests and recordings belong
+   to its lifetime (`moduleLifetimes`) and stop when it is switched off or the vault is closed.
+5. **Names are owned.** An id is `<pluginId>:<local>`; the host adds the prefix, so two plugins cannot
+   collide and nobody can pose as a built-in.
+6. **Only additions inside version 1.** `PLUGIN_API_VERSION` stays 1. A plugin that needs a new
+   capability raises its `minAppVersion`. `api.supports(name)` answers for the platform (for example,
+   speech is missing in the browser build). The Creative Workshop package must load unchanged; its
+   build and tests are part of the checks of every stage.
+7. **Existing raw exports stay, but are not extended.** Stores with `setState` and `writeNote` with
+   its low-level arguments remain for the Workshop and are marked "internal, may change" in the README.
+
+## 3. Stages
+
+Each stage is useful alone and can be released alone.
+
+| #   | Stage                                              | Size   | Opens the way for                     |
+| --- | -------------------------------------------------- | ------ | ------------------------------------- |
+| 0   | Permissions that arrive, one error type            | small  | everything below for other authors    |
+| 1   | Commands and hotkeys, settings, text at the cursor | medium | the voice plugin, most small plugins  |
+| 2   | Speech: local model, dictation                     | large  | the voice plugin                      |
+| 3   | Excalidraw as a package                            | medium | a smaller app; proof of the board API |
+| 4   | Own panels, tabs, menus, events                    | medium | plugins with their own screens        |
+| 5   | Notes and attachments                              | medium | import, export, image plugins         |
+| 6   | Network and secrets                                | medium | integrations with services            |
+| 7   | Tools for the AI                                   | medium | plugins the assistant can use         |
+| 8   | New file formats                                   | large  | formats Amby does not know            |
+
+Excalidraw does not wait for stage 8: `.canvas` and `.excalidraw` stay **known to the core** forever,
+so the files are listed, moved, trashed and synced without the plugin. Only the editor leaves.
+
+### Stage 0 · Permissions that arrive
+
+- Rust keeps the declared `permissions` of a community package (known names only, bounded length)
+  instead of `Vec::new()`. The install screen lists them in plain words.
+- An update that asks for more permissions is not applied silently: it waits for consent.
+- Plugins installed before this change keep an empty list until they are updated.
+- `PluginApiError` is exported at run time; `PluginAiError` becomes its subclass.
+
+### Stage 1 · Commands, settings, text at the cursor
+
+```ts
+api.commands.registerCommand({
+  id: "dictate",
+  title: (t) => t("commands.dictate"),
+  defaultShortcut: "Mod+Shift+D", // a wish: dropped when it is already taken
+  isEnabled: (ctx) => ctx.editor !== null,
+  run: (ctx) => void,
+})
+
+interface PluginSettingsApi {
+  get<T>(scope: "vault" | "device", schema: SettingsSchema<T>): Promise<T>
+  update<T>(scope: "vault" | "device", schema: SettingsSchema<T>, patch: Partial<T>): Promise<void>
+  onChange(scope: "vault" | "device", listener: () => void): () => void
+}
+
+interface PluginEditorApi {
+  /** Null when the page is read-only, locked or shows a conflict. Permission: `editor.insert`. */
+  captureTarget(): EditorTarget | null
+}
+interface EditorTarget {
+  readonly noteId: string
+  /** Follows the place while the person keeps typing; one call is one undo step. */
+  insertText(text: string): "inserted" | "targetGone"
+  release(): void
+}
+```
+
+- Commands appear in the palette and in Settings → Shortcuts under the plugin's name and can be
+  rebound. A built-in shortcut always wins; a saved binding of a missing plugin is kept, not erased.
+- `vault` settings live in `workspace.json` under `moduleSettings[pluginId]` through the existing
+  serialized writer; `device` settings live in app data. 256 KB per plugin. Unknown fields survive.
+- `insertText` works in Live Preview and Source, goes through the editor (undo, autosave, conflicts)
+  and never writes the file behind it. It inserts plain text: Markdown signs are escaped by the
+  serializer. `insertMarkdown` is left out until somebody needs it.
+
+### Stage 2 · Speech
+
+#### Choice of model
+
+Published figures, not our own measurement. Word error rate is on FLEURS, speed on an ordinary
+laptop processor without a graphics card (Ryzen 7 PRO 4750U), all from the transcribe.cpp catalog.
+
+| Model                  | Languages   | Download | Errors ru / en | Speed on CPU | Licence    |
+| ---------------------- | ----------- | -------- | -------------- | ------------ | ---------- |
+| **GigaAM v4 e2e**      | ru, en      | 255 MB   | 4.4% / 4.9%    | 27× realtime | MIT        |
+| GigaAM Multilingual v2 | 21          | 828 MB   | 4.0% / 4.5%    | 8×           | MIT        |
+| Parakeet Ultra         | 25 European | 740 MB   | 5.6% / 4.3%    | 13×          | CC BY 4.0  |
+| Whisper large-v3-turbo | about 100   | 886 MB   | 5.9% / 4.4%    | 1.4×         | MIT        |
+| Whisper small          | about 100   | 270 MB   | 11.9% / 6.5%   | 6×           | Apache-2.0 |
+
+**Recommendation:** GigaAM v4 for Russian and English; Parakeet Ultra for other European languages;
+Whisper turbo for the rest. The first release ships with GigaAM v4 alone, the list is data. It adds
+punctuation and capitals itself. The licences are compatible with distribution by an AGPL-3.0 app;
+CC BY needs a visible credit.
+
+**Engine:** [`transcribe-cpp`](https://github.com/handy-computer/transcribe.cpp) (MIT, Rust bindings,
+Metal/Vulkan/CPU), used by [Handy](https://github.com/cjpais/Handy), an MIT dictation app also built
+on Tauri. One engine runs every model in the table. Risk: it is young (first release June 2026,
+version 0.6) and needs CMake in all release builds. The fallback is
+[`transcribe-rs`](https://github.com/cjpais/transcribe-rs) over ONNX Runtime.
+
+#### Contract
+
+```ts
+interface PluginSpeechApi {
+  status(): Promise<
+    | { state: "ready"; languages: string[] }
+    | { state: "needsModel"; downloadBytes: number }
+    | { state: "unavailable"; reason: "platform" | "noMicrophone" | "microphoneDenied" }
+  >
+  /** The host's own dialog: explains, downloads the model, asks for the microphone. */
+  openSetup(): Promise<void>
+  /** Permission: `speech.transcribe`. One recording in the app at a time. */
+  start(options?: { language?: string }): Promise<SpeechSession>
+}
+interface SpeechSession {
+  /** Finished phrases, in order. A phrase is final and is never rewritten later. */
+  onPhrase(listener: (text: string) => void): () => void
+  onLevel(listener: (level: number) => void): () => void
+  stop(): Promise<{ text: string; language?: string }>
+  cancel(): void
+}
+```
+
+There is deliberately no access to sound and no "keep the recording" option. If that is wanted later,
+it is a separate permission.
+
+GigaAM v4 does not transcribe live in this engine. Text therefore appears **phrase by phrase**: a
+small voice detector finds a pause, the finished phrase is recognized and handed over.
+
+#### Host side
+
+- **Capture** is in Rust (`cpal`, mono, 16 kHz), not `getUserMedia`: the web view gets no microphone
+  right, so no plugin can listen by itself.
+- **Sound lives in memory only**: at most 10 minutes (about 38 MB), cleared after recognition or
+  cancel; never in a log, crash report, recovery data or the vault. Logs get duration and error code.
+- **The host shows the recording indicator** with Stop, whatever the plugin draws. Closing the vault,
+  switching the plugin off, sleep and a lost microphone end the session.
+- **Recognition runs in a separate process**: the same Amby binary in a worker mode. A crash in the
+  native library then costs one dictation, not an unsaved note, and the memory returns to the system
+  after 5 idle minutes.
+- **The model** is downloaded only after a click in the host's dialog, from an address pinned to a
+  revision, with size and SHA-256 built into the app; resumable `.part` file, check, atomic rename.
+  It is kept in app data, outside the vault, sync and backups, and can be removed in Settings.
+- **Privacy text:** speech never leaves the computer; the download itself shows the person's IP
+  address to the file host.
+- **macOS** needs `NSMicrophoneUsageDescription`; the `audio-input` entitlement if hardened runtime
+  is used. The app is signed ad hoc, so macOS may ask for the microphone again after each update.
+  This must be checked on a real build.
+- **Order of platforms:** macOS, then Windows and Linux; Android separately (runtime permission,
+  memory, no worker process).
+
+`api.dictation` from the first step was never released. It is removed when `api.speech` arrives.
+
+#### Voice plugin (`amby.voice`, official)
+
+1. Hotkey or dock button → `captureTarget()` → `speech.start()`; phrases are inserted where the
+   cursor was, as the person speaks.
+2. No open note → the text goes into a new note. The target disappeared → the text stays in the
+   plugin's panel with Copy; it is never lost.
+3. "Talk to the AI": the recognized text is shown and sent through `api.ai.chat` as an ordinary
+   message. Answers are text; speaking them aloud is outside this plan.
+
+#### Test before building
+
+One small program: 20 phrases of the owner in Russian with English terms, through GigaAM v4 and
+Parakeet Ultra. Measure errors, delay after a phrase, memory, growth of the app, and that
+`transcribe-cpp` builds in CI for all desktop targets. **Stop if** the build fails on a supported
+platform or the delay after a phrase is above 1.5 s on the owner's Mac.
+
+### Stage 3 · Excalidraw as a package
+
+- **Done** (this branch): `api.documentEditors`; both board editors use it; loading, autosave,
+  recovery and conflicts stay in the host.
+- Export what the editor still imports from inside the app: popover, toolbar button, note picker,
+  opening a linked note, theme. No import from `canvas/`.
+- Build and sign `amby.excalidraw` like the Workshop. People who have it switched on get it
+  downloaded once after the update; offline, the file opens as `ModuleRequiredFallback` with a
+  download button and is not changed.
+- Canvas follows only after the unified-board decision (Z04): extracting it first could be wasted.
+
+### Stage 4 · Own panels, tabs, menus and events
+
+- `PanelId` and `TabKind` become `BuiltinId | PluginScopedId` (`` `${string}:${string}` ``). The names
+  `creative` and `creativeTree` stay as they are. A saved tab of a missing plugin stays in the session
+  and shows `ModuleRequiredFallback`.
+- `api.menus.register({ place: "note" | "editorSelection" | "attachment", … })`.
+- `api.events.on(name, listener)`: `noteOpened`, `noteSaved`, `noteCreated`, `noteTrashed`,
+  `vaultChanged`. Events carry an id and a path, never content; they arrive after the fact, grouped,
+  and cannot delay or cancel saving. Permission `vault.watch`.
+
+### Stage 5 · Notes and attachments
+
+```ts
+api.notes.read(id): Promise<{ id: string; path: string; markdown: string; revision: string }>
+api.notes.create({ folder?, title, markdown }): Promise<{ id: string; path: string }>
+api.notes.edit(id, change: (markdown: string) => string): Promise<"saved" | "conflict">
+api.attachments.read(path): Promise<Uint8Array>
+api.attachments.add(noteId, { name, bytes }): Promise<{ path: string }>
+```
+
+- `edit` hides the revision: the host reads, applies, writes only if nothing changed meanwhile. A note
+  that is open is edited through its editor; with unsaved changes the answer is `conflict`.
+- Edits make a version in History, creation never replaces a file, deletion goes to the trash.
+  Attachments: 50 MB, inside the vault, name checked by Rust. `.amby/` is not reachable.
+
+### Stage 6 · Network and secrets
+
+- The manifest lists `network: ["api.example.com"]`; the install screen shows the domains. A plugin
+  calls `api.network.fetch`; Rust makes the request: HTTPS only, exact host, every redirect checked,
+  private addresses refused, no cookies, limits on size and time. CSP stays closed.
+- `api.secrets.set/has/remove` keep a key in the system keychain. It can be used only as
+  `{{secret:name}}` in a header of a request to a declared domain; there is no `get`.
+
+### Stage 7 · Tools for the AI
+
+`api.ai.registerTool({ id, description, inputSchema, effect: "read" | "write", run })`. The tool goes
+through the same approval, log and policy as built-in ones ([ai.md](ai.md), stage 8); its rights are the
+intersection of the plugin's permissions, the current grant and the person's policy. Results are
+treated as untrusted text. This waits for the harness of `ai.md`; there is no temporary bypass.
+
+### Stage 8 · New file formats
+
+The manifest, not running code, declares `{ id, extension, encoding: "text" | "binary", layer }`, so
+the core knows a format while the plugin is off. One `FormatRegistry` in `amby-core` replaces the
+lists in `vault/{scan,tree,tree_patch}.rs`, `bundle/{planning,scan,layers}.rs`, `recycle_bin.rs` and
+`commands/mutations.rs`; the CLI, MCP and sync read the same registry. A format cannot take `md`,
+`ambd` or another plugin's extension. This changes the vault contract: `vault-format.md`,
+compatibility tests and older synced devices come first. Do it when a real plugin needs it.
+
+## 4. What stays closed
+
+Direct Tauri `invoke`, shell and programs, native libraries inside a package, paths outside the vault,
+`.amby/` internals, reading secrets, raw microphone sound, hooks that can block or change a save.
+
+## 5. Checks
+
+- Contract tests per capability: allowed, refused, switched off in the middle, vault changed in the
+  middle, two plugins with the same local id.
+- The type-drift test of `@amby/plugin-api`; the Creative Workshop build and tests on every stage.
+- `insertText`: both editor modes, typing during dictation, undo, conflict, closed note.
+- Speech in CI uses a fake recognizer; the real model, microphone question, sleep and unplugging are
+  checked by hand on each platform. A test asserts that no sound reaches the disk or the log.
+- Stages 0, 2, 6 and 8 change IPC or packaging: Rust tests, regenerated bindings and a native build.
+
+## Sources
+
+Read on 2026-12-23: [GigaAM](https://github.com/salute-developers/GigaAM),
+[GigaAM v4 in transcribe.cpp](https://github.com/handy-computer/transcribe.cpp/blob/main/docs/models/gigaam-v4-e2e-rnnt.md),
+[Handy model catalog](https://github.com/cjpais/Handy/blob/main/src-tauri/src/catalog/catalog.json),
+[Parakeet v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3).

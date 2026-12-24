@@ -2951,6 +2951,7 @@ export const es = {
     generating: "Generando…",
     noteFallback: "Nota",
     unavailable: "La IA solo está disponible en la versión de escritorio de Amby",
+    moduleOff: "El módulo de IA está desactivado",
     errors: {
       cancelled: "Solicitud cancelada",
       missingCredential: "No hay ninguna clave de API configurada para el proveedor seleccionado.",

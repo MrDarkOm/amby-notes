@@ -21,7 +21,7 @@ export const PluginRoot = (props: { pluginId: string; children: React.ReactNode 
 export function usePluginPortalContainer(): HTMLElement | null {
   return getHostExport<() => HTMLElement | null>("usePluginPortalContainer")()
 }
-import type { PageMenuItem } from "./extension"
+import type { PageMenuItem, PluginAiErrorCode } from "./extension"
 import type { PluginI18nTools, PluginTranslationResult } from "./i18n"
 import type {
   AddStoryLinksRequest,
@@ -202,6 +202,18 @@ export const ProjectOperationError =
   hostError<ProjectOperationErrorConstructor>("ProjectOperationError")
 export const DatabaseOperationError =
   hostError<DatabaseOperationErrorConstructor>("DatabaseOperationError")
+
+export interface PluginAiErrorLike extends Error {
+  readonly code: PluginAiErrorCode
+}
+
+export interface PluginAiErrorConstructor {
+  new (code: PluginAiErrorCode, message: string): PluginAiErrorLike
+  readonly prototype: PluginAiErrorLike
+}
+
+/** What `api.ai` rejects with: `message` is localized text, `code` is stable. */
+export const PluginAiError = hostError<PluginAiErrorConstructor>("PluginAiError")
 
 export function operationErrorText(error: unknown, t?: TFunction): string {
   return getHostExport<typeof operationErrorText>("operationErrorText")(error, t)
@@ -768,6 +780,16 @@ function hostContext<T>(name: string): React.Context<T> {
 export const HeadingHintsContext = hostContext<HeadingHintsMap>("HeadingHintsContext")
 export const NotePageAboveContext = hostContext<NotePageAboveRenderer>("NotePageAboveContext")
 export const NotePagesDossierContext = hostContext<boolean>("NotePagesDossierContext")
+
+/**
+ * Lets a document editor with a delayed `onChange` publish at once: the host calls `flush` before
+ * it saves, switches documents or closes. Returns the unregister function.
+ */
+export function registerEditorSerialization(participant: { flush: () => void }): () => void {
+  return getHostExport<typeof registerEditorSerialization>("registerEditorSerialization")(
+    participant,
+  )
+}
 
 export function assetUrlForAbsolutePath(absolutePath: string): string | null {
   return getHostExport<typeof assetUrlForAbsolutePath>("assetUrlForAbsolutePath")(absolutePath)

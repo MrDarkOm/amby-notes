@@ -14,11 +14,11 @@ Plugins may import only `@amby/plugin-api` (plus `@amby/plugin-api/testing` in t
 
 ### Version & Extension Contract
 
-| Export                                                                                                                                                                                                                                                                                                                                                                                                                                           | Contract                                                                                                                                                                                                                                                       |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PLUGIN_API_VERSION`                                                                                                                                                                                                                                                                                                                                                                                                                             | Numeric major API version (`1`). Matches `manifest.apiVersion`.                                                                                                                                                                                                |
-| `ModuleDefinition`, `ModuleManifest`, `ModulePermission`, `ModuleHostContext`, `ExtensionApi`                                                                                                                                                                                                                                                                                                                                                    | Plugin lifecycle and host contribution API (`files`, `panels`, `commands`, `tasks`, `treeDecorations`, `tabKinds`, `editorExtensions`, `workspaceEvents`, `i18n.addResources`). All registrations and i18n bundles are cleaned up automatically on deactivate. |
-| `PanelDef`, `ActionDef`, `PanelRenderProps`, `PanelId`, `ActionContext`, `Tab`, `TabKind`, `TabTarget`, `TabRenderHost`, `TabKindContribution`, `TreeDecorationProvider`, `FilesPanelViewContribution`, `CreateSectionProvider`, `EmptyTabSection`, `EditorExtensionContribution`, `EditorFrameProps`, `NoteTrailProps`, `NoteProviderProps`, `AppendHeadingsResult`, `PageCrumb`, `PageMenuItem`, `PageMenuGroup`, `PageFocusTabs`, `HeaderTab` | Typed host integration contracts for contributed panels, commands, tabs, tree decorations, and editor extensions.                                                                                                                                              |
+| Export                                                                                                                                                                                                                                                                                                                                                                                                                                           | Contract                                                                                                                                                                                                                                                                                             |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PLUGIN_API_VERSION`                                                                                                                                                                                                                                                                                                                                                                                                                             | Numeric major API version (`1`). Matches `manifest.apiVersion`.                                                                                                                                                                                                                                      |
+| `ModuleDefinition`, `ModuleManifest`, `ModulePermission`, `ModuleHostContext`, `ExtensionApi`                                                                                                                                                                                                                                                                                                                                                    | Plugin lifecycle and host contribution API (`files`, `panels`, `commands`, `tasks`, `treeDecorations`, `tabKinds`, `editorExtensions`, `documentEditors`, `ai`, `dictation`, `workspaceEvents`, `i18n.addResources`). All registrations and i18n bundles are cleaned up automatically on deactivate. |
+| `PanelDef`, `ActionDef`, `PanelRenderProps`, `PanelId`, `ActionContext`, `Tab`, `TabKind`, `TabTarget`, `TabRenderHost`, `TabKindContribution`, `TreeDecorationProvider`, `FilesPanelViewContribution`, `CreateSectionProvider`, `EmptyTabSection`, `EditorExtensionContribution`, `EditorFrameProps`, `NoteTrailProps`, `NoteProviderProps`, `AppendHeadingsResult`, `PageCrumb`, `PageMenuItem`, `PageMenuGroup`, `PageFocusTabs`, `HeaderTab` | Typed host integration contracts for contributed panels, commands, tabs, tree decorations, and editor extensions.                                                                                                                                                                                    |
 
 Editor contributions keep the open editors alive while plugins are enabled, updated or disabled.
 A `NoteProvider` is context only: the editor is not rendered inside it, and DOM it renders next to
@@ -30,6 +30,45 @@ ProseMirror plugins, shortcuts or input and paste rules is applied to open edito
 the precedence Tiptap gives it (priority first, then the later registration first); one that adds
 a node, mark, global attribute, command or other schema-level hook makes each open editor rebuild
 once, keeping its Markdown, selection and scroll but not its undo history.
+
+### Document editors (`api.documentEditors`)
+
+`register({ layer, load })` supplies the editor of a document layer. `load` returns a dynamic import
+and runs when the first document of the layer is shown, so an editor costs nothing at launch. The
+host reads the file, saves what `onChange` publishes, and keeps recovery drafts, conflicts, history
+and sync. An editor that delays `onChange` must call `onLocalEdit` at the first edit, publish on
+unmount, and register its flush with `registerEditorSerialization`.
+
+A layer accepts an editor only from the module that owns its format: `canvas` from `amby.canvas`,
+`sketch` from `amby.excalidraw`. New file formats cannot be added by plugins yet. A community or
+official package is one JavaScript file, so its `load` delays running the editor code but not
+reading the file.
+
+### AI and dictation (`api.ai`, `api.dictation`)
+
+`api.ai` needs the `ai.chat` permission and uses the models the person set up in Amby. The plugin
+sees model IDs, names and whether a model is local, never endpoints or keys. Command-line agents
+(Claude Code, Codex) are not offered. Requests are refused with code `disabled` while the AI module
+is off, and stop when the plugin is turned off. Without `modelId` the person's default model is
+used; `noModel` means it cannot be used here, so offer `listModels()` instead of choosing for them.
+Tell people before you send the text of their notes to a model that is not `local`.
+
+```ts
+const answer = await api.ai.chat({
+  system: "Answer in one short paragraph.",
+  messages: [{ role: "user", content: question }],
+  onToken: (delta) => append(delta),
+  signal: controller.signal,
+})
+```
+
+Failures are `PluginAiError` with a stable `code` and a localized `message`.
+
+`api.dictation.start()` needs the `dictation` permission. It asks the system to dictate into the
+focused field, so focus your field first. It exists on macOS only: check `isAvailable()`. Plugins
+receive no audio; recording and speech recognition are not part of the API yet.
+
+To put text into the open note, use the editor given to a `TiptapPluginBridge` (`api.editorExtensions`).
 
 ### Storage Facade (Vault, Databases, Workshop Format)
 
@@ -67,6 +106,7 @@ Errors from the host can be checked with `instanceof DatabaseOperationError`,
 | `operationErrorText(error, t?)` | Maps known storage, database, and project errors to localized user text by stable code.               |
 | `projectErrorText(t, error)`    | Convenience wrapper with `t` first for workshop operations.                                           |
 | `reportOperationError(error)`   | Logs the stable failure code and returns localized user text.                                         |
+| `PluginAiError`                 | Error of `api.ai` with a stable `code` and localized `message`.                                       |
 | `NoticeLine`                    | Inline notice component following Amby notice level styling (`info`, `warning`, `error`, `decision`). |
 
 ### UI Kit & Workspace Chrome
@@ -95,6 +135,7 @@ Errors from the host can be checked with `instanceof DatabaseOperationError`,
 | `useDatabaseStore`, `useDocStore`, `useSettingsStore`, `useViewStateStore`, `usePanelSectionsStore`                                                                                          | Shared host Zustand stores for database catalog, open docs, preferences, favorites/widths/locks, and files-panel view state.                                                                                                            |
 | `loadWorkspaceConfig`, `saveWorkspaceConfigPatch`                                                                                                                                            | Reads and patches per-vault workspace configuration (including `moduleSettings`).                                                                                                                                                       |
 | `HeadingHintsContext`, `NotePageAboveContext`, `NotePagesDossierContext`                                                                                                                     | Host editor React contexts for heading hints and paged-note dossier frames.                                                                                                                                                             |
+| `registerEditorSerialization`                                                                                                                                                                | Publishes an editor's delayed changes before the host saves or closes.                                                                                                                                                                  |
 | `assetUrlForAbsolutePath`, `getMarkdownParser`, `missingHeadingNodes`                                                                                                                        | Host Tauri asset URL converter, Tiptap Markdown parser, and ProseMirror missing-heading helper.                                                                                                                                         |
 | `ProseMirrorPlugin`, `ProseMirrorPluginKey`, `ProseMirrorDecoration`, `ProseMirrorDecorationSet`                                                                                             | Shared host ProseMirror runtime classes for Tiptap plugin bridges.                                                                                                                                                                      |
 | `createCoverResolver`, `useCoverResolver`, `resolveGalleryPreview`, `cardProperties`, `draftsFromProperty`, `moveRowInOrder`, `parseViewSettings`, `applySettingsPatch`                      | Database cover resolution, card formatting, option drafts, row ordering, and view-config serialization helpers.                                                                                                                         |

@@ -398,6 +398,11 @@ class SystemDictationError extends Error {
   }
 }
 
+/** Whether this system has dictation that Amby can start. */
+export function systemDictationAvailable(): boolean {
+  return isTauri() && typeof navigator !== "undefined" && /Mac/i.test(navigator.platform)
+}
+
 /**
  * Asks the system to start dictating into the focused text field (macOS). Resolves `false` when
  * this system has none, and rejects with the backend's stable code when it did not start.

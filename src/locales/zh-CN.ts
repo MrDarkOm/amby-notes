@@ -2742,6 +2742,7 @@ export const zhCN = {
     generating: "正在生成…",
     noteFallback: "笔记",
     unavailable: "AI 仅在 Amby 桌面版中可用",
+    moduleOff: "AI 模块已关闭",
     errors: {
       cancelled: "请求已取消",
       missingCredential: "未为所选提供方配置 API 密钥。",

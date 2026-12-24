@@ -2858,6 +2858,7 @@ export const ko = {
     generating: "생성하는 중…",
     noteFallback: "노트",
     unavailable: "AI는 Amby 데스크톱 버전에서만 사용할 수 있습니다",
+    moduleOff: "AI 모듈이 꺼져 있습니다",
     errors: {
       cancelled: "요청이 취소되었습니다",
       missingCredential: "선택한 제공자에 API 키가 설정되어 있지 않습니다.",

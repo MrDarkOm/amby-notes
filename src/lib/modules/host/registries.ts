@@ -1,7 +1,7 @@
 import type { Extension as CodeMirrorExtension } from "@codemirror/state"
 import type { AnyExtension, Editor as TiptapEditorInstance } from "@tiptap/core"
 import type { TFunction } from "i18next"
-import type React from "react"
+import * as React from "react"
 import type { PathChange, TreeItem } from "@/lib/storage"
 import type { EditorFrameProps, NoteTrailProps } from "./editor-types"
 import type { ActionDef, PanelDef, PanelId } from "./panel-types"
@@ -9,6 +9,9 @@ import type { Tab, TabKind, TabTarget } from "./tab-types"
 import type {
   BackgroundTaskHandle,
   CreateSectionProvider,
+  DocumentEditorContribution,
+  DocumentEditorLayer,
+  DocumentEditorProps,
   EditorExtensionContribution,
   EmptyTabSection,
   FileHandlerDefinition,
@@ -704,6 +707,66 @@ export class EditorExtensionRegistry extends ObservableRegistry {
     if (this.extensions.size === 0) return
     for (const entry of this.extensions.values()) entry.unsub?.()
     this.extensions.clear()
+    this.notify()
+  }
+}
+
+/** The module that owns each layer's file format, and with it the right to supply its editor. */
+export const DOCUMENT_EDITOR_OWNERS: Readonly<Record<DocumentEditorLayer, string>> = {
+  canvas: "amby.canvas",
+  sketch: "amby.excalidraw",
+}
+
+interface DocumentEditorEntry {
+  moduleId: string
+  Component: React.ComponentType<DocumentEditorProps>
+}
+
+export class DocumentEditorRegistry extends ObservableRegistry {
+  private editors = new Map<DocumentEditorLayer, DocumentEditorEntry>()
+
+  register(contribution: DocumentEditorContribution, moduleId: string): () => void {
+    const { layer } = contribution
+    if (DOCUMENT_EDITOR_OWNERS[layer] !== moduleId) {
+      throw new Error(`Module "${moduleId}" cannot supply the editor of the "${layer}" layer.`)
+    }
+    const createComponent = (): React.ComponentType<DocumentEditorProps> =>
+      React.lazy(async () => {
+        try {
+          return await contribution.load()
+        } catch (error) {
+          // React keeps a rejected lazy component for good; a retry needs a new one.
+          entry.Component = createComponent()
+          throw error
+        }
+      })
+    const entry: DocumentEditorEntry = { moduleId, Component: createComponent() }
+    this.editors.set(layer, entry)
+    this.notify()
+    return () => {
+      if (this.editors.get(layer) !== entry) return
+      this.editors.delete(layer)
+      this.notify()
+    }
+  }
+
+  getComponent(layer: DocumentEditorLayer): React.ComponentType<DocumentEditorProps> | null {
+    return this.editors.get(layer)?.Component ?? null
+  }
+
+  unregisterAllForModule(moduleId: string): void {
+    let changed = false
+    for (const [layer, entry] of Array.from(this.editors)) {
+      if (entry.moduleId !== moduleId) continue
+      this.editors.delete(layer)
+      changed = true
+    }
+    if (changed) this.notify()
+  }
+
+  clear(): void {
+    if (this.editors.size === 0) return
+    this.editors.clear()
     this.notify()
   }
 }

@@ -2862,6 +2862,7 @@ export const en = {
     generating: "Generating…",
     noteFallback: "Note",
     unavailable: "AI is only available in the desktop version of Amby",
+    moduleOff: "The AI module is turned off",
     errors: {
       cancelled: "Request cancelled",
       missingCredential: "No API key is configured for the selected provider.",

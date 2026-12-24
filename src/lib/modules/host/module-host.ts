@@ -1,7 +1,14 @@
 import * as pluginPort from "@/lib/storage/plugin-port"
 import { validatePluginTokens } from "@/themes/plugin-tokens"
 import { removePluginPortal } from "./plugin-portals"
-import { scopePluginEditor, scopePluginRender, scopePluginTab } from "./plugin-contributions"
+import {
+  scopePluginDocumentEditor,
+  scopePluginEditor,
+  scopePluginRender,
+  scopePluginTab,
+} from "./plugin-contributions"
+import { createPluginAiApi, type PluginAiService } from "./plugin-ai"
+import { startSystemDictation, systemDictationAvailable } from "@/lib/ai"
 import type { PluginTokenDeclaration } from "../types"
 import { create } from "zustand"
 import packageJson from "../../../../package.json"
@@ -27,6 +34,7 @@ import { isBuiltinModuleId, isReservedCommunityPluginId, toCanonicalModuleId } f
 import { CapabilityBroker } from "./capability-broker"
 import {
   CommandContributionRegistry,
+  DocumentEditorRegistry,
   EditorExtensionRegistry,
   FileHandlerRegistry,
   PanelContributionRegistry,
@@ -216,6 +224,7 @@ export class ModuleHost {
   public readonly treeDecorations: TreeDecorationRegistry
   public readonly tabKinds: TabKindRegistry
   public readonly editorExtensions: EditorExtensionRegistry
+  public readonly documentEditors = new DocumentEditorRegistry()
   public readonly workspaceEvents: WorkspaceEventRegistry
   public readonly quarantine: QuarantineManager
   public readonly safeMode: SafeModeState
@@ -231,6 +240,8 @@ export class ModuleHost {
   private failedModules = new Set<string>()
   private activeContexts = new Map<string, ModuleHostContext>()
   private registeredI18nLangs = new Map<string, Set<string>>()
+  private aiService: PluginAiService | null = null
+  private moduleLifetimes = new Map<string, AbortController>()
   private developmentPlugins = new Map<string, DevelopmentPlugin>()
   private readDevelopmentBundle: CommunityBundleReader | null = null
   private attemptedDevelopmentIds = new Set<string>()
@@ -268,6 +279,11 @@ export class ModuleHost {
   /** Mirrors the "Safe mode" preference; the next workspace sync stops or restarts plugins. */
   setSafeMode(enabled: boolean): void {
     if (this.safeMode.isEnabled() !== enabled) this.safeMode.setEnabled(enabled)
+  }
+
+  /** The workspace supplies AI access; `src/lib` does not read the AI connections itself. */
+  setAiService(service: PluginAiService | null): void {
+    this.aiService = service
   }
 
   /** Updates the in-memory mirror of the global "Third-party plugins" switch (default off). */
@@ -425,6 +441,9 @@ export class ModuleHost {
     const broker = new CapabilityBroker(def.manifest, context)
     const canonicalId = toCanonicalModuleId(def.manifest.id)
     const plugin = !isBuiltinModuleId(canonicalId)
+    this.moduleLifetimes.get(canonicalId)?.abort()
+    const lifetime = new AbortController()
+    this.moduleLifetimes.set(canonicalId, lifetime)
 
     return {
       context,
@@ -498,6 +517,34 @@ export class ModuleHost {
             plugin ? scopePluginEditor(canonicalId, contribution) : contribution,
             canonicalId,
           ),
+      },
+      documentEditors: {
+        register: (contribution) =>
+          this.documentEditors.register(
+            plugin ? scopePluginDocumentEditor(canonicalId, contribution) : contribution,
+            canonicalId,
+          ),
+      },
+      ai: createPluginAiApi({
+        requirePermission: () => broker.requirePermission("ai.chat"),
+        isEnabled: () => this.activeModules.has("amby.ai"),
+        getService: () => this.aiService,
+        lifetime: lifetime.signal,
+      }),
+      dictation: {
+        isAvailable: systemDictationAvailable,
+        start: async () => {
+          broker.requirePermission("dictation")
+          try {
+            return (await startSystemDictation()) ? "started" : "unsupported"
+          } catch (error) {
+            logger.warn("module_host.dictation_failed", {
+              moduleId: canonicalId,
+              errorType: errorType(error),
+            })
+            return "failed"
+          }
+        },
       },
       workspaceEvents: {
         onPathsMoved: (listener) => this.workspaceEvents.onPathsMoved(listener, canonicalId),
@@ -871,6 +918,9 @@ export class ModuleHost {
     this.treeDecorations.unregisterAllForModule(canonicalId)
     this.tabKinds.unregisterAllForModule(canonicalId)
     this.editorExtensions.unregisterAllForModule(canonicalId)
+    this.documentEditors.unregisterAllForModule(canonicalId)
+    this.moduleLifetimes.get(canonicalId)?.abort()
+    this.moduleLifetimes.delete(canonicalId)
     this.workspaceEvents.unregisterAllForModule(canonicalId)
     const langs = this.registeredI18nLangs.get(canonicalId)
     if (langs) {
@@ -1044,6 +1094,7 @@ export class ModuleHost {
     this.treeDecorations.clear()
     this.tabKinds.clear()
     this.editorExtensions.clear()
+    this.documentEditors.clear()
     this.workspaceEvents.clear()
     this.quarantine.clear()
     this.failedModules.clear()

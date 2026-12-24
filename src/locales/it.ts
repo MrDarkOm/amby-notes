@@ -2945,6 +2945,7 @@ export const it = {
     generating: "Generazione in corso…",
     noteFallback: "Nota",
     unavailable: "L'IA è disponibile solo nella versione desktop di Amby",
+    moduleOff: "Il modulo IA è disattivato",
     errors: {
       cancelled: "Richiesta annullata",
       missingCredential: "Nessuna chiave API configurata per il provider selezionato.",

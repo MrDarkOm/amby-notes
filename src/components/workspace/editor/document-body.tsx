@@ -18,19 +18,13 @@ import type { EditorViewSession } from "./editor-view-session"
 import { TiptapEditor } from "../tiptap/TiptapEditor"
 import { StableEditorFrame } from "./stable-editor-frame"
 import { useScrollbarCompensation } from "./use-scrollbar-compensation"
+import { DocumentLayerEditor } from "./document-layer-editor"
 import { ModuleRequiredFallback } from "./module-required-fallback"
 
 const LazySourceEditor = React.lazy(() =>
   import("../source-editor").then((m) => ({ default: m.SourceEditor })),
 )
 
-const LazyCanvasEditor = React.lazy(() =>
-  import("../canvas-editor").then((m) => ({ default: m.CanvasEditor })),
-)
-
-const LazySketchEditor = React.lazy(() =>
-  import("../sketch-editor").then((m) => ({ default: m.SketchEditor })),
-)
 import type { EditorHandle } from "../tiptap/constants"
 import type { MarkdownSelection } from "../tiptap/markdown-selection"
 import { KNOWN_ICONS } from "../tree/tree-types"
@@ -707,26 +701,19 @@ export function DocumentBody({
         >
           <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
             {canvasEnabled ? (
-              <React.Suspense
-                fallback={
-                  <div className="flex h-full w-full items-center justify-center">
-                    <Spinner className="[&_svg]:size-6" />
-                  </div>
-                }
-              >
-                <LazyCanvasEditor
-                  key={`${docId}:canvas`}
-                  value={canvasValue ?? CANONICAL_EMPTY_CANVAS}
-                  onChange={(json) => onCanvasChange?.(json)}
-                  onLocalEdit={onContentDirty}
-                  vault={vault ?? null}
-                  notePath={docPath}
-                  onOpenNote={onOpenCanvasNote}
-                  treeItems={treeItems}
-                  isLocked={canvasLocked}
-                  onToggleLock={onToggleLock}
-                />
-              </React.Suspense>
+              <DocumentLayerEditor
+                key={`${docId}:canvas`}
+                layer="canvas"
+                value={canvasValue ?? CANONICAL_EMPTY_CANVAS}
+                onChange={(json) => onCanvasChange?.(json)}
+                onLocalEdit={onContentDirty}
+                vault={vault ?? null}
+                notePath={docPath}
+                onOpenNote={onOpenCanvasNote}
+                treeItems={treeItems}
+                isLocked={canvasLocked}
+                onToggleLock={onToggleLock}
+              />
             ) : (
               <ModuleRequiredFallback
                 moduleId="amby.canvas"
@@ -751,26 +738,19 @@ export function DocumentBody({
         >
           <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
             {sketchEnabled ? (
-              <React.Suspense
-                fallback={
-                  <div className="flex h-full w-full items-center justify-center">
-                    <Spinner className="[&_svg]:size-6" />
-                  </div>
-                }
-              >
-                <LazySketchEditor
-                  key={`${docId}:sketch`}
-                  value={sketchValue ?? defaultSketchJson()}
-                  onChange={(json) => onSketchChange?.(json)}
-                  onLocalEdit={onContentDirty}
-                  vault={vault ?? null}
-                  notePath={docPath}
-                  isLocked={sketchLocked}
-                  onToggleLock={onToggleLock}
-                  treeItems={treeItems}
-                  onOpenNote={onOpenCanvasNote}
-                />
-              </React.Suspense>
+              <DocumentLayerEditor
+                key={`${docId}:sketch`}
+                layer="sketch"
+                value={sketchValue ?? defaultSketchJson()}
+                onChange={(json) => onSketchChange?.(json)}
+                onLocalEdit={onContentDirty}
+                vault={vault ?? null}
+                notePath={docPath}
+                isLocked={sketchLocked}
+                onToggleLock={onToggleLock}
+                treeItems={treeItems}
+                onOpenNote={onOpenCanvasNote}
+              />
             ) : (
               <ModuleRequiredFallback
                 moduleId="amby.excalidraw"

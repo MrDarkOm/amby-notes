@@ -2935,6 +2935,7 @@ export const ptBR = {
     generating: "Gerando…",
     noteFallback: "Nota",
     unavailable: "A IA só está disponível na versão para computador do Amby",
+    moduleOff: "O módulo de IA está desativado",
     errors: {
       cancelled: "Solicitação cancelada",
       missingCredential: "Nenhuma chave de API está configurada para o provedor selecionado.",

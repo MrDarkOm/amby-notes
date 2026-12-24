@@ -2893,6 +2893,7 @@ export const ja = {
     generating: "生成中…",
     noteFallback: "ノート",
     unavailable: "AI は Amby のデスクトップ版でのみ利用できます",
+    moduleOff: "AI モジュールはオフになっています",
     errors: {
       cancelled: "リクエストをキャンセルしました",
       missingCredential: "選択したプロバイダーの API キーが設定されていません。",

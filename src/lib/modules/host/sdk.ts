@@ -7,6 +7,7 @@ import type { EditorFrameProps, NoteTrailProps, PageFocusTabs } from "./editor-t
 import type { ActionDef, PanelDef, PanelId, PanelRenderProps } from "./panel-types"
 import type { Tab, TabKind, TabTarget } from "./tab-types"
 import type { ModuleManifest, ModulePermission } from "../types"
+import type { PluginAiApi } from "./plugin-ai"
 
 export const AMBY_SDK_VERSION = "0.1.0"
 
@@ -244,6 +245,44 @@ export interface EditorExtensionContribution {
   subscribe?: (listener: () => void) => () => void
 }
 
+// ── Document editor contributions ─────────────────────────────────────────────
+
+/** Document layers whose editor is contributed by a module. */
+export type DocumentEditorLayer = "canvas" | "sketch"
+
+/**
+ * The host owns the file: it loads `value`, saves what `onChange` publishes, and keeps recovery
+ * drafts and conflicts. The editor only draws and edits.
+ */
+export interface DocumentEditorProps {
+  value: string
+  onChange: (value: string) => void
+  /** Call at the first keystroke or stroke, before a delayed `onChange`. */
+  onLocalEdit?: () => void
+  vault: string | null
+  notePath?: string
+  isLocked?: boolean
+  onToggleLock?: () => void
+  onOpenNote?: (file: string) => void
+  treeItems?: TreeItem[]
+}
+
+export interface DocumentEditorContribution {
+  /** A layer accepts an editor only from the module that owns its file format. */
+  layer: DocumentEditorLayer
+  /** Called when the first document of this layer is shown, never on activation. */
+  load: () => Promise<{ default: React.ComponentType<DocumentEditorProps> }>
+}
+
+// ── System dictation ──────────────────────────────────────────────────────────
+
+export interface PluginDictationApi {
+  /** Whether this system has dictation Amby can start (macOS). */
+  isAvailable: () => boolean
+  /** Starts the system's dictation into the focused field. Amby receives no audio. */
+  start: () => Promise<"started" | "unsupported" | "failed">
+}
+
 // ── Workspace event contributions ──────────────────────────────────────────────
 
 export type PathsMovedListener = (vault: string, changes: PathChange[]) => void
@@ -289,6 +328,13 @@ export interface ExtensionApi {
   editorExtensions: {
     register: (contribution: EditorExtensionContribution) => () => void
   }
+  documentEditors: {
+    register: (contribution: DocumentEditorContribution) => () => void
+  }
+  /** The person's own AI models (permission `ai.chat`). Keys and endpoints stay in the host. */
+  ai: PluginAiApi
+  /** The system's dictation (permission `dictation`). */
+  dictation: PluginDictationApi
   workspaceEvents: {
     onPathsMoved: (listener: PathsMovedListener) => () => void
   }
