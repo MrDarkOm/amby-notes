@@ -573,8 +573,6 @@ export const it = {
             "Nessuna versione compatibile del plugin trovata in questo repository GitHub. Controlla il link e la connessione. Non è stato installato nulla.",
           THIRD_PARTY_DISABLED:
             "I plugin di terze parti sono disattivati. Attivali nelle impostazioni dei plugin per usarli.",
-          PERMISSIONS_NOT_APPROVED:
-            "Il plugin non è stato installato: le autorizzazioni non sono state concesse. Non è cambiato nulla.",
           VERSION_NOT_NEWER:
             "Questa versione o una più recente è già installata. Non è cambiato nulla.",
           general:
@@ -940,13 +938,6 @@ export const it = {
       clearRecent: "Svuota",
     },
   },
-  pluginPermissions: {
-    vault_read: "Leggere i file del vault",
-    vault_write: "Modificare i file del vault",
-    editor_insert: "Inserire testo al cursore in una nota aperta",
-    ai_chat: "Inviare messaggi ai modelli di IA che hai collegato",
-    dictation: "Avviare la dettatura di sistema",
-  },
   confirmations: {
     removePlugin: {
       title: "Rimuovere il plugin «{{name}}»?",
@@ -958,11 +949,6 @@ export const it = {
       description:
         "Amby non ha verificato questo plugin di {{author}}, che avrà accesso completo al tuo vault. Installa solo plugin di autori di cui ti fidi.",
       confirm: "Installa",
-    },
-    allowPluginPermissions: {
-      title: "Concedere le autorizzazioni a «{{name}}»?",
-      description: "Il plugin chiede quanto segue. Senza il tuo consenso non verrà installato.",
-      confirm: "Consenti",
     },
     enableThirdPartyPlugins: {
       title: "Consentire i plugin di terze parti?",

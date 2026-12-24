@@ -569,8 +569,6 @@ export const ja = {
             "この GitHub リポジトリに互換性のあるプラグインリリースが見つかりませんでした。リンクと接続を確認してください。インストールは行われていません。",
           THIRD_PARTY_DISABLED:
             "サードパーティ製プラグインは無効です。使用するにはプラグイン設定で有効にしてください。",
-          PERMISSIONS_NOT_APPROVED:
-            "権限が許可されなかったため、プラグインはインストールされませんでした。変更はありません。",
           VERSION_NOT_NEWER:
             "このバージョンか、それより新しいバージョンがすでにインストールされています。変更はありません。",
           general:
@@ -931,13 +929,6 @@ export const ja = {
       clearRecent: "消去",
     },
   },
-  pluginPermissions: {
-    vault_read: "ボールト内のファイルの読み取り",
-    vault_write: "ボールト内のファイルの変更",
-    editor_insert: "開いているノートのカーソル位置へのテキスト挿入",
-    ai_chat: "接続済みの AI モデルへのメッセージ送信",
-    dictation: "システムの音声入力の開始",
-  },
   confirmations: {
     removePlugin: {
       title: "プラグイン「{{name}}」を削除しますか？",
@@ -949,11 +940,6 @@ export const ja = {
       description:
         "{{author}} のこのプラグインは Amby による確認を受けておらず、ボールトに完全にアクセスできます。信頼できる作者のプラグインのみをインストールしてください。",
       confirm: "インストール",
-    },
-    allowPluginPermissions: {
-      title: "「{{name}}」に権限を許可しますか？",
-      description: "プラグインは次の権限を求めています。同意がない場合はインストールされません。",
-      confirm: "許可",
     },
     enableThirdPartyPlugins: {
       title: "サードパーティ製プラグインを許可しますか？",

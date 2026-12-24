@@ -3,16 +3,11 @@ import { AI_MODULE_DEFINITION } from "@/components/workspace/ai/ai-module"
 import { ModuleHost } from "./module-host"
 import { PluginAiError, type PluginAiService } from "./plugin-ai"
 import { QuarantineManager, SafeModeState } from "./safe-mode"
-import { SecurityPermissionError, type ExtensionApi, type ModuleDefinition } from "./sdk"
-import type { ModulePermission } from "../types"
+import { type ExtensionApi, type ModuleDefinition } from "./sdk"
 
 afterEach(() => vi.restoreAllMocks())
 
-async function activate(
-  permissions: ModulePermission[],
-  service: PluginAiService,
-  modules = ["amby.ai", "amby.graph"],
-) {
+async function activate(service: PluginAiService, modules = ["amby.ai", "amby.graph"]) {
   const host = new ModuleHost({
     quarantine: new QuarantineManager(),
     safeMode: new SafeModeState(),
@@ -28,7 +23,7 @@ async function activate(
       publisher: "Test",
       kind: "official",
       minAppVersion: "0.1.10",
-      permissions,
+      permissions: [],
     },
     activate: (value) => {
       api = value
@@ -52,7 +47,7 @@ function service(): PluginAiService {
 describe("plugin AI access", () => {
   it("answers through the host service", async () => {
     const ai = service()
-    const { api } = await activate(["ai.chat"], ai)
+    const { api } = await activate(ai)
     const messages = [{ role: "user" as const, content: "Hi" }]
     await expect(api.ai.listModels()).resolves.toEqual([model])
     await expect(api.ai.chat({ messages, system: "Be brief" })).resolves.toBe("Hello")
@@ -61,18 +56,9 @@ describe("plugin AI access", () => {
     )
   })
 
-  it("needs the declared permission", async () => {
-    const ai = service()
-    const { api } = await activate([], ai)
-    await expect(api.ai.chat({ messages: [] })).rejects.toBeInstanceOf(SecurityPermissionError)
-    await expect(api.ai.listModels()).rejects.toBeInstanceOf(SecurityPermissionError)
-    await expect(api.dictation.start()).rejects.toBeInstanceOf(SecurityPermissionError)
-    expect(ai.chat).not.toHaveBeenCalled()
-  })
-
   it("sends nothing while the person keeps the AI module off", async () => {
     const ai = service()
-    const { api } = await activate(["ai.chat"], ai, ["amby.graph"])
+    const { api } = await activate(ai, ["amby.graph"])
     expect(api.ai.isEnabled()).toBe(false)
     const error = await api.ai.chat({ messages: [] }).catch((caught: unknown) => caught)
     expect(error).toBeInstanceOf(PluginAiError)
@@ -90,7 +76,7 @@ describe("plugin AI access", () => {
           request.signal.addEventListener("abort", () => reject(new PluginAiError("cancelled", "")))
         }),
     )
-    const { host, api } = await activate(["ai.chat"], ai)
+    const { host, api } = await activate(ai)
     const running = api.ai.chat({ messages: [] }).catch((caught: unknown) => caught)
     await host.syncWithWorkspace(["amby.ai"], "/vault")
     expect(signal?.aborted).toBe(true)
@@ -101,7 +87,7 @@ describe("plugin AI access", () => {
 
   it("passes the plugin's own cancellation on", async () => {
     const ai = service()
-    const { api } = await activate(["ai.chat"], ai)
+    const { api } = await activate(ai)
     const controller = new AbortController()
     let signal: AbortSignal | undefined
     vi.mocked(ai.chat).mockImplementation(async (request) => {

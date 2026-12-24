@@ -40,9 +40,8 @@ pub fn install_community_plugin_file(
     app: tauri::AppHandle,
     grants: tauri::State<'_, crate::path_grants::PathGrants>,
     path: String,
-    approved_permissions: Vec<String>,
 ) -> Result<CommunityInstallResult, PluginPackageError> {
-    package_manager::install_community_plugin_file(&app, &grants, path, approved_permissions)
+    package_manager::install_community_plugin_file(&app, &grants, path)
 }
 
 #[tauri::command]
@@ -53,7 +52,6 @@ pub async fn install_community_plugin_from_github(
     version: String,
     expected_module_id: Option<String>,
     automatic: Option<bool>,
-    approved_permissions: Vec<String>,
 ) -> Result<CommunityInstallResult, PluginPackageError> {
     package_manager::install_community_plugin_from_github(
         &app,
@@ -61,7 +59,6 @@ pub async fn install_community_plugin_from_github(
         version,
         expected_module_id,
         automatic.unwrap_or(false),
-        approved_permissions,
     )
     .await
 }

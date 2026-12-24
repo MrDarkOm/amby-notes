@@ -581,8 +581,6 @@ export const es = {
             "No se encontró una versión compatible del complemento en este repositorio de GitHub. Comprueba el enlace y la conexión. No se instaló nada.",
           THIRD_PARTY_DISABLED:
             "Los complementos de terceros están desactivados. Actívalos en los ajustes de Complementos para poder usarlos.",
-          PERMISSIONS_NOT_APPROVED:
-            "El complemento no se instaló: no se concedieron los permisos. No ha cambiado nada.",
           VERSION_NOT_NEWER:
             "Ya está instalada esta versión o una más reciente. No se cambió nada.",
           general:
@@ -945,13 +943,6 @@ export const es = {
       clearRecent: "Borrar",
     },
   },
-  pluginPermissions: {
-    vault_read: "Leer los archivos de tu bóveda",
-    vault_write: "Modificar los archivos de tu bóveda",
-    editor_insert: "Insertar texto en el cursor de una nota abierta",
-    ai_chat: "Enviar mensajes a los modelos de IA que has conectado",
-    dictation: "Iniciar el dictado del sistema",
-  },
   confirmations: {
     removePlugin: {
       title: "¿Eliminar el complemento «{{name}}»?",
@@ -964,11 +955,6 @@ export const es = {
       description:
         "Amby no ha revisado este complemento de {{author}}, que tendrá acceso completo a tu bóveda. Instala solo complementos de autores de confianza.",
       confirm: "Instalar",
-    },
-    allowPluginPermissions: {
-      title: "¿Conceder permisos a «{{name}}»?",
-      description: "El complemento solicita lo siguiente. No se instalará sin tu consentimiento.",
-      confirm: "Permitir",
     },
     enableThirdPartyPlugins: {
       title: "¿Permitir plugins de terceros?",

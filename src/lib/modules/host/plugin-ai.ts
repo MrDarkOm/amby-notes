@@ -61,7 +61,6 @@ export interface PluginAiService {
 }
 
 interface PluginAiGate {
-  requirePermission: () => void
   isEnabled: () => boolean
   getService: () => PluginAiService | null
   /** Aborted when the plugin is turned off. */
@@ -70,7 +69,6 @@ interface PluginAiGate {
 
 export function createPluginAiApi(gate: PluginAiGate): PluginAiApi {
   const service = (): PluginAiService => {
-    gate.requirePermission()
     if (gate.lifetime.aborted) {
       throw new PluginAiError("cancelled", i18n.t("ai.errors.cancelled"))
     }

@@ -25,8 +25,6 @@ struct CommunityManifestJson {
     pub(super) description: String,
     #[serde(default, rename = "authorUrl")]
     pub(super) author_url: Option<String>,
-    #[serde(default)]
-    pub(super) permissions: Vec<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -190,7 +188,6 @@ pub(super) fn build_community_package_from_obsidian_files(
 
     validate_plugin_tokens(raw_manifest.tokens.as_ref())
         .map_err(|error| PluginPackageError::new("INVALID_PACKAGE", error))?;
-    let permissions = community_permissions(&raw_manifest.permissions)?;
 
     let mut files = BTreeMap::new();
     let mut checksums = BTreeMap::new();
@@ -218,7 +215,7 @@ pub(super) fn build_community_package_from_obsidian_files(
         entry: "main.js".to_string(),
         style: style_field,
         tokens: raw_manifest.tokens,
-        permissions,
+        permissions: Vec::new(),
         checksums,
         signature: ModuleSignature {
             key_id: String::new(),
@@ -489,7 +486,6 @@ pub(super) fn normalize_community_manifest(
 
     validate_plugin_tokens(raw.tokens.as_ref())
         .map_err(|error| PluginPackageError::new("INVALID_PACKAGE", error))?;
-    let permissions = community_permissions(&raw.permissions)?;
 
     Ok(ModuleManifest {
         format_version: 1,
@@ -504,7 +500,7 @@ pub(super) fn normalize_community_manifest(
         entry: raw.entry,
         style: raw.style,
         tokens: raw.tokens,
-        permissions,
+        permissions: Vec::new(),
         checksums: BTreeMap::new(),
         signature: ModuleSignature {
             key_id: String::new(),

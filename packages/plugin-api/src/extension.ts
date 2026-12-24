@@ -24,9 +24,6 @@ export type ModulePermission =
   | "external.open"
   | "secrets.use"
   | "background.run"
-  | "ai.chat"
-  | "dictation"
-  | "editor.insert"
   | "ui-panel"
   | "ui-action"
   | "read-notes"
@@ -516,7 +513,7 @@ export interface EditorTarget {
 
 export interface PluginEditorApi {
   /**
-   * The cursor of the note editor the person used last (permission `editor.insert`). Null when no
+   * The cursor of the note editor the person used last. Null when no
    * note is open for editing.
    */
   captureTarget: () => EditorTarget | null
@@ -607,7 +604,9 @@ export type PathsMovedListener = (vault: string, changes: PathChange[]) => void
  */
 export interface ExtensionApi {
   context: ModuleHostContext
+  /** @deprecated Permissions are not checked: always true. */
   hasPermission: (permission: ModulePermission) => boolean
+  /** @deprecated Permissions are not checked: does nothing. */
   requirePermission: (permission: ModulePermission) => void
   /** Whether a capability works in this version and on this system. */
   supports: (capability: PluginCapability) => boolean
@@ -650,13 +649,13 @@ export interface ExtensionApi {
   documentEditors: {
     register: (contribution: DocumentEditorContribution) => () => void
   }
-  /** Text at the cursor of the open note (permission `editor.insert`). */
+  /** Text at the cursor of the open note. */
   editor: PluginEditorApi
-  /** The plugin's own settings, per vault or per device. No permission is needed. */
+  /** The plugin's own settings, per vault or per device. */
   settings: PluginSettingsApi
-  /** The person's own AI models (permission `ai.chat`). Keys and endpoints stay in the host. */
+  /** The person's own AI models. Keys and endpoints stay in the host. */
   ai: PluginAiApi
-  /** The system's dictation (permission `dictation`). */
+  /** The system's dictation. */
   dictation: PluginDictationApi
   workspaceEvents: {
     onPathsMoved: (listener: PathsMovedListener) => () => void

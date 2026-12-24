@@ -44,25 +44,14 @@ A layer accepts an editor only from the module that owns its format: `canvas` fr
 official package is one JavaScript file, so its `load` delays running the editor code but not
 reading the file.
 
-### Permissions
+### What a plugin may do
 
-A plugin gets only the permissions its `manifest.json` lists, whatever `permissions` its code
-exports. A call without the permission fails with `PluginApiError`, code `permissionDenied`; ask
-first with `api.hasPermission("ai.chat")`.
+A plugin runs inside the app with the app's access: there are no permissions to declare or to ask
+for. People are told so before they install a community plugin, and can turn all third-party plugins
+off. Say in your README what your plugin reads, changes and sends, and to whom.
 
-| Permission      | Gives                                           |
-| --------------- | ----------------------------------------------- |
-| `vault.read`    | `api.readFile`                                  |
-| `vault.write`   | `api.writeFile`                                 |
-| `editor.insert` | `api.editor`: put text at the cursor            |
-| `ai.chat`       | `api.ai`: ask the person's own models           |
-| `dictation`     | `api.dictation`: start the dictation of the Mac |
-
-Amby shows a community plugin's permissions in plain words before it is installed. An update that
-asks for more waits for the same consent, and automatic updates leave it alone until the person
-installs it by hand. Unknown names are ignored. Commands and settings need no permission.
-
-Permissions are consent and a predictable refusal, not a sandbox: a plugin runs inside the app.
+`permissions` in the module definition, `api.hasPermission` and `api.requirePermission` remain from
+an earlier design. They are not checked; use an empty list.
 
 ### Commands and shortcuts (`api.commands.registerCommand`)
 
@@ -119,7 +108,7 @@ const stop = api.settings.onChange((scope) => reload(scope))
 
 ### Text at the cursor (`api.editor`)
 
-Needs `editor.insert`. Take the place first, then do the slow work: the place follows the text while
+Take the place first, then do the slow work: the place follows the text while
 the person keeps typing.
 
 ```ts
@@ -150,7 +139,7 @@ works in this version of Amby on this system. An Amby older than these capabilit
 
 ### AI and dictation (`api.ai`, `api.dictation`)
 
-`api.ai` needs the `ai.chat` permission and uses the models the person set up in Amby. The plugin
+`api.ai` uses the models the person set up in Amby. The plugin
 sees model IDs, names and whether a model is local, never endpoints or keys. Command-line agents
 (Claude Code, Codex) are not offered. Requests are refused with code `disabled` while the AI module
 is off, and stop when the plugin is turned off. Without `modelId` the person's default model is
@@ -168,7 +157,7 @@ const answer = await api.ai.chat({
 
 Failures are `PluginAiError` with a stable `code` and a localized `message`.
 
-`api.dictation.start()` needs the `dictation` permission. It asks the system to dictate into the
+`api.dictation.start()` asks the system to dictate into the
 focused field, so focus your field first. It exists on macOS only: check `isAvailable()`. Plugins
 receive no audio; recording and speech recognition are not part of the API yet.
 
@@ -204,15 +193,15 @@ Errors from the host can be checked with `instanceof DatabaseOperationError`,
 
 ### Notices & Operation Errors
 
-| Export                          | Contract                                                                                                                                                                         |
-| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ShownError`                    | Error wrapper carrying already-localized user text (never raw backend messages).                                                                                                 |
-| `operationErrorText(error, t?)` | Maps known storage, database, and project errors to localized user text by stable code.                                                                                          |
-| `projectErrorText(t, error)`    | Convenience wrapper with `t` first for workshop operations.                                                                                                                      |
-| `reportOperationError(error)`   | Logs the stable failure code and returns localized user text.                                                                                                                    |
-| `PluginApiError`                | What the plugin API throws; branch on `code`: `permissionDenied`, `invalidArgument`, `unavailable`, `cancelled`, `tooLarge`, `failed`. Its `message` is English, for developers. |
-| `PluginAiError`                 | Subclass of `PluginApiError` for `api.ai` with a stable `code` and localized `message`.                                                                                          |
-| `NoticeLine`                    | Inline notice component following Amby notice level styling (`info`, `warning`, `error`, `decision`).                                                                            |
+| Export                          | Contract                                                                                                                                                     |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `ShownError`                    | Error wrapper carrying already-localized user text (never raw backend messages).                                                                             |
+| `operationErrorText(error, t?)` | Maps known storage, database, and project errors to localized user text by stable code.                                                                      |
+| `projectErrorText(t, error)`    | Convenience wrapper with `t` first for workshop operations.                                                                                                  |
+| `reportOperationError(error)`   | Logs the stable failure code and returns localized user text.                                                                                                |
+| `PluginApiError`                | What the plugin API throws; branch on `code`: `invalidArgument`, `unavailable`, `cancelled`, `tooLarge`, `failed`. Its `message` is English, for developers. |
+| `PluginAiError`                 | Subclass of `PluginApiError` for `api.ai` with a stable `code` and localized `message`.                                                                      |
+| `NoticeLine`                    | Inline notice component following Amby notice level styling (`info`, `warning`, `error`, `decision`).                                                        |
 
 ### UI Kit & Workspace Chrome
 
@@ -319,7 +308,7 @@ Restart the dev server to change the checkout list, entry paths, or manifest dec
 ```
 
 - **Required fields:** `id`, `name`, `version` (strict SemVer, e.g. `1.0.0`), `minAppVersion` (strict SemVer), `apiVersion` (must be `1`), `author`, `description`.
-- **Optional fields:** `permissions` (a list from [Permissions](#permissions), for example `["editor.insert", "ai.chat"]`), `maxAppVersion` (strict SemVer), `authorUrl` (`http://` or `https://`), and the `tokens` map described below.
+- **Optional fields:** `maxAppVersion` (strict SemVer), `authorUrl` (`http://` or `https://`), and the `tokens` map described below.
 - **Reserved IDs:** built-in module IDs and the `amby.` prefix are reserved and refused for third-party plugins.
 - **API compatibility:** Obsidian plugins are not compatible with Amby; manifests missing `apiVersion` are refused with a clear message.
 

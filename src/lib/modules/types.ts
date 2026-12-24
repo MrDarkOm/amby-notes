@@ -18,9 +18,6 @@ export type ModulePermission =
   | "external.open"
   | "secrets.use"
   | "background.run"
-  | "ai.chat"
-  | "dictation"
-  | "editor.insert"
   | "ui-panel"
   | "ui-action"
   | "read-notes"
@@ -28,18 +25,6 @@ export type ModulePermission =
   | "read-vault-meta"
   | "read-databases"
   | "write-databases"
-
-/**
- * What a third-party plugin can be granted: the permissions the host checks today. The same list
- * stands in `src-tauri/src/package_manager/permissions.rs`; each name has a text in `pluginPermissions`.
- */
-export const COMMUNITY_PERMISSIONS = [
-  "vault.read",
-  "vault.write",
-  "editor.insert",
-  "ai.chat",
-  "dictation",
-] as const satisfies readonly ModulePermission[]
 
 export interface PluginTokenDeclaration {
   kind: "color" | "length" | "shadow" | "font-family"

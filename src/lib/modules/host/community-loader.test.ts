@@ -6,7 +6,7 @@ import { sha256Hex } from "../package-manager/validator"
 import { ModuleHost } from "./module-host"
 import { QuarantineManager, SafeModeState } from "./safe-mode"
 import { SHARED_MODULES_GLOBAL_KEY } from "./shared-modules"
-import { SecurityPermissionError, type ExtensionApi, type ModuleDefinition } from "./sdk"
+import type { ModuleDefinition } from "./sdk"
 
 const ENTRY_SOURCE = "export default { manifest: { id: 'dev.hello' }, activate() {} };"
 const STYLE_SOURCE = ".dev-hello-banner { opacity: 0.9; }"
@@ -315,29 +315,4 @@ it("checks development overrides before the first workspace activation and follo
   await host.syncWithWorkspace([entry.id], "/vault")
   expect(development.deactivate).toHaveBeenCalledOnce()
   expect(host.getModuleDefinition(entry.id)).toBeUndefined()
-})
-
-it("grants the permissions of the verified package, not those the plugin's own code claims", async () => {
-  const bundle = await makeCommunityBundle()
-  bundle.manifest.permissions = ["ai.chat"]
-  let api: ExtensionApi | undefined
-  const def = makeDef("dev.hello", (given) => {
-    api = given
-  })
-  def.manifest.permissions = ["vault.read", "vault.write"]
-  vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:community-rights")
-  vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {})
-  const host = new ModuleHost({
-    quarantine: new QuarantineManager(),
-    safeMode: new SafeModeState(),
-    appVersion: "0.1.10",
-    isThirdPartyPluginsEnabled: () => true,
-    readCommunityBundle: async () => ({ status: "ok", data: bundle }),
-    importBlobModule: async () => ({ default: def }),
-  })
-
-  await host.syncWithWorkspace(["dev.hello"], "/vault")
-  expect(api?.hasPermission("ai.chat")).toBe(true)
-  expect(api?.hasPermission("vault.read")).toBe(false)
-  await expect(api?.readFile("Note.md")).rejects.toBeInstanceOf(SecurityPermissionError)
 })

@@ -300,7 +300,9 @@ export type PluginCapability = "commands" | "editor" | "settings" | "ai" | "dict
 
 export interface ExtensionApi {
   context: ModuleHostContext
+  /** @deprecated Permissions are not checked: always true. */
   hasPermission: (permission: ModulePermission) => boolean
+  /** @deprecated Permissions are not checked: does nothing. */
   requirePermission: (permission: ModulePermission) => void
   /** Whether a capability works in this version and on this system. */
   supports: (capability: PluginCapability) => boolean
@@ -345,13 +347,13 @@ export interface ExtensionApi {
   documentEditors: {
     register: (contribution: DocumentEditorContribution) => () => void
   }
-  /** Text at the cursor of the open note (permission `editor.insert`). */
+  /** Text at the cursor of the open note. */
   editor: PluginEditorApi
-  /** The plugin's own settings, per vault or per device. No permission is needed. */
+  /** The plugin's own settings, per vault or per device. */
   settings: PluginSettingsApi
-  /** The person's own AI models (permission `ai.chat`). Keys and endpoints stay in the host. */
+  /** The person's own AI models. Keys and endpoints stay in the host. */
   ai: PluginAiApi
-  /** The system's dictation (permission `dictation`). */
+  /** The system's dictation. */
   dictation: PluginDictationApi
   workspaceEvents: {
     onPathsMoved: (listener: PathsMovedListener) => () => void

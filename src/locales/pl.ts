@@ -571,8 +571,6 @@ export const pl = {
             "Nie znaleziono zgodnego wydania wtyczki w tym repozytorium GitHub. Sprawdź link i połączenie. Niczego nie zainstalowano.",
           THIRD_PARTY_DISABLED:
             "Wtyczki zewnętrzne są wyłączone. Włącz je w ustawieniach wtyczek, aby z nich korzystać.",
-          PERMISSIONS_NOT_APPROVED:
-            "Wtyczka nie została zainstalowana: nie udzielono jej uprawnień. Nic się nie zmieniło.",
           VERSION_NOT_NEWER: "Ta wersja lub nowsza jest już zainstalowana. Nic się nie zmieniło.",
           general:
             "Nie udało się wykonać operacji na wtyczce. Nic się nie zmieniło. Spróbuj ponownie. Jeśli problem się powtórzy, podaj kod {{code}}.",
@@ -933,13 +931,6 @@ export const pl = {
       clearRecent: "Wyczyść",
     },
   },
-  pluginPermissions: {
-    vault_read: "Odczyt plików w sejfie",
-    vault_write: "Zmiana plików w sejfie",
-    editor_insert: "Wstawianie tekstu przy kursorze w otwartej notatce",
-    ai_chat: "Wysyłanie wiadomości do połączonych przez Ciebie modeli AI",
-    dictation: "Uruchamianie dyktowania systemowego",
-  },
   confirmations: {
     removePlugin: {
       title: "Usunąć wtyczkę „{{name}}”?",
@@ -952,12 +943,6 @@ export const pl = {
       description:
         "Amby nie sprawdziło tej wtyczki autorstwa {{author}}. Otrzyma ona pełny dostęp do Twojego sejfu. Instaluj wtyczki tylko od zaufanych autorów.",
       confirm: "Zainstaluj",
-    },
-    allowPluginPermissions: {
-      title: "Zezwolić wtyczce „{{name}}” na dostęp?",
-      description:
-        "Wtyczka prosi o poniższe uprawnienia. Bez Twojej zgody nie zostanie zainstalowana.",
-      confirm: "Zezwól",
     },
     enableThirdPartyPlugins: {
       title: "Zezwolić na wtyczki innych firm?",

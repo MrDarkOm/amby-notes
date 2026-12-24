@@ -59,8 +59,6 @@
 
 - **Plugin commands, shortcuts and settings** — Commands added by plugins appear in search and in Settings → Shortcuts, where you can give them your own keys. Plugins can keep their own settings, for the vault or only for this computer, and put text at the cursor of the open note in Live Preview and Source; one Undo takes it back.
 
-- **Plugin permissions** — Before installing a community plugin, Amby shows what it asks for, such as reading notes or using your AI models. An update that asks for more waits for your consent. Community plugins installed earlier get their permissions after their next update.
-
 ## Fixes
 
 - **Many open tabs** — In a narrow window the tab you are on now stays in view with its close button, and the other tabs scroll sideways instead of turning into empty gaps.
@@ -215,10 +213,9 @@
 - **Bulk edits from the terminal and AI clients** — a note that cannot be read (locked or damaged) is now listed as failed instead of being skipped in silence, and a filter that finds more than 200 notes says so instead of "unavailable".
 - **Test tooling** — the bundled CLI check knows the current help header, and the large-vault test closes the vault before it opens it again.
 - **Test tooling** — the native UI harness can run plugins from a development folder.
-- **Plugin API design** — `docs/road/plugin-api.md` describes the next plugin capabilities in stages: permissions, hotkeys, text at the cursor, local speech recognition, own tabs, notes, network, AI tools and file formats.
+- **Plugin API design** — `docs/road/plugin-api.md` describes the next plugin capabilities in stages: hotkeys, text at the cursor, local speech recognition, own tabs, notes, network, AI tools and file formats.
 - **Shortcuts in Settings** — on macOS, clicking a shortcut now starts recording at once; before, the keys you pressed could go nowhere.
-- **Plugin permissions are checked** — a plugin gets only the permissions listed in its package; earlier Amby believed the list in the plugin's own code.
-- **Plugin API guide** — `packages/plugin-api/README.md` explains permissions, commands and shortcuts, settings, text at the cursor and error codes, with examples.
+- **Plugin API guide** — `packages/plugin-api/README.md` explains commands and shortcuts, settings, text at the cursor and error codes, with examples.
 - **Test tooling** — the WebKit browser job in CI may run for 35 minutes; the grown suite no longer fitted in 20.
 - **Properties** — a new or converted vault no longer shows "Properties converted to the new format" in every note. The notice appears only when values differed and you may want the old ones.
 - **Crash while typing** — on the desktop, text typed in Live Preview without a pause reached neither the file nor the recovery draft, so a crash lost everything since the last pause. The draft now follows nonstop typing about once a second, without slowing it in a note of 10,000 blocks.

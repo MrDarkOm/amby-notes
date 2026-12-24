@@ -16,7 +16,7 @@ export interface EditorTarget {
 
 export interface PluginEditorApi {
   /**
-   * The cursor of the note editor the person used last (permission `editor.insert`). Null when no
+   * The cursor of the note editor the person used last. Null when no
    * note is open for editing.
    */
   captureTarget: () => EditorTarget | null
@@ -54,27 +54,23 @@ export class EditorTargetRegistry {
 
 export const editorTargets = new EditorTargetRegistry()
 
-interface PluginEditorGate {
-  requirePermission: () => void
+export function createPluginEditorApi(
   /** Aborted when the plugin is turned off. */
-  lifetime: AbortSignal
-}
-
-export function createPluginEditorApi(gate: PluginEditorGate): PluginEditorApi {
+  lifetime: AbortSignal,
+): PluginEditorApi {
   return {
     captureTarget: () => {
-      gate.requirePermission()
-      if (gate.lifetime.aborted) return null
+      if (lifetime.aborted) return null
       const target = editorTargets.capture()
       if (!target) return null
       let released = false
       const release = () => {
         if (released) return
         released = true
-        gate.lifetime.removeEventListener("abort", release)
+        lifetime.removeEventListener("abort", release)
         target.release()
       }
-      gate.lifetime.addEventListener("abort", release, { once: true })
+      lifetime.addEventListener("abort", release, { once: true })
       return {
         noteId: target.noteId,
         release,

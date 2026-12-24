@@ -1673,65 +1673,6 @@ fn community_zip_install_and_loader_respect_global_switch_and_styles() {
     );
 }
 
-fn community_package(version: &str, permissions: &str) -> PreparedPluginPackage {
-    let app_ver = env!("CARGO_PKG_VERSION");
-    build_community_package_from_obsidian_files(
-        &format!(
-            r#"{{"id":"example.rights","name":"Rights","version":"{version}","minAppVersion":"{app_ver}","apiVersion":1,"author":"Dev","description":"d"{permissions}}}"#
-        ),
-        "export default {};".into(),
-        None,
-        "github:owner/rights".into(),
-        app_ver,
-        None,
-    )
-    .unwrap()
-}
-
-#[test]
-fn community_permissions_keep_known_names_once_and_refuse_oversized_lists() {
-    let package = community_package(
-        "1.0.0",
-        r#","permissions":["ai.chat","network","vault.read","ai.chat","future.thing"]"#,
-    );
-    assert_eq!(package.manifest.permissions, ["vault.read", "ai.chat"]);
-    assert!(community_package("1.0.0", "")
-        .manifest
-        .permissions
-        .is_empty());
-
-    let code = |names: Vec<String>| community_permissions(&names).unwrap_err().code;
-    assert_eq!(code(vec!["x".into(); 65]), "INVALID_PACKAGE");
-    assert_eq!(code(vec!["x".repeat(65)]), "INVALID_PACKAGE");
-    assert_eq!(code(vec![String::new()]), "INVALID_PACKAGE");
-}
-
-#[test]
-fn community_install_and_update_need_approval_of_added_permissions_only() {
-    let root = Fixture::new();
-    let first = community_package("1.0.0", r#","permissions":["vault.read"]"#);
-    let refused = require_approved_permissions(&root.0, &first, &[]).unwrap_err();
-    assert_eq!(refused.code, "PERMISSIONS_NOT_APPROVED");
-    assert_eq!(refused.permissions, ["vault.read"]);
-    assert_eq!(refused.plugin_name.as_deref(), Some("Rights"));
-    require_approved_permissions(&root.0, &first, &["vault.read".into()]).unwrap();
-    publish_prepared_package_at(
-        &root.0,
-        first,
-        OFFICIAL_ED25519_KEY_ID,
-        OFFICIAL_ED25519_PUBLIC_KEY_HEX,
-    )
-    .unwrap();
-    let loaded = read_community_module_at(&root.0, "example.rights", true).unwrap();
-    assert_eq!(loaded.manifest.permissions, ["vault.read"]);
-
-    let same = community_package("1.1.0", r#","permissions":["vault.read"]"#);
-    require_approved_permissions(&root.0, &same, &[]).unwrap();
-    let more = community_package("1.1.0", r#","permissions":["vault.read","ai.chat"]"#);
-    let refused = require_approved_permissions(&root.0, &more, &[]).unwrap_err();
-    assert_eq!(refused.permissions, ["ai.chat"]);
-}
-
 #[test]
 fn amby_pkg_classification_distinguishes_signed_allowlisted_official_from_community() {
     let signer = TestSigner::new();

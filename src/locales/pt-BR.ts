@@ -574,8 +574,6 @@ export const ptBR = {
             "Não foi encontrada uma versão compatível do plugin neste repositório do GitHub. Verifique o link e a conexão. Nada foi instalado.",
           THIRD_PARTY_DISABLED:
             "Os plugins de terceiros estão desativados. Ative-os nas configurações de plugins para usá-los.",
-          PERMISSIONS_NOT_APPROVED:
-            "O plugin não foi instalado: as permissões não foram concedidas. Nada mudou.",
           VERSION_NOT_NEWER: "Esta versão ou uma mais recente já está instalada. Nada mudou.",
           general:
             "A ação no plugin falhou. Nada foi alterado. Tente novamente; se falhar de novo, informe o código: {{code}}.",
@@ -936,13 +934,6 @@ export const ptBR = {
       clearRecent: "Limpar",
     },
   },
-  pluginPermissions: {
-    vault_read: "Ler arquivos do seu cofre",
-    vault_write: "Alterar arquivos do seu cofre",
-    editor_insert: "Inserir texto no cursor em uma nota aberta",
-    ai_chat: "Enviar mensagens aos modelos de IA que você conectou",
-    dictation: "Iniciar o ditado do sistema",
-  },
   confirmations: {
     removePlugin: {
       title: "Remover o plugin “{{name}}”?",
@@ -954,11 +945,6 @@ export const ptBR = {
       description:
         "O Amby não verificou este plugin de {{author}}. Ele terá acesso total ao seu cofre. Instale apenas plugins de autores em quem você confia.",
       confirm: "Instalar",
-    },
-    allowPluginPermissions: {
-      title: "Conceder permissões a “{{name}}”?",
-      description: "O plugin pede o seguinte. Ele não será instalado sem o seu consentimento.",
-      confirm: "Permitir",
     },
     enableThirdPartyPlugins: {
       title: "Permitir plugins de terceiros?",

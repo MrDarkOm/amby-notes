@@ -212,7 +212,7 @@ export interface PluginApiErrorConstructor {
   readonly prototype: PluginApiErrorLike
 }
 
-/** What the plugin API throws, also when a permission is missing. Branch on `code`. */
+/** What the plugin API throws. Branch on `code`. */
 export const PluginApiError = hostError<PluginApiErrorConstructor>("PluginApiError")
 
 export interface PluginAiErrorLike extends Error {

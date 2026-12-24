@@ -133,7 +133,6 @@ export type InstallErrorCode =
   | "RELEASE_NOT_FOUND"
   | "THIRD_PARTY_DISABLED"
   | "VERSION_NOT_NEWER"
-  | "PERMISSIONS_NOT_APPROVED"
 
 export interface InstallResult {
   success: boolean

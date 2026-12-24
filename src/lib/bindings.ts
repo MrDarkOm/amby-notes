@@ -475,8 +475,8 @@ export const commands = {
 	readVerifiedOfficialModule: (moduleId: string, options?: InvokeOptions) => typedError<VerifiedOfficialModuleBundle, string>(__TAURI_INVOKE("read_verified_official_module", { moduleId }, options)),
 	pickPluginPackageFile: (options?: InvokeOptions) => typedError<string | null, string>(__TAURI_INVOKE("pick_plugin_package_file", undefined, options)),
 	inspectCommunityPluginFile: (path: string, options?: InvokeOptions) => typedError<CommunityPluginPreview, PluginPackageError>(__TAURI_INVOKE("inspect_community_plugin_file", { path }, options)),
-	installCommunityPluginFile: (path: string, approvedPermissions: string[], options?: InvokeOptions) => typedError<CommunityInstallResult, PluginPackageError>(__TAURI_INVOKE("install_community_plugin_file", { path, approvedPermissions }, options)),
-	installCommunityPluginFromGithub: (repo: string, version: string, expectedModuleId: string | null, automatic: boolean | null, approvedPermissions: string[], options?: InvokeOptions) => typedError<CommunityInstallResult, PluginPackageError>(__TAURI_INVOKE("install_community_plugin_from_github", { repo, version, expectedModuleId, automatic, approvedPermissions }, options)),
+	installCommunityPluginFile: (path: string, options?: InvokeOptions) => typedError<CommunityInstallResult, PluginPackageError>(__TAURI_INVOKE("install_community_plugin_file", { path }, options)),
+	installCommunityPluginFromGithub: (repo: string, version: string, expectedModuleId: string | null, automatic: boolean | null, options?: InvokeOptions) => typedError<CommunityInstallResult, PluginPackageError>(__TAURI_INVOKE("install_community_plugin_from_github", { repo, version, expectedModuleId, automatic }, options)),
 	readCommunityModule: (moduleId: string, options?: InvokeOptions) => typedError<VerifiedCommunityModuleBundle, PluginPackageError>(__TAURI_INVOKE("read_community_module", { moduleId }, options)),
 	pickDevelopmentPlugin: (options?: InvokeOptions) => typedError<DevelopmentPluginSelection | null, PluginPackageError>(__TAURI_INVOKE("pick_development_plugin", undefined, options)),
 	connectDevelopmentPlugin: (token: string, options?: InvokeOptions) => typedError<null, PluginPackageError>(__TAURI_INVOKE("connect_development_plugin", { token }, options)),
@@ -2487,10 +2487,6 @@ export type PlotLinksTarget =
 export type PluginPackageError = {
 	code: string,
 	detail: string,
-	/**  Permissions still to be approved; only with `PERMISSIONS_NOT_APPROVED`. */
-	permissions?: string[],
-	/**  The name in the refused package; only with `PERMISSIONS_NOT_APPROVED`. */
-	pluginName?: string | null,
 };
 
 export type PluginRegistryEntry = {

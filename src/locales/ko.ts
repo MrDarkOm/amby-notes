@@ -556,8 +556,6 @@ export const ko = {
             "이 GitHub 저장소에서 호환되는 플러그인 릴리스를 찾지 못했습니다. 링크와 네트워크 연결을 확인하세요. 설치된 항목은 없습니다.",
           THIRD_PARTY_DISABLED:
             "타사 플러그인이 꺼져 있습니다. 사용하려면 플러그인 설정에서 켜세요.",
-          PERMISSIONS_NOT_APPROVED:
-            "권한이 허용되지 않아 플러그인을 설치하지 않았습니다. 변경된 내용은 없습니다.",
           VERSION_NOT_NEWER:
             "이 버전 또는 더 최신 버전이 이미 설치되어 있습니다. 변경 사항은 없습니다.",
           general:
@@ -914,13 +912,6 @@ export const ko = {
       clearRecent: "지우기",
     },
   },
-  pluginPermissions: {
-    vault_read: "보관함의 파일 읽기",
-    vault_write: "보관함의 파일 변경",
-    editor_insert: "열린 노트의 커서 위치에 텍스트 삽입",
-    ai_chat: "연결한 AI 모델에 메시지 보내기",
-    dictation: "시스템 받아쓰기 시작",
-  },
   confirmations: {
     removePlugin: {
       title: "‘{{name}}’ 플러그인을 제거할까요?",
@@ -933,11 +924,6 @@ export const ko = {
       description:
         "Amby에서 {{author}}의 이 플러그인을 검토하지 않았으며, 이 플러그인은 보관함에 완전히 접근할 수 있습니다. 신뢰하는 제작자의 플러그인만 설치하세요.",
       confirm: "설치",
-    },
-    allowPluginPermissions: {
-      title: "‘{{name}}’에 권한을 허용할까요?",
-      description: "플러그인이 다음 권한을 요청합니다. 동의하지 않으면 설치되지 않습니다.",
-      confirm: "허용",
     },
     enableThirdPartyPlugins: {
       title: "타사 플러그인을 허용할까요?",

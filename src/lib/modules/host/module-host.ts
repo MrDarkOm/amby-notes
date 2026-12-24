@@ -12,7 +12,7 @@ import { createPluginEditorApi } from "./editor-targets"
 import { PluginCommandRegistry } from "./plugin-commands"
 import { createPluginSettingsApi, type PluginSettingsService } from "./plugin-settings"
 import { startSystemDictation, systemDictationAvailable } from "@/lib/ai"
-import type { ModuleManifest, ModulePermission, PluginTokenDeclaration } from "../types"
+import type { ModuleManifest, PluginTokenDeclaration } from "../types"
 import { create } from "zustand"
 import packageJson from "../../../../package.json"
 import { findModule } from "@/lib/modules/catalog"
@@ -34,7 +34,7 @@ import {
   isTrustedOfficialRendererModule,
 } from "./execution-policy"
 import { isBuiltinModuleId, isReservedCommunityPluginId, toCanonicalModuleId } from "../types"
-import { CapabilityBroker } from "./capability-broker"
+import { readVaultFile, writeVaultFile } from "./capability-broker"
 import {
   CommandContributionRegistry,
   DocumentEditorRegistry,
@@ -236,8 +236,6 @@ export class ModuleHost {
   private definitions = new Map<string, ModuleDefinition>()
   private loadedCommunityIds = new Set<string>()
   private moduleStyles = new Map<string, string>()
-  /** Permissions of the verified package. What the plugin's own code claims grants nothing. */
-  private grantedPermissions = new Map<string, ModulePermission[]>()
   private declaredTokens = new Map<string, Record<string, PluginTokenDeclaration>>()
   private activePluginTokens = new Map<string, Record<string, PluginTokenDeclaration>>()
   private pluginTokenStyles = new Map<string, HTMLStyleElement>()
@@ -372,12 +370,9 @@ export class ModuleHost {
     def: ModuleDefinition,
     styleSource?: string | null,
     tokenSource = def.manifest.tokens,
-    permissions?: ModulePermission[],
   ): void {
     const canonicalId = toCanonicalModuleId(def.manifest.id)
     this.definitions.set(canonicalId, def)
-    if (permissions) this.grantedPermissions.set(canonicalId, permissions)
-    else this.grantedPermissions.delete(canonicalId)
     const tokens = validatePluginTokens(canonicalId, tokenSource)
     if (tokens && Object.keys(tokens).length) this.declaredTokens.set(canonicalId, tokens)
     else this.declaredTokens.delete(canonicalId)
@@ -454,8 +449,6 @@ export class ModuleHost {
 
   createExtensionApi(def: ModuleDefinition, context: ModuleHostContext): ExtensionApi {
     const canonicalId = toCanonicalModuleId(def.manifest.id)
-    const permissions = this.grantedPermissions.get(canonicalId) ?? def.manifest.permissions
-    const broker = new CapabilityBroker({ ...def.manifest, permissions }, context)
     const plugin = !isBuiltinModuleId(canonicalId)
     this.moduleLifetimes.get(canonicalId)?.abort()
     const lifetime = new AbortController()
@@ -463,14 +456,15 @@ export class ModuleHost {
 
     return {
       context,
-      hasPermission: (p) => broker.hasPermission(p),
-      requirePermission: (p) => broker.requirePermission(p),
+      // Plugins run with the access of the app; the warning before the install says so.
+      hasPermission: () => true,
+      requirePermission: () => {},
       supports: (capability) =>
         capability === "dictation"
           ? systemDictationAvailable()
           : ["commands", "editor", "settings", "ai"].includes(capability),
-      readFile: (relPath) => broker.readFile(relPath),
-      writeFile: (relPath, contents) => broker.writeFile(relPath, contents),
+      readFile: (relPath) => readVaultFile(context, relPath),
+      writeFile: (relPath, contents) => writeVaultFile(context, relPath, contents),
       i18n: {
         addResources: (lang, bundle) => {
           i18n.addResourceBundle(lang, canonicalId, bundle, true, true)
@@ -546,10 +540,7 @@ export class ModuleHost {
             canonicalId,
           ),
       },
-      editor: createPluginEditorApi({
-        requirePermission: () => broker.requirePermission("editor.insert"),
-        lifetime: lifetime.signal,
-      }),
+      editor: createPluginEditorApi(lifetime.signal),
       settings: createPluginSettingsApi({
         moduleId: canonicalId,
         hasVault: context.vault !== null,
@@ -557,7 +548,6 @@ export class ModuleHost {
         lifetime: lifetime.signal,
       }),
       ai: createPluginAiApi({
-        requirePermission: () => broker.requirePermission("ai.chat"),
         isEnabled: () => this.activeModules.has("amby.ai"),
         getService: () => this.aiService,
         lifetime: lifetime.signal,
@@ -565,7 +555,6 @@ export class ModuleHost {
       dictation: {
         isAvailable: systemDictationAvailable,
         start: async () => {
-          broker.requirePermission("dictation")
           try {
             return (await startSystemDictation()) ? "started" : "unsupported"
           } catch (error) {
@@ -652,7 +641,7 @@ export class ModuleHost {
     entrySource: string,
     styleSource: string | null,
     isCommunity: boolean,
-    manifest: Pick<ModuleManifest, "tokens" | "permissions">,
+    tokens: ModuleManifest["tokens"],
   ): Promise<ModuleDefinition | null> {
     try {
       const { installSharedModulesRegistry } = await import("./shared-modules")
@@ -675,7 +664,7 @@ export class ModuleHost {
       if (isCommunity) {
         this.loadedCommunityIds.add(canonicalId)
       }
-      this.registerModule(def, styleSource, manifest.tokens ?? {}, manifest.permissions)
+      this.registerModule(def, styleSource, tokens ?? {})
       return def
     } catch (error) {
       if (!this.developmentPlugins.has(canonicalId)) {
@@ -711,7 +700,6 @@ export class ModuleHost {
 
     const normalizedManifest = {
       ...bundle.manifest,
-      permissions: bundle.manifest.permissions as ModulePermission[],
       apiVersion: bundle.manifest.apiVersion ?? undefined,
       maxAppVersion: bundle.manifest.maxAppVersion ?? undefined,
       style: bundle.manifest.style ?? undefined,
@@ -743,7 +731,7 @@ export class ModuleHost {
       bundle.entrySource,
       bundle.styleSource,
       false,
-      normalizedManifest,
+      normalizedManifest.tokens,
     )
   }
 
@@ -778,7 +766,6 @@ export class ModuleHost {
 
     const normalizedManifest = {
       ...bundle.manifest,
-      permissions: bundle.manifest.permissions as ModulePermission[],
       apiVersion: bundle.manifest.apiVersion ?? undefined,
       maxAppVersion: bundle.manifest.maxAppVersion ?? undefined,
       style: bundle.manifest.style ?? undefined,
@@ -813,7 +800,7 @@ export class ModuleHost {
       bundle.entrySource,
       bundle.styleSource,
       true,
-      normalizedManifest,
+      normalizedManifest.tokens,
     )
   }
 

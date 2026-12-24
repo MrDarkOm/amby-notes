@@ -580,8 +580,6 @@ export const fr = {
             "Aucune version compatible du plugin n’a été trouvée dans ce dépôt GitHub. Vérifiez le lien et la connexion. Rien n’a été installé.",
           THIRD_PARTY_DISABLED:
             "Les plugins tiers sont désactivés. Activez-les dans les réglages des plugins pour les utiliser.",
-          PERMISSIONS_NOT_APPROVED:
-            "Le plugin n’a pas été installé : ses autorisations n’ont pas été accordées. Rien n’a changé.",
           VERSION_NOT_NEWER:
             "Cette version ou une version plus récente est déjà installée. Rien n’a changé.",
           general:
@@ -947,13 +945,6 @@ export const fr = {
       clearRecent: "Effacer",
     },
   },
-  pluginPermissions: {
-    vault_read: "Lire les fichiers de votre coffre",
-    vault_write: "Modifier les fichiers de votre coffre",
-    editor_insert: "Insérer du texte au curseur dans une note ouverte",
-    ai_chat: "Envoyer des messages aux modèles d’IA que vous avez connectés",
-    dictation: "Démarrer la dictée du système",
-  },
   confirmations: {
     removePlugin: {
       title: "Supprimer le plugin « {{name}} » ?",
@@ -966,11 +957,6 @@ export const fr = {
       description:
         "Ce plugin de {{author}} n’a pas été vérifié par Amby. Il aura un accès complet à votre coffre. Installez uniquement des plugins d’auteurs en qui vous avez confiance.",
       confirm: "Installer",
-    },
-    allowPluginPermissions: {
-      title: "Accorder des autorisations à « {{name}} » ?",
-      description: "Le plugin demande ce qui suit. Il ne sera pas installé sans votre accord.",
-      confirm: "Autoriser",
     },
     enableThirdPartyPlugins: {
       title: "Autoriser les plugins tiers ?",

@@ -5,9 +5,8 @@ import { PluginApiError } from "./plugin-error"
 import type { PluginSettingsService } from "./plugin-settings"
 import { QuarantineManager, SafeModeState } from "./safe-mode"
 import type { ExtensionApi } from "./sdk"
-import type { ModulePermission } from "../types"
 
-async function activate(permissions: ModulePermission[] = [], vault: string | null = "/vault") {
+async function activate(vault: string | null = "/vault") {
   const host = new ModuleHost({
     quarantine: new QuarantineManager(),
     safeMode: new SafeModeState(),
@@ -30,7 +29,7 @@ async function activate(permissions: ModulePermission[] = [], vault: string | nu
       publisher: "Test",
       kind: "official",
       minAppVersion: "0.1.10",
-      permissions,
+      permissions: [],
     },
     activate: (value) => {
       api = value
@@ -94,7 +93,7 @@ describe("plugin settings", () => {
     )
     await host.syncWithWorkspace([], "/vault")
     await expect(api.settings.read("device")).rejects.toEqual(code("cancelled"))
-    const closed = await activate([], null)
+    const closed = await activate(null)
     await expect(closed.api.settings.read("vault")).rejects.toEqual(code("unavailable"))
     await expect(closed.api.settings.read("device")).resolves.toEqual({})
   })
@@ -114,11 +113,8 @@ describe("plugin settings", () => {
 })
 
 describe("plugin editor target", () => {
-  it("needs the permission, and lets go of the place when the plugin is turned off", async () => {
-    const denied = await activate()
-    expect(() => denied.api.editor.captureTarget()).toThrow(PluginApiError)
-
-    const { host, api } = await activate(["editor.insert"])
+  it("follows the editor used last and lets go of the place when the plugin is turned off", async () => {
+    const { host, api } = await activate()
     expect(api.editor.captureTarget()).toBeNull()
     const target: EditorTarget = {
       noteId: "n1",
@@ -141,6 +137,13 @@ describe("plugin editor target", () => {
       port.unregister()
     }
   })
+})
+
+it("does not check permissions: a plugin runs with the access of the app", async () => {
+  const { api } = await activate()
+  expect(api.hasPermission("vault.write")).toBe(true)
+  expect(() => api.requirePermission("vault.write")).not.toThrow()
+  await expect(api.readFile("../outside.md")).rejects.toThrow("Path traversal")
 })
 
 it("answers which capabilities this app has", async () => {

@@ -5,33 +5,35 @@ exists today is described in the [package README](../../packages/plugin-api/READ
 is in [plugins.md](plugins.md); target security rules are in [modules.md](modules.md) §7–§11.
 
 Owner decisions so far: dictation produces **text only**; recorded audio is **not stored**; a **local**
-speech model is preferred; Canvas and Excalidraw should leave the app as plugins.
+speech model is preferred; plugins may receive sound from the microphone, with a warning and a setting
+that forbids it for all or for chosen plugins (2026-12-24);
+**no permissions**: like Obsidian, one plain warning before a third-party plugin (2026-12-24); Canvas and Excalidraw should leave the app as plugins.
 
 ## 1. What a plugin could not do before this plan
 
-| Wanted                             | What stops it                                                                                                |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Ask for a permission as community  | The manifest's list was dropped, while the list in the plugin's own code was believed: consent meant nothing |
-| Put text at the cursor             | Only a ProseMirror bridge (`TiptapPluginBridge`); nothing for Source mode                                    |
-| Have a hotkey                      | `SHORTCUT_DEFINITIONS` is a fixed list; `api.commands` adds dock buttons only                                |
-| Keep its own settings              | It must read and write the whole `workspace.json` by itself                                                  |
-| Add its own panel or tab           | `PanelId` and `TabKind` are closed unions; only the Workshop has names there                                 |
-| React to a note being opened/saved | The only event is `onPathsMoved`                                                                             |
-| Work with images and attachments   | `readFile`/`writeFile` are text only                                                                         |
-| Record and recognize speech        | No microphone capture in the app; only the system dictation of macOS                                         |
-| Reach a web service                | CSP `connect-src 'self'`; the `network` permission exists by name only                                       |
-| Add a file format                  | `md`/`canvas`/`excalidraw` are written into scan, tree, bundle, trash and mutation code in Rust              |
-| Give the AI a new tool             | Tools are fixed in the host                                                                                  |
+| Wanted                             | What stops it                                                                                   |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Put text at the cursor             | Only a ProseMirror bridge (`TiptapPluginBridge`); nothing for Source mode                       |
+| Have a hotkey                      | `SHORTCUT_DEFINITIONS` is a fixed list; `api.commands` adds dock buttons only                   |
+| Keep its own settings              | It must read and write the whole `workspace.json` by itself                                     |
+| Add its own panel or tab           | `PanelId` and `TabKind` are closed unions; only the Workshop has names there                    |
+| React to a note being opened/saved | The only event is `onPathsMoved`                                                                |
+| Work with images and attachments   | `readFile`/`writeFile` are text only                                                            |
+| Record and recognize speech        | No microphone capture in the app; only the system dictation of macOS                            |
+| Reach a web service                | CSP `connect-src 'self'`                                                                        |
+| Add a file format                  | `md`/`canvas`/`excalidraw` are written into scan, tree, bundle, trash and mutation code in Rust |
+| Give the AI a new tool             | Tools are fixed in the host                                                                     |
 
 ## 2. Rules for every new capability
 
-1. **The host does the dangerous part, the plugin gets the result.** Keys, audio, file handles, model
+1. **The host does the dangerous part, the plugin gets the result.** Keys, file handles, model
    files and raw generation/revision arguments never cross into plugin code.
-2. **A permission is consent and a predictable refusal, not a sandbox.** Plugins run in the main
-   renderer; hostile code could go around the API. The interface must not claim otherwise. The
-   warning before a community plugin stays as it is.
+2. **Plugins are trusted, and people are told so.** Plugins run in the main renderer with the access
+   of the app, as in Obsidian. A list of permissions would promise a protection that is not there, so
+   there is none. The warning before the install says in plain words what a plugin can do, and grows
+   with the API: microphone and network are added to it when they arrive.
 3. **Refusal is a normal result.** Every call fails with `PluginApiError` and a stable `code`
-   (`permissionDenied`, `unavailable`, `cancelled`, `conflict`, `notFound`, `tooLarge`, `failed`).
+   (`unavailable`, `cancelled`, `conflict`, `notFound`, `tooLarge`, `failed`).
    No raw system text reaches the plugin or the person.
 4. **Everything ends with the plugin.** Registrations, subscriptions, requests and recordings belong
    to its lifetime (`moduleLifetimes`) and stop when it is switched off or the vault is closed.
@@ -50,7 +52,7 @@ Each stage is useful alone and can be released alone.
 
 | #   | Stage                                              | Size   | Opens the way for                     |
 | --- | -------------------------------------------------- | ------ | ------------------------------------- |
-| 0   | Permissions that arrive, one error type            | small  | everything below for other authors    |
+| 0   | One error type                                     | small  | everything below for other authors    |
 | 1   | Commands and hotkeys, settings, text at the cursor | medium | the voice plugin, most small plugins  |
 | 2   | Speech: local model, dictation                     | large  | the voice plugin                      |
 | 3   | Excalidraw as a package                            | medium | a smaller app; proof of the board API |
@@ -63,14 +65,11 @@ Each stage is useful alone and can be released alone.
 Excalidraw does not wait for stage 8: `.canvas` and `.excalidraw` stay **known to the core** forever,
 so the files are listed, moved, trashed and synced without the plugin. Only the editor leaves.
 
-### Stage 0 · Permissions that arrive — done
+### Stage 0 · One error type — done
 
-- Rust keeps the declared `permissions` of a community package (known names only, bounded length),
-  and the host grants exactly those. Before, `ModuleHost` believed the list in the plugin's own code.
-- Install and update are refused with `PERMISSIONS_NOT_APPROVED` until the person has agreed to the
-  added permissions, listed in plain words. Automatic updates never ask; they leave the update.
-- Plugins installed before this change have no permissions until they are updated.
 - `PluginApiError` is exported at run time; `PluginAiError` is its subclass.
+- Checked permissions with consent at install were built and removed on 2026-12-24 (owner decision).
+  `api.hasPermission` always answers true; the `permissions` of a manifest are ignored.
 
 ### Stage 1 · Commands, settings, text at the cursor — done
 
@@ -123,7 +122,7 @@ interface PluginSpeechApi {
   >
   /** The host's own dialog: explains, downloads the model, asks for the microphone. */
   openSetup(): Promise<void>
-  /** Permission: `speech.transcribe`. One recording in the app at a time. */
+  /** One recording in the app at a time. */
   start(options?: { language?: string }): Promise<SpeechSession>
 }
 interface SpeechSession {
@@ -135,8 +134,35 @@ interface SpeechSession {
 }
 ```
 
-There is deliberately no access to sound and no "keep the recording" option. If that is wanted later,
-it is a separate permission.
+#### Sound for plugins
+
+Owner decision, 2026-12-24: a plugin may also record sound itself, for example for a voice note or its
+own recognition. This is separate from `api.speech`, which gives text only.
+
+```ts
+interface PluginMicrophoneApi {
+  /** Rejects with `forbidden` when Settings do not allow the microphone. */
+  start(options: { onAudio: (samples: Float32Array) => void }): Promise<MicrophoneSession>
+}
+interface MicrophoneSession {
+  readonly sampleRate: number
+  onEnd(listener: (reason: "stopped" | "forbidden" | "deviceLost") => void): () => void
+  stop(): void
+}
+```
+
+- **Warning:** the text before the install adds that a plugin can record the microphone and save or
+  send what it hears. There is no second question; the indicator shows every recording.
+- **Settings → Security → Microphone:** one switch for all plugins and one for each plugin that has
+  used the microphone. Turning a switch off ends a running recording at
+  once. The choice is kept on this computer, not in the vault.
+- **Amby stores no sound.** What a plugin does with the samples is up to the plugin.
+- **One recorder:** the capture below serves both APIs, so the indicator, the limits of the session and
+  the switches are the same. The web view still gets no `getUserMedia`.
+- **What the switches can promise:** plugins share the window of the app, so the switch of one plugin
+  stops the API, not hostile code that calls the app's commands or poses as another plugin. The
+  switch for all is therefore checked in Rust at every start, and turning it back on needs a
+  confirmation outside the web view. The interface must describe the two accordingly.
 
 GigaAM v4 does not transcribe live in this engine. Text therefore appears **phrase by phrase**: a
 small voice detector finds a pause, the finished phrase is recognized and handed over.
@@ -144,7 +170,7 @@ small voice detector finds a pause, the finished phrase is recognized and handed
 #### Host side
 
 - **Capture** is in Rust (`cpal`, mono, 16 kHz), not `getUserMedia`: the web view gets no microphone
-  right, so no plugin can listen by itself.
+  right, so every recording passes the switches and the indicator.
 - **Sound lives in memory only**: at most 10 minutes (about 38 MB), cleared after recognition or
   cancel; never in a log, crash report, recovery data or the vault. Logs get duration and error code.
 - **The host shows the recording indicator** with Stop, whatever the plugin draws. Closing the vault,
@@ -200,7 +226,7 @@ platform or the delay after a phrase is above 1.5 s on the owner's Mac.
 - `api.menus.register({ place: "note" | "editorSelection" | "attachment", … })`.
 - `api.events.on(name, listener)`: `noteOpened`, `noteSaved`, `noteCreated`, `noteTrashed`,
   `vaultChanged`. Events carry an id and a path, never content; they arrive after the fact, grouped,
-  and cannot delay or cancel saving. Permission `vault.watch`.
+  and cannot delay or cancel saving.
 
 ### Stage 5 · Notes and attachments
 
@@ -219,17 +245,17 @@ api.attachments.add(noteId, { name, bytes }): Promise<{ path: string }>
 
 ### Stage 6 · Network and secrets
 
-- The manifest lists `network: ["api.example.com"]`; the install screen shows the domains. A plugin
-  calls `api.network.fetch`; Rust makes the request: HTTPS only, exact host, every redirect checked,
-  private addresses refused, no cookies, limits on size and time. CSP stays closed.
+- `api.network.fetch` to any address; Rust makes the request, so there are no CORS refusals: no
+  cookies, limits on size and time. The CSP of the window stays closed. The warning before the install
+  adds that a plugin can send data to the internet. This stage may go before stage 2.
 - `api.secrets.set/has/remove` keep a key in the system keychain. It can be used only as
-  `{{secret:name}}` in a header of a request to a declared domain; there is no `get`.
+  `{{secret:name}}` in a header of a request; there is no `get`.
 
 ### Stage 7 · Tools for the AI
 
 `api.ai.registerTool({ id, description, inputSchema, effect: "read" | "write", run })`. The tool goes
 through the same approval, log and policy as built-in ones ([ai.md](ai.md), stage 8); its rights are the
-intersection of the plugin's permissions, the current grant and the person's policy. Results are
+intersection of the current grant and the person's policy. Results are
 treated as untrusted text. This waits for the harness of `ai.md`; there is no temporary bypass.
 
 ### Stage 8 · New file formats
@@ -244,7 +270,7 @@ compatibility tests and older synced devices come first. Do it when a real plugi
 ## 4. What stays closed
 
 Direct Tauri `invoke`, shell and programs, native libraries inside a package, paths outside the vault,
-`.amby/` internals, reading secrets, raw microphone sound, hooks that can block or change a save.
+`.amby/` internals, reading secrets, hooks that can block or change a save.
 
 ## 5. Checks
 
@@ -254,7 +280,7 @@ Direct Tauri `invoke`, shell and programs, native libraries inside a package, pa
 - `insertText`: both editor modes, typing during dictation, undo, conflict, closed note.
 - Speech in CI uses a fake recognizer; the real model, microphone question, sleep and unplugging are
   checked by hand on each platform. A test asserts that no sound reaches the disk or the log.
-- Stages 0, 2, 6 and 8 change IPC or packaging: Rust tests, regenerated bindings and a native build.
+- Stages 2, 6 and 8 change IPC or packaging: Rust tests, regenerated bindings and a native build.
 
 ## Sources
 
