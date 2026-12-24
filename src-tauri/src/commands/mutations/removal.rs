@@ -143,6 +143,91 @@ pub(crate) fn forget_removed_workshops_in(
     }
 }
 
+/// An item about to leave its place, checked and ready: what [`delete_item_locked`] and
+/// [`archive_item_locked`] share around the move itself.
+struct Removal {
+    vault: PathBuf,
+    path: PathBuf,
+    scope: recycle_bin::TrashScope,
+    preview: recycle_bin::TrashMovePreview,
+}
+
+impl Removal {
+    /// Resolves the item and refuses one that a pending database recovery holds. Changes nothing.
+    fn prepare(db: &VaultContext, path: &str) -> Result<Self, String> {
+        let path = paths::guard(db, path)?;
+        let vault = db.root()?;
+        let scope = removal_scope(&vault, &path)?;
+        let preview = recycle_bin::preview_move_to_trash_scoped(&vault, &path, scope)?;
+        reject_blocked_database_paths(
+            &vault,
+            [path.as_path(), preview.original_path.as_path()]
+                .into_iter()
+                .chain(preview.deleted_paths.iter().map(PathBuf::as_path)),
+        )?;
+        Ok(Self {
+            vault,
+            path,
+            scope,
+            preview,
+        })
+    }
+
+    /// The identifier the item gets in the archive. It is fixed before the move: afterwards its
+    /// own name is taken.
+    fn planned_archive_id(&self) -> Option<String> {
+        crate::archive::planned_id(&self.vault, &self.preview.original_path).ok()
+    }
+
+    fn archive_undo(&self, archive_id: String) -> UndoRecord {
+        UndoRecord::Archive {
+            source_path: path_string(&self.preview.original_path),
+            archive_id,
+        }
+    }
+
+    /// Announces the removal to the watcher, runs it, and brings the index and the projections up
+    /// to date. A refused removal is taken back from the watcher and changes nothing else.
+    fn run(
+        &self,
+        db: &VaultContext,
+        watcher_state: &WatcherState,
+        runtime: Option<&DatabaseRuntimeState>,
+        undo: Option<UndoRecord>,
+        remove: impl FnOnce(&Self) -> Result<FsMutationResult, String>,
+    ) -> Result<MutationOutcome, String> {
+        let preview = &self.preview;
+        let mut writes = vec![(preview.original_path.clone(), PathFingerprint::Missing)];
+        writes.extend(
+            preview
+                .deleted_paths
+                .iter()
+                .cloned()
+                .map(|path| (path, PathFingerprint::Missing)),
+        );
+        let prepared = watcher_state.self_writes.prepare_write(writes);
+        let result = match remove(self) {
+            Ok(result) => {
+                watcher_state.self_writes.confirm_prepared_write(&prepared);
+                result
+            }
+            Err(error) => {
+                watcher_state.self_writes.cancel_prepared_write(&prepared);
+                return Err(error);
+            }
+        };
+        let vault = db.root()?;
+        forget_removed_workshops(db, &vault, &preview.original_path);
+        let mut outcome = sync_mutation_result(db, &vault, with_removed_root(result, preview));
+        outcome.mutation.undo = undo;
+        if let Some(runtime) = runtime {
+            refresh_removed_manifest_projection(db, runtime, &mut outcome);
+        }
+        outcome.rewritten_notes = Some((db.generation()?, Vec::new()));
+        Ok(outcome)
+    }
+}
+
 /// The body of `delete_item` without the Tauri state wrappers (see `rename_item_inner`).
 pub(crate) fn delete_item_inner(
     db: &VaultContext,
@@ -167,73 +252,35 @@ pub(crate) fn delete_item_locked(
     if mode == recycle_bin::DeleteMode::Permanent {
         recycle_bin::reject_symlink_for_permanent_delete(Path::new(&path))?;
     }
-    let path = paths::guard(db, &path)?;
-    let vault = db.root()?;
-    let scope = removal_scope(&vault, &path)?;
-    let preview = recycle_bin::preview_move_to_trash_scoped(&vault, &path, scope)?;
-    reject_blocked_database_paths(
-        &vault,
-        [path.as_path(), preview.original_path.as_path()]
-            .into_iter()
-            .chain(preview.deleted_paths.iter().map(PathBuf::as_path)),
-    )?;
-    let mut writes = vec![(preview.original_path.clone(), PathFingerprint::Missing)];
-    writes.extend(
-        preview
-            .deleted_paths
-            .iter()
-            .cloned()
-            .map(|path| (path, PathFingerprint::Missing)),
-    );
-    let archive_id = (mode == recycle_bin::DeleteMode::Archive)
-        .then(|| crate::archive::planned_id(&vault, &preview.original_path).ok())
-        .flatten();
-    let delete_snapshot_id = (mode == recycle_bin::DeleteMode::System)
-        .then(|| crate::history::snapshot_before_delete(&vault, &preview.original_path))
-        .flatten();
-    let prepared = watcher_state.self_writes.prepare_write(writes);
-    let removal = match mode {
+    let removal = Removal::prepare(db, &path)?;
+    let undo = match mode {
+        recycle_bin::DeleteMode::Archive => removal
+            .planned_archive_id()
+            .map(|id| removal.archive_undo(id)),
         recycle_bin::DeleteMode::System => {
-            system_recycle_bin::move_to_system_trash_scoped(&vault, &path, scope)
+            let source = &removal.preview.original_path;
+            crate::history::snapshot_before_delete(&removal.vault, source).map(|snapshot_id| {
+                UndoRecord::DeleteSnapshot {
+                    source_path: path_string(source),
+                    snapshot_id,
+                }
+            })
+        }
+        recycle_bin::DeleteMode::Permanent => None,
+    };
+    removal.run(db, watcher_state, runtime, undo, |item| match mode {
+        recycle_bin::DeleteMode::System => {
+            system_recycle_bin::move_to_system_trash_scoped(&item.vault, &item.path, item.scope)
                 .map_err(|error| format!("{TRASH_UNAVAILABLE}{error}"))
         }
         // К4: the setting «Переносить в архив» does what «В архив» does.
         recycle_bin::DeleteMode::Archive => {
-            crate::archive::move_to_archive_scoped(&vault, &path, scope)
+            crate::archive::move_to_archive_scoped(&item.vault, &item.path, item.scope)
         }
         recycle_bin::DeleteMode::Permanent => {
-            recycle_bin::delete_permanently_scoped(&vault, &path, scope)
+            recycle_bin::delete_permanently_scoped(&item.vault, &item.path, item.scope)
         }
-    };
-    let result = match removal {
-        Ok(result) => {
-            watcher_state.self_writes.confirm_prepared_write(&prepared);
-            result
-        }
-        Err(error) => {
-            watcher_state.self_writes.cancel_prepared_write(&prepared);
-            return Err(error);
-        }
-    };
-    let vault = db.root()?;
-    forget_removed_workshops(db, &vault, &preview.original_path);
-    let mut outcome = sync_mutation_result(db, &vault, with_removed_root(result, &preview));
-    outcome.mutation.undo = if let Some(archive_id) = archive_id {
-        Some(UndoRecord::Archive {
-            source_path: path_string(&preview.original_path),
-            archive_id,
-        })
-    } else {
-        delete_snapshot_id.map(|snapshot_id| UndoRecord::DeleteSnapshot {
-            source_path: path_string(&preview.original_path),
-            snapshot_id,
-        })
-    };
-    if let Some(runtime) = runtime {
-        refresh_removed_manifest_projection(db, runtime, &mut outcome);
-    }
-    outcome.rewritten_notes = Some((db.generation()?, Vec::new()));
-    Ok(outcome)
+    })
 }
 
 #[tauri::command]
@@ -271,53 +318,15 @@ pub(crate) fn archive_item_locked(
     runtime: Option<&DatabaseRuntimeState>,
     path: &str,
 ) -> Result<ArchivedItem, String> {
-    let path = paths::guard(db, path)?;
-    let vault = db.root()?;
-    let scope = removal_scope(&vault, &path)?;
-    let preview = recycle_bin::preview_move_to_trash_scoped(&vault, &path, scope)?;
-    reject_blocked_database_paths(
-        &vault,
-        [path.as_path(), preview.original_path.as_path()]
-            .into_iter()
-            .chain(preview.deleted_paths.iter().map(PathBuf::as_path)),
-    )?;
-    let mut writes = vec![(preview.original_path.clone(), PathFingerprint::Missing)];
-    writes.extend(
-        preview
-            .deleted_paths
-            .iter()
-            .cloned()
-            .map(|path| (path, PathFingerprint::Missing)),
-    );
-    // The identifier is fixed before the move: afterwards its own name is taken.
-    let archive_id = crate::archive::planned_id(&vault, &preview.original_path).ok();
-    let prepared = watcher_state.self_writes.prepare_write(writes);
-    let result = match crate::archive::move_to_archive_scoped(&vault, &path, scope) {
-        Ok(result) => {
-            watcher_state.self_writes.confirm_prepared_write(&prepared);
-            result
-        }
-        Err(error) => {
-            watcher_state.self_writes.cancel_prepared_write(&prepared);
-            return Err(error);
-        }
-    };
-    let vault = db.root()?;
-    forget_removed_workshops(db, &vault, &preview.original_path);
-    let mut outcome = sync_mutation_result(db, &vault, with_removed_root(result, &preview));
-    if let Some(id) = &archive_id {
-        outcome.mutation.undo = Some(UndoRecord::Archive {
-            source_path: path_string(&preview.original_path),
-            archive_id: id.clone(),
-        });
-    }
-    if let Some(runtime) = runtime {
-        refresh_removed_manifest_projection(db, runtime, &mut outcome);
-    }
-    outcome.rewritten_notes = Some((db.generation()?, Vec::new()));
+    let removal = Removal::prepare(db, path)?;
+    let archive_id = removal.planned_archive_id();
+    let undo = archive_id.clone().map(|id| removal.archive_undo(id));
+    let outcome = removal.run(db, watcher_state, runtime, undo, |item| {
+        crate::archive::move_to_archive_scoped(&item.vault, &item.path, item.scope)
+    })?;
     Ok(ArchivedItem {
         outcome,
-        original_path: preview.original_path,
+        original_path: removal.preview.original_path,
         archive_id,
     })
 }
