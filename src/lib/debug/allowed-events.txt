@@ -117,6 +117,7 @@ duplicate_database_row
 editor.diagram_failed
 editor.live_admission_failed
 editor.note_page_link_copy_failed
+editor.serialize_failed
 editor.toggle_lock
 editor.view_mode
 emoji.picker_load_failed

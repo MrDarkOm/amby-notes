@@ -5,7 +5,7 @@ import { LUCIDE_ICON_NAME_SET, LUCIDE_ICON_NAMES } from "./icons/lucide-names"
 
 export type { IconCatalog }
 
-export const ICON_VALUE_PREFIX = "amby-icon:"
+const ICON_VALUE_PREFIX = "amby-icon:"
 
 /** Sorted names of the complete Lucide library, kept separate from component imports. */
 export const PICKER_ICON_NAMES: readonly string[] = LUCIDE_ICON_NAMES

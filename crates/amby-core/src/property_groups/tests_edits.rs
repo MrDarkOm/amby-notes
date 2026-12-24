@@ -100,6 +100,44 @@ fn creation_puts_the_key_into_the_header_and_the_design_into_the_group() {
 }
 
 #[test]
+fn a_property_is_not_created_over_a_key_the_header_has_already() {
+    // the value belongs to the person whether Amby has a record of its look or not
+    for (header, name) in [
+        ("mood: calm\n", "mood"),
+        ("mood: calm\n", " MOOD "),
+        ("mood:\n", "mood"),
+        ("mood: [calm, \"loud\"]\n", "mood"),
+        ("mood: |\n  calm\n  loud\n", "mood"),
+        ("mood: calm\nMood: loud\n", "MOOD"),
+        ("cafe\u{301}: x # note\n", "caf\u{e9}"),
+        ("id: other-app\n", "id"),
+    ] {
+        let fx = fx();
+        let note = id(1);
+        fx.note(&note, "N.md", header);
+        let before = fx.snapshot();
+        let refused = create_property(&fx.conn, &fx.vault, &note, design(name), "new")
+            .expect_err(&format!("{name:?} over {header:?}"));
+        assert!(is_name_taken(&refused), "{header:?}: {refused}");
+        assert_eq!(
+            fx.snapshot(),
+            before,
+            "{header:?}: no byte, record or journal"
+        );
+    }
+    // other names, and other failures, are not taken for this one
+    let fx = fx();
+    let note = id(1);
+    fx.note(&note, "N.md", "заказчик: x\n");
+    create_property(&fx.conn, &fx.vault, &note, design("Заказчик"), "y").unwrap();
+    let reserved = create_property(&fx.conn, &fx.vault, &note, design("amby-x"), "").unwrap_err();
+    assert!(!is_name_taken(&reserved));
+    assert!(!is_name_taken(
+        "No such property: A property named x exists already"
+    ));
+}
+
+#[test]
 fn a_name_is_unique_in_a_note_apart_from_the_ascii_case() {
     // З2: «Status» and «STATUS» are one name; «Заказчик» and «статус» are two
     let fx = fx();

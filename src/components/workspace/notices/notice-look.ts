@@ -103,8 +103,3 @@ export function noticeBadgeClass(level: NoticeLevel): string {
   const { icon, frame } = NOTICE_LOOK[level]
   return `${frame} ${icon}`
 }
-
-/** The classes of the small dot of a level (the colour of its text, as a fill). */
-export function noticeDotClass(level: NoticeLevel): string {
-  return NOTICE_LOOK[level].dot
-}

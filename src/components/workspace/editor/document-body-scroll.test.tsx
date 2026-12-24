@@ -48,8 +48,6 @@ function makeProps(overrides: Partial<DocumentBodyProps> = {}): DocumentBodyProp
         getMarkdownSelection: () => null,
       },
     },
-    viewModeMenuOpen: false,
-    onViewModeMenuOpenChange: vi.fn(),
     scrollPositionKey: "note-1",
     scrollPosition: 0,
     ...overrides,

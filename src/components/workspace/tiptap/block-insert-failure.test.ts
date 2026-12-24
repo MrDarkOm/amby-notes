@@ -35,7 +35,6 @@ describe("picking a file or an image from the block menu", () => {
     storage.importAsset.mockRejectedValue(new Error("Attachment exceeds maximum allowed limit"))
     const before = editor.getHTML()
     await expect(item(id).inline(editor, ctx)).resolves.toBeUndefined()
-    await expect(item(id).insertAfter(editor, 0, ctx)).resolves.toBeUndefined()
     expect(editor.getHTML()).toBe(before)
     const posted = notices().filter((entry) => entry.id === notice)
     expect(posted).toHaveLength(1)

@@ -35,7 +35,7 @@ function isEditable(el: Element | null): el is HTMLElement {
 }
 
 /** Android resizes the whole content view for the IME. Browsers may shrink only the visual viewport. */
-export function isSoftKeyboardOpen(): boolean {
+function isSoftKeyboardOpen(): boolean {
   if (!isEditable(document.activeElement)) return false
   const visible = window.visualViewport?.height ?? window.innerHeight
   return (
@@ -45,7 +45,7 @@ export function isSoftKeyboardOpen(): boolean {
 }
 
 /** True while a Radix dialog, menu or popup other than the shell's own sheet and panel is open. */
-export function hasOpenOverlay(): boolean {
+function hasOpenOverlay(): boolean {
   return [...document.querySelectorAll(OVERLAY_SELECTOR)].some(
     (el) => !el.matches(OWN_LAYER_SELECTOR) && el.getAttribute("data-state") !== "closed",
   )
@@ -58,7 +58,7 @@ export interface BackShell {
   goBack: () => void
 }
 
-export function readBackState(shell: Pick<BackShell, "panelOpen" | "canGoBack">): BackState {
+function readBackState(shell: Pick<BackShell, "panelOpen" | "canGoBack">): BackState {
   const store = useMobileShellStore.getState()
   return {
     keyboardOpen: isSoftKeyboardOpen(),

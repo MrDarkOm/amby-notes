@@ -6,8 +6,8 @@ import { describe, expect, it } from "vitest"
 // IPC-10: every pass-through in a repository and in index.ts is one more file to edit for each
 // new storage command. The budget only goes down. A new capability is a port in the style of
 // database-port.ts / project-port.ts, not another forwarder (see MAP.md).
-const REPOSITORY_FORWARDERS_BASE = 78
-const INDEX_FORWARDERS_BASE = 80
+const REPOSITORY_FORWARDERS_BASE = 76
+const INDEX_FORWARDERS_BASE = 78
 
 const dir = dirname(fileURLToPath(import.meta.url))
 
@@ -24,8 +24,14 @@ function countRepositoryForwarders(): number {
 }
 
 function countIndexForwarders(): number {
-  const source = readFileSync(join(dir, "index.ts"), "utf8")
-  return source.match(/\b\w+Repository\.\w+\(/g)?.length ?? 0
+  // The wrappers that index.ts re-exports live in facade-*.ts, one file per area.
+  const files = readdirSync(dir).filter((name) => /^(index|facade-[a-z-]+)\.ts$/.test(name))
+  let total = 0
+  for (const name of files) {
+    const source = readFileSync(join(dir, name), "utf8")
+    total += source.match(/\b\w+Repository\.\w+\(/g)?.length ?? 0
+  }
+  return total
 }
 
 function check(kind: string, actual: number, base: number, constant: string) {

@@ -33,7 +33,6 @@ interface Props {
   onClose: () => void
   triggerRef?: React.RefObject<HTMLElement | null>
   onClear?: () => void
-  clearLabel?: string
   /** Text insertion and Markdown callouts only accept native emoji. */
   emojiOnly?: boolean
 }

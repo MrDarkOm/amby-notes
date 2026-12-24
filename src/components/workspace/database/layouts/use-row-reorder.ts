@@ -218,19 +218,6 @@ export function useRowReorder({ scrollRef, axis, onDrop, hitTest }: UseRowReorde
   return { drag, begin, consumeClick: () => suppressClick.current }
 }
 
-/** Marks where the dragged row would land, as a line on the side of the row under it. */
-export function dropMarkerClass(
-  drag: RowDrag | null,
-  rowId: string,
-  axis: "list" | "grid",
-): string | undefined {
-  if (!drag || drag.overId !== rowId) return undefined
-  if (axis === "grid") {
-    return drag.placement === "before" ? "database-row-drop-left" : "database-row-drop-right"
-  }
-  return drag.placement === "before" ? "database-row-drop-before" : "database-row-drop-after"
-}
-
 /**
  * A press that moves while dragging is not allowed (a sort decides the order): tells the owner,
  * so it can offer to switch the sort off, instead of doing nothing.

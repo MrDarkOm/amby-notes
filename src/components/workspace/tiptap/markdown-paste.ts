@@ -138,7 +138,7 @@ function inTableCell(state: EditorState): boolean {
  * a line break would not survive a cell), inline marks are kept, a code block becomes
  * inline code. Pipes are escaped when the cell is written.
  */
-export function flattenToInline(content: Fragment, schema: Schema): Fragment {
+function flattenToInline(content: Fragment, schema: Schema): Fragment {
   const out: PMNode[] = []
   const pushSpace = () => {
     const last = out[out.length - 1]

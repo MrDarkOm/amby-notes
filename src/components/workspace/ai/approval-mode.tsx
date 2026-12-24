@@ -11,7 +11,7 @@ import type { ApprovalMode } from "./use-proposal-store"
 
 const MODES: ApprovalMode[] = ["manual", "auto", "turbo"]
 
-export function ApprovalIcon({ mode, className }: { mode: ApprovalMode; className?: string }) {
+function ApprovalIcon({ mode, className }: { mode: ApprovalMode; className?: string }) {
   if (mode === "manual") return <Hand aria-hidden="true" className={className} />
   if (mode === "auto") return <Shield aria-hidden="true" className={className} />
   return <ShieldAlert aria-hidden="true" className={cn("text-danger", className)} />

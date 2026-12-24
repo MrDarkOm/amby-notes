@@ -31,6 +31,19 @@ the precedence Tiptap gives it (priority first, then the later registration firs
 a node, mark, global attribute, command or other schema-level hook makes each open editor rebuild
 once, keeping its Markdown, selection and scroll but not its undo history.
 
+### Plugin nodes and marks in a note
+
+A node or mark that a plugin adds through `tiptapExtensions` has no Markdown form of its own yet, so
+the note saves it as ordinary text, and that is what is there the next time the note is opened:
+
+- a block of text (`content: "text*"` or `"inline*"`) becomes a paragraph (a code block when the
+  node is `code`);
+- a container of blocks gives up its blocks, and a mark is dropped from its text;
+- a node without content is saved as the HTML of its `renderHTML` when Markdown keeps that HTML
+  unchanged, otherwise as its `renderText`.
+
+Attributes are not saved. Keep anything that must survive in the text itself or in that HTML.
+
 ### Document editors (`api.documentEditors`)
 
 `register({ layer, load })` supplies the editor of a document layer. `load` returns a dynamic import

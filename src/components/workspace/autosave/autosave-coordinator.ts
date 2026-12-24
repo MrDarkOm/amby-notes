@@ -1,10 +1,6 @@
-import type {
-  AutosaveDiagnostic,
-  AutosaveDocumentKind,
-  AutosaveKey,
-} from "@/lib/debug/autosave-types"
+import type { AutosaveDiagnostic, AutosaveKey } from "@/lib/debug/autosave-types"
 
-export type { AutosaveDiagnostic, AutosaveDocumentKind, AutosaveKey }
+export type { AutosaveDiagnostic, AutosaveKey }
 
 export interface AutosaveSnapshot<T> {
   key: AutosaveKey

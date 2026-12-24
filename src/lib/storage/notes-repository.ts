@@ -144,11 +144,6 @@ export class NotesRepository {
     return this.port().createNote(vaultPath, parentPath, name)
   }
 
-  async createFile(vaultPath: string, name: string): Promise<string> {
-    const result = await this.createNote(vaultPath, vaultPath, name)
-    return result.primaryPath ?? `${vaultPath.replace(/\/$/u, "")}/${name}.md`
-  }
-
   async getNoteMetadata(vaultPath: string, noteId: string): Promise<FileMetadata> {
     return this.port().getNoteMetadata(vaultPath, noteId)
   }

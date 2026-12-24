@@ -5,10 +5,6 @@ import { animate, type AnimationPlaybackControls } from "motion/react"
 
 import { motionTransition, motionTransitions } from "@/lib/motion-config"
 
-export interface DnDState {
-  draggingId: string | null
-}
-
 export interface DropTarget {
   defId: string | "__end__"
   side: "left" | "right"

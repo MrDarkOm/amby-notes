@@ -144,7 +144,6 @@ export function FolderView({
                         onIconChange("folder")
                         setIconPickerOpen(false)
                       }}
-                      clearLabel={t("tree.resetIcon")}
                       onClose={() => setIconPickerOpen(false)}
                     />
                   </div>

@@ -21,7 +21,7 @@ use super::model::{
     ReorderDatabaseViewsRequest, UpdateDatabaseViewConfigRequest,
 };
 use super::validation::validate_view;
-use crate::frontmatter::{self, AtomicCreateError};
+use crate::database::mutations::write_new;
 use crate::self_write::{self, SelfWriteTracker};
 
 fn database_container(vault: &Path, database_id: &str) -> Result<PathBuf, Refusal> {
@@ -84,17 +84,6 @@ fn publish_existing(
     }
     watcher.confirm_prepared_write(&prepared);
     Ok(())
-}
-
-fn publish_new(path: &Path, bytes: &[u8]) -> Result<(), Refusal> {
-    match frontmatter::atomic_write_bytes_new(path, bytes) {
-        Ok(()) => Ok(()),
-        Err(AtomicCreateError::AlreadyExists) => Err(Refusal::new(
-            FailureReason::NameTaken,
-            format!("File already exists: {}", path.display()),
-        )),
-        Err(AtomicCreateError::Other(error)) => Err(Refusal::storage(error)),
-    }
 }
 
 fn ensure_writable_manifest(
@@ -542,7 +531,7 @@ pub fn duplicate_view(
             self_write::fingerprint_for_bytes(&next_manifest),
         ),
     ]);
-    if let Err(error) = publish_new(&path, &next_view) {
+    if let Err(error) = write_new(&path, &next_view) {
         watcher.cancel_prepared_write(&prepared);
         return Err(error);
     }

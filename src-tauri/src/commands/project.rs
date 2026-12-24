@@ -4,6 +4,7 @@
 
 use crate::database::history::DatabaseHistoryState;
 use crate::database::model::ProjectionVersion;
+use crate::database::mutation_run::active_generation;
 use crate::database::runtime_state::DatabaseRuntimeState;
 use crate::lock_util::LockExt;
 use crate::project::complete;
@@ -32,14 +33,6 @@ use crate::project::text_stats::{self, TextPageStat};
 use crate::project::workshop_import::{self, WorkshopImportRequest, WorkshopImportResult};
 use crate::vault_context::VaultContext;
 use crate::watcher::WatcherState;
-
-fn active_generation(context: &VaultContext) -> Option<u64> {
-    context
-        .conn
-        .lock_or_recover()
-        .as_ref()
-        .map(|active| active.generation)
-}
 
 /// Creative workshops are made of databases, so they follow the database module: with
 /// the module off the files stay readable as ordinary folders and notes.

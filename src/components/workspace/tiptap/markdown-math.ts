@@ -17,7 +17,7 @@ function opensFormula(before: string): boolean {
 }
 
 /** The formula that starts at an index of the text, dollars included, or null. */
-export function inlineMathAt(text: string, index: number): { raw: string; tex: string } | null {
+function inlineMathAt(text: string, index: number): { raw: string; tex: string } | null {
   if (text.charCodeAt(index) !== 0x24 /* $ */) return null
   if (!opensFormula(index > 0 ? text[index - 1] : "")) return null
   AT.lastIndex = index

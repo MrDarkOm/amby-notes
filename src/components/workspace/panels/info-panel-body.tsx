@@ -233,6 +233,11 @@ export function InfoPanelBody({
     },
     [openPropertyEditor],
   )
+  // Every key of the header, also one the panel does not show as a property (`id`).
+  const headerKeys = React.useMemo(
+    () => (properties.frontmatter.properties ?? []).map((property) => property.key),
+    [properties.frontmatter.properties],
+  )
   // Where the properties are changed by name (З60), the editor sends only the fields the person
   // changed in the form, each as its own narrow command; the form is compared with the property as
   // it was when the editor opened, never with what a row drew earlier.
@@ -619,6 +624,7 @@ export function InfoPanelBody({
       <PropertyEditor
         property={editingProperty}
         open={propertyEditorOpen}
+        takenNames={headerKeys}
         onOpenChange={(open) => {
           setPropertyEditorOpen(open)
           if (!open) setInsertBeforePropertyId(undefined)

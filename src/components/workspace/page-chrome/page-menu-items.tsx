@@ -6,7 +6,7 @@ import { notePagesFlagFor, notePagesRule } from "../tiptap/note-pages"
 import { useSettingsStore } from "../use-settings-store"
 import type { PageMenuItem } from "./page-chrome-types"
 
-export const CONTENT_WIDTHS: readonly ContentWidth[] = ["normal", "wide", "full"]
+const CONTENT_WIDTHS: readonly ContentWidth[] = ["normal", "wide", "full"]
 
 /** "Content width": the submenu every page offers, with the same three values as a note. */
 export function contentWidthMenuItem(

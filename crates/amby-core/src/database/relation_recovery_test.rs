@@ -407,3 +407,43 @@ fn activation_rejects_corrupt_schema_journal_before_restoring_pending_relation_n
     assert_eq!(fs::read(&fixture.target_path).unwrap(), fixture.target_post);
     let _ = fs::remove_dir_all(fixture.vault);
 }
+
+#[test]
+fn a_pending_relation_journal_names_its_databases_records_and_backups() {
+    let fixture = relation_recovery_fixture();
+    let _journal = prepare_fixture(&fixture);
+    let databases = fixture
+        .writes
+        .iter()
+        .map(|write| write.affected_note.database_id.clone())
+        .collect::<BTreeSet<_>>();
+
+    let summary = pending_summary(&fixture.vault);
+    assert_eq!(
+        summary.scope,
+        BlockedDatabaseScope::Databases(databases.clone())
+    );
+    let backups = format!("{RECOVERY_ROOT}/{}", fixture.operation_id);
+    assert_eq!(
+        summary.paths,
+        BTreeSet::from([
+            "Source/Source.md".to_owned(),
+            "Target/Target.md".to_owned(),
+            format!("{backups}/0.bin"),
+            format!("{backups}/1.bin"),
+        ])
+    );
+    assert!(matches!(
+        journal_state(&journal_path(&fixture)),
+        crate::database::recovery_scope::JournalState::Pending(ids) if ids == databases
+    ));
+
+    recover_pending_relations(&fixture.vault).unwrap();
+    let summary = pending_summary(&fixture.vault);
+    assert!(summary.scope.is_empty() && summary.paths.is_empty());
+    assert!(matches!(
+        journal_state(&journal_path(&fixture)),
+        crate::database::recovery_scope::JournalState::Finished
+    ));
+    let _ = fs::remove_dir_all(fixture.vault);
+}

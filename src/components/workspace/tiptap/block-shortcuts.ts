@@ -27,7 +27,7 @@ interface BlockPosition {
 }
 
 /** The block the selection is in: a top-level block, or a block inside a column. */
-export function currentBlock(state: EditorState): BlockPosition | null {
+function currentBlock(state: EditorState): BlockPosition | null {
   const { selection } = state
   const { $from } = selection
   const inColumn = $from.depth >= 2 && $from.node(1).type.name === "columnSet"
@@ -181,7 +181,7 @@ const KEPT_SOURCE = {
  * around it, since a bullet list and a task list are different blocks. `range` is the
  * typed `[ ]` in the item's first paragraph.
  */
-export function bulletItemToTask(
+function bulletItemToTask(
   tr: Transaction,
   range: { from: number; to: number },
   checked: boolean,

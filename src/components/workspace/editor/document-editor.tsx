@@ -301,7 +301,6 @@ export function DocumentEditor({
     setAdmission((current) => ({ ...current, seen: document?.content }))
   const [editingTitle, setEditingTitle] = React.useState(false)
   const [moreActionsOpen, setMoreActionsOpen] = React.useState(false)
-  const [viewModeMenuOpen, setViewModeMenuOpen] = React.useState(false)
   const [filePickerMode, setFilePickerMode] = React.useState<"move" | "merge" | null>(null)
   const [filePickerQuery, setFilePickerQuery] = React.useState("")
   const [layerConfirm, setLayerConfirm] = React.useState<EditorLayer | null>(null)
@@ -395,20 +394,16 @@ export function DocumentEditor({
     [document, vault],
   )
 
-  const setExclusiveMenu = React.useCallback((menu: "actions" | "view", open: boolean) => {
+  const setActionsMenuOpen = React.useCallback((open: boolean) => {
     if (open) {
       window.dispatchEvent(new Event(CLOSE_BLOCK_MENUS_EVENT))
       window.dispatchEvent(new Event(CLOSE_EDITOR_MENUS_EVENT))
     }
-    if (menu === "actions") setMoreActionsOpen(open)
-    else setViewModeMenuOpen(open)
+    setMoreActionsOpen(open)
   }, [])
 
   React.useEffect(() => {
-    const closeDocumentMenus = () => {
-      setMoreActionsOpen(false)
-      setViewModeMenuOpen(false)
-    }
+    const closeDocumentMenus = () => setMoreActionsOpen(false)
     window.addEventListener(CLOSE_EDITOR_MENUS_EVENT, closeDocumentMenus)
     return () => window.removeEventListener(CLOSE_EDITOR_MENUS_EVENT, closeDocumentMenus)
   }, [])
@@ -581,7 +576,7 @@ export function DocumentEditor({
       onRequestRename={onRenameTitle ? () => setEditingTitle(true) : undefined}
       onDeleteFile={onDeleteFile}
       moreActionsOpen={moreActionsOpen}
-      onMoreActionsOpenChange={(open) => setExclusiveMenu("actions", open)}
+      onMoreActionsOpenChange={setActionsMenuOpen}
     />
   )
 
@@ -740,8 +735,6 @@ export function DocumentEditor({
       scrollPositionKey={scrollPositionKey}
       scrollPosition={scrollPosition}
       onScrollPositionChange={handleScrollPosition}
-      viewModeMenuOpen={viewModeMenuOpen}
-      onViewModeMenuOpenChange={(open) => setExclusiveMenu("view", open)}
       notices={noticesElement}
       onHistoryChange={touch ? handleHistoryChange : undefined}
     />

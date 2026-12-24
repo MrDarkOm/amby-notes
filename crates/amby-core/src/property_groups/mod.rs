@@ -10,7 +10,6 @@
 //! confirms the migration (З38); until then the old store works and no group exists.
 //!
 //! Every function names the requirements it fulfils (`З…`).
-#![allow(dead_code)]
 
 use std::collections::BTreeMap;
 

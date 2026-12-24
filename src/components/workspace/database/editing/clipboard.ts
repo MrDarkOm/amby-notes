@@ -3,7 +3,7 @@ export interface PasteColumn {
   parse: (text: string) => string | null
 }
 
-export interface PasteCell {
+interface PasteCell {
   rowOffset: number
   columnOffset: number
   propertyId: string

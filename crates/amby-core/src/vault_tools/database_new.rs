@@ -10,7 +10,7 @@ use serde_json::{json, Map, Value};
 use super::database::{refusal_error, writable_database};
 use super::database_values::{
     self as values, convert, convert_for_write, find_database, find_property, is_scalar, names,
-    options, stored, Found,
+    options, same, stored, Found,
 };
 use super::{allowed, relative, Published};
 use crate::database::discovery::DiscoveredDatabase;
@@ -88,10 +88,6 @@ struct Plan {
     properties: Vec<PropertyDefinition>,
     request: CreateDatabaseRowRequest,
     initial: Overrides,
-}
-
-fn same(left: &str, right: &str) -> bool {
-    left.trim().to_lowercase() == right.trim().to_lowercase()
 }
 
 /// The ID of the template `name` stands for: the exact name first, then any case.

@@ -29,7 +29,7 @@ export const RELEASES: readonly ReleaseEntry[] = [
 ]
 
 /** `0.1.11-beta.2` → `0.1.11`: the builds of one release share its page. */
-export function releaseBase(version: string): string | null {
+function releaseBase(version: string): string | null {
   const parsed = semver.parse(version)
   return parsed ? `${parsed.major}.${parsed.minor}.${parsed.patch}` : null
 }

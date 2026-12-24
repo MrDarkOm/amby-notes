@@ -406,6 +406,9 @@ export function ActivityBar({
           onPointerDownButton(def.id)(event)
         }}
         onDragStart={(event) => event.preventDefault()}
+        // A click on Settings leaves the focus in the note, so closing the window gives it back
+        // there and typing goes on. From the keyboard the button has the focus and gets it back.
+        onMouseDown={settingsTarget ? (event) => event.preventDefault() : undefined}
         onClick={(event) => {
           if (event.currentTarget.getAttribute("data-suppress-click") === "true") {
             event.preventDefault()

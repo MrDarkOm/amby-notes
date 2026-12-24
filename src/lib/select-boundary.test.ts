@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vitest"
+import { readSources } from "./read-sources.test-support"
 
-const sources = import.meta.glob("../components/**/*.tsx", {
-  query: "?raw",
-  import: "default",
-  eager: true,
-}) as Record<string, string>
+const sources = readSources("components", [".tsx"])
 
 /** Only the phone workspace picker requests the system single-choice popup. */
 describe("select boundary", () => {
@@ -13,7 +10,7 @@ describe("select boundary", () => {
       .filter(([file]) => !file.includes(".test."))
       .filter(([, source]) => /<select[\s>]/.test(source))
       .map(([file]) => file)
-    const allowed = "../components/workspace/mobile/mobile-vault-picker.tsx"
+    const allowed = "components/workspace/mobile/mobile-vault-picker.tsx"
     expect(offenders.filter((file) => file !== allowed)).toEqual([])
   })
 })

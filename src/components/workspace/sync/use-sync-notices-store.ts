@@ -17,7 +17,7 @@ export type OutcomeChoice = ConflictChoice | "assembled"
  * the action). It is a card in the note when the note is open; the journal of the notification centre
  * says it too, whether the note is open or not.
  */
-export interface ConflictOutcome {
+interface ConflictOutcome {
   conflictId: string
   /** The path of the note in the vault, NFC. */
   path: string
@@ -114,9 +114,4 @@ export function conflictForPath(
     if (conflict.copyPath.normalize("NFC") === relative) return { conflict, role: "copy" }
   }
   return null
-}
-
-/** The path of a file of the vault on disk. */
-export function absoluteVaultPath(vaultPath: string, relative: string): string {
-  return `${vaultPath.replace(/[\\/]+$/u, "")}/${relative}`
 }

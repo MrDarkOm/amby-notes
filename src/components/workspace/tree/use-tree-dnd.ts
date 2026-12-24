@@ -180,8 +180,6 @@ export function useTreeDnd({
             sourceIds,
             sourceName: startName,
             sourcePath: startPath,
-            startX: pd.x,
-            startY: pd.y,
             ghostX: e.clientX,
             ghostY: e.clientY,
             active: true,

@@ -1294,7 +1294,8 @@ fn diagnose_symlink(vault: &Path, path: &Path, diagnostics: &mut Vec<DiscoveryDi
     }
 }
 
-fn should_visit(entry: &DirEntry) -> bool {
+/// Does a walk enter `entry`: every file, and every folder that is neither hidden nor a service one.
+pub(crate) fn should_visit(entry: &DirEntry) -> bool {
     if entry.depth() == 0 || !entry.file_type().is_dir() {
         return true;
     }

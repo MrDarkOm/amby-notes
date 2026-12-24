@@ -3,7 +3,7 @@ import { loadVaultJSON, saveVaultJSON } from "@/lib/storage"
 import { useVaultStore } from "../use-vault-store"
 
 /** `.amby/graph-layout.json`: where the nodes of a locked graph stand. */
-export const GRAPH_LAYOUT_FILE = "graph-layout.json"
+const GRAPH_LAYOUT_FILE = "graph-layout.json"
 const GRAPH_LAYOUT_VERSION = 1
 
 export interface GraphPoint {

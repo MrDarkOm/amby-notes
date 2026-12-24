@@ -31,7 +31,7 @@ describe("Storage Modular Architecture & Contract Tests (WP-23)", () => {
     runStorageContract("browser", () => ({ adapter, vaultPath: "web-vault" }))
 
     it("refuses filesystem archive previews in the browser adapter", async () => {
-      await expect(adapter.readTrashPreview("trash-id", "")).rejects.toThrow()
+      await expect(adapter.readArchivePreview("archive-id", "")).rejects.toThrow()
     })
 
     it("returns the authoritative active vault identity with refresh data", async () => {
@@ -226,7 +226,7 @@ describe("Storage Modular Architecture & Contract Tests (WP-23)", () => {
       setStorageAdapter(adapter)
     })
 
-    it("delegates archive previews by trash ID and payload-relative path", async () => {
+    it("delegates archive previews by archive ID and payload-relative path", async () => {
       const preview = {
         path: "Nested/Note.md",
         directory: false,
@@ -235,12 +235,14 @@ describe("Storage Modular Architecture & Contract Tests (WP-23)", () => {
         truncated: false,
       }
       const command = vi
-        .spyOn(commands, "readTrashPreview")
+        .spyOn(commands, "readArchivePreview")
         .mockResolvedValue({ status: "ok", data: preview })
-      await expect(adapter.readTrashPreview("trash-id", "Nested/Note.md")).resolves.toEqual(preview)
-      expect(command).toHaveBeenCalledExactlyOnceWith("trash-id", "Nested/Note.md")
+      await expect(adapter.readArchivePreview("archive-id", "Nested/Note.md")).resolves.toEqual(
+        preview,
+      )
+      expect(command).toHaveBeenCalledExactlyOnceWith("archive-id", "Nested/Note.md")
       command.mockResolvedValue({ status: "error", error: "entry missing" })
-      await expect(adapter.readTrashPreview("trash-id", "")).rejects.toThrow("entry missing")
+      await expect(adapter.readArchivePreview("archive-id", "")).rejects.toThrow("entry missing")
     })
 
     it("asks the backend to keep the replaced file when a save rewrites source", async () => {

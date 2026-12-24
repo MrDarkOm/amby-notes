@@ -1,16 +1,18 @@
 import { expect, it } from "vitest"
+import { readSources } from "@/lib/read-sources.test-support"
 import { V1_TOKEN_MAP } from "./v1-token-map"
 
-const sources = import.meta.glob<string>(
-  [
-    "../**/*.{css,ts,tsx,json}",
-    "!./v1-token-map.ts",
-    "!./convert-theme-v1{,.test}.ts",
-    "!./fixtures/v1/*.json",
-    "!../components/workspace/app-config.test.ts",
-    "!../components/workspace/settings/settings-theme-library.test.tsx",
-  ],
-  { eager: true, import: "default", query: "?raw" },
+/** Where the old names belong: the conversion of version 1 themes and its tests. */
+const allowed = [
+  /^themes\/v1-token-map\.ts$/u,
+  /^themes\/convert-theme-v1(?:\.test)?\.ts$/u,
+  /^themes\/fixtures\/v1\/[^/]+\.json$/u,
+  /^components\/workspace\/app-config\.test\.ts$/u,
+  /^components\/workspace\/settings\/settings-theme-library\.test\.tsx$/u,
+]
+
+const sources = Object.entries(readSources(".", [".css", ".ts", ".tsx", ".json"])).filter(
+  ([file]) => !allowed.some((path) => path.test(file)),
 )
 
 it("keeps retired token names at the legacy conversion and persistence boundaries", () => {
@@ -19,7 +21,7 @@ it("keeps retired token names at the legacy conversion and persistence boundarie
       .filter(([, spec]) => spec.action !== "keep")
       .map(([name]) => name),
   )
-  const leaks = Object.entries(sources).flatMap(([file, source]) =>
+  const leaks = sources.flatMap(([file, source]) =>
     [...new Set(source.match(/(?<![\w-])--[\w-]+/gu))]
       .filter((name) => retired.has(name))
       .map((name) => `${file}: ${name}`),

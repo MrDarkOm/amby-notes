@@ -21,7 +21,6 @@ use crate::frontmatter;
 /// One note the batch is about to write: path, new bytes, old bytes, note ID.
 pub(super) type PlannedValueWrite = (PathBuf, Vec<u8>, Vec<u8>, String);
 
-#[allow(dead_code)]
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct BatchRecoveryStep {
@@ -32,7 +31,6 @@ pub(super) struct BatchRecoveryStep {
     pub(super) status: String,
 }
 
-#[allow(dead_code)]
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct BatchRecoveryJournal {

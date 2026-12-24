@@ -101,6 +101,27 @@ html[data-native-glass="true"] #root [class*="backdrop-blur"][class*="bg-surface
   backdrop-filter: var(--glass-filter);
 }
 
+/* In a narrow window the pinned panel floats over the page, not over the window material: the
+   panel share would leave the page text showing through its list. The panel and its rail take one
+   nearly opaque coat, readable where no blur renders over the material. */
+html[data-native-glass="true"]
+  #root
+  :is(
+    .amby-sidebar-overlay--compact-left,
+    .amby-sidebar-overlay--compact-right,
+    [data-dock-rail][data-raised]
+  ) {
+  --color-panel-bg: color-mix(in oklch, var(--glass-panel-base) 94%, transparent);
+}
+
+html[data-native-glass="true"]
+  #root
+  :is(.amby-sidebar-overlay--compact-left, .amby-sidebar-overlay--compact-right)
+  .amby-panel-host {
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+}
+
 /* A switch thumb is a solid knob, never a tonal step of the glass. */
 html[data-native-glass="true"] #root [data-slot="switch-thumb"] {
   --color-surface: var(--glass-surface-base);
@@ -587,14 +608,6 @@ html[data-density="compact"] {
   box-shadow: var(--shadow-3);
   padding: 4px;
   will-change: transform;
-}
-
-.amby-activity-button.bg-accent.text-white {
-  background: var(--color-accent);
-  color: var(--color-fg-on-accent);
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--color-accent) 30%, transparent),
-    0 4px 12px color-mix(in srgb, var(--color-accent) 22%, transparent);
 }
 
 .amby-panel-shell {

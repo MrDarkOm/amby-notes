@@ -18,9 +18,7 @@ export interface HeaderIslandsProps {
   title: string
   crumbs: readonly MobileCrumb[]
   canGoBack: boolean
-  canGoForward: boolean
   onBack: () => void
-  onForward: () => void
   onOpenCrumb: (crumb: MobileCrumb) => void
   syncState: RefreshSyncState
   noticesCount: number

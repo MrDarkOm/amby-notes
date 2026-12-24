@@ -37,7 +37,7 @@ Use Node.js 20.19+ or 22.12+ and npm 10+.
 - `npm run build` runs TypeScript checking and creates the frontend production bundle.
 - `npm run verify` is the full gate, run in CI on every push and locally before a release; see `package.json` for its current expansion. `npm run verify:fast` is a shorter development gate.
 - `npm run test` runs the Vitest suite once; `npm run test:watch` runs it interactively.
-- `npm run lint`, `npm run format:check`, and `npm run knip` run focused frontend checks.
+- `npm run lint`, `npm run format:check`, and `npm run knip` run focused frontend checks. A test that reads the sources uses `readSources` (`src/lib/read-sources.test-support.ts`), never `import.meta.glob`: Knip counts every file such a pattern matches as used.
 - `npm run rust:check`, `npm run rust:clippy`, `npm run rust:fmt`, and `npm run rust:test` run focused Rust checks.
 - `npm run tauri build` creates production desktop bundles.
 
@@ -100,7 +100,7 @@ Anything that tells the person about an error, a warning, a conflict, an event o
 ## Data-Safety and Compatibility Rules
 
 - Treat Markdown and attachments as the source of truth; the SQLite index must always remain rebuildable.
-- Custom note properties keep their values in the note's frontmatter and their presentation in `.amby/properties/` (groups, marks, layout; see `docs/vault-format.md`); the SQLite property table is only a rebuildable cache. `.amby/properties.json` is the old format: the app only reads it to carry the values over and never writes it, and the writers in `property_store.rs` exist for tests only.
+- Custom note properties keep their values in the note's frontmatter and their presentation in `.amby/properties/` (groups, marks, layout; see `docs/vault-format.md`); the SQLite property table is only a rebuildable cache. `.amby/properties.json` is the old format: the app only reads it (`property_store.rs`) to carry the values over and never writes it.
 - Keep `.obsidian/`, `.git/`, `.trash/`, `assets/` (runtime vault directory), and `.amby/` out of note indexing. Never silently mutate another application's metadata.
 - Preserve unknown Markdown, YAML, HTML, Canvas, and Excalidraw content. Add or update round-trip fixtures before admitting new syntax to Live Preview; if rewriting a block would lose anything, the block must be kept as its source text (or the note Source-only).
 - Amby columns serialize as invisible `amby:columns` HTML comments around ordinary Markdown. Preserve those markers, column order, explicit widths, empty blocks, and byte-exact round trips when changing drag, resize, parsing, or serialization.

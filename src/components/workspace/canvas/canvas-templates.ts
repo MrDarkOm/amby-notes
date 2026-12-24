@@ -225,7 +225,7 @@ export function createProjectOverviewTemplate(
       style: { width: cardWidth, height: cardHeight },
       selected: true,
       data: {
-        text: `Task in ${grp.title}`,
+        text: t("canvas.templateTask"),
         __canvasNodeType: "text",
       },
       zIndex: 1,

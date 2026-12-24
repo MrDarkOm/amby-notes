@@ -55,13 +55,7 @@ function cardHeaderColorStyle(accent?: string): React.CSSProperties | undefined 
   })
 }
 
-export function SideHandles({
-  disabled,
-  forceVisible,
-}: {
-  disabled?: boolean
-  forceVisible?: boolean
-}) {
+function SideHandles({ disabled, forceVisible }: { disabled?: boolean; forceVisible?: boolean }) {
   if (disabled) return null
   const base = cn(
     "z-20! size-3.5! rounded-full! border-2! border-surface! bg-accent!",

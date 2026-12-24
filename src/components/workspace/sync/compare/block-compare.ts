@@ -69,7 +69,7 @@ export interface BlockCompare {
   readonly detail: { mine: Side; other: Side; rows: ComparedRow[] }
 }
 
-export interface WholeCompare {
+interface WholeCompare {
   kind: "whole"
   reason: "not-markdown" | "not-text" | "line-endings" | "frontmatter" | "untileable"
 }
@@ -83,7 +83,7 @@ const FRONT = /^---\n(?:[\s\S]*?\n)?(?:---|\.\.\.)[ \t]*(?:\n|$)/u
 const LINE_UP_LIMIT = 16_000_000
 
 /** Whether the comparison by blocks is meant for this file; the rest is chosen as a whole. */
-export function isBlockComparable(path: string): boolean {
+function isBlockComparable(path: string): boolean {
   return MARKDOWN_PATH.test(path)
 }
 

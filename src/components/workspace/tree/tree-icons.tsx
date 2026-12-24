@@ -24,7 +24,7 @@ function isBundleNote(item: TreeItem): boolean {
   )
 }
 
-export function BrainIcon({ className }: { className?: string }) {
+function BrainIcon({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 16 16" fill="none" className={className} xmlns="http://www.w3.org/2000/svg">
       <circle cx="8" cy="8" r="6" stroke="currentColor" strokeWidth="1.5" />
@@ -34,7 +34,7 @@ export function BrainIcon({ className }: { className?: string }) {
   )
 }
 
-export function WorkspaceIcon({ className }: { className?: string }) {
+function WorkspaceIcon({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 16 16" fill="none" className={className} xmlns="http://www.w3.org/2000/svg">
       <circle cx="8" cy="8" r="6" stroke="currentColor" strokeWidth="1.5" />
@@ -108,7 +108,7 @@ export function TreeItemIcon({ item, className }: { item: TreeItem; className?: 
   return <TreeIcon icon={icon} className={className} />
 }
 
-export function FileStarIcon({
+function FileStarIcon({
   className,
   Icon = FileText,
 }: {

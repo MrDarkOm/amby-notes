@@ -16,6 +16,7 @@ use crate::database::mutations::{
 };
 use crate::database::recovery_scope::{
     blocked_scope, ensure_all_databases_writable, ensure_databases_writable, BlockedDatabaseScope,
+    BlockedRecoveryJournal, JournalState, PendingJournalSummary, RecoveryNamespace,
     StructuralGuard,
 };
 use crate::database::relation_recovery;
@@ -1754,4 +1755,163 @@ fn the_archive_list_names_the_held_databases_and_a_retry_restores_them_in_place(
     assert_eq!(fs::read(&a.row_path).unwrap(), journal.source_pre);
     assert_eq!(fs::read(&b.row_path).unwrap(), journal.target_pre);
     ensure_databases_writable(&vault.root, &[&a.id, &b.id]).unwrap();
+}
+
+/// One of the two Relation journal namespaces, for what both must answer alike.
+struct JournalNamespace {
+    root: &'static str,
+    label: &'static str,
+    namespace: RecoveryNamespace,
+    /// Reads the journals and moves orphan backups aside; returns how many operations wait and
+    /// what is blocked.
+    prepare: fn(&Path) -> (usize, Vec<BlockedRecoveryJournal>),
+    summary: fn(&Path) -> PendingJournalSummary,
+    state: fn(&Path) -> JournalState,
+}
+
+fn journal_namespaces() -> [JournalNamespace; 2] {
+    use crate::database::{relation_recovery, relation_schema_recovery};
+    [
+        JournalNamespace {
+            root: ".amby/recovery/database_relations",
+            label: "Relation recovery",
+            namespace: RecoveryNamespace::Relation,
+            prepare: |vault| {
+                let (pending, blocked) = relation_recovery::prepare_pending_relations(vault);
+                (pending.len(), blocked)
+            },
+            summary: relation_recovery::pending_summary,
+            state: relation_recovery::journal_state,
+        },
+        JournalNamespace {
+            root: ".amby/recovery/database_relation_schemas",
+            label: "Relation schema recovery",
+            namespace: RecoveryNamespace::RelationSchema,
+            prepare: |vault| {
+                let (pending, blocked) =
+                    relation_schema_recovery::prepare_pending_relation_schemas(vault);
+                (pending.len(), blocked)
+            },
+            summary: relation_schema_recovery::pending_summary,
+            state: relation_schema_recovery::journal_state,
+        },
+    ]
+}
+
+#[test]
+fn both_journal_namespaces_report_an_unreadable_journal_and_keep_it() {
+    for family in journal_namespaces() {
+        let vault = TestVault::new();
+        let root = vault.root.join(family.root);
+        fs::create_dir_all(&root).unwrap();
+        fs::write(root.join("broken.json"), b"{ not json").unwrap();
+        fs::write(root.join("notes.txt"), b"not a journal").unwrap();
+
+        let (pending, blocked) = (family.prepare)(&vault.root);
+        assert_eq!((pending, blocked.len()), (0, 1), "{}", family.label);
+        assert_eq!(blocked[0].namespace, family.namespace);
+        assert_eq!(blocked[0].operation_id, "broken");
+        assert_eq!(blocked[0].scope, BlockedDatabaseScope::All);
+        let start = format!("Invalid {} journal: ", family.label);
+        assert!(
+            blocked[0].detail.starts_with(&start),
+            "{}",
+            blocked[0].detail
+        );
+        let summary = (family.summary)(&vault.root);
+        assert_eq!(summary.scope, BlockedDatabaseScope::All);
+        assert!(summary.paths.is_empty());
+        assert!(matches!(
+            (family.state)(&root.join("broken.json")),
+            JournalState::Unreadable
+        ));
+        assert_eq!(fs::read(root.join("broken.json")).unwrap(), b"{ not json");
+        assert_eq!(fs::read(root.join("notes.txt")).unwrap(), b"not a journal");
+    }
+}
+
+#[test]
+fn both_journal_namespaces_move_only_backups_without_a_journal_aside() {
+    for family in journal_namespaces() {
+        let vault = TestVault::new();
+        let root = vault.root.join(family.root);
+        for dir in ["orphan", "broken", "quarantine/orphan"] {
+            fs::create_dir_all(root.join(dir)).unwrap();
+            fs::write(root.join(dir).join("0.bin"), dir).unwrap();
+        }
+        fs::write(root.join("broken.json"), b"{ not json").unwrap();
+
+        (family.prepare)(&vault.root);
+        assert!(!root.join("orphan").exists(), "{}", family.label);
+        let read = |relative: &str| fs::read_to_string(root.join(relative)).unwrap();
+        assert_eq!(read("quarantine/orphan-2/0.bin"), "orphan");
+        assert_eq!(read("quarantine/orphan/0.bin"), "quarantine/orphan");
+        assert_eq!(read("broken/0.bin"), "broken");
+    }
+}
+
+#[test]
+fn both_journal_namespaces_block_everything_when_their_folder_cannot_be_listed() {
+    for family in journal_namespaces() {
+        let vault = TestVault::new();
+        let root = vault.root.join(family.root);
+        fs::create_dir_all(root.parent().unwrap()).unwrap();
+        fs::write(&root, b"a file in the place of the folder").unwrap();
+
+        let (pending, blocked) = (family.prepare)(&vault.root);
+        assert_eq!((pending, blocked.len()), (0, 1), "{}", family.label);
+        assert_eq!(blocked[0].namespace, family.namespace);
+        assert_eq!(blocked[0].operation_id, "unknown");
+        assert_eq!(blocked[0].scope, BlockedDatabaseScope::All);
+        // No journal can be in a file, so writes are not held back by it.
+        assert!((family.summary)(&vault.root).scope.is_empty());
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn both_journal_namespaces_refuse_links() {
+    use std::os::unix::fs::symlink;
+    for family in journal_namespaces() {
+        let refusal = format!("Symlink in {} path", family.label);
+
+        let vault = TestVault::new();
+        let root = vault.root.join(family.root);
+        fs::create_dir_all(&root).unwrap();
+        let outside = vault.root.join("outside.json");
+        fs::write(&outside, b"{}").unwrap();
+        symlink(&outside, root.join("linked.json")).unwrap();
+        let (pending, blocked) = (family.prepare)(&vault.root);
+        assert_eq!((pending, blocked.len()), (0, 1), "{}", family.label);
+        assert_eq!(blocked[0].operation_id, "linked");
+        assert_eq!(blocked[0].scope, BlockedDatabaseScope::All);
+        assert_eq!(blocked[0].detail, refusal);
+        assert_eq!(
+            (family.summary)(&vault.root).scope,
+            BlockedDatabaseScope::All
+        );
+        assert!(matches!(
+            (family.state)(&root.join("linked.json")),
+            JournalState::Unreadable
+        ));
+
+        let vault = TestVault::new();
+        let root = vault.root.join(family.root);
+        fs::create_dir_all(root.parent().unwrap()).unwrap();
+        let elsewhere = vault.root.join("Elsewhere");
+        fs::create_dir_all(elsewhere.join("orphan")).unwrap();
+        symlink(&elsewhere, &root).unwrap();
+        let (pending, blocked) = (family.prepare)(&vault.root);
+        assert_eq!((pending, blocked.len()), (0, 1), "{}", family.label);
+        assert_eq!(blocked[0].operation_id, "unknown");
+        assert_eq!(blocked[0].detail, refusal);
+        assert_eq!(
+            (family.summary)(&vault.root).scope,
+            BlockedDatabaseScope::All
+        );
+        assert!(
+            elsewhere.join("orphan").is_dir(),
+            "nothing moves through a link"
+        );
+    }
 }

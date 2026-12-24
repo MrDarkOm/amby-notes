@@ -103,7 +103,7 @@ export const SlashMenu = Extension.create({
   },
 })
 
-export function closeSlashMenu(editor: Editor) {
+function closeSlashMenu(editor: Editor) {
   const s = getSlashStorage(editor)
   if (!s) return
   s.open = false

@@ -52,7 +52,7 @@ use crate::vault_context::VaultContext;
 use crate::watcher::WatcherState;
 
 /// `.map_err(failed("code"))` for a backend outside the database module that reports a sentence.
-fn failed(code: &'static str) -> impl Fn(String) -> DatabaseError {
+pub(super) fn failed(code: &'static str) -> impl Fn(String) -> DatabaseError {
     move |message| DatabaseError::failed(code, message)
 }
 

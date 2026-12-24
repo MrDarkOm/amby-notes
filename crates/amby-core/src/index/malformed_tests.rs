@@ -140,8 +140,7 @@ fn malformed_body_save_preserves_yaml_bom_and_mixed_envelope_endings() {
             .content,
         original
     );
-    assert!(crate::property_store::delete(&conn, &vault.0, &note.id, "any").is_err());
-    assert!(!vault.0.join(".amby/properties.json").exists());
+    assert!(crate::property_groups::set_pages_flag(&conn, &vault.0, &note.id, Some(true)).is_err());
     let tags: Vec<String> = conn
         .prepare("SELECT tag FROM tags WHERE note_id = ?1")
         .unwrap()
@@ -310,9 +309,10 @@ fn malformed_properties_are_blocked_even_before_watcher_refresh() {
     fs::write(&path, format!("---\namby-id: {id}\n---\nBody")).unwrap();
     let conn = open_connection(&vault.0).unwrap();
     load_vault(&conn, &vault.0).unwrap();
-    fs::write(&path, format!("---\namby-id: {id}\nlist: [bad\n---\nBody")).unwrap();
-    assert!(crate::property_store::delete(&conn, &vault.0, &id, "prop").is_err());
-    assert!(!vault.0.join(".amby/properties.json").exists());
+    let malformed = format!("---\namby-id: {id}\nlist: [bad\n---\nBody");
+    fs::write(&path, &malformed).unwrap();
+    assert!(crate::property_groups::set_pages_flag(&conn, &vault.0, &id, Some(true)).is_err());
+    assert_eq!(fs::read_to_string(&path).unwrap(), malformed);
 }
 
 #[test]

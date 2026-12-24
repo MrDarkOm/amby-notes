@@ -155,7 +155,10 @@ export const commands = {
 	openVaultProperties: (options?: InvokeOptions) => typedError<OpenPropertiesView, string>(__TAURI_INVOKE("open_vault_properties", undefined, options)),
 	/**  «Взять значение из старого файла»: an ordinary edit of the value (З58, З1). */
 	takePropertyFileValue: (noteId: string, fileName: string, name: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("take_property_file_value", { noteId, fileName, name }, options)),
-	/**  A new property: the key goes into the header, the look into the record if it differs. */
+	/**
+	 *  A new property: the key goes into the header, the look into the record if it differs. A name
+	 *  the note has already is refused with the code `propertyExists` and nothing is written.
+	 */
 	createNoteProperty: (noteId: string, name: string, icon: string, propertyType: string, settings: string, value: string, options?: InvokeOptions) => typedError<string, string>(__TAURI_INVOKE("create_note_property", { noteId, name, icon, propertyType, settings, value }, options)),
 	renameNoteProperty: (noteId: string, name: string, newName: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("rename_note_property", { noteId, name, newName }, options)),
 	changeNotePropertyType: (noteId: string, name: string, propertyType: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("change_note_property_type", { noteId, name, propertyType }, options)),

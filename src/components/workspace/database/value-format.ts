@@ -1,7 +1,7 @@
 import type { DatabaseOptionSummary, DatabasePropertySummary } from "@/lib/storage"
 
 /** Neutral state of a chip whose text is not (yet) known. */
-export type DisplayChipState = "pending" | "missing"
+type DisplayChipState = "pending" | "missing"
 
 export interface DisplayChip {
   key: string

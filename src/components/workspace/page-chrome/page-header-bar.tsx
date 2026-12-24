@@ -15,7 +15,7 @@ import { PageMenu } from "./page-menu"
 import type { PageCrumb, PageFocusTabs, PageMenuGroup } from "./page-chrome-types"
 
 /** What the bar's own width allows: a narrow bar drops the path, then the focus button. */
-export interface PageHeaderSize {
+interface PageHeaderSize {
   isNarrow: boolean
   isUltraNarrow: boolean
   isTiny: boolean

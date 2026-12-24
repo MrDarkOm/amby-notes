@@ -382,20 +382,16 @@ fn namespaced_identity_migration_retains_custom_properties_after_index_rebuild()
     fs::write(&path, format!("---\namby-id: {id}\n---\nBody")).unwrap();
     let conn = open_connection(&root).unwrap();
     load_vault(&conn, &root).unwrap();
-    let saved = crate::property_store::upsert(
-        &conn,
-        &root,
-        &id,
-        crate::model::CustomProperty {
-            id: String::new(),
-            name: "Status".into(),
-            icon: String::new(),
-            property_type: "text".into(),
-            value: "Keep".into(),
-            settings: String::new(),
-        },
-    )
-    .unwrap();
+    let saved = crate::model::CustomProperty {
+        id: Ulid::generate().to_string(),
+        name: "Status".into(),
+        icon: String::new(),
+        property_type: "text".into(),
+        value: "Keep".into(),
+        settings: String::new(),
+    };
+    let sidecar = serde_json::json!({ "version": 1, "notes": { id.as_str(): [&saved] } });
+    fs::write(root.join(".amby/properties.json"), sidecar.to_string()).unwrap();
     drop(conn);
     fs::remove_file(db_path(&root)).unwrap();
     let conn = open_connection(&root).unwrap();

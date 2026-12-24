@@ -348,9 +348,13 @@ pub fn check_old_version_edits(conn: &Connection, vault: &Path) -> Result<Legacy
     for id in ids {
         let list = old.notes.get(id);
         let old_hash = old_entry_hash(list);
+        if marks.get(id).is_some_and(|mark| mark.entry == old_hash) {
+            continue;
+        }
+        // The line is judged, replaced and marked with no other writer between.
+        let _text_write = crate::paths::hold_text_write(vault)?;
         let current = read_entry(vault, id)?;
         let move_over = match marks.get(id) {
-            Some(mark) if mark.entry == old_hash => continue,
             Some(mark) => record_hash(current.as_ref()) == mark.record,
             None if list.is_none() => continue,
             None => current.is_none(),
@@ -408,6 +412,7 @@ pub fn resolve_conflict(
     note_id: &str,
     choice: LegacyChoice,
 ) -> Result<(), String> {
+    let _text_write = crate::paths::hold_text_write(vault)?;
     let old = read_old_file(vault)?;
     let list = old.as_ref().and_then(|file| file.notes.get(note_id));
     let old_hash = old_entry_hash(list);

@@ -14,11 +14,7 @@ const DEEPEST_HEADING = 6
  * block keeps the text it was read from, unknown Markdown included. `null`: the editor could not
  * write the template back as it reads it.
  */
-export function templatePageContent(
-  markdown: string,
-  name: string,
-  level: number,
-): Fragment | null {
+function templatePageContent(markdown: string, name: string, level: number): Fragment | null {
   const text = markdown.replace(/\r\n?/gu, "\n").replace(/^\n+|\s+$/gu, "")
   if (!text) return Fragment.empty
   if (!roundTripCheck(text).ok) return null

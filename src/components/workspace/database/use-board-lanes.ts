@@ -1,6 +1,5 @@
 import * as React from "react"
 import {
-  DatabaseOperationError,
   aggregateDatabase,
   queryDatabase,
   type DatabaseFilterNode,
@@ -12,6 +11,7 @@ import { useDatabaseStore } from "./database-store"
 import { safeOptionColor } from "./value-format"
 import { EMPTY_BOARD_LANE, moveRowToBoardLane } from "./layouts/board-model"
 import { reportOperationError } from "@/lib/operation-errors"
+import { isStaleCursor } from "./is-stale-cursor"
 
 const LANE_PAGE_SIZE = 50
 const MAX_GROUPS = 256
@@ -68,13 +68,6 @@ function withLane(
 }
 
 const message = (error: unknown) => reportOperationError(error)
-
-function isStaleCursor(error: unknown): boolean {
-  return (
-    error instanceof DatabaseOperationError &&
-    (error.code === "staleCursor" || error.reason === "stale_cursor")
-  )
-}
 
 /**
  * Board data that does not depend on which rows happen to be loaded: group

@@ -422,7 +422,18 @@ pub fn take_property_file_value(
 
 // ----- the edits by the name of the property (З60) -----
 
-/// A new property: the key goes into the header, the look into the record if it differs.
+/// The refusal of a taken name as the code the form of a new property knows
+/// (`src/lib/storage/operation-error.ts`); every other sentence as it is.
+fn creation_error(error: String) -> String {
+    if property_groups::is_name_taken(&error) {
+        "propertyExists".to_string()
+    } else {
+        error
+    }
+}
+
+/// A new property: the key goes into the header, the look into the record if it differs. A name
+/// the note has already is refused with the code `propertyExists` and nothing is written.
 #[tauri::command]
 #[specta::specta]
 // IPC parameters remain separate for compatibility; AppHandle emits the change notification.
@@ -448,7 +459,8 @@ pub fn create_note_property(
             settings
         },
         &value
-    ))
+    )
+    .map_err(creation_error))
 }
 
 #[tauri::command]
@@ -782,4 +794,18 @@ pub fn delete_orphan_properties(
     with_notified_property_mutation!(db, app, |conn| property_groups::delete_orphan(
         conn, &conn.root, &note_id
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_taken_name_is_sent_as_its_code() {
+        let taken = "A property named mood exists already";
+        assert_eq!(creation_error(taken.into()), "propertyExists");
+        for other in ["Several keys match this name", "No such property: mood"] {
+            assert_eq!(creation_error(other.into()), other);
+        }
+    }
 }

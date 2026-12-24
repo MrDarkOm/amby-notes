@@ -14,6 +14,7 @@ import { desktopOperationError } from "@/lib/storage/operation-error"
 
 vi.mock("@/lib/storage", async (original) => ({
   ...(await original<typeof import("@/lib/storage")>()),
+  createProperty: vi.fn(),
   renameProperty: vi.fn(),
   getNoteProperties: vi.fn(),
   readNote: vi.fn(),
@@ -122,6 +123,32 @@ describe("properties and the notices", () => {
     })
     expect(useNoteNoticesStore.getState().propertyFailed.note).toBeTruthy()
     expect(hook.result.current.propertyError).toBeNull()
+  })
+})
+
+describe("a new property whose name the note has already", () => {
+  it("is left to the form: no card, and the panel shows the value of the note again", async () => {
+    const { isSaidByNoteCard } = await import("../note-notices/use-note-notices-store")
+    const inFile = {
+      ...empty,
+      properties: [{ key: "mood", value: "calm", valueKind: "text" }],
+    }
+    vi.mocked(storage.getNoteProperties).mockResolvedValue(inFile)
+    const refused = desktopOperationError("propertyExists")
+    vi.mocked(storage.createProperty).mockRejectedValueOnce(refused)
+    const hook = open()
+    const property = { id: "", name: "mood", icon: "", propertyType: "text", settings: "" }
+    let thrown: unknown
+    await act(async () => {
+      await hook.result.current
+        .handleCreateProperty({ ...property, value: "new" })
+        .catch((error: unknown) => (thrown = error))
+    })
+    expect(thrown).toBe(refused)
+    expect(isSaidByNoteCard(refused)).toBe(false)
+    expect(useNoteNoticesStore.getState().propertyFailed.note).toBeUndefined()
+    expect(hook.result.current.propertyError).toBeNull()
+    expect(useDocStore.getState().openDocs.note.noteProperties).toEqual(inFile)
   })
 })
 

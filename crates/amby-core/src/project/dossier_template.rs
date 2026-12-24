@@ -18,6 +18,7 @@ use super::model::{
     DossierLayout, DossierTemplate, ProjectError, UpdateDossierTemplateRequest,
     UpdatedDossierTemplate,
 };
+use super::names::invalid;
 use crate::database::discovery::manifest_path_for_container;
 use crate::database::format::{parse_manifest, prepare_json, raw_revision, DatabaseManifest};
 use crate::database::mutations::find_database_container;
@@ -33,13 +34,6 @@ const MAX_TITLE: usize = 120;
 const MAX_HINT: usize = 400;
 /// The heading a template's sections are written with, as the presets write them.
 const HEADING: &str = "## ";
-
-fn invalid(field: &str, reason: &str) -> ProjectError {
-    ProjectError::InvalidName {
-        field: field.to_owned(),
-        reason: reason.to_owned(),
-    }
-}
 
 fn io(code: &str, error: impl ToString) -> ProjectError {
     ProjectError::failed(code, error.to_string())

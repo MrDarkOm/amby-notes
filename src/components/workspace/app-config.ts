@@ -37,13 +37,7 @@ import type { Preset } from "./presets"
 import type { AiConfig, AiFamily } from "@/lib/ai"
 import { findProvider, type AiModel, type AiSettings } from "./ai/providers"
 import { projectAiConnections, readAiConnections, serializeAiSettings } from "./ai/connections"
-export {
-  AI_PROVIDERS,
-  findProvider,
-  type AiModel,
-  type AiSettings,
-  type ProviderInfo,
-} from "./ai/providers"
+export { AI_PROVIDERS, findProvider, type AiModel, type AiSettings } from "./ai/providers"
 import i18n, { isLanguageCode, type LanguageCode } from "@/lib/i18n"
 import { isThemeId, migrateThemeId, type ThemeDefinition } from "@/lib/themes"
 import {
@@ -74,7 +68,7 @@ import {
   type StarterId,
 } from "./starter-presets"
 
-export const WORKSPACES_FILE = "workspaces.json"
+const WORKSPACES_FILE = "workspaces.json"
 export const SETTINGS_FILE = "settings.json"
 /**
  * The AI connections live in a file of their own. A build that predates it keeps reading and
@@ -103,7 +97,7 @@ export function isSettingsChangedError(error: unknown): boolean {
   return ownErrorCode(error) === "settingsChanged"
 }
 
-export function emitSettingsSaveError(fileName: string, error: unknown): void {
+function emitSettingsSaveError(fileName: string, error: unknown): void {
   const safeName = fileName.replace(/[^a-zA-Z0-9._-]/g, "")
   logger.error("settings.save_failed", {
     file: safeName,
@@ -316,7 +310,7 @@ export type ViewModePref = "source" | "live" | "read"
 /** `system`, a bundled id, or an imported portable theme id. */
 export type ThemePref = string
 export type AccentId = "violet" | "sky" | "teal" | "emerald" | "amber" | "rose"
-export type FontScale = "sm" | "md" | "lg"
+type FontScale = "sm" | "md" | "lg"
 export type FontFamily = "system" | "sans" | "serif" | "mono"
 export type Density = "comfortable" | "compact"
 export type Language = LanguageCode
@@ -328,7 +322,7 @@ export const ACCENTS: AccentId[] = ["violet", "sky", "teal", "emerald", "amber",
  *  whose frontmatter sets `amby-pages: true`. */
 export type NotePagesPref = "off" | "always" | "flagged"
 
-export interface EditorPrefs {
+interface EditorPrefs {
   defaultViewMode: ViewModePref
   contentWidth: ContentWidth
   /** Default width of database pages; a page's own choice overrides it. */
@@ -347,7 +341,7 @@ export type { DeleteModePref } from "@/lib/modules/host/panel-types"
 
 export const DELETE_MODES: DeleteModePref[] = ["system", "archive", "permanent"]
 
-export interface FilePrefs {
+interface FilePrefs {
   /** Where deleting a file sends it. `permanent` always asks for confirmation. */
   deleteMode: DeleteModePref
   /** A click on a folder row expands or collapses it instead of opening its card. */
@@ -355,7 +349,7 @@ export interface FilePrefs {
 }
 
 /** The welcome wizard of the first launch and what it chose. */
-export interface OnboardingPrefs {
+interface OnboardingPrefs {
   /** The wizard was finished or skipped; it is not shown again. */
   completed: boolean
   /** The set of modules a new vault starts from. */
@@ -364,16 +358,16 @@ export interface OnboardingPrefs {
   syncOfferPending: boolean
 }
 
-export interface StartupPrefs {
+interface StartupPrefs {
   reopenLastVault: boolean
   restoreSession: boolean
   /** What the phone shows at launch: the note that was open, or the vault's file list. */
   mobileStartView: MobileStartView
 }
 
-export type MobileStartView = "last-note" | "file-list"
+type MobileStartView = "last-note" | "file-list"
 
-export interface UpdatePrefs {
+interface UpdatePrefs {
   /** Check the selected release channel at launch and install a newer signed update. */
   autoUpdate: boolean
   /** Release channel used for manual and automatic update checks. */
@@ -381,9 +375,9 @@ export interface UpdatePrefs {
 }
 
 export type LogLevelPref = DebugConfig["logLevel"]
-export type DebugPrefs = DebugConfig
+type DebugPrefs = DebugConfig
 
-export const DEFAULT_DEBUG_PREFS: DebugPrefs = {
+const DEFAULT_DEBUG_PREFS: DebugPrefs = {
   enabled: false,
   logLevel: "info",
   logToFile: false,

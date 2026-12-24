@@ -7,18 +7,12 @@ import {
   type DatabaseHostKind,
 } from "./database-store"
 import { reportOperationError } from "@/lib/operation-errors"
+import { isStaleCursor } from "./is-stale-cursor"
 
 const DEFAULT_PAGE_SIZE = 100
 
 function messageOf(error: unknown): string {
   return reportOperationError(error)
-}
-
-function isStaleCursor(error: unknown): boolean {
-  return (
-    error instanceof storage.DatabaseOperationError &&
-    (error.code === "staleCursor" || error.reason === "stale_cursor")
-  )
 }
 
 interface UseDatabaseQueryOptions {
@@ -44,12 +38,10 @@ interface UseDatabaseQueryOptions {
 const inFlightQueries = new Map<string, Promise<void>>()
 const querySequences = new Map<string, number>()
 
-export function clearInFlightQueries() {
+export function _clearInFlightQueriesForTesting() {
   inFlightQueries.clear()
   querySequences.clear()
 }
-
-export const _clearInFlightQueriesForTesting = clearInFlightQueries
 
 export function useDatabaseQuery({
   databaseId,

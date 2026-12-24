@@ -844,3 +844,53 @@ fn a_migration_under_an_older_template_than_the_arrived_layout_does_not_start() 
     };
     assert!(run(&fx.conn, &fx.vault, &equal).is_ok());
 }
+
+// ----- a program that saves in the last instant -----
+
+#[test]
+fn a_header_saved_right_before_the_migration_writes_it_is_kept() {
+    let fx = old_vault();
+    let path = fx.vault.join("nokey.md");
+    let saved = fx.read("nokey.md") + "Добавлено\n";
+    let (target, bytes) = (path.clone(), saved.clone());
+    crate::atomic_fs::before_replacing(&path, move || std::fs::write(target, bytes).unwrap());
+    let outcome = run(&fx.conn, &fx.vault, &plain_context()).unwrap();
+    assert_eq!(fx.read("nokey.md"), saved);
+    assert_eq!(outcome.skipped_changed, vec![id(N_NOKEY)]);
+    assert!(outcome.headers_written.is_empty());
+}
+
+#[test]
+fn a_header_saved_right_before_the_rollback_writes_it_is_kept() {
+    let fx = old_vault();
+    let outcome = run(&fx.conn, &fx.vault, &plain_context()).unwrap();
+    let path = fx.vault.join("nokey.md");
+    let saved = fx.read("nokey.md") + "Добавлено\n";
+    let (target, bytes) = (path.clone(), saved.clone());
+    crate::atomic_fs::before_replacing(&path, move || std::fs::write(target, bytes).unwrap());
+    let report = rollback(&fx.conn, &fx.vault, &outcome.migration_id).unwrap();
+    assert_eq!(fx.read("nokey.md"), saved);
+    assert_eq!(report.not_restored, vec![id(N_NOKEY)]);
+    assert!(report.headers_restored.is_empty());
+}
+
+#[test]
+fn a_group_that_appears_right_before_the_migration_creates_it_keeps_its_line() {
+    let fx = old_vault();
+    let (ours, other) = (id(N_DIFF), {
+        let group = fx.group_rel(&id(N_DIFF));
+        (100..)
+            .map(id)
+            .find(|id| fx.group_rel(id) == group)
+            .unwrap()
+    });
+    let path = super::files::group_path(&fx.vault, &ours);
+    let line = super::files::canonical_line(&entry_of(&other, &[("place", "7")]));
+    let target = path.clone();
+    crate::atomic_fs::before_replacing(&path, move || {
+        std::fs::write(target, format!("{{\"version\":1}}\n{line}\n")).unwrap();
+    });
+    run(&fx.conn, &fx.vault, &plain_context()).unwrap();
+    assert!(fx.line(&ours).is_some(), "the line of the migration");
+    assert_eq!(fx.props(&other)["place"]["icon"], "7");
+}

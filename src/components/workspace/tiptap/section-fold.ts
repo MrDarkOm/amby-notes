@@ -48,7 +48,7 @@ interface FoldState {
 
 type FoldAction = { fold: number } | { unfold: number[] } | { hover: number | null }
 
-export const sectionFoldKey = new PluginKey<FoldState>("ambySectionFold")
+const sectionFoldKey = new PluginKey<FoldState>("ambySectionFold")
 
 /** Index and position of the top-level block that starts at `pos`. */
 function blockIndexAt(doc: PMNode, pos: number): number | null {
@@ -262,7 +262,7 @@ export function toggleSectionFold(view: EditorView, pos: number, folded?: boolea
 }
 
 /** Opens every fold that hides the block at `position`. */
-export function revealFolded(view: EditorView, position: number) {
+function revealFolded(view: EditorView, position: number) {
   const state = sectionFoldKey.getState(view.state)
   const hiding = state?.folds.filter(
     (fold) => fold.range && position >= fold.range.from && position < fold.range.to,
@@ -348,7 +348,7 @@ function revealHeading(view: EditorView, editor: Editor, index: number) {
   shown.scrollIntoView({ block: "start" })
 }
 
-export function sectionFoldPlugin(editor: Editor): Plugin<FoldState> {
+function sectionFoldPlugin(editor: Editor): Plugin<FoldState> {
   return new Plugin<FoldState>({
     key: sectionFoldKey,
     state: {

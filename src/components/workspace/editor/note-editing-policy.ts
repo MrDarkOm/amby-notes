@@ -2,7 +2,7 @@ import type { NoteProperties } from "@/lib/storage"
 import { errorType, logger } from "@/lib/logger"
 import { roundTripCheck } from "../tiptap/markdown"
 
-export type MarkdownCompatibilityReason =
+type MarkdownCompatibilityReason =
   "round_trip_mismatch" | "mixed_line_endings" | "inspection_failed" | "too_large_for_phone"
 
 export interface MarkdownCompatibility {

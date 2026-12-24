@@ -150,10 +150,13 @@ export function ModuleSettingsList({
               className="min-w-0 flex-1 shrink justify-start px-2 py-2 text-left text-sm/[inherit] font-normal"
             >
               <ModuleSettingsIcon id={module.id} className="size-4 shrink-0 text-fg-muted" />
-              <span className="min-w-0 flex-1 whitespace-normal break-words text-ui text-fg">
-                {label}
+              {/* A badge with no room beside the name goes under it: the name wraps at words. */}
+              <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5">
+                <span className="min-w-0 max-w-full whitespace-normal break-words text-ui text-fg">
+                  {label}
+                </span>
+                {badge && <Badge className="shrink-0 rounded px-1.5 text-3xs">{badge}</Badge>}
               </span>
-              {badge && <Badge className="shrink-0 rounded px-1.5 text-3xs">{badge}</Badge>}
             </Button>
             {status ? (
               <Badge className="mr-2 shrink-0 rounded px-1.5 text-2xs font-normal">{status}</Badge>

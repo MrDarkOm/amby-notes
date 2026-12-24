@@ -14,7 +14,7 @@ const LAYOUT_STORAGE_KEY = "amby:files-panel-layout"
  * What the file panel shows: the tree of sections, the bookmarks alone, or a plugin-contributed
  * alternate view (e.g. `"workshop"`).
  */
-export type FilesPanelView = "tree" | "favorites" | (string & {})
+type FilesPanelView = "tree" | "favorites" | (string & {})
 
 interface StoredLayout {
   order: PanelSectionId[]
@@ -93,7 +93,7 @@ export function moveInList(
   return next
 }
 
-export type GlobalCreateKind =
+type GlobalCreateKind =
   "dialog" | "note" | "template" | "daily" | "folder" | "canvas" | "sketch" | "database"
 
 interface PanelSectionsState extends StoredLayout {
@@ -111,7 +111,6 @@ interface PanelSectionsState extends StoredLayout {
    * "Create" was pressed in the window's header (left-click opens the modal, right-click menu picks
    * a specific item kind); `GlobalCreateDialogs` consumes and clears it. Session state.
    */
-  createPending: boolean
   createRequest: GlobalCreateKind | null
   requestCreate: (kind?: GlobalCreateKind) => void
   takeCreateRequest: () => GlobalCreateKind | null
@@ -136,13 +135,12 @@ export const usePanelSectionsStore = create<PanelSectionsState>((set, get) => {
     ...readLayout(),
     settingsOpen: false,
     setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
-    createPending: false,
     createRequest: null,
-    requestCreate: (kind = "dialog") => set({ createPending: true, createRequest: kind }),
+    requestCreate: (kind = "dialog") => set({ createRequest: kind }),
     takeCreateRequest: () => {
       const kind = get().createRequest
       if (!kind) return null
-      set({ createPending: false, createRequest: null })
+      set({ createRequest: null })
       return kind
     },
     filesPanelsMounted: 0,

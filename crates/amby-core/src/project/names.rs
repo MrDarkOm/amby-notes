@@ -11,7 +11,7 @@ const MAX_TAG_CHARS: usize = 64;
 /// Icons may be cropped raster data URLs.
 const MAX_ICON_BYTES: usize = 256 * 1024;
 
-fn invalid(field: &str, reason: &str) -> ProjectError {
+pub(super) fn invalid(field: &str, reason: &str) -> ProjectError {
     ProjectError::InvalidName {
         field: field.to_owned(),
         reason: reason.to_owned(),

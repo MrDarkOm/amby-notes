@@ -19,7 +19,7 @@ function detailsBalance(node: PMNode): number {
   return (html.match(OPEN_DETAILS)?.length ?? 0) - (html.match(CLOSE_DETAILS)?.length ?? 0)
 }
 
-export function isDetailsBlock(node: PMNode): boolean {
+function isDetailsBlock(node: PMNode): boolean {
   return (
     node.type.name === "opaqueHtmlBlock" && /^\s*<details(?=[\s/>])/i.test(String(node.attrs.value))
   )

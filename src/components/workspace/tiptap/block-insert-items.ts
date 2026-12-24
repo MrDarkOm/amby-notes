@@ -44,8 +44,8 @@ import { useDatabaseStore } from "@/components/workspace/database/database-store
 import { newLinkedBlock, stringifyLinkedBlock } from "@/components/workspace/database/linked-block"
 import { viewFromChoice } from "@/components/workspace/database/linked-view-factory"
 
-export type BlockItemCategory = "text" | "list" | "media" | "embed"
-export type BlockItemSurface = "plus" | "slash" | "turn-into"
+type BlockItemCategory = "text" | "list" | "media" | "embed"
+type BlockItemSurface = "plus" | "slash" | "turn-into"
 
 export interface BlockMediaContext {
   vaultPath?: string
@@ -64,17 +64,8 @@ export interface BlockInsertItem {
   category: BlockItemCategory
   availableIn: ReadonlyArray<BlockItemSurface>
   shortcut?: string
-  /** Inserts a new block after the block at `nodePos` (used by + rail). */
-  insertAfter: (editor: Editor, nodePos: number, ctx?: BlockMediaContext) => unknown
   /** Transforms/inserts at the current selection (used by slash menu and grip "turn into"). */
   inline: (editor: Editor, ctx?: BlockMediaContext) => unknown
-}
-
-function insertAfterBlock(editor: Editor, nodePos: number, json: object) {
-  const node = editor.state.doc.nodeAt(nodePos)
-  if (!node) return
-  const after = nodePos + node.nodeSize
-  editor.chain().focus().insertContentAt(after, json).run()
 }
 
 function getSelectionText(editor: Editor): string {
@@ -182,7 +173,6 @@ export const INLINE_INSERT_ITEMS: BlockInsertItem[] = [
     icon: Pilcrow,
     category: "text",
     availableIn: COMMON,
-    insertAfter: (e, pos) => insertAfterBlock(e, pos, { type: "paragraph" }),
     inline: (e) => e.chain().focus().setParagraph().run(),
   },
   {
@@ -191,7 +181,6 @@ export const INLINE_INSERT_ITEMS: BlockInsertItem[] = [
     category: "text",
     availableIn: COMMON,
     shortcut: "#",
-    insertAfter: (e, pos) => insertAfterBlock(e, pos, { type: "heading", attrs: { level: 1 } }),
     inline: (e) => e.chain().focus().setHeading({ level: 1 }).run(),
   },
   {
@@ -200,7 +189,6 @@ export const INLINE_INSERT_ITEMS: BlockInsertItem[] = [
     category: "text",
     availableIn: COMMON,
     shortcut: "##",
-    insertAfter: (e, pos) => insertAfterBlock(e, pos, { type: "heading", attrs: { level: 2 } }),
     inline: (e) => e.chain().focus().setHeading({ level: 2 }).run(),
   },
   {
@@ -209,7 +197,6 @@ export const INLINE_INSERT_ITEMS: BlockInsertItem[] = [
     category: "text",
     availableIn: COMMON,
     shortcut: "###",
-    insertAfter: (e, pos) => insertAfterBlock(e, pos, { type: "heading", attrs: { level: 3 } }),
     inline: (e) => e.chain().focus().setHeading({ level: 3 }).run(),
   },
   {
@@ -218,7 +205,6 @@ export const INLINE_INSERT_ITEMS: BlockInsertItem[] = [
     category: "text",
     availableIn: COMMON,
     shortcut: "####",
-    insertAfter: (e, pos) => insertAfterBlock(e, pos, { type: "heading", attrs: { level: 4 } }),
     inline: (e) => e.chain().focus().setHeading({ level: 4 }).run(),
   },
   {
@@ -227,7 +213,6 @@ export const INLINE_INSERT_ITEMS: BlockInsertItem[] = [
     category: "text",
     availableIn: COMMON,
     shortcut: "#####",
-    insertAfter: (e, pos) => insertAfterBlock(e, pos, { type: "heading", attrs: { level: 5 } }),
     inline: (e) => e.chain().focus().setHeading({ level: 5 }).run(),
   },
   {
@@ -236,7 +221,6 @@ export const INLINE_INSERT_ITEMS: BlockInsertItem[] = [
     category: "text",
     availableIn: COMMON,
     shortcut: "######",
-    insertAfter: (e, pos) => insertAfterBlock(e, pos, { type: "heading", attrs: { level: 6 } }),
     inline: (e) => e.chain().focus().setHeading({ level: 6 }).run(),
   },
   {
@@ -244,11 +228,6 @@ export const INLINE_INSERT_ITEMS: BlockInsertItem[] = [
     icon: List,
     category: "list",
     availableIn: COMMON,
-    insertAfter: (e, pos) =>
-      insertAfterBlock(e, pos, {
-        type: "bulletList",
-        content: [{ type: "listItem", content: [{ type: "paragraph" }] }],
-      }),
     inline: (e) => e.chain().focus().toggleBulletList().run(),
   },
   {
@@ -256,11 +235,6 @@ export const INLINE_INSERT_ITEMS: BlockInsertItem[] = [
     icon: ListOrdered,
     category: "list",
     availableIn: COMMON,
-    insertAfter: (e, pos) =>
-      insertAfterBlock(e, pos, {
-        type: "orderedList",
-        content: [{ type: "listItem", content: [{ type: "paragraph" }] }],
-      }),
     inline: (e) => e.chain().focus().toggleOrderedList().run(),
   },
   {
@@ -268,13 +242,6 @@ export const INLINE_INSERT_ITEMS: BlockInsertItem[] = [
     icon: CheckSquare,
     category: "list",
     availableIn: COMMON,
-    insertAfter: (e, pos) =>
-      insertAfterBlock(e, pos, {
-        type: "taskList",
-        content: [
-          { type: "taskItem", attrs: { checked: false }, content: [{ type: "paragraph" }] },
-        ],
-      }),
     inline: (e) => {
       const ok = e.chain().focus().toggleTaskList().run()
       if (ok) return
@@ -304,7 +271,6 @@ export const INLINE_INSERT_ITEMS: BlockInsertItem[] = [
     icon: Code2,
     category: "text",
     availableIn: COMMON,
-    insertAfter: (e, pos) => insertAfterBlock(e, pos, { type: "codeBlock" }),
     inline: (e) => e.chain().focus().setCodeBlock().run(),
   },
   {
@@ -312,7 +278,6 @@ export const INLINE_INSERT_ITEMS: BlockInsertItem[] = [
     icon: Sigma,
     category: "text",
     availableIn: PLUS_SLASH,
-    insertAfter: (e, pos) => insertMathBlock(e.state, pos, e.view.dispatch),
     inline: (e) => insertMathBlock(e.state, e.state.selection.from, e.view.dispatch),
   },
   {
@@ -320,7 +285,6 @@ export const INLINE_INSERT_ITEMS: BlockInsertItem[] = [
     icon: CalendarDays,
     category: "text",
     availableIn: SLASH_ONLY,
-    insertAfter: () => undefined,
     inline: (e) => {
       const today = new Date()
       const year = String(today.getFullYear()).padStart(4, "0")
@@ -334,7 +298,6 @@ export const INLINE_INSERT_ITEMS: BlockInsertItem[] = [
     icon: Superscript,
     category: "text",
     availableIn: SLASH_ONLY,
-    insertAfter: () => undefined,
     inline: (e) => insertFootnote(e.state, e.view.dispatch),
   },
   {
@@ -342,21 +305,6 @@ export const INLINE_INSERT_ITEMS: BlockInsertItem[] = [
     icon: MessageSquare,
     category: "text",
     availableIn: COMMON,
-    insertAfter: (e, pos) => {
-      const node = e.state.doc.nodeAt(pos)
-      if (!node) return
-      const after = pos + node.nodeSize
-      e.chain()
-        .focus()
-        .insertContentAt(after, {
-          type: "callout",
-          attrs: { calloutType: "NOTE", emoji: CALLOUT_DEFAULTS.NOTE },
-          content: [{ type: "paragraph" }],
-        })
-        // callout open(1) + paragraph open(1) = put cursor at after + 2
-        .setTextSelection(after + 2)
-        .run()
-    },
     inline: (e) => {
       const { from, to } = e.state.selection
       if (from !== to) {
@@ -387,18 +335,6 @@ export const INLINE_INSERT_ITEMS: BlockInsertItem[] = [
     icon: Table2,
     category: "embed",
     availableIn: PLUS_SLASH,
-    insertAfter: (e, pos) => {
-      const node = e.state.doc.nodeAt(pos)
-      if (!node) return
-      const after = pos + node.nodeSize
-      e.chain()
-        .focus()
-        .insertContentAt(after, {
-          type: "ambyBlock",
-          attrs: { blockType: "db", blockId: newBlockId() },
-        })
-        .run()
-    },
     inline: (e) =>
       e
         .chain()
@@ -412,9 +348,6 @@ export const INLINE_INSERT_ITEMS: BlockInsertItem[] = [
     category: "embed",
     availableIn: PLUS_SLASH,
     // The panel owns the picker; the block is inserted by `insertDatabaseView`.
-    insertAfter: (_e, _pos, ctx) => {
-      ctx?.requestDatabasePicker?.()
-    },
     inline: (_e, ctx) => {
       ctx?.requestDatabasePicker?.()
     },
@@ -424,8 +357,6 @@ export const INLINE_INSERT_ITEMS: BlockInsertItem[] = [
     icon: Quote,
     category: "text",
     availableIn: COMMON,
-    insertAfter: (e, pos) =>
-      insertAfterBlock(e, pos, { type: "blockquote", content: [{ type: "paragraph" }] }),
     inline: (e) => e.chain().focus().toggleBlockquote().run(),
   },
   {
@@ -433,7 +364,6 @@ export const INLINE_INSERT_ITEMS: BlockInsertItem[] = [
     icon: Minus,
     category: "text",
     availableIn: COMMON,
-    insertAfter: (e, pos) => insertAfterBlock(e, pos, { type: "horizontalRule" }),
     inline: (e) => e.chain().focus().setHorizontalRule().run(),
   },
   {
@@ -441,14 +371,6 @@ export const INLINE_INSERT_ITEMS: BlockInsertItem[] = [
     icon: ImageIcon,
     category: "media",
     availableIn: PLUS_SLASH,
-    insertAfter: async (e, pos, ctx) => {
-      const rel = await pickAndImportImage(ctx)
-      if (!rel) return
-      insertAfterBlock(e, pos, {
-        type: "paragraph",
-        content: [{ type: "image", attrs: { src: rel } }],
-      })
-    },
     inline: async (e, ctx) => {
       const rel = await pickAndImportImage(ctx)
       if (!rel) return
@@ -466,14 +388,6 @@ export const INLINE_INSERT_ITEMS: BlockInsertItem[] = [
     icon: ClipboardPaste,
     category: "media",
     availableIn: PLUS_SLASH,
-    insertAfter: async (e, pos, ctx) => {
-      const rel = await importImageFromClipboard(ctx)
-      if (!rel) return
-      insertAfterBlock(e, pos, {
-        type: "paragraph",
-        content: [{ type: "image", attrs: { src: rel } }],
-      })
-    },
     inline: async (e, ctx) => {
       const rel = await importImageFromClipboard(ctx)
       if (!rel) return
@@ -491,9 +405,6 @@ export const INLINE_INSERT_ITEMS: BlockInsertItem[] = [
     icon: LinkIcon,
     category: "media",
     availableIn: PLUS_SLASH,
-    insertAfter: (_e, _pos, ctx) => {
-      ctx?.requestUrlInput?.()
-    },
     inline: (_e, ctx) => {
       ctx?.requestUrlInput?.()
     },
@@ -503,11 +414,6 @@ export const INLINE_INSERT_ITEMS: BlockInsertItem[] = [
     icon: Paperclip,
     category: "media",
     availableIn: PLUS_SLASH,
-    insertAfter: async (e, pos, ctx) => {
-      const picked = await pickAndImportFile(ctx)
-      if (!picked) return
-      insertAfterBlock(e, pos, { type: "paragraph", content: [fileContent(picked)] })
-    },
     inline: async (e, ctx) => {
       const picked = await pickAndImportFile(ctx)
       if (!picked) return
@@ -522,9 +428,6 @@ export const INLINE_INSERT_ITEMS: BlockInsertItem[] = [
     icon: Bookmark,
     category: "embed",
     availableIn: PLUS_SLASH,
-    insertAfter: (_e, _pos, ctx) => {
-      ctx?.requestUrlInput?.("bookmark")
-    },
     inline: (_e, ctx) => {
       ctx?.requestUrlInput?.("bookmark")
     },
@@ -534,16 +437,6 @@ export const INLINE_INSERT_ITEMS: BlockInsertItem[] = [
     icon: AtSign,
     category: "embed",
     availableIn: SLASH_ONLY,
-    insertAfter: (e, pos) => {
-      const node = e.state.doc.nodeAt(pos)
-      if (!node) return
-      const after = pos + node.nodeSize
-      e.chain()
-        .focus()
-        .insertContentAt(after, { type: "paragraph", content: [{ type: "text", text: "#" }] })
-        .setTextSelection(after + 2)
-        .run()
-    },
     inline: (e) => {
       const sel = slugifyTag(getSelectionText(e))
       if (sel) {
@@ -559,20 +452,6 @@ export const INLINE_INSERT_ITEMS: BlockInsertItem[] = [
     icon: Link2,
     category: "embed",
     availableIn: SLASH_ONLY,
-    insertAfter: (e, pos) => {
-      const node = e.state.doc.nodeAt(pos)
-      if (!node) return
-      const after = pos + node.nodeSize
-      e.chain()
-        .focus()
-        .insertContentAt(after, {
-          type: "paragraph",
-          content: [{ type: "text", text: "[[]]" }],
-        })
-        // open(1) + text "[[ " offset of 2 brackets = after + 3
-        .setTextSelection(after + 3)
-        .run()
-    },
     inline: (e) => {
       const sel = getSelectionText(e)
       if (sel) {
@@ -593,9 +472,6 @@ export const INLINE_INSERT_ITEMS: BlockInsertItem[] = [
     icon: Smile,
     category: "embed",
     availableIn: PLUS_SLASH,
-    insertAfter: (_e, _pos, ctx) => {
-      ctx?.requestEmojiPicker?.()
-    },
     inline: (_e, ctx) => {
       ctx?.requestEmojiPicker?.()
     },

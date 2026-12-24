@@ -785,11 +785,16 @@ function CanvasEditorInner({
   }
 
   // Templates handler
-  const handleOpenTemplates = (kind: "process" | "topic" | "project") => {
-    const center = rf.screenToFlowPosition({
-      x: window.innerWidth / 2,
-      y: window.innerHeight / 2,
+  const visibleCenter = () => {
+    const rect = wrapRef.current!.getBoundingClientRect()
+    return rf.screenToFlowPosition({
+      x: rect.left + rect.width / 2,
+      y: rect.top + rect.height / 2,
     })
+  }
+
+  const handleOpenTemplates = (kind: "process" | "topic" | "project") => {
+    const center = visibleCenter()
     let res: { nodes: CanvasFlowNode[]; edges: Edge[] }
     if (kind === "process") {
       res = createProcessTemplate(center, t)
@@ -954,7 +959,6 @@ function CanvasEditorInner({
             onAddGroup={() => doc.addNode("group")}
             onOpenTemplates={handleOpenTemplates}
             onOpenMermaid={() => setMermaidOpen(true)}
-            onAutoLayout={() => doc.autoLayout()}
           />
         ) : null}
 
@@ -966,7 +970,6 @@ function CanvasEditorInner({
           onRedo={doc.redo}
           onZoomIn={() => rf.zoomIn({ duration: 180 })}
           onZoomOut={() => rf.zoomOut({ duration: 180 })}
-          onZoomReset={() => rf.zoomTo(1, { duration: 180 })}
           onFitView={() => rf.fitView({ padding: 0.2, duration: 220 })}
           isLocked={isLocked}
           onToggleLock={handleToggleLock}
@@ -1031,8 +1034,6 @@ function CanvasEditorInner({
                 if (selectedNodes[0]) doc.bringTo(selectedNodes[0].id, "back")
               },
               onDelete: doc.removeSelected,
-              edgeId: selectedEdges[0]?.id,
-              edgeLabel: (selectedEdges[0]?.data as CanvasEdgeData | undefined)?.label,
               edgeArrowMode: (() => {
                 const ed = selectedEdges[0]?.data as CanvasEdgeData | undefined
                 const toEnd = ed?.toEnd ?? "arrow"
@@ -1114,10 +1115,7 @@ function CanvasEditorInner({
           open={mermaidOpen}
           onOpenChange={setMermaidOpen}
           onInsert={(nodes, edges) => doc.addNodesAndEdges(nodes, edges)}
-          flowCenter={rf.screenToFlowPosition({
-            x: window.innerWidth / 2,
-            y: window.innerHeight / 2,
-          })}
+          getCenter={visibleCenter}
         />
 
         {/* Arrow-drop quick create menu (Obsidian-style) */}

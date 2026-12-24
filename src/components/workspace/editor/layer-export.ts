@@ -10,7 +10,7 @@ import {
 } from "../database/database-store"
 import { DatabaseExportRefusal, databaseExportCells } from "./database-export-values"
 
-export function downloadBlob(blob: Blob, filename: string): void {
+function downloadBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob)
   const a = document.createElement("a")
   a.href = url
@@ -292,7 +292,7 @@ export async function exportDatabaseSqlite(
   await exportTextFile(sql, `${safeName}.sql`)
 }
 
-export async function exportSketchImage(format: "png" | "jpg", filename: string): Promise<boolean> {
+async function exportSketchImage(format: "png" | "jpg", filename: string): Promise<boolean> {
   const canvas = document.querySelector(".excalidraw__canvas") as HTMLCanvasElement | null
   if (!canvas) return false
 
@@ -321,7 +321,7 @@ export async function exportSketchImage(format: "png" | "jpg", filename: string)
   return true
 }
 
-export async function exportCanvasImage(format: "png" | "jpg", filename: string): Promise<boolean> {
+async function exportCanvasImage(format: "png" | "jpg", filename: string): Promise<boolean> {
   const container = document.querySelector(".react-flow") as HTMLElement | null
   if (!container) return false
 

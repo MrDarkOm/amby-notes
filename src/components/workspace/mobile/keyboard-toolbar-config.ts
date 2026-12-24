@@ -17,7 +17,7 @@ export interface KeyboardToolItem {
   enabled: boolean
 }
 
-export const DEFAULT_KEYBOARD_TOOLS: readonly KeyboardToolItem[] = [
+const DEFAULT_KEYBOARD_TOOLS: readonly KeyboardToolItem[] = [
   { id: "undo", enabled: true },
   { id: "bold", enabled: true },
   { id: "bullet-list", enabled: true },

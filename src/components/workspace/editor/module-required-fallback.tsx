@@ -11,7 +11,7 @@ import { dismissPluginDownloadNotice } from "@/lib/modules/host/plugin-download-
 import { NoticeLine } from "../notices/notice-line"
 import { installPluginPackage } from "@/lib/modules/package-manager/install-plugin-package"
 
-export type FallbackPluginState = PluginInstallState | "disabled" | "failed"
+type FallbackPluginState = PluginInstallState | "disabled" | "failed"
 
 export interface ModuleRequiredFallbackProps {
   moduleId: string
