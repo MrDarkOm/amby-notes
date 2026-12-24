@@ -9,19 +9,22 @@ use rusqlite::Connection;
 use serde_json::{json, Value};
 use ulid::Ulid;
 
-use super::files::{self, read_entry, require_groups, update_entry};
+use super::files::{self, read_entry, require_groups, update_entry, EDIT_ATTEMPTS};
 use super::header::{
     check_name, look_of, open_note, resolve, same_name, set_look, Look, NoteAccess,
 };
 use super::panel::{refresh_cache, resolve_note, Resolved};
 use super::{Design, KeyMatch, NoteEntry, RecoverReport, RenameHint};
 use crate::atomic_fs::{replace_bytes, ReplaceError};
-use crate::frontmatter;
+use crate::frontmatter::{self, HeaderKeys};
+use crate::paths::{hold_text_write, TextWriteLock};
 
 // ----- preparation -----
 
-/// A note ready for an edit: its header can be trusted, its group can be written.
+/// A note ready for an edit: its header can be trusted, its group can be written. The text lock is
+/// held as long as this lives, so what was checked stays true for sync, the CLI and MCP.
 struct Ctx {
+    _text_write: Option<TextWriteLock>,
     access: NoteAccess,
     entry: Option<NoteEntry>,
     resolved: Resolved,
@@ -30,6 +33,7 @@ struct Ctx {
 /// The checks that come before any write (З12, З25, З28, З48, З51).
 fn prepare(conn: &Connection, vault: &Path, note_id: &str) -> Result<Ctx, String> {
     require_groups(vault)?;
+    let text_write = hold_text_write(vault)?;
     let access = open_note(conn, vault, note_id)?;
     let (file, bad) = files::read_group(vault, note_id)?;
     if !bad.is_empty() {
@@ -38,6 +42,7 @@ fn prepare(conn: &Connection, vault: &Path, note_id: &str) -> Result<Ctx, String
     let entry = file.entries.into_iter().find(|e| e.id == note_id);
     let resolved = resolve_note(&access.keys, entry.as_ref(), false);
     Ok(Ctx {
+        _text_write: text_write,
         access,
         entry,
         resolved,
@@ -83,27 +88,38 @@ fn prune(entry: &mut NoteEntry, names: &BTreeSet<String>) {
         .retain(|[old, new]| alive(old) && alive(new));
 }
 
-/// How often an edit is made again when a program that does not know the text lock saves meanwhile.
-const EDIT_ATTEMPTS: usize = 8;
+/// Whether the checks made on `access` hold for `text` too: the same note, a header that reads, and
+/// every key in `names` as it was (the same spelling and value, or absent).
+fn still_holds(access: &NoteAccess, note_id: &str, text: &str, names: &[&str]) -> bool {
+    let parsed = frontmatter::parse_markdown(text);
+    if parsed.frontmatter_status.is_malformed() || parsed.id.as_deref() != Some(note_id) {
+        return false;
+    }
+    let HeaderKeys::Keys(keys) = frontmatter::header_keys(text) else {
+        return false;
+    };
+    names
+        .iter()
+        .all(|name| resolve(&keys, name, None) == resolve(&access.keys, name, None))
+}
 
 /// Writes the note as `edit` makes it from the text on disk now. That normally is the text the
-/// caller checked; when another writer saved the note since, the edit is made on the new text, so
-/// neither of the two is lost. The old version must be kept before anything is written.
+/// caller checked; when a program that does not know the text lock saved the note since, the edit
+/// is made on the new text, so neither of the two is lost. It is refused when the keys it touches,
+/// `names`, are not as they were checked. The old version must be kept before anything is written.
 fn write_note(
     vault: &Path,
     access: &NoteAccess,
     note_id: &str,
+    names: &[&str],
     reason: &str,
     edit: impl Fn(&str) -> Result<String, String>,
 ) -> Result<(), String> {
-    let _text_write = crate::paths::hold_text_write(vault)?;
+    let _text_write = hold_text_write(vault)?;
     for _ in 0..EDIT_ATTEMPTS {
         let before = fs::read_to_string(&access.path).map_err(|error| error.to_string())?;
-        if before != access.text {
-            let parsed = frontmatter::parse_markdown(&before);
-            if parsed.frontmatter_status.is_malformed() || parsed.id.as_deref() != Some(note_id) {
-                break;
-            }
+        if before != access.text && !still_holds(access, note_id, &before, names) {
+            break;
         }
         let content = edit(&before)?;
         if content == before {
@@ -202,7 +218,13 @@ pub fn create_property(
 ) -> Result<String, String> {
     let name = design.name.trim().to_string();
     check_name(&name)?;
+    // Looked at before waiting for another writer: a key it adds is not the one asked for here.
+    let was_missing = |access: &NoteAccess| resolve(&access.keys, &name, None) == KeyMatch::Missing;
+    let missing = was_missing(&open_note(conn, vault, note_id)?);
     let ctx = prepare(conn, vault, note_id)?;
+    if missing && !was_missing(&ctx.access) {
+        return Err(format!("A property named {name} exists already"));
+    }
     if ctx
         .entry
         .as_ref()
@@ -224,9 +246,22 @@ pub fn create_property(
         vault,
         json!({"version": 1, "op": "create", "noteId": note_id, "name": name}),
     )?;
-    write_note(vault, &ctx.access, note_id, "property-create", |text| {
-        frontmatter::upsert_frontmatter_property(text, note_id, &key, value, &design.property_type)
-    })?;
+    write_note(
+        vault,
+        &ctx.access,
+        note_id,
+        &[&name],
+        "property-create",
+        |text| {
+            frontmatter::upsert_frontmatter_property(
+                text,
+                note_id,
+                &key,
+                value,
+                &design.property_type,
+            )
+        },
+    )?;
     let look = Look {
         property_type: design.property_type.clone(),
         icon: design.icon.clone(),
@@ -270,6 +305,7 @@ pub fn set_value(
     value: &str,
 ) -> Result<(), String> {
     require_groups(vault)?;
+    let _text_write = hold_text_write(vault)?;
     let access = open_note(conn, vault, note_id)?;
     if value.trim().is_empty() {
         refuse_clearing_status(vault, &access.path, name)?;
@@ -287,7 +323,8 @@ pub fn set_value(
     if property.read_only {
         return Err("This value cannot be rewritten without loss".to_string());
     }
-    write_note(vault, &access, note_id, "property-upsert", |text| {
+    let names = [property.key.as_str()];
+    write_note(vault, &access, note_id, &names, "property-upsert", |text| {
         frontmatter::upsert_frontmatter_property(
             text,
             note_id,
@@ -310,6 +347,7 @@ pub fn set_list_value(
     items: &[String],
 ) -> Result<(), String> {
     require_groups(vault)?;
+    let _text_write = hold_text_write(vault)?;
     let access = open_note(conn, vault, note_id)?;
     let (entry, state) = super::panel::group_state(vault, note_id)?;
     if state.own_line_bad || state.format_newer {
@@ -324,7 +362,8 @@ pub fn set_list_value(
     if property.read_only {
         return Err("This value cannot be rewritten without loss".to_string());
     }
-    write_note(vault, &access, note_id, "property-upsert", |text| {
+    let names = [property.key.as_str()];
+    write_note(vault, &access, note_id, &names, "property-upsert", |text| {
         frontmatter::upsert_frontmatter_list(text, note_id, &property.key, items)
     })?;
     refresh(conn, vault, note_id);
@@ -374,15 +413,23 @@ pub fn change_type(
         let converted = frontmatter::property_value_to_yaml_value(&p.value, property_type);
         let reversible = frontmatter::value_as_text(&converted).trim() == p.value.trim();
         if reversible {
-            write_note(vault, &ctx.access, note_id, "property-upsert", |text| {
-                frontmatter::upsert_frontmatter_property(
-                    text,
-                    note_id,
-                    &p.key,
-                    &p.value,
-                    property_type,
-                )
-            })?;
+            let keys = [p.key.as_str()];
+            write_note(
+                vault,
+                &ctx.access,
+                note_id,
+                &keys,
+                "property-upsert",
+                |text| {
+                    frontmatter::upsert_frontmatter_property(
+                        text,
+                        note_id,
+                        &p.key,
+                        &p.value,
+                        property_type,
+                    )
+                },
+            )?;
         }
     }
     end_op(&journal);
@@ -541,9 +588,15 @@ pub fn delete_property(
         json!({"version": 1, "op": "delete", "noteId": note_id, "name": name}),
     )?;
     if let Some(p) = &property {
-        write_note(vault, &ctx.access, note_id, "property-delete", |text| {
-            frontmatter::remove_frontmatter_property(text, &p.key)
-        })?;
+        let keys = [p.key.as_str()];
+        write_note(
+            vault,
+            &ctx.access,
+            note_id,
+            &keys,
+            "property-delete",
+            |text| frontmatter::remove_frontmatter_property(text, &p.key),
+        )?;
     }
     if let Some(record) = record {
         let mut names = ctx.names();
@@ -634,9 +687,15 @@ pub fn rename_property(
         Ok(Some(entry))
     })?;
     // 2. the key of the header
-    write_note(vault, &ctx.access, note_id, "property-rename", |text| {
-        frontmatter::rename_yaml_key_lossless(text, &property.key, &new_name)
-    })?;
+    let keys = [property.key.as_str(), new_name.as_str()];
+    write_note(
+        vault,
+        &ctx.access,
+        note_id,
+        &keys,
+        "property-rename",
+        |text| frontmatter::rename_yaml_key_lossless(text, &property.key, &new_name),
+    )?;
     // 3. `previousName` is not needed any more
     update_entry(conn, vault, note_id, |old| {
         let mut entry = old.unwrap_or_default();
@@ -671,9 +730,17 @@ pub fn restore_dormant(
     let ctx = prepare(conn, vault, note_id)?;
     let name = dormant_record(&ctx, name)?;
     let look = look_of(&name, ctx.entry.as_ref().and_then(|e| e.props.get(&name)));
-    write_note(vault, &ctx.access, note_id, "property-upsert", |text| {
-        frontmatter::upsert_frontmatter_property(text, note_id, &name, "", &look.property_type)
-    })?;
+    let keys = [name.as_str()];
+    write_note(
+        vault,
+        &ctx.access,
+        note_id,
+        &keys,
+        "property-upsert",
+        |text| {
+            frontmatter::upsert_frontmatter_property(text, note_id, &name, "", &look.property_type)
+        },
+    )?;
     refresh(conn, vault, note_id);
     Ok(())
 }
@@ -892,6 +959,7 @@ fn finish_rename(
     if storage_is_not_groups(vault) {
         return Ok(());
     }
+    let _text_write = hold_text_write(vault)?;
     let Some(entry) = read_entry(vault, note_id)? else {
         return Ok(());
     };
@@ -952,17 +1020,25 @@ pub fn set_pages_flag(
     note_id: &str,
     flag: Option<bool>,
 ) -> Result<(), String> {
+    let _text_write = hold_text_write(vault)?;
     let access = open_note(conn, vault, note_id)?;
-    write_note(vault, &access, note_id, "pages-flag", |text| match flag {
-        Some(value) => frontmatter::upsert_frontmatter_property(
-            text,
-            note_id,
-            PAGES_FLAG_FIELD,
-            if value { "true" } else { "false" },
-            "checkbox",
-        ),
-        None => frontmatter::remove_frontmatter_property(text, PAGES_FLAG_FIELD),
-    })?;
+    write_note(
+        vault,
+        &access,
+        note_id,
+        &[],
+        "pages-flag",
+        |text| match flag {
+            Some(value) => frontmatter::upsert_frontmatter_property(
+                text,
+                note_id,
+                PAGES_FLAG_FIELD,
+                if value { "true" } else { "false" },
+                "checkbox",
+            ),
+            None => frontmatter::remove_frontmatter_property(text, PAGES_FLAG_FIELD),
+        },
+    )?;
     refresh(conn, vault, note_id);
     Ok(())
 }

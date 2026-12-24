@@ -223,7 +223,7 @@ impl Fx {
         self.props(note_id).keys().cloned().collect()
     }
 
-    /// Every file under the vault (relative path → bytes).
+    /// Every file under the vault (relative path → bytes), without the empty lock of the writers.
     pub fn snapshot(&self) -> BTreeMap<String, Vec<u8>> {
         fn walk(root: &Path, dir: &Path, out: &mut BTreeMap<String, Vec<u8>>) {
             let Ok(entries) = fs::read_dir(dir) else {
@@ -233,7 +233,7 @@ impl Fx {
                 let path = entry.path();
                 if path.is_dir() {
                     walk(root, &path, out);
-                } else {
+                } else if !path.ends_with(".amby/text-write.lock") {
                     let rel = path
                         .strip_prefix(root)
                         .unwrap()

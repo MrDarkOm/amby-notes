@@ -1544,13 +1544,20 @@ fn publish_prepared(
                     "Relation schema manifest changed before publication",
                 ));
             }
+            // A write that failed may still have published its bytes, so it is rolled back too.
+            // One refused because the manifest changed wrote nothing: that text is not ours.
             written.push(index);
             crate::atomic_fs::replace_bytes(
                 &journal.vault,
                 &path,
                 &write.pre_bytes,
                 &write.post_bytes,
-            )?;
+            )
+            .inspect_err(|error| {
+                if *error == crate::atomic_fs::ReplaceError::Changed {
+                    written.pop();
+                }
+            })?;
             let after = fs::read(&path).map_err(Refusal::io)?;
             if after != write.post_bytes {
                 return Err(Refusal::new(
@@ -1597,6 +1604,9 @@ pub(super) fn publish(
         .map(|write| write.database_id.as_str())
         .collect();
     super::recovery_scope::ensure_databases_writable(vault, &touched_ids)?;
+    // From the check of the plan to the last manifest: sync, the CLI and MCP wait, so a manifest
+    // they changed is refused before there is a journal.
+    let _text_write = crate::paths::hold_text_write(vault).map_err(Refusal::storage)?;
     let journal = prepare_journal(vault, request, writes, result)?;
     publish_prepared(watcher, operation_id, journal, writes, || Ok(()))
 }
@@ -1726,6 +1736,7 @@ pub(super) fn publish_type_change(
         .map(|write| write.database_id.as_str())
         .collect();
     super::recovery_scope::ensure_databases_writable(vault, &touched_ids)?;
+    let _text_write = crate::paths::hold_text_write(vault).map_err(Refusal::storage)?;
     let readonly_guards = type_change_readonly_guards(vault, request, writes)?;
     recheck_readonly_guards(vault, &readonly_guards)?;
     let journal = prepare_type_change_journal(vault, request, writes, result)?;
@@ -1803,10 +1814,40 @@ pub(super) fn pending_summary(vault: &Path) -> PendingJournalSummary {
     summary
 }
 
+/// Whether the manifest of a step that is not in either planned state was certainly never replaced.
+/// The steps go in order and each is recorded before the next one is written, so everything after
+/// the first unrecorded step was not reached. That first step itself may have been written without
+/// being recorded: a created property has a fresh ID, and a manifest without it holds nothing of
+/// the operation. Without such an ID (a type change) the answer is no.
+fn never_applied(journal: &SchemaRecoveryJournal, index: usize, current: &[u8]) -> bool {
+    let planned = |step: &SchemaRecoveryStep| step.status == "planned";
+    if !planned(&journal.steps[index]) {
+        return false;
+    }
+    if journal.steps[..index].iter().any(planned) {
+        return true;
+    }
+    if journal.format_version != RECOVERY_VERSION {
+        return false;
+    }
+    let Some(result) = journal
+        .result
+        .clone()
+        .and_then(|result| serde_json::from_value::<CreatedDatabaseProperty>(result).ok())
+    else {
+        return false;
+    };
+    let text = String::from_utf8_lossy(current);
+    !text.contains(&result.property_id)
+        && result
+            .inverse_property_id
+            .is_some_and(|id| !text.contains(&id))
+}
+
 fn preflight_restore(journal: &SchemaJournal) -> Result<Vec<RestoreStep>, Refusal> {
     journal.check_revision()?;
     let mut restore = Vec::new();
-    for step in &journal.journal.steps {
+    for (index, step) in journal.journal.steps.iter().enumerate() {
         let path = guarded_path(&journal.vault, &step.manifest_path)?;
         let backup = guarded_path(&journal.vault, &step.backup_path)?;
         resolve_manifest_path(&journal.vault, &step.database_id, &path)?;
@@ -1819,14 +1860,20 @@ fn preflight_restore(journal: &SchemaJournal) -> Result<Vec<RestoreStep>, Refusa
             ));
         }
         parse_manifest_identity(&original, &step.database_id)?;
+        let mut original = original;
         let current = fs::read(&path)
             .map_err(|error| Refusal::io(error).context("Relation schema manifest unavailable"))?;
         let current_revision = raw_revision(&current);
         if current_revision != step.original_revision && current_revision != step.target_revision {
-            return Err(Refusal::new(
-                FailureReason::RelationInvalid,
-                "Relation schema manifest changed after the operation; recovery refused",
-            ));
+            if never_applied(&journal.journal, index, &current) {
+                // Nothing to undo here: the edit of the other program is what stays.
+                original.clone_from(&current);
+            } else {
+                return Err(Refusal::new(
+                    FailureReason::RelationInvalid,
+                    "Relation schema manifest changed after the operation; recovery refused",
+                ));
+            }
         }
         parse_manifest_identity(&current, &step.database_id)?;
         restore.push(RestoreStep {

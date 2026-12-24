@@ -514,6 +514,9 @@ fn run_relation_value(
         });
     }
 
+    // No append of the CLI, MCP or sync may fall between the last check and a replacement. Taken
+    // before the journal, so a lock that cannot be had leaves nothing behind.
+    let _text_write = crate::paths::hold_text_write(vault).map_err(Refusal::storage)?;
     // Snapshot and execute atomic writes with rollback
     for planned in &planned_writes {
         crate::history::snapshot_before_write(
@@ -535,8 +538,6 @@ fn run_relation_value(
 
     let mut written = Vec::new();
     let mut write_err = None;
-    // No append of the CLI, MCP or sync may fall between the last check and a replacement.
-    let _text_write = crate::paths::hold_text_write(vault).map_err(Refusal::storage)?;
     for planned in &planned_writes {
         #[cfg(test)]
         if let Some(hook) = before_write_hook.as_mut() {
@@ -580,6 +581,10 @@ fn run_relation_value(
             },
         );
         if let Err(error) = published {
+            if refused.is_some() {
+                // The last check refused, so nothing was written and nothing is to be rolled back.
+                written.pop();
+            }
             write_err = Some(refused.unwrap_or_else(|| Refusal::storage(error)));
             break;
         }

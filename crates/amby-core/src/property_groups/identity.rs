@@ -56,6 +56,8 @@ pub(super) fn write_backup(
 pub fn backup_and_clear(conn: &Connection, vault: &Path, note_id: &str) -> Result<String, String> {
     crate::index::identity::ensure_unique_identity(conn, note_id)?;
     require_groups(vault)?;
+    // The copy is of the very line that leaves the file.
+    let _text_write = crate::paths::hold_text_write(vault)?;
     // A malformed header stops the clearing, as before.
     open_note(conn, vault, note_id)?;
     let entry = read_entry(vault, note_id)?
@@ -150,6 +152,7 @@ pub fn rebind_offers(conn: &Connection, vault: &Path) -> Result<Vec<RebindOffer>
 /// crash finishes it (З35, З55).
 pub fn rebind(conn: &Connection, vault: &Path, old_id: &str, new_id: &str) -> Result<(), String> {
     require_groups(vault)?;
+    let _text_write = crate::paths::hold_text_write(vault)?;
     let old = read_entry(vault, old_id)?;
     let theirs = read_entry(vault, new_id)?;
     let Some(old) = old else {
@@ -231,6 +234,7 @@ pub fn inspect(conn: &Connection, vault: &Path) -> Result<Inspection, String> {
 /// «Удалить» an orphan line from the inspection: a copy in `property-backups/` first (З34).
 pub fn delete_orphan(conn: &Connection, vault: &Path, note_id: &str) -> Result<(), String> {
     require_groups(vault)?;
+    let _text_write = crate::paths::hold_text_write(vault)?;
     if note_exists(conn, note_id) {
         return Err("The note exists; its properties are not orphans".to_string());
     }
