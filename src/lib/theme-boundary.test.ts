@@ -6,6 +6,7 @@ import ts from "typescript"
 import { describe, expect, it } from "vitest"
 import { designRegressions, runAudit } from "../../scripts/design-audit.mjs"
 import designAuditBaseline from "../../scripts/design-audit-baseline.json"
+import { readSources } from "./read-sources.test-support"
 
 const REPO_ROOT = resolve(import.meta.dirname, "../..")
 const colorLiteral = /(?:#[0-9a-f]{3,8}\b|rgba?\s*\(|hsla?\s*\()/iu
@@ -48,17 +49,9 @@ const STYLE_COLOR_PROPS = new Set([
   "stroke",
 ])
 
-const componentSources = import.meta.glob("../components/**/*.{ts,tsx}", {
-  query: "?raw",
-  import: "default",
-  eager: true,
-}) as Record<string, string>
+const componentSources = readSources("components", [".ts", ".tsx"])
 
-const allSrcSources = import.meta.glob("../**/*.{ts,tsx}", {
-  query: "?raw",
-  import: "default",
-  eager: true,
-}) as Record<string, string>
+const allSrcSources = readSources(".", [".ts", ".tsx"])
 
 function collectInlineStyleColorViolations(
   file: string,
@@ -168,7 +161,7 @@ describe("theme boundary", () => {
   it("forbids Tailwind palette and arbitrary colour utility classes in src/", () => {
     const failures: string[] = []
     for (const [file, source] of Object.entries(allSrcSources)) {
-      if (file.includes(".test.") || file.includes("/themes/")) continue
+      if (file.includes(".test.") || file.startsWith("themes/")) continue
       const parsed = ts.createSourceFile(
         file,
         source,

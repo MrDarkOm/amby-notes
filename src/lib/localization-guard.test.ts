@@ -1,15 +1,12 @@
 import ts from "typescript"
 import { describe, expect, it } from "vitest"
+import { readSources } from "./read-sources.test-support"
 
 const visibleAttributes = new Set(["alt", "aria-label", "placeholder", "title"])
 const hasLetters = /[\p{L}]/u
 const nonLinguisticLabels = /^(?:⌘[A-Z]|H)$/u
 
-const componentSources = import.meta.glob("../components/**/*.tsx", {
-  query: "?raw",
-  import: "default",
-  eager: true,
-}) as Record<string, string>
+const componentSources = readSources("components", [".tsx"])
 
 /**
  * Prevent regressions where visible JSX text bypasses the locale resources.
