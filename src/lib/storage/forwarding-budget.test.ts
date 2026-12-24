@@ -24,8 +24,14 @@ function countRepositoryForwarders(): number {
 }
 
 function countIndexForwarders(): number {
-  const source = readFileSync(join(dir, "index.ts"), "utf8")
-  return source.match(/\b\w+Repository\.\w+\(/g)?.length ?? 0
+  // The wrappers that index.ts re-exports live in facade-*.ts, one file per area.
+  const files = readdirSync(dir).filter((name) => /^(index|facade-[a-z-]+)\.ts$/.test(name))
+  let total = 0
+  for (const name of files) {
+    const source = readFileSync(join(dir, name), "utf8")
+    total += source.match(/\b\w+Repository\.\w+\(/g)?.length ?? 0
+  }
+  return total
 }
 
 function check(kind: string, actual: number, base: number, constant: string) {

@@ -12,6 +12,7 @@ import { HostSurfaceContexts, useHostSurfaceContexts } from "./host-surface-cont
 import { HeadingHintsContext } from "./heading-hints-context"
 import { NotePageAboveContext, NotePagesDossierContext } from "./note-pages-context"
 import "./register-host-editor-contexts"
+import { sameHeadingHints } from "@/lib/modules/host/same-heading-hints"
 
 const NOOP_UNSUBSCRIBE = () => () => {}
 const ZERO_SNAPSHOT = () => 0
@@ -37,18 +38,6 @@ type ProseMirrorDomElement = HTMLElement & {
       focus?: () => void
     }
   }
-}
-
-function sameHeadingHints(
-  a: ReadonlyMap<string, string> | null,
-  b: ReadonlyMap<string, string> | null,
-): boolean {
-  if (a === b) return true
-  if (!a || !b || a.size !== b.size) return false
-  for (const [key, value] of a) {
-    if (b.get(key) !== value) return false
-  }
-  return true
 }
 
 function findScrollContainer(element: HTMLElement | null): HTMLElement | null {

@@ -18,6 +18,8 @@
 | Development plugin folders and change events | [development-plugin-repository.ts](development-plugin-repository.ts)                                                                                                                                                                                        |
 | Executable shared contract                   | [storage-contract.ts](storage-contract.ts), [storage-contract.test-support.ts](storage-contract.test-support.ts)                                                                                                                                            |
 
+By area: `web-*-adapter.ts`, `facade-*.ts`.
+
 Trace a change from repository → port → adapter →
 [Rust commands](../../../src-tauri/src/commands/). Update both adapters' supported
 behavior explicitly; browser localStorage cannot reproduce native filesystem,
@@ -90,7 +92,7 @@ Point refresh: `refreshVaultPaths(paths)` returns the tree patch and sync report
 
 Database layout upgrade: [database-layout-repository.ts](database-layout-repository.ts) exposes read-only scan and explicit conversion, both bound to the active backend generation.
 
-Forwarding budget (IPC-10): [forwarding-budget.test.ts](forwarding-budget.test.ts) counts one-line `this.port().x()` forwarders in `*-repository.ts` and repository calls in `index.ts`, and fails when either grows (and when it shrinks, asking to lower the base). A new capability is a port in the style of [database-port.ts](database-port.ts) / [project-port.ts](project-port.ts), not another forwarder through a repository and `index.ts`.
+Forwarding budget (IPC-10): [forwarding-budget.test.ts](forwarding-budget.test.ts) counts one-line `this.port().x()` forwarders in `*-repository.ts` and repository calls in `facade-*.ts`, and fails when either grows (and when it shrinks, asking to lower the base). A new capability is a port in the style of [database-port.ts](database-port.ts) / [project-port.ts](project-port.ts), not another forwarder through a repository and `index.ts`.
 
 [Recovery drafts](recovery-drafts.ts) retain localStorage fallback, per-vault generations and SAVE-08 reporting.
 [Property groups](property-groups-port.ts) return null in the browser. [Sync](sync-port.ts)
