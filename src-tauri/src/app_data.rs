@@ -602,11 +602,12 @@ mod tests {
                 "PLUGIN_COMMUNITY_REGISTRY_CACHE_FILE",
             ),
         ] {
-            let prefix = format!("export const {constant} = \"");
+            let prefix = format!("const {constant} = \"");
             let file = source
                 .lines()
                 .find_map(|line| {
-                    line.strip_prefix(&prefix)?
+                    line.trim_start_matches("export ")
+                        .strip_prefix(&prefix)?
                         .split_once('"')
                         .map(|(file, _)| file)
                 })
