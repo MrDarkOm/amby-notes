@@ -1,33 +1,21 @@
 "use client"
 
 import { isMobileShell } from "@/lib/platform"
-import { isSketchPath } from "@/lib/sketch-format"
 import { visibleDocumentLayer } from "./layer-documents"
 import { projectBundleFolders } from "./tree/bundle-folders"
 
 import { activateNoteTab } from "./notices/activate-note-tab"
 import { remapExternalLayers } from "./orchestration/remap-external-layers"
-import { remapLayerAutosave } from "./autosave/remap-layer-autosave"
 
 import { useTagFocusStore } from "./tags/tag-focus-store"
-import { findModule } from "./modules"
 import { GRAPH_TAB_FILE_ID, useTabsStore, type TabTarget } from "./use-tabs-store"
 import type { ActionContext } from "./panel-registry"
 import { computeSplitLayout } from "./split-tree"
-import {
-  applyIconOverrides,
-  flattenFileItems,
-  nextAvailableNoteName,
-  noteLayerPath,
-} from "./workspace-tree-utils"
+import { applyIconOverrides, flattenFileItems, nextAvailableNoteName } from "./workspace-tree-utils"
 import { flushEditorSerializations } from "./tiptap/editor-serialization-lifecycle"
 import {
   rebuildDatabaseProjection,
-  readNote,
-  restoreDeletedNote,
   revealVaultFolder,
-  exportTextFile,
-  importTextFile,
   type DatabaseRow,
   type FsMutationResult,
 } from "@/lib/storage"
@@ -42,14 +30,11 @@ import {
 } from "./orchestration/workspace-constants"
 import { buttonsForSide } from "./panel-definitions"
 import { usePresets } from "./use-presets"
-import { useDocStore } from "./use-doc-store"
 import { reloadOpenNotes } from "./reload-open-notes"
 import { useVaultStore } from "./use-vault-store"
-import type { DocumentViewMode } from "./document-editor"
 import { TemplateNoteDialog } from "./note-modules/template-note-dialog"
 import { useNoteModulesStore } from "./note-modules/note-modules-store"
 import { type WindowPreferences } from "./app-config"
-import type { HeaderTab } from "./header-tabs"
 import { spotlightCreateActions } from "./spotlight-create-actions"
 import type { HelpContext } from "./help-modal"
 import { useVaultSyncOffer } from "./welcome/use-vault-sync-offer"
@@ -66,38 +51,25 @@ import { useSettingsStore } from "./use-settings-store"
 import { useOverlaysStore } from "./use-overlays-store"
 import { useLinkSuggestionSources } from "./orchestration/use-link-suggestion-sources"
 import { useRefreshTreeOnArchiveChange } from "./use-archive-tree-refresh"
-import { applyTreePatch, filterDeletedTabs, planMutation } from "./workspace-mutations"
-import { useViewStateStore, type EditorLayer, isLayerLocked } from "./use-view-state-store"
+import { useViewStateStore } from "./use-view-state-store"
 import { useVaultData } from "./use-vault-data"
 import { useFileActions } from "./use-file-actions"
 import { useLayers } from "./use-layers"
 import { useTabActions } from "./use-tab-actions"
-import {
-  recordLocalTreeMutation,
-  watcherChangeAffectsDocument,
-} from "./watcher-tree-reconciliation"
+import { watcherChangeAffectsDocument } from "./watcher-tree-reconciliation"
 import { flushAutosaveGeneration } from "./autosave/autosave-lifecycle"
-import { emitAutosaveConflictResolution } from "./autosave/conflict-events"
 import { errorType, logger } from "@/lib/logger"
 import type { TreeItem } from "./sidebar-tree"
 import { useDatabaseController } from "./database/use-database-controller"
-import { moduleHost, useDecoratedTree, useTabKindsVersion } from "@/lib/modules/host"
+import { moduleHost, useDecoratedTree } from "@/lib/modules/host"
 import { useDatabaseStore } from "./database/database-store"
 import type { DatabaseRowActions } from "./database/use-row-menu"
-import { remapRecoveryDraft } from "@/lib/recovery-drafts"
 import { useActiveDocument } from "./orchestration/use-active-document"
 import { useCanvasWorkspace } from "./orchestration/use-canvas-workspace"
 import { useSketchWorkspace } from "./orchestration/use-sketch-workspace"
 import { usePropertyActions } from "./orchestration/use-property-actions"
 import { useVaultActions } from "./orchestration/use-vault-actions"
 import { WorkspaceLayout } from "./workspace-layout"
-import { matchesShortcut } from "./keyboard-shortcuts"
-import { handlePluginShortcut } from "./plugins/plugin-commands"
-import {
-  clearWorkspaceUndo,
-  hasWorkspaceUndo,
-  undoLastWorkspaceAction,
-} from "./file-actions/undo-operation"
 import { StartScreen } from "./vault/start-screen"
 import { useNoteWindows } from "./windows/use-note-windows"
 import { usePaneRenderers } from "./orchestration/use-pane-renderers"
@@ -106,10 +78,18 @@ import { WorkspaceFocusLayout } from "./orchestration/workspace-focus-layout"
 import { LazyEditorFallback, WorkspaceMobileLayout } from "./orchestration/lazy-surfaces"
 import { usePanelRenderProps } from "./orchestration/use-panel-render-props"
 import { useWorkspaceSplits } from "./orchestration/use-workspace-splits"
+import { moduleFlags } from "./orchestration/module-flags"
+import { usePresetMenu } from "./orchestration/use-preset-menu"
+import { applyMutationToWorkspace } from "./orchestration/apply-mutation-result"
+import { useHistoryRestored, useRestoreDeletedNote } from "./orchestration/use-document-restore"
+import { useViewLock } from "./orchestration/use-view-lock"
+import { useInspectedDocument } from "./orchestration/use-inspected-document"
+import { useHeaderTabs } from "./orchestration/use-header-tabs"
+import { useWorkspaceShortcuts } from "./orchestration/use-workspace-shortcuts"
 import { useLayerLoadEffects } from "./orchestration/use-layer-load-effects"
 import { useWorkspaceDock } from "./orchestration/use-workspace-dock"
 
-export const AMBY_MANUAL_SAVE_EVENT = "amby:manual-save"
+export { AMBY_MANUAL_SAVE_EVENT } from "./orchestration/use-workspace-shortcuts"
 
 export function WorkspaceOrchestration() {
   const { t } = useTranslation()
@@ -219,8 +199,6 @@ export function WorkspaceOrchestration() {
   useLinkSuggestionSources(vault, treeItems)
   useRefreshTreeOnArchiveChange(refreshTree, refreshTreePaths)
 
-  // Action is stable in zustand, so read it once without subscribing.
-  const { applyMutation, patchDoc, markSaved, clearExternalConflict } = useDocStore.getState()
   const tabs = useTabsStore((s) => s.tabs)
   const activeTabKey = useTabsStore((s) => s.activeTabKey)
   const rootPane = useTabsStore((s) => s.rootPane)
@@ -230,7 +208,7 @@ export function WorkspaceOrchestration() {
   const mainStageRef = React.useRef<HTMLElement | null>(null)
   const activeTab = tabs.find((tab) => tab.key === activeTabKey) ?? null
   // Stable setters (value-or-updater, like setState); see use-tabs-store.
-  const { setTabs, setActiveTabKey } = useTabsStore.getState()
+  const { setTabs } = useTabsStore.getState()
   // Keep editor scroll offsets outside the keyed editor components so a tab can
   // be temporarily hidden or remounted without losing the user's position.
   const scrollPositionsRef = React.useRef<Record<string, number>>({})
@@ -266,7 +244,6 @@ export function WorkspaceOrchestration() {
     setDatabaseTitleLabel,
     setNestedNotesPlacement,
     toggleLock,
-    applyMutation: applyViewMutation,
   } = useViewStateStore.getState()
 
   const handleToggleFavorite = React.useCallback(
@@ -326,32 +303,28 @@ export function WorkspaceOrchestration() {
     saveActivePreset,
     resetActivePreset,
   } = usePresets(vault, experimental)
-  const databasesEnabled =
-    activeModules.includes("databases") || activeModules.includes("amby.databases")
-  const supernotesEnabled =
-    activeModules.includes("supernotes") || activeModules.includes("amby.supernotes")
+  const {
+    databasesEnabled,
+    supernotesEnabled,
+    canvasEnabled,
+    sketchEnabled,
+    templatesEnabled,
+    dailyEnabled,
+    favoritesModuleOn,
+    graphEnabled,
+    creativeEnabled,
+  } = moduleFlags(activeModules)
   const bundleFolders = React.useMemo(() => projectBundleFolders(treeItems), [treeItems])
   const displayTreeItems = React.useMemo(
     () => (supernotesEnabled ? bundledTreeItems : applyIconOverrides(bundleFolders, iconOverrides)),
     [supernotesEnabled, bundledTreeItems, bundleFolders, iconOverrides],
   )
-  const canvasEnabled = activeModules.includes("canvas") || activeModules.includes("amby.canvas")
-  const sketchEnabled =
-    activeModules.includes("excalidraw") || activeModules.includes("amby.excalidraw")
-  const templatesEnabled =
-    activeModules.includes("templates") || activeModules.includes("amby.templates")
-  const dailyEnabled = activeModules.includes("daily") || activeModules.includes("amby.daily")
   React.useEffect(() => {
     useNoteModulesStore.getState().setTemplatesEnabled(templatesEnabled)
   }, [templatesEnabled])
-  const favoritesModuleOn =
-    activeModules.includes("favorites") || activeModules.includes("amby.favorites")
   const favoritesInTreePref = useSettingsStore((s) => s.prefs.favoritesInTree)
   const favoritesPanelPref = useSettingsStore((s) => s.prefs.favoritesPanel)
   const favoritesEnabled = favoritesModuleOn && favoritesInTreePref
-  const graphEnabled = activeModules.includes("graph") || activeModules.includes("amby.graph")
-  const creativeEnabled =
-    activeModules.includes("creative") || activeModules.includes("amby.creative")
   const databases = useDatabaseStore((state) => state.databases)
   const { refreshCatalog: refreshDatabaseCatalog } = useDatabaseController({
     enabled: databasesEnabled,
@@ -359,45 +332,13 @@ export function WorkspaceOrchestration() {
   })
   // Tree decoration providers (contributed by active plugins) may project/decorate the file panel's tree.
   const fileTreeItems = useDecoratedTree(displayTreeItems, vault)
-  const tabKindsVersion = useTabKindsVersion()
-  const presetOptions = React.useMemo(
-    () =>
-      presets.map((p) => {
-        const names = p.activeModules
-          .map((id) => findModule(id))
-          .filter((module): module is NonNullable<typeof module> => Boolean(module))
-          .map((module) => t(module.labelKey))
-        return {
-          id: p.id,
-          label: p.label ?? t(p.labelKey ?? "presets.standard"),
-          // What a preset holds is told in a tooltip only.
-          hint:
-            names.length > 0
-              ? t("activityBar.presetModules", { modules: names.join(", ") })
-              : t("activityBar.presetNoModules"),
-        }
-      }),
-    [presets, t],
-  )
-
-  async function handleExportPreset() {
-    const json = exportPreset(activePresetId)
-    if (!json) return
-    try {
-      await exportTextFile(json, `${activePresetId}.amby-preset.json`)
-    } catch {
-      /* dialog cancelled / write failed */
-    }
-  }
-
-  async function handleImportPreset() {
-    try {
-      const text = await importTextFile()
-      if (text) importPreset(text, { vault })
-    } catch {
-      /* dialog cancelled / unreadable file */
-    }
-  }
+  const { presetOptions, handleExportPreset, handleImportPreset } = usePresetMenu({
+    presets,
+    activePresetId,
+    exportPreset,
+    importPreset,
+    vault,
+  })
 
   const canGoBack = (activeTab?.historyIndex ?? 0) > 0
   const canGoForward = activeTab ? activeTab.historyIndex < activeTab.history.length - 1 : false
@@ -651,138 +592,39 @@ export function WorkspaceOrchestration() {
     [setTabs],
   )
 
-  /**
-   * Apply a mutation to the stores and the tree. `true` when the tree was brought up to date by
-   * the patch the backend built from the disk; `false` when it only got the optimistic
-   * approximation, and the caller should ask the backend to refresh the touched paths.
-   */
   function applyMutationResult(result: FsMutationResult): boolean {
-    recordLocalTreeMutation(result)
-    const { deletedIds, remapFn, hasChanges } = planMutation(result)
-    const patched = result.treePatch
-      ? patchTree(result.treePatch, [
-          ...result.pathChanges.map((change) => change.oldPath).filter(Boolean),
-          ...result.deletedPaths,
-        ])
-      : false
-    if (!patched) setTreeItems((prev) => applyTreePatch(prev, result))
-    if (!hasChanges) return patched
-    if (vault) moduleHost.workspaceEvents.emitPathsMoved(vault, result.pathChanges)
-
-    const deleted = new Set(deletedIds)
-    // Fan out to each store with the same deletedIds.
-    applyMutation(deletedIds, remapFn) // doc store: remaps content paths + drops deleted
-    applyViewMutation(deletedIds, remapFn)
-
-    const openDocs = useDocStore.getState().openDocs
-    for (const [id, doc] of Object.entries(openDocs)) {
-      if (!deleted.has(id)) {
-        const nextPath = remapFn(doc.path)
-        if (nextPath !== doc.path) {
-          void remapRecoveryDraft(id, id, "markdown", nextPath, recoveryScope)
-          void remapRecoveryDraft(doc.path, nextPath, "markdown", nextPath, recoveryScope)
-        }
-      }
-    }
-
-    // Deleted by Amby: no later save of the closing editor may reach the missing file.
-    discardDeletedCanvases(result.deletedPaths)
-    setOpenCanvases((previous) => {
-      const next: Record<string, string> = {}
-      for (const [path, json] of Object.entries(previous)) {
-        const nextPath = remapFn(path)
-        if (nextPath !== path) {
-          remapLayerAutosave(
-            canvasAutosave,
-            canvasRevisions,
-            canvasAutosaveKey(path),
-            canvasAutosaveKey(nextPath),
-          )
-          void remapRecoveryDraft(path, nextPath, "canvas", nextPath, recoveryScope)
-        }
-        next[nextPath] = json
-      }
-      return next
-    })
-
-    discardDeletedSketches(result.deletedPaths)
-    setOpenSketches((previous) => {
-      const next: Record<string, string> = {}
-      for (const [path, json] of Object.entries(previous)) {
-        const nextPath = remapFn(path)
-        if (nextPath !== path) {
-          remapLayerAutosave(
-            sketchAutosave,
-            sketchRevisions,
-            sketchAutosaveKey(path),
-            sketchAutosaveKey(nextPath),
-          )
-          void remapRecoveryDraft(path, nextPath, "sketch", nextPath, recoveryScope)
-        }
-        next[nextPath] = json
-      }
-      return next
-    })
-
-    setTabs((prev) => {
-      const next = filterDeletedTabs(prev, deletedIds, openDocs, remapFn)
-      if (next.length !== prev.length && activeTabKey) {
-        const stillExists = next.find((tab) => tab.key === activeTabKey)
-        if (!stillExists) setActiveTabKey(next[next.length - 1]?.key ?? "")
-      }
-      return next
-    })
-    return patched
+    return applyMutationToWorkspace(
+      {
+        vault,
+        recoveryScope,
+        activeTabKey,
+        patchTree,
+        setTreeItems,
+        canvas: {
+          autosave: canvasAutosave,
+          autosaveKey: canvasAutosaveKey,
+          discardDeleted: discardDeletedCanvases,
+          fileRevisions: canvasRevisions,
+          setOpenCanvases,
+        },
+        sketch: {
+          autosave: sketchAutosave,
+          autosaveKey: sketchAutosaveKey,
+          discardDeleted: discardDeletedSketches,
+          fileRevisions: sketchRevisions,
+          setOpenSketches,
+        },
+      },
+      result,
+    )
   }
 
-  const handleRestoreDeleted = React.useCallback(
-    async (fileId: string) => {
-      if (!vault) return
-      const document = useDocStore.getState().openDocs[fileId]
-      if (!document?.externallyDeleted) return
-      if (fileId.endsWith(".canvas") || isSketchPath(fileId) || isSketchPath(document.path)) return
-      // К15: the tab of a database holds the text of its note; "Вернуть" writes that note back.
-      const isDatabase = fileId.startsWith("database:")
-      if (isDatabase && !document.noteId) return
-      const noteId = isDatabase ? (document.noteId ?? fileId) : fileId
-      const notePath = isDatabase ? noteLayerPath(document.path) : document.path
-      try {
-        const conflict = useDocStore.getState().externalConflicts[fileId]
-        const outcome = await restoreDeletedNote(
-          vault,
-          noteId,
-          notePath,
-          document.content,
-          conflict?.sourceTemplate ?? document.source,
-          backendGeneration,
-          windowLabel,
-        )
-        patchDoc(fileId, {
-          revision: outcome.revision,
-          source: conflict?.sourceTemplate ?? document.source,
-          externallyDeleted: false,
-        })
-        // Text typed while the file was being written is still unsaved: autosave takes it up.
-        const hasNewerEdits = useDocStore.getState().openDocs[fileId]?.content !== document.content
-        if (!hasNewerEdits) markSaved(fileId)
-        clearExternalConflict(fileId)
-        emitAutosaveConflictResolution(fileId, hasNewerEdits ? "resume" : "discard")
-        await refreshTreePaths([notePath], vault)
-      } catch (error) {
-        logger.warn("document.restore_deleted_failed", { errorType: errorType(error) })
-        throw error
-      }
-    },
-    [
-      backendGeneration,
-      clearExternalConflict,
-      markSaved,
-      patchDoc,
-      refreshTreePaths,
-      vault,
-      windowLabel,
-    ],
-  )
+  const handleRestoreDeleted = useRestoreDeletedNote({
+    vault,
+    backendGeneration,
+    windowLabel,
+    refreshTreePaths,
+  })
 
   const {
     handleLayerChange,
@@ -1001,104 +843,16 @@ export function WorkspaceOrchestration() {
   )
   const stableHandleCloseAllTabs = React.useCallback(() => handleCloseAllTabsRef.current(), [])
 
-  const handleManualSave = React.useCallback(async () => {
-    try {
-      window.dispatchEvent(new CustomEvent(AMBY_MANUAL_SAVE_EVENT))
-      await flushAutosaveGeneration(useVaultStore.getState().generation)
-    } catch (error) {
-      logger.error("manual_save.failed", { errorType: errorType(error) })
-    }
-  }, [])
-
-  React.useEffect(() => {
-    clearWorkspaceUndo()
-  }, [vault])
-
-  // Workspace-wide shortcuts deliberately leave plain typing alone. Native editing
-  // shortcuts still belong to the focused editor; these only invoke app navigation
-  // and (outside editable surfaces) workspace-level undo.
-  React.useEffect(() => {
-    const isEditableSurface = (node: EventTarget | null): boolean => {
-      if (!(node instanceof HTMLElement)) return false
-      if (node.isContentEditable) return true
-      return Boolean(
-        node.closest(
-          "input, textarea, select, [contenteditable='true'], [contenteditable=''], .ProseMirror, .cm-editor, .excalidraw, .react-flow, [data-database-workspace]",
-        ),
-      )
-    }
-
-    const onKey = (event: KeyboardEvent) => {
-      if (matchesShortcut(event, shortcuts.save)) {
-        event.preventDefault()
-        void handleManualSave()
-        return
-      }
-      if (event.defaultPrevented) return
-
-      if (
-        (event.ctrlKey || event.metaKey) &&
-        !event.altKey &&
-        !event.shiftKey &&
-        event.code === "KeyZ" &&
-        !isEditableSurface(event.target) &&
-        !isEditableSurface(document.activeElement) &&
-        !document.querySelector('[role="dialog"], [role="alertdialog"]') &&
-        hasWorkspaceUndo()
-      ) {
-        event.preventDefault()
-        void undoLastWorkspaceAction()
-        return
-      }
-
-      if (matchesShortcut(event, shortcuts.quickOpen)) {
-        event.preventDefault()
-        useOverlaysStore.getState().setQuickOpenMode("current")
-      } else if (matchesShortcut(event, shortcuts.search)) {
-        event.preventDefault()
-        useOverlaysStore.getState().setSearchOpen(true)
-      } else if (matchesShortcut(event, shortcuts.newNote)) {
-        event.preventDefault()
-        handleNewFileIn(null)
-      } else if (matchesShortcut(event, shortcuts.toggleLeftSidebar)) {
-        event.preventDefault()
-        toggleSidebar("left")
-      } else if (matchesShortcut(event, shortcuts.toggleRightSidebar)) {
-        event.preventDefault()
-        toggleSidebar("right")
-      } else if (matchesShortcut(event, shortcuts.settings)) {
-        event.preventDefault()
-        openSettings()
-      } else if (matchesShortcut(event, shortcuts.back)) {
-        event.preventDefault()
-        handleBack()
-      } else if (matchesShortcut(event, shortcuts.forward)) {
-        event.preventDefault()
-        handleForward()
-      } else if (matchesShortcut(event, shortcuts.reopenClosedTab)) {
-        if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return
-        if (useVaultStore.getState().switching) return
-        event.preventDefault()
-        handleReopenClosedTab()
-      } else if (matchesShortcut(event, "Mod+P")) {
-        // Printing is removed from Amby; prevent the host WebView from opening a browser print dialog even if quickOpen is rebound.
-        event.preventDefault()
-      } else {
-        handlePluginShortcut(event)
-      }
-    }
-    window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
-  }, [
+  useWorkspaceShortcuts({
+    vault,
+    shortcuts,
     handleBack,
     handleForward,
-    handleManualSave,
     handleNewFileIn,
     handleReopenClosedTab,
     openSettings,
-    shortcuts,
     toggleSidebar,
-  ])
+  })
 
   const openSyncSettings = React.useCallback(
     () => openSettings({ section: "sync" }),
@@ -1116,82 +870,18 @@ export function WorkspaceOrchestration() {
       onOpenRestored: () => useOverlaysStore.getState().setSettingsOpen(false),
     })
 
-  const handleViewModeChange = (mode: DocumentViewMode) => {
-    if (!currentDoc) return
-    const activeLayer = currentPageLayer
-    const key = `${currentDoc.id}:${activeLayer}`
-    setViewMode(key, mode)
-    if (activeLayer === "editor") setViewMode(currentDoc.id, mode)
-    if (mode === "read") {
-      if (!lockedFileIds.has(key)) toggleLock(key)
-      if (activeLayer === "editor" && !lockedFileIds.has(currentDoc.id)) toggleLock(currentDoc.id)
-    } else {
-      if (lockedFileIds.has(key)) toggleLock(key)
-      if (activeLayer === "editor" && lockedFileIds.has(currentDoc.id)) toggleLock(currentDoc.id)
-    }
-  }
+  const { handleViewModeChange, handleToggleLayerLock, handleToggleLock } = useViewLock({
+    currentDoc,
+    currentPageLayer,
+    lockedFileIds,
+  })
 
-  const handleToggleLayerLock = React.useCallback((docId: string, layer: EditorLayer) => {
-    const key = `${docId}:${layer}`
-    const isCurrentlyLocked = isLayerLocked(
-      useViewStateStore.getState().lockedFileIds,
-      useViewStateStore.getState().viewModes,
-      docId,
-      layer,
-    )
-    const { toggleLock, setViewMode } = useViewStateStore.getState()
-    const currentLocked = useViewStateStore.getState().lockedFileIds
-    if (isCurrentlyLocked) {
-      if (currentLocked.has(key)) toggleLock(key)
-      if (currentLocked.has(docId)) toggleLock(docId)
-      setViewMode(key, "live")
-      if (layer === "editor") setViewMode(docId, "live")
-    } else {
-      if (!currentLocked.has(key)) toggleLock(key)
-      if (layer === "editor" && !currentLocked.has(docId)) toggleLock(docId)
-      setViewMode(key, "read")
-      if (layer === "editor") setViewMode(docId, "read")
-    }
-  }, [])
-
-  const handleToggleLock = React.useCallback(() => {
-    if (!currentDoc) return
-    const activeLayer = currentPageLayer
-    handleToggleLayerLock(currentDoc.id, activeLayer)
-  }, [currentDoc, currentPageLayer, handleToggleLayerLock])
-
-  const handleHistoryRestored = React.useCallback(
-    async (path?: string) => {
-      if (!vault) return
-      // A restore of one note changes that note; with no path (a restore of the whole vault state)
-      // anything may have changed.
-      await (path ? refreshTreePaths([path], vault) : refreshTree(vault))
-      if (useVaultStore.getState().vault !== vault) return
-      const openDocs = useDocStore.getState().openDocs
-      const targetId = path
-        ? Object.values(openDocs).find((doc) => doc.path === path)?.id
-        : currentDocId
-      if (!targetId) return
-      const beforeRead = openDocs[targetId]
-      const note = await readNote(vault, targetId)
-      // Never replace edits that arrived while the restored note was being reloaded.
-      const state = useDocStore.getState()
-      if (
-        useVaultStore.getState().vault !== vault ||
-        state.openDocs[targetId] !== beforeRead ||
-        state.unsavedFileIds.has(targetId) ||
-        state.externalConflicts[targetId]
-      )
-        return
-      patchDoc(targetId, {
-        content: note.content,
-        revision: note.revision,
-        source: note.source,
-      })
-      markSaved(targetId)
-    },
-    [vault, currentDocId, patchDoc, markSaved, refreshTree, refreshTreePaths],
-  )
+  const handleHistoryRestored = useHistoryRestored({
+    vault,
+    currentDocId,
+    refreshTree,
+    refreshTreePaths,
+  })
 
   const { handleOpenCanvasNote } = useLayerLoadEffects({
     currentDocId,
@@ -1207,40 +897,16 @@ export function WorkspaceOrchestration() {
     handleOpenInNewTab,
   })
 
-  const activePeekNoteId = useDatabaseStore((state) => state.activePeekNoteId)
-  const peekDocLoaded = useDocStore((state) =>
-    activePeekNoteId ? Boolean(state.openDocs[activePeekNoteId]) : false,
-  )
-  const isInspectingPeek = Boolean(
-    activePeekNoteId && peekDocLoaded && currentPageLayer === "database",
-  )
-  const inspectedDoc = React.useMemo(() => {
-    if (isInspectingPeek && activePeekNoteId) {
-      return useDocStore.getState().openDocs[activePeekNoteId] ?? currentDoc
-    }
-    return currentDoc
-  }, [activePeekNoteId, currentDoc, isInspectingPeek])
-  const inspectedTab = React.useMemo(() => {
-    if (isInspectingPeek && inspectedDoc) {
-      return {
-        key: `peek:${inspectedDoc.id}`,
-        kind: "document" as const,
-        fileId: inspectedDoc.id,
-        title: inspectedDoc.title,
-        history: [inspectedDoc.id],
-        historyIndex: 0,
-      }
-    }
-    return activeTab
-  }, [activeTab, inspectedDoc, isInspectingPeek])
-  const inspectedSelectedId =
-    isInspectingPeek && inspectedDoc
-      ? (treeItemById.get(inspectedDoc.id)?.id ?? inspectedDoc.id)
-      : selectedId
-  const inspectedFileIcon =
-    isInspectingPeek && inspectedDoc
-      ? (treeItemById.get(inspectedDoc.id)?.icon ?? iconOverrides[inspectedDoc.id])
-      : currentFileIcon
+  const { isInspectingPeek, inspectedDoc, inspectedTab, inspectedSelectedId, inspectedFileIcon } =
+    useInspectedDocument({
+      activeTab,
+      currentDoc,
+      currentPageLayer,
+      treeItemById,
+      iconOverrides,
+      selectedId,
+      currentFileIcon,
+    })
 
   const {
     currentProperties,
@@ -1295,27 +961,7 @@ export function WorkspaceOrchestration() {
     return null
   }, [activeTab, currentDoc, currentPageLayer, databases, databasesEnabled, treeItemById])
 
-  const headerTabs: HeaderTab[] = React.useMemo(
-    () =>
-      tabs.map((tab) => {
-        const item = treeItemById.get(tab.fileId)
-        const tabKindIcon = moduleHost.tabKinds.getTabIcon(tab)
-        return {
-          key: tab.key,
-          fileId: tab.fileId,
-          title: tab.title,
-          icon:
-            tab.kind === "folder"
-              ? (item?.icon ?? "folder") // a known icon: drawn like note tabs, not as the 📁 emoji
-              : tabKindIcon
-                ? tabKindIcon.icon
-                : item?.icon,
-          Icon: tabKindIcon?.Icon,
-        }
-      }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- tabKindsVersion tracks contributed tab icon changes
-    [tabKindsVersion, tabs, treeItemById],
-  )
+  const headerTabs = useHeaderTabs(tabs, treeItemById)
 
   // Shown as icons next to "Create a new note" in the Spotlight window.
   const quickOpenCreateActions = spotlightCreateActions({
