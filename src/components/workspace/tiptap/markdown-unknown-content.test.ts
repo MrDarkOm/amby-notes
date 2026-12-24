@@ -135,7 +135,7 @@ describe("a plugin node or mark is saved as ordinary text", () => {
 
   it("leaves the unedited blocks of a note as they were read", () => {
     const read = markdownToDoc("Title\n=====\n\n* a\n* b")
-    const doc = pluginDoc([...read.content!, box("new")])
+    const doc = pluginDoc([...(read.content as JSONContent[]), box("new")])
     expect(composeMarkdown(doc).markdown).toBe("Title\n=====\n\n* a\n* b\n\nnew")
   })
 

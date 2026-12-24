@@ -17,6 +17,7 @@ import {
   writeNote,
   type FsMutationResult,
 } from "@/lib/storage"
+import { hasUnwrittenEditorText } from "../tiptap/editor-serialization-lifecycle"
 import { useNoteNoticesStore } from "../note-notices/use-note-notices-store"
 import { useNoticeToastStore } from "../notices/use-notice-toasts-store"
 import { conflictName } from "../sync/conflict-outcome"
@@ -208,6 +209,8 @@ export function useMarkdownAutosave({
       },
       onSaveSuccess: (snapshot) => {
         if (snapshot.key.generation !== generationRef.current) return
+        // Text typed since could not be written by the editor: the note stays unsaved and says so.
+        if (hasUnwrittenEditorText(snapshot.value.fileId)) return
         useNoteNoticesStore.getState().setSaveFailed(snapshot.value.fileId, false)
         // A note that was closed with a failed autosave has been saved: its record and its toast go.
         useNoteNoticesStore.getState().setClosedSaveFailed(snapshot.value.fileId, null)

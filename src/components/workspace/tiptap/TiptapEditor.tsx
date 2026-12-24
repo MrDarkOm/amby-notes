@@ -617,8 +617,9 @@ export function TiptapEditor({
       }
       pendingSchemaExtensionsRef.current = null
       // Flush pending debounced edits before rebuilding so unedited blocks stay byte-exact
-      // and no dirty text is lost across the new ProseMirror schema.
-      serialization.flush(editor)
+      // and no dirty text is lost across the new ProseMirror schema. Text that cannot be written
+      // would be lost by the rebuild: this editor then stays as it is.
+      if (!serialization.flush(editor)) return
       const latestMarkdown = serialization.currentValue()
       const scrollContainer = findEditorScrollContainer(editor.view.dom)
       const selection = editor.state.selection
@@ -1023,7 +1024,7 @@ export function TiptapEditor({
     const mounted: NonNullable<EditorViewSession["mounted"]> = {
       flush: () => {
         if (editor.isDestroyed || editor.view.composing) return false
-        serialization.flush(editor)
+        if (!serialization.flush(editor)) return false
         // Legacy database blocks have their own debounced write in their NodeView.
         // That write has no workspace lifecycle participant.
         let legacyDatabase = false
