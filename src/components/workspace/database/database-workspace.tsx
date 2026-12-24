@@ -102,7 +102,6 @@ interface DatabaseWorkspaceProps {
   onContentWidthChange?: (width: ContentWidth) => void
   titleColumnName?: string
   onTitleColumnNameChange?: (name: string) => void
-  onRenameProperty?: (propertyId: string, name: string) => Promise<void> | void
   onOpenNote?: (noteId: string) => void
   /** Favourites, windows, delete and move of the pages: what the row menu offers beyond the database. */
   rowActions?: DatabaseRowActions
@@ -110,13 +109,6 @@ interface DatabaseWorkspaceProps {
   hideHeader?: boolean
   /** Slot in the host's tab bar where the compact view-settings icon is placed when `hideHeader` is set. */
   toolbarHost?: HTMLElement | null
-  /**
-   * How the host wants a database shown the first time it shows it: a plain table becomes a
-   * gallery and a view that never chose how rows open opens them as whole pages. It is written
-   * to the first view once per database (remembered on this device) and never again, so what the
-   * author picks afterwards stays.
-   */
-  initialPresentation?: { layout: "gallery"; openMode: "fullPage" }
 }
 
 /**
@@ -149,12 +141,10 @@ export function DatabaseWorkspace({
   onContentWidthChange,
   titleColumnName,
   onTitleColumnNameChange,
-  onRenameProperty,
   onOpenNote,
   rowActions,
   hideHeader = false,
   toolbarHost = null,
-  initialPresentation,
 }: DatabaseWorkspaceProps) {
   const { t } = useTranslation()
   const handleOpenNote = React.useCallback(
@@ -454,7 +444,6 @@ export function DatabaseWorkspace({
     databaseId,
     isDatabaseLocked,
     activeView,
-    initialPresentation,
   })
 
   const {
@@ -954,7 +943,6 @@ export function DatabaseWorkspace({
             handleCreateRelationRow={handleCreateRelationRow}
             titleColumnName={titleColumnName}
             onTitleColumnNameChange={onTitleColumnNameChange}
-            onRenameProperty={onRenameProperty}
             persistPropertyName={persistPropertyName}
             persistPropertyType={persistPropertyType}
             computedErrors={computedErrors}
