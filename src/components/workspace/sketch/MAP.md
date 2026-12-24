@@ -1,7 +1,7 @@
 # Excalidraw / sketch map
 
-Owns the Excalidraw editor and its scene lifecycle. Public access goes through
-[../sketch-editor.tsx](../sketch-editor.tsx) / [index.ts](index.ts).
+Owns the Excalidraw editor and its scene lifecycle. The module
+registration loads [sketch-editor.tsx](sketch-editor.tsx) lazily.
 
 | Concern                             | Owner                                                                                                                                                                |
 | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -10,7 +10,7 @@ hooks and surfaces (pane renderers, layouts, dock, splits: [orchestration/](orch
 | Tabs, split panes and navigation       | [use-tabs-store.ts](use-tabs-store.ts), [use-tab-actions.ts](use-tab-actions.ts), [tab-target.ts](tab-target.ts), [header-tabs.tsx](header-tabs.tsx), [split-tree.ts](split-tree.ts), [pane-tab-bar.tsx](pane-tab-bar.tsx), [pane-dnd.ts](pane-dnd.ts)                   |
 | Vault and tree data                    | [use-vault-store.ts](use-vault-store.ts), [use-vault-data.ts](use-vault-data.ts), [session](vault/use-vault-session.ts), [start](vault/start-screen.tsx), [manager](vault/vault-manager.tsx), [workspace-picker.tsx](workspace-picker.tsx)                               |
 | View preferences and settings          | [use-view-state-store.ts](use-view-state-store.ts), [use-settings-store.ts](use-settings-store.ts), [app-config.ts](app-config.ts)                                                                                                                                       |
-| Layout and panels                      | [workspace-layout.tsx](workspace-layout.tsx), [workspace-shell.tsx](workspace-shell.tsx), [panel-host.tsx](panel-host.tsx), [panel-registry.tsx](panel-registry.tsx), [panels/](panels/), [history](history/history-preview.tsx)                                         |
+| Layout and panels                      | [workspace-layout.tsx](workspace-layout.tsx), [panel-host.tsx](panel-host.tsx), [panel-registry.tsx](panel-registry.tsx), [panels/](panels/), [history](history/history-preview.tsx)                                                                                     |
 | Tree rendering, keyboard, drag/drop    | [tree/sidebar-tree.tsx](tree/sidebar-tree.tsx), [tree/use-tree-keyboard.ts](tree/use-tree-keyboard.ts), [tree/use-tree-dnd.ts](tree/use-tree-dnd.ts), [tree/use-tree-file-drop.ts](tree/use-tree-file-drop.ts)                                                           |
 | Tree patches, refresh by path, archive | [tree-patch.ts](tree-patch.ts), `patchTree`/`refreshTreePaths` in [use-vault-data.ts](use-vault-data.ts), [use-archive-tree-refresh.ts](use-archive-tree-refresh.ts) (`refreshTree` is the full reload)                                                                  |
 | Folder cards/counts/icons              | [folder-view.tsx](folder-view.tsx), [folder-view-utils.ts](folder-view-utils.ts), [icon-values.ts](icon-values.ts), [icon-value.tsx](icon-value.tsx), [lazy Lucide catalog](icons/lucide-catalog.ts)                                                                     |
@@ -70,8 +70,7 @@ Dialogs: [store](use-overlays-store.ts), shown by [workspace-overlays.tsx](orche
 
 `prefs.files.folderClickToggles` makes folder activation expand only.
 Folder selection opens a `folder` tab; derive content from the `TreeItem` tree. Icons share `EmojiPickerPanel`, `IconValue` and view-state overrides.
-The root `sidebar-tree.tsx`, `document-editor.tsx`, `canvas-editor.tsx` and
-`sketch-editor.tsx` are compatibility entry points; follow their re-exports.
+The root `sidebar-tree.tsx` and `document-editor.tsx` are compatibility entry points; follow their re-exports.
 
 [Vault settings](app-config.ts) seed new vaults from the welcome preference.
 See [storage](../../lib/storage/MAP.md) and [tests](../../../tests/MAP.md).
