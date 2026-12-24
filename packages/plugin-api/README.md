@@ -322,9 +322,11 @@ interface EditorPart {
 api.documentEditors.register({
   layer: "sketch",
   load: async () => {
-    const part = api.supports("package")
-      ? await api.package.load<EditorPart>("editor.js")
-      : await import("./editor") // the plugin runs from source (`npm run dev`)
+    // `import.meta.env.DEV`: the plugin runs from source. A build drops that branch; with a check at
+    // run time the editor would end up in the entry as well.
+    const part = import.meta.env.DEV
+      ? await import("./editor")
+      : await api.package.load<EditorPart>("editor.js")
     return { default: part.Editor }
   },
 })

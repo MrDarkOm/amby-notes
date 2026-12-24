@@ -21,6 +21,9 @@ before persistence changes. Notes on cards are read through `api.readFile`; savi
 the existing workspace document lifecycle.
 Excalidraw scene history and filesystem save/recovery have different owners.
 
+`npm run plugin:excalidraw` builds the package ([build.mjs](../../../../packages/excalidraw/build.mjs)). It shares
+[sketch-definition.tsx](sketch-definition.tsx) with the app and loads the editor as a second file.
+
 Tests: [sketch-editor.test.ts](sketch-editor.test.ts),
 [sketch-editor-lifecycle.test.ts](sketch-editor-lifecycle.test.ts),
 [sketch-module.test.tsx](sketch-module.test.tsx),

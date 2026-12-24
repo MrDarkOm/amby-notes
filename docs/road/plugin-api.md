@@ -247,17 +247,16 @@ platform or the delay after a phrase is above 1.5 s on the owner's Mac.
   and its own files; ESLint refuses anything else. The one exception is `src/themes/sketch-palette.ts`,
   which moves out with the editor. The `.excalidraw` format stays in the host
   (`src/lib/sketch-format.ts`), and plugins get its functions.
-- **Trial** (2026-12-24, WebKit, development server): the editor built as one file, 9.7 MB (2.9 MB
-  gzip) with its fonts, was imported from a `blob:` under a CSP like the app's, in about 0.1 s. It drew
-  and saved text. Its styles were added by hand; the installed package and the native app are not
-  checked yet. Needed for the build script:
-  - `esmExternalRequirePlugin` of Vite, or libraries that call `require("react")` fail when they load;
-  - `sharedModuleImports()` refuses the bundle, because after inlining the file imports itself; allow
-    that one case;
-  - fonts as `data:` URLs: 21 files, 358 KB. The editor asks esm.sh for them, which the CSP forbade until
-    2026-12-24. Now they load from there, but only online, so the package still needs its own. Xiaolai (Chinese, 12 MB) is left
-    out; drawings with Chinese text keep the system font.
-- Build and sign `amby.excalidraw` like the Workshop. People who have it switched on get it
+- **Done: the package.** `npm run plugin:excalidraw` builds `packages/excalidraw/dist/*.unsigned.amby-pkg`:
+  the entry (1 KB, read at every start), `editor.js` (8.2 MB, read when the first drawing opens) and the
+  styles; about 2.9 MB compressed. The sources are still those of the app (`sketch/`); only the entry
+  differs. The fonts are inside, without Xiaolai (Chinese, 12 MB): such text keeps the system font.
+- **Checked** in WebKit on the development server (2026-12-24): signed with a test key and loaded by the
+  real plugin host, with the editor and its styles removed from the app. It looks the same as the
+  built-in one, shows the hand-drawn font offline, saves, and keeps unknown fields of the file. Rust
+  installation and the native app are not checked: they refuse a built-in id until the switch.
+- **Next: the switch.** Take the id out of the built-in lists and into the trusted ones, sign and publish
+  the package. The app has the one-time download already (`needsDownload`, made for the Workshop). People who have it switched on get it
   downloaded once after the update; offline, the file opens as `ModuleRequiredFallback` with a
   download button and is not changed.
 - Canvas follows only after the unified-board decision (Z04): extracting it first could be wasted.
