@@ -478,6 +478,10 @@ export const TreeNode = React.memo(
           </ContextMenuItem>
         )}
 
+        {!isMultiSelection && item.path.toLowerCase().endsWith(".md") && (
+          <PluginNoteMenuItems noteId={item.id} path={toRelativeVaultPath(item.path, vault)} />
+        )}
+
         {!isMultiSelection && <ContextMenuSeparator className="bg-surface-hover" />}
 
         {/* Zone 3: filesystem operations. */}
@@ -558,9 +562,6 @@ export const TreeNode = React.memo(
               )
             })}
           </>
-        )}
-        {!isMultiSelection && item.path.toLowerCase().endsWith(".md") && (
-          <PluginNoteMenuItems noteId={item.id} path={toRelativeVaultPath(item.path, vault)} />
         )}
       </ContextMenuContent>
     )

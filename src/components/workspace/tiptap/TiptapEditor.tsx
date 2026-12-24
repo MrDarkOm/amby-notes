@@ -6,6 +6,7 @@ import { NodeSelection, type Selection, TextSelection } from "@tiptap/pm/state"
 import * as React from "react"
 import { createPortal } from "react-dom"
 import { Link2Off } from "lucide-react"
+import { setFocusSuccessor } from "@/lib/focus-successor"
 import i18n from "@/lib/i18n"
 import { EditorContent, useEditor, type Editor } from "@tiptap/react"
 import type { AnyExtension, JSONContent } from "@tiptap/core"
@@ -142,6 +143,7 @@ interface InlineUnlinkState {
 }
 
 interface SchemaRebuildRestore {
+  root: HTMLElement
   anchor: number
   head: number
   docSize: number
@@ -625,6 +627,7 @@ export function TiptapEditor({
       const selection = editor.state.selection
       const isNodeSelection = selection instanceof NodeSelection
       pendingSchemaRestoreRef.current = {
+        root: editor.view.dom,
         anchor: selection.anchor,
         head: selection.head,
         docSize: editor.state.doc.content.size,
@@ -737,6 +740,8 @@ export function TiptapEditor({
     const saved = pendingSchemaRestoreRef.current
     if (!saved || !editor || editor.isDestroyed) return
     pendingSchemaRestoreRef.current = null
+    // Settings, where plugins are switched, return the focus to the note they were opened from.
+    setFocusSuccessor(saved.root, editor.view.dom)
     const { doc } = editor.state
     let restored: Selection | null = null
     if (saved.isNodeSelection && saved.anchor < doc.content.size) {

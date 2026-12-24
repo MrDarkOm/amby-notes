@@ -9,6 +9,7 @@ import { motion } from "motion/react"
 
 import { dialogOverlayClassName } from "./dialog-styles"
 import { cn } from "@/lib/utils"
+import { currentFocusTarget } from "@/lib/focus-successor"
 import i18n from "@/lib/i18n"
 import { motionTransitions } from "@/lib/motion-config"
 
@@ -243,7 +244,8 @@ function DialogContent({
           // to the first control next to where the opener was, and only if nobody else took it.
           event.preventDefault()
           if (!focusIsFree(event.target)) return
-          if (canTakeFocus(target.opener)) giveFocusBack(target.opener)
+          const opener = currentFocusTarget(target.opener)
+          if (canTakeFocus(opener)) giveFocusBack(opener)
           else focusFirstIn(target.neighbour)
         }}
       >

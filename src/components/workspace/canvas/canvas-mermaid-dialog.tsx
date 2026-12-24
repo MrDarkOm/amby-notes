@@ -26,6 +26,8 @@ export interface CanvasMermaidDialogProps {
   onInsert: (nodes: CanvasFlowNode[], edges: Edge[]) => void
   /** The middle of the visible board, asked for at the moment of insertion. */
   getCenter: () => { x: number; y: number }
+  /** The keys of the canvas, Cmd+Z among them, work only while the focus is inside it. */
+  focusCanvas: () => void
 }
 
 export function CanvasMermaidDialog({
@@ -33,10 +35,13 @@ export function CanvasMermaidDialog({
   onOpenChange,
   onInsert,
   getCenter,
+  focusCanvas,
 }: CanvasMermaidDialogProps) {
   const { t } = useTranslation()
   const [code, setCode] = React.useState(() => t("canvas.mermaidCodePlaceholder"))
   const [directionOverride, setDirectionOverride] = React.useState<"auto" | "TD" | "LR">("auto")
+
+  const inserted = React.useRef(false)
 
   const parsed = React.useMemo<MermaidParseResult>(() => {
     const res = parseMermaidFlowchart(code)
@@ -52,12 +57,21 @@ export function CanvasMermaidDialog({
     if (!parsed.isValid) return
     const result = convertMermaidToCanvas(parsed, getCenter())
     onInsert(result.nodes, result.edges)
+    inserted.current = true
     onOpenChange(false)
   }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-xl border-line bg-surface p-6 text-fg shadow-4">
+      <DialogContent
+        className="max-w-xl border-line bg-surface p-6 text-fg shadow-4"
+        onCloseAutoFocus={(event) => {
+          if (!inserted.current) return
+          inserted.current = false
+          event.preventDefault()
+          focusCanvas()
+        }}
+      >
         <DialogHeader>
           <div className="flex items-center gap-2">
             <Workflow className="size-5 text-accent" />
@@ -137,6 +151,9 @@ export function CanvasMermaidDialog({
             onChange={(e) => setCode(e.target.value)}
             placeholder={t("canvas.mermaidCodePlaceholder")}
             rows={8}
+            spellCheck={false}
+            autoCorrect="off"
+            autoCapitalize="off"
             className="w-full resize-none rounded-md border border-line bg-surface-raised p-3 font-mono text-xs text-fg outline-hidden focus:ring-1 focus:ring-focus"
           />
 

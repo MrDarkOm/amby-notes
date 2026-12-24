@@ -675,11 +675,7 @@ export function BubbleToolbar({
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => runPluginItem(item)}
                 >
-                  {item.icon ? (
-                    <item.icon className="size-3.5 text-fg-muted" />
-                  ) : (
-                    <Puzzle className="size-3.5 text-fg-muted" />
-                  )}
+                  <item.icon className="size-3.5 text-fg-muted" />
                   {item.title}
                 </Button>
               ))}

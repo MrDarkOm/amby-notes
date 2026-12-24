@@ -564,7 +564,7 @@ export function useDocumentMenuGroups({
   const pluginGroup: PageMenuItem[] = pluginItems.map(({ key, title, icon: Icon, run }) => ({
     id: `plugin-${key}`,
     label: title,
-    icon: Icon ? icon(Icon) : undefined,
+    icon: icon(Icon),
     onSelect: run,
   }))
 

@@ -4,6 +4,7 @@ import { act, cleanup, render } from "@testing-library/react"
 import { Node, type Editor } from "@tiptap/core"
 import { useState } from "react"
 import { afterEach, expect, it, vi } from "vitest"
+import { currentFocusTarget } from "@/lib/focus-successor"
 import { moduleHost } from "@/lib/modules/host"
 import { TiptapEditor } from "./TiptapEditor"
 import { markEditorUserIntent } from "./editor-user-intent"
@@ -91,4 +92,13 @@ it("keeps the editor as it is when the text cannot be written", async () => {
   await turnOff()
   expect(current()).toBe(editor)
   expect(current().getText()).toContain("inside")
+})
+
+it("names the new editor as the place for the focus that belonged to the old one", async () => {
+  const { current, editor, turnOff } = await withInsertedNode()
+  const old = editor.view.dom
+  expect(currentFocusTarget(old)).toBe(old)
+  await turnOff()
+  expect(current().view.dom).not.toBe(old)
+  expect(currentFocusTarget(old)).toBe(current().view.dom)
 })

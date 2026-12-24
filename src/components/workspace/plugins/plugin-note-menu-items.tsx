@@ -15,7 +15,7 @@ export function PluginNoteMenuItems(context: PluginNoteMenuContext) {
           className="flex items-center gap-2 text-ui focus:bg-surface-hover focus:text-fg"
           onSelect={run}
         >
-          {Icon && <Icon className="size-3.5 text-fg-muted" />}
+          <Icon className="size-3.5 text-fg-muted" />
           {title}
         </ContextMenuItem>
       ))}

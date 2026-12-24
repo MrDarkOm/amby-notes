@@ -4,10 +4,11 @@
 import { act, cleanup, renderHook } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import * as appConfig from "./app-config"
+import type { SessionTab } from "./app-config"
 import * as storage from "@/lib/storage"
 import { useVaultData } from "./use-vault-data"
 import { useVaultStore } from "./use-vault-store"
-import { useTabsStore } from "./use-tabs-store"
+import { useTabsStore, type TabKind } from "./use-tabs-store"
 import { useSettingsStore } from "./use-settings-store"
 import { useViewStateStore } from "./use-view-state-store"
 
@@ -38,7 +39,7 @@ vi.mock("@/lib/storage", async (original) => ({
   stopVaultWatcher: vi.fn(async () => {}),
 }))
 
-const session = (tabs: { fileId: string; title: string }[]) => ({
+const session = (tabs: SessionTab[]) => ({
   schemaVersion: 1,
   tabs,
   activeFileId: tabs[0]?.fileId ?? "",
@@ -122,6 +123,66 @@ describe("restoring the tabs of the last session", () => {
       await new Promise<void>((resolve) => setTimeout(resolve, 600))
     })
     expect(savedTabCounts()).toContain(0)
+  })
+})
+
+describe("tabs of canvases, sketches and databases", () => {
+  const board = { ...file("/new/Board.canvas"), id: "canvas:/new/Board.canvas", type: "canvas" }
+  const BASE = "01J00000000000000000000009"
+  const base = { ...file("/new/Base"), id: `database:${BASE}`, type: "database" }
+
+  it("come back with their kind, and the one in front stays in front", async () => {
+    vi.mocked(storage.loadVaultData).mockResolvedValue(loaded([file("/new/a.md"), board, base]))
+    vi.mocked(appConfig.loadSession).mockResolvedValue({
+      ...session([
+        { fileId: "/new/a.md", title: "a" },
+        { fileId: "/new/Board.canvas", title: "Board", kind: "canvas" },
+        { fileId: BASE, title: "Base", kind: "database" },
+        { fileId: "/new/Gone.canvas", title: "Gone", kind: "canvas" },
+      ]),
+      activeFileId: "/new/Board.canvas",
+    })
+    await open()
+    const { tabs, activeTabKey } = useTabsStore.getState()
+    expect(tabs.map((tab) => [tab.kind, tab.fileId])).toEqual([
+      ["document", "/new/a.md"],
+      ["canvas", "/new/Board.canvas"],
+      ["database", BASE],
+    ])
+    expect(tabs.find((tab) => tab.key === activeTabKey)?.kind).toBe("canvas")
+  })
+
+  it("are saved with their kind; the graph and plugin pages are not saved", async () => {
+    vi.mocked(storage.loadVaultData).mockResolvedValue(loaded([file("/new/a.md"), board]))
+    vi.mocked(appConfig.loadSession).mockResolvedValue(session([]))
+    await open()
+    vi.mocked(appConfig.saveSession).mockClear()
+    const tab = (kind: TabKind, fileId: string) => ({
+      key: fileId,
+      kind,
+      fileId,
+      title: fileId,
+      history: [fileId],
+      historyIndex: 0,
+    })
+    await act(async () => {
+      useTabsStore
+        .getState()
+        .setTabs([
+          tab("document", "/new/a.md"),
+          tab("canvas", "/new/Board.canvas"),
+          tab("graph", "__graph__"),
+          tab("test.plugin:report", "x"),
+        ])
+      useTabsStore.getState().setActiveTabKey("/new/Board.canvas")
+      await new Promise<void>((resolve) => setTimeout(resolve, 600))
+    })
+    const saved = vi.mocked(appConfig.saveSession).mock.lastCall![0]
+    expect(saved.tabs).toEqual([
+      { fileId: "/new/a.md", title: "/new/a.md" },
+      { fileId: "/new/Board.canvas", title: "/new/Board.canvas", kind: "canvas" },
+    ])
+    expect(saved.activeFileId).toBe("/new/Board.canvas")
   })
 })
 

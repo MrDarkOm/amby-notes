@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test"
 import { localeResources } from "../../src/locales/resources"
 import { liveEditor, openInLive, seedVault, test } from "./support"
 
-const { settings, tabs } = localeResources.ru.translation
+const { settings, tabs, tree } = localeResources.ru.translation
 
 // The published bundle keeps the plugin host to itself; the dev server lets a test reach it.
 test.skip(process.env.AMBY_E2E_DEV !== "1", "needs AMBY_E2E_DEV=1")
@@ -82,7 +82,12 @@ test("a plugin opens its tab from the menu of a note; without the plugin the tab
   await startPlugin(page)
 
   await page.locator(".amby-tree-row", { hasText: "Draft" }).first().click({ button: "right" })
-  await page.getByRole("menuitem", { name: "Make a report" }).click()
+  const item = page.getByRole("menuitem", { name: "Make a report" })
+  // It stands with the actions of the note, above Delete, and has an icon as its neighbours do.
+  await expect(item.locator("svg")).toHaveCount(1)
+  const names = await page.getByRole("menuitem").allTextContents()
+  expect(names.indexOf("Make a report")).toBeLessThan(names.indexOf(tree.delete))
+  await item.click()
   await expect(page.getByText("Page of report Draft.md")).toBeVisible()
 
   await page.evaluate(async () => {
