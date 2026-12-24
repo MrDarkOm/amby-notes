@@ -814,6 +814,56 @@ pub(crate) fn create_layer_inner(
     Ok((result, paths))
 }
 
+/// The body of `create_canvas` and `create_sketch`.
+fn create_drawing_file(
+    app: &tauri::AppHandle,
+    db: &VaultContext,
+    watcher_state: &WatcherState,
+    parent_path: &str,
+    name: &str,
+    create: impl FnOnce(&Path, &str) -> Result<PathBuf, String>,
+) -> Result<String, String> {
+    let _mutation_guard = db.mutation_gate.lock_or_recover();
+    let parent_path = paths::guard(db, parent_path)?;
+    let path = create(&parent_path, name)?;
+    watcher_state.self_writes.mark_write([path.as_path()]);
+    watcher::notify_published_files(
+        app,
+        &db.root()?,
+        db.generation()?,
+        std::slice::from_ref(&path),
+        None,
+    );
+    Ok(path_string(&path))
+}
+
+/// The body of `attach_canvas_to_note` and `attach_sketch_to_note`; `title` names the drawing in
+/// the refusal of one that is already a layer.
+fn attach_drawing_to_note(
+    app: &tauri::AppHandle,
+    db: &VaultContext,
+    watcher_state: &WatcherState,
+    drawing_path: &str,
+    title: &str,
+    attach: impl FnOnce(&Path) -> Result<FsMutationResult, String>,
+) -> Result<MutationOutcome, String> {
+    let _mutation_guard = db.mutation_gate.lock_or_recover();
+    let drawing_path = paths::guard(db, drawing_path)?;
+    let vault = db.root()?;
+    Modules::require(&vault, Module::Supernotes)?;
+    if resolve_item_root(&vault, &drawing_path) != drawing_path {
+        return Err(format!("{title} already belongs to a bundle"));
+    }
+    let result = attach(&drawing_path)?;
+    watcher_state
+        .self_writes
+        .mark_write(mutation_paths(&result));
+    let mut outcome = sync_mutation_result(db, &vault, result);
+    outcome.rewritten_notes = Some((db.generation()?, Vec::new()));
+    notify_structural_mutation(app, db, &outcome);
+    Ok(outcome)
+}
+
 #[tauri::command]
 #[specta::specta]
 pub fn create_canvas(
@@ -823,18 +873,14 @@ pub fn create_canvas(
     parent_path: String,
     name: String,
 ) -> Result<String, String> {
-    let _mutation_guard = db.mutation_gate.lock_or_recover();
-    let parent_path = paths::guard(&db, &parent_path)?;
-    let path = create_canvas_impl(&parent_path, &name)?;
-    watcher_state.self_writes.mark_write([path.as_path()]);
-    watcher::notify_published_files(
+    create_drawing_file(
         &app,
-        &db.root()?,
-        db.generation()?,
-        std::slice::from_ref(&path),
-        None,
-    );
-    Ok(path_string(&path))
+        &db,
+        &watcher_state,
+        &parent_path,
+        &name,
+        create_canvas_impl,
+    )
 }
 
 #[tauri::command]
@@ -845,21 +891,14 @@ pub fn attach_canvas_to_note(
     watcher_state: tauri::State<'_, WatcherState>,
     canvas_path: String,
 ) -> Result<MutationOutcome, String> {
-    let _mutation_guard = db.mutation_gate.lock_or_recover();
-    let canvas_path = paths::guard(&db, &canvas_path)?;
-    let vault = db.root()?;
-    Modules::require(&vault, Module::Supernotes)?;
-    if resolve_item_root(&vault, &canvas_path) != canvas_path {
-        return Err("Canvas already belongs to a bundle".into());
-    }
-    let result = attach_canvas_impl(&canvas_path)?;
-    watcher_state
-        .self_writes
-        .mark_write(mutation_paths(&result));
-    let mut outcome = sync_mutation_result(&db, &vault, result);
-    outcome.rewritten_notes = Some((db.generation()?, Vec::new()));
-    notify_structural_mutation(&app, &db, &outcome);
-    Ok(outcome)
+    attach_drawing_to_note(
+        &app,
+        &db,
+        &watcher_state,
+        &canvas_path,
+        "Canvas",
+        attach_canvas_impl,
+    )
 }
 
 #[tauri::command]
@@ -871,18 +910,14 @@ pub fn create_sketch(
     parent_path: String,
     name: String,
 ) -> Result<String, String> {
-    let _mutation_guard = db.mutation_gate.lock_or_recover();
-    let parent_path = paths::guard(&db, &parent_path)?;
-    let path = create_sketch_impl(&parent_path, &name)?;
-    watcher_state.self_writes.mark_write([path.as_path()]);
-    watcher::notify_published_files(
+    create_drawing_file(
         &app,
-        &db.root()?,
-        db.generation()?,
-        std::slice::from_ref(&path),
-        None,
-    );
-    Ok(path_string(&path))
+        &db,
+        &watcher_state,
+        &parent_path,
+        &name,
+        create_sketch_impl,
+    )
 }
 
 #[tauri::command]
@@ -893,21 +928,14 @@ pub fn attach_sketch_to_note(
     watcher_state: tauri::State<'_, WatcherState>,
     sketch_path: String,
 ) -> Result<MutationOutcome, String> {
-    let _mutation_guard = db.mutation_gate.lock_or_recover();
-    let sketch_path = paths::guard(&db, &sketch_path)?;
-    let vault = db.root()?;
-    Modules::require(&vault, Module::Supernotes)?;
-    if resolve_item_root(&vault, &sketch_path) != sketch_path {
-        return Err("Sketch already belongs to a bundle".into());
-    }
-    let result = attach_sketch_impl(&sketch_path)?;
-    watcher_state
-        .self_writes
-        .mark_write(mutation_paths(&result));
-    let mut outcome = sync_mutation_result(&db, &vault, result);
-    outcome.rewritten_notes = Some((db.generation()?, Vec::new()));
-    notify_structural_mutation(&app, &db, &outcome);
-    Ok(outcome)
+    attach_drawing_to_note(
+        &app,
+        &db,
+        &watcher_state,
+        &sketch_path,
+        "Sketch",
+        attach_sketch_impl,
+    )
 }
 
 #[tauri::command]
