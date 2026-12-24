@@ -78,6 +78,22 @@ flowchart TD
     expect(parsed.edges[0].label).toBe("yes \u2014 no")
   })
 
+  it("reads statements divided by semicolons on one line", () => {
+    const result = parseMermaidFlowchart('graph LR; A["One; two"] --> B[Two]; B --> C;')
+    expect(result.isValid).toBe(true)
+    expect(result.direction).toBe("LR")
+    expect(result.edges).toHaveLength(2)
+    expect(result.nodes.get("A")?.label).toBe("One; two")
+  })
+
+  it("keeps a semicolon in a comment or a link and names the line of a bad statement", () => {
+    const text = 'graph TD;\n%% one; two!\nclick A "https://example.com/a;b"\nA --> B; B ~> C'
+    expect(parseMermaidFlowchart(text).diagnostics).toEqual([
+      { kind: "skipped", line: 3, construct: "click", severity: "warning" },
+      { kind: "badLine", line: 4, severity: "error" },
+    ])
+  })
+
   it("does not take two nodes with an unknown arrow for one node", () => {
     for (const line of ["A[One] ~> C[Done]", "A(One) ~> C(Done)", "A((One)) ~> C((Done))"]) {
       const parsed = parseMermaidFlowchart(`flowchart LR\n${line}`)

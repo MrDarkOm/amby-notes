@@ -32,6 +32,12 @@ function spansNodes(token: string): boolean {
   return /^[^[(]*\(/.test(bare) ? /\).*\(/.test(bare) : /\].*\[/.test(bare)
 }
 
+/** The statements of a line: `;` divides them, except in quotes, in labels and in a comment. */
+const splitStatements = (line: string): string[] =>
+  line.trim().startsWith("%%")
+    ? []
+    : (line.match(/(?:"[^"]*"|\[[^\]]*\]|\([^)]*\)|\|[^|]*\||[^;])+/g) ?? [])
+
 interface ParsedMermaidNode {
   id: string
   label: string
@@ -54,7 +60,9 @@ export interface MermaidParseResult {
 }
 
 export function parseMermaidFlowchart(code: string): MermaidParseResult {
-  const lines = code.split("\n")
+  const statements = code
+    .split("\n")
+    .flatMap((line, index) => splitStatements(line).map((text) => ({ text, lineNum: index + 1 })))
   const nodes = new Map<string, ParsedMermaidNode>()
   const edges: ParsedMermaidEdge[] = []
   const diagnostics: MermaidDiagnostic[] = []
@@ -119,13 +127,9 @@ export function parseMermaidFlowchart(code: string): MermaidParseResult {
     return null
   }
 
-  for (let i = 0; i < lines.length; i++) {
-    const rawLine = lines[i]
-    const lineNum = i + 1
-    const trimmed = restoreArrows(rawLine.trim().replace(/\s*;$/, ""))
-
-    // Skip comments and empty lines
-    if (!trimmed || trimmed.startsWith("%%")) continue
+  for (const { text, lineNum } of statements) {
+    const trimmed = restoreArrows(text.trim())
+    if (!trimmed) continue
 
     if (!headerFound) {
       const header = /^(?:flowchart|graph)(?:\s+(TD|TB|LR|RL|BT))?$/i.exec(trimmed)

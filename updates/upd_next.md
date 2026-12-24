@@ -152,7 +152,7 @@
 - **List of databases** — Amby reads only the notes inside database folders to build it, so in a large vault with few database notes it is ready almost at once after opening.
 - **Move and merge dialog** — while it closes, it keeps the list it showed instead of switching to another one for a moment.
 - **Narrow windows** — a settings row with wide buttons moves them below its text, plugin details fit the window, and long plugin and module names wrap instead of being cut.
-- **Mermaid in the canvas** — arrows and quotes that macOS changes while you type are read correctly, and two cards with an unknown arrow between them are reported instead of becoming one card. Cmd+Z works right after the insertion.
+- **Mermaid in the canvas** — arrows and quotes that macOS changes while you type are read correctly, and two cards with an unknown arrow between them are reported instead of becoming one card. Statements divided by semicolons on one line, as in `graph TD; A --> B; B --> C`, are read too. Cmd+Z works right after the insertion.
 - **Settings and the note** — after a plugin is turned on or off, closing Settings returns the cursor to the note. With glass in the light theme the top bar of Settings has the colour of the rest of the window.
 - **Focus and Escape** — the accent border on tabs, buttons, switches and selects appears only while you move with Tab. Escape closes the emoji and icon picker wherever the focus is.
 - **Phone** — databases are read-only, as planned, and a record opens as a page. Actions that did nothing or belong to the desktop are gone (new canvas, sketch or database, layers). The note text size setting now changes the note. Long menu rows wrap instead of being cut, and search has one clear button.
