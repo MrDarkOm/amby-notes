@@ -6,10 +6,6 @@ use std::path::Path;
 /// second application-owned copy. The preview is shared with the archive
 /// implementation so bundles and their Markdown index entries are handled in
 /// exactly the same way.
-pub fn move_to_system_trash(vault: &Path, path: &Path) -> Result<FsMutationResult, String> {
-    move_to_system_trash_scoped(vault, path, crate::recycle_bin::TrashScope::Item)
-}
-
 pub fn move_to_system_trash_scoped(
     vault: &Path,
     path: &Path,

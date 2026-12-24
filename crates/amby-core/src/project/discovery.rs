@@ -25,7 +25,6 @@ pub struct DiscoveredStory {
     pub card_note_id: Option<String>,
     pub database_id: Option<String>,
     pub file_revision: String,
-    #[allow(dead_code)]
     pub format_version: u64,
     pub text_json: Option<String>,
 }

@@ -288,18 +288,6 @@ pub fn validate_record(
     report
 }
 
-pub fn validate_record_filename(record: &RecordShard, filename_stem: &str) -> ValidationReport {
-    let mut report = ValidationReport::default();
-    if record.note_id != filename_stem {
-        report.error(
-            ValidationCode::InvalidValue,
-            "noteId",
-            "record filename must match noteId",
-        );
-    }
-    report
-}
-
 pub fn validate_view(
     view: &DatabaseViewFile,
     manifest: Option<&DatabaseManifest>,
