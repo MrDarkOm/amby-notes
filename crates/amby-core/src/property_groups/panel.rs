@@ -15,7 +15,6 @@ use super::{
     ActiveProperty, DormantProperty, NoteEntry, Panel, PanelWarning, RenameHint, StorageMode,
 };
 use crate::frontmatter::{self, HeaderKey};
-use crate::model::CustomProperty;
 
 /// What is known of the group file of a note.
 #[derive(Debug, Clone, Default)]
@@ -430,31 +429,6 @@ pub(super) fn refresh_cache(conn: &Connection, vault: &Path, note_id: &str) -> R
         return Ok(());
     }
     store_rows(conn, note_id, &shown)
-}
-
-/// The rows of the cache of a note, in the order of the panel (З23).
-pub fn cached_properties(conn: &Connection, note_id: &str) -> Result<Vec<CustomProperty>, String> {
-    let mut statement = conn
-        .prepare(
-            r#"SELECT id, name, icon, property_type, value, settings
-               FROM note_custom_properties WHERE note_id = ?1 AND position >= 0
-               ORDER BY position, rowid"#,
-        )
-        .map_err(|error| error.to_string())?;
-    let rows = statement
-        .query_map([note_id], |row| {
-            Ok(CustomProperty {
-                id: row.get(0)?,
-                name: row.get(1)?,
-                icon: row.get(2)?,
-                property_type: row.get(3)?,
-                value: row.get(4)?,
-                settings: row.get(5)?,
-            })
-        })
-        .map_err(|error| error.to_string())?;
-    rows.collect::<Result<Vec<_>, _>>()
-        .map_err(|error| error.to_string())
 }
 
 /// Rebuilds the SQLite table `note_custom_properties` from the files, the template and the

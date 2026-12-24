@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 use amby_sync_core::crypto::primitives::blake3_hash;
 use amby_sync_core::engine::props_groups::{
-    canonical_json, group_path_of, legacy_path_of, parse_line, GroupKind, NotMergeable,
+    canonical_json, group_path_of, legacy_path_of, parse_line, GroupKind,
 };
 use rusqlite::{Connection, OptionalExtension};
 use serde_json::{Map, Value};
@@ -531,24 +531,6 @@ pub fn put_entry(
     update_entry(conn, vault, note_id, |_| Ok(entry)).map(|_| ())
 }
 
-/// Writes a record without looking at the layout: the migration writes the groups before the
-/// layout, which goes last (З21, З41).
-pub(super) fn put_entry_unchecked(
-    vault: &Path,
-    note_id: &str,
-    entry: Option<NoteEntry>,
-) -> Result<bool, String> {
-    let entry = entry.and_then(|e| normalized(e, note_id));
-    let line = entry.as_ref().map(canonical_line);
-    write_line(
-        vault,
-        GroupKind::Props,
-        &group_path(vault, note_id),
-        note_id,
-        line,
-    )
-}
-
 /// Writes or removes the mark of a note in `legacy_<x>.jsonl` by the same rules (З53).
 pub fn put_mark(vault: &Path, note_id: &str, mark: Option<LegacyMark>) -> Result<(), String> {
     if storage_mode(vault)? == StorageMode::Newer {
@@ -593,10 +575,4 @@ pub(super) fn all_groups(vault: &Path) -> Result<Vec<GroupContent>, String> {
         out.push((entries, bad));
     }
     Ok(out)
-}
-
-/// A line of a group is a problem in the sense of [`NotMergeable`] only for the engine; here the
-/// reason is not needed.
-pub(super) fn reason_text(reason: NotMergeable) -> String {
-    format!("{reason:?}")
 }
