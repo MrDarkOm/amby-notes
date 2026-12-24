@@ -245,9 +245,26 @@ try {
 
 ### Web requests (`api.network.fetch`)
 
-The window of the app can reach no address by itself: `fetch`, `XMLHttpRequest`, `WebSocket` and
-pictures from the web are blocked. Ask the app instead. It takes what `fetch` takes and answers with
-an ordinary `Response`:
+There are two ways to the web:
+
+|                                     | `fetch`, `XMLHttpRequest`, `WebSocket`, `FontFace`                               | `api.network.fetch`   |
+| ----------------------------------- | -------------------------------------------------------------------------------- | --------------------- |
+| Addresses                           | `https`, `wss`; `http` and `ws` only on this computer (`localhost`, `127.0.0.1`) | any `http` or `https` |
+| CORS                                | the service must allow it, as in a browser                                       | not needed            |
+| Streaming, web sockets              | yes                                                                              | no                    |
+| Stops when the plugin is turned off | no: stop it yourself in `deactivate`                                             | yes                   |
+
+The first way is what libraries you bundle use by themselves; it needs Amby newer than 0.1.10. A
+streamed answer:
+
+```ts
+const response = await fetch("https://api.example.com/stream", { signal: controller.signal })
+const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader()
+for (let part = await reader.read(); !part.done; part = await reader.read()) show(part.value)
+```
+
+Most services refuse calls from a page, so for an ordinary request ask the app. It takes what `fetch`
+takes and answers with an ordinary `Response`:
 
 ```ts
 const response = await api.network.fetch("https://api.example.com/translate", {
@@ -270,7 +287,8 @@ const { translation } = await response.json()
 - No cookies are kept. Redirects are followed, except from `https` to `http`. Headers of the
   connection (`Host`, `Content-Length` and the like) are refused, and `Set-Cookie` of an answer is
   not visible.
-- To show a picture from the web, fetch it and use `URL.createObjectURL(await response.blob())`.
+- Pictures, media, frames and scripts from the web stay blocked, so that a note cannot send anything
+  out by itself. To show a picture, fetch it and use `URL.createObjectURL(await response.blob())`.
 
 ### Keys and tokens (`api.secrets`)
 

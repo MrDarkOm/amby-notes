@@ -254,8 +254,8 @@ platform or the delay after a phrase is above 1.5 s on the owner's Mac.
   - `esmExternalRequirePlugin` of Vite, or libraries that call `require("react")` fail when they load;
   - `sharedModuleImports()` refuses the bundle, because after inlining the file imports itself; allow
     that one case;
-  - fonts as `data:` URLs: 21 files, 358 KB. The editor asks esm.sh for them, which the CSP forbids, so
-    **in the app today the hand-drawn font is replaced by a plain one**. Xiaolai (Chinese, 12 MB) is left
+  - fonts as `data:` URLs: 21 files, 358 KB. The editor asks esm.sh for them, which the CSP forbade until
+    2026-12-24. Now they load from there, but only online, so the package still needs its own. Xiaolai (Chinese, 12 MB) is left
     out; drawings with Chinese text keep the system font.
 - Build and sign `amby.excalidraw` like the Workshop. People who have it switched on get it
   downloaded once after the update; offline, the file opens as `ModuleRequiredFallback` with a
@@ -296,12 +296,16 @@ api.attachments.add(noteId, { name, bytes }): Promise<{ path: string }>
 
 How to use them is in the [package README](../../packages/plugin-api/README.md). Decisions:
 
+- **The window is open for plugin code** (owner's decision, 2026-12-24): `connect-src` allows `https:`,
+  `wss:` and this computer, `font-src` allows `https:`. Libraries inside plugins need it, and a plugin
+  could send anything through `api.network.fetch` already. `img-src`, media, frames and scripts stay
+  closed: a remote picture in a note or in an answer of the AI would send data without any plugin.
 - **`api.network.fetch`** goes to any address. Rust makes the request (`plugin_network.rs`), so there
-  are no CORS refusals and the CSP of the window stays closed. No cookies; 25 MB, 5 minutes, 8 requests
+  are no CORS refusals. No cookies; 25 MB, 5 minutes, 8 requests
   at once. The warning before the install says that a plugin can send notes anywhere.
 - **`api.secrets`** keeps keys in the system key store, service `com.ambynotes.plugins`. The first
   draft had no `get`; plugins are trusted now, and many services want a key in the address or body.
-- **Left out:** streaming and web sockets, until a plugin needs them; secrets on Android, where the
+- **Left out:** streaming in `api.network.fetch` (the `fetch` of the window has it); secrets on Android, where the
   store would have to join "Reset secure storage".
 
 ### Stage 7 · Tools for the AI
