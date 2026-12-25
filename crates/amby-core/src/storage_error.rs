@@ -6,7 +6,8 @@
 //! `move_item`, `delete_item`, `archive_item`, opening a vault, reading and searching notes, the AI
 //! chats and consents, the ID migrations, the version history, the properties of notes, the layers
 //! of a note, canvases and sketches, icons and favorites, the
-//! drafts and files a crash left. The rest still send a bare string.
+//! drafts and files a crash left, the archive and the old trash,
+//! importing and exporting files. The rest still send a bare string.
 
 use serde::Serialize;
 

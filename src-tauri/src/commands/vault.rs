@@ -55,7 +55,7 @@ fn trusted_vault_folder(
 
 #[tauri::command]
 #[specta::specta]
-pub async fn open_vault(app: tauri::AppHandle) -> Result<Option<String>, String> {
+pub async fn open_vault(app: tauri::AppHandle) -> Result<Option<String>, StorageError> {
     #[cfg(mobile)]
     {
         // No folder picker on mobile: the one app-private vault is granted like a picked folder.
@@ -216,7 +216,7 @@ fn publish_database_state(
 pub fn load_active_vault(
     context: tauri::State<'_, vault_context::VaultContext>,
     runtime: tauri::State<'_, crate::database::runtime_state::DatabaseRuntimeState>,
-) -> Result<vault_index::LoadVaultResult, String> {
+) -> Result<vault_index::LoadVaultResult, StorageError> {
     let _mutation_guard = context.mutation_gate.lock_or_recover();
     let active = context.conn.lock_or_recover();
     let active = active.as_ref().ok_or("No vault open")?;
@@ -241,7 +241,7 @@ pub fn load_active_vault(
 pub fn refresh_vault_paths(
     context: tauri::State<'_, vault_context::VaultContext>,
     paths: Vec<String>,
-) -> Result<Option<vault_context::PathsRefresh>, String> {
+) -> Result<Option<vault_context::PathsRefresh>, StorageError> {
     let mut changed = std::collections::HashSet::new();
     for path in paths {
         let path = std::path::PathBuf::from(path);
@@ -249,7 +249,7 @@ pub fn refresh_vault_paths(
             .components()
             .any(|part| matches!(part, std::path::Component::ParentDir))
         {
-            return Err("A path may not leave the vault".to_string());
+            return Err("A path may not leave the vault".into());
         }
         changed.insert(path);
     }
@@ -274,7 +274,7 @@ pub fn refresh_vault_paths(
 pub fn reindex_vault(
     context: tauri::State<'_, vault_context::VaultContext>,
     runtime: tauri::State<'_, crate::database::runtime_state::DatabaseRuntimeState>,
-) -> Result<vault_index::LoadVaultResult, String> {
+) -> Result<vault_index::LoadVaultResult, StorageError> {
     let _mutation_guard = context.mutation_gate.lock_or_recover();
     let active = context.conn.lock_or_recover();
     let active = active.as_ref().ok_or("No vault open")?;
@@ -447,7 +447,7 @@ pub fn start_vault_watcher(
     app: tauri::AppHandle,
     state: tauri::State<'_, WatcherState>,
     context: tauri::State<'_, vault_context::VaultContext>,
-) -> Result<(), String> {
+) -> Result<(), StorageError> {
     use notify::Watcher;
     let _mutation_guard = context.mutation_gate.lock_or_recover();
     let (vault, generation, index_changes) = {
@@ -518,7 +518,7 @@ pub fn stop_vault_watcher(
     app: tauri::AppHandle,
     state: tauri::State<'_, WatcherState>,
     context: tauri::State<'_, vault_context::VaultContext>,
-) -> Result<(), String> {
+) -> Result<(), StorageError> {
     crate::sync::deactivate_for_closed_vault(&app);
     *state.watcher.lock_or_recover() = None;
     state

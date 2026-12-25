@@ -31,6 +31,7 @@ import type {
   ServerVersionState,
   ServerVersionText,
   ServerVersionView,
+  StorageError,
 } from "@/lib/bindings"
 
 export type {
@@ -288,7 +289,7 @@ export function createDesktopSyncPort(): SyncPort {
       await call(commands.syncChangePassword(oldPassword, newPassword))
     },
     saveRecoveryCode: async (contents) => {
-      let result: Result<string | null, string>
+      let result: Result<string | null, StorageError>
       try {
         result = await commands.exportTextFile(contents, RECOVERY_CODE_FILE_NAME)
       } catch {

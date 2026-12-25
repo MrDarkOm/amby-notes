@@ -304,7 +304,7 @@ pub fn delete_staging_recovery(
 #[specta::specta]
 pub fn list_trash(
     scope: tauri::State<paths::VaultScope>,
-) -> Result<Vec<recycle_bin::TrashEntry>, String> {
+) -> Result<Vec<recycle_bin::TrashEntry>, StorageError> {
     Ok(recycle_bin::list(&scope.get()?))
 }
 
@@ -314,7 +314,7 @@ pub fn read_trash_preview(
     scope: tauri::State<paths::VaultScope>,
     trash_id: String,
     relative_path: String,
-) -> Result<recycle_bin::TrashPreview, String> {
+) -> Result<recycle_bin::TrashPreview, StorageError> {
     let _mutation_guard = scope.mutation_gate.lock_or_recover();
     Ok(recycle_bin::read_preview(
         &scope.get()?,
@@ -331,7 +331,7 @@ pub fn restore_trash(
     db: tauri::State<'_, VaultContext>,
     watcher_state: tauri::State<'_, WatcherState>,
     trash_id: String,
-) -> Result<MutationOutcome, String> {
+) -> Result<MutationOutcome, StorageError> {
     let _mutation_guard = db.mutation_gate.lock_or_recover();
     let vault = scope.get()?;
     let generation = db.generation()?;
@@ -373,7 +373,7 @@ pub fn purge_trash(
     scope: tauri::State<paths::VaultScope>,
     db: tauri::State<'_, VaultContext>,
     trash_id: String,
-) -> Result<(), String> {
+) -> Result<(), StorageError> {
     let _mutation_guard = db.mutation_gate.lock_or_recover();
     Ok(recycle_bin::purge(&scope.get()?, &trash_id)?)
 }
@@ -384,12 +384,12 @@ pub fn purge_trash(
 pub fn list_archive(
     db: tauri::State<'_, VaultContext>,
     vault_path: String,
-) -> Result<Vec<crate::archive::ArchiveEntry>, String> {
+) -> Result<Vec<crate::archive::ArchiveEntry>, StorageError> {
     let _mutation_guard = db.mutation_gate.lock_or_recover();
     Ok(crate::archive::list(&archive_vault(&db, &vault_path)?))
 }
 
-fn archive_vault(db: &VaultContext, vault_path: &str) -> Result<PathBuf, String> {
+fn archive_vault(db: &VaultContext, vault_path: &str) -> Result<PathBuf, StorageError> {
     let vault = db.root()?;
     if Path::new(vault_path).canonicalize().ok().as_ref() != Some(&vault) {
         return Err("Archive belongs to a different workspace".into());
@@ -404,7 +404,7 @@ pub fn read_archive_preview(
     scope: tauri::State<paths::VaultScope>,
     archive_id: String,
     relative_path: String,
-) -> Result<recycle_bin::TrashPreview, String> {
+) -> Result<recycle_bin::TrashPreview, StorageError> {
     let _mutation_guard = scope.mutation_gate.lock_or_recover();
     Ok(crate::archive::read_preview(
         &scope.get()?,
@@ -423,7 +423,7 @@ pub fn restore_archive(
     watcher_state: tauri::State<'_, WatcherState>,
     archive_id: String,
     vault_path: String,
-) -> Result<MutationOutcome, String> {
+) -> Result<MutationOutcome, StorageError> {
     let ArchiveRestore {
         outcome,
         vault,
@@ -446,7 +446,7 @@ pub(crate) fn restore_archive_inner(
     watcher_state: &WatcherState,
     archive_id: &str,
     vault_path: &str,
-) -> Result<ArchiveRestore, String> {
+) -> Result<ArchiveRestore, StorageError> {
     let _mutation_guard = db.mutation_gate.lock_or_recover();
     let vault = archive_vault(db, vault_path)?;
     let generation = db.generation()?;
@@ -484,7 +484,7 @@ pub(crate) fn restore_archive_inner(
 pub fn rollback_archive_migration(
     scope: tauri::State<paths::VaultScope>,
     db: tauri::State<'_, VaultContext>,
-) -> Result<Vec<String>, String> {
+) -> Result<Vec<String>, StorageError> {
     let _mutation_guard = db.mutation_gate.lock_or_recover();
     let report = crate::archive_migration::rollback(&scope.get()?)?;
     Ok(report.skipped)
@@ -498,7 +498,7 @@ pub fn purge_archive(
     db: tauri::State<'_, VaultContext>,
     archive_id: String,
     mode: recycle_bin::DeleteMode,
-) -> Result<(), String> {
+) -> Result<(), StorageError> {
     let _mutation_guard = db.mutation_gate.lock_or_recover();
     Ok(crate::archive::purge(
         &scope.get()?,

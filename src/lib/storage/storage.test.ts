@@ -241,8 +241,13 @@ describe("Storage Modular Architecture & Contract Tests (WP-23)", () => {
         preview,
       )
       expect(command).toHaveBeenCalledExactlyOnceWith("archive-id", "Nested/Note.md")
-      command.mockResolvedValue({ status: "error", error: "entry missing" })
-      await expect(adapter.readArchivePreview("archive-id", "")).rejects.toThrow("entry missing")
+      command.mockResolvedValue({
+        status: "error",
+        error: { code: "notFound", detail: "entry missing" },
+      })
+      await expect(adapter.readArchivePreview("archive-id", "")).rejects.toMatchObject({
+        code: "notFound",
+      })
     })
 
     it("asks the backend to keep the replaced file when a save rewrites source", async () => {

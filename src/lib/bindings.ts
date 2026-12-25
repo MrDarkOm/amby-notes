@@ -24,21 +24,21 @@ export const commands = {
 	 *  Read the vault that another window has already activated without replacing
 	 *  the process-wide backend context a second time.
 	 */
-	loadActiveVault: (options?: InvokeOptions) => typedError<LoadVaultResult, string>(__TAURI_INVOKE("load_active_vault", undefined, options)),
+	loadActiveVault: (options?: InvokeOptions) => typedError<LoadVaultResult, StorageError>(__TAURI_INVOKE("load_active_vault", undefined, options)),
 	/**
 	 *  Bring the index and the sidebar tree up to date for the paths the watcher reported, without
 	 *  reading the rest of the vault. `null` means a point refresh cannot cover them (the vault
 	 *  root, a bulk change, an identity clash): the renderer then runs `load_active_vault`.
 	 */
-	refreshVaultPaths: (paths: string[], options?: InvokeOptions) => typedError<PathsRefresh | null, string>(__TAURI_INVOKE("refresh_vault_paths", { paths }, options)),
-	reindexVault: (options?: InvokeOptions) => typedError<LoadVaultResult, string>(__TAURI_INVOKE("reindex_vault", undefined, options)),
+	refreshVaultPaths: (paths: string[], options?: InvokeOptions) => typedError<PathsRefresh | null, StorageError>(__TAURI_INVOKE("refresh_vault_paths", { paths }, options)),
+	reindexVault: (options?: InvokeOptions) => typedError<LoadVaultResult, StorageError>(__TAURI_INVOKE("reindex_vault", undefined, options)),
 	applyIdMigration: (vaultPath: string, options?: InvokeOptions) => typedError<IdMigrationResult, StorageError>(__TAURI_INVOKE("apply_id_migration", { vaultPath }, options)),
 	/**  Opening one note: gives it an `amby-id` if it has none, without walking the vault (CORE-04). */
 	applyNoteIdMigration: (noteId: string, options?: InvokeOptions) => typedError<null, StorageError>(__TAURI_INVOKE("apply_note_id_migration", { noteId }, options)),
 	inspectIdMigrations: (vaultPath: string, options?: InvokeOptions) => typedError<IdMigrationRecovery[], StorageError>(__TAURI_INVOKE("inspect_id_migrations", { vaultPath }, options)),
 	recoverIdMigration: (vaultPath: string, journalPath: string, action: IdMigrationRecoveryAction, options?: InvokeOptions) => typedError<IdMigrationRecovery, StorageError>(__TAURI_INVOKE("recover_id_migration", { vaultPath, journalPath, action }, options)),
 	listFiles: (options?: InvokeOptions) => typedError<TreeItem[], StorageError>(__TAURI_INVOKE("list_files", undefined, options)),
-	readFile: (path: string, options?: InvokeOptions) => typedError<string, string>(__TAURI_INVOKE("read_file", { path }, options)),
+	readFile: (path: string, options?: InvokeOptions) => typedError<string, StorageError>(__TAURI_INVOKE("read_file", { path }, options)),
 	/**
 	 *  Writes a Canvas/Excalidraw/generic text file and returns its new revision.
 	 *  With `expected_revision` the current bytes are compared under the mutation
@@ -50,8 +50,8 @@ export const commands = {
 	 *  Revision of a non-note file: the SHA-256 of its raw bytes, or an empty
 	 *  string when the file does not exist. Notes use `read_note` revisions.
 	 */
-	getFileRevision: (path: string, options?: InvokeOptions) => typedError<string, string>(__TAURI_INVOKE("get_file_revision", { path }, options)),
-	saveConflictCopy: (path: string, content: string, options?: InvokeOptions) => typedError<string, string>(__TAURI_INVOKE("save_conflict_copy", { path, content }, options)),
+	getFileRevision: (path: string, options?: InvokeOptions) => typedError<string, StorageError>(__TAURI_INVOKE("get_file_revision", { path }, options)),
+	saveConflictCopy: (path: string, content: string, options?: InvokeOptions) => typedError<string, StorageError>(__TAURI_INVOKE("save_conflict_copy", { path, content }, options)),
 	listSnapshots: (sourcePath: string, options?: InvokeOptions) => typedError<SnapshotEntry[], StorageError>(__TAURI_INVOKE("list_snapshots", { sourcePath }, options)),
 	getHistoryStats: (options?: InvokeOptions) => typedError<HistoryStats, StorageError>(__TAURI_INVOKE("get_history_stats", undefined, options)),
 	previewHistoryCleanup: (retention: HistoryRetention, sourcePath: string | null, options?: InvokeOptions) => typedError<HistoryCleanupPreview, StorageError>(__TAURI_INVOKE("preview_history_cleanup", { retention, sourcePath }, options)),
@@ -82,27 +82,27 @@ export const commands = {
 	restoreStagingRecoveryCopy: (id: string, options?: InvokeOptions) => typedError<string, StorageError>(__TAURI_INVOKE("restore_staging_recovery_copy", { id }, options)),
 	/**  Removes one recovered file and its label. The frontend asks the person first. */
 	deleteStagingRecovery: (id: string, options?: InvokeOptions) => typedError<null, StorageError>(__TAURI_INVOKE("delete_staging_recovery", { id }, options)),
-	listTrash: (options?: InvokeOptions) => typedError<TrashEntry[], string>(__TAURI_INVOKE("list_trash", undefined, options)),
-	readTrashPreview: (trashId: string, relativePath: string, options?: InvokeOptions) => typedError<TrashPreview, string>(__TAURI_INVOKE("read_trash_preview", { trashId, relativePath }, options)),
-	restoreTrash: (trashId: string, options?: InvokeOptions) => typedError<MutationOutcome, string>(__TAURI_INVOKE("restore_trash", { trashId }, options)),
-	purgeTrash: (trashId: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("purge_trash", { trashId }, options)),
+	listTrash: (options?: InvokeOptions) => typedError<TrashEntry[], StorageError>(__TAURI_INVOKE("list_trash", undefined, options)),
+	readTrashPreview: (trashId: string, relativePath: string, options?: InvokeOptions) => typedError<TrashPreview, StorageError>(__TAURI_INVOKE("read_trash_preview", { trashId, relativePath }, options)),
+	restoreTrash: (trashId: string, options?: InvokeOptions) => typedError<MutationOutcome, StorageError>(__TAURI_INVOKE("restore_trash", { trashId }, options)),
+	purgeTrash: (trashId: string, options?: InvokeOptions) => typedError<null, StorageError>(__TAURI_INVOKE("purge_trash", { trashId }, options)),
 	/**  The files of the archive `.amby/archive/` (docs/sync-plan.md, К6): the panel shows only these. */
-	listArchive: (vaultPath: string, options?: InvokeOptions) => typedError<ArchiveEntry[], string>(__TAURI_INVOKE("list_archive", { vaultPath }, options)),
+	listArchive: (vaultPath: string, options?: InvokeOptions) => typedError<ArchiveEntry[], StorageError>(__TAURI_INVOKE("list_archive", { vaultPath }, options)),
 	/**  A read-only look at an archived file (К6). */
-	readArchivePreview: (archiveId: string, relativePath: string, options?: InvokeOptions) => typedError<TrashPreview, string>(__TAURI_INVOKE("read_archive_preview", { archiveId, relativePath }, options)),
+	readArchivePreview: (archiveId: string, relativePath: string, options?: InvokeOptions) => typedError<TrashPreview, StorageError>(__TAURI_INVOKE("read_archive_preview", { archiveId, relativePath }, options)),
 	/**
 	 *  «Вернуть» from the archive (К6): without replacing, a free name when the path is taken; the
 	 *  final path is `primary_path` of the mutation.
 	 */
-	restoreArchive: (archiveId: string, vaultPath: string, options?: InvokeOptions) => typedError<MutationOutcome, string>(__TAURI_INVOKE("restore_archive", { archiveId, vaultPath }, options)),
+	restoreArchive: (archiveId: string, vaultPath: string, options?: InvokeOptions) => typedError<MutationOutcome, StorageError>(__TAURI_INVOKE("restore_archive", { archiveId, vaultPath }, options)),
 	/**  «Удалить из архива» (К6) by the setting of К4: the system trash, or for good. */
-	purgeArchive: (archiveId: string, mode: DeleteMode, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("purge_archive", { archiveId, mode }, options)),
+	purgeArchive: (archiveId: string, mode: DeleteMode, options?: InvokeOptions) => typedError<null, StorageError>(__TAURI_INVOKE("purge_archive", { archiveId, mode }, options)),
 	/**
 	 *  Developer command (К9, К11 (е)): puts the entries moved by the migration of the old trash back
 	 *  into `.amby/trash/` by the journal. Not wired to any button; called by hand from the console of
 	 *  the developer tools: `invoke("rollback_archive_migration")`.
 	 */
-	rollbackArchiveMigration: (options?: InvokeOptions) => typedError<string[], string>(__TAURI_INVOKE("rollback_archive_migration", undefined, options)),
+	rollbackArchiveMigration: (options?: InvokeOptions) => typedError<string[], StorageError>(__TAURI_INVOKE("rollback_archive_migration", undefined, options)),
 	aiListChats: (generation: number, options?: InvokeOptions) => typedError<ChatEntry[], StorageError>(__TAURI_INVOKE("ai_list_chats", { generation }, options)),
 	aiLoadChat: (generation: number, id: string, options?: InvokeOptions) => typedError<LoadedChat, StorageError>(__TAURI_INVOKE("ai_load_chat", { generation, id }, options)),
 	aiSaveChat: (generation: number, chat: Chat, expectedRevision: string | null, options?: InvokeOptions) => typedError<string, StorageError>(__TAURI_INVOKE("ai_save_chat", { generation, chat, expectedRevision }, options)),
@@ -137,7 +137,7 @@ export const commands = {
 	readNote: (noteId: string, operationId: string | null, options?: InvokeOptions) => typedError<NoteReadOutcome, StorageError>(__TAURI_INVOKE("read_note", { noteId, operationId }, options)),
 	writeNote: (request: WriteNoteRequest, operationId: string | null, options?: InvokeOptions) => typedError<WriteNoteOutcome, WriteNoteError>(__TAURI_INVOKE("write_note", { request, operationId }, options)),
 	restoreDeletedNote: (request: RestoreDeletedNoteRequest, options?: InvokeOptions) => typedError<WriteNoteOutcome, WriteNoteError>(__TAURI_INVOKE("restore_deleted_note", { request }, options)),
-	getNoteMetadata: (noteId: string, options?: InvokeOptions) => typedError<NoteMetadata, string>(__TAURI_INVOKE("get_note_metadata", { noteId }, options)),
+	getNoteMetadata: (noteId: string, options?: InvokeOptions) => typedError<NoteMetadata, StorageError>(__TAURI_INVOKE("get_note_metadata", { noteId }, options)),
 	getNoteProperties: (noteId: string, options?: InvokeOptions) => typedError<NoteProperties, StorageError>(__TAURI_INVOKE("get_note_properties", { noteId }, options)),
 	backupCustomProperties: (noteId: string, options?: InvokeOptions) => typedError<string, StorageError>(__TAURI_INVOKE("backup_custom_properties", { noteId }, options)),
 	listPropertyTemplate: (options?: InvokeOptions) => __TAURI_INVOKE<PropertyTemplate>("list_property_template", undefined, options),
@@ -217,10 +217,10 @@ export const commands = {
 	 *  the record that undoes the merge.
 	 */
 	finishMerge: (sourcePath: string, targetPath: string, snapshotId: string, options?: InvokeOptions) => typedError<MutationOutcome, StorageError>(__TAURI_INVOKE("finish_merge", { sourcePath, targetPath, snapshotId }, options)),
-	getFileMetadata: (path: string, options?: InvokeOptions) => typedError<FileMetadata, string>(__TAURI_INVOKE("get_file_metadata", { path }, options)),
-	openVault: (options?: InvokeOptions) => typedError<string | null, string>(__TAURI_INVOKE("open_vault", undefined, options)),
-	startVaultWatcher: (options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("start_vault_watcher", undefined, options)),
-	stopVaultWatcher: (options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("stop_vault_watcher", undefined, options)),
+	getFileMetadata: (path: string, options?: InvokeOptions) => typedError<FileMetadata, StorageError>(__TAURI_INVOKE("get_file_metadata", { path }, options)),
+	openVault: (options?: InvokeOptions) => typedError<string | null, StorageError>(__TAURI_INVOKE("open_vault", undefined, options)),
+	startVaultWatcher: (options?: InvokeOptions) => typedError<null, StorageError>(__TAURI_INVOKE("start_vault_watcher", undefined, options)),
+	stopVaultWatcher: (options?: InvokeOptions) => typedError<null, StorageError>(__TAURI_INVOKE("stop_vault_watcher", undefined, options)),
 	getDatabaseModuleState: (options?: InvokeOptions) => typedError<DatabaseModuleState, DatabaseError>(__TAURI_INVOKE("get_database_module_state", undefined, options)),
 	databaseLayoutStatus: (expectedGeneration: number, options?: InvokeOptions) => typedError<LayoutStatus, DatabaseError>(__TAURI_INVOKE("database_layout_status", { expectedGeneration }, options)),
 	upgradeDatabaseLayout: (expectedGeneration: number, options?: InvokeOptions) => typedError<LayoutStatus, DatabaseError>(__TAURI_INVOKE("upgrade_database_layout", { expectedGeneration }, options)),
@@ -362,12 +362,12 @@ export const commands = {
 	 *  [`crate::page_info`].
 	 */
 	fetchPageInfo: (address: string, options?: InvokeOptions) => typedError<PageInfo, ExternalError>(__TAURI_INVOKE("fetch_page_info", { address }, options)),
-	importAsset: (notePath: string, sourcePath: string, options?: InvokeOptions) => typedError<ImportedAsset, string>(__TAURI_INVOKE("import_asset", { notePath, sourcePath }, options)),
-	importAssetBytes: (notePath: string, bytes: number[], suggestedExt: string, options?: InvokeOptions) => typedError<ImportedAsset, string>(__TAURI_INVOKE("import_asset_bytes", { notePath, bytes, suggestedExt }, options)),
-	importFiles: (targetDir: string | null, sources: string[], options?: InvokeOptions) => typedError<ImportFilesResult, string>(__TAURI_INVOKE("import_files", { targetDir, sources }, options)),
-	pickAssetFile: (imagesOnly: boolean, options?: InvokeOptions) => typedError<string | null, string>(__TAURI_INVOKE("pick_asset_file", { imagesOnly }, options)),
-	exportTextFile: (contents: string, defaultName: string, options?: InvokeOptions) => typedError<string | null, string>(__TAURI_INVOKE("export_text_file", { contents, defaultName }, options)),
-	importTextFile: (options?: InvokeOptions) => typedError<string | null, string>(__TAURI_INVOKE("import_text_file", undefined, options)),
+	importAsset: (notePath: string, sourcePath: string, options?: InvokeOptions) => typedError<ImportedAsset, StorageError>(__TAURI_INVOKE("import_asset", { notePath, sourcePath }, options)),
+	importAssetBytes: (notePath: string, bytes: number[], suggestedExt: string, options?: InvokeOptions) => typedError<ImportedAsset, StorageError>(__TAURI_INVOKE("import_asset_bytes", { notePath, bytes, suggestedExt }, options)),
+	importFiles: (targetDir: string | null, sources: string[], options?: InvokeOptions) => typedError<ImportFilesResult, StorageError>(__TAURI_INVOKE("import_files", { targetDir, sources }, options)),
+	pickAssetFile: (imagesOnly: boolean, options?: InvokeOptions) => typedError<string | null, StorageError>(__TAURI_INVOKE("pick_asset_file", { imagesOnly }, options)),
+	exportTextFile: (contents: string, defaultName: string, options?: InvokeOptions) => typedError<string | null, StorageError>(__TAURI_INVOKE("export_text_file", { contents, defaultName }, options)),
+	importTextFile: (options?: InvokeOptions) => typedError<string | null, StorageError>(__TAURI_INVOKE("import_text_file", undefined, options)),
 	readAppData: (rel: string, options?: InvokeOptions) => typedError<string | null, string>(__TAURI_INVOKE("read_app_data", { rel }, options)),
 	writeAppData: (rel: string, contents: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("write_app_data", { rel, contents }, options)),
 	/**  Compare and publish while holding the same lock as all app-data writers. */

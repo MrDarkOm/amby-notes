@@ -639,7 +639,9 @@ pub fn purge(
 ) -> Result<(), ArchiveError> {
     let path = archive_file_path(vault, id)?;
     match mode {
-        DeleteMode::System | DeleteMode::Archive => system_trash.trash(&path)?,
+        DeleteMode::System | DeleteMode::Archive => system_trash
+            .trash(&path)
+            .map_err(ArchiveError::TrashUnavailable)?,
         DeleteMode::Permanent => fs::remove_file(&path)?,
     }
     let vault_path = vault.canonicalize()?;

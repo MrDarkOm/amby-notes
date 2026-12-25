@@ -1,5 +1,4 @@
-//! The exact text of every refusal of the archive: it crosses IPC, where it is classified into a
-//! `StorageErrorCode`, so it has to stay byte for byte.
+//! The exact text of every refusal of the archive, for the logs, and the code the interface gets.
 use std::fs;
 
 use super::test_support::{FakeTrash, Vault};
@@ -75,5 +74,39 @@ fn archive_operations_refuse_with_the_same_sentences() {
     assert_eq!(
         text(move_to_archive(&root, &root)),
         "The vault itself cannot be deleted"
+    );
+}
+
+#[test]
+fn a_refusal_of_the_system_trash_has_its_own_code_and_keeps_the_file() {
+    use crate::storage_error::{StorageError, StorageErrorCode};
+
+    struct NoTrash;
+    impl crate::system_recycle_bin::SystemTrash for NoTrash {
+        fn trash(&self, _path: &std::path::Path) -> Result<(), String> {
+            Err("No such file or directory (os error 2)".into())
+        }
+    }
+    let vault = Vault::new();
+    let root = vault.root.clone();
+    let note = vault.put("Note.md", b"note");
+    move_to_archive(&root, &note).unwrap();
+
+    let refused = purge(&root, "Note.md", DeleteMode::System, &NoTrash).unwrap_err();
+    assert_eq!(
+        StorageError::from(refused).code,
+        StorageErrorCode::TrashUnavailable
+    );
+    assert_eq!(
+        fs::read(archive_root(&root).join("Note.md")).unwrap(),
+        b"note"
+    );
+
+    let gone = purge(&root, "Gone.md", DeleteMode::System, &NoTrash).unwrap_err();
+    assert_eq!(StorageError::from(gone).code, StorageErrorCode::NotFound);
+    let foreign = restore(&root, "../x").err().unwrap();
+    assert_eq!(
+        StorageError::from(foreign).code,
+        StorageErrorCode::InvalidPath
     );
 }

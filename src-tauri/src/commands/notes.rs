@@ -14,9 +14,12 @@ use crate::watcher::{self, WatcherState};
 
 #[tauri::command]
 #[specta::specta]
-pub fn read_file(scope: tauri::State<paths::VaultScope>, path: String) -> Result<String, String> {
+pub fn read_file(
+    scope: tauri::State<paths::VaultScope>,
+    path: String,
+) -> Result<String, StorageError> {
     let path = paths::guard(&scope, &path)?;
-    let content = fs::read_to_string(path).map_err(|e| e.to_string())?;
+    let content = fs::read_to_string(path).map_err(|error| StorageError::from_io(&error))?;
     // Normalize CRLF → LF for the frontend; write path restores original endings.
     Ok(if content.contains("\r\n") {
         content.replace("\r\n", "\n")
@@ -32,16 +35,16 @@ pub fn read_file(scope: tauri::State<paths::VaultScope>, path: String) -> Result
 pub fn get_file_revision(
     scope: tauri::State<paths::VaultScope>,
     path: String,
-) -> Result<String, String> {
+) -> Result<String, StorageError> {
     let path = paths::guard(&scope, &path)?;
-    file_revision(&path)
+    Ok(file_revision(&path)?)
 }
 
-fn file_revision(path: &std::path::Path) -> Result<String, String> {
+fn file_revision(path: &std::path::Path) -> Result<String, amby_core::file_error::FileError> {
     match std::fs::read(path) {
         Ok(bytes) => Ok(crate::database::format::raw_revision(&bytes)),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
-        Err(error) => Err(error.to_string()),
+        Err(error) => Err(error.into()),
     }
 }
 
@@ -257,7 +260,7 @@ pub fn save_conflict_copy(
     watcher_state: tauri::State<'_, WatcherState>,
     path: String,
     content: String,
-) -> Result<String, String> {
+) -> Result<String, StorageError> {
     let _mutation_guard = db.mutation_gate.lock_or_recover();
     let original = paths::guard(&scope, &path)?;
     let vault = scope.get()?;
@@ -303,7 +306,7 @@ pub fn save_conflict_copy(
             }
         }
     }
-    Err("Could not allocate a unique random conflict-copy filename".to_string())
+    Err("Could not allocate a unique random conflict-copy filename".into())
 }
 
 #[tauri::command]
@@ -691,7 +694,7 @@ pub fn restore_deleted_note(
 pub fn get_note_metadata(
     db: tauri::State<'_, VaultContext>,
     note_id: String,
-) -> Result<NoteMetadata, String> {
+) -> Result<NoteMetadata, StorageError> {
     let conn_guard = db.conn.lock_or_recover();
     let conn = conn_guard.as_ref().ok_or("No vault open")?;
     let note = vault_index::note_metadata(conn, &conn.root, &note_id)?;
@@ -707,10 +710,10 @@ pub fn get_note_metadata(
 pub fn get_file_metadata(
     scope: tauri::State<paths::VaultScope>,
     path: String,
-) -> Result<FileMetadata, String> {
+) -> Result<FileMetadata, StorageError> {
     let path = paths::guard(&scope, &path)?;
-    let meta = fs::metadata(&path).map_err(|e| e.to_string())?;
-    let content = fs::read_to_string(&path).map_err(|e| e.to_string())?;
+    let meta = fs::metadata(&path).map_err(|error| StorageError::from_io(&error))?;
+    let content = fs::read_to_string(&path).map_err(|error| StorageError::from_io(&error))?;
 
     let created = meta
         .created()

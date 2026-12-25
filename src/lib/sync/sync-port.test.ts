@@ -169,7 +169,10 @@ describe("the desktop sync port", () => {
     expect(commands.exportTextFile).toHaveBeenCalledWith("the text", RECOVERY_CODE_FILE_NAME)
     commands.exportTextFile.mockResolvedValue(ok(null))
     await expect(port.saveRecoveryCode("the text")).resolves.toBeNull()
-    commands.exportTextFile.mockResolvedValue({ status: "error", error: "disk full" })
+    commands.exportTextFile.mockResolvedValue({
+      status: "error",
+      error: { code: "failed", detail: "disk full" },
+    })
     await expect(port.saveRecoveryCode("the text")).rejects.toMatchObject({ code: "storage_error" })
   })
 })

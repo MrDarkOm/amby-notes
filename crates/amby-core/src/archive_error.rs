@@ -1,8 +1,9 @@
-//! Why an operation on the archive did not happen. The `Display` text is what crosses IPC, where
-//! `storage_error` classifies it, so a change of wording is a change of contract.
+//! Why an operation on the archive did not happen. The interface gets a code (`StorageError`); the
+//! `Display` text is for the logs and for the callers that still carry text.
 use std::fmt;
 
 use crate::recycle_bin::TrashError;
+use crate::storage_error::{StorageError, StorageErrorCode};
 
 #[derive(Debug)]
 pub enum ArchiveError {
@@ -26,7 +27,9 @@ pub enum ArchiveError {
     /// A path was refused, or a file was not read, locked or written.
     File(crate::file_error::FileError),
     Json(serde_json::Error),
-    /// The path guards, the atomic writes and the system trash still report a sentence.
+    /// The system trash did not take the item. It stays in the archive.
+    TrashUnavailable(String),
+    /// The path guards and the atomic writes still report a sentence.
     Helper(String),
 }
 
@@ -51,7 +54,7 @@ impl fmt::Display for ArchiveError {
             Self::Io(error) => return error.fmt(f),
             Self::File(error) => return error.fmt(f),
             Self::Json(error) => return error.fmt(f),
-            Self::Helper(sentence) => sentence,
+            Self::TrashUnavailable(sentence) | Self::Helper(sentence) => sentence,
         };
         f.write_str(sentence)
     }
@@ -86,6 +89,22 @@ impl From<serde_json::Error> for ArchiveError {
 impl From<String> for ArchiveError {
     fn from(sentence: String) -> Self {
         Self::Helper(sentence)
+    }
+}
+
+impl From<ArchiveError> for StorageError {
+    fn from(error: ArchiveError) -> Self {
+        let code = match error {
+            ArchiveError::Trash(error) => return error.into(),
+            ArchiveError::Io(error) => return StorageError::from_io(&error),
+            ArchiveError::File(error) => return error.into(),
+            ArchiveError::Helper(sentence) => return sentence.into(),
+            ArchiveError::EntryNotFound => StorageErrorCode::NotFound,
+            ArchiveError::InvalidId | ArchiveError::LeftArchive => StorageErrorCode::InvalidPath,
+            ArchiveError::TrashUnavailable(_) => StorageErrorCode::TrashUnavailable,
+            _ => StorageErrorCode::Failed,
+        };
+        StorageError::new(code, error.to_string())
     }
 }
 

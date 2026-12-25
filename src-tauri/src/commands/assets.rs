@@ -1,4 +1,5 @@
 use crate::lock_util::LockExt;
+use crate::storage_error::StorageError;
 use std::fs;
 use std::path::Path;
 
@@ -15,7 +16,7 @@ use tauri::Manager;
 pub async fn pick_asset_file(
     app: tauri::AppHandle,
     images_only: bool,
-) -> Result<Option<String>, String> {
+) -> Result<Option<String>, StorageError> {
     use tauri_plugin_dialog::DialogExt;
     use tokio::sync::oneshot;
 
@@ -52,7 +53,7 @@ pub fn import_asset(
     grants: tauri::State<'_, crate::path_grants::PathGrants>,
     note_path: String,
     source_path: String,
-) -> Result<ImportedAsset, String> {
+) -> Result<ImportedAsset, StorageError> {
     let _mutation_guard = context.mutation_gate.lock_or_recover();
     let note = paths::guard(&context, &note_path)?;
     let vault = context.root()?;
@@ -64,10 +65,10 @@ pub fn import_asset(
     let source = Path::new(&source_path);
     // IPC-03: the webview names the file, but only a file picked or dropped by the person is copied.
     if !grants.source_granted(source) {
-        return Err(crate::path_grants::ERR_PATH_NOT_GRANTED.to_string());
+        return Err(crate::path_grants::ERR_PATH_NOT_GRANTED.into());
     }
     if !source.is_file() {
-        return Err(format!("Source is not a file: {source_path}"));
+        return Err(format!("Source is not a file: {source_path}").into());
     }
     let meta = source
         .metadata()
@@ -77,12 +78,13 @@ pub fn import_asset(
             "Imported file ({} MB) exceeds maximum allowed limit ({} MB)",
             meta.len() / (1024 * 1024),
             MAX_ATTACHMENT_FILE_SIZE / (1024 * 1024)
-        ));
+        )
+        .into());
     }
 
     let dir = assets_dir_for(&vault, &note);
     let dir = paths::confine(&vault, &dir)?;
-    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    fs::create_dir_all(&dir).map_err(|error| StorageError::from_io(&error))?;
 
     let original_name = source
         .file_name()
@@ -120,7 +122,7 @@ pub fn import_asset(
             }
         }
     }
-    Err("Could not allocate a unique asset filename".to_string())
+    Err("Could not allocate a unique asset filename".into())
 }
 
 #[tauri::command]
@@ -131,7 +133,7 @@ pub fn import_asset_bytes(
     note_path: String,
     bytes: Vec<u8>,
     suggested_ext: String,
-) -> Result<ImportedAsset, String> {
+) -> Result<ImportedAsset, StorageError> {
     import_asset_bytes_inner(&context, &watcher_state, &note_path, &bytes, &suggested_ext)
 }
 
@@ -142,20 +144,21 @@ pub(crate) fn import_asset_bytes_inner(
     note_path: &str,
     bytes: &[u8],
     suggested_ext: &str,
-) -> Result<ImportedAsset, String> {
+) -> Result<ImportedAsset, StorageError> {
     let _mutation_guard = context.mutation_gate.lock_or_recover();
     if bytes.len() > MAX_PASTED_BYTES {
         return Err(format!(
             "Pasted payload ({} MB) exceeds maximum allowed limit ({} MB)",
             bytes.len() / (1024 * 1024),
             MAX_PASTED_BYTES / (1024 * 1024)
-        ));
+        )
+        .into());
     }
     let note = paths::guard(context, note_path)?;
     let vault = context.root()?;
     let dir = assets_dir_for(&vault, &note);
     let dir = paths::confine(&vault, &dir)?;
-    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    fs::create_dir_all(&dir).map_err(|error| StorageError::from_io(&error))?;
 
     let sniffed = sniff_image_format(bytes);
     let raw_ext = if let Some(fmt) = sniffed {
@@ -186,7 +189,7 @@ pub(crate) fn import_asset_bytes_inner(
             }
         }
     }
-    Err("Could not allocate a unique asset filename".to_string())
+    Err("Could not allocate a unique asset filename".into())
 }
 
 #[tauri::command]
@@ -205,7 +208,7 @@ pub async fn export_text_file(
     app: tauri::AppHandle,
     contents: String,
     default_name: String,
-) -> Result<Option<String>, String> {
+) -> Result<Option<String>, StorageError> {
     use tauri_plugin_dialog::DialogExt;
     use tokio::sync::oneshot;
 
@@ -226,7 +229,7 @@ pub async fn export_text_file(
 
 #[tauri::command]
 #[specta::specta]
-pub async fn import_text_file(app: tauri::AppHandle) -> Result<Option<String>, String> {
+pub async fn import_text_file(app: tauri::AppHandle) -> Result<Option<String>, StorageError> {
     use tauri_plugin_dialog::DialogExt;
     use tokio::sync::oneshot;
 
@@ -244,6 +247,7 @@ pub async fn import_text_file(app: tauri::AppHandle) -> Result<Option<String>, S
     if let tauri_plugin_dialog::FilePath::Url(uri) = path {
         return super::mobile_import::text(app, uri).await.map(Some);
     }
-    let contents = fs::read_to_string(path.to_string()).map_err(|e| e.to_string())?;
+    let contents =
+        fs::read_to_string(path.to_string()).map_err(|error| StorageError::from_io(&error))?;
     Ok(Some(contents))
 }
