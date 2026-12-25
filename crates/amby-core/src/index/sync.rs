@@ -185,17 +185,31 @@ pub fn scan_disk(
     )
 }
 
-fn markdown_paths<'a>(
+/// Begins the warning that names a folder the scan could not enter; its path in the vault follows.
+/// The window reads it (`unreadable-folders.ts`).
+pub const CLOSED_FOLDER_WARNING: &str = "closed-folder:";
+
+enum Found {
+    Note(PathBuf, String),
+    /// A folder that is there and cannot be entered. What is in it is unknown, not gone.
+    ClosedFolder(String),
+}
+
+fn found_in<'a>(
     vault: &'a Path,
     entries: impl Iterator<Item = walkdir::Result<walkdir::DirEntry>> + 'a,
-) -> impl Iterator<Item = Result<(PathBuf, String), IndexError>> + 'a {
+) -> impl Iterator<Item = Result<Found, IndexError>> + 'a {
     entries.filter_map(move |entry| {
         let entry = match entry {
             Ok(entry) => entry,
             Err(error) => {
+                if let Some(folder) = closed_folder(&error) {
+                    let relative = folder.strip_prefix(vault).map(normalize_rel_path);
+                    return Some(relative.map(Found::ClosedFolder).map_err(IndexError::from));
+                }
                 return Some(Err(IndexError::Unscannable(format!(
                     "Cannot scan vault: {error}"
-                ))))
+                ))));
             }
         };
         let regular = entry.file_type().is_file();
@@ -208,8 +222,38 @@ fn markdown_paths<'a>(
             .strip_prefix(vault)
             .map(normalize_rel_path)
             .map_err(IndexError::from);
-        Some(rel.map(|rel| (path, rel)))
+        Some(rel.map(|rel| Found::Note(path, rel)))
     })
+}
+
+/// The stamp of a note the scan has just listed. `Err` inside: the note is there and cannot be
+/// reached (its folder can be listed but not entered).
+fn stamp_of_listed(path: &Path) -> Result<Result<FileStamp, IndexError>, IndexError> {
+    match metadata_stamp(path) {
+        Ok(stamp) => Ok(Ok(stamp)),
+        Err(error) if says_gone(&error) => Err(error.into()),
+        Err(error) => Ok(Err(IndexError::Unscannable(format!(
+            "Failed to read {}: {error}",
+            path_string(path)
+        )))),
+    }
+}
+
+/// The ids of the notes that could not be read, or are in a folder that could not be entered.
+fn ids_out_of_reach(by_id: &HashMap<String, String>, unreadable: &[String]) -> HashSet<String> {
+    if unreadable.is_empty() {
+        return HashSet::new();
+    }
+    let unreadable: HashSet<&Path> = unreadable.iter().map(Path::new).collect();
+    by_id
+        .iter()
+        .filter(|(_, path)| {
+            Path::new(path)
+                .ancestors()
+                .any(|at| unreadable.contains(at))
+        })
+        .map(|(id, _)| id.clone())
+        .collect()
 }
 
 pub(super) fn scan_disk_entries(
@@ -220,14 +264,35 @@ pub(super) fn scan_disk_entries(
     entries: impl Iterator<Item = walkdir::Result<walkdir::DirEntry>>,
 ) -> Result<Vec<ScannedNote>, IndexError> {
     let mut notes = Vec::new();
-    for entry in markdown_paths(vault, entries) {
-        let (path, rel_path) = entry?;
+    for entry in found_in(vault, entries) {
+        let (path, rel_path) = match entry? {
+            Found::Note(path, rel_path) => (path, rel_path),
+            Found::ClosedFolder(folder) => {
+                warnings.push(format!("{CLOSED_FOLDER_WARNING}{folder}"));
+                unreadable.push(folder);
+                continue;
+            }
+        };
         let path = path.as_path();
         let FileStamp {
             mtime,
             mtime_ns,
             size,
-        } = metadata_stamp(path)?;
+        } = match stamp_of_listed(path)? {
+            Ok(stamp) => stamp,
+            Err(error) => {
+                let folder = rel_path.rsplit_once('/').map_or("", |(folder, _)| folder);
+                let closed = format!("{CLOSED_FOLDER_WARNING}{folder}");
+                if !warnings.contains(&closed) {
+                    warnings.push(closed);
+                }
+                warnings.push(format!(
+                    "{error}; the note is left out until it can be read"
+                ));
+                unreadable.push(rel_path);
+                continue;
+            }
+        };
 
         if let Some((id, prev_mtime, prev_size)) = prev.get(&rel_path) {
             if Some(*prev_mtime) == mtime_ns && *prev_size == size {
@@ -556,7 +621,12 @@ pub(super) fn detect_moves(
         else {
             continue;
         };
-        if scanned.contains(old.as_str()) || abs_from_rel(vault, old).symlink_metadata().is_ok() {
+        // A file that cannot be reached is not gone: its history stays with it.
+        if scanned.contains(old.as_str())
+            || !abs_from_rel(vault, old)
+                .symlink_metadata()
+                .is_err_and(|error| says_gone(&error))
+        {
             continue;
         }
         moves.push((old.clone(), probe.rel_path.clone()));
@@ -689,7 +759,16 @@ fn build_index(
     progress: IndexProgress<'_>,
 ) -> Result<Option<SyncReport>, IndexError> {
     let entries = WalkDir::new(vault).into_iter().filter_entry(should_descend);
-    let mut paths = markdown_paths(vault, entries).collect::<Result<Vec<_>, _>>()?;
+    let mut warnings = Vec::new();
+    let mut paths = Vec::new();
+    for found in found_in(vault, entries) {
+        match found? {
+            Found::Note(path, rel_path) => paths.push((path, rel_path)),
+            Found::ClosedFolder(folder) => {
+                warnings.push(format!("{CLOSED_FOLDER_WARNING}{folder}"));
+            }
+        }
+    }
     paths.sort_by(|(_, a), (_, b)| {
         (is_sync_conflict_copy(a), a).cmp(&(is_sync_conflict_copy(b), b))
     });
@@ -704,7 +783,6 @@ fn build_index(
     let made_after = put_aside_for_build(&tx)?;
     let mut seen = HashSet::with_capacity(paths.len());
     let mut path_to_id = HashMap::with_capacity(paths.len());
-    let mut warnings = Vec::new();
     let mut identity_warnings = Vec::new();
     let total = paths.len();
     let mut inserted = 0;
@@ -735,8 +813,11 @@ fn build_index(
         total,
         limits,
         |index| {
-            let stamp = metadata_stamp(&paths[index].0);
-            let size = stamp.as_ref().map_or(0, |stamp| stamp.size);
+            let stamp = stamp_of_listed(&paths[index].0);
+            let size = match &stamp {
+                Ok(Ok(stamp)) => stamp.size,
+                _ => 0,
+            };
             (usize::try_from(size).unwrap_or(0), stamp)
         },
         |index, stamp| {
@@ -745,7 +826,15 @@ fn build_index(
                 mtime,
                 mtime_ns,
                 size,
-            } = stamp?;
+            } = match stamp? {
+                Ok(stamp) => stamp,
+                Err(error) => {
+                    return Ok(ReadNote {
+                        note: Err(error),
+                        warnings: Vec::new(),
+                    })
+                }
+            };
             let mut warnings = Vec::new();
             let note =
                 read_scanned_note(path, rel_path.clone(), mtime, mtime_ns, size, &mut warnings)
@@ -943,7 +1032,9 @@ fn sync_vault_inner(
     assign_missing_identities(vault, &mut notes)?;
 
     let tx = conn.unchecked_transaction()?;
-    let mut seen_ids = HashSet::new();
+    // A note that could not be read, or is in a folder that could not be entered, keeps the row it
+    // had (CORE-02). Its ID is taken from the start, so a copy elsewhere does not get it.
+    let mut seen_ids = ids_out_of_reach(&db_by_id, &unreadable);
     let mut probes = Vec::new();
     let mut inserted = 0;
     let mut updated = 0;
@@ -968,17 +1059,6 @@ fn sync_vault_inner(
         path_to_id.insert(path_string(&note.path), id);
     }
 
-    // A note that could not be read keeps the row it had (CORE-02).
-    for rel_path in &unreadable {
-        if let Some(id) = tx
-            .query_row("SELECT id FROM notes WHERE path = ?1", [rel_path], |row| {
-                row.get::<_, String>(0)
-            })
-            .optional()?
-        {
-            seen_ids.insert(id);
-        }
-    }
     let deleted = delete_unseen_notes(&tx, &seen_ids)?;
 
     if inserted > 0 || updated > 0 || deleted > 0 {

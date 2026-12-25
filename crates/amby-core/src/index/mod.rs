@@ -32,6 +32,10 @@ pub use tags::*;
 mod build_tests;
 
 #[cfg(test)]
+#[cfg(unix)]
+mod closed_folder_tests;
+
+#[cfg(test)]
 mod compatibility_fixtures_test;
 
 #[cfg(test)]

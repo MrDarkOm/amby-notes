@@ -65,6 +65,21 @@ impl NoteLookup for IndexLookup<'_> {
             .ok()
             .flatten()
     }
+
+    fn below(&self, rel_dir: &str) -> Vec<(String, String, Option<u64>)> {
+        let sql = "SELECT path, id, mtime FROM notes
+                   WHERE substr(path, 1, length(?1) + 1) = ?1 || '/'";
+        let Ok(mut statement) = self.0.prepare_cached(sql) else {
+            return Vec::new();
+        };
+        let Ok(rows) = statement.query_map([rel_dir], |row| {
+            let modified = row.get::<_, Option<i64>>(2)?.map(|value| value as u64);
+            Ok((row.get(0)?, row.get(1)?, modified))
+        }) else {
+            return Vec::new();
+        };
+        rows.filter_map(Result::ok).collect()
+    }
 }
 
 /// Where the children of a directory sit in the tree.

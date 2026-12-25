@@ -12,6 +12,7 @@ import { reconcileTreeBackedTabTitles } from "../workspace-mutations"
 import { applyTreePatchOps, patchedItems, removePaths } from "../tree-patch"
 import type { TreeItem } from "../sidebar-tree"
 import type { VaultSwitchRef } from "./load-vault"
+import { reportUnreadableFolders, touchesUnreadableFolder } from "./unreadable-folders"
 
 /** The vault tree of this window and the ways to bring it up to date. */
 export function useVaultTree(vault: string | null, switchRef: VaultSwitchRef) {
@@ -45,6 +46,7 @@ export function useVaultTree(vault: string | null, switchRef: VaultSwitchRef) {
         return []
       }
       setBackendGeneration(loaded.generation)
+      reportUnreadableFolders(loaded.sync?.warnings)
       setTreeItems(loaded.tree)
       setTabs((previous) => reconcileTreeBackedTabTitles(previous, loaded.tree))
       return loaded.tree
@@ -84,6 +86,7 @@ export function useVaultTree(vault: string | null, switchRef: VaultSwitchRef) {
     async (paths: string[], path: string | null = vault): Promise<TreeItem[]> => {
       if (!path) return []
       if (!paths.length) return treeRef.current
+      if (touchesUnreadableFolder(path, paths)) return refreshTree(path)
       const requestId = switchRef.current.requestId
       const refreshed = await refreshVaultPaths(paths)
       if (requestId !== switchRef.current.requestId || useVaultStore.getState().vault !== path) {
@@ -113,6 +116,7 @@ export function useVaultTree(vault: string | null, switchRef: VaultSwitchRef) {
       return []
     }
     setBackendGeneration(loaded.generation)
+    reportUnreadableFolders(loaded.sync?.warnings)
     setTreeItems(loaded.tree)
     setTabs((previous) => reconcileTreeBackedTabTitles(previous, loaded.tree))
     return loaded.tree

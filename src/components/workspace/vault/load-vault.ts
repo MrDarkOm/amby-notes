@@ -34,6 +34,7 @@ import {
   type VaultActivatedPayload,
   type VaultLeavingPayload,
 } from "../windows/vault-window-lifecycle"
+import { forgetUnreadableFolders, reportUnreadableFolders } from "./unreadable-folders"
 import { saveOpenSession, type SessionWriteBlocked } from "./use-session-persistence"
 
 export type LoadVault = (path: string | null, activateBackend?: boolean) => Promise<void>
@@ -195,6 +196,8 @@ export async function loadVaultInto(
     // What this opening found replaces what an earlier one, or another vault, reported.
     useAppNoticesStore.getState().dismiss("recovery-blocked-databases")
     useAppNoticesStore.getState().dismiss("recovery-notices")
+    forgetUnreadableFolders()
+    reportUnreadableFolders(loaded.sync.warnings)
     setVault(activePath)
     setBackendGeneration(loaded.generation)
     const allRecoveryNotices = (loaded.sync.warnings ?? []).filter((warning) =>

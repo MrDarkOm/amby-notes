@@ -2389,6 +2389,10 @@ export const es = {
         title: "Se encontraron operaciones sin terminar: {{count}}",
         line: "Los datos se conservan y no se eliminó nada: no hay nada que hacer. Los detalles están en el registro de depuración.",
       },
+      unreadableFolders: {
+        title: "Carpetas que Amby no puede leer: {{count}}",
+        line: "{{names}}. No se ha eliminado nada y el resto del almacén está abierto. Es posible que las bases de datos, los talleres y la sincronización no funcionen hasta que Amby tenga acceso.",
+      },
       recoveryBlockedDatabases: {
         title: "Algunas bases de datos son de solo lectura",
         line: "Un cambio anterior en ellas no se completó. Sus datos se conservan y Amby lo intenta de nuevo cada vez que se abre el almacén. En el archivo se ve cuáles son.",

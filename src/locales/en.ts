@@ -2320,6 +2320,10 @@ export const en = {
         title: "Unfinished operations found: {{count}}",
         line: "The data is kept and nothing was deleted — there is nothing to do. Details are in the debug log.",
       },
+      unreadableFolders: {
+        title: "Folders Amby cannot read: {{count}}",
+        line: "{{names}}. Nothing was deleted, and the rest of the vault is open. Databases, workshops and sync may not work until Amby has access.",
+      },
       recoveryBlockedDatabases: {
         title: "Some databases are read-only",
         line: "An earlier change to them was not finished. Their data is kept, and Amby tries again each time the vault opens. Open the archive to see which ones.",

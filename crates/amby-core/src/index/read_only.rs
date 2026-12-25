@@ -11,7 +11,7 @@ use walkdir::{DirEntry, WalkDir};
 use super::{snapshot, IndexedNote, SearchResult, TagEntry};
 use crate::ai_tools::{resolve_note_path, safe_folder, ToolBudget, ToolScope};
 use crate::vault::scan::{
-    file_name, is_markdown, is_service_directory, metadata_stamp, normalize_rel_path,
+    closed_folder, file_name, is_markdown, is_service_directory, metadata_stamp, normalize_rel_path,
 };
 use serde_json::Value;
 
@@ -231,7 +231,11 @@ fn fresh(root: &Path, index: &Connection) -> Result<bool, IndexError> {
         return Ok(false);
     }
     for entry in WalkDir::new(root).into_iter().filter_entry(visible) {
-        let entry = entry?;
+        let entry = match entry {
+            Ok(entry) => entry,
+            Err(error) if closed_folder(&error).is_some() => return Ok(false),
+            Err(error) => return Err(error.into()),
+        };
         let path = entry.path();
         if !entry.file_type().is_file() || !is_markdown(path) || file_name(path) == "Metadata.md" {
             continue;

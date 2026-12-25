@@ -2226,6 +2226,10 @@ export const zhCN = {
         title: "发现未完成的操作：{{count}}",
         line: "数据已保留，没有删除任何内容，无需你做任何事。详情见调试日志。",
       },
+      unreadableFolders: {
+        title: "Amby 无法读取的文件夹：{{count}}",
+        line: "{{names}}。没有删除任何内容，仓库的其余部分已打开。在 Amby 获得访问权限之前，数据库、工坊和同步可能无法使用。",
+      },
       recoveryBlockedDatabases: {
         title: "部分数据库为只读",
         line: "之前对它们的更改未完成。数据已保留，Amby 会在每次打开仓库时重试。可在归档中查看是哪些数据库。",

@@ -2410,6 +2410,10 @@ export const de = {
         title: "Unterbrochene Vorgänge gefunden: {{count}}",
         line: "Die Daten sind erhalten und nichts wurde gelöscht – Sie müssen nichts tun. Details stehen im Debug-Protokoll.",
       },
+      unreadableFolders: {
+        title: "Ordner, die Amby nicht lesen kann: {{count}}",
+        line: "{{names}}. Nichts wurde gelöscht, der übrige Tresor ist geöffnet. Datenbanken, Werkstätten und Synchronisierung funktionieren möglicherweise nicht, bis Amby Zugriff hat.",
+      },
       recoveryBlockedDatabases: {
         title: "Einige Datenbanken sind schreibgeschützt",
         line: "Eine frühere Änderung an ihnen wurde nicht abgeschlossen. Ihre Daten bleiben erhalten, und Amby versucht es bei jedem Öffnen des Tresors erneut. Welche es sind, zeigt das Archiv.",

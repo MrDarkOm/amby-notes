@@ -2375,6 +2375,10 @@ export const pl = {
         title: "Znaleziono niedokończone operacje: {{count}}",
         line: "Dane są zachowane i nic nie zostało usunięte — nie musisz nic robić. Szczegóły są w logu debugowania.",
       },
+      unreadableFolders: {
+        title: "Foldery, których Amby nie może odczytać: {{count}}",
+        line: "{{names}}. Nic nie zostało usunięte, a reszta sejfu jest otwarta. Bazy, pracownie i synchronizacja mogą nie działać, dopóki Amby nie uzyska dostępu.",
+      },
       recoveryBlockedDatabases: {
         title: "Niektóre bazy są tylko do odczytu",
         line: "Poprzednia zmiana w nich nie została ukończona. Dane są zachowane, a Amby próbuje ponownie przy każdym otwarciu sejfu. Archiwum pokazuje, które to bazy.",

@@ -147,9 +147,21 @@ pub fn sync_paths(
         prefixes.push(relative_path.clone());
         if path.is_dir() {
             for entry in WalkDir::new(path).into_iter().filter_entry(should_descend) {
-                let entry = entry.map_err(|error| {
-                    IndexError::Unscannable(format!("Cannot scan vault: {error}"))
-                })?;
+                let entry = match entry {
+                    Ok(entry) => entry,
+                    // Only the full scan keeps the rows of a folder that cannot be entered.
+                    Err(error) if error.io_error().is_some_and(|reason| !says_gone(reason)) => {
+                        return Ok(None)
+                    }
+                    Err(error) => {
+                        return Err(IndexError::Unscannable(format!(
+                            "Cannot scan vault: {error}"
+                        )))
+                    }
+                };
+                if is_out_of_reach(entry.path()) {
+                    return Ok(None);
+                }
                 if !entry.path().is_file() {
                     continue;
                 }
@@ -163,6 +175,8 @@ pub fn sync_paths(
             }
         } else if path.is_file() && is_indexed_name(vault, relative_path) {
             files.insert(relative_path.clone());
+        } else if is_out_of_reach(path) {
+            return Ok(None);
         }
         if files.len() > MAX_SCOPED_NOTES {
             return Ok(None);
@@ -221,6 +235,12 @@ pub fn sync_paths(
                     row.get(0)
                 })
                 .optional()?;
+            if holder
+                .as_ref()
+                .is_some_and(|holder| is_out_of_reach(&abs_from_rel(vault, holder)))
+            {
+                return Ok(None);
+            }
             if let Some(holder) = holder.filter(|holder| {
                 holder != &note.rel_path
                     && !scanned.contains(holder)

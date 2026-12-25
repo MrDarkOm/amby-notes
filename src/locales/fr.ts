@@ -2400,6 +2400,10 @@ export const fr = {
         title: "Opérations inachevées trouvées : {{count}}",
         line: "Les données sont conservées et rien n’a été supprimé : il n’y a rien à faire. Les détails sont dans le journal de débogage.",
       },
+      unreadableFolders: {
+        title: "Dossiers qu’Amby ne peut pas lire : {{count}}",
+        line: "{{names}}. Rien n’a été supprimé et le reste du coffre est ouvert. Les bases de données, les ateliers et la synchronisation peuvent ne pas fonctionner tant qu’Amby n’y a pas accès.",
+      },
       recoveryBlockedDatabases: {
         title: "Certaines bases de données sont en lecture seule",
         line: "Une modification précédente ne s’est pas terminée. Leurs données sont conservées et Amby réessaie à chaque ouverture du coffre. L’archive montre lesquelles.",

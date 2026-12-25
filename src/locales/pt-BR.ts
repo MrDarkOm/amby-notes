@@ -2376,6 +2376,10 @@ export const ptBR = {
         title: "Operações inacabadas encontradas: {{count}}",
         line: "Os dados foram mantidos e nada foi excluído — não há nada a fazer. Os detalhes estão no log de depuração.",
       },
+      unreadableFolders: {
+        title: "Pastas que o Amby não consegue ler: {{count}}",
+        line: "{{names}}. Nada foi excluído e o restante do cofre está aberto. Bancos de dados, oficinas e sincronização podem não funcionar até que o Amby tenha acesso.",
+      },
       recoveryBlockedDatabases: {
         title: "Alguns bancos de dados estão somente leitura",
         line: "Uma alteração anterior neles não foi concluída. Os dados foram mantidos e o Amby tenta novamente toda vez que o cofre é aberto. O arquivo morto mostra quais são.",

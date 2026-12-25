@@ -2382,6 +2382,10 @@ export const it = {
         title: "Operazioni incomplete trovate: {{count}}",
         line: "I dati sono conservati e non è stato eliminato nulla: non c'è nulla da fare. I dettagli sono nel log di debug.",
       },
+      unreadableFolders: {
+        title: "Cartelle che Amby non può leggere: {{count}}",
+        line: "{{names}}. Nulla è stato eliminato e il resto del vault è aperto. Database, laboratori e sincronizzazione potrebbero non funzionare finché Amby non ha accesso.",
+      },
       recoveryBlockedDatabases: {
         title: "Alcuni database sono di sola lettura",
         line: "Una modifica precedente non è stata completata. I dati sono conservati e Amby riprova ogni volta che il vault viene aperto. L’archivio mostra quali sono.",

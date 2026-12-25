@@ -33,9 +33,9 @@ pub async fn pick_asset_file(
     let result = rx.await.map_err(|e| e.to_string())?;
     #[cfg(target_os = "android")]
     if let Some(tauri_plugin_dialog::FilePath::Url(uri)) = &result {
-        return super::mobile_import::asset(app, uri.clone(), images_only, generation)
-            .await
-            .map(Some);
+        return Ok(Some(
+            super::mobile_import::asset(app, uri.clone(), images_only, generation).await?,
+        ));
     }
     // IPC-03: only a file the dialog gave out can be imported later.
     if let Some(Ok(real)) = result.clone().map(|p| p.into_path()) {
@@ -60,7 +60,12 @@ pub fn import_asset(
     #[cfg(target_os = "android")]
     if source_path.starts_with(super::mobile_import::PREFIX) {
         let pick = grants.mobile.take(&source_path, context.generation()?)?;
-        return super::mobile_import::publish(pick, &vault, &note, &watcher_state);
+        return Ok(super::mobile_import::publish(
+            pick,
+            &vault,
+            &note,
+            &watcher_state,
+        )?);
     }
     let source = Path::new(&source_path);
     // IPC-03: the webview names the file, but only a file picked or dropped by the person is copied.
@@ -245,7 +250,7 @@ pub async fn import_text_file(app: tauri::AppHandle) -> Result<Option<String>, S
     };
     #[cfg(target_os = "android")]
     if let tauri_plugin_dialog::FilePath::Url(uri) = path {
-        return super::mobile_import::text(app, uri).await.map(Some);
+        return Ok(Some(super::mobile_import::text(app, uri).await?));
     }
     let contents =
         fs::read_to_string(path.to_string()).map_err(|error| StorageError::from_io(&error))?;

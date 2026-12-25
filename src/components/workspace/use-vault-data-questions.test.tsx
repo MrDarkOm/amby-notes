@@ -338,6 +338,15 @@ describe("what is said in the centre", () => {
     expect(opened.mock.calls[0][0].detail).toEqual({ panelId: "archive" })
   })
 
+  it("says which folders could not be read, and opens the vault", async () => {
+    vi.mocked(storage.loadVaultData).mockResolvedValue(loaded(["closed-folder:Private"]))
+    await load()
+    expect(useVaultStore.getState().vault).toBe("/new")
+    expect(useAppNoticesStore.getState().notices).toMatchObject([
+      { id: "unreadable-folders", level: "warning", params: { count: 1, names: "«Private»" } },
+    ])
+  })
+
   it("posts both warnings when blocked relation journals and other recovery notices exist", async () => {
     vi.mocked(storage.loadVaultData).mockResolvedValue(
       loaded([

@@ -2333,6 +2333,10 @@ export const tr = {
         title: "Yarım kalan işlemler bulundu: {{count}}",
         line: "Veriler saklanıyor ve hiçbir şey silinmedi — yapılacak bir şey yok. Ayrıntılar hata ayıklama günlüğünde.",
       },
+      unreadableFolders: {
+        title: "Amby’nin okuyamadığı klasörler: {{count}}",
+        line: "{{names}}. Hiçbir şey silinmedi, kasanın geri kalanı açık. Amby erişim kazanana kadar veritabanları, atölyeler ve eşitleme çalışmayabilir.",
+      },
       recoveryBlockedDatabases: {
         title: "Bazı veritabanları salt okunur",
         line: "Bunlardaki önceki bir değişiklik tamamlanamadı. Verileri saklanıyor ve Amby kasa her açıldığında yeniden deniyor. Hangileri olduğunu arşiv gösterir.",
