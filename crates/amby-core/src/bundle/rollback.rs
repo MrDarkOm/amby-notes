@@ -123,9 +123,11 @@ pub fn rollback_move_with_metadata(
         original_target.to_path_buf()
     };
     let moved_root = target_dir.join(file_name(&source_root)?);
-    let move_back = || {
-        crate::atomic_fs::rename_no_replace(&moved_root, &source_root)
-            .map_err(|error| error.to_string())
+    let move_back = || -> Result<(), ItemError> {
+        Ok(crate::atomic_fs::rename_no_replace(
+            &moved_root,
+            &source_root,
+        )?)
     };
     if moved_root.is_dir() {
         let metadata = FolderRemap::prepare_selected(vault, &moved_root, &source_root, moved)?;

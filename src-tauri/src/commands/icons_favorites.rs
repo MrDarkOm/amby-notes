@@ -1,13 +1,14 @@
-use amby_core::icons_favorites::{self, IconsFavorites};
+use amby_core::icons_favorites::{self, IconsError, IconsFavorites};
 
 use crate::lock_util::LockExt;
+use crate::storage_error::StorageError;
 use crate::vault_context::VaultContext;
 
 fn with_vault<T>(
     context: &VaultContext,
     expected_generation: u64,
-    operation: impl FnOnce(&std::path::Path) -> Result<T, String>,
-) -> Result<T, String> {
+    operation: impl FnOnce(&std::path::Path) -> Result<T, IconsError>,
+) -> Result<T, StorageError> {
     let _guard = context.mutation_gate.lock_or_recover();
     if context.generation().ok() != Some(expected_generation) {
         return Err("vaultGenerationConflict".into());
@@ -16,7 +17,7 @@ fn with_vault<T>(
     amby_core::structural::ensure_clean_for_text_edit(&root)?;
     operation(&root).map_err(|error| {
         tracing::error!(event = "icons_favorites_command_failed", %error);
-        "workspaceMetadataUnavailable".into()
+        error.into()
     })
 }
 
@@ -25,7 +26,7 @@ fn with_vault<T>(
 pub fn load_icons_favorites(
     context: tauri::State<VaultContext>,
     expected_generation: u64,
-) -> Result<IconsFavorites, String> {
+) -> Result<IconsFavorites, StorageError> {
     with_vault(&context, expected_generation, icons_favorites::load)
 }
 
@@ -36,7 +37,7 @@ pub fn set_vault_icon(
     id: String,
     icon: String,
     expected_generation: u64,
-) -> Result<(), String> {
+) -> Result<(), StorageError> {
     with_vault(&context, expected_generation, |root| {
         icons_favorites::set_icon(root, &id, &icon)
     })
@@ -49,7 +50,7 @@ pub fn set_vault_favorite(
     id: String,
     favorited: bool,
     expected_generation: u64,
-) -> Result<(), String> {
+) -> Result<(), StorageError> {
     with_vault(&context, expected_generation, |root| {
         icons_favorites::set_favorite(root, &id, favorited)
     })
@@ -62,7 +63,7 @@ pub fn write_vault_session(
     context: tauri::State<VaultContext>,
     contents: String,
     expected_generation: Option<u64>,
-) -> Result<(), String> {
+) -> Result<(), StorageError> {
     let generation = expected_generation.ok_or("vaultGenerationConflict")?;
     with_vault(&context, generation, |root| {
         icons_favorites::write_session(root, &contents)

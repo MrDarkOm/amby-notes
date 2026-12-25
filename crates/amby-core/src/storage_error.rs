@@ -5,7 +5,7 @@
 //! Commands translated so far: `create_note`, `create_folder`, `create_file`, `rename_item`,
 //! `move_item`, `delete_item`, `archive_item`, opening a vault, reading and searching notes, the AI
 //! chats and consents, the ID migrations, the version history, the properties of notes, the layers
-//! of a note, canvases and sketches. The rest still send a bare string.
+//! of a note, canvases and sketches, icons and favorites. The rest still send a bare string.
 
 use serde::Serialize;
 

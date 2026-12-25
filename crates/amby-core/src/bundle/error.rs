@@ -4,6 +4,7 @@
 use crate::atomic_fs::ReplaceError;
 use crate::file_error::FileError;
 use crate::frontmatter::AtomicCreateError;
+use crate::icons_favorites::IconsError;
 use crate::storage_error::{StorageError, StorageErrorCode};
 
 #[derive(Debug)]
@@ -17,7 +18,9 @@ pub enum ItemError {
     InvalidName(String),
     /// The operation failed and its rollback failed too: files may be half-way.
     Unfinished(String),
-    /// The sentence of a helper (icons and favorites, the trash, frontmatter).
+    /// The icons and favorites of a folder cannot follow it.
+    Icons(IconsError),
+    /// The sentence of a helper (the trash, frontmatter).
     Helper(String),
     /// The item does not take this operation: the vault itself, a folder into itself, a wrong file.
     Refused(String),
@@ -30,6 +33,7 @@ impl ItemError {
         match self {
             Self::Io(error) => Self::File(FileError::from(error).context(prefix)),
             Self::File(error) => Self::File(error.context(prefix)),
+            Self::Icons(error) => Self::Refused(say(error.to_string())),
             Self::NotFound(sentence) => Self::NotFound(say(sentence)),
             Self::AlreadyExists(sentence) => Self::AlreadyExists(say(sentence)),
             Self::InvalidName(sentence) => Self::InvalidName(say(sentence)),
@@ -53,6 +57,7 @@ impl std::fmt::Display for ItemError {
         match self {
             Self::Io(error) => write!(formatter, "{error}"),
             Self::File(error) => write!(formatter, "{error}"),
+            Self::Icons(error) => write!(formatter, "{error}"),
             Self::NotFound(sentence)
             | Self::AlreadyExists(sentence)
             | Self::InvalidName(sentence)
@@ -74,6 +79,12 @@ impl From<std::io::Error> for ItemError {
 impl From<FileError> for ItemError {
     fn from(error: FileError) -> Self {
         Self::File(error)
+    }
+}
+
+impl From<IconsError> for ItemError {
+    fn from(error: IconsError) -> Self {
+        Self::Icons(error)
     }
 }
 
@@ -104,6 +115,7 @@ impl From<ItemError> for StorageError {
         let code = match error {
             ItemError::Io(error) => return StorageError::from_io(&error),
             ItemError::File(error) => return error.into(),
+            ItemError::Icons(error) => return error.into(),
             ItemError::Helper(sentence) => return sentence.into(),
             ItemError::NotFound(_) => StorageErrorCode::NotFound,
             ItemError::AlreadyExists(_) => StorageErrorCode::AlreadyExists,

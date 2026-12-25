@@ -5,7 +5,7 @@ use amby_sync_core::engine::icons_favorites::Kind;
 use serde::Deserialize;
 use serde_json::value::RawValue;
 
-use super::{disk_key, images, read_optional, replace_checked, Records};
+use super::{disk_key, images, read_optional, replace_checked, IconsError, Records};
 use crate::{atomic_fs, paths};
 
 const BACKUP: &str = ".amby/migrations/icons-favorites-v1/backup.json";
@@ -20,9 +20,10 @@ struct Legacy {
     icons: BTreeMap<String, String>,
 }
 
-fn read_json<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<T, String> {
-    serde_json::from_slice(bytes.strip_prefix(BOM).unwrap_or(bytes))
-        .map_err(|error| error.to_string())
+fn read_json<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<T, IconsError> {
+    Ok(serde_json::from_slice(
+        bytes.strip_prefix(BOM).unwrap_or(bytes),
+    )?)
 }
 
 type SessionFields = BTreeMap<String, Box<RawValue>>;
@@ -33,12 +34,16 @@ fn without_legacy(fields: &mut SessionFields) -> bool {
     had_icons || had_favorites
 }
 
-fn write_fields(path: &Path, before: Option<&[u8]>, fields: &SessionFields) -> Result<(), String> {
+fn write_fields(
+    path: &Path,
+    before: Option<&[u8]>,
+    fields: &SessionFields,
+) -> Result<(), IconsError> {
     let mut cleaned = Vec::new();
     if before.is_some_and(|bytes| bytes.starts_with(BOM)) {
         cleaned.extend_from_slice(BOM);
     }
-    serde_json::to_writer(&mut cleaned, fields).map_err(|error| error.to_string())?;
+    serde_json::to_writer(&mut cleaned, fields)?;
     if before.is_some_and(|bytes| bytes.ends_with(b"\r\n")) {
         cleaned.extend_from_slice(b"\r\n");
     } else if before.is_some_and(|bytes| bytes.ends_with(b"\n")) {
@@ -47,10 +52,10 @@ fn write_fields(path: &Path, before: Option<&[u8]>, fields: &SessionFields) -> R
     if before == Some(&cleaned) {
         return Ok(());
     }
-    replace_checked(path, before, &cleaned)
+    Ok(replace_checked(path, before, &cleaned)?)
 }
 
-pub(super) fn write_session(root: &Path, contents: &str) -> Result<(), String> {
+pub(super) fn write_session(root: &Path, contents: &str) -> Result<(), IconsError> {
     let path = paths::confine_rel_no_symlinks(root, SESSION)?;
     let before = read_optional(&path)?;
     let mut fields: SessionFields = before
@@ -64,14 +69,14 @@ pub(super) fn write_session(root: &Path, contents: &str) -> Result<(), String> {
     write_fields(&path, before.as_deref(), &fields)
 }
 
-fn mark(path: &Path, status: &str) -> Result<(), String> {
+fn mark(path: &Path, status: &str) -> Result<(), IconsError> {
     Ok(atomic_fs::atomic_write_bytes(
         path,
         format!("{{\"status\":\"{status}\"}}\n").as_bytes(),
     )?)
 }
 
-pub(super) fn run(root: &Path) -> Result<(), String> {
+pub(super) fn run(root: &Path) -> Result<(), IconsError> {
     let outcome = paths::confine_rel_no_symlinks(root, OUTCOME)?;
     if read_optional(&outcome)?.is_some_and(|bytes| {
         read_json::<serde_json::Value>(&bytes).is_ok_and(|value| value["status"] == "completed")
@@ -101,17 +106,18 @@ fn legacy_key(root: &Path, id: &str) -> Option<String> {
     }
 }
 
-fn migrate(root: &Path) -> Result<(), String> {
+fn migrate(root: &Path) -> Result<(), IconsError> {
     let session = paths::confine_rel_no_symlinks(root, SESSION)?;
     let backup = paths::confine_rel_no_symlinks(root, BACKUP)?;
     let current = read_optional(&session)?;
     let original = match (read_optional(&backup)?, &current) {
         (Some(bytes), _) => Some(bytes),
         (None, Some(bytes)) => {
-            atomic_fs::atomic_write_bytes_new(&backup, bytes)
-                .map_err(|error| format!("{error:?}"))?;
+            atomic_fs::atomic_write_bytes_new(&backup, bytes)?;
             if read_optional(&backup)?.as_deref() != Some(bytes) {
-                return Err("Workspace metadata migration backup did not verify".into());
+                return Err(IconsError::damaged(
+                    "Workspace metadata migration backup did not verify",
+                ));
             }
             Some(bytes.clone())
         }
@@ -151,7 +157,9 @@ fn migrate(root: &Path) -> Result<(), String> {
         let path = file.path.clone();
         file.publish()?;
         if read_optional(&path)?.as_deref() != Some(&expected) {
-            return Err("Workspace metadata sidecar did not verify".into());
+            return Err(IconsError::damaged(
+                "Workspace metadata sidecar did not verify",
+            ));
         }
     }
 
