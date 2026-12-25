@@ -594,7 +594,7 @@ for support and the log. `reason` is a stable, human-meaningful cause
 `failed` (the cause is unknown). Writes carry the cause in `Refusal.reason` and queries use
 `QueryFailure::reason`. CLI and MCP can use `Refusal.detail` for more specific codes.
 Format errors use their variant. A user-supplied format name cannot select a conflict code.
-`database/failure.rs::classify` still handles opaque JSON diagnostics and older string helpers.
+A sentence never decides the cause: `database/failure.rs::classify` is left only for tests.
 For a new actionable cause, add the variant, dictionary entries in `databaseErrors.reason.*`
 and a test of the serialized reason and tool code at the operation boundary.
 `message` is a phrase for the developer: the interface does not show it

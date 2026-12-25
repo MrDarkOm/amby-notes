@@ -20,7 +20,7 @@ pub(super) fn insert_database(
     let cover_json = manifest
         .cover
         .as_ref()
-        .map(|cover| serde_json::to_string(cover))
+        .map(serde_json::to_string)
         .transpose()?;
     tx.execute(
         "INSERT INTO db_databases (database_id, container_path, attached_note_id, name, icon, cover_json, locked, format_version, manifest_revision, projection_state) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",

@@ -675,14 +675,12 @@ impl BatchRecovery {
                     path.display()
                 )));
             }
-            let record_path = confined_relative(&canonical_vault, path).map_err(|error| {
+            let record_path = confined_relative(&canonical_vault, path).inspect_err(|_| {
                 discard_partial(&backup_dir);
-                error
             })?;
             let backup_path =
-                confined_relative(&canonical_vault, &backup_file).map_err(|error| {
+                confined_relative(&canonical_vault, &backup_file).inspect_err(|_| {
                     discard_partial(&backup_dir);
-                    error
                 })?;
             steps.push(BatchRecoveryStep {
                 record_path,
