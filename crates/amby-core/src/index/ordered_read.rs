@@ -1,5 +1,6 @@
 //! Reading on several threads with the results handed over in order.
 
+use super::error::IndexError;
 use std::collections::HashMap;
 use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
 
@@ -56,8 +57,8 @@ pub(super) fn read_in_order<P, T: Send>(
     limits: Limits,
     prepare: impl Fn(usize) -> (usize, P) + Sync,
     read: impl Fn(usize, P) -> T + Sync,
-    mut consume: impl FnMut(T) -> Result<bool, String>,
-) -> Result<(), String> {
+    mut consume: impl FnMut(T) -> Result<bool, IndexError>,
+) -> Result<(), IndexError> {
     let shared = Shared {
         queue: Mutex::new(Queue {
             next: 0,
@@ -92,7 +93,7 @@ pub(super) fn read_in_order<P, T: Send>(
                     break item;
                 }
                 if queue.stopped {
-                    return Err("A thread that reads the notes has failed".to_owned());
+                    return Err("A thread that reads the notes has failed".to_owned().into());
                 }
                 queue = shared.wait(queue);
             };

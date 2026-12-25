@@ -70,9 +70,12 @@
 
 ## Fixes
 
+- **Saving a copy of an attachment:** when the copy cannot be written, Amby says so and suggests checking the chosen folder. It used to say that the file did not open.
 - **Plugin installation errors:** when a plugin from the catalog cannot be installed, updated or rolled back, Settings names the real reason (damaged files, unconfirmed signature, wrong Amby version, a missing plugin it needs, no such release) instead of one general message. In the code, the package manager reports a typed `PackageError` with stable codes; nothing depends on the wording of its messages any more.
 - **Typed errors in the backend, second part:** opening attachments and web addresses, the AI chats and consents, and the ID migration of a vault report typed errors with stable codes. The sentence about a file or an address that did not open is chosen by the code, so a word in the name of a file can no longer change it. "The vault is busy" and "the vault needs recovery" are codes of `StorageError` now.
 - **Backend map split:** `src-tauri/src/MAP.md` is an overview that names every file with one line. Its explanations moved unchanged into maps beside the code: `commands`, `ai`, `sync` and `package_manager`. The rule for other large maps is in `docs/ai/agent-context.md`.
+- **Core map split:** `crates/amby-core/src/MAP.md` names every file of the core; the explanations moved unchanged into maps of `index`, `vault`, `structural` and `vault_tools`.
+- **Typed errors in the backend, the note index:** the index and the opening of a vault fail with `IndexError`. Opening a vault, reading a note, its properties, search, tags, the link graph and the file list send a code; the refusal "notes need IDs first" is recognized by its type and no longer by a sentence.
 - **Notes with a plugin's own block** — a note containing a block or formatting of a plugin is saved, as ordinary text. Such a note stopped saving without a word, and turning the plugin off lost the text typed since. If a note cannot be written, Amby says so and the note stays unsaved.
 - **Conflict window** — it no longer reacts to Space or Enter when it opens while you type, and the typing does not reach the note behind it.
 - **Properties with a taken name** — adding a property whose name the note already has no longer overwrites its value. The form shows a hint and does not save until the name is free.

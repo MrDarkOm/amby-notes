@@ -15,3 +15,14 @@ it.each(["vaultBusy", "vaultRecoveryRequired"] as const)(
     await expect(new DesktopAdapter().applyIdMigration("/v")).rejects.toMatchObject({ code })
   },
 )
+
+// `open-vault.ts` runs the ID migration for this refusal and only for this one.
+it("tells a vault whose notes need IDs from a vault that did not open", async () => {
+  vi.spyOn(commands, "loadVault").mockResolvedValue({
+    status: "error",
+    error: { code: "vaultNeedsIds", detail: "a note needs an identity written" },
+  })
+  await expect(new DesktopAdapter().loadVaultData("/v")).rejects.toMatchObject({
+    code: "vaultNeedsIds",
+  })
+})

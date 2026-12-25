@@ -9,7 +9,7 @@ use std::sync::Mutex;
 use rusqlite::Connection;
 
 use super::ordered_read::{read_in_order, Limits};
-use super::{open_connection, sync_vault, NEEDS_IDENTITY};
+use super::{open_connection, sync_vault, IndexError};
 
 struct TempVault(PathBuf);
 impl TempVault {
@@ -121,7 +121,7 @@ fn a_build_that_is_refused_leaves_the_empty_index_as_it_was() {
     let error = super::sync::rebuild_empty_index(&conn, &vault.0, false, &mut |_| {})
         .err()
         .unwrap();
-    assert_eq!(error, NEEDS_IDENTITY);
+    assert!(matches!(error, IndexError::NeedsIdentity));
     assert_eq!(dump(&conn, SCHEMA), schema);
     assert_eq!(dump(&conn, "PRAGMA cache_size"), cache);
     assert!(dump(&conn, "SELECT id FROM notes").is_empty());
@@ -195,9 +195,9 @@ fn an_error_or_a_stop_of_the_reader_ends_the_threads_early() {
             |index, ()| {
                 read.lock().unwrap().insert(index);
             },
-            |()| answer.clone(),
+            |()| answer.clone().map_err(IndexError::from),
         );
-        assert_eq!(result, answer.map(|_| ()));
+        assert_eq!(result.map_err(String::from), answer.map(|_| ()));
         assert!(read.lock().unwrap().len() <= SMALL.ahead + SMALL.workers + 1);
     }
 }

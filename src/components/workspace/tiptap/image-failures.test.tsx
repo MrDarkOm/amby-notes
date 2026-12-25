@@ -67,4 +67,11 @@ describe("saving a picture of the vault", () => {
     expect(i18n.t(notice.titleKey, notice.params ?? {})).not.toContain("AttachmentNotFound")
     expect(JSON.stringify(notice)).not.toContain("/vault/x.png")
   })
+
+  it("says that the copy was not saved, not that the file did not open", async () => {
+    calls.saveAttachmentCopy.mockRejectedValue(new ExternalOpenError("SaveFailed"))
+    await saveNoteImage({} as never, "assets/x.png", "asset://x.png")
+    const [notice] = useAppNoticesStore.getState().notices
+    expect(notice.titleKey).toBe("externalOpen.saveCopyFailed")
+  })
 })

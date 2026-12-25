@@ -3,8 +3,8 @@
 //! the detail carries the user's own paths ("Collision notes" is a folder name, not a collision).
 //!
 //! Commands translated so far: `create_note`, `create_folder`, `create_file`, `rename_item`,
-//! `move_item`, `delete_item`, `archive_item`, the AI chats and consents, the ID migrations. The
-//! rest still send a bare string.
+//! `move_item`, `delete_item`, `archive_item`, opening a vault, reading and searching notes, the AI
+//! chats and consents, the ID migrations. The rest still send a bare string.
 
 use serde::Serialize;
 
@@ -27,6 +27,8 @@ pub enum StorageErrorCode {
     RecoveryRequired,
     /// The CLI, an agent or sync works in the vault right now.
     VaultBusy,
+    /// A note has no `amby-id`: the ID migration runs before the vault is opened.
+    VaultNeedsIds,
     /// An unfinished operation of the whole vault could not be finished, so the vault stays closed.
     VaultRecoveryRequired,
     /// The system trash did not take the item: a network folder has none, the item is too large for

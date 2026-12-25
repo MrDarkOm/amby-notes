@@ -365,7 +365,11 @@ pub fn sync_path_changes(
         vault_index::prepare_path_changes_with_identities(vault_path, changes, &identities)?;
     let conn_guard = context.conn.lock_or_recover();
     let conn = conn_guard.as_ref().ok_or("No vault open")?;
-    vault_index::apply_prepared_index_updates(conn, &prepared, &[])
+    Ok(vault_index::apply_prepared_index_updates(
+        conn,
+        &prepared,
+        &[],
+    )?)
 }
 
 #[cfg(test)]

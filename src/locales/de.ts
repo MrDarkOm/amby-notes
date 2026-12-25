@@ -3717,6 +3717,8 @@ export const de = {
       "Dateien dieses Typs werden nicht aus einer Notiz geöffnet: Es könnte ein Programm oder Skript sein.",
     addressNotAllowed: "Aus einer Notiz werden nur http- und https-Webadressen geöffnet.",
     openFailed: "Die Datei oder Adresse konnte nicht geöffnet werden.",
+    saveCopyFailed:
+      "Die Kopie der Datei konnte nicht gespeichert werden. Prüfen Sie, ob Sie in den gewählten Ordner schreiben dürfen.",
     revealFailed: "Die Datei oder der Ordner konnte nicht in {{place}} angezeigt werden.",
     unavailable: "In der Browserversion nicht verfügbar.",
     fetchTitle: "Titel abrufen",

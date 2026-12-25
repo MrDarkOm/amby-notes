@@ -57,7 +57,12 @@ fn renamed(vault: &Vault) -> (VaultContext, Vec<TreeItem>, TreePatch) {
         .activate(vault.0.to_str().unwrap(), |_| Ok(()), |_, _| ())
         .unwrap();
     let mut mirror = context
-        .with_active(|active| active.refresh().map(|loaded| loaded.tree))
+        .with_active(|active| {
+            active
+                .refresh()
+                .map(|loaded| loaded.tree)
+                .map_err(String::from)
+        })
         .unwrap();
     let outcome = rename_item_inner(
         &context,

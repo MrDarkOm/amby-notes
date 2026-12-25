@@ -1,3 +1,4 @@
+use super::error::IndexError;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
@@ -48,19 +49,15 @@ pub struct LoadVaultResult {
 
 pub type DbSnapshot = (HashMap<String, String>, HashMap<String, String>);
 
-pub fn db_snapshot(conn: &Connection) -> Result<DbSnapshot, String> {
+pub fn db_snapshot(conn: &Connection) -> Result<DbSnapshot, IndexError> {
     let mut by_id = HashMap::new();
     let mut by_path = HashMap::new();
-    let mut stmt = conn
-        .prepare("SELECT id, path FROM notes")
-        .map_err(|e| e.to_string())?;
-    let rows = stmt
-        .query_map([], |row| {
-            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
-        })
-        .map_err(|e| e.to_string())?;
+    let mut stmt = conn.prepare("SELECT id, path FROM notes")?;
+    let rows = stmt.query_map([], |row| {
+        Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+    })?;
     for row in rows {
-        let (id, path) = row.map_err(|e| e.to_string())?;
+        let (id, path) = row?;
         by_path.insert(path.clone(), id.clone());
         by_id.insert(id, path);
     }
@@ -69,28 +66,23 @@ pub fn db_snapshot(conn: &Connection) -> Result<DbSnapshot, String> {
 
 /// The ID and title of every note that the index may be trusted about while its file has the same
 /// time and size, by path. Notes without an ID of their own are left out: their text says why.
-pub(crate) fn indexed_notes(conn: &Connection) -> Result<HashMap<String, KnownNote>, String> {
+pub(crate) fn indexed_notes(conn: &Connection) -> Result<HashMap<String, KnownNote>, IndexError> {
     let identity_version: Option<String> = conn
         .query_row(
             "SELECT value FROM index_metadata WHERE key = 'identity_version'",
             [],
             |row| row.get(0),
         )
-        .optional()
-        .map_err(|error| error.to_string())?;
+        .optional()?;
     if identity_version.as_deref() != Some("4") {
         return Ok(HashMap::new());
     }
     let mut stamps = db_path_stamps(conn)?;
-    let mut statement = conn
-        .prepare("SELECT path, title FROM notes")
-        .map_err(|e| e.to_string())?;
-    let rows = statement
-        .query_map([], |row| Ok((row.get::<_, String>(0)?, row.get(1)?)))
-        .map_err(|e| e.to_string())?;
+    let mut statement = conn.prepare("SELECT path, title FROM notes")?;
+    let rows = statement.query_map([], |row| Ok((row.get::<_, String>(0)?, row.get(1)?)))?;
     let mut notes = HashMap::with_capacity(stamps.len());
     for row in rows {
-        let (path, title) = row.map_err(|e| e.to_string())?;
+        let (path, title) = row?;
         if let Some((note_id, mtime_ns, size)) = stamps.remove(&path) {
             let note = KnownNote {
                 note_id,
@@ -111,24 +103,22 @@ pub(crate) struct KnownNote {
     pub(crate) size: i64,
 }
 
-pub fn db_path_stamps(conn: &Connection) -> Result<HashMap<String, (String, i64, i64)>, String> {
+pub fn db_path_stamps(
+    conn: &Connection,
+) -> Result<HashMap<String, (String, i64, i64)>, IndexError> {
     let mut map = HashMap::new();
     let mut conflicted_ids = HashSet::new();
-    let mut stmt = conn
-        .prepare("SELECT path, id, mtime_ns, size FROM notes")
-        .map_err(|e| e.to_string())?;
-    let rows = stmt
-        .query_map([], |row| {
-            Ok((
-                row.get::<_, String>(0)?,
-                row.get::<_, String>(1)?,
-                row.get::<_, Option<i64>>(2)?,
-                row.get::<_, i64>(3)?,
-            ))
-        })
-        .map_err(|e| e.to_string())?;
+    let mut stmt = conn.prepare("SELECT path, id, mtime_ns, size FROM notes")?;
+    let rows = stmt.query_map([], |row| {
+        Ok((
+            row.get::<_, String>(0)?,
+            row.get::<_, String>(1)?,
+            row.get::<_, Option<i64>>(2)?,
+            row.get::<_, i64>(3)?,
+        ))
+    })?;
     for row in rows {
-        let (path, id, mtime, size) = row.map_err(|e| e.to_string())?;
+        let (path, id, mtime, size) = row?;
         // Conflicts must be re-read so resolution and warnings survive reloads.
         if !is_path_identity(&id) {
             if let Some(mtime_ns) = mtime {
@@ -154,7 +144,7 @@ pub(super) fn read_scanned_note(
     mtime_ns: Option<i64>,
     size: i64,
     warnings: &mut Vec<String>,
-) -> Result<ScannedNote, String> {
+) -> Result<ScannedNote, IndexError> {
     let parsed = frontmatter::read_markdown(path)
         .map_err(|error| format!("Failed to read {}: {error}", path_string(path)))?;
     if let Some(error) = &parsed.parse_error {
@@ -185,7 +175,7 @@ pub fn scan_disk(
     prev: &HashMap<String, (String, i64, i64)>,
     unreadable: &mut Vec<String>,
     warnings: &mut Vec<String>,
-) -> Result<Vec<ScannedNote>, String> {
+) -> Result<Vec<ScannedNote>, IndexError> {
     scan_disk_entries(
         vault,
         prev,
@@ -198,11 +188,15 @@ pub fn scan_disk(
 fn markdown_paths<'a>(
     vault: &'a Path,
     entries: impl Iterator<Item = walkdir::Result<walkdir::DirEntry>> + 'a,
-) -> impl Iterator<Item = Result<(PathBuf, String), String>> + 'a {
+) -> impl Iterator<Item = Result<(PathBuf, String), IndexError>> + 'a {
     entries.filter_map(move |entry| {
         let entry = match entry {
             Ok(entry) => entry,
-            Err(error) => return Some(Err(format!("Cannot scan vault: {error}"))),
+            Err(error) => {
+                return Some(Err(IndexError::Unscannable(format!(
+                    "Cannot scan vault: {error}"
+                ))))
+            }
         };
         let regular = entry.file_type().is_file();
         let path = entry.into_path();
@@ -213,7 +207,7 @@ fn markdown_paths<'a>(
         let rel = path
             .strip_prefix(vault)
             .map(normalize_rel_path)
-            .map_err(|e| e.to_string());
+            .map_err(IndexError::from);
         Some(rel.map(|rel| (path, rel)))
     })
 }
@@ -224,7 +218,7 @@ pub(super) fn scan_disk_entries(
     unreadable: &mut Vec<String>,
     warnings: &mut Vec<String>,
     entries: impl Iterator<Item = walkdir::Result<walkdir::DirEntry>>,
-) -> Result<Vec<ScannedNote>, String> {
+) -> Result<Vec<ScannedNote>, IndexError> {
     let mut notes = Vec::new();
     for entry in markdown_paths(vault, entries) {
         let (path, rel_path) = entry?;
@@ -276,7 +270,7 @@ pub(super) fn scan_disk_entries(
 pub(super) fn assign_missing_identities(
     vault: &Path,
     notes: &mut [ScannedNote],
-) -> Result<(), String> {
+) -> Result<(), IndexError> {
     if !notes.iter().any(needs_identity) {
         return Ok(());
     }
@@ -288,7 +282,7 @@ fn assign_identities_locked(
     vault: &Path,
     notes: &mut [ScannedNote],
     _text_write: crate::paths::TextWriteLock,
-) -> Result<(), String> {
+) -> Result<(), IndexError> {
     crate::structural::ensure_clean_for_text_edit(vault).map_err(str::to_owned)?;
     // Bound the extra text retained while sharing a history manifest write. A
     // single large note gets its own batch. Keep scan order across batches.
@@ -296,7 +290,7 @@ fn assign_identities_locked(
     let mut bytes = 0;
     for note in notes.iter_mut().filter(|note| needs_identity(note)) {
         let id = Ulid::generate().to_string();
-        let content = fs::read_to_string(&note.path).map_err(|e| e.to_string())?;
+        let content = fs::read_to_string(&note.path)?;
         let next = match frontmatter::body_with_id(&content, &id) {
             Ok(next) => next,
             Err(error) => {
@@ -326,7 +320,7 @@ struct IdentityWrite<'a> {
     next: String,
 }
 
-fn publish_identities(vault: &Path, batch: &mut Vec<IdentityWrite<'_>>) -> Result<(), String> {
+fn publish_identities(vault: &Path, batch: &mut Vec<IdentityWrite<'_>>) -> Result<(), IndexError> {
     if batch.is_empty() {
         return Ok(());
     }
@@ -345,17 +339,18 @@ fn publish_identities(vault: &Path, batch: &mut Vec<IdentityWrite<'_>>) -> Resul
         // Other editors do not hold our text lock. Never publish over a change
         // since planning, including when history is disabled or a file vanished.
         if snapshot.is_some_and(|s| s.bytes != content.as_bytes()) {
-            return Err(format!(
+            return Err(IndexError::NoteChanged(format!(
                 "Note changed during ID assignment: {}",
                 note.rel_path
-            ));
+            )));
         }
         crate::atomic_fs::replace_bytes(vault, &note.path, content.as_bytes(), next.as_bytes())
             .map_err(|error| match error {
-                crate::atomic_fs::ReplaceError::Changed => {
-                    format!("Note changed during ID assignment: {}", note.rel_path)
-                }
-                crate::atomic_fs::ReplaceError::Failed(error) => error,
+                crate::atomic_fs::ReplaceError::Changed => IndexError::NoteChanged(format!(
+                    "Note changed during ID assignment: {}",
+                    note.rel_path
+                )),
+                crate::atomic_fs::ReplaceError::Failed(error) => error.into(),
             })?;
         let parsed = frontmatter::parse_markdown(&next);
         let FileStamp {
@@ -440,25 +435,22 @@ pub(super) fn upsert_scanned_note(
     tx: &rusqlite::Transaction<'_>,
     id: &str,
     note: &ScannedNote,
-) -> Result<bool, String> {
+) -> Result<bool, IndexError> {
     // Cached statements: compiling these per note (the foreign keys and FTS triggers are part
     // of the plan) costs more than running them.
     let existed: Option<String> = tx
         .prepare_cached("SELECT id FROM notes WHERE id = ?1")
-        .and_then(|mut statement| statement.query_row([id], |row| row.get(0)).optional())
-        .map_err(|e| e.to_string())?;
+        .and_then(|mut statement| statement.query_row([id], |row| row.get(0)).optional())?;
     // Identity may have been repaired externally at this same path. The
     // old row is disposable; durable custom properties remain in sidecars.
     tx.prepare_cached("DELETE FROM notes WHERE path = ?1 AND id <> ?2")
-        .and_then(|mut statement| statement.execute(params![note.rel_path, id]))
-        .map_err(|error| error.to_string())?;
+        .and_then(|mut statement| statement.execute(params![note.rel_path, id]))?;
     for sql in [
         "DELETE FROM tags WHERE note_id = ?1",
         "DELETE FROM links WHERE note_id = ?1",
     ] {
         tx.prepare_cached(sql)
-            .and_then(|mut statement| statement.execute([id]))
-            .map_err(|e| e.to_string())?;
+            .and_then(|mut statement| statement.execute([id]))?;
     }
     write_note_rows(tx, id, note, &NoteContent::of(note))?;
     Ok(existed.is_some())
@@ -470,7 +462,7 @@ fn write_note_rows(
     id: &str,
     note: &ScannedNote,
     content: &NoteContent,
-) -> Result<(), String> {
+) -> Result<(), IndexError> {
     tx.prepare_cached(
             r#"
             INSERT INTO notes (id, path, title, mtime, size, content, word_count, mtime_ns, created_at, updated_at)
@@ -497,26 +489,19 @@ fn write_note_rows(
                 content.words,
                 note.mtime_ns
             ])
-        })
-        .map_err(|e| e.to_string())?;
+        })?;
 
-    let mut insert_tag = tx
-        .prepare_cached("INSERT OR IGNORE INTO tags (note_id, tag) VALUES (?1, ?2)")
-        .map_err(|e| e.to_string())?;
+    let mut insert_tag =
+        tx.prepare_cached("INSERT OR IGNORE INTO tags (note_id, tag) VALUES (?1, ?2)")?;
     for tag in &content.tags {
-        insert_tag
-            .execute(params![id, tag])
-            .map_err(|e| e.to_string())?;
+        insert_tag.execute(params![id, tag])?;
     }
     let mut insert_link = tx
         .prepare_cached(
             "INSERT INTO links (note_id, raw, target, label, target_note_id) VALUES (?1, ?2, ?3, ?4, NULL)",
-        )
-        .map_err(|e| e.to_string())?;
+        )?;
     for (raw, target, label) in &content.links {
-        insert_link
-            .execute(params![id, raw, target, label])
-            .map_err(|e| e.to_string())?;
+        insert_link.execute(params![id, raw, target, label])?;
     }
     Ok(())
 }
@@ -586,7 +571,7 @@ pub(super) fn relink_history(vault: &Path, moves: &[(String, String)]) {
     }
 }
 
-pub fn sync_vault(conn: &Connection, vault: &Path) -> Result<SyncReport, String> {
+pub fn sync_vault(conn: &Connection, vault: &Path) -> Result<SyncReport, IndexError> {
     sync_vault_with_changes(conn, vault, &HashSet::new())
 }
 
@@ -594,7 +579,7 @@ pub fn sync_vault_with_changes(
     conn: &Connection,
     vault: &Path,
     changed_paths: &HashSet<PathBuf>,
-) -> Result<SyncReport, String> {
+) -> Result<SyncReport, IndexError> {
     sync_vault_inner(
         conn,
         vault,
@@ -603,9 +588,6 @@ pub fn sync_vault_with_changes(
         &mut |_| {},
     )
 }
-
-/// The error of a read-only load that would have had to write an `amby-id` into a note.
-pub const NEEDS_IDENTITY: &str = "a note needs an identity written";
 
 fn needs_identity(note: &ScannedNote) -> bool {
     !(note.unchanged
@@ -621,30 +603,24 @@ fn needs_identity(note: &ScannedNote) -> bool {
 pub(super) fn delete_unseen_notes(
     tx: &rusqlite::Transaction<'_>,
     seen_ids: &HashSet<String>,
-) -> Result<usize, String> {
-    let before_delete: i64 = tx
-        .query_row("SELECT COUNT(*) FROM notes", [], |row| row.get(0))
-        .map_err(|e| e.to_string())?;
+) -> Result<usize, IndexError> {
+    let before_delete: i64 = tx.query_row("SELECT COUNT(*) FROM notes", [], |row| row.get(0))?;
     if seen_ids.is_empty() {
-        tx.execute("DELETE FROM notes", [])
-            .map_err(|e| e.to_string())?;
+        tx.execute("DELETE FROM notes", [])?;
     } else {
-        let encoded = serde_json::to_string(seen_ids).map_err(|e| e.to_string())?;
+        let encoded = serde_json::to_string(seen_ids)?;
         tx.execute(
             "DELETE FROM notes WHERE id NOT IN (SELECT value FROM json_each(?1))",
             [encoded],
-        )
-        .map_err(|e| e.to_string())?;
+        )?;
     }
-    let after_delete: i64 = tx
-        .query_row("SELECT COUNT(*) FROM notes", [], |row| row.get(0))
-        .map_err(|e| e.to_string())?;
+    let after_delete: i64 = tx.query_row("SELECT COUNT(*) FROM notes", [], |row| row.get(0))?;
     Ok(before_delete.saturating_sub(after_delete) as usize)
 }
 
-fn index_has_notes(conn: &Connection) -> Result<bool, String> {
+fn index_has_notes(conn: &Connection) -> Result<bool, IndexError> {
     conn.query_row("SELECT EXISTS(SELECT 1 FROM notes)", [], |row| row.get(0))
-        .map_err(|e| e.to_string())
+        .map_err(IndexError::from)
 }
 
 /// Told what a build from nothing is busy with: each note that is in the index, then the search.
@@ -666,7 +642,7 @@ const BUILD_CACHE_KIB: i64 = 64 * 1024;
 
 /// Take [`MADE_AFTER_A_BUILD`] out of the schema and return how to make each again. It is part of
 /// the build's transaction: a rollback, also by a crash, brings everything back.
-fn put_aside_for_build(tx: &rusqlite::Transaction<'_>) -> Result<Vec<String>, String> {
+fn put_aside_for_build(tx: &rusqlite::Transaction<'_>) -> Result<Vec<String>, IndexError> {
     let mut definitions = Vec::new();
     for name in MADE_AFTER_A_BUILD {
         let found: Option<(String, String)> = tx
@@ -675,11 +651,9 @@ fn put_aside_for_build(tx: &rusqlite::Transaction<'_>) -> Result<Vec<String>, St
                 [name],
                 |row| Ok((row.get(0)?, row.get(1)?)),
             )
-            .optional()
-            .map_err(|e| e.to_string())?;
+            .optional()?;
         let Some((kind, sql)) = found else { continue };
-        tx.execute_batch(&format!("DROP {kind} {name}"))
-            .map_err(|e| e.to_string())?;
+        tx.execute_batch(&format!("DROP {kind} {name}"))?;
         definitions.push(sql);
     }
     Ok(definitions)
@@ -694,12 +668,9 @@ pub(super) fn rebuild_empty_index(
     vault: &Path,
     allow_writes: bool,
     progress: IndexProgress<'_>,
-) -> Result<Option<SyncReport>, String> {
-    let cache: i64 = conn
-        .query_row("PRAGMA cache_size", [], |row| row.get(0))
-        .map_err(|e| e.to_string())?;
-    conn.pragma_update(None, "cache_size", -BUILD_CACHE_KIB)
-        .map_err(|e| e.to_string())?;
+) -> Result<Option<SyncReport>, IndexError> {
+    let cache: i64 = conn.query_row("PRAGMA cache_size", [], |row| row.get(0))?;
+    conn.pragma_update(None, "cache_size", -BUILD_CACHE_KIB)?;
     let built = build_index(conn, vault, allow_writes, progress);
     // Only speed depends on it, so it does not decide about the index.
     let _ = conn.pragma_update(None, "cache_size", cache);
@@ -707,7 +678,7 @@ pub(super) fn rebuild_empty_index(
 }
 
 struct ReadNote {
-    note: Result<(ScannedNote, NoteContent), String>,
+    note: Result<(ScannedNote, NoteContent), IndexError>,
     warnings: Vec<String>,
 }
 
@@ -716,7 +687,7 @@ fn build_index(
     vault: &Path,
     allow_writes: bool,
     progress: IndexProgress<'_>,
-) -> Result<Option<SyncReport>, String> {
+) -> Result<Option<SyncReport>, IndexError> {
     let entries = WalkDir::new(vault).into_iter().filter_entry(should_descend);
     let mut paths = markdown_paths(vault, entries).collect::<Result<Vec<_>, _>>()?;
     paths.sort_by(|(_, a), (_, b)| {
@@ -725,8 +696,7 @@ fn build_index(
 
     // Reserve the writer before reading the initial snapshot. When the first
     // file lacks an ID, the first INSERT can follow a durable Markdown edit.
-    let tx = rusqlite::Transaction::new_unchecked(conn, rusqlite::TransactionBehavior::Immediate)
-        .map_err(|e| e.to_string())?;
+    let tx = rusqlite::Transaction::new_unchecked(conn, rusqlite::TransactionBehavior::Immediate)?;
     // Another connection may have populated the index during the walk.
     if index_has_notes(&tx)? {
         return Ok(None);
@@ -738,7 +708,7 @@ fn build_index(
     let mut identity_warnings = Vec::new();
     let total = paths.len();
     let mut inserted = 0;
-    let mut insert = |note: ScannedNote, content: NoteContent| -> Result<(), String> {
+    let mut insert = |note: ScannedNote, content: NoteContent| -> Result<(), IndexError> {
         let (id, _) = resolve_scanned_id(vault, &note, &seen, &mut identity_warnings);
         if seen.insert(id.clone()) {
             write_note_rows(&tx, &id, &note, &content)?;
@@ -785,7 +755,7 @@ fn build_index(
                     });
             Ok(ReadNote { note, warnings })
         },
-        |read: Result<ReadNote, String>| {
+        |read: Result<ReadNote, IndexError>| {
             let read = read?;
             warnings.extend(read.warnings);
             let (note, content) = match read.note {
@@ -802,7 +772,7 @@ fn build_index(
                 return Ok(true);
             }
             if !allow_writes {
-                return Err(NEEDS_IDENTITY.to_string());
+                return Err(IndexError::NeedsIdentity);
             }
             // Keep both the buffered text and the number of possible writes bounded.
             let bytes = note
@@ -819,12 +789,12 @@ fn build_index(
         },
     )?;
     if too_many_without_id {
-        tx.rollback().map_err(|e| e.to_string())?;
+        tx.rollback()?;
         return Ok(None);
     }
     if !pending.is_empty() {
         let Some(lock) = crate::paths::try_lock_text_write(vault)? else {
-            tx.rollback().map_err(|e| e.to_string())?;
+            tx.rollback()?;
             return Ok(None);
         };
         assign_identities_locked(vault, &mut pending, lock)?;
@@ -840,12 +810,11 @@ fn build_index(
         resolve_links(&tx)?;
     }
     for sql in made_after {
-        tx.execute_batch(&sql).map_err(|e| e.to_string())?;
+        tx.execute_batch(&sql)?;
     }
-    tx.execute("INSERT INTO notes_fts(notes_fts) VALUES('rebuild')", [])
-        .map_err(|e| e.to_string())?;
+    tx.execute("INSERT INTO notes_fts(notes_fts) VALUES('rebuild')", [])?;
     mark_identity_version(&tx)?;
-    tx.commit().map_err(|e| e.to_string())?;
+    tx.commit()?;
     Ok(Some(SyncReport {
         inserted,
         updated: 0,
@@ -855,9 +824,9 @@ fn build_index(
     }))
 }
 
-fn mark_identity_version(tx: &rusqlite::Transaction<'_>) -> Result<(), String> {
+fn mark_identity_version(tx: &rusqlite::Transaction<'_>) -> Result<(), IndexError> {
     tx.execute("INSERT INTO index_metadata (key, value) VALUES ('identity_version', '4') ON CONFLICT(key) DO UPDATE SET value = excluded.value", [])
-        .map(|_| ()).map_err(|error| error.to_string())
+        .map(|_| ()).map_err(IndexError::from)
 }
 
 /// What an update of the index may write into the vault.
@@ -886,10 +855,13 @@ fn sync_vault_inner(
     changed_paths: &HashSet<PathBuf>,
     writes: VaultWrites,
     progress: IndexProgress<'_>,
-) -> Result<SyncReport, String> {
+) -> Result<SyncReport, IndexError> {
     let assign_ids = writes == VaultWrites::HistoryAndIds;
     if !vault.is_dir() {
-        return Err(format!("Not a directory: {}", path_string(vault)));
+        return Err(IndexError::Unscannable(format!(
+            "Not a directory: {}",
+            path_string(vault)
+        )));
     }
     if !index_has_notes(conn)? {
         if let Some(report) = rebuild_empty_index(conn, vault, assign_ids, progress)? {
@@ -902,8 +874,7 @@ fn sync_vault_inner(
             [],
             |row| row.get(0),
         )
-        .optional()
-        .map_err(|error| error.to_string())?;
+        .optional()?;
     // Invalidate only the cache fast path once; do not rewrite legacy sources.
     let mut prev = if identity_version.as_deref() == Some("4") {
         db_path_stamps(conn)?
@@ -935,12 +906,9 @@ fn sync_vault_inner(
         && notes
             .windows(2)
             .all(|pair| pair[0].rel_path != pair[1].rel_path)
-        && conn
-            .query_row("SELECT COUNT(*) FROM notes", [], |row| {
-                row.get::<_, usize>(0)
-            })
-            .map_err(|error| error.to_string())?
-            == notes.len()
+        && conn.query_row("SELECT COUNT(*) FROM notes", [], |row| {
+            row.get::<_, usize>(0)
+        })? == notes.len()
     {
         let path_to_id = notes
             .into_iter()
@@ -970,11 +938,11 @@ fn sync_vault_inner(
     });
 
     if !assign_ids && notes.iter().any(needs_identity) {
-        return Err(NEEDS_IDENTITY.to_string());
+        return Err(IndexError::NeedsIdentity);
     }
     assign_missing_identities(vault, &mut notes)?;
 
-    let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
+    let tx = conn.unchecked_transaction()?;
     let mut seen_ids = HashSet::new();
     let mut probes = Vec::new();
     let mut inserted = 0;
@@ -1006,8 +974,7 @@ fn sync_vault_inner(
             .query_row("SELECT id FROM notes WHERE path = ?1", [rel_path], |row| {
                 row.get::<_, String>(0)
             })
-            .optional()
-            .map_err(|e| e.to_string())?
+            .optional()?
         {
             seen_ids.insert(id);
         }
@@ -1022,7 +989,7 @@ fn sync_vault_inner(
     if writes != VaultWrites::Nothing {
         relink_history(vault, &detect_moves(vault, &db_by_id, &probes));
     }
-    tx.commit().map_err(|e| e.to_string())?;
+    tx.commit()?;
 
     Ok(SyncReport {
         inserted,
@@ -1033,7 +1000,7 @@ fn sync_vault_inner(
     })
 }
 
-pub fn load_vault(conn: &Connection, vault: &Path) -> Result<LoadVaultResult, String> {
+pub fn load_vault(conn: &Connection, vault: &Path) -> Result<LoadVaultResult, IndexError> {
     load_vault_with_changes(conn, vault, &HashSet::new())
 }
 
@@ -1041,7 +1008,7 @@ pub fn load_vault_with_changes(
     conn: &Connection,
     vault: &Path,
     changed_paths: &HashSet<PathBuf>,
-) -> Result<LoadVaultResult, String> {
+) -> Result<LoadVaultResult, IndexError> {
     load_vault_with_policy(conn, vault, changed_paths, true)
 }
 
@@ -1050,7 +1017,7 @@ pub(crate) fn load_vault_with_policy(
     vault: &Path,
     changed_paths: &HashSet<PathBuf>,
     assign_ids: bool,
-) -> Result<LoadVaultResult, String> {
+) -> Result<LoadVaultResult, IndexError> {
     let sync = sync_vault_inner(
         conn,
         vault,
@@ -1061,7 +1028,7 @@ pub(crate) fn load_vault_with_policy(
     loaded_vault(conn, vault, sync)
 }
 
-/// The load of a vault that is being opened. Without `assign_ids` it fails with [`NEEDS_IDENTITY`]
+/// The load of a vault that is being opened. Without `assign_ids` it fails with [`IndexError::NeedsIdentity`]
 /// instead of writing an `amby-id` into a note. `with_index` runs once the index is up to date,
 /// while the tree is built from the notes on a thread of its own; it may not write into the vault.
 pub(crate) fn load_vault_to_open(
@@ -1070,7 +1037,7 @@ pub(crate) fn load_vault_to_open(
     assign_ids: bool,
     progress: IndexProgress<'_>,
     with_index: impl FnOnce(IndexProgress<'_>),
-) -> Result<LoadVaultResult, String> {
+) -> Result<LoadVaultResult, IndexError> {
     let sync = sync_vault_inner(
         conn,
         vault,
@@ -1092,7 +1059,7 @@ fn loaded_vault(
     conn: &Connection,
     vault: &Path,
     sync: SyncReport,
-) -> Result<LoadVaultResult, String> {
+) -> Result<LoadVaultResult, IndexError> {
     let notes = list_notes(conn, vault)?;
     let tree = build_tree(vault, &notes)?;
     Ok(loaded(vault, sync, notes, tree))
@@ -1114,9 +1081,12 @@ fn loaded(
 }
 
 /// A full load of `vault` into `conn` that writes nothing to the vault: where [`load_vault`]
-/// would give a note an `amby-id` it fails with [`NEEDS_IDENTITY`] instead. For comparing the
+/// would give a note an `amby-id` it fails with [`IndexError::NeedsIdentity`] instead. For comparing the
 /// index against a fresh read of the disk.
-pub fn load_vault_read_only(conn: &Connection, vault: &Path) -> Result<LoadVaultResult, String> {
+pub fn load_vault_read_only(
+    conn: &Connection,
+    vault: &Path,
+) -> Result<LoadVaultResult, IndexError> {
     let sync = sync_vault_inner(
         conn,
         vault,

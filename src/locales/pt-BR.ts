@@ -3669,6 +3669,8 @@ export const ptBR = {
       "Arquivos deste tipo não são abertos a partir de uma nota: podem ser um programa ou um script.",
     addressNotAllowed: "Somente endereços web http e https são abertos a partir de uma nota.",
     openFailed: "Não foi possível abrir o arquivo ou o endereço.",
+    saveCopyFailed:
+      "Não foi possível salvar uma cópia do arquivo. Verifique se é possível gravar na pasta escolhida.",
     revealFailed: "Não foi possível mostrar o arquivo ou a pasta no {{place}}.",
     unavailable: "Isso não está disponível na versão para navegador.",
     fetchTitle: "Buscar título",

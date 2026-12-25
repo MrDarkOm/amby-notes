@@ -40,6 +40,7 @@ export function typedOperationError(error: {
     | "undoUnavailable"
     | "recoveryRequired"
     | "vaultBusy"
+    | "vaultNeedsIds"
     | "vaultRecoveryRequired"
     | "trashUnavailable"
   detail: string

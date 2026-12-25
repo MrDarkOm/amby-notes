@@ -3683,6 +3683,8 @@ export const es = {
       "Los archivos de este tipo no se abren desde una nota: podrían ser un programa o un script.",
     addressNotAllowed: "Desde una nota solo se abren direcciones web http y https.",
     openFailed: "No se pudo abrir el archivo o la dirección.",
+    saveCopyFailed:
+      "No se pudo guardar una copia del archivo. Comprueba que se puede escribir en la carpeta elegida.",
     revealFailed: "No se pudo mostrar el archivo o la carpeta en {{place}}.",
     unavailable: "Esto no está disponible en la versión para navegador.",
     fetchTitle: "Obtener título",

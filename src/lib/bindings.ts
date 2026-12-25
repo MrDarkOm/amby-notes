@@ -19,7 +19,7 @@ export const commands = {
 	 *  Without `assign_ids` a note that has no `amby-id` refuses the opening with `vaultNeedsIds`
 	 *  before any note is written; the renderer then runs the ID migration and opens again.
 	 */
-	loadVault: (vaultPath: string, assignIds: boolean, options?: InvokeOptions) => typedError<LoadVaultResult, string>(__TAURI_INVOKE("load_vault", { vaultPath, assignIds }, options)),
+	loadVault: (vaultPath: string, assignIds: boolean, options?: InvokeOptions) => typedError<LoadVaultResult, StorageError>(__TAURI_INVOKE("load_vault", { vaultPath, assignIds }, options)),
 	/**
 	 *  Read the vault that another window has already activated without replacing
 	 *  the process-wide backend context a second time.
@@ -37,7 +37,7 @@ export const commands = {
 	applyNoteIdMigration: (noteId: string, options?: InvokeOptions) => typedError<null, StorageError>(__TAURI_INVOKE("apply_note_id_migration", { noteId }, options)),
 	inspectIdMigrations: (vaultPath: string, options?: InvokeOptions) => typedError<IdMigrationRecovery[], StorageError>(__TAURI_INVOKE("inspect_id_migrations", { vaultPath }, options)),
 	recoverIdMigration: (vaultPath: string, journalPath: string, action: IdMigrationRecoveryAction, options?: InvokeOptions) => typedError<IdMigrationRecovery, StorageError>(__TAURI_INVOKE("recover_id_migration", { vaultPath, journalPath, action }, options)),
-	listFiles: (options?: InvokeOptions) => typedError<TreeItem[], string>(__TAURI_INVOKE("list_files", undefined, options)),
+	listFiles: (options?: InvokeOptions) => typedError<TreeItem[], StorageError>(__TAURI_INVOKE("list_files", undefined, options)),
 	readFile: (path: string, options?: InvokeOptions) => typedError<string, string>(__TAURI_INVOKE("read_file", { path }, options)),
 	/**
 	 *  Writes a Canvas/Excalidraw/generic text file and returns its new revision.
@@ -134,11 +134,11 @@ export const commands = {
 	aiClaudeLoginCancel: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("ai_claude_login_cancel", undefined, options),
 	/**  Removes the sign-in stored for Amby's own Claude Code directory. */
 	aiClaudeLogout: (options?: InvokeOptions) => typedError<null, AiChatError>(__TAURI_INVOKE("ai_claude_logout", undefined, options)),
-	readNote: (noteId: string, operationId: string | null, options?: InvokeOptions) => typedError<NoteReadOutcome, string>(__TAURI_INVOKE("read_note", { noteId, operationId }, options)),
+	readNote: (noteId: string, operationId: string | null, options?: InvokeOptions) => typedError<NoteReadOutcome, StorageError>(__TAURI_INVOKE("read_note", { noteId, operationId }, options)),
 	writeNote: (request: WriteNoteRequest, operationId: string | null, options?: InvokeOptions) => typedError<WriteNoteOutcome, WriteNoteError>(__TAURI_INVOKE("write_note", { request, operationId }, options)),
 	restoreDeletedNote: (request: RestoreDeletedNoteRequest, options?: InvokeOptions) => typedError<WriteNoteOutcome, WriteNoteError>(__TAURI_INVOKE("restore_deleted_note", { request }, options)),
 	getNoteMetadata: (noteId: string, options?: InvokeOptions) => typedError<NoteMetadata, string>(__TAURI_INVOKE("get_note_metadata", { noteId }, options)),
-	getNoteProperties: (noteId: string, options?: InvokeOptions) => typedError<NoteProperties, string>(__TAURI_INVOKE("get_note_properties", { noteId }, options)),
+	getNoteProperties: (noteId: string, options?: InvokeOptions) => typedError<NoteProperties, StorageError>(__TAURI_INVOKE("get_note_properties", { noteId }, options)),
 	backupCustomProperties: (noteId: string, options?: InvokeOptions) => typedError<string, string>(__TAURI_INVOKE("backup_custom_properties", { noteId }, options)),
 	listPropertyTemplate: (options?: InvokeOptions) => __TAURI_INVOKE<PropertyTemplate>("list_property_template", undefined, options),
 	getPropertyPanel: (noteId: string, options?: InvokeOptions) => typedError<PropertyPanel, string>(__TAURI_INVOKE("get_property_panel", { noteId }, options)),
@@ -181,9 +181,9 @@ export const commands = {
 	listPropertyRebindOffers: (options?: InvokeOptions) => typedError<RebindOfferView[], string>(__TAURI_INVOKE("list_property_rebind_offers", undefined, options)),
 	rebindNoteProperties: (oldId: string, newId: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("rebind_note_properties", { oldId, newId }, options)),
 	deleteOrphanProperties: (noteId: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("delete_orphan_properties", { noteId }, options)),
-	listTags: (options?: InvokeOptions) => typedError<TagEntry[], string>(__TAURI_INVOKE("list_tags", undefined, options)),
-	searchNotes: (query: string, options?: InvokeOptions) => typedError<SearchResult[], string>(__TAURI_INVOKE("search_notes", { query }, options)),
-	getLinkGraph: (options?: InvokeOptions) => typedError<LinkGraph, string>(__TAURI_INVOKE("get_link_graph", undefined, options)),
+	listTags: (options?: InvokeOptions) => typedError<TagEntry[], StorageError>(__TAURI_INVOKE("list_tags", undefined, options)),
+	searchNotes: (query: string, options?: InvokeOptions) => typedError<SearchResult[], StorageError>(__TAURI_INVOKE("search_notes", { query }, options)),
+	getLinkGraph: (options?: InvokeOptions) => typedError<LinkGraph, StorageError>(__TAURI_INVOKE("get_link_graph", undefined, options)),
 	ensureBundle: (path: string, options?: InvokeOptions) => typedError<MutationOutcome, string>(__TAURI_INVOKE("ensure_bundle", { path }, options)),
 	createNote: (parentPath: string, name: string, options?: InvokeOptions) => typedError<MutationOutcome, StorageError>(__TAURI_INVOKE("create_note", { parentPath, name }, options)),
 	listNoteTemplates: (options?: InvokeOptions) => typedError<NoteTemplate[], StorageError>(__TAURI_INVOKE("list_note_templates", undefined, options)),
@@ -1802,6 +1802,8 @@ export type ExternalError = {
 export type ExternalErrorCode = "AttachmentNotFound" | "AttachmentOutsideAssets" | "AttachmentTypeNotAllowed" | "AddressNotAllowed" | 
 /**  An address of this computer or of the local network. */
 "PrivateAddress" | "TooManyRedirects" | "PageNotHtml" | "PageBadStatus" | "PageEncodingUnsupported" | "PageHasNoTitle" | "PageNetworkFailed" | "PageTimeout" | "VaultNotKnown" | "VaultFolderMissing" | 
+/**  The copy of an attachment was not written where the person chose. */
+"SaveFailed" | 
 /**  Everything else: the system could not be asked, or did not do it. */
 "OpenFailed";
 
@@ -3318,6 +3320,8 @@ export type StorageErrorCode = "notFound" | "alreadyExists" | "permissionDenied"
 "recoveryRequired" | 
 /**  The CLI, an agent or sync works in the vault right now. */
 "vaultBusy" | 
+/**  A note has no `amby-id`: the ID migration runs before the vault is opened. */
+"vaultNeedsIds" | 
 /**  An unfinished operation of the whole vault could not be finished, so the vault stays closed. */
 "vaultRecoveryRequired" | 
 /**

@@ -5,6 +5,7 @@
 //! the other notes whose identity they can affect. Whatever it cannot decide on its own it hands
 //! back as `None`, and the caller runs the full synchronisation.
 
+use super::error::IndexError;
 use rusqlite::{Connection, OptionalExtension};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -36,20 +37,16 @@ pub(super) const SCOPED_ROWS: &str = "
 fn scoped_rows(
     conn: &Connection,
     prefixes: &[String],
-) -> Result<Option<BTreeMap<String, String>>, String> {
+) -> Result<Option<BTreeMap<String, String>>, IndexError> {
     let mut rows = BTreeMap::new();
-    let mut statement = conn
-        .prepare_cached(SCOPED_ROWS)
-        .map_err(|e| e.to_string())?;
+    let mut statement = conn.prepare_cached(SCOPED_ROWS)?;
     for chunk in prefixes.chunks(512) {
-        let paths = serde_json::to_string(chunk).map_err(|e| e.to_string())?;
-        let found = statement
-            .query_map([paths], |row| {
-                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
-            })
-            .map_err(|e| e.to_string())?;
+        let paths = serde_json::to_string(chunk)?;
+        let found = statement.query_map([paths], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+        })?;
         for entry in found {
-            let (path, id) = entry.map_err(|e| e.to_string())?;
+            let (path, id) = entry?;
             rows.insert(path, id);
             if rows.len() > MAX_SCOPED_NOTES {
                 return Ok(None);
@@ -76,9 +73,12 @@ pub fn sync_paths(
     conn: &Connection,
     vault: &Path,
     changed: &HashSet<PathBuf>,
-) -> Result<Option<SyncReport>, String> {
+) -> Result<Option<SyncReport>, IndexError> {
     if !vault.is_dir() {
-        return Err(format!("Not a directory: {}", path_string(vault)));
+        return Err(IndexError::Unscannable(format!(
+            "Not a directory: {}",
+            path_string(vault)
+        )));
     }
 
     // 1. The notes to read: every note under a changed path that exists, and the paths whose
@@ -147,15 +147,13 @@ pub fn sync_paths(
         prefixes.push(relative_path.clone());
         if path.is_dir() {
             for entry in WalkDir::new(path).into_iter().filter_entry(should_descend) {
-                let entry = entry.map_err(|error| format!("Cannot scan vault: {error}"))?;
+                let entry = entry.map_err(|error| {
+                    IndexError::Unscannable(format!("Cannot scan vault: {error}"))
+                })?;
                 if !entry.path().is_file() {
                     continue;
                 }
-                let inner = entry
-                    .path()
-                    .strip_prefix(vault)
-                    .map(normalize_rel_path)
-                    .map_err(|error| error.to_string())?;
+                let inner = entry.path().strip_prefix(vault).map(normalize_rel_path)?;
                 if is_indexed_name(vault, &inner) {
                     files.insert(inner);
                 }
@@ -222,8 +220,7 @@ pub fn sync_paths(
                 .query_row("SELECT path FROM notes WHERE id = ?1", [claimed], |row| {
                     row.get(0)
                 })
-                .optional()
-                .map_err(|error| error.to_string())?;
+                .optional()?;
             if let Some(holder) = holder.filter(|holder| {
                 holder != &note.rel_path
                     && !scanned.contains(holder)
@@ -255,8 +252,7 @@ pub fn sync_paths(
                 .query_row("SELECT path FROM notes WHERE id = ?1", [id], |row| {
                     row.get::<_, String>(0)
                 })
-                .optional()
-                .map_err(|error| error.to_string())?
+                .optional()?
             {
                 db_by_id.insert(id.clone(), path);
             }
@@ -277,7 +273,7 @@ pub fn sync_paths(
     assign_missing_identities(vault, &mut notes)?;
 
     // 5. Write.
-    let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
+    let tx = conn.unchecked_transaction()?;
     let mut seen_ids = HashSet::new();
     let mut inserted = 0;
     let mut updated = 0;
@@ -314,9 +310,7 @@ pub fn sync_paths(
             return Ok(None);
         }
         let _ = path;
-        deleted += tx
-            .execute("DELETE FROM notes WHERE id = ?1", [id])
-            .map_err(|error| error.to_string())?;
+        deleted += tx.execute("DELETE FROM notes WHERE id = ?1", [id])?;
     }
 
     if !upserted.is_empty() {
@@ -327,7 +321,7 @@ pub fn sync_paths(
     }
     // A rename from sync or outside Amby: the history follows (CORE-03), before the commit.
     relink_history(vault, &detect_moves(vault, &db_by_id, &probes));
-    tx.commit().map_err(|error| error.to_string())?;
+    tx.commit()?;
 
     Ok(Some(SyncReport {
         inserted,
@@ -339,7 +333,7 @@ pub fn sync_paths(
 }
 
 /// Are there notes stored under a path key because they claim `id` too?
-fn has_conflict_rows(conn: &Connection, id: &str) -> Result<bool, String> {
+fn has_conflict_rows(conn: &Connection, id: &str) -> Result<bool, IndexError> {
     let prefix = format!("{CONFLICT_PREFIX}{id}:");
     let upper = format!("{CONFLICT_PREFIX}{id};");
     conn.query_row(
@@ -347,5 +341,5 @@ fn has_conflict_rows(conn: &Connection, id: &str) -> Result<bool, String> {
         [prefix, upper],
         |row| row.get::<_, bool>(0),
     )
-    .map_err(|error| error.to_string())
+    .map_err(IndexError::from)
 }

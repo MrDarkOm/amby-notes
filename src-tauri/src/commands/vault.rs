@@ -111,17 +111,17 @@ pub async fn load_vault(
     app: tauri::AppHandle,
     vault_path: String,
     assign_ids: bool,
-) -> Result<vault_index::LoadVaultResult, String> {
+) -> Result<vault_index::LoadVaultResult, StorageError> {
     tauri::async_runtime::spawn_blocking(move || load_vault_blocking(&app, &vault_path, assign_ids))
         .await
-        .map_err(|error| error.to_string())?
+        .map_err(|error| StorageError::from(error.to_string()))?
 }
 
 fn load_vault_blocking(
     app: &tauri::AppHandle,
     vault_path: &str,
     assign_ids: bool,
-) -> Result<vault_index::LoadVaultResult, String> {
+) -> Result<vault_index::LoadVaultResult, StorageError> {
     use vault_context::OpeningStage;
     let context = app.state::<vault_context::VaultContext>();
     let grants = app.state::<PathGrants>();
@@ -153,32 +153,24 @@ fn load_vault_blocking(
         };
         let _ = app.emit(VAULT_OPENING_EVENT, stage);
     };
-    let loaded = context
-        .activate_with(
-            canonical.to_str().ok_or("Invalid vault path encoding")?,
-            vault_context::Opening {
-                assign_ids,
-                progress: &mut progress,
-            },
-            |root| grant_vault_scopes(app, root),
-            |mut loaded, generation| {
-                if context
-                    .active_desktop_lease()
-                    .is_some_and(|(previous, _)| previous != canonical)
-                {
-                    crate::sync::deactivate_for_closed_vault(app);
-                }
-                loaded.generation = generation;
-                loaded
-            },
-        )
-        .map_err(|error| {
-            if error == vault_index::NEEDS_IDENTITY {
-                "vaultNeedsIds".to_owned()
-            } else {
-                error
+    let loaded = context.activate_with(
+        canonical.to_str().ok_or("Invalid vault path encoding")?,
+        vault_context::Opening {
+            assign_ids,
+            progress: &mut progress,
+        },
+        |root| grant_vault_scopes(app, root),
+        |mut loaded, generation| {
+            if context
+                .active_desktop_lease()
+                .is_some_and(|(previous, _)| previous != canonical)
+            {
+                crate::sync::deactivate_for_closed_vault(app);
             }
-        })?;
+            loaded.generation = generation;
+            loaded
+        },
+    )?;
     // What was picked for the old vault (folders, files to import) does not carry over.
     grants.forget_all();
     publish_database_state(&context, &app.state(), loaded.generation);
@@ -404,13 +396,13 @@ pub async fn recover_id_migration(
 #[specta::specta]
 pub fn list_files(
     db: tauri::State<'_, vault_context::VaultContext>,
-) -> Result<Vec<vault_index::TreeItem>, String> {
+) -> Result<Vec<vault_index::TreeItem>, StorageError> {
     let conn_guard = db.conn.lock_or_recover();
     let conn = conn_guard.as_ref().ok_or("No vault open")?;
-    conn.refresh().map(|loaded| {
+    Ok(conn.refresh().map(|loaded| {
         crate::shadow_check::note_full_tree(&conn.root, loaded.generation, &loaded.tree);
         loaded.tree
-    })
+    })?)
 }
 
 /// Capture the watcher identity on the event thread. Reading the vault connection

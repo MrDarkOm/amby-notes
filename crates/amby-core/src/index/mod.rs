@@ -1,4 +1,5 @@
 pub mod connection;
+pub mod error;
 pub mod filter;
 pub mod identity;
 pub mod links;
@@ -15,6 +16,7 @@ pub mod sync_paths;
 pub mod tags;
 
 pub use connection::*;
+pub use error::IndexError;
 pub use filter::*;
 pub use identity::*;
 pub use links::*;
