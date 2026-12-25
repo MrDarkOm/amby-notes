@@ -797,15 +797,23 @@ fn validate_yaml_mapping_change(
     }
 }
 
+/// A text with line breaks as a double-quoted YAML scalar. The escapes JSON writes are YAML escapes.
+fn double_quoted(text: &str) -> Result<String, YamlBindingError> {
+    serde_json::to_string(text).map_err(|error| {
+        YamlBindingError::new(YamlBindingErrorKind::ValueSerialize, error.to_string())
+    })
+}
+
 fn yaml_inline_value(value: &Value) -> Result<String, YamlBindingError> {
     if let Value::Sequence(items) = value {
         let rendered = items
             .iter()
             .map(|item| match item {
+                Value::String(text) if text.contains(['\n', '\r']) => double_quoted(text),
                 // A comma or a bracket in an item would split or end the flow list.
                 Value::String(text)
                     if text.is_empty()
-                        || text.contains([',', '[', ']', '{', '}', '#', '\n'])
+                        || text.contains([',', '[', ']', '{', '}', '#'])
                         || text.contains(": ")
                         || text.starts_with(char::is_whitespace)
                         || text.ends_with(char::is_whitespace) =>
@@ -829,6 +837,12 @@ fn yaml_inline_value(value: &Value) -> Result<String, YamlBindingError> {
             .collect::<Result<Vec<_>, _>>()?
             .join(", ");
         return Ok(format!("{{{rendered}}}"));
+    }
+    // On one line whatever the text holds, so the splice never has a block to follow.
+    if let Value::String(text) = value {
+        if text.contains(['\n', '\r']) {
+            return double_quoted(text);
+        }
     }
     let scalar = serde_yaml::to_string(value)
         .map_err(|error| {

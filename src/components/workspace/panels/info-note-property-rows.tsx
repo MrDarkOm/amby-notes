@@ -10,6 +10,7 @@ import { motionTransitions } from "@/lib/motion-config"
 import type { CustomProperty } from "@/lib/storage"
 import { IconValue } from "../icon-value"
 import { isEnterKey } from "@/lib/keyboard"
+import { withoutTrailingLineBreaks } from "@/lib/trailing-line-breaks"
 import { databasePropertyIcon } from "./info-property-icons"
 
 export function PropertyDragIcon({
@@ -71,7 +72,7 @@ export function PropertyValueTextarea({
   initialValue: string
   disabled: boolean
   onChange: (value: string) => void
-  onSave: (value?: string) => Promise<void>
+  onSave: (value: string) => Promise<void>
   onReset: () => void
 }) {
   const textareaRef = React.useRef<HTMLTextAreaElement>(null)
@@ -99,7 +100,11 @@ export function PropertyValueTextarea({
         onChange(event.target.value)
         resize()
       }}
-      onBlur={() => void onSave()}
+      onBlur={() => {
+        const kept = withoutTrailingLineBreaks(value, initialValue)
+        if (kept !== value) onChange(kept)
+        void onSave(kept)
+      }}
       onKeyDown={(event) => {
         event.stopPropagation()
         if (event.key === "Escape") {

@@ -2433,6 +2433,8 @@ export const it = {
       moveFailed: "Impossibile spostare “{{name}}”",
       moveFailedMany: "Impossibile spostare i {{count}} elementi selezionati",
       moveKept: "Tutto è rimasto dov'era.",
+      moveNameTaken:
+        "Nella destinazione c'è già un elemento con questo nome. Tutto è rimasto dov'era.",
       movePartial: "Alcuni sono già stati spostati, gli altri sono rimasti dove erano.",
       deleteLine: "Il resto è stato gestito. I dettagli sono nel log di debug.",
       importSkipped: "Non è stato possibile copiare tutto nel vault:\n{{list}}",
@@ -3791,6 +3793,7 @@ export const it = {
       "La selezione ha modifiche non salvate. Conservarle in bozze o eliminare senza salvare?",
     deleteKeepRecovery: "Conserva una bozza",
     deleteDiscard: "Elimina senza salvare",
+    archiveManyFailed: "Impossibile archiviarne {{failed}} su {{total}}.",
     deleteManyFailed: "Impossibile eliminarne {{failed}} su {{total}}.",
     layerUnreadable: "Impossibile leggere «{{name}}»",
     layerUnreadableLine:

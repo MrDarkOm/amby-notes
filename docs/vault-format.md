@@ -387,7 +387,8 @@ aliases, block scalars, multiline values and duplicate keys are not guessed or
 reserialized: the operation returns a safe error without producing a replacement. Malformed YAML, non-mapping roots, and
 ambiguous key syntax follow the same rule. New property values may use the
 lossless inline scalar/collection representation emitted by the property
-serializer. Removing a property with a multiline or complex value is refused
+serializer. A new text with line breaks is written on one line, as a double-quoted
+scalar with `\n` escapes. Removing a property with a multiline or complex value is refused
 because deleting only its header could attach its continuation lines to a
 different key.
 

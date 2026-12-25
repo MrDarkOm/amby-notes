@@ -350,8 +350,8 @@ export function useDocumentLoading({
         kind: target.kind,
         inNewTab,
       })
+      const filePath = item.path ?? item.id
       try {
-        const filePath = item.path ?? item.id
         const dotIdx = filePath.lastIndexOf(".")
         const fileExt = dotIdx !== -1 ? filePath.slice(dotIdx) : ""
         const fileHandler = fileExt ? moduleHost.files.getHandler(fileExt) : undefined
@@ -377,10 +377,11 @@ export function useDocumentLoading({
           await loadDoc(target.fileId, target.title)
         }
       } catch (error) {
-        if (error instanceof LayerUnreadableError) {
-          // An unreadable canvas or sketch is not opened; the answer goes under the tree (SAVE-01).
+        // A file that cannot be read is not opened; the answer goes under the tree (SAVE-01). A load that
+        // another one replaced, or that the vault was closed under, has nothing to say.
+        if (!(error instanceof StaleDocumentLoadError)) {
           useTreeMessageStore.getState().show({
-            id: `layer-unreadable:${error.path}`,
+            id: `layer-unreadable:${error instanceof LayerUnreadableError ? error.path : filePath}`,
             level: "warning",
             titleKey: "workspace.layerUnreadable",
             params: { name: target.title },

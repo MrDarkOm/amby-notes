@@ -23,6 +23,7 @@ import { RelationChip } from "./relation-chip"
 import { RelationPickerPopover } from "./relation-picker-popover"
 import { useRecordReferences } from "./use-record-references"
 import { isEnterKey } from "@/lib/keyboard"
+import { withoutTrailingLineBreaks } from "@/lib/trailing-line-breaks"
 
 const MAX_VISIBLE_RELATIONS = 3
 
@@ -128,8 +129,10 @@ export function DatabaseCell({
       void onCommit(encodeDatabaseCellDraft(property.propertyType, normalized))
       return
     }
-    if (draft === initial) return
-    void onCommit(encodeDatabaseCellDraft(property.propertyType, draft))
+    const kept = withoutTrailingLineBreaks(draft, initial)
+    if (kept !== draft) setDraft(kept)
+    if (kept === initial) return
+    void onCommit(encodeDatabaseCellDraft(property.propertyType, kept))
   }
   const stopRowSelection = (event: React.SyntheticEvent) => event.stopPropagation()
 

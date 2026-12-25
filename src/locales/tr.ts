@@ -2384,6 +2384,7 @@ export const tr = {
       moveFailed: "“{{name}}” taşınamadı",
       moveFailedMany: "Seçilen {{count}} öğe taşınamadı",
       moveKept: "Her şey olduğu yerde kaldı.",
+      moveNameTaken: "Hedefte bu ada sahip bir öğe zaten var. Her şey olduğu yerde kaldı.",
       movePartial: "Bazıları zaten taşındı, geri kalanı olduğu yerde kaldı.",
       deleteLine: "Geri kalanı işlendi. Ayrıntılar hata ayıklama günlüğünde.",
       importSkipped: "Her şey kasaya kopyalanamadı:\n{{list}}",
@@ -3716,6 +3717,7 @@ export const tr = {
       "Seçimde kaydedilmemiş değişiklikler var. Taslaklarda saklansın mı, yoksa kaydetmeden silinsin mi?",
     deleteKeepRecovery: "Taslak sakla",
     deleteDiscard: "Kaydetmeden sil",
+    archiveManyFailed: "{{total}} öğeden {{failed}} tanesi arşivlenemedi.",
     deleteManyFailed: "{{total}} öğeden {{failed}} tanesi silinemedi.",
     layerUnreadable: "«{{name}}» okunamadı",
     layerUnreadableLine:

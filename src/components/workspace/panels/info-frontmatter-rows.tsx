@@ -339,9 +339,9 @@ function FrontmatterPropertyValue({
       initialValue={property.value}
       disabled={Boolean(disabled)}
       onChange={setValue}
-      onSave={async () => {
+      onSave={async (next) => {
         setIsEditingList(false)
-        if (value !== property.value) await commitValue(value)
+        if (next !== property.value) await commitValue(next)
       }}
       onReset={() => {
         setValue(property.value)

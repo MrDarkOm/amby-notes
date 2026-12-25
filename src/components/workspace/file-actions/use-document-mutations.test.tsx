@@ -139,6 +139,17 @@ describe("handleMoveItem reports how the move ended", () => {
     expect(text).not.toContain("/secret")
   })
 
+  it("names a taken name as the reason", async () => {
+    moveItem.mockRejectedValue(new StorageOperationError("alreadyExists", "exists /secret/path"))
+    const { hook } = setup()
+    await act(async () => {
+      await hook.result.current.handleMoveItem(["n1"], "/v/B")
+    })
+    const message = useTreeMessageStore.getState().message
+    expect(message?.lineKey).toBe("notices.tree.moveNameTaken")
+    expect(JSON.stringify(message)).not.toContain("/secret")
+  })
+
   it("says 'skipped' when nothing was done: an unknown target", async () => {
     const { hook } = setup()
     let outcome: unknown

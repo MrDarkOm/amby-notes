@@ -2371,6 +2371,8 @@ export const en = {
       moveFailed: "Could not move “{{name}}”",
       moveFailedMany: "Could not move the {{count}} selected",
       moveKept: "Everything stayed where it was.",
+      moveNameTaken:
+        "The destination already has an item with this name. Everything stayed where it was.",
       movePartial: "Some are already moved, the rest stayed where they were.",
       deleteLine: "The rest was handled. Details are in the debug log.",
       importSkipped: "Not everything could be copied into the vault:\n{{list}}",
@@ -3610,6 +3612,7 @@ export const en = {
       "The selection has unsaved changes. Keep them in drafts or delete without saving?",
     deleteKeepRecovery: "Keep a draft",
     deleteDiscard: "Delete without saving",
+    archiveManyFailed: "Could not archive {{failed}} of {{total}}.",
     deleteManyFailed: "Could not delete {{failed}} of {{total}}.",
     layerUnreadable: "Could not read «{{name}}»",
     layerUnreadableLine:

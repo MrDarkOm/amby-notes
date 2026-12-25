@@ -2400,6 +2400,7 @@ export const ja = {
       moveFailed: "「{{name}}」を移動できませんでした",
       moveFailedMany: "選択した{{count}}件を移動できませんでした",
       moveKept: "すべて元の場所のままです。",
+      moveNameTaken: "移動先に同じ名前の項目がすでにあります。すべて元の場所のままです。",
       movePartial: "一部はすでに移動されており、残りは元の場所のままです。",
       deleteLine: "残りは処理されました。詳細はデバッグログにあります。",
       importSkipped: "すべてをボールトにコピーできたわけではありません：\n{{list}}",
@@ -3738,6 +3739,7 @@ export const ja = {
       "選択した項目に未保存の変更があります。下書きとして残しますか、それとも保存せずに削除しますか？",
     deleteKeepRecovery: "下書きを残す",
     deleteDiscard: "保存せずに削除",
+    archiveManyFailed: "{{total}}件中{{failed}}件をアーカイブできませんでした。",
     deleteManyFailed: "{{total}}件中{{failed}}件を削除できませんでした。",
     layerUnreadable: "「{{name}}」を読み込めませんでした",
     layerUnreadableLine:

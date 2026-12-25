@@ -2461,6 +2461,8 @@ export const de = {
       moveFailed: "„{{name}}“ konnte nicht verschoben werden",
       moveFailedMany: "Die {{count}} ausgewählten Elemente konnten nicht verschoben werden",
       moveKept: "Alles ist an seinem Platz geblieben.",
+      moveNameTaken:
+        "Am Zielort gibt es bereits ein Element mit diesem Namen. Alles ist an seinem Platz geblieben.",
       movePartial: "Einiges ist bereits verschoben, der Rest ist an seinem Platz geblieben.",
       deleteLine: "Der Rest wurde verarbeitet. Details stehen im Debug-Protokoll.",
       importSkipped: "Nicht alles konnte in den Vault kopiert werden:\n{{list}}",
@@ -3829,6 +3831,7 @@ export const de = {
       "Die Auswahl enthält ungespeicherte Änderungen. Als Entwürfe behalten oder ohne Speichern löschen?",
     deleteKeepRecovery: "Entwurf behalten",
     deleteDiscard: "Ohne Speichern löschen",
+    archiveManyFailed: "{{failed}} von {{total}} konnten nicht archiviert werden.",
     deleteManyFailed: "{{failed}} von {{total}} konnten nicht gelöscht werden.",
     layerUnreadable: "„{{name}}“ konnte nicht gelesen werden",
     layerUnreadableLine:

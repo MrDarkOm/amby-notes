@@ -2440,6 +2440,8 @@ export const es = {
       moveFailed: "No se pudo mover “{{name}}”",
       moveFailedMany: "No se pudieron mover los {{count}} elementos seleccionados",
       moveKept: "Todo se quedó donde estaba.",
+      moveNameTaken:
+        "En el destino ya hay un elemento con este nombre. Todo se quedó donde estaba.",
       movePartial: "Algunos ya se movieron; el resto se quedó donde estaba.",
       deleteLine: "El resto se procesó. Los detalles están en el registro de depuración.",
       importSkipped: "No se pudo copiar todo en la bóveda:\n{{list}}",
@@ -3793,6 +3795,7 @@ export const es = {
       "La selección tiene cambios sin guardar. ¿Conservarlos en borradores o eliminar sin guardar?",
     deleteKeepRecovery: "Conservar un borrador",
     deleteDiscard: "Eliminar sin guardar",
+    archiveManyFailed: "No se pudieron archivar {{failed}} de {{total}}.",
     deleteManyFailed: "No se pudieron eliminar {{failed}} de {{total}}.",
     layerUnreadable: "No se pudo leer «{{name}}»",
     layerUnreadableLine:

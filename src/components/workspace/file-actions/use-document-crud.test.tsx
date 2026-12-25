@@ -119,6 +119,15 @@ describe("a failed deletion", () => {
     expect(JSON.stringify(message)).not.toContain("secret")
   })
 
+  it("speaks of the archive when it was the archive that failed", async () => {
+    archiveItem.mockRejectedValue(new Error("EACCES"))
+    const { result } = setup()
+    await act(() => result.current.handleDeleteFiles(["n1"], "archive"))
+    const message = useTreeMessageStore.getState().message
+    expect(i18n.t(message!.titleKey, message!.params ?? {})).toBe("Не удалось архивировать 1 из 1.")
+    expect(message?.lineKey).toBe("notices.tree.moveKept")
+  })
+
   it("shows a single localized warning when the system trash refuses an item", async () => {
     useSettingsStore.setState({
       prefs: { ...DEFAULT_PREFS, files: { ...DEFAULT_PREFS.files, deleteMode: "system" } },

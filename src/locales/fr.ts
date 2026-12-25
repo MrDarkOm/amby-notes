@@ -2451,6 +2451,8 @@ export const fr = {
       moveFailed: "Impossible de déplacer « {{name}} »",
       moveFailedMany: "Impossible de déplacer les {{count}} éléments sélectionnés",
       moveKept: "Tout est resté à sa place.",
+      moveNameTaken:
+        "La destination contient déjà un élément portant ce nom. Tout est resté à sa place.",
       movePartial: "Certains sont déjà déplacés, les autres sont restés à leur place.",
       deleteLine: "Le reste a été traité. Les détails sont dans le journal de débogage.",
       importSkipped: "Tout n’a pas pu être copié dans le coffre :\n{{list}}",
@@ -3817,6 +3819,7 @@ export const fr = {
       "La sélection contient des modifications non enregistrées. Les conserver dans des brouillons ou supprimer sans enregistrer ?",
     deleteKeepRecovery: "Garder un brouillon",
     deleteDiscard: "Supprimer sans enregistrer",
+    archiveManyFailed: "Impossible d'archiver {{failed}} élément(s) sur {{total}}.",
     deleteManyFailed: "Impossible de supprimer {{failed}} élément(s) sur {{total}}.",
     layerUnreadable: "Impossible de lire « {{name}} »",
     layerUnreadableLine:

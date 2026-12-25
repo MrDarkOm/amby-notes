@@ -2365,6 +2365,8 @@ export const ko = {
       moveFailed: "“{{name}}”을(를) 이동할 수 없습니다",
       moveFailedMany: "선택한 {{count}}개를 이동할 수 없습니다",
       moveKept: "모든 항목이 원래 위치에 그대로 있습니다.",
+      moveNameTaken:
+        "대상 위치에 같은 이름의 항목이 이미 있습니다. 모든 항목이 원래 위치에 그대로 있습니다.",
       movePartial: "일부는 이미 이동되었고, 나머지는 원래 위치에 있습니다.",
       deleteLine: "나머지는 처리되었습니다. 자세한 내용은 디버그 로그에 있습니다.",
       importSkipped: "일부를 보관함에 복사하지 못했습니다.\n{{list}}",
@@ -3691,6 +3693,7 @@ export const ko = {
       "선택 항목에 저장되지 않은 변경 사항이 있습니다. 초안으로 보관하시겠습니까, 저장하지 않고 삭제하시겠습니까?",
     deleteKeepRecovery: "초안 보관",
     deleteDiscard: "저장하지 않고 삭제",
+    archiveManyFailed: "{{total}}개 중 {{failed}}개를 보관하지 못했습니다.",
     deleteManyFailed: "{{total}}개 중 {{failed}}개를 삭제하지 못했습니다.",
     layerUnreadable: "«{{name}}»을(를) 읽을 수 없습니다",
     layerUnreadableLine:

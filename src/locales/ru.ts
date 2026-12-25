@@ -2397,6 +2397,7 @@ export const ru = {
       moveFailed: "Не удалось переместить «{{name}}»",
       moveFailedMany: "Не удалось переместить выбранное ({{count}})",
       moveKept: "Всё осталось на месте.",
+      moveNameTaken: "В новом месте уже есть элемент с таким именем. Всё осталось на месте.",
       movePartial: "Часть уже перенесена, остальное на месте.",
       deleteLine: "Остальное обработано. Подробности в журнале отладки.",
       importSkipped: "Не всё удалось скопировать в хранилище:\n{{list}}",
@@ -3648,6 +3649,7 @@ export const ru = {
       "В выбранном есть несохранённые правки. Оставить их в черновиках или удалить без сохранения?",
     deleteKeepRecovery: "Сохранить черновик",
     deleteDiscard: "Удалить без сохранения",
+    archiveManyFailed: "Не удалось архивировать {{failed}} из {{total}}.",
     deleteManyFailed: "Не удалось удалить {{failed}} из {{total}}.",
     layerUnreadable: "Не удалось прочитать «{{name}}»",
     layerUnreadableLine:

@@ -2420,6 +2420,8 @@ export const uk = {
       moveFailed: "Не вдалося перемістити «{{name}}»",
       moveFailedMany: "Не вдалося перемістити вибране: {{count}}",
       moveKept: "Усе залишилося на своїх місцях.",
+      moveNameTaken:
+        "У новому місці вже є елемент із такою назвою. Усе залишилося на своїх місцях.",
       movePartial: "Частину вже переміщено, решта залишилася на місці.",
       deleteLine: "Решту оброблено. Подробиці в журналі налагодження.",
       importSkipped: "Не все вдалося скопіювати до сховища:\n{{list}}",
@@ -3760,6 +3762,7 @@ export const uk = {
       "У вибраному є незбережені зміни. Залишити їх у чернетках чи видалити без збереження?",
     deleteKeepRecovery: "Залишити чернетку",
     deleteDiscard: "Видалити без збереження",
+    archiveManyFailed: "Не вдалося архівувати {{failed}} із {{total}}.",
     deleteManyFailed: "Не вдалося видалити {{failed}} із {{total}}.",
     layerUnreadable: "Не вдалося прочитати «{{name}}»",
     layerUnreadableLine:

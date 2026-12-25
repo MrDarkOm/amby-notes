@@ -473,6 +473,11 @@ export function useDocumentMutations({
         console.error("Failed to move item:", error)
         // Said under the tree, where the note was dragged; the cause stays in the log (docs/notices.md, section 10).
         const moved = results.length > 0
+        const lineKey = moved
+          ? "notices.tree.movePartial"
+          : operationErrorCode(error) === "alreadyExists"
+            ? "notices.tree.moveNameTaken"
+            : "notices.tree.moveKept"
         useTreeMessageStore.getState().show(
           sourceEntries.length === 1
             ? {
@@ -480,14 +485,14 @@ export function useDocumentMutations({
                 level: "warning",
                 titleKey: "notices.tree.moveFailed",
                 params: { name: sourceEntries[0].source.name },
-                lineKey: moved ? "notices.tree.movePartial" : "notices.tree.moveKept",
+                lineKey,
               }
             : {
                 id: "move-failed",
                 level: "warning",
                 titleKey: "notices.tree.moveFailedMany",
                 params: { count: sourceEntries.length },
-                lineKey: moved ? "notices.tree.movePartial" : "notices.tree.moveKept",
+                lineKey,
               },
         )
         return "failed"

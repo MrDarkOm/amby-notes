@@ -2426,6 +2426,8 @@ export const pl = {
       moveFailed: "Nie udało się przenieść „{{name}}”",
       moveFailedMany: "Nie udało się przenieść zaznaczonych elementów ({{count}})",
       moveKept: "Wszystko zostało na swoim miejscu.",
+      moveNameTaken:
+        "W miejscu docelowym jest już element o tej nazwie. Wszystko zostało na swoim miejscu.",
       movePartial: "Część została już przeniesiona, reszta została na miejscu.",
       deleteLine: "Resztę obsłużono. Szczegóły są w logu debugowania.",
       importSkipped: "Nie wszystko udało się skopiować do sejfu:\n{{list}}",
@@ -3773,6 +3775,7 @@ export const pl = {
       "Zaznaczone elementy mają niezapisane zmiany. Zachować je w wersjach roboczych czy usunąć bez zapisywania?",
     deleteKeepRecovery: "Zachowaj wersję roboczą",
     deleteDiscard: "Usuń bez zapisywania",
+    archiveManyFailed: "Nie udało się zarchiwizować {{failed}} z {{total}}.",
     deleteManyFailed: "Nie udało się usunąć {{failed}} z {{total}}.",
     layerUnreadable: "Nie udało się odczytać „{{name}}”",
     layerUnreadableLine:

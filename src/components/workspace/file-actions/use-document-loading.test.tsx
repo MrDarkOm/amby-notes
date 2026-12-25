@@ -8,6 +8,7 @@ import { noteEditingPolicy } from "../editor/note-editing-policy"
 import { useDocStore } from "../use-doc-store"
 import { useVaultStore } from "../use-vault-store"
 import { useDocumentLoading } from "./use-document-loading"
+import { useTreeMessageStore } from "../tree/use-tree-message-store"
 
 const readFile = vi.fn()
 const readNote = vi.fn()
@@ -117,4 +118,31 @@ it("does not load an Obsidian sketch as its own note layer", async () => {
   await result.current.loadDoc("real-note-id", "Board")
   expect(loadSketch).toHaveBeenCalledExactlyOnceWith(path)
   expect(readNote).not.toHaveBeenCalled()
+})
+
+describe("a note that cannot be read", () => {
+  const note: TreeItem = { id: "n1", path: "/v/Закрыто/Идея.md", name: "Идея", type: "file" }
+
+  beforeEach(() => useTreeMessageStore.getState().dismiss())
+
+  it("is told under the tree, without the error of the system", async () => {
+    readNote.mockRejectedValue(new Error("Permission denied /v/secret"))
+    const { result } = setup([note])
+    await result.current.handleSelect("n1")
+    const message = useTreeMessageStore.getState().message
+    expect(message?.titleKey).toBe("workspace.layerUnreadable")
+    expect(message?.params).toEqual({ name: "Идея" })
+    expect(JSON.stringify(message)).not.toContain("Permission")
+    expect(useDocStore.getState().openDocs.n1).toBeUndefined()
+  })
+
+  it("says nothing about a load the vault was closed under", async () => {
+    readNote.mockImplementation(async () => {
+      useVaultStore.setState({ vault: "/other", backendGeneration: 2 })
+      return { content: "Текст\n", revision: "r", source: "Текст\n" }
+    })
+    const { result } = setup([note])
+    await result.current.handleSelect("n1")
+    expect(useTreeMessageStore.getState().message).toBeNull()
+  })
 })

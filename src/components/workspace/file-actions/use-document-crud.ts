@@ -391,7 +391,10 @@ export function useDocumentCrud({
           useTreeMessageStore.getState().show({
             id: "delete-failed",
             level: "warning",
-            titleKey: "workspace.deleteManyFailed",
+            titleKey:
+              resolution === "archive"
+                ? "workspace.archiveManyFailed"
+                : "workspace.deleteManyFailed",
             params: { failed, total: targets.length },
             // The archive is offered only when it helps with everything that is left.
             ...(refusedByTrash.length === failed

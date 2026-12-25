@@ -70,6 +70,9 @@
 
 ## Fixes
 
+- **Properties with several lines:** a text property or a wrapped text cell of a table with line breaks is saved now; it was refused before and the file kept the old value. An Enter left at the end of the field is not saved as a part of the value.
+- **A note that cannot be read:** a click on it says so under the file tree instead of doing nothing.
+- **Messages of the file tree:** a failed archive no longer says that the item could not be deleted, and a refused move says when the name is taken at the destination.
 - **Saving a copy of an attachment:** when the copy cannot be written, Amby says so and suggests checking the chosen folder. It used to say that the file did not open.
 - **Plugin installation errors:** when a plugin from the catalog cannot be installed, updated or rolled back, Settings names the real reason (damaged files, unconfirmed signature, wrong Amby version, a missing plugin it needs, no such release) instead of one general message. In the code, the package manager reports a typed `PackageError` with stable codes; nothing depends on the wording of its messages any more.
 - **Typed errors in the backend, second part:** opening attachments and web addresses, the AI chats and consents, and the ID migration of a vault report typed errors with stable codes. The sentence about a file or an address that did not open is chosen by the code, so a word in the name of a file can no longer change it. "The vault is busy" and "the vault needs recovery" are codes of `StorageError` now.

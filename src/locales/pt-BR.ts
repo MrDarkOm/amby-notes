@@ -2427,6 +2427,7 @@ export const ptBR = {
       moveFailed: "Não foi possível mover “{{name}}”",
       moveFailedMany: "Não foi possível mover os {{count}} itens selecionados",
       moveKept: "Tudo permaneceu onde estava.",
+      moveNameTaken: "O destino já tem um item com esse nome. Tudo permaneceu onde estava.",
       movePartial: "Alguns já foram movidos e o restante permaneceu onde estava.",
       deleteLine: "O restante foi processado. Os detalhes estão no log de depuração.",
       importSkipped: "Nem tudo pôde ser copiado para o cofre:\n{{list}}",
@@ -3779,6 +3780,7 @@ export const ptBR = {
       "A seleção tem alterações não salvas. Manter em rascunhos ou excluir sem salvar?",
     deleteKeepRecovery: "Manter rascunho",
     deleteDiscard: "Excluir sem salvar",
+    archiveManyFailed: "Não foi possível arquivar {{failed}} de {{total}}.",
     deleteManyFailed: "Não foi possível excluir {{failed}} de {{total}}.",
     layerUnreadable: "Não foi possível ler «{{name}}»",
     layerUnreadableLine:
