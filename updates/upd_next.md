@@ -2,6 +2,8 @@
 
 ## What's new
 
+- **Settings window on macOS** — Settings has its own close and maximize buttons in the top left corner, like a Mac window. The search field now sits below them, above the list of sections. Windows, Linux and phones keep their layout.
+
 - **App icon switching (Desktop & Android, Light & Dark pairs)** — Fixed the Android default launcher icon (replaced the leftover Tauri placeholder with Amby's icon), added full Android 8+ adaptive icons (`mipmap-anydpi-v26`) and `roundIcon` entries for all 3 styles (`default`, `writer`, `minimal`) in both light and dark variants (6 aliases total), and deferred alias switching to `onStop` so OEM launchers do not kill Settings mid-tap. Added desktop App Icon switching under Settings → Appearance with Dark (the default) / Light / Auto (follows the theme, only once chosen) mode for the 3 built-in presets plus custom image upload (PNG/JPEG/WebP/SVG), applying immediately at runtime (macOS Dock, Windows/Linux windows) and persisting to macOS `.app` bundles (`NSWorkspace.setIcon`), Windows Desktop/Start Menu shortcuts, and Linux/Wayland `.desktop` overrides.
 
 - **Canvas templates and Mermaid** — the canvas toolbar has Templates (process, topic map, project overview) and Insert Mermaid. Mermaid import reads chains and quoted labels, names the line it cannot read, and explains when a diagram is not a flowchart. Inserted objects appear in the centre of the visible canvas, and one undo removes them.

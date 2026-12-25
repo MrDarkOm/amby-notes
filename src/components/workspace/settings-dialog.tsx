@@ -27,6 +27,7 @@ import {
 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { isMacHost, isMobileShell } from "@/lib/platform"
 import { motionTransitions } from "@/lib/motion-config"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Switch } from "@/components/ui/switch"
@@ -191,24 +192,28 @@ export function SettingsDialog({
     return searchSettings(entries, query)
   }, [query, t])
 
+  // On macOS the title bar holds only the window buttons; search heads the list of sections.
+  const searchInSidebar = isMacHost() && !isMobileShell()
+  const searchField = (
+    <div className={cn("relative max-w-full", !searchInSidebar && "w-54")}>
+      <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-fg-muted" />
+      <Input
+        ref={searchInputRef}
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        placeholder={t("settings.search.placeholder")}
+        aria-label={t("settings.search.placeholder")}
+        className="amby-inset-icon-input h-8 min-w-0 bg-surface pl-8 text-xs dark:bg-surface"
+      />
+    </div>
+  )
+
   return (
     <SettingsWindowFrame
       open={open}
       onOpenChange={onOpenChange}
       searchInputRef={searchInputRef}
-      toolbar={
-        <div className="relative w-54 max-w-full">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-fg-muted" />
-          <Input
-            ref={searchInputRef}
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={t("settings.search.placeholder")}
-            aria-label={t("settings.search.placeholder")}
-            className="amby-inset-icon-input h-8 min-w-0 bg-surface pl-8 text-xs dark:bg-surface"
-          />
-        </div>
-      }
+      toolbar={searchInSidebar ? undefined : searchField}
     >
       <Tabs
         value={activeSection}
@@ -216,24 +221,27 @@ export function SettingsDialog({
         data-glass-frame=""
         className="min-h-0 flex-1 flex-row gap-0 bg-surface"
       >
-        <TabsList className="h-auto w-14 shrink-0 flex-col overflow-y-auto items-stretch justify-start gap-1 rounded-none bg-transparent p-2 pt-0 sm:w-60 sm:p-3 sm:pt-0">
-          {saveError && (
-            <p role="alert" className="mb-2 hidden px-2 text-2xs text-danger sm:block">
-              {saveError}
-            </p>
-          )}
-          {SETTINGS_NAV.map(({ id, labelKey, icon: Icon }) => (
-            <TabsTrigger
-              key={id}
-              value={id}
-              title={t(labelKey)}
-              className="h-10 w-full flex-none justify-center rounded-lg px-0 text-left sm:justify-start sm:px-3 data-[state=active]:bg-surface-raised data-[state=active]:shadow-1"
-            >
-              <Icon className="size-4 shrink-0" />
-              <span className="hidden truncate sm:inline">{t(labelKey)}</span>
-            </TabsTrigger>
-          ))}
-        </TabsList>
+        <div className="flex w-14 shrink-0 flex-col sm:w-60">
+          {searchInSidebar && <div className="hidden px-3 pb-3 sm:block">{searchField}</div>}
+          <TabsList className="h-auto min-h-0 w-full flex-1 flex-col overflow-y-auto items-stretch justify-start gap-1 rounded-none bg-transparent p-2 pt-0 sm:p-3 sm:pt-0">
+            {saveError && (
+              <p role="alert" className="mb-2 hidden px-2 text-2xs text-danger sm:block">
+                {saveError}
+              </p>
+            )}
+            {SETTINGS_NAV.map(({ id, labelKey, icon: Icon }) => (
+              <TabsTrigger
+                key={id}
+                value={id}
+                title={t(labelKey)}
+                className="h-10 w-full flex-none justify-center rounded-lg px-0 text-left sm:justify-start sm:px-3 data-[state=active]:bg-surface-raised data-[state=active]:shadow-1"
+              >
+                <Icon className="size-4 shrink-0" />
+                <span className="hidden truncate sm:inline">{t(labelKey)}</span>
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </div>
 
         <div
           ref={sectionPanelRef}

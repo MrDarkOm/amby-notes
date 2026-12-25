@@ -152,3 +152,51 @@ test("the module and plugin lists stay on the left edge of a wide Settings windo
       .toEqual({ offset: 1, width: 220, overflow: false })
   }
 })
+
+for (const platform of ["MacIntel", "Win32"]) {
+  test(`the Settings title bar has the window buttons of ${platform}`, async ({ page }) => {
+    await page.addInitScript((value) => {
+      Object.defineProperty(navigator, "platform", { get: () => value })
+    }, platform)
+    await seedVault(page, { Draft: "# Settings buttons\n" })
+    await page.locator('[data-activity-button="settings"]').first().click()
+    const dialog = page.getByRole("dialog", { name: settings.window.title })
+    const search = dialog.getByRole("textbox", { name: settings.search.placeholder })
+    const close = dialog.getByRole("button", { name: settings.window.close })
+    const maximize = dialog.getByRole("button", { name: settings.window.maximize })
+    const lights = dialog.locator("[data-settings-traffic-lights]")
+    await expect(search).toBeFocused()
+    const box = async (locator: Locator) => (await locator.boundingBox())!
+    const frame = await box(dialog)
+    const bar = await box(dialog.locator("[data-settings-titlebar]"))
+
+    if (platform === "Win32") {
+      await expect(lights).toHaveCount(0)
+      expect((await box(close)).x).toBeGreaterThan(frame.x + frame.width / 2)
+      expect((await box(search)).y).toBeLessThan(bar.y + bar.height)
+      return
+    }
+
+    // Close, a grey minimize that is not a control, maximize: left to right in the corner.
+    await expect(lights.getByRole("button")).toHaveCount(2)
+    expect((await box(close)).x).toBeLessThan(frame.x + 24)
+    expect((await box(maximize)).x).toBeGreaterThan((await box(close)).x + 30)
+    // Search and the sections start below the bar, in the same column.
+    const field = await box(search)
+    const general = await box(dialog.getByRole("tab", { name: settings.tabs.general }))
+    expect(field.y).toBeGreaterThanOrEqual(bar.y + bar.height)
+    expect(general.y).toBeGreaterThanOrEqual(field.y + field.height)
+    expect(field.x).toBeCloseTo(general.x, 0)
+    expect(field.width).toBeCloseTo(general.width, 0)
+
+    // The symbols show for the whole group on hover and for keyboard focus.
+    const symbol = close.locator("svg")
+    await expect(symbol).toHaveCSS("opacity", "0")
+    await maximize.hover()
+    await expect(symbol).toHaveCSS("opacity", "1")
+    await maximize.click()
+    await expect(dialog.getByRole("button", { name: settings.window.restore })).toBeVisible()
+    await close.click()
+    await expect(dialog).toBeHidden()
+  })
+}
