@@ -13,6 +13,7 @@
 //! window or the CLI) is never disturbed. Files named by a pending structural
 //! journal are left to that journal.
 
+use crate::recovery_error::RecoveryError;
 use crate::{atomic_fs, durable};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -126,9 +127,9 @@ fn move_into_recovery(
     source: &Path,
     relative: &str,
     name: &str,
-) -> Result<PathBuf, String> {
+) -> Result<PathBuf, RecoveryError> {
     let directory = durable::guarded_path(root, DESTINATION, "staging recovery")?;
-    atomic_fs::create_dir_all_with_retry(&directory).map_err(|error| error.to_string())?;
+    atomic_fs::create_dir_all_with_retry(&directory)?;
     // The leaf keeps the file recognisable; the id keeps every move unique.
     let leaf: String = name.chars().take(80).collect();
     for _ in 0..8 {
@@ -144,11 +145,11 @@ fn move_into_recovery(
             Err(error) => {
                 // Nothing moved; drop only the label we just created.
                 let _ = fs::remove_file(&origin);
-                Err(error.to_string())
+                Err(error.into())
             }
         };
     }
-    Err("could not reserve a recovery name".into())
+    Err(RecoveryError::Refused("could not reserve a recovery name"))
 }
 
 /// One recovered staging file as the Recovery list shows it.
@@ -171,22 +172,22 @@ const ORIGIN_SUFFIX: &str = ".origin.txt";
 const ID_LEN: usize = 26;
 const PREVIEW_BYTES: usize = 600;
 
-fn parse_id(id: &str) -> Result<ulid::Ulid, String> {
-    let parsed = ulid::Ulid::from_string(id).map_err(|_| "Invalid recovery id".to_string())?;
+fn parse_id(id: &str) -> Result<ulid::Ulid, RecoveryError> {
+    let parsed = ulid::Ulid::from_string(id).map_err(|_| RecoveryError::InvalidId)?;
     if parsed.to_string() == id {
         Ok(parsed)
     } else {
-        Err("Invalid recovery id".to_string())
+        Err(RecoveryError::InvalidId)
     }
 }
 
-fn existing_directory(root: &Path) -> Result<Option<PathBuf>, String> {
+fn existing_directory(root: &Path) -> Result<Option<PathBuf>, RecoveryError> {
     let directory = durable::guarded_path(root, DESTINATION, "staging recovery")?;
     match fs::symlink_metadata(&directory) {
         Ok(metadata) if metadata.is_dir() => Ok(Some(directory)),
-        Ok(_) => Err("Staging recovery is not a folder".to_string()),
+        Ok(_) => Err(RecoveryError::Refused("Staging recovery is not a folder")),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(error.to_string()),
+        Err(error) => Err(error.into()),
     }
 }
 
@@ -241,15 +242,12 @@ fn preview_of(path: &Path) -> Option<String> {
 }
 
 /// The recovered staging files, newest first.
-pub fn list_recovered_staging(root: &Path) -> Result<Vec<StagingRecoveryEntry>, String> {
+pub fn list_recovered_staging(root: &Path) -> Result<Vec<StagingRecoveryEntry>, RecoveryError> {
     let Some(directory) = existing_directory(root)? else {
         return Ok(Vec::new());
     };
     let mut entries = Vec::new();
-    for item in fs::read_dir(&directory)
-        .map_err(|error| error.to_string())?
-        .flatten()
-    {
+    for item in fs::read_dir(&directory)?.flatten() {
         let Some(name) = item.file_name().to_str().map(str::to_string) else {
             continue;
         };
@@ -279,13 +277,10 @@ pub fn list_recovered_staging(root: &Path) -> Result<Vec<StagingRecoveryEntry>, 
 
 /// The data file of a pair, found through the listing of the folder, never by joining
 /// caller text onto a path.
-fn find_recovered(directory: &Path, id: &str) -> Result<PathBuf, String> {
+fn find_recovered(directory: &Path, id: &str) -> Result<PathBuf, RecoveryError> {
     parse_id(id)?;
     let mut found_path = None;
-    for item in fs::read_dir(directory)
-        .map_err(|error| error.to_string())?
-        .flatten()
-    {
+    for item in fs::read_dir(directory)?.flatten() {
         let Some(name) = item.file_name().to_str().map(str::to_string) else {
             continue;
         };
@@ -295,10 +290,10 @@ fn find_recovered(directory: &Path, id: &str) -> Result<PathBuf, String> {
             continue;
         }
         if found_path.replace(item.path()).is_some() {
-            return Err("Ambiguous recovery id".into());
+            return Err(RecoveryError::Refused("Ambiguous recovery id"));
         }
     }
-    found_path.ok_or_else(|| "Recovered file not found".to_string())
+    found_path.ok_or(RecoveryError::NotFound)
 }
 
 /// `.a.md.amby-tmp-12-3` -> `a.md`; the CLI journal staging name has no target.
@@ -352,9 +347,8 @@ fn restore_folder(root: &Path, original: Option<&str>) -> (PathBuf, String) {
 /// Write the recovered bytes next to the original path under a free name. Nothing is
 /// ever replaced and the recovered entry stays until the person deletes it. Returns the
 /// vault-relative path of the copy.
-pub fn restore_recovered_staging_copy(root: &Path, id: &str) -> Result<String, String> {
-    let directory =
-        existing_directory(root)?.ok_or_else(|| "Recovered file not found".to_string())?;
+pub fn restore_recovered_staging_copy(root: &Path, id: &str) -> Result<String, RecoveryError> {
+    let directory = existing_directory(root)?.ok_or(RecoveryError::NotFound)?;
     let source = find_recovered(&directory, id)?;
 
     let original = read_origin(&directory, id);
@@ -370,7 +364,7 @@ pub fn restore_recovered_staging_copy(root: &Path, id: &str) -> Result<String, S
     for attempt in 1..=999 {
         let name = copy_name(&target, attempt);
         let path = durable::guarded_path(&folder, &name, "recovery copy")?;
-        if path.try_exists().map_err(|error| error.to_string())? {
+        if path.try_exists()? {
             continue;
         }
         match atomic_fs::atomic_copy_file_new(&source, &path, u64::MAX) {
@@ -385,19 +379,20 @@ pub fn restore_recovered_staging_copy(root: &Path, id: &str) -> Result<String, S
             Err(atomic_fs::AtomicCreateError::Other(error)) => return Err(error.into()),
         }
     }
-    Err("No free name for the recovered copy".to_string())
+    Err(RecoveryError::Refused(
+        "No free name for the recovered copy",
+    ))
 }
 
 /// Remove one recovered file and its origin label. The only deletion in this module;
 /// callers confirm it with the person first.
-pub fn delete_recovered_staging(root: &Path, id: &str) -> Result<(), String> {
-    let directory =
-        existing_directory(root)?.ok_or_else(|| "Recovered file not found".to_string())?;
+pub fn delete_recovered_staging(root: &Path, id: &str) -> Result<(), RecoveryError> {
+    let directory = existing_directory(root)?.ok_or(RecoveryError::NotFound)?;
     let source = find_recovered(&directory, id)?;
-    fs::remove_file(&source).map_err(|error| error.to_string())?;
+    fs::remove_file(&source)?;
     let origin = directory.join(format!("{id}{ORIGIN_SUFFIX}"));
     if is_regular(&origin).is_some() {
-        fs::remove_file(origin).map_err(|error| error.to_string())?;
+        fs::remove_file(origin)?;
     }
     Ok(())
 }

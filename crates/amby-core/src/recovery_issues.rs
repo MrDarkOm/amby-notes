@@ -10,6 +10,7 @@ use std::path::Path;
 use std::time::UNIX_EPOCH;
 
 use crate::database::recovery_scope::{self, JournalState};
+use crate::storage_error::StorageError;
 
 /// Listed journals are for a person to look at; a folder with more is damaged in another way.
 const MAX_ISSUES: usize = 500;
@@ -206,7 +207,7 @@ fn blocking(vault: &Path) -> Vec<RecoveryIssue> {
 /// Runs the recovery of database journals again, as opening the vault does, and lists what is
 /// left. The caller holds the vault's mutation gate. A note a recovery restores reaches the index
 /// and the editor through the watcher, like any change from outside.
-pub fn retry(vault: &Path) -> Result<Vec<RecoveryIssue>, String> {
+pub fn retry(vault: &Path) -> Result<Vec<RecoveryIssue>, StorageError> {
     let _text = crate::paths::lock_text_write(vault)?;
     for entry in recovery_scope::recover_relation_journals(vault) {
         tracing::warn!(
@@ -215,7 +216,8 @@ pub fn retry(vault: &Path) -> Result<Vec<RecoveryIssue>, String> {
             detail = %entry.detail
         );
     }
-    crate::database::mutations::recover_pending_batches(vault)?;
+    crate::database::mutations::recover_pending_batches(vault)
+        .map_err(|refusal| StorageError::from(refusal.message))?;
     Ok(list(vault))
 }
 

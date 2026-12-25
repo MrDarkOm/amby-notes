@@ -60,6 +60,7 @@ read the [vault format](../../../docs/vault-format.md) and
 - [history.rs](history.rs) — Versions of notes → [structural](structural/MAP.md)
 - [history_error.rs](history_error.rs) — Why a version was not kept or put back
 - [recovery.rs](recovery.rs) — Drafts after a crash → [structural](structural/MAP.md)
+- [recovery_error.rs](recovery_error.rs) — Why a draft was not kept or restored → [structural](structural/MAP.md)
 - [undo.rs](undo.rs) — Exact undo of rename, move and merge → [structural](structural/MAP.md)
 - [staging_recovery.rs](staging_recovery.rs) — Staging files left by a crash → [structural](structural/MAP.md)
 - [recovery_issues.rs](recovery_issues.rs) — What recovery could not finish → [structural](structural/MAP.md)

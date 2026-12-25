@@ -59,29 +59,29 @@ export const commands = {
 	restoreSnapshot: (snapshotId: string, options?: InvokeOptions) => typedError<string, StorageError>(__TAURI_INVOKE("restore_snapshot", { snapshotId }, options)),
 	deleteSnapshot: (snapshotId: string, options?: InvokeOptions) => typedError<null, StorageError>(__TAURI_INVOKE("delete_snapshot", { snapshotId }, options)),
 	readSnapshotText: (snapshotId: string, options?: InvokeOptions) => typedError<SnapshotText, StorageError>(__TAURI_INVOKE("read_snapshot_text", { snapshotId }, options)),
-	saveRecovery: (id: string, documentKind: string, pathHint: string, content: string, replaces: string | null, expectedGeneration: number | null, expectedVault: string | null, options?: InvokeOptions) => typedError<RecoveryEntry, string>(__TAURI_INVOKE("save_recovery", { id, documentKind, pathHint, content, replaces, expectedGeneration, expectedVault }, options)),
-	readRecovery: (id: string, except: string | null, expectedGeneration: number | null, expectedVault: string | null, options?: InvokeOptions) => typedError<RecoveryEntry | null, string>(__TAURI_INVOKE("read_recovery", { id, except, expectedGeneration, expectedVault }, options)),
-	deleteRecovery: (id: string, expectedContentHash: string | null, expectedGeneration: number | null, expectedVault: string | null, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("delete_recovery", { id, expectedContentHash, expectedGeneration, expectedVault }, options)),
-	listRecovery: (expectedGeneration: number | null, expectedVault: string | null, options?: InvokeOptions) => typedError<RecoveryEntry[], string>(__TAURI_INVOKE("list_recovery", { expectedGeneration, expectedVault }, options)),
+	saveRecovery: (id: string, documentKind: string, pathHint: string, content: string, replaces: string | null, expectedGeneration: number | null, expectedVault: string | null, options?: InvokeOptions) => typedError<RecoveryEntry, StorageError>(__TAURI_INVOKE("save_recovery", { id, documentKind, pathHint, content, replaces, expectedGeneration, expectedVault }, options)),
+	readRecovery: (id: string, except: string | null, expectedGeneration: number | null, expectedVault: string | null, options?: InvokeOptions) => typedError<RecoveryEntry | null, StorageError>(__TAURI_INVOKE("read_recovery", { id, except, expectedGeneration, expectedVault }, options)),
+	deleteRecovery: (id: string, expectedContentHash: string | null, expectedGeneration: number | null, expectedVault: string | null, options?: InvokeOptions) => typedError<null, StorageError>(__TAURI_INVOKE("delete_recovery", { id, expectedContentHash, expectedGeneration, expectedVault }, options)),
+	listRecovery: (expectedGeneration: number | null, expectedVault: string | null, options?: InvokeOptions) => typedError<RecoveryEntry[], StorageError>(__TAURI_INVOKE("list_recovery", { expectedGeneration, expectedVault }, options)),
 	/**  Journals that crash recovery could not finish or set aside (see `amby_core::recovery_issues`). */
-	listRecoveryIssues: (vaultPath: string, options?: InvokeOptions) => typedError<RecoveryIssue[], string>(__TAURI_INVOKE("list_recovery_issues", { vaultPath }, options)),
+	listRecoveryIssues: (vaultPath: string, options?: InvokeOptions) => typedError<RecoveryIssue[], StorageError>(__TAURI_INVOKE("list_recovery_issues", { vaultPath }, options)),
 	/**
 	 *  Tries the recovery of the database journals again and returns what is left. Restored files
 	 *  reach the index through the watcher.
 	 */
-	retryRecovery: (vaultPath: string, options?: InvokeOptions) => typedError<RecoveryIssue[], string>(__TAURI_INVOKE("retry_recovery", { vaultPath }, options)),
+	retryRecovery: (vaultPath: string, options?: InvokeOptions) => typedError<RecoveryIssue[], StorageError>(__TAURI_INVOKE("retry_recovery", { vaultPath }, options)),
 	/**
 	 *  Staging files a crash left behind, kept in `.amby/recovery/staging/` (see
 	 *  `amby_core::staging_recovery`).
 	 */
-	listStagingRecovery: (options?: InvokeOptions) => typedError<StagingRecoveryEntry[], string>(__TAURI_INVOKE("list_staging_recovery", undefined, options)),
+	listStagingRecovery: (options?: InvokeOptions) => typedError<StagingRecoveryEntry[], StorageError>(__TAURI_INVOKE("list_staging_recovery", undefined, options)),
 	/**
 	 *  Writes the recovered bytes as a new file next to the original path; never replaces
 	 *  anything and keeps the recovered entry. Returns the vault-relative path of the copy.
 	 */
-	restoreStagingRecoveryCopy: (id: string, options?: InvokeOptions) => typedError<string, string>(__TAURI_INVOKE("restore_staging_recovery_copy", { id }, options)),
+	restoreStagingRecoveryCopy: (id: string, options?: InvokeOptions) => typedError<string, StorageError>(__TAURI_INVOKE("restore_staging_recovery_copy", { id }, options)),
 	/**  Removes one recovered file and its label. The frontend asks the person first. */
-	deleteStagingRecovery: (id: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("delete_staging_recovery", { id }, options)),
+	deleteStagingRecovery: (id: string, options?: InvokeOptions) => typedError<null, StorageError>(__TAURI_INVOKE("delete_staging_recovery", { id }, options)),
 	listTrash: (options?: InvokeOptions) => typedError<TrashEntry[], string>(__TAURI_INVOKE("list_trash", undefined, options)),
 	readTrashPreview: (trashId: string, relativePath: string, options?: InvokeOptions) => typedError<TrashPreview, string>(__TAURI_INVOKE("read_trash_preview", { trashId, relativePath }, options)),
 	restoreTrash: (trashId: string, options?: InvokeOptions) => typedError<MutationOutcome, string>(__TAURI_INVOKE("restore_trash", { trashId }, options)),

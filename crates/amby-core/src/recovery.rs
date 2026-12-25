@@ -1,5 +1,6 @@
 use crate::frontmatter;
 use crate::lock_util::LockExt;
+use crate::recovery_error::RecoveryError;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -95,22 +96,25 @@ fn now_ms() -> u64 {
         .unwrap_or(0)
 }
 
-fn validate_entry(entry: &RecoveryEntry) -> Result<(), String> {
+fn validate_entry(entry: &RecoveryEntry) -> Result<(), RecoveryError> {
     if entry.version != RECOVERY_VERSION {
-        return Err(format!("Unsupported recovery version: {}", entry.version));
+        return Err(RecoveryError::Damaged(format!(
+            "Unsupported recovery version: {}",
+            entry.version
+        )));
     }
     if content_hash(entry.content.as_bytes()) != entry.content_hash {
-        return Err(format!(
+        return Err(RecoveryError::Damaged(format!(
             "Recovery entry {} failed its integrity check",
             entry.id
-        ));
+        )));
     }
     Ok(())
 }
 
-fn read_entry_file(path: &Path) -> Result<RecoveryEntry, String> {
-    let raw = fs::read(path).map_err(|e| e.to_string())?;
-    let entry: RecoveryEntry = serde_json::from_slice(&raw).map_err(|e| e.to_string())?;
+fn read_entry_file(path: &Path) -> Result<RecoveryEntry, RecoveryError> {
+    let raw = fs::read(path)?;
+    let entry: RecoveryEntry = serde_json::from_slice(&raw)?;
     validate_entry(&entry)?;
     Ok(entry)
 }
@@ -148,16 +152,14 @@ pub fn save_recovery(
     path_hint: &str,
     content: &str,
     replaces: Option<&str>,
-) -> Result<RecoveryEntry, String> {
+) -> Result<RecoveryEntry, RecoveryError> {
     let _lock = recovery_io_lock().lock_or_recover();
     if content.len() as u64 > MAX_ENTRY_SIZE_BYTES {
-        return Err(format!(
-            "Recovery draft exceeds maximum allowed size of {MAX_ENTRY_SIZE_BYTES} bytes"
-        ));
+        return Err(RecoveryError::TooLarge);
     }
 
     let root = recovery_root(vault);
-    fs::create_dir_all(&root).map_err(|e| e.to_string())?;
+    fs::create_dir_all(&root)?;
 
     let saved_at_ms = now_ms();
     let hash = content_hash(content.as_bytes());
@@ -172,7 +174,7 @@ pub fn save_recovery(
         content_hash: hash,
     };
 
-    let payload = serde_json::to_vec_pretty(&entry).map_err(|e| e.to_string())?;
+    let payload = serde_json::to_vec_pretty(&entry)?;
     let target = entry_file_path(&root, id);
     if let Ok(existing) = read_entry_file(&target) {
         let own = existing.id == id
@@ -182,8 +184,7 @@ pub fn save_recovery(
             fs::rename(
                 &target,
                 set_aside_path(&root, &existing.id, &existing.content_hash),
-            )
-            .map_err(|e| e.to_string())?;
+            )?;
         }
     }
     frontmatter::atomic_write_bytes(&target, &payload)?;
@@ -208,7 +209,7 @@ pub fn read_recovery(
     vault: &Path,
     id: &str,
     except: Option<&str>,
-) -> Result<Option<RecoveryEntry>, String> {
+) -> Result<Option<RecoveryEntry>, RecoveryError> {
     let _lock = recovery_io_lock().lock_or_recover();
     let root = recovery_root(vault);
     if !root.exists() {
@@ -225,8 +226,7 @@ pub fn read_recovery(
     // The files named after this id first: the current draft and the ones set aside.
     let name = sanitize_id_filename(id);
     let aside = format!("{}~", name.strip_suffix(".json").unwrap_or(&name));
-    let named = fs::read_dir(&root)
-        .map_err(|e| e.to_string())?
+    let named = fs::read_dir(&root)?
         .flatten()
         .filter(|file| {
             let file_name = file.file_name();
@@ -253,7 +253,7 @@ pub fn delete_recovery(
     vault: &Path,
     id: &str,
     expected_content_hash: Option<&str>,
-) -> Result<(), String> {
+) -> Result<(), RecoveryError> {
     let _lock = recovery_io_lock().lock_or_recover();
     let root = recovery_root(vault);
     if !root.exists() {
@@ -286,7 +286,7 @@ pub fn delete_recovery(
 }
 
 /// List all valid, non-expired recovery drafts sorted by saved timestamp descending.
-pub fn list_recovery(vault: &Path) -> Result<Vec<RecoveryEntry>, String> {
+pub fn list_recovery(vault: &Path) -> Result<Vec<RecoveryEntry>, RecoveryError> {
     let _lock = recovery_io_lock().lock_or_recover();
     let root = recovery_root(vault);
     if !root.exists() {
@@ -321,7 +321,7 @@ fn set_unreadable_aside(path: &Path) -> bool {
 
 /// Clean expired entries, set unreadable ones aside and enforce storage limits.
 /// Returns the number of files that are no longer drafts.
-pub fn sweep_expired_recovery(vault: &Path) -> Result<usize, String> {
+pub fn sweep_expired_recovery(vault: &Path) -> Result<usize, RecoveryError> {
     let _lock = recovery_io_lock().lock_or_recover();
     let root = recovery_root(vault);
     if !root.exists() {

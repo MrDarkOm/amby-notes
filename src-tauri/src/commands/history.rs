@@ -8,6 +8,7 @@ use crate::storage_error::StorageError;
 use crate::vault_context::VaultContext;
 use crate::vault_index;
 use crate::watcher::{self, WatcherState};
+use amby_core::file_error::FileError;
 use std::path::{Path, PathBuf};
 
 use super::mutations::{mutation_paths, sync_mutation_result};
@@ -16,20 +17,20 @@ fn scoped_recovery_root(
     context: &VaultContext,
     expected_generation: Option<u64>,
     expected_vault: Option<&str>,
-) -> Result<(std::path::PathBuf, u64), String> {
+) -> Result<(std::path::PathBuf, u64), StorageError> {
     let active = context.conn.lock_or_recover();
     let active = active.as_ref().ok_or("No vault is open")?;
     if let Some(expected) = expected_generation {
         if active.generation != expected {
-            return Err("Recovery draft belongs to an older vault activation".to_string());
+            return Err("Recovery draft belongs to an older vault activation".into());
         }
     }
     if let Some(expected) = expected_vault {
         let expected = Path::new(expected)
             .canonicalize()
-            .map_err(|error| format!("Recovery vault is not accessible: {error}"))?;
+            .map_err(|error| FileError::from(error).context("Recovery vault is not accessible"))?;
         if expected != active.root {
-            return Err("Recovery draft belongs to a different vault".to_string());
+            return Err("Recovery draft belongs to a different vault".into());
         }
     }
     Ok((active.root.clone(), active.generation))
@@ -165,11 +166,11 @@ pub fn save_recovery(
     replaces: Option<String>,
     expected_generation: Option<u64>,
     expected_vault: Option<String>,
-) -> Result<RecoveryEntry, String> {
+) -> Result<RecoveryEntry, StorageError> {
     let _mutation_guard = context.mutation_gate.lock_or_recover();
     let (vault, generation) =
         scoped_recovery_root(&context, expected_generation, expected_vault.as_deref())?;
-    crate::recovery::save_recovery(
+    Ok(crate::recovery::save_recovery(
         &vault,
         generation,
         &id,
@@ -177,7 +178,7 @@ pub fn save_recovery(
         &path_hint,
         &content,
         replaces.as_deref(),
-    )
+    )?)
 }
 
 #[tauri::command]
@@ -188,11 +189,15 @@ pub fn read_recovery(
     except: Option<String>,
     expected_generation: Option<u64>,
     expected_vault: Option<String>,
-) -> Result<Option<RecoveryEntry>, String> {
+) -> Result<Option<RecoveryEntry>, StorageError> {
     let _mutation_guard = context.mutation_gate.lock_or_recover();
     let (vault, _) =
         scoped_recovery_root(&context, expected_generation, expected_vault.as_deref())?;
-    crate::recovery::read_recovery(&vault, &id, except.as_deref())
+    Ok(crate::recovery::read_recovery(
+        &vault,
+        &id,
+        except.as_deref(),
+    )?)
 }
 
 #[tauri::command]
@@ -203,11 +208,15 @@ pub fn delete_recovery(
     expected_content_hash: Option<String>,
     expected_generation: Option<u64>,
     expected_vault: Option<String>,
-) -> Result<(), String> {
+) -> Result<(), StorageError> {
     let _mutation_guard = context.mutation_gate.lock_or_recover();
     let (vault, _) =
         scoped_recovery_root(&context, expected_generation, expected_vault.as_deref())?;
-    crate::recovery::delete_recovery(&vault, &id, expected_content_hash.as_deref())
+    Ok(crate::recovery::delete_recovery(
+        &vault,
+        &id,
+        expected_content_hash.as_deref(),
+    )?)
 }
 
 #[tauri::command]
@@ -216,11 +225,11 @@ pub fn list_recovery(
     context: tauri::State<'_, VaultContext>,
     expected_generation: Option<u64>,
     expected_vault: Option<String>,
-) -> Result<Vec<RecoveryEntry>, String> {
+) -> Result<Vec<RecoveryEntry>, StorageError> {
     let _mutation_guard = context.mutation_gate.lock_or_recover();
     let (vault, _) =
         scoped_recovery_root(&context, expected_generation, expected_vault.as_deref())?;
-    crate::recovery::list_recovery(&vault)
+    Ok(crate::recovery::list_recovery(&vault)?)
 }
 
 /// Staging files a crash left behind, kept in `.amby/recovery/staging/` (see
@@ -229,9 +238,11 @@ pub fn list_recovery(
 #[specta::specta]
 pub fn list_staging_recovery(
     scope: tauri::State<paths::VaultScope>,
-) -> Result<Vec<amby_core::staging_recovery::StagingRecoveryEntry>, String> {
+) -> Result<Vec<amby_core::staging_recovery::StagingRecoveryEntry>, StorageError> {
     let _mutation_guard = scope.mutation_gate.lock_or_recover();
-    amby_core::staging_recovery::list_recovered_staging(&scope.get()?)
+    Ok(amby_core::staging_recovery::list_recovered_staging(
+        &scope.get()?,
+    )?)
 }
 
 /// Journals that crash recovery could not finish or set aside (see `amby_core::recovery_issues`).
@@ -240,7 +251,7 @@ pub fn list_staging_recovery(
 pub fn list_recovery_issues(
     db: tauri::State<'_, VaultContext>,
     vault_path: String,
-) -> Result<Vec<amby_core::recovery_issues::RecoveryIssue>, String> {
+) -> Result<Vec<amby_core::recovery_issues::RecoveryIssue>, StorageError> {
     let _mutation_guard = db.mutation_gate.lock_or_recover();
     Ok(amby_core::recovery_issues::list(&archive_vault(
         &db,
@@ -255,7 +266,7 @@ pub fn list_recovery_issues(
 pub fn retry_recovery(
     db: tauri::State<'_, VaultContext>,
     vault_path: String,
-) -> Result<Vec<amby_core::recovery_issues::RecoveryIssue>, String> {
+) -> Result<Vec<amby_core::recovery_issues::RecoveryIssue>, StorageError> {
     let _mutation_guard = db.mutation_gate.lock_or_recover();
     amby_core::recovery_issues::retry(&archive_vault(&db, &vault_path)?)
 }
@@ -267,9 +278,12 @@ pub fn retry_recovery(
 pub fn restore_staging_recovery_copy(
     scope: tauri::State<paths::VaultScope>,
     id: String,
-) -> Result<String, String> {
+) -> Result<String, StorageError> {
     let _mutation_guard = scope.mutation_gate.lock_or_recover();
-    amby_core::staging_recovery::restore_recovered_staging_copy(&scope.get()?, &id)
+    Ok(amby_core::staging_recovery::restore_recovered_staging_copy(
+        &scope.get()?,
+        &id,
+    )?)
 }
 
 /// Removes one recovered file and its label. The frontend asks the person first.
@@ -278,9 +292,12 @@ pub fn restore_staging_recovery_copy(
 pub fn delete_staging_recovery(
     scope: tauri::State<paths::VaultScope>,
     id: String,
-) -> Result<(), String> {
+) -> Result<(), StorageError> {
     let _mutation_guard = scope.mutation_gate.lock_or_recover();
-    amby_core::staging_recovery::delete_recovered_staging(&scope.get()?, &id)
+    Ok(amby_core::staging_recovery::delete_recovered_staging(
+        &scope.get()?,
+        &id,
+    )?)
 }
 
 #[tauri::command]
