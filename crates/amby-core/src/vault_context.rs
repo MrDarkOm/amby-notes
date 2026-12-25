@@ -421,7 +421,7 @@ pub(crate) fn recover_before_load(root: &Path) -> Result<(Connection, Vec<String
                 property_ops_failed = report.failed;
             }
             Err(error) => {
-                property_ops_failed.push(error);
+                property_ops_failed.push(error.to_string());
             }
         }
         property_groups::check_old_version_on_open(&connection, root);

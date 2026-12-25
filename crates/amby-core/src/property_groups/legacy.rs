@@ -9,6 +9,7 @@ use amby_sync_core::engine::props_groups::{canonical_json, name_key, GroupKind};
 use rusqlite::Connection;
 use serde_json::{Map, Value};
 
+use super::error::PropertyError;
 use super::files::{blake3_hex, classify, put_mark, read_entry, storage_mode, update_entry};
 use super::header::{open_note, same_name, set_look, Look};
 use super::{Diff, LegacyMark, NoteEntry, StorageMode, OLD_VERSION_WARNING};
@@ -74,32 +75,38 @@ pub(super) fn old_file_path(vault: &Path) -> PathBuf {
 
 /// Reads `.amby/properties.json`. `None` when there is none; an error when it cannot be read or
 /// is of another version (З41).
-pub(super) fn read_old_file(vault: &Path) -> Result<Option<OldFile>, String> {
+pub(super) fn read_old_file(vault: &Path) -> Result<Option<OldFile>, PropertyError> {
     let bytes = match fs::read(old_file_path(vault)) {
         Ok(bytes) => bytes,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(error) => return Err(error.to_string()),
+        Err(error) => return Err(error.into()),
     };
-    let value: Value =
-        serde_json::from_slice(&bytes).map_err(|error| format!("properties.json: {error}"))?;
+    let value: Value = serde_json::from_slice(&bytes)
+        .map_err(|error| PropertyError::Damaged(format!("properties.json: {error}")))?;
     let Value::Object(root) = value else {
-        return Err("properties.json is not an object".to_string());
+        return Err(PropertyError::Damaged(
+            "properties.json is not an object".to_string(),
+        ));
     };
     if root.get("version").and_then(Value::as_u64) != Some(1) {
-        return Err("Unsupported properties format version".to_string());
+        return Err(PropertyError::Damaged(
+            "Unsupported properties format version".to_string(),
+        ));
     }
     let mut notes = BTreeMap::new();
     if let Some(Value::Object(map)) = root.get("notes") {
         for (id, list) in map {
             let Value::Array(items) = list else {
-                return Err(format!("properties.json: the note {id} is not a list"));
+                return Err(PropertyError::Damaged(format!(
+                    "properties.json: the note {id} is not a list"
+                )));
             };
             let mut props = Vec::new();
             for item in items {
                 let Value::Object(object) = item else {
-                    return Err(format!(
+                    return Err(PropertyError::Damaged(format!(
                         "properties.json: a property of {id} is not an object"
-                    ));
+                    )));
                 };
                 props.push(object.clone());
             }
@@ -251,13 +258,13 @@ fn memo_path(vault: &Path) -> PathBuf {
 }
 
 /// Remembers the hash of `properties.json` this device has looked at (local, З36).
-pub(super) fn remember_old_file(vault: &Path, bytes: &[u8]) -> Result<(), String> {
+pub(super) fn remember_old_file(vault: &Path, bytes: &[u8]) -> Result<(), PropertyError> {
     let path = memo_path(vault);
     if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+        fs::create_dir_all(parent)?;
     }
     let body = format!("{{\"propertiesHash\":\"{}\"}}\n", blake3_hex(bytes));
-    fs::write(&path, body).map_err(|error| error.to_string())
+    Ok(fs::write(&path, body)?)
 }
 
 /// Forgets the memo (the migration was taken back).
@@ -272,18 +279,18 @@ fn remembered_hash(vault: &Path) -> Option<String> {
 
 /// Did `properties.json` change since this device last looked (hash kept locally in
 /// `.amby/migrations/`)? Drives the warning on the sync screen (З22).
-pub fn properties_json_changed(vault: &Path) -> Result<bool, String> {
+pub fn properties_json_changed(vault: &Path) -> Result<bool, PropertyError> {
     let bytes = match fs::read(old_file_path(vault)) {
         Ok(bytes) => bytes,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
-        Err(error) => return Err(error.to_string()),
+        Err(error) => return Err(error.into()),
     };
     Ok(remembered_hash(vault).as_deref() != Some(blake3_hex(&bytes).as_str()))
 }
 
 // ----- the check (З36, З53) -----
 
-fn all_marks(vault: &Path) -> Result<BTreeMap<String, LegacyMark>, String> {
+fn all_marks(vault: &Path) -> Result<BTreeMap<String, LegacyMark>, PropertyError> {
     let mut marks = BTreeMap::new();
     for digit in "0123456789abcdef".chars() {
         let path = super::files::properties_dir(vault).join(format!("legacy_{digit}.jsonl"));
@@ -308,7 +315,7 @@ fn carry(
     vault: &Path,
     note_id: &str,
     old: Option<&OldProps>,
-) -> Result<Option<NoteEntry>, String> {
+) -> Result<Option<NoteEntry>, PropertyError> {
     let names = header_names_of(conn, vault, note_id);
     let fresh = old.and_then(|list| entry_from_old(note_id, list, names.as_deref()));
     let (_, written) = update_entry(conn, vault, note_id, |current| {
@@ -335,7 +342,10 @@ fn carry(
 /// record over as differences from the template (without values); else a conflict. No mark and an
 /// old record: no line — carry over, a line — a conflict. Marks are refreshed. Values are never
 /// carried (З36).
-pub fn check_old_version_edits(conn: &Connection, vault: &Path) -> Result<LegacyReport, String> {
+pub fn check_old_version_edits(
+    conn: &Connection,
+    vault: &Path,
+) -> Result<LegacyReport, PropertyError> {
     let mut report = LegacyReport::default();
     if storage_mode(vault)? != StorageMode::Groups || !properties_json_changed(vault)? {
         return Ok(report);
@@ -393,12 +403,12 @@ pub fn check_old_version_edits(conn: &Connection, vault: &Path) -> Result<Legacy
 pub fn acknowledge_old_version_edits(
     conn: &Connection,
     vault: &Path,
-) -> Result<LegacyReport, String> {
+) -> Result<LegacyReport, PropertyError> {
     match check_old_version_edits(conn, vault) {
         Ok(report) => Ok(report),
         Err(error) => {
             tracing::warn!(event = "property.old_version_acknowledge_failed", %error);
-            let bytes = fs::read(old_file_path(vault)).map_err(|error| error.to_string())?;
+            let bytes = fs::read(old_file_path(vault))?;
             remember_old_file(vault, &bytes)?;
             Ok(LegacyReport::default())
         }
@@ -411,7 +421,7 @@ pub fn resolve_conflict(
     vault: &Path,
     note_id: &str,
     choice: LegacyChoice,
-) -> Result<(), String> {
+) -> Result<(), PropertyError> {
     let _text_write = crate::paths::hold_text_write(vault)?;
     let old = read_old_file(vault)?;
     let list = old.as_ref().and_then(|file| file.notes.get(note_id));
@@ -436,6 +446,6 @@ pub fn resolve_conflict(
 /// The warning on the sync screen while an old version still writes `properties.json` (З22,
 /// З37): `Some` with [`super::OLD_VERSION_WARNING`] when the file changed since this device last
 /// looked, otherwise `None`.
-pub fn sync_screen_warning(vault: &Path) -> Result<Option<String>, String> {
+pub fn sync_screen_warning(vault: &Path) -> Result<Option<String>, PropertyError> {
     Ok(properties_json_changed(vault)?.then(|| OLD_VERSION_WARNING.to_string()))
 }

@@ -1,4 +1,4 @@
-import { commands } from "../bindings"
+import { commands, type StorageError } from "../bindings"
 import { unwrapCommand, type Result } from "./ipc-result"
 import { logger } from "../logger"
 import type {
@@ -34,7 +34,7 @@ export const upsertCustomProperty = (
 }
 // Commands of the new format of the properties, by the name of the property (docs/sync-plan.md,
 // З60). They exist in the desktop application only; the browser keeps the old contract below.
-const byName = <T>(command: () => Promise<Result<T, string>>): Promise<T> => {
+const byName = <T>(command: () => Promise<Result<T, StorageError>>): Promise<T> => {
   if (!isTauri()) return Promise.reject(new Error("Properties by name need the desktop app"))
   return unwrapCommand<T>(command())
 }

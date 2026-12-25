@@ -6,6 +6,7 @@ use std::path::Path;
 
 use rusqlite::{params, Connection, OptionalExtension};
 
+use super::error::PropertyError;
 use super::files::{self, all_groups, storage_mode};
 use super::header::{
     base_look, fits_type, look_of, open_note, options_of, outside_options, resolve, same_name,
@@ -304,7 +305,7 @@ pub(super) fn build_panel(
 pub(super) fn group_state(
     vault: &Path,
     note_id: &str,
-) -> Result<(Option<NoteEntry>, GroupState), String> {
+) -> Result<(Option<NoteEntry>, GroupState), PropertyError> {
     match storage_mode(vault)? {
         StorageMode::Legacy => Ok((None, GroupState::default())),
         StorageMode::Newer => Ok((
@@ -341,7 +342,7 @@ pub(super) fn group_state(
 
 /// The panel of a note. Reads only: never writes (З8). While the vault is not migrated, or cannot
 /// be, or is of a newer format, the whole panel is for reading only (З57, З59).
-pub fn panel(conn: &Connection, vault: &Path, note_id: &str) -> Result<Panel, String> {
+pub fn panel(conn: &Connection, vault: &Path, note_id: &str) -> Result<Panel, PropertyError> {
     let read_only = storage_mode(vault)? != StorageMode::Groups;
     let (entry, state) = group_state(vault, note_id)?;
     let Ok(access) = open_note(conn, vault, note_id) else {
@@ -369,7 +370,7 @@ const DORMANT_POSITION: i64 = -1;
 
 /// Replaces the rows of a note in `note_custom_properties` with what the panel shows: the
 /// properties with the value of the header (З23), the sleeping records with their last value.
-fn store_rows(conn: &Connection, note_id: &str, panel: &Panel) -> Result<(), String> {
+fn store_rows(conn: &Connection, note_id: &str, panel: &Panel) -> Result<(), PropertyError> {
     let remembered: Vec<(String, String)> = panel
         .dormant
         .iter()
@@ -383,8 +384,7 @@ fn store_rows(conn: &Connection, note_id: &str, panel: &Panel) -> Result<(), Str
     conn.execute(
         "DELETE FROM note_custom_properties WHERE note_id = ?1",
         [note_id],
-    )
-    .map_err(|error| error.to_string())?;
+    )?;
     let insert = |name: &str, icon: &str, ty: &str, value: &str, settings: &str, position: i64| {
         conn.execute(
             r#"INSERT OR REPLACE INTO note_custom_properties
@@ -420,7 +420,11 @@ fn store_rows(conn: &Connection, note_id: &str, panel: &Panel) -> Result<(), Str
 
 /// Rebuilds the cache of one note from its file, the template and its record (З23). Does nothing
 /// when the vault is not in the groups format yet (З38).
-pub(super) fn refresh_cache(conn: &Connection, vault: &Path, note_id: &str) -> Result<(), String> {
+pub(super) fn refresh_cache(
+    conn: &Connection,
+    vault: &Path,
+    note_id: &str,
+) -> Result<(), PropertyError> {
     if storage_mode(vault)? != StorageMode::Groups {
         return Ok(());
     }
@@ -433,12 +437,11 @@ pub(super) fn refresh_cache(conn: &Connection, vault: &Path, note_id: &str) -> R
 
 /// Rebuilds the SQLite table `note_custom_properties` from the files, the template and the
 /// headers; `value` is the one of the header. Migrates and deletes nothing (З23).
-pub fn rebuild_cache(conn: &Connection, vault: &Path) -> Result<(), String> {
+pub fn rebuild_cache(conn: &Connection, vault: &Path) -> Result<(), PropertyError> {
     if storage_mode(vault)? != StorageMode::Groups {
         return Ok(());
     }
-    conn.execute("DELETE FROM note_custom_properties", [])
-        .map_err(|error| error.to_string())?;
+    conn.execute("DELETE FROM note_custom_properties", [])?;
     let known = |id: &str| -> bool {
         conn.query_row("SELECT 1 FROM notes WHERE id = ?1", [id], |_| Ok(()))
             .optional()

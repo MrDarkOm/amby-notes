@@ -639,7 +639,7 @@ pub fn restore_deleted_note(
     let index_result =
         vault_index::upsert_note_index(conn, &conn.root, &request.note_id, &body, &path)
             .map_err(String::from)
-            .and_then(|_| property_groups::restore_cache_any(conn, &conn.root));
+            .and_then(|_| Ok(property_groups::restore_cache_any(conn, &conn.root)?));
     let path_string = path.to_string_lossy().to_string();
     drop(conn_guard);
 
@@ -747,11 +747,11 @@ pub fn get_note_properties(
 pub fn backup_custom_properties(
     db: tauri::State<'_, VaultContext>,
     note_id: String,
-) -> Result<String, String> {
+) -> Result<String, StorageError> {
     let _mutation_guard = db.mutation_gate.lock_or_recover();
     let conn_guard = db.conn.lock_or_recover();
     let conn = conn_guard.as_ref().ok_or("No vault open")?;
-    property_groups::backup_if_any(conn, &conn.root, &note_id)
+    Ok(property_groups::backup_if_any(conn, &conn.root, &note_id)?)
 }
 
 #[tauri::command]

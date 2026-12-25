@@ -9,6 +9,7 @@ use rusqlite::{Connection, OptionalExtension};
 use serde_json::json;
 use ulid::Ulid;
 
+use super::error::PropertyError;
 use super::files::{all_groups, read_entry, require_groups, update_entry};
 use super::header::{is_reserved, open_note};
 use super::panel::{refresh_cache, resolve_note};
@@ -22,7 +23,7 @@ pub(super) fn write_backup(
     note_id: &str,
     entry: &NoteEntry,
     status: &str,
-) -> Result<String, String> {
+) -> Result<String, PropertyError> {
     let path = vault
         .join(".amby")
         .join("property-backups")
@@ -30,7 +31,7 @@ pub(super) fn write_backup(
         .join(format!("{}.json", Ulid::generate()));
     let created_at_ms = SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map_err(|error| error.to_string())?
+        .map_err(|error| PropertyError::Refused(error.to_string()))?
         .as_millis() as u64;
     let body = json!({
         "format": "amby-note-property-backup",
@@ -40,33 +41,40 @@ pub(super) fn write_backup(
         "createdAtMs": created_at_ms,
         "entry": entry,
     });
-    let mut bytes = serde_json::to_vec_pretty(&body).map_err(|error| error.to_string())?;
+    let mut bytes = serde_json::to_vec_pretty(&body)?;
     bytes.push(b'\n');
     frontmatter::atomic_write_bytes_new(&path, &bytes)
-        .map_err(|error| format!("Failed to create property backup: {error:?}"))?;
+        .map_err(|error| PropertyError::not_created("Failed to create property backup", error))?;
     path.strip_prefix(vault)
         .unwrap_or(&path)
         .to_str()
         .map(|text| text.replace('\\', "/"))
-        .ok_or_else(|| "Property backup path is not valid UTF-8".to_string())
+        .ok_or_else(|| {
+            PropertyError::Refused("Property backup path is not valid UTF-8".to_string())
+        })
 }
 
 /// A copy in `property-backups/` (as now), then the line leaves the file; returns the relative
 /// path of the copy (З27).
-pub fn backup_and_clear(conn: &Connection, vault: &Path, note_id: &str) -> Result<String, String> {
+pub fn backup_and_clear(
+    conn: &Connection,
+    vault: &Path,
+    note_id: &str,
+) -> Result<String, PropertyError> {
     crate::index::identity::ensure_unique_identity(conn, note_id)?;
     require_groups(vault)?;
     // The copy is of the very line that leaves the file.
     let _text_write = crate::paths::hold_text_write(vault)?;
     // A malformed header stops the clearing, as before.
     open_note(conn, vault, note_id)?;
-    let entry = read_entry(vault, note_id)?
-        .ok_or_else(|| "Note has no custom properties to back up".to_string())?;
+    let entry = read_entry(vault, note_id)?.ok_or_else(|| {
+        PropertyError::Refused("Note has no custom properties to back up".to_string())
+    })?;
     let copy = write_backup(vault, note_id, &entry, "backedUp")?;
     if let Err(error) = update_entry(conn, vault, note_id, |_| Ok(None)) {
-        return Err(format!(
+        return Err(PropertyError::Refused(format!(
             "Property backup was created at {copy}, but active properties could not be cleared: {error}"
-        ));
+        )));
     }
     let _ = refresh_cache(conn, vault, note_id);
     Ok(copy)
@@ -75,7 +83,11 @@ pub fn backup_and_clear(conn: &Connection, vault: &Path, note_id: &str) -> Resul
 /// Like [`backup_and_clear`], but a note with no recorded look (its properties are plain keys of the
 /// header, which are never touched) has nothing to back up: that is an empty answer, not a failure.
 /// A move into a database asks for this after it carried the properties over.
-pub fn backup_if_any(conn: &Connection, vault: &Path, note_id: &str) -> Result<String, String> {
+pub fn backup_if_any(
+    conn: &Connection,
+    vault: &Path,
+    note_id: &str,
+) -> Result<String, PropertyError> {
     crate::index::identity::ensure_unique_identity(conn, note_id)?;
     require_groups(vault)?;
     if read_entry(vault, note_id)?.is_none() {
@@ -108,7 +120,7 @@ fn same_content(a: &NoteEntry, b: &NoteEntry) -> bool {
 
 /// Lines whose note got another `amby-id` at the same path while the old id is nowhere else, and
 /// whose new id has no line or an equal one (without `hint`) (З11, З35).
-pub fn rebind_offers(conn: &Connection, vault: &Path) -> Result<Vec<RebindOffer>, String> {
+pub fn rebind_offers(conn: &Connection, vault: &Path) -> Result<Vec<RebindOffer>, PropertyError> {
     let mut offers = Vec::new();
     for (entries, _) in all_groups(vault)? {
         for entry in entries {
@@ -124,8 +136,7 @@ pub fn rebind_offers(conn: &Connection, vault: &Path) -> Result<Vec<RebindOffer>
                     [path.as_str(), entry.id.as_str()],
                     |row| row.get(0),
                 )
-                .optional()
-                .map_err(|error| error.to_string())?;
+                .optional()?;
             let Some(new_id) = new_id else {
                 continue;
             };
@@ -150,7 +161,12 @@ pub fn rebind_offers(conn: &Connection, vault: &Path) -> Result<Vec<RebindOffer>
 /// On consent: the whole line moves to the group of the new id (possibly the same file); a copy
 /// of the old one goes to `property-backups/`, then the old line is removed. A repeat after a
 /// crash finishes it (З35, З55).
-pub fn rebind(conn: &Connection, vault: &Path, old_id: &str, new_id: &str) -> Result<(), String> {
+pub fn rebind(
+    conn: &Connection,
+    vault: &Path,
+    old_id: &str,
+    new_id: &str,
+) -> Result<(), PropertyError> {
     require_groups(vault)?;
     let _text_write = crate::paths::hold_text_write(vault)?;
     let old = read_entry(vault, old_id)?;
@@ -159,12 +175,16 @@ pub fn rebind(conn: &Connection, vault: &Path, old_id: &str, new_id: &str) -> Re
         return if theirs.is_some() {
             Ok(())
         } else {
-            Err("There is no record to bind".to_string())
+            Err(PropertyError::Refused(
+                "There is no record to bind".to_string(),
+            ))
         };
     };
     match &theirs {
         Some(theirs) if !same_content(theirs, &old) => {
-            return Err("The new id has another record already".to_string());
+            return Err(PropertyError::Refused(
+                "The new id has another record already".to_string(),
+            ));
         }
         Some(_) => {}
         None => {
@@ -181,7 +201,7 @@ pub fn rebind(conn: &Connection, vault: &Path, old_id: &str, new_id: &str) -> Re
 
 /// The inspection of the properties of a vault (З10): walks the files, which is the only full
 /// walk besides the rebuild and the migration (З56). Reads only.
-pub fn inspect(conn: &Connection, vault: &Path) -> Result<Inspection, String> {
+pub fn inspect(conn: &Connection, vault: &Path) -> Result<Inspection, PropertyError> {
     let mut report = Inspection::default();
     if super::files::storage_mode(vault)? != super::StorageMode::Groups {
         return Ok(report);
@@ -232,14 +252,16 @@ pub fn inspect(conn: &Connection, vault: &Path) -> Result<Inspection, String> {
 }
 
 /// «Удалить» an orphan line from the inspection: a copy in `property-backups/` first (З34).
-pub fn delete_orphan(conn: &Connection, vault: &Path, note_id: &str) -> Result<(), String> {
+pub fn delete_orphan(conn: &Connection, vault: &Path, note_id: &str) -> Result<(), PropertyError> {
     require_groups(vault)?;
     let _text_write = crate::paths::hold_text_write(vault)?;
     if note_exists(conn, note_id) {
-        return Err("The note exists; its properties are not orphans".to_string());
+        return Err(PropertyError::Refused(
+            "The note exists; its properties are not orphans".to_string(),
+        ));
     }
-    let entry =
-        read_entry(vault, note_id)?.ok_or_else(|| "There is no record to delete".to_string())?;
+    let entry = read_entry(vault, note_id)?
+        .ok_or_else(|| PropertyError::Refused("There is no record to delete".to_string()))?;
     write_backup(vault, note_id, &entry, "deleted")?;
     update_entry(conn, vault, note_id, |_| Ok(None))?;
     Ok(())

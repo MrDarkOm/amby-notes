@@ -6,7 +6,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import i18n from "@/lib/i18n"
-import { desktopOperationError } from "@/lib/storage/operation-error"
+import { typedOperationError } from "@/lib/storage/operation-error"
 import type { CustomProperty } from "@/lib/storage"
 import type { DocumentProperties } from "../panel-registry"
 import { InfoPanel } from "./info-panel"
@@ -112,7 +112,10 @@ describe("a new property with a name the note has", () => {
       [],
       null,
       vi.fn(async () => {
-        throw desktopOperationError("propertyExists")
+        throw typedOperationError({
+          code: "propertyExists",
+          detail: "A property named mood exists already",
+        })
       }),
     )
     type("mood")

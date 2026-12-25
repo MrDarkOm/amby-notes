@@ -4,7 +4,7 @@
 //!
 //! Commands translated so far: `create_note`, `create_folder`, `create_file`, `rename_item`,
 //! `move_item`, `delete_item`, `archive_item`, opening a vault, reading and searching notes, the AI
-//! chats and consents, the ID migrations. The rest still send a bare string.
+//! chats and consents, the ID migrations, the version history, the properties of notes. The rest still send a bare string.
 
 use serde::Serialize;
 
@@ -13,6 +13,8 @@ use serde::Serialize;
 pub enum StorageErrorCode {
     NotFound,
     AlreadyExists,
+    /// A new property has a name the note has already: nothing was written.
+    PropertyExists,
     PermissionDenied,
     InvalidPath,
     Failed,

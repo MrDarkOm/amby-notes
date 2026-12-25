@@ -17,6 +17,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 mod edits;
+mod error;
 mod files;
 mod header;
 mod identity;
@@ -310,6 +311,7 @@ pub struct Inspection {
 }
 
 pub use edits::*;
+pub use error::PropertyError;
 pub use files::*;
 pub use header::look_for_view;
 #[allow(unused_imports)]

@@ -10,7 +10,7 @@ import { usePropertyMigrationStore } from "../note-notices/use-property-migratio
 import { useDocStore } from "../use-doc-store"
 import { useVaultStore } from "../use-vault-store"
 import { usePropertyActions } from "./use-property-actions"
-import { desktopOperationError } from "@/lib/storage/operation-error"
+import { typedOperationError } from "@/lib/storage/operation-error"
 
 vi.mock("@/lib/storage", async (original) => ({
   ...(await original<typeof import("@/lib/storage")>()),
@@ -101,7 +101,7 @@ describe("properties and the notices", () => {
       ],
     }
     vi.mocked(storage.renameProperty).mockRejectedValueOnce(
-      desktopOperationError("No such property: Статус"),
+      typedOperationError({ code: "notFound", detail: "No such property: Статус" }),
     )
     vi.mocked(storage.getNoteProperties).mockResolvedValue(changed)
     const hook = open()
@@ -124,6 +124,17 @@ describe("properties and the notices", () => {
     expect(useNoteNoticesStore.getState().propertyFailed.note).toBeTruthy()
     expect(hook.result.current.propertyError).toBeNull()
   })
+
+  it("a rename to a name the note has already is said by the card of the note", async () => {
+    vi.mocked(storage.renameProperty).mockRejectedValueOnce(
+      typedOperationError({ code: "alreadyExists", detail: "A property named Б exists already" }),
+    )
+    const hook = open()
+    await act(async () => {
+      await hook.result.current.handleRenameProperty("А", "Б").catch(() => undefined)
+    })
+    expect(useNoteNoticesStore.getState().propertyFailed.note).toBeTruthy()
+  })
 })
 
 describe("a new property whose name the note has already", () => {
@@ -134,7 +145,10 @@ describe("a new property whose name the note has already", () => {
       properties: [{ key: "mood", value: "calm", valueKind: "text" }],
     }
     vi.mocked(storage.getNoteProperties).mockResolvedValue(inFile)
-    const refused = desktopOperationError("propertyExists")
+    const refused = typedOperationError({
+      code: "propertyExists",
+      detail: "A property named mood exists already",
+    })
     vi.mocked(storage.createProperty).mockRejectedValueOnce(refused)
     const hook = open()
     const property = { id: "", name: "mood", icon: "", propertyType: "text", settings: "" }

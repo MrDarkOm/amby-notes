@@ -118,7 +118,10 @@ fn a_property_is_not_created_over_a_key_the_header_has_already() {
         let before = fx.snapshot();
         let refused = create_property(&fx.conn, &fx.vault, &note, design(name), "new")
             .expect_err(&format!("{name:?} over {header:?}"));
-        assert!(is_name_taken(&refused), "{header:?}: {refused}");
+        assert!(
+            matches!(refused, PropertyError::NameTaken(_)),
+            "{header:?}: {refused}"
+        );
         assert_eq!(
             fx.snapshot(),
             before,
@@ -131,10 +134,7 @@ fn a_property_is_not_created_over_a_key_the_header_has_already() {
     fx.note(&note, "N.md", "заказчик: x\n");
     create_property(&fx.conn, &fx.vault, &note, design("Заказчик"), "y").unwrap();
     let reserved = create_property(&fx.conn, &fx.vault, &note, design("amby-x"), "").unwrap_err();
-    assert!(!is_name_taken(&reserved));
-    assert!(!is_name_taken(
-        "No such property: A property named x exists already"
-    ));
+    assert!(matches!(reserved, PropertyError::InvalidName(_)));
 }
 
 #[test]

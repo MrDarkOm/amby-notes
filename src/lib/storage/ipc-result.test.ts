@@ -44,8 +44,13 @@ describe("unwrapCommandResult", () => {
   })
 
   it("knows a property name the note has already by its code alone", () => {
-    expect(desktopOperationError("propertyExists").code).toBe("propertyExists")
-    expect(desktopOperationError("No such property: propertyExists").code).toBe("notFound")
+    for (const code of ["propertyExists", "notFound"])
+      expect(() =>
+        unwrapCommandResult({
+          status: "error",
+          error: { code, detail: "No such property: propertyExists" },
+        } as never),
+      ).toThrowError(expect.objectContaining({ code }))
   })
 
   it("takes the category from the typed code when the command sends one", () => {

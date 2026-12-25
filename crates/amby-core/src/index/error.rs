@@ -4,6 +4,7 @@
 use crate::atomic_fs::ReplaceError;
 use crate::file_error::FileError;
 use crate::history_error::HistoryError;
+use crate::property_groups::PropertyError;
 use crate::storage_error::{StorageError, StorageErrorCode};
 
 #[derive(Debug)]
@@ -25,6 +26,7 @@ pub enum IndexError {
     File(FileError),
     /// The version of a note was not kept, so the note was not written.
     History(HistoryError),
+    Properties(PropertyError),
     /// The sentence of a shared helper (frontmatter).
     Helper(String),
 }
@@ -34,6 +36,7 @@ impl std::fmt::Display for IndexError {
         match self {
             Self::File(error) => write!(formatter, "{error}"),
             Self::History(error) => write!(formatter, "{error}"),
+            Self::Properties(error) => write!(formatter, "{error}"),
             Self::Sqlite(error) => write!(formatter, "{error}"),
             Self::Io(error) => write!(formatter, "{error}"),
             Self::NoteNotFound(id) => write!(formatter, "Note not found: {id}"),
@@ -67,6 +70,12 @@ impl From<FileError> for IndexError {
 impl From<HistoryError> for IndexError {
     fn from(error: HistoryError) -> Self {
         Self::History(error)
+    }
+}
+
+impl From<PropertyError> for IndexError {
+    fn from(error: PropertyError) -> Self {
+        Self::Properties(error)
     }
 }
 
@@ -121,6 +130,7 @@ impl From<IndexError> for StorageError {
         let code = match error {
             IndexError::File(error) => return error.into(),
             IndexError::History(error) => return error.into(),
+            IndexError::Properties(error) => return error.into(),
             IndexError::Io(error) => return StorageError::from_io(&error),
             IndexError::Helper(sentence) => return sentence.into(),
             IndexError::NoteNotFound(_) => StorageErrorCode::NotFound,

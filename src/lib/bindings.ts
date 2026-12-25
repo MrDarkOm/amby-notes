@@ -139,48 +139,48 @@ export const commands = {
 	restoreDeletedNote: (request: RestoreDeletedNoteRequest, options?: InvokeOptions) => typedError<WriteNoteOutcome, WriteNoteError>(__TAURI_INVOKE("restore_deleted_note", { request }, options)),
 	getNoteMetadata: (noteId: string, options?: InvokeOptions) => typedError<NoteMetadata, string>(__TAURI_INVOKE("get_note_metadata", { noteId }, options)),
 	getNoteProperties: (noteId: string, options?: InvokeOptions) => typedError<NoteProperties, StorageError>(__TAURI_INVOKE("get_note_properties", { noteId }, options)),
-	backupCustomProperties: (noteId: string, options?: InvokeOptions) => typedError<string, string>(__TAURI_INVOKE("backup_custom_properties", { noteId }, options)),
+	backupCustomProperties: (noteId: string, options?: InvokeOptions) => typedError<string, StorageError>(__TAURI_INVOKE("backup_custom_properties", { noteId }, options)),
 	listPropertyTemplate: (options?: InvokeOptions) => __TAURI_INVOKE<PropertyTemplate>("list_property_template", undefined, options),
-	getPropertyPanel: (noteId: string, options?: InvokeOptions) => typedError<PropertyPanel, string>(__TAURI_INVOKE("get_property_panel", { noteId }, options)),
-	restoreDormantProperty: (noteId: string, name: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("restore_dormant_property", { noteId, name }, options)),
-	purgeDormantProperty: (noteId: string, name: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("purge_dormant_property", { noteId, name }, options)),
-	acceptPropertyRenameHint: (noteId: string, hint: RenameHintView, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("accept_property_rename_hint", { noteId, hint }, options)),
-	dismissPropertyRenameHint: (noteId: string, hint: RenameHintView, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("dismiss_property_rename_hint", { noteId, hint }, options)),
-	propertyStorageStatus: (options?: InvokeOptions) => typedError<PropertyStorageStatus, string>(__TAURI_INVOKE("property_storage_status", undefined, options)),
+	getPropertyPanel: (noteId: string, options?: InvokeOptions) => typedError<PropertyPanel, StorageError>(__TAURI_INVOKE("get_property_panel", { noteId }, options)),
+	restoreDormantProperty: (noteId: string, name: string, options?: InvokeOptions) => typedError<null, StorageError>(__TAURI_INVOKE("restore_dormant_property", { noteId, name }, options)),
+	purgeDormantProperty: (noteId: string, name: string, options?: InvokeOptions) => typedError<null, StorageError>(__TAURI_INVOKE("purge_dormant_property", { noteId, name }, options)),
+	acceptPropertyRenameHint: (noteId: string, hint: RenameHintView, options?: InvokeOptions) => typedError<null, StorageError>(__TAURI_INVOKE("accept_property_rename_hint", { noteId, hint }, options)),
+	dismissPropertyRenameHint: (noteId: string, hint: RenameHintView, options?: InvokeOptions) => typedError<null, StorageError>(__TAURI_INVOKE("dismiss_property_rename_hint", { noteId, hint }, options)),
+	propertyStorageStatus: (options?: InvokeOptions) => typedError<PropertyStorageStatus, StorageError>(__TAURI_INVOKE("property_storage_status", undefined, options)),
 	/**
 	 *  The first opening of the vault by the new version migrates the properties by itself, with no
 	 *  question; asked again it has nothing to do (З57, З59). Nothing is written when it does not
 	 *  migrate.
 	 */
-	openVaultProperties: (options?: InvokeOptions) => typedError<OpenPropertiesView, string>(__TAURI_INVOKE("open_vault_properties", undefined, options)),
+	openVaultProperties: (options?: InvokeOptions) => typedError<OpenPropertiesView, StorageError>(__TAURI_INVOKE("open_vault_properties", undefined, options)),
 	/**  «Взять значение из старого файла»: an ordinary edit of the value (З58, З1). */
-	takePropertyFileValue: (noteId: string, fileName: string, name: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("take_property_file_value", { noteId, fileName, name }, options)),
+	takePropertyFileValue: (noteId: string, fileName: string, name: string, options?: InvokeOptions) => typedError<null, StorageError>(__TAURI_INVOKE("take_property_file_value", { noteId, fileName, name }, options)),
 	/**
 	 *  A new property: the key goes into the header, the look into the record if it differs. A name
 	 *  the note has already is refused with the code `propertyExists` and nothing is written.
 	 */
-	createNoteProperty: (noteId: string, name: string, icon: string, propertyType: string, settings: string, value: string, options?: InvokeOptions) => typedError<string, string>(__TAURI_INVOKE("create_note_property", { noteId, name, icon, propertyType, settings, value }, options)),
-	renameNoteProperty: (noteId: string, name: string, newName: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("rename_note_property", { noteId, name, newName }, options)),
-	changeNotePropertyType: (noteId: string, name: string, propertyType: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("change_note_property_type", { noteId, name, propertyType }, options)),
-	setNotePropertyAppearance: (noteId: string, name: string, icon: string | null, settings: string | null, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("set_note_property_appearance", { noteId, name, icon, settings }, options)),
-	setNotePropertyValue: (noteId: string, name: string, value: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("set_note_property_value", { noteId, name, value }, options)),
+	createNoteProperty: (noteId: string, name: string, icon: string, propertyType: string, settings: string, value: string, options?: InvokeOptions) => typedError<string, StorageError>(__TAURI_INVOKE("create_note_property", { noteId, name, icon, propertyType, settings, value }, options)),
+	renameNoteProperty: (noteId: string, name: string, newName: string, options?: InvokeOptions) => typedError<null, StorageError>(__TAURI_INVOKE("rename_note_property", { noteId, name, newName }, options)),
+	changeNotePropertyType: (noteId: string, name: string, propertyType: string, options?: InvokeOptions) => typedError<null, StorageError>(__TAURI_INVOKE("change_note_property_type", { noteId, name, propertyType }, options)),
+	setNotePropertyAppearance: (noteId: string, name: string, icon: string | null, settings: string | null, options?: InvokeOptions) => typedError<null, StorageError>(__TAURI_INVOKE("set_note_property_appearance", { noteId, name, icon, settings }, options)),
+	setNotePropertyValue: (noteId: string, name: string, value: string, options?: InvokeOptions) => typedError<null, StorageError>(__TAURI_INVOKE("set_note_property_value", { noteId, name, value }, options)),
 	/**  Writes the app-owned `amby-pages` flag, or removes it for `null` (note pages view). */
-	setNotePagesFlag: (noteId: string, flag: boolean | null, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("set_note_pages_flag", { noteId, flag }, options)),
-	setNotePropertyList: (noteId: string, name: string, items: string[], options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("set_note_property_list", { noteId, name, items }, options)),
-	reorderNoteProperties: (noteId: string, names: string[], options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("reorder_note_properties", { noteId, names }, options)),
-	deleteNoteProperty: (noteId: string, name: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("delete_note_property", { noteId, name }, options)),
-	rollbackPropertiesMigration: (migrationId: string, options?: InvokeOptions) => typedError<RollbackView, string>(__TAURI_INVOKE("rollback_properties_migration", { migrationId }, options)),
-	checkOldVersionPropertyEdits: (options?: InvokeOptions) => typedError<OldVersionReport, string>(__TAURI_INVOKE("check_old_version_property_edits", undefined, options)),
+	setNotePagesFlag: (noteId: string, flag: boolean | null, options?: InvokeOptions) => typedError<null, StorageError>(__TAURI_INVOKE("set_note_pages_flag", { noteId, flag }, options)),
+	setNotePropertyList: (noteId: string, name: string, items: string[], options?: InvokeOptions) => typedError<null, StorageError>(__TAURI_INVOKE("set_note_property_list", { noteId, name, items }, options)),
+	reorderNoteProperties: (noteId: string, names: string[], options?: InvokeOptions) => typedError<null, StorageError>(__TAURI_INVOKE("reorder_note_properties", { noteId, names }, options)),
+	deleteNoteProperty: (noteId: string, name: string, options?: InvokeOptions) => typedError<null, StorageError>(__TAURI_INVOKE("delete_note_property", { noteId, name }, options)),
+	rollbackPropertiesMigration: (migrationId: string, options?: InvokeOptions) => typedError<RollbackView, StorageError>(__TAURI_INVOKE("rollback_properties_migration", { migrationId }, options)),
+	checkOldVersionPropertyEdits: (options?: InvokeOptions) => typedError<OldVersionReport, StorageError>(__TAURI_INVOKE("check_old_version_property_edits", undefined, options)),
 	/**
 	 *  «Понятно» on the card about an old version: the same check, and when it cannot run the
 	 *  current `properties.json` is remembered anyway. Conflicts are returned, never hidden.
 	 */
-	acknowledgeOldVersionProperties: (options?: InvokeOptions) => typedError<OldVersionReport, string>(__TAURI_INVOKE("acknowledge_old_version_properties", undefined, options)),
-	resolveOldVersionPropertyConflict: (noteId: string, keepHere: boolean, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("resolve_old_version_property_conflict", { noteId, keepHere }, options)),
-	inspectProperties: (options?: InvokeOptions) => typedError<PropertyInspection, string>(__TAURI_INVOKE("inspect_properties", undefined, options)),
-	listPropertyRebindOffers: (options?: InvokeOptions) => typedError<RebindOfferView[], string>(__TAURI_INVOKE("list_property_rebind_offers", undefined, options)),
-	rebindNoteProperties: (oldId: string, newId: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("rebind_note_properties", { oldId, newId }, options)),
-	deleteOrphanProperties: (noteId: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("delete_orphan_properties", { noteId }, options)),
+	acknowledgeOldVersionProperties: (options?: InvokeOptions) => typedError<OldVersionReport, StorageError>(__TAURI_INVOKE("acknowledge_old_version_properties", undefined, options)),
+	resolveOldVersionPropertyConflict: (noteId: string, keepHere: boolean, options?: InvokeOptions) => typedError<null, StorageError>(__TAURI_INVOKE("resolve_old_version_property_conflict", { noteId, keepHere }, options)),
+	inspectProperties: (options?: InvokeOptions) => typedError<PropertyInspection, StorageError>(__TAURI_INVOKE("inspect_properties", undefined, options)),
+	listPropertyRebindOffers: (options?: InvokeOptions) => typedError<RebindOfferView[], StorageError>(__TAURI_INVOKE("list_property_rebind_offers", undefined, options)),
+	rebindNoteProperties: (oldId: string, newId: string, options?: InvokeOptions) => typedError<null, StorageError>(__TAURI_INVOKE("rebind_note_properties", { oldId, newId }, options)),
+	deleteOrphanProperties: (noteId: string, options?: InvokeOptions) => typedError<null, StorageError>(__TAURI_INVOKE("delete_orphan_properties", { noteId }, options)),
 	listTags: (options?: InvokeOptions) => typedError<TagEntry[], StorageError>(__TAURI_INVOKE("list_tags", undefined, options)),
 	searchNotes: (query: string, options?: InvokeOptions) => typedError<SearchResult[], StorageError>(__TAURI_INVOKE("search_notes", { query }, options)),
 	getLinkGraph: (options?: InvokeOptions) => typedError<LinkGraph, StorageError>(__TAURI_INVOKE("get_link_graph", undefined, options)),
@@ -3306,7 +3306,9 @@ export type StorageError = {
 	detail: string,
 };
 
-export type StorageErrorCode = "notFound" | "alreadyExists" | "permissionDenied" | "invalidPath" | "failed" | 
+export type StorageErrorCode = "notFound" | "alreadyExists" | 
+/**  A new property has a name the note has already: nothing was written. */
+"propertyExists" | "permissionDenied" | "invalidPath" | "failed" | 
 /**  An undo found the item gone from where the operation left it, or its old place taken. */
 "undoItemMoved" | 
 /**  An undo found a note the operation rewrote changed since. */

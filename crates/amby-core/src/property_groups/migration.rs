@@ -11,6 +11,7 @@ use rusqlite::{Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use ulid::Ulid;
 
+use super::error::PropertyError;
 use super::files::{
     blake3_hex, canonical_line, layout_path, layout_text, legacy_path, properties_dir,
     storage_mode, write_line,
@@ -22,6 +23,7 @@ use super::legacy::{
 };
 use super::{Hint, KeyMatch, LegacyMark, StorageMode, OLD_VERSION_WARNING};
 use crate::atomic_fs::{replace_bytes, write_bytes_over, ReplaceError};
+use crate::file_error::FileError;
 use crate::frontmatter::{self, HeaderKeys};
 use crate::property_template::TEMPLATE_VERSION;
 
@@ -185,12 +187,12 @@ fn same_value(file_value: &str, property_type: &str, header_value: &str) -> bool
     }
 }
 
-fn find_note_path(conn: &Connection, id: &str) -> Result<Option<String>, String> {
+fn find_note_path(conn: &Connection, id: &str) -> Result<Option<String>, PropertyError> {
     conn.query_row("SELECT path FROM notes WHERE id = ?1", [id], |row| {
         row.get(0)
     })
     .optional()
-    .map_err(|error| error.to_string())
+    .map_err(PropertyError::from)
 }
 
 /// Can the note be trusted with a header edit (З25)?
@@ -217,7 +219,7 @@ fn touch_state(
     }
 }
 
-fn build_plan(conn: &Connection, vault: &Path, old: &OldFile) -> Result<Plan, String> {
+fn build_plan(conn: &Connection, vault: &Path, old: &OldFile) -> Result<Plan, PropertyError> {
     let mut plan = Plan {
         lines: BTreeMap::new(),
         marks: BTreeMap::new(),
@@ -275,7 +277,7 @@ fn examine(
     list: &OldProps,
     report: &mut Report,
     vault: &Path,
-) -> Result<(Option<Vec<String>>, Option<Edit>), String> {
+) -> Result<(Option<Vec<String>>, Option<Edit>), PropertyError> {
     let mut ops: Vec<Op> = Vec::new();
     let mut names: Vec<String> = keys
         .iter()
@@ -349,7 +351,7 @@ fn examine(
     if content == text {
         return Ok((Some(names), None));
     }
-    let before = fs::read(&path).map_err(|error| error.to_string())?;
+    let before = fs::read(&path)?;
     let after = frontmatter::text_bytes_for_write(&path, &content)?;
     Ok((
         Some(names),
@@ -365,7 +367,7 @@ fn examine(
 
 /// The dry run: counts and decisions, **no write at all** (З19). An unreadable `properties.json`
 /// or an unknown version is an error (З41).
-pub fn preview(conn: &Connection, vault: &Path) -> Result<Report, String> {
+pub fn preview(conn: &Connection, vault: &Path) -> Result<Report, PropertyError> {
     let Some(old) = read_old_file(vault)? else {
         let mut report = Report::default();
         report.warnings.push(OLD_VERSION_WARNING.to_string());
@@ -380,7 +382,7 @@ fn migrations_dir(vault: &Path) -> PathBuf {
     vault.join(".amby").join("migrations")
 }
 
-fn write_new(path: &Path, bytes: &[u8]) -> Result<(), String> {
+fn write_new(path: &Path, bytes: &[u8]) -> Result<(), PropertyError> {
     match frontmatter::atomic_write_bytes_new(path, bytes) {
         Ok(()) | Err(frontmatter::AtomicCreateError::AlreadyExists) => Ok(()),
         Err(frontmatter::AtomicCreateError::Other(error)) => Err(error.into()),
@@ -395,21 +397,29 @@ fn write_new(path: &Path, bytes: &[u8]) -> Result<(), String> {
 /// when it differs from the header's; the `id` of properties are not carried. `properties.json`
 /// is never changed (З22). It does not start when the template number of an arrived `layout.json`
 /// is higher than ours (З54).
-pub fn run(conn: &Connection, vault: &Path, context: &Context) -> Result<Outcome, String> {
+pub fn run(conn: &Connection, vault: &Path, context: &Context) -> Result<Outcome, PropertyError> {
     if context.sync_enabled && !context.last_pass_ok {
-        return Err("The migration waits for a successful pass of the synchronisation".to_string());
+        return Err(PropertyError::Refused(
+            "The migration waits for a successful pass of the synchronisation".to_string(),
+        ));
     }
     if context.layout_came_from_server {
-        return Err("Another device has migrated this vault already".to_string());
+        return Err(PropertyError::Refused(
+            "Another device has migrated this vault already".to_string(),
+        ));
     }
     if context
         .arrived_template
         .is_some_and(|n| n > TEMPLATE_VERSION)
     {
-        return Err("The template of the arrived layout is newer than this Amby".to_string());
+        return Err(PropertyError::Refused(
+            "The template of the arrived layout is newer than this Amby".to_string(),
+        ));
     }
     if storage_mode(vault)? != StorageMode::Legacy {
-        return Err("The properties of this vault are in the new format already".to_string());
+        return Err(PropertyError::Refused(
+            "The properties of this vault are in the new format already".to_string(),
+        ));
     }
     if let Some(dir) = unfinished(vault) {
         let _ = dir;
@@ -426,7 +436,7 @@ pub fn run(conn: &Connection, vault: &Path, context: &Context) -> Result<Outcome
     let dir = migrations_dir(vault).join(&id);
     write_new(&dir.join("properties.json"), &old.bytes)?;
     for edit in &plan.edits {
-        let bytes = fs::read(vault.join(&edit.path)).map_err(|error| error.to_string())?;
+        let bytes = fs::read(vault.join(&edit.path))?;
         write_new(&dir.join("notes").join(&edit.note_id), &bytes)?;
     }
     let journal = Journal {
@@ -438,7 +448,7 @@ pub fn run(conn: &Connection, vault: &Path, context: &Context) -> Result<Outcome
         edits: plan.edits,
         diverged,
     };
-    let mut body = serde_json::to_vec_pretty(&journal).map_err(|error| error.to_string())?;
+    let mut body = serde_json::to_vec_pretty(&journal)?;
     body.push(b'\n');
     write_new(&dir.join("journal.json"), &body)?;
     execute(vault, &dir, &journal)
@@ -473,7 +483,7 @@ pub fn open_vault(
     conn: &Connection,
     vault: &Path,
     context: &Context,
-) -> Result<OpenOutcome, String> {
+) -> Result<OpenOutcome, PropertyError> {
     if storage_mode(vault)? != StorageMode::Legacy {
         return Ok(OpenOutcome::AlreadyGroups);
     }
@@ -496,7 +506,7 @@ pub fn take_file_value(
     vault: &Path,
     note_id: &str,
     name: &str,
-) -> Result<(), String> {
+) -> Result<(), PropertyError> {
     take_file_value_as(conn, vault, note_id, name, name)
 }
 
@@ -508,16 +518,19 @@ pub fn take_file_value_as(
     note_id: &str,
     file_name: &str,
     name: &str,
-) -> Result<(), String> {
-    let old = read_old_file(vault)?.ok_or_else(|| "There is no properties.json".to_string())?;
+) -> Result<(), PropertyError> {
+    let old = read_old_file(vault)?
+        .ok_or_else(|| PropertyError::Refused("There is no properties.json".to_string()))?;
     let list = old
         .notes
         .get(note_id)
-        .ok_or_else(|| format!("The old file has no note {note_id}"))?;
+        .ok_or_else(|| PropertyError::Refused(format!("The old file has no note {note_id}")))?;
     let object = list
         .iter()
         .find(|object| super::header::same_name(&text_field(object, "name"), file_name))
-        .ok_or_else(|| format!("The old file has no property {file_name}"))?;
+        .ok_or_else(|| {
+            PropertyError::Refused(format!("The old file has no property {file_name}"))
+        })?;
     super::edits::set_value(conn, vault, note_id, name, &text_field(object, "value"))
 }
 
@@ -533,9 +546,9 @@ fn unfinished(vault: &Path) -> Option<PathBuf> {
     dirs.pop()
 }
 
-fn read_journal(dir: &Path) -> Result<Journal, String> {
-    let bytes = fs::read(dir.join("journal.json")).map_err(|error| error.to_string())?;
-    serde_json::from_slice(&bytes).map_err(|error| error.to_string())
+fn read_journal(dir: &Path) -> Result<Journal, PropertyError> {
+    let bytes = fs::read(dir.join("journal.json"))?;
+    Ok(serde_json::from_slice(&bytes)?)
 }
 
 /// The planned content of the files of the groups: the first line and the lines sorted by `id`.
@@ -580,7 +593,7 @@ fn put_planned(
     path: &Path,
     kind: GroupKind,
     entries: &[(String, String)],
-) -> Result<bool, String> {
+) -> Result<bool, PropertyError> {
     let planned = file_bytes(entries);
     let _text_write = crate::paths::hold_text_write(vault)?;
     match fs::read(path) {
@@ -590,10 +603,10 @@ fn put_planned(
             match write_bytes_over(vault, path, None, &planned) {
                 // It appeared this instant, so the lines go into it one by one.
                 Err(ReplaceError::Changed) => {}
-                written => return written.map(|()| true).map_err(String::from),
+                written => return written.map(|()| true).map_err(PropertyError::from),
             }
         }
-        Err(error) => return Err(error.to_string()),
+        Err(error) => return Err(error.into()),
     }
     for (id, line) in entries {
         write_line(vault, kind, path, id, Some(line.clone()))?;
@@ -601,7 +614,7 @@ fn put_planned(
     Ok(true)
 }
 
-fn execute(vault: &Path, dir: &Path, journal: &Journal) -> Result<Outcome, String> {
+fn execute(vault: &Path, dir: &Path, journal: &Journal) -> Result<Outcome, PropertyError> {
     let mut outcome = Outcome {
         migration_id: journal.id.clone(),
         diverged: journal.diverged.clone(),
@@ -642,7 +655,7 @@ fn execute(vault: &Path, dir: &Path, journal: &Journal) -> Result<Outcome, Strin
             outcome.skipped_changed.push(edit.note_id.clone());
             continue;
         }
-        let before = std::str::from_utf8(&current).map_err(|error| error.to_string())?;
+        let before = std::str::from_utf8(&current)?;
         let mut content = before.to_string();
         for op in &edit.ops {
             content = frontmatter::upsert_frontmatter_property(
@@ -676,7 +689,7 @@ fn execute(vault: &Path, dir: &Path, journal: &Journal) -> Result<Outcome, Strin
         "headersWritten": outcome.headers_written,
         "skippedChanged": outcome.skipped_changed,
     });
-    let mut bytes = serde_json::to_vec_pretty(&record).map_err(|error| error.to_string())?;
+    let mut bytes = serde_json::to_vec_pretty(&record)?;
     bytes.push(b'\n');
     write_new(&dir.join("outcome.json"), &bytes)?;
     Ok(outcome)
@@ -689,11 +702,14 @@ fn mark_line(mark: &LegacyMark) -> String {
 }
 
 /// Finishes an interrupted migration by its journal (З21, З41).
-pub fn resume(_conn: &Connection, vault: &Path) -> Result<Outcome, String> {
-    let dir = unfinished(vault).ok_or_else(|| "No unfinished migration".to_string())?;
+pub fn resume(_conn: &Connection, vault: &Path) -> Result<Outcome, PropertyError> {
+    let dir = unfinished(vault)
+        .ok_or_else(|| PropertyError::Refused("No unfinished migration".to_string()))?;
     let journal = read_journal(&dir)?;
     if journal.template > TEMPLATE_VERSION {
-        return Err("The journal was made under a newer template".to_string());
+        return Err(PropertyError::Refused(
+            "The journal was made under a newer template".to_string(),
+        ));
     }
     execute(vault, &dir, &journal)
 }
@@ -704,7 +720,7 @@ pub fn rollback(
     _conn: &Connection,
     vault: &Path,
     migration_id: &str,
-) -> Result<RollbackReport, String> {
+) -> Result<RollbackReport, PropertyError> {
     let dir = migrations_dir(vault).join(migration_id);
     let journal = read_journal(&dir)?;
     let mut report = RollbackReport::default();
@@ -724,7 +740,7 @@ pub fn rollback(
             continue;
         }
         let original = fs::read(dir.join("notes").join(&edit.note_id))
-            .map_err(|error| format!("The copy of the note is missing: {error}"))?;
+            .map_err(|error| FileError::from(error).context("The copy of the note is missing"))?;
         match replace_bytes(vault, &path, &current, &original) {
             Ok(()) => report.headers_restored.push(edit.note_id.clone()),
             Err(ReplaceError::Changed) => report.not_restored.push(edit.note_id.clone()),
@@ -738,11 +754,8 @@ pub fn rollback(
             .join(".amby")
             .join("trash")
             .join(format!("properties-{migration_id}"));
-        fs::create_dir_all(&trash).map_err(|error| error.to_string())?;
-        for entry in fs::read_dir(properties_dir(vault))
-            .map_err(|error| error.to_string())?
-            .flatten()
-        {
+        fs::create_dir_all(&trash)?;
+        for entry in fs::read_dir(properties_dir(vault))?.flatten() {
             let path = entry.path();
             if !path.is_file() {
                 continue;
@@ -751,7 +764,7 @@ pub fn rollback(
             let is_group = name
                 .to_str()
                 .is_some_and(|n| n.starts_with("prop_") || n.starts_with("legacy_"));
-            fs::rename(&path, trash.join(&name)).map_err(|error| error.to_string())?;
+            fs::rename(&path, trash.join(&name))?;
             if is_group {
                 report.groups_removed += 1;
             }
@@ -770,7 +783,7 @@ pub fn rollback(
         );
         for (path, entries) in groups.iter().chain(marks.iter()) {
             if fs::read(path).ok().as_deref() == Some(file_bytes(entries).as_slice()) {
-                fs::remove_file(path).map_err(|error| error.to_string())?;
+                fs::remove_file(path)?;
                 report.groups_removed += 1;
             }
         }

@@ -13,6 +13,7 @@ use amby_sync_core::engine::props_groups::{
 use rusqlite::{Connection, OptionalExtension};
 use serde_json::{Map, Value};
 
+use super::error::PropertyError;
 use super::{BadLine, GroupFile, LegacyMark, NoteEntry, StorageMode};
 use crate::atomic_fs::{replace_bytes, write_bytes_over, ReplaceError};
 use crate::property_template::TEMPLATE_VERSION;
@@ -77,13 +78,13 @@ pub(super) fn blake3_hex(bytes: &[u8]) -> String {
 }
 
 /// Which storage the vault is in (З6, З38, З48).
-pub fn storage_mode(vault: &Path) -> Result<StorageMode, String> {
+pub fn storage_mode(vault: &Path) -> Result<StorageMode, PropertyError> {
     let bytes = match fs::read(layout_path(vault)) {
         Ok(bytes) => bytes,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
             return Ok(StorageMode::Legacy)
         }
-        Err(error) => return Err(error.to_string()),
+        Err(error) => return Err(error.into()),
     };
     let Ok(Value::Object(layout)) = serde_json::from_slice::<Value>(&bytes) else {
         return Ok(StorageMode::Newer);
@@ -99,13 +100,11 @@ pub fn storage_mode(vault: &Path) -> Result<StorageMode, String> {
 }
 
 /// The groups may be written only in the new format (З38, З48).
-pub(super) fn require_groups(vault: &Path) -> Result<(), String> {
+pub(super) fn require_groups(vault: &Path) -> Result<(), PropertyError> {
     match storage_mode(vault)? {
         StorageMode::Groups => Ok(()),
-        StorageMode::Legacy => Err("Properties are not migrated to groups yet".to_string()),
-        StorageMode::Newer => {
-            Err("The format of the properties is newer than this version of Amby".to_string())
-        }
+        StorageMode::Legacy => Err(PropertyError::NotMigrated),
+        StorageMode::Newer => Err(PropertyError::NewerFormat),
     }
 }
 
@@ -143,8 +142,9 @@ impl RawFile {
     }
 }
 
-fn split_raw(bytes: &[u8]) -> Result<RawFile, String> {
-    let text = std::str::from_utf8(bytes).map_err(|_| "The file is not valid UTF-8".to_string())?;
+fn split_raw(bytes: &[u8]) -> Result<RawFile, PropertyError> {
+    let text = std::str::from_utf8(bytes)
+        .map_err(|_| PropertyError::Damaged("The file is not valid UTF-8".to_string()))?;
     let (bom, text) = match text.strip_prefix('\u{feff}') {
         Some(rest) => (true, rest),
         None => (false, text),
@@ -214,17 +214,20 @@ fn loose_id(text: &str) -> Option<String> {
 
 /// Reads the bytes of a group file. An unreadable first line is an error (З48), a bad line is
 /// kept in the answer (З51).
-pub(super) fn classify(kind: GroupKind, bytes: &[u8]) -> Result<Classified, String> {
+pub(super) fn classify(kind: GroupKind, bytes: &[u8]) -> Result<Classified, PropertyError> {
     let raw = split_raw(bytes)?;
-    let first = raw
-        .lines
-        .first()
-        .ok_or_else(|| "The first line of the file is missing".to_string())?;
+    let first = raw.lines.first().ok_or_else(|| {
+        PropertyError::Damaged("The first line of the file is missing".to_string())
+    })?;
     let Ok(Value::Object(mut header)) = serde_json::from_str::<Value>(first) else {
-        return Err("The first line of the file cannot be read".to_string());
+        return Err(PropertyError::Damaged(
+            "The first line of the file cannot be read".to_string(),
+        ));
     };
     if header.remove("version").and_then(|v| v.as_u64()) != Some(1) {
-        return Err("The first line of the file names another version".to_string());
+        return Err(PropertyError::Damaged(
+            "The first line of the file names another version".to_string(),
+        ));
     }
     let mut lines = Vec::new();
     let mut seen = BTreeSet::new();
@@ -250,7 +253,7 @@ pub(super) fn classify(kind: GroupKind, bytes: &[u8]) -> Result<Classified, Stri
     Ok(Classified { raw, header, lines })
 }
 
-fn read_classified(kind: GroupKind, path: &Path) -> Result<Option<Classified>, String> {
+fn read_classified(kind: GroupKind, path: &Path) -> Result<Option<Classified>, PropertyError> {
     Ok(read_file(kind, path)?.map(|file| file.classified))
 }
 
@@ -260,11 +263,11 @@ struct ReadFile {
     classified: Classified,
 }
 
-fn read_file(kind: GroupKind, path: &Path) -> Result<Option<ReadFile>, String> {
+fn read_file(kind: GroupKind, path: &Path) -> Result<Option<ReadFile>, PropertyError> {
     match fs::read(path) {
         Ok(bytes) => classify(kind, &bytes).map(|classified| Some(ReadFile { bytes, classified })),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(error.to_string()),
+        Err(error) => Err(error.into()),
     }
 }
 
@@ -289,7 +292,7 @@ fn entry_of_line(info: &LineInfo) -> Option<NoteEntry> {
 /// Reads the file of a note's group. A missing file is an empty one. A line that cannot be used
 /// is reported in the second part, the other lines are given (З51); an unreadable first line is
 /// an error and the file is never overwritten.
-pub fn read_group(vault: &Path, note_id: &str) -> Result<(GroupFile, Vec<BadLine>), String> {
+pub fn read_group(vault: &Path, note_id: &str) -> Result<(GroupFile, Vec<BadLine>), PropertyError> {
     let path = group_path(vault, note_id);
     let Some(classified) = read_classified(GroupKind::Props, &path)? else {
         return Ok((
@@ -323,7 +326,7 @@ pub fn read_group(vault: &Path, note_id: &str) -> Result<(GroupFile, Vec<BadLine
 }
 
 /// The line of a note, if the group has it.
-pub fn read_entry(vault: &Path, note_id: &str) -> Result<Option<NoteEntry>, String> {
+pub fn read_entry(vault: &Path, note_id: &str) -> Result<Option<NoteEntry>, PropertyError> {
     Ok(read_group(vault, note_id)?
         .0
         .entries
@@ -332,7 +335,7 @@ pub fn read_entry(vault: &Path, note_id: &str) -> Result<Option<NoteEntry>, Stri
 }
 
 /// The mark of a note in `legacy_<x>.jsonl`, if there is one (З53).
-pub fn read_mark(vault: &Path, note_id: &str) -> Result<Option<LegacyMark>, String> {
+pub fn read_mark(vault: &Path, note_id: &str) -> Result<Option<LegacyMark>, PropertyError> {
     let path = legacy_path(vault, note_id);
     let Some(classified) = read_classified(GroupKind::Legacy, &path)? else {
         return Ok(None);
@@ -384,7 +387,7 @@ pub(super) fn write_line(
     path: &Path,
     note_id: &str,
     line: Option<String>,
-) -> Result<bool, String> {
+) -> Result<bool, PropertyError> {
     let _text_write = crate::paths::hold_text_write(vault)?;
     let read = read_file(kind, path)?;
     write_line_over(vault, kind, path, read, note_id, line)
@@ -403,19 +406,19 @@ fn write_line_over(
     read: Option<ReadFile>,
     note_id: &str,
     line: Option<String>,
-) -> Result<bool, String> {
+) -> Result<bool, PropertyError> {
     let known = line_text(read.as_ref(), note_id).map(str::to_string);
     let mut now = read;
     for _ in 0..EDIT_ATTEMPTS {
         match put_line(vault, path, now.as_ref(), note_id, line.as_deref()) {
             Err(ReplaceError::Changed) => now = read_file(kind, path)?,
-            written => return written.map_err(String::from),
+            written => return written.map_err(PropertyError::from),
         }
         if line_text(now.as_ref(), note_id) != known.as_deref() {
             break;
         }
     }
-    Err(ReplaceError::Changed.to_string())
+    Err(PropertyError::Changed)
 }
 
 /// One attempt of [`write_line`] over the file as it was read; `None` is no file.
@@ -479,14 +482,16 @@ pub(super) fn update_entry(
     conn: &Connection,
     vault: &Path,
     note_id: &str,
-    change: impl FnOnce(Option<NoteEntry>) -> Result<Option<NoteEntry>, String>,
-) -> Result<(Option<NoteEntry>, Option<NoteEntry>), String> {
+    change: impl FnOnce(Option<NoteEntry>) -> Result<Option<NoteEntry>, PropertyError>,
+) -> Result<(Option<NoteEntry>, Option<NoteEntry>), PropertyError> {
     super::files::require_groups(vault)?;
     let _text_write = crate::paths::hold_text_write(vault)?;
     let path = group_path(vault, note_id);
     let read = read_file(GroupKind::Props, &path)?;
     if read.as_ref().is_some_and(|file| file.classified.has_bad()) {
-        return Err("The file of the group has a line that cannot be used".to_string());
+        return Err(PropertyError::Damaged(
+            "The file of the group has a line that cannot be used".to_string(),
+        ));
     }
     let old = read
         .as_ref()
@@ -506,8 +511,7 @@ pub(super) fn update_entry(
             .query_row("SELECT path FROM notes WHERE id = ?1", [note_id], |row| {
                 row.get(0)
             })
-            .optional()
-            .map_err(|error| error.to_string())?;
+            .optional()?;
         if let Some(path) = current {
             entry.hint = Some(super::Hint { path });
         }
@@ -527,14 +531,18 @@ pub fn put_entry(
     vault: &Path,
     note_id: &str,
     entry: Option<NoteEntry>,
-) -> Result<(), String> {
+) -> Result<(), PropertyError> {
     update_entry(conn, vault, note_id, |_| Ok(entry)).map(|_| ())
 }
 
 /// Writes or removes the mark of a note in `legacy_<x>.jsonl` by the same rules (З53).
-pub fn put_mark(vault: &Path, note_id: &str, mark: Option<LegacyMark>) -> Result<(), String> {
+pub fn put_mark(
+    vault: &Path,
+    note_id: &str,
+    mark: Option<LegacyMark>,
+) -> Result<(), PropertyError> {
     if storage_mode(vault)? == StorageMode::Newer {
-        return Err("The format of the properties is newer than this version of Amby".to_string());
+        return Err(PropertyError::NewerFormat);
     }
     let line = mark.as_ref().map(canonical_mark);
     write_line(
@@ -552,7 +560,7 @@ pub fn put_mark(vault: &Path, note_id: &str, mark: Option<LegacyMark>) -> Result
 /// The records and the bad lines of one file.
 pub(super) type GroupContent = (Vec<NoteEntry>, Vec<BadLine>);
 
-pub(super) fn all_groups(vault: &Path) -> Result<Vec<GroupContent>, String> {
+pub(super) fn all_groups(vault: &Path) -> Result<Vec<GroupContent>, PropertyError> {
     let mut out = Vec::new();
     for digit in "0123456789abcdef".chars() {
         let path = properties_dir(vault).join(format!("prop_{digit}.jsonl"));

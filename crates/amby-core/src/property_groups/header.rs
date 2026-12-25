@@ -7,6 +7,7 @@ use amby_sync_core::engine::props_groups::name_key;
 use rusqlite::{Connection, OptionalExtension};
 use unicode_normalization::UnicodeNormalization;
 
+use super::error::PropertyError;
 use super::{Diff, KeyMatch};
 use crate::frontmatter::{self, HeaderKey, HeaderKeys};
 use crate::property_template;
@@ -93,27 +94,30 @@ pub(super) fn open_note(
     conn: &Connection,
     vault: &Path,
     note_id: &str,
-) -> Result<NoteAccess, String> {
+) -> Result<NoteAccess, PropertyError> {
     crate::index::identity::ensure_unique_identity(conn, note_id)?;
     let rel: Option<String> = conn
         .query_row("SELECT path FROM notes WHERE id = ?1", [note_id], |row| {
             row.get(0)
         })
-        .optional()
-        .map_err(|error| error.to_string())?;
-    let rel = rel.ok_or_else(|| format!("Note not found: {note_id}"))?;
+        .optional()?;
+    let rel = rel.ok_or_else(|| PropertyError::NoteNotFound(note_id.to_string()))?;
     let path = vault.join(rel);
-    let text = std::fs::read_to_string(&path).map_err(|error| error.to_string())?;
+    let text = std::fs::read_to_string(&path)?;
     let parsed = frontmatter::parse_markdown(&text);
     if parsed.frontmatter_status.is_malformed() {
-        return Err("Properties are unavailable while the header is malformed".to_string());
+        return Err(PropertyError::Header(
+            "Properties are unavailable while the header is malformed",
+        ));
     }
     if parsed.identity_error.is_some() || parsed.id.as_deref() != Some(note_id) {
-        return Err("The note has no usable amby-id".to_string());
+        return Err(PropertyError::NoIdentity("The note has no usable amby-id"));
     }
     match frontmatter::header_keys(&text) {
         HeaderKeys::Keys(keys) => Ok(NoteAccess { path, text, keys }),
-        _ => Err("Properties are unavailable while the header is malformed".to_string()),
+        _ => Err(PropertyError::Header(
+            "Properties are unavailable while the header is malformed",
+        )),
     }
 }
 
@@ -255,15 +259,19 @@ pub(super) fn outside_options(value: &str, property_type: &str, settings: &str) 
 }
 
 /// Is `name` usable as the name of a property (З24, З47)?
-pub(super) fn check_name(name: &str) -> Result<(), String> {
+pub(super) fn check_name(name: &str) -> Result<(), PropertyError> {
     if name.trim().is_empty() {
-        return Err("Property name cannot be empty".to_string());
+        return Err(PropertyError::InvalidName("Property name cannot be empty"));
     }
     if is_reserved(name) {
-        return Err("A property name cannot start with amby-".to_string());
+        return Err(PropertyError::InvalidName(
+            "A property name cannot start with amby-",
+        ));
     }
     if !frontmatter::is_safe_binding_key(name) {
-        return Err("Property name has characters a header key cannot have".to_string());
+        return Err(PropertyError::InvalidName(
+            "Property name has characters a header key cannot have",
+        ));
     }
     Ok(())
 }
