@@ -87,7 +87,7 @@ pub(super) fn publish_prepared_package_at(
         trusted_public_key_hex,
         is_community,
     )
-    .map_err(|e| PluginPackageError::new("STAGING_FAILED", e))?;
+    .map_err(|e| PluginPackageError::from_operation("STAGING_FAILED", e))?;
 
     let staging_path = root.join(".staging").join(&staged.staging_id);
     let published = publish_module_with_options(
@@ -115,11 +115,7 @@ pub(super) fn publish_prepared_package_at(
                 }
             }
         }
-        if e.contains("not newer than the active version") || e.contains("already installed") {
-            PluginPackageError::new("VERSION_NOT_NEWER", e)
-        } else {
-            PluginPackageError::new("PUBLISH_FAILED", e)
-        }
+        PluginPackageError::from_operation("PUBLISH_FAILED", e)
     })?;
 
     Ok(CommunityInstallResult {
@@ -489,11 +485,11 @@ pub(super) fn read_community_module_at(
         true,
     )
     .map_err(|e| {
-        if e.contains("Checksum mismatch") {
-            PluginPackageError::new("CHECKSUM_MISMATCH", e)
-        } else {
-            PluginPackageError::new("INVALID_PACKAGE", e)
-        }
+        let code = match &e {
+            PackageError::Checksum(_) => "CHECKSUM_MISMATCH",
+            _ => "INVALID_PACKAGE",
+        };
+        PluginPackageError::new(code, e)
     })?;
 
     if manifest.kind != "community" {

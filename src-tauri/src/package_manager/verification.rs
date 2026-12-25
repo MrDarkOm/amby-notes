@@ -18,17 +18,24 @@ pub const OFFICIAL_ED25519_PUBLIC_KEY_HEX: &str =
 /// in `src/lib/modules/host/execution-policy.ts`.
 pub const TRUSTED_OFFICIAL_RENDERER_MODULES: &[&str] = &["amby.creative", "amby.excalidraw"];
 
-pub fn hex_decode(s: &str) -> Result<Vec<u8>, String> {
+pub fn hex_decode(s: &str) -> Result<Vec<u8>, PackageError> {
     let clean = s.trim();
     if !clean.is_ascii() {
-        return Err("Hex string must contain only ASCII characters".to_string());
+        return Err(PackageError::Signature(
+            "Hex string must contain only ASCII characters".into(),
+        ));
     }
     if !clean.len().is_multiple_of(2) {
-        return Err("Hex string length must be even".to_string());
+        return Err(PackageError::Signature(
+            "Hex string length must be even".into(),
+        ));
     }
     (0..clean.len())
         .step_by(2)
-        .map(|i| u8::from_str_radix(&clean[i..i + 2], 16).map_err(|e| e.to_string()))
+        .map(|i| {
+            u8::from_str_radix(&clean[i..i + 2], 16)
+                .map_err(|e| PackageError::Signature(e.to_string()))
+        })
         .collect()
 }
 
@@ -45,17 +52,18 @@ pub fn verify_ed25519(
     public_key_hex: &str,
     message: &[u8],
     signature_str: &str,
-) -> Result<bool, String> {
+) -> Result<bool, PackageError> {
     let sig_hex = signature_str
         .strip_prefix("ed25519:")
         .unwrap_or(signature_str);
-    let sig_bytes = hex_decode(sig_hex).map_err(|e| format!("Invalid signature hex: {e}"))?;
+    let sig_bytes = hex_decode(sig_hex)
+        .map_err(|e| PackageError::Signature(format!("Invalid signature hex: {e}")))?;
     if sig_bytes.len() != 64 {
         return Ok(false);
     }
 
-    let pubkey_bytes =
-        hex_decode(public_key_hex).map_err(|e| format!("Invalid public key hex: {e}"))?;
+    let pubkey_bytes = hex_decode(public_key_hex)
+        .map_err(|e| PackageError::Signature(format!("Invalid public key hex: {e}")))?;
     // The all-zero key is the "not provisioned" placeholder, never a real key.
     if pubkey_bytes.len() != 32 || pubkey_bytes.iter().all(|byte| *byte == 0) {
         return Ok(false);
@@ -69,7 +77,7 @@ pub fn verify_ed25519(
     }
 }
 
-pub fn canonical_manifest_bytes(manifest: &ModuleManifest) -> Result<Vec<u8>, String> {
+pub fn canonical_manifest_bytes(manifest: &ModuleManifest) -> Result<Vec<u8>, PackageError> {
     #[derive(serde::Serialize)]
     struct CanonicalManifestPayload<'a> {
         #[serde(rename = "apiVersion", skip_serializing_if = "Option::is_none")]
@@ -111,7 +119,8 @@ pub fn canonical_manifest_bytes(manifest: &ModuleManifest) -> Result<Vec<u8>, St
         version: &manifest.version,
     };
 
-    serde_json::to_vec(&payload).map_err(|e| format!("Failed to serialize canonical manifest: {e}"))
+    serde_json::to_vec(&payload)
+        .map_err(|e| PackageError::Refused(format!("Failed to serialize canonical manifest: {e}")))
 }
 
 /// Third-party (`community`) packages carry no verifiable signature: the
@@ -139,15 +148,17 @@ fn third_party_packages_allowed() -> bool {
     TEST_THIRD_PARTY_ALLOWED.with(|value| value.get())
 }
 
-pub(super) fn ensure_package_kind_allowed(manifest: &ModuleManifest) -> Result<(), String> {
+pub(super) fn ensure_package_kind_allowed(manifest: &ModuleManifest) -> Result<(), PackageError> {
     if manifest.kind != "official" && !third_party_packages_allowed() {
-        return Err("Third-party module packages are not enabled".to_string());
+        return Err(PackageError::Refused(
+            "Third-party module packages are not enabled".into(),
+        ));
     }
     Ok(())
 }
 
 #[cfg(test)]
-pub(super) fn verify_manifest_signature(manifest: &ModuleManifest) -> Result<bool, String> {
+pub(super) fn verify_manifest_signature(manifest: &ModuleManifest) -> Result<bool, PackageError> {
     verify_manifest_signature_with(
         manifest,
         OFFICIAL_ED25519_KEY_ID,
@@ -161,7 +172,7 @@ pub(super) fn verify_manifest_signature_with(
     manifest: &ModuleManifest,
     trusted_key_id: &str,
     trusted_public_key_hex: &str,
-) -> Result<bool, String> {
+) -> Result<bool, PackageError> {
     if manifest.kind != "official" {
         return Ok(true);
     }

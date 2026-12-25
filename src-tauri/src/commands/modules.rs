@@ -4,7 +4,9 @@ use tauri::Manager;
 
 #[tauri::command]
 #[specta::specta]
-pub async fn pick_plugin_package_file(app: tauri::AppHandle) -> Result<Option<String>, String> {
+pub async fn pick_plugin_package_file(
+    app: tauri::AppHandle,
+) -> Result<Option<String>, PluginPackageError> {
     use tauri_plugin_dialog::DialogExt;
     use tokio::sync::oneshot;
 
@@ -15,7 +17,9 @@ pub async fn pick_plugin_package_file(app: tauri::AppHandle) -> Result<Option<St
         .pick_file(move |path| {
             let _ = tx.send(path);
         });
-    let result = rx.await.map_err(|e| e.to_string())?;
+    let result = rx
+        .await
+        .map_err(|error| PluginPackageError::new("STAGING_FAILED", error))?;
     // IPC-03: only a file the system file picker gave out can be inspected or installed.
     if let Some(Ok(real)) = result.clone().map(|p| p.into_path()) {
         app.state::<crate::path_grants::PathGrants>()
@@ -79,8 +83,9 @@ pub fn stage_module_package(
     staging_id: String,
     manifest: ModuleManifest,
     files: BTreeMap<String, String>,
-) -> Result<StagedPackageInfo, String> {
+) -> Result<StagedPackageInfo, PluginPackageError> {
     package_manager::stage_module(&app, staging_id, manifest, files)
+        .map_err(|error| PluginPackageError::from_operation("STAGING_FAILED", error))
 }
 
 #[tauri::command]
@@ -88,8 +93,10 @@ pub fn stage_module_package(
 pub async fn download_and_stage_module_package(
     app: tauri::AppHandle,
     url: String,
-) -> Result<StagedPackageInfo, String> {
-    package_manager::download_remote_package(&app, url).await
+) -> Result<StagedPackageInfo, PluginPackageError> {
+    package_manager::download_remote_package(&app, url)
+        .await
+        .map_err(|error| PluginPackageError::from_operation("STAGING_FAILED", error))
 }
 
 #[tauri::command]
@@ -100,7 +107,7 @@ pub fn publish_staged_module(
     module_id: String,
     version: String,
     automatic: Option<bool>,
-) -> Result<PublishModuleResult, String> {
+) -> Result<PublishModuleResult, PluginPackageError> {
     package_manager::publish_module(
         &app,
         staging_id,
@@ -108,6 +115,7 @@ pub fn publish_staged_module(
         version,
         automatic.unwrap_or(false),
     )
+    .map_err(|error| PluginPackageError::from_operation("PUBLISH_FAILED", error))
 }
 
 #[tauri::command]
@@ -115,28 +123,38 @@ pub fn publish_staged_module(
 pub fn rollback_module(
     app: tauri::AppHandle,
     module_id: String,
-) -> Result<RollbackModuleResult, String> {
+) -> Result<RollbackModuleResult, PluginPackageError> {
     package_manager::rollback_module(&app, module_id)
+        .map_err(|error| PluginPackageError::from_operation("CATALOG_ERROR", error))
 }
 
 #[tauri::command]
 #[specta::specta]
-pub fn uninstall_module_package(app: tauri::AppHandle, module_id: String) -> Result<(), String> {
+pub fn uninstall_module_package(
+    app: tauri::AppHandle,
+    module_id: String,
+) -> Result<(), PluginPackageError> {
     package_manager::uninstall_module(&app, module_id)
+        .map_err(|error| PluginPackageError::new("UNINSTALL_FAILED", error))
 }
 
 #[tauri::command]
 #[specta::specta]
 pub fn list_installed_module_packages(
     app: tauri::AppHandle,
-) -> Result<Vec<InstalledModuleInfo>, String> {
+) -> Result<Vec<InstalledModuleInfo>, PluginPackageError> {
     package_manager::list_installed_modules(&app)
+        .map_err(|error| PluginPackageError::from_operation("CATALOG_ERROR", error))
 }
 
 #[tauri::command]
 #[specta::specta]
-pub fn get_module_entry_path(app: tauri::AppHandle, module_id: String) -> Result<String, String> {
+pub fn get_module_entry_path(
+    app: tauri::AppHandle,
+    module_id: String,
+) -> Result<String, PluginPackageError> {
     package_manager::get_module_entry_path(&app, module_id)
+        .map_err(|error| PluginPackageError::from_operation("CATALOG_ERROR", error))
 }
 
 #[tauri::command]
@@ -144,8 +162,9 @@ pub fn get_module_entry_path(app: tauri::AppHandle, module_id: String) -> Result
 pub fn read_verified_official_module(
     app: tauri::AppHandle,
     module_id: String,
-) -> Result<VerifiedOfficialModuleBundle, String> {
+) -> Result<VerifiedOfficialModuleBundle, PluginPackageError> {
     package_manager::read_verified_official_module(&app, module_id)
+        .map_err(|error| PluginPackageError::from_operation("INVALID_PACKAGE", error))
 }
 
 /// Fails with a code: `partRefused`, `partVersionChanged`, `partMissing` or `partUnreadable`.
@@ -166,26 +185,37 @@ pub async fn read_module_part(
 
 #[tauri::command]
 #[specta::specta]
-pub async fn fetch_plugin_registry() -> Result<Vec<PluginRegistryEntry>, String> {
-    package_manager::fetch_plugin_registry().await
+pub async fn fetch_plugin_registry() -> Result<Vec<PluginRegistryEntry>, PluginPackageError> {
+    package_manager::fetch_plugin_registry()
+        .await
+        .map_err(|error| PluginPackageError::from_operation("CATALOG_ERROR", error))
 }
 
 #[tauri::command]
 #[specta::specta]
-pub async fn fetch_community_plugin_registry() -> Result<Vec<PluginRegistryEntry>, String> {
-    package_manager::fetch_community_plugin_registry().await
+pub async fn fetch_community_plugin_registry(
+) -> Result<Vec<PluginRegistryEntry>, PluginPackageError> {
+    package_manager::fetch_community_plugin_registry()
+        .await
+        .map_err(|error| PluginPackageError::from_operation("CATALOG_ERROR", error))
 }
 
 #[tauri::command]
 #[specta::specta]
-pub async fn fetch_plugin_manifest(repo: String) -> Result<PluginRepoManifest, String> {
-    package_manager::fetch_plugin_manifest(repo).await
+pub async fn fetch_plugin_manifest(repo: String) -> Result<PluginRepoManifest, PluginPackageError> {
+    package_manager::fetch_plugin_manifest(repo)
+        .await
+        .map_err(|error| PluginPackageError::from_operation("RELEASE_NOT_FOUND", error))
 }
 
 #[tauri::command]
 #[specta::specta]
-pub async fn fetch_plugin_store_details(repo: String) -> Result<PluginStoreDetails, String> {
-    package_manager::fetch_plugin_store_details(repo).await
+pub async fn fetch_plugin_store_details(
+    repo: String,
+) -> Result<PluginStoreDetails, PluginPackageError> {
+    package_manager::fetch_plugin_store_details(repo)
+        .await
+        .map_err(|error| PluginPackageError::from_operation("RELEASE_NOT_FOUND", error))
 }
 
 #[tauri::command]
@@ -196,8 +226,12 @@ pub async fn fetch_plugin_readme_image(url: String) -> Result<String, String> {
 
 #[tauri::command]
 #[specta::specta]
-pub async fn fetch_plugin_versions(repo: String) -> Result<BTreeMap<String, String>, String> {
-    package_manager::fetch_plugin_versions(repo).await
+pub async fn fetch_plugin_versions(
+    repo: String,
+) -> Result<BTreeMap<String, String>, PluginPackageError> {
+    package_manager::fetch_plugin_versions(repo)
+        .await
+        .map_err(|error| PluginPackageError::from_operation("RELEASE_NOT_FOUND", error))
 }
 
 #[tauri::command]
@@ -206,9 +240,12 @@ pub fn verify_module_signature(
     public_key_hex: String,
     message_hex: String,
     signature_str: String,
-) -> Result<bool, String> {
-    let msg_bytes = package_manager::hex_decode(&message_hex)?;
-    package_manager::verify_ed25519(&public_key_hex, &msg_bytes, &signature_str)
+) -> Result<bool, PluginPackageError> {
+    package_manager::hex_decode(&message_hex)
+        .and_then(|message| {
+            package_manager::verify_ed25519(&public_key_hex, &message, &signature_str)
+        })
+        .map_err(|error| PluginPackageError::from_operation("INVALID_SIGNATURE", error))
 }
 
 #[tauri::command]

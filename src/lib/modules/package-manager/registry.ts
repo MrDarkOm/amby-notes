@@ -306,7 +306,7 @@ export async function refreshPluginRegistry(
     (isTauri()
       ? async () => {
           const res = await pluginPort.fetchPluginRegistry()
-          if (res.status !== "ok") throw new Error(res.error)
+          if (res.status !== "ok") throw new Error(res.error.code)
           return res.data
         }
       : null)
@@ -444,7 +444,7 @@ export async function refreshCommunityPluginRegistry(
     (isTauri()
       ? async () => {
           const res = await pluginPort.fetchCommunityPluginRegistry()
-          if (res.status !== "ok") throw new Error(res.error)
+          if (res.status !== "ok") throw new Error(res.error.code)
           return res.data
         }
       : null)
@@ -516,7 +516,7 @@ export async function resolvePluginForApp(
     (isTauri()
       ? async (repo: string) => {
           const res = await pluginPort.fetchPluginManifest(repo)
-          if (res.status !== "ok") throw new Error(res.error)
+          if (res.status !== "ok") throw new Error(res.error.code)
           return normalizeRepoManifest(res.data)
         }
       : null)
@@ -525,7 +525,7 @@ export async function resolvePluginForApp(
     (isTauri()
       ? async (repo: string) => {
           const res = await pluginPort.fetchPluginVersions(repo)
-          if (res.status !== "ok") throw new Error(res.error)
+          if (res.status !== "ok") throw new Error(res.error.code)
           const map: PluginVersionsMap = {}
           for (const [k, v] of Object.entries(res.data)) {
             if (typeof v === "string") map[k] = v
@@ -694,7 +694,7 @@ export async function resolveCommunityGithubPlugin(
     (isTauri()
       ? async (r: string) => {
           const res = await pluginPort.fetchPluginManifest(r)
-          if (res.status !== "ok") throw new Error(res.error)
+          if (res.status !== "ok") throw new Error(res.error.code)
           return normalizeRepoManifest(res.data)
         }
       : null)
@@ -703,7 +703,7 @@ export async function resolveCommunityGithubPlugin(
     (isTauri()
       ? async (r: string) => {
           const res = await pluginPort.fetchPluginVersions(r)
-          if (res.status !== "ok") throw new Error(res.error)
+          if (res.status !== "ok") throw new Error(res.error.code)
           const map: PluginVersionsMap = {}
           for (const [k, v] of Object.entries(res.data)) {
             if (typeof v === "string") map[k] = v

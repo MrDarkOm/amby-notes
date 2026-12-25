@@ -4,6 +4,7 @@
 mod community;
 mod community_install;
 mod development;
+mod error;
 mod github;
 mod installation;
 mod manifest;
@@ -20,6 +21,7 @@ mod tests;
 use community::*;
 pub use community_install::*;
 pub(crate) use development::*;
+pub use error::PackageError;
 pub use github::*;
 pub use installation::*;
 pub use manifest::*;
@@ -31,3 +33,9 @@ pub use versions::*;
 
 // Serialize lifecycle operations so two windows cannot lose version history.
 static PACKAGE_GATE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn lock_packages() -> Result<std::sync::MutexGuard<'static, ()>, PackageError> {
+    PACKAGE_GATE
+        .lock()
+        .map_err(|_| PackageError::Refused("An earlier package operation crashed".into()))
+}

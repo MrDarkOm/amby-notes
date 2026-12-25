@@ -90,6 +90,10 @@ use std::path::{Path, PathBuf};
 
 use super::*;
 
+fn injected(what: &str) -> PackageError {
+    PackageError::Io(std::io::Error::other(what.to_string()))
+}
+
 struct Fixture(PathBuf);
 impl Fixture {
     fn new() -> Self {
@@ -200,7 +204,7 @@ fn install_discards_a_stage_when_publish_fails_before_the_journal() {
     )
     .unwrap_err();
 
-    assert_eq!(refusal.code, "PUBLISH_FAILED");
+    assert_eq!(refusal.code, "UNSATISFIED_DEPENDENCIES");
     assert!(!root.0.join("example.plugin/pending-publish.json").exists());
     assert_eq!(fs::read_dir(root.0.join(".staging")).unwrap().count(), 0);
 }
@@ -274,7 +278,7 @@ struct CountingChunks {
     pulled: usize,
 }
 impl ChunkSource for CountingChunks {
-    async fn next_chunk(&mut self) -> Result<Option<Vec<u8>>, String> {
+    async fn next_chunk(&mut self) -> Result<Option<Vec<u8>>, PackageError> {
         if self.remaining == 0 {
             return Ok(None);
         }
@@ -291,7 +295,10 @@ fn oversized_body_is_refused_before_it_is_read_in_full() {
         pulled: 0,
     };
     let result = tauri::async_runtime::block_on(read_body_limited(&mut source, 95));
-    assert_eq!(result.unwrap_err(), PACKAGE_TOO_LARGE);
+    assert!(matches!(
+        result,
+        Err(PackageError::TooLarge(PACKAGE_TOO_LARGE))
+    ));
     assert!(source.pulled <= 10, "pulled {} chunks", source.pulled);
 
     let mut fits = CountingChunks {
@@ -430,7 +437,7 @@ fn first_install_can_retry_the_consumed_staging_handle_after_metadata_failure() 
         stage.staging_id.clone(),
         "example.plugin".into(),
         "1.0.0".into(),
-        |_, _| Err("injected failure".into())
+        |_, _| Err(injected("write failure"))
     )
     .is_err());
     assert!(!Path::new(&stage.staging_path).exists());
@@ -458,7 +465,7 @@ fn recovery_rejects_a_tampered_publication_journal_without_rewriting_history() {
         stage.staging_id,
         "example.plugin".into(),
         "2.0.0".into(),
-        |_, _| Err("injected failure".into())
+        |_, _| Err(injected("write failure"))
     )
     .is_err());
     let journal_path = root.0.join("example.plugin/pending-publish.json");
@@ -482,7 +489,7 @@ fn recovery_validates_previous_history_even_after_next_metadata_was_published() 
         "2.0.0".into(),
         |path, meta| {
             atomic_write_versions(path, meta)?;
-            Err("injected failure after metadata publication".into())
+            Err(injected("failure after metadata publication"))
         }
     )
     .is_err());
@@ -514,10 +521,10 @@ fn failed_metadata_publication_retains_old_and_new_version_files() {
                 if published {
                     atomic_write_versions(path, meta)?;
                 }
-                Err("injected metadata write/sync failure".into())
+                Err(injected("metadata write/sync failure"))
             },
         );
-        assert!(result.unwrap_err().contains("retained"));
+        assert!(result.unwrap_err().to_string().contains("retained"));
         assert!(root.0.join("example.plugin/1.0.0/lib/index.js").is_file());
         assert!(root.0.join("example.plugin/2.0.0/lib/index.js").is_file());
         let entry = get_module_entry_path_at(&root.0, "example.plugin".into()).unwrap();
@@ -1109,7 +1116,7 @@ fn staging_refuses_builtin_module_ids() {
             "expected staging to refuse built-in module id {id}"
         ));
         assert!(
-            err.to_lowercase().contains("built-in"),
+            matches!(err, PackageError::Reserved(_)),
             "unexpected error for {id}: {err}"
         );
     }
@@ -1840,4 +1847,117 @@ fn third_party_switch_reader_is_fail_closed() {
 
     fs::write(dir.0.join("settings.json"), "not json").unwrap();
     assert!(!is_third_party_plugins_enabled(&dir.0));
+}
+
+/// The code the interface gets when an operation with its own general code `FALLBACK` fails.
+fn code<T: std::fmt::Debug>(result: Result<T, PackageError>) -> String {
+    PluginPackageError::from_operation("FALLBACK", result.unwrap_err()).code
+}
+
+#[test]
+fn staging_tells_the_reason_of_a_refusal() {
+    let root = Fixture::new();
+    let stage = |manifest, files| code(stage_module_at(&root.0, "stage".into(), manifest, files));
+
+    let (mut manifest, files) = payload("1.0.0");
+    manifest
+        .checksums
+        .insert("lib/index.js".into(), "0".repeat(64));
+    assert_eq!(stage(manifest, files), "CHECKSUM_MISMATCH");
+
+    let (mut manifest, files) = payload("1.0.0");
+    manifest.entry = "../index.js".into();
+    assert_eq!(stage(manifest, files), "PATH_TRAVERSAL");
+
+    let (mut manifest, files) = payload("1.0.0");
+    manifest.id = "amby.canvas".into();
+    assert_eq!(stage(manifest, files), "RESERVED_ID");
+
+    let (mut manifest, files) = payload("1.0.0");
+    manifest.kind = "official".into();
+    assert_eq!(stage(manifest, files), "INVALID_SIGNATURE");
+
+    let (mut manifest, files) = payload("1.0.0");
+    manifest.version = "one".into();
+    assert_eq!(stage(manifest, files), "INVALID_PACKAGE");
+}
+
+#[test]
+fn publishing_tells_the_reason_of_a_refusal() {
+    let root = Fixture::new();
+    root.publish("2.0.0");
+    let publish = |stage: StagedPackageInfo| {
+        let version = stage.manifest.version.clone();
+        code(publish_module_at(
+            &root.0,
+            stage.staging_id,
+            "example.plugin".into(),
+            version,
+        ))
+    };
+    assert_eq!(publish(root.stage("2.0.0")), "VERSION_NOT_NEWER");
+    assert_eq!(publish(root.stage("1.0.0")), "VERSION_NOT_NEWER");
+
+    let staged = |change: fn(&mut ModuleManifest)| {
+        let (mut manifest, files) = payload("3.0.0");
+        change(&mut manifest);
+        stage_module_at(&root.0, "stage".into(), manifest, files).unwrap()
+    };
+    assert_eq!(
+        publish(staged(|manifest| manifest.api_version = Some(999))),
+        "INCOMPATIBLE_VERSION"
+    );
+    assert_eq!(
+        publish(staged(|manifest| {
+            manifest.dependencies =
+                Some(BTreeMap::from([("missing.plugin".into(), "1.0.0".into())]));
+        })),
+        "UNSATISFIED_DEPENDENCIES"
+    );
+}
+
+#[test]
+fn a_broken_installed_version_is_not_blamed_on_the_new_package() {
+    let root = Fixture::new();
+    root.publish("1.0.0");
+    let stage = root.stage("2.0.0");
+    fs::write(root.0.join("example.plugin/versions.json"), "broken").unwrap();
+    let refusal = publish_module_at(
+        &root.0,
+        stage.staging_id,
+        "example.plugin".into(),
+        "2.0.0".into(),
+    );
+    assert_eq!(code(refusal), "FALLBACK");
+}
+
+#[test]
+fn rollback_without_an_earlier_version_is_not_found() {
+    let root = Fixture::new();
+    root.publish("1.0.0");
+    for id in ["example.plugin", "missing.plugin"] {
+        assert_eq!(
+            code(rollback_module_at(&root.0, id.into())),
+            "CATALOG_ERROR",
+            "{id}"
+        );
+    }
+}
+
+#[test]
+fn a_failed_download_is_told_from_a_missing_release() {
+    use reqwest::StatusCode;
+    assert_eq!(
+        code(check_package_response(StatusCode::NOT_FOUND)),
+        "RELEASE_NOT_FOUND"
+    );
+    assert_eq!(
+        code(check_package_response(StatusCode::BAD_GATEWAY)),
+        "FALLBACK"
+    );
+    assert!(check_package_response(StatusCode::OK).is_ok());
+    assert_eq!(
+        code(validate_release_download_url("https://evil.example/x")),
+        "INVALID_GITHUB_REPO"
+    );
 }

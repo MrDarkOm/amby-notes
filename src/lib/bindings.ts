@@ -478,17 +478,17 @@ export const commands = {
 	 */
 	aiModelCatalog: (config: AiConfig, streamId: string, options?: InvokeOptions) => typedError<CatalogModel[], AiChatError>(__TAURI_INVOKE("ai_model_catalog", { config, streamId }, options)),
 	aiChat: (config: AiConfig, messages: AiMessage[], system: string | null, streamId: string | null, options?: InvokeOptions) => typedError<string, AiChatError>(__TAURI_INVOKE("ai_chat", { config, messages, system, streamId }, options)),
-	stageModulePackage: (stagingId: string, manifest: ModuleManifest, files: { [key in string]: string }, options?: InvokeOptions) => typedError<StagedPackageInfo, string>(__TAURI_INVOKE("stage_module_package", { stagingId, manifest, files }, options)),
-	downloadAndStageModulePackage: (url: string, options?: InvokeOptions) => typedError<StagedPackageInfo, string>(__TAURI_INVOKE("download_and_stage_module_package", { url }, options)),
-	publishStagedModule: (stagingId: string, moduleId: string, version: string, automatic: boolean | null, options?: InvokeOptions) => typedError<PublishModuleResult, string>(__TAURI_INVOKE("publish_staged_module", { stagingId, moduleId, version, automatic }, options)),
-	rollbackModule: (moduleId: string, options?: InvokeOptions) => typedError<RollbackModuleResult, string>(__TAURI_INVOKE("rollback_module", { moduleId }, options)),
-	uninstallModulePackage: (moduleId: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("uninstall_module_package", { moduleId }, options)),
-	listInstalledModulePackages: (options?: InvokeOptions) => typedError<InstalledModuleInfo[], string>(__TAURI_INVOKE("list_installed_module_packages", undefined, options)),
-	getModuleEntryPath: (moduleId: string, options?: InvokeOptions) => typedError<string, string>(__TAURI_INVOKE("get_module_entry_path", { moduleId }, options)),
-	readVerifiedOfficialModule: (moduleId: string, options?: InvokeOptions) => typedError<VerifiedOfficialModuleBundle, string>(__TAURI_INVOKE("read_verified_official_module", { moduleId }, options)),
+	stageModulePackage: (stagingId: string, manifest: ModuleManifest, files: { [key in string]: string }, options?: InvokeOptions) => typedError<StagedPackageInfo, PluginPackageError>(__TAURI_INVOKE("stage_module_package", { stagingId, manifest, files }, options)),
+	downloadAndStageModulePackage: (url: string, options?: InvokeOptions) => typedError<StagedPackageInfo, PluginPackageError>(__TAURI_INVOKE("download_and_stage_module_package", { url }, options)),
+	publishStagedModule: (stagingId: string, moduleId: string, version: string, automatic: boolean | null, options?: InvokeOptions) => typedError<PublishModuleResult, PluginPackageError>(__TAURI_INVOKE("publish_staged_module", { stagingId, moduleId, version, automatic }, options)),
+	rollbackModule: (moduleId: string, options?: InvokeOptions) => typedError<RollbackModuleResult, PluginPackageError>(__TAURI_INVOKE("rollback_module", { moduleId }, options)),
+	uninstallModulePackage: (moduleId: string, options?: InvokeOptions) => typedError<null, PluginPackageError>(__TAURI_INVOKE("uninstall_module_package", { moduleId }, options)),
+	listInstalledModulePackages: (options?: InvokeOptions) => typedError<InstalledModuleInfo[], PluginPackageError>(__TAURI_INVOKE("list_installed_module_packages", undefined, options)),
+	getModuleEntryPath: (moduleId: string, options?: InvokeOptions) => typedError<string, PluginPackageError>(__TAURI_INVOKE("get_module_entry_path", { moduleId }, options)),
+	readVerifiedOfficialModule: (moduleId: string, options?: InvokeOptions) => typedError<VerifiedOfficialModuleBundle, PluginPackageError>(__TAURI_INVOKE("read_verified_official_module", { moduleId }, options)),
 	/**  Fails with a code: `partRefused`, `partVersionChanged`, `partMissing` or `partUnreadable`. */
 	readModulePart: (moduleId: string, version: string, path: string, options?: InvokeOptions) => typedError<string, string>(__TAURI_INVOKE("read_module_part", { moduleId, version, path }, options)),
-	pickPluginPackageFile: (options?: InvokeOptions) => typedError<string | null, string>(__TAURI_INVOKE("pick_plugin_package_file", undefined, options)),
+	pickPluginPackageFile: (options?: InvokeOptions) => typedError<string | null, PluginPackageError>(__TAURI_INVOKE("pick_plugin_package_file", undefined, options)),
 	inspectCommunityPluginFile: (path: string, options?: InvokeOptions) => typedError<CommunityPluginPreview, PluginPackageError>(__TAURI_INVOKE("inspect_community_plugin_file", { path }, options)),
 	installCommunityPluginFile: (path: string, options?: InvokeOptions) => typedError<CommunityInstallResult, PluginPackageError>(__TAURI_INVOKE("install_community_plugin_file", { path }, options)),
 	installCommunityPluginFromGithub: (repo: string, version: string, expectedModuleId: string | null, automatic: boolean | null, options?: InvokeOptions) => typedError<CommunityInstallResult, PluginPackageError>(__TAURI_INVOKE("install_community_plugin_from_github", { repo, version, expectedModuleId, automatic }, options)),
@@ -499,11 +499,11 @@ export const commands = {
 	disconnectDevelopmentPlugin: (id: string, options?: InvokeOptions) => typedError<null, PluginPackageError>(__TAURI_INVOKE("disconnect_development_plugin", { id }, options)),
 	reloadDevelopmentPlugin: (id: string, options?: InvokeOptions) => typedError<null, PluginPackageError>(__TAURI_INVOKE("reload_development_plugin", { id }, options)),
 	readDevelopmentPlugin: (id: string, options?: InvokeOptions) => typedError<VerifiedCommunityModuleBundle, PluginPackageError>(__TAURI_INVOKE("read_development_plugin", { id }, options)),
-	fetchPluginRegistry: (options?: InvokeOptions) => typedError<PluginRegistryEntry[], string>(__TAURI_INVOKE("fetch_plugin_registry", undefined, options)),
-	fetchCommunityPluginRegistry: (options?: InvokeOptions) => typedError<PluginRegistryEntry[], string>(__TAURI_INVOKE("fetch_community_plugin_registry", undefined, options)),
-	fetchPluginManifest: (repo: string, options?: InvokeOptions) => typedError<PluginRepoManifest, string>(__TAURI_INVOKE("fetch_plugin_manifest", { repo }, options)),
-	fetchPluginVersions: (repo: string, options?: InvokeOptions) => typedError<{ [key in string]: string }, string>(__TAURI_INVOKE("fetch_plugin_versions", { repo }, options)),
-	fetchPluginStoreDetails: (repo: string, options?: InvokeOptions) => typedError<PluginStoreDetails, string>(__TAURI_INVOKE("fetch_plugin_store_details", { repo }, options)),
+	fetchPluginRegistry: (options?: InvokeOptions) => typedError<PluginRegistryEntry[], PluginPackageError>(__TAURI_INVOKE("fetch_plugin_registry", undefined, options)),
+	fetchCommunityPluginRegistry: (options?: InvokeOptions) => typedError<PluginRegistryEntry[], PluginPackageError>(__TAURI_INVOKE("fetch_community_plugin_registry", undefined, options)),
+	fetchPluginManifest: (repo: string, options?: InvokeOptions) => typedError<PluginRepoManifest, PluginPackageError>(__TAURI_INVOKE("fetch_plugin_manifest", { repo }, options)),
+	fetchPluginVersions: (repo: string, options?: InvokeOptions) => typedError<{ [key in string]: string }, PluginPackageError>(__TAURI_INVOKE("fetch_plugin_versions", { repo }, options)),
+	fetchPluginStoreDetails: (repo: string, options?: InvokeOptions) => typedError<PluginStoreDetails, PluginPackageError>(__TAURI_INVOKE("fetch_plugin_store_details", { repo }, options)),
 	fetchPluginReadmeImage: (url: string, options?: InvokeOptions) => typedError<string, string>(__TAURI_INVOKE("fetch_plugin_readme_image", { url }, options)),
 	pluginHttpRequest: (request: PluginHttpRequest, options?: InvokeOptions) => typedError<PluginHttpResponse, PluginHttpError>(__TAURI_INVOKE("plugin_http_request", { request }, options)),
 	cancelPluginHttpRequest: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("cancel_plugin_http_request", { id }, options),
@@ -516,7 +516,7 @@ export const commands = {
 	pluginReadAttachment: (path: string, options?: InvokeOptions) => typedError<string, StorageError>(__TAURI_INVOKE("plugin_read_attachment", { path }, options)),
 	/**  Puts a new file where attachments of the note live, under a name that is free. */
 	pluginAddAttachment: (noteId: string, name: string, data: string, options?: InvokeOptions) => typedError<PluginAttachment, StorageError>(__TAURI_INVOKE("plugin_add_attachment", { noteId, name, data }, options)),
-	verifyModuleSignature: (publicKeyHex: string, messageHex: string, signatureStr: string, options?: InvokeOptions) => typedError<boolean, string>(__TAURI_INVOKE("verify_module_signature", { publicKeyHex, messageHex, signatureStr }, options)),
+	verifyModuleSignature: (publicKeyHex: string, messageHex: string, signatureStr: string, options?: InvokeOptions) => typedError<boolean, PluginPackageError>(__TAURI_INVOKE("verify_module_signature", { publicKeyHex, messageHex, signatureStr }, options)),
 	openLogFolder: (options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("open_log_folder", undefined, options)),
 	toggleDevtools: (options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("toggle_devtools", undefined, options)),
 	configureDebug: (config: DebugConfig, options?: InvokeOptions) => typedError<DebugBackendStatus, string>(__TAURI_INVOKE("configure_debug", { config }, options)),
@@ -2556,7 +2556,7 @@ export type PluginNote = {
 };
 
 /**
- *  Structured, localized-code error returned by community plugin commands.
+ *  Structured, localized-code error returned by the plugin package commands.
  *  `code` is a stable `InstallErrorCode` mapped in the frontend dictionary;
  *  `detail` is for diagnostic logs only and never shown to the user.
  */

@@ -68,6 +68,7 @@
 
 ## Fixes
 
+- **Plugin installation errors:** when a plugin from the catalog cannot be installed, updated or rolled back, Settings names the real reason (damaged files, unconfirmed signature, wrong Amby version, a missing plugin it needs, no such release) instead of one general message. In the code, the package manager reports a typed `PackageError` with stable codes; nothing depends on the wording of its messages any more.
 - **Notes with a plugin's own block** — a note containing a block or formatting of a plugin is saved, as ordinary text. Such a note stopped saving without a word, and turning the plugin off lost the text typed since. If a note cannot be written, Amby says so and the note stays unsaved.
 - **Conflict window** — it no longer reacts to Space or Enter when it opens while you type, and the typing does not reach the note behind it.
 - **Properties with a taken name** — adding a property whose name the note already has no longer overwrites its value. The form shows a hint and does not save until the name is free.
