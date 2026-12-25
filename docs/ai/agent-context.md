@@ -56,7 +56,9 @@ the documented syntax.
 
 A map of a large area answers one question: where is what. It names every area and file with one line
 about it and holds no explanations. How a part works, its rules and its traps go into a detail map in
-the folder of that code, and the overview links to it. When a map reaches its size limit, move the
+the folder of that code, and the overview links to it. A folder without subfolders keeps them in
+a `details` folder, as [storage](../../src/lib/storage/details/MAP.md) does: the file has to be called `MAP.md`, because the checks and the promotion find maps by
+that name. Write the overview as lists, not tables: the padding of table cells counts towards the limit. When a map reaches its size limit, move the
 details out in this way; do not shorten the overview and do not raise the limit.
 The [backend map](../../src-tauri/src/MAP.md) and the [core map](../../crates/amby-core/src/MAP.md) are the examples.
 
