@@ -85,7 +85,9 @@ mod tests {
 
         let refused = set_icon(&root, note, "data:text/plain;base64,eA==").unwrap_err();
         assert!(matches!(refused, IconsError::Refused(_)), "{refused}");
-        let outside = set_icon(&root, "folder:/not-in-the-vault", "x").unwrap_err();
+        // A full path of this system: `/name` alone is not one on Windows.
+        let elsewhere = root.with_file_name("amby-not-in-the-vault");
+        let outside = set_icon(&root, &format!("folder:{}", elsewhere.display()), "x").unwrap_err();
         assert_eq!(
             StorageError::from(outside).code,
             StorageErrorCode::InvalidPath
