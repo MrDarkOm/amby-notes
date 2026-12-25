@@ -245,7 +245,7 @@ platform or the delay after a phrase is above 1.5 s on the owner's Mac.
   manifest that runs.
 - **Done: the editor uses only the contract.** The `.excalidraw` format stays in the host
   (`src/lib/sketch-format.ts`), and plugins get its functions.
-- **Done: the switch** (2026-12-24, local, nothing published). The sources, texts, styles, tests and the
+- **Done: the switch** (2026-12-24). The sources, texts, styles, tests and the
   package build live in `MrDarkOm/AmbyNotes-Excalidraw`; the app has no Excalidraw code or dependency.
   `amby.excalidraw` left the built-in lists for the trusted ones (Rust and TypeScript) and the Standard
   set of new vaults. `npm run build:unsigned` there makes the package: the entry (14 KB, read at every
@@ -255,9 +255,10 @@ platform or the delay after a phrase is above 1.5 s on the owner's Mac.
   text; the file is not changed. People who had sketches on are offered the download once
   (`needsDownload`, made for the Workshop).
 - **Development** loads `../AmbyNotes-Excalidraw`, or the folder named in `AMBY_DEV_PLUGINS`.
-- **Before an Amby version without the editor is released:** sign and publish the package, add it to
-  `plugins.json` of `MrDarkOm/AmbyNotes-Plugins`, and install it in the native packaged app. Until then
-  Install in a packaged build has nothing to download.
+- **Done: the release.** Signed 0.0.1, "Excalidraw (modified for Amby)", is published (2026-12-25) and
+  listed in `plugins.json` of `MrDarkOm/AmbyNotes-Plugins`.
+- **Done: the native check** (2026-12-25, release build of 0.1.11 on macOS): install from the page of a drawing
+  and from the catalog, removal, drawing, saving and opening after a restart.
 - Canvas follows only after the unified-board decision (Z04): extracting it first could be wasted.
 
 ### Stage 4 · Own panels, tabs, menus and events — done
