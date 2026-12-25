@@ -1,6 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use super::error::ItemError;
 use crate::frontmatter;
 use crate::model::{FsMutationResult, LayerResult, PathChange};
 
@@ -12,17 +13,22 @@ use super::scan::{is_canvas, is_markdown, is_sketch};
 pub(crate) const DEFAULT_CANVAS_JSON: &str = "{\n  \"nodes\": [],\n  \"edges\": []\n}\n";
 pub(crate) const DEFAULT_SKETCH_JSON: &str = "{\n  \"type\": \"excalidraw\",\n  \"version\": 2,\n  \"source\": \"amby-notes\",\n  \"elements\": [],\n  \"appState\": {\n    \"viewBackgroundColor\": \"#ffffff\",\n    \"gridSize\": null\n  },\n  \"files\": {}\n}\n";
 
-pub fn create_layer_impl(note_path: &Path, kind: &str) -> Result<LayerResult, String> {
+pub fn create_layer_impl(note_path: &Path, kind: &str) -> Result<LayerResult, ItemError> {
     if !matches!(kind, "canvas" | "database" | "sketch" | "note" | "editor") {
-        return Err(format!("Unknown layer kind: {kind}"));
+        return Err(ItemError::Refused(format!("Unknown layer kind: {kind}")));
     }
     if kind == "database" {
-        return Err("Database layer creation is unavailable until DB-10".to_string());
+        return Err(ItemError::Refused(
+            "Database layer creation is unavailable until DB-10".to_string(),
+        ));
     }
     let (main_note, path_changes) = ensure_bundle_path(note_path)?;
-    let bundle_dir = main_note
-        .parent()
-        .ok_or_else(|| format!("Bundle note has no parent: {}", path_string(&main_note)))?;
+    let bundle_dir = main_note.parent().ok_or_else(|| {
+        ItemError::Refused(format!(
+            "Bundle note has no parent: {}",
+            path_string(&main_note)
+        ))
+    })?;
     let stem = if main_note.file_name().is_some_and(|n| n == "ambd.json") {
         bundle_dir
             .file_name()
@@ -67,9 +73,9 @@ pub fn create_layer_impl(note_path: &Path, kind: &str) -> Result<LayerResult, St
             };
             if !path_changes.is_empty() {
                 if let Err(rollback_error) = rollback_bundle_promotion(note_path, &main_note) {
-                    return Err(format!(
+                    return Err(ItemError::Unfinished(format!(
                         "Could not create layer: {error}; bundle rollback failed: {rollback_error}"
-                    ));
+                    )));
                 }
             }
             return Err(error.into());
@@ -103,14 +109,14 @@ pub fn create_layer_impl(note_path: &Path, kind: &str) -> Result<LayerResult, St
     })
 }
 
-fn layer_file_path(note_path: &Path, kind: &str) -> Result<PathBuf, String> {
+fn layer_file_path(note_path: &Path, kind: &str) -> Result<PathBuf, ItemError> {
     let (bundle_dir, stem) = if note_path.is_dir() {
         let stem = file_stem(note_path)?;
         (note_path.to_path_buf(), stem)
     } else {
         let bundle_dir = note_path
             .parent()
-            .ok_or_else(|| "Bundle note has no parent".to_string())?;
+            .ok_or_else(|| ItemError::Refused("Bundle note has no parent".to_string()))?;
         let stem = if note_path.file_name().is_some_and(|n| n == "ambd.json") {
             bundle_dir
                 .file_name()
@@ -126,7 +132,10 @@ fn layer_file_path(note_path: &Path, kind: &str) -> Result<PathBuf, String> {
             .unwrap_or_default();
         if parent_name != stem && !crate::database::discovery::is_manifest_file_candidate(note_path)
         {
-            return Err(format!("Note is not a bundle: {}", path_string(note_path)));
+            return Err(ItemError::Refused(format!(
+                "Note is not a bundle: {}",
+                path_string(note_path)
+            )));
         }
         (bundle_dir.to_path_buf(), stem)
     };
@@ -151,7 +160,7 @@ fn layer_file_path(note_path: &Path, kind: &str) -> Result<PathBuf, String> {
             }
         }
         "note" | "editor" => bundle_dir.join(format!("{stem}.md")),
-        other => return Err(format!("Unknown layer kind: {other}")),
+        other => return Err(ItemError::Refused(format!("Unknown layer kind: {other}"))),
     })
 }
 
@@ -198,22 +207,22 @@ const SKETCH: DrawingKind = DrawingKind {
 };
 
 /// Create a standalone `.canvas` file inside the given container (or next to a note).
-pub fn create_canvas_impl(parent_path: &Path, name: &str) -> Result<PathBuf, String> {
+pub fn create_canvas_impl(parent_path: &Path, name: &str) -> Result<PathBuf, ItemError> {
     create_drawing(&CANVAS, parent_path, name)
 }
 
 /// Promote a standalone `.canvas` into a freshly-created note's bundle as its canvas layer.
-pub fn attach_canvas_impl(canvas_path: &Path) -> Result<FsMutationResult, String> {
+pub fn attach_canvas_impl(canvas_path: &Path) -> Result<FsMutationResult, ItemError> {
     attach_drawing(&CANVAS, canvas_path)
 }
 
 /// Create a standalone `.excalidraw` file inside the given container (or next to a note).
-pub fn create_sketch_impl(parent_path: &Path, name: &str) -> Result<PathBuf, String> {
+pub fn create_sketch_impl(parent_path: &Path, name: &str) -> Result<PathBuf, ItemError> {
     create_drawing(&SKETCH, parent_path, name)
 }
 
 /// Promote a standalone `.excalidraw` into a freshly-created note's bundle as its sketch layer.
-pub fn attach_sketch_impl(sketch_path: &Path) -> Result<FsMutationResult, String> {
+pub fn attach_sketch_impl(sketch_path: &Path) -> Result<FsMutationResult, ItemError> {
     attach_drawing(&SKETCH, sketch_path)
 }
 
@@ -236,30 +245,39 @@ fn unique_drawing_path(base_dir: &Path, stem: &str, extension: &str) -> PathBuf 
 }
 
 /// Create a standalone drawing file inside the given container (or next to a note).
-fn create_drawing(kind: &DrawingKind, parent_path: &Path, name: &str) -> Result<PathBuf, String> {
+fn create_drawing(
+    kind: &DrawingKind,
+    parent_path: &Path,
+    name: &str,
+) -> Result<PathBuf, ItemError> {
     let trimmed = super::path_ops::validate_item_name(kind.name, name)?;
     let container = if parent_path.is_dir() {
         parent_path.to_path_buf()
     } else if parent_path.is_file() {
         parent_path
             .parent()
-            .ok_or_else(|| format!("Path has no parent: {}", path_string(parent_path)))?
+            .ok_or_else(|| {
+                ItemError::Refused(format!("Path has no parent: {}", path_string(parent_path)))
+            })?
             .to_path_buf()
     } else {
         parent_path.to_path_buf()
     };
     if !container.is_dir() {
-        return Err(format!("Not a directory: {}", path_string(&container)));
+        return Err(ItemError::Refused(format!(
+            "Not a directory: {}",
+            path_string(&container)
+        )));
     }
     let path = unique_drawing_path(&container, trimmed, kind.extension);
     match frontmatter::atomic_write_new(&path, kind.empty) {
         Ok(()) => {}
         Err(frontmatter::AtomicCreateError::AlreadyExists) => {
-            return Err(format!(
+            return Err(ItemError::AlreadyExists(format!(
                 "{} already exists: {}",
                 kind.title,
                 path_string(&path)
-            ));
+            )));
         }
         Err(frontmatter::AtomicCreateError::Other(error)) => return Err(error.into()),
     }
@@ -267,20 +285,20 @@ fn create_drawing(kind: &DrawingKind, parent_path: &Path, name: &str) -> Result<
 }
 
 /// Promote a standalone drawing into a freshly-created note's bundle as its layer.
-fn attach_drawing(kind: &DrawingKind, drawing_path: &Path) -> Result<FsMutationResult, String> {
+fn attach_drawing(kind: &DrawingKind, drawing_path: &Path) -> Result<FsMutationResult, ItemError> {
     if !drawing_path.is_file() || !(kind.matches)(drawing_path) {
-        return Err(format!(
+        return Err(ItemError::Refused(format!(
             "Not a {} file: {}",
             kind.name,
             path_string(drawing_path)
-        ));
+        )));
     }
     let dir = drawing_path.parent().ok_or_else(|| {
-        format!(
+        ItemError::Refused(format!(
             "{} has no parent: {}",
             kind.title,
             path_string(drawing_path)
-        )
+        ))
     })?;
     let stem = file_stem(drawing_path)?;
 
@@ -289,7 +307,10 @@ fn attach_drawing(kind: &DrawingKind, drawing_path: &Path) -> Result<FsMutationR
     match frontmatter::atomic_write_new(&note_path, "") {
         Ok(()) => {}
         Err(frontmatter::AtomicCreateError::AlreadyExists) => {
-            return Err(format!("Note already exists: {}", path_string(&note_path)));
+            return Err(ItemError::AlreadyExists(format!(
+                "Note already exists: {}",
+                path_string(&note_path)
+            )));
         }
         Err(frontmatter::AtomicCreateError::Other(error)) => return Err(error.into()),
     }
@@ -302,23 +323,23 @@ fn attach_drawing(kind: &DrawingKind, drawing_path: &Path) -> Result<FsMutationR
     };
     let bundle_dir = main_note
         .parent()
-        .ok_or_else(|| "Bundle note has no parent".to_string())?;
+        .ok_or_else(|| ItemError::Refused("Bundle note has no parent".to_string()))?;
     let note_stem = file_stem(&main_note)?;
     let target = bundle_dir.join(format!("{note_stem}.{}", kind.extension));
     if let Err(error) = fs::rename(drawing_path, &target) {
         if let Err(rollback_error) = rollback_bundle_promotion(&note_path, &main_note) {
-            return Err(format!(
+            return Err(ItemError::Unfinished(format!(
                 "Could not attach {}: {error}; bundle rollback failed: {rollback_error}",
                 kind.name
-            ));
+            )));
         }
         if let Err(cleanup_error) = fs::remove_file(&note_path) {
-            return Err(format!(
+            return Err(ItemError::Unfinished(format!(
                 "Could not attach {}: {error}; temporary note cleanup failed: {cleanup_error}",
                 kind.name
-            ));
+            )));
         }
-        return Err(error.to_string());
+        return Err(error.into());
     }
 
     path_changes.push(PathChange {
@@ -357,23 +378,25 @@ fn unique_path(base_dir: &Path, stem: &str, ext: &str) -> PathBuf {
     }
 }
 
-pub fn unlink_layer_impl(note_path: &Path, kind: &str) -> Result<FsMutationResult, String> {
+pub fn unlink_layer_impl(note_path: &Path, kind: &str) -> Result<FsMutationResult, ItemError> {
     if kind == "database" {
-        return Err("Legacy database layers are read-only until DB-10".to_string());
+        return Err(ItemError::Refused(
+            "Legacy database layers are read-only until DB-10".to_string(),
+        ));
     }
     let layer_path = layer_file_path(note_path, kind)?;
     if !layer_path.exists() {
-        return Err(format!(
+        return Err(ItemError::NotFound(format!(
             "Layer file not found: {}",
             path_string(&layer_path)
-        ));
+        )));
     }
     let bundle_dir = layer_path
         .parent()
-        .ok_or_else(|| "Layer file has no parent".to_string())?;
+        .ok_or_else(|| ItemError::Refused("Layer file has no parent".to_string()))?;
     let target_dir = bundle_dir
         .parent()
-        .ok_or_else(|| "Bundle has no parent dir".to_string())?;
+        .ok_or_else(|| ItemError::Refused("Bundle has no parent dir".to_string()))?;
     let stem = file_stem(note_path)?;
     let ext = layer_path
         .extension()
@@ -384,7 +407,7 @@ pub fn unlink_layer_impl(note_path: &Path, kind: &str) -> Result<FsMutationResul
         _ => format!("{stem}_ul"),
     };
     let new_path = unique_path(target_dir, &new_stem, &ext);
-    fs::rename(&layer_path, &new_path).map_err(|e| e.to_string())?;
+    fs::rename(&layer_path, &new_path)?;
 
     let mut path_changes = Vec::new();
     if is_markdown(&layer_path) {
@@ -410,7 +433,7 @@ pub fn delete_layer_impl(
     vault: &Path,
     note_path: &Path,
     kind: &str,
-) -> Result<FsMutationResult, String> {
+) -> Result<FsMutationResult, ItemError> {
     delete_layer_with(vault, note_path, kind, |vault, path, scope| {
         crate::system_recycle_bin::move_to_system_trash_scoped(vault, path, scope)
     })
@@ -421,16 +444,18 @@ pub(super) fn delete_layer_with(
     note_path: &Path,
     kind: &str,
     trash: impl FnOnce(&Path, &Path, crate::recycle_bin::TrashScope) -> Result<FsMutationResult, String>,
-) -> Result<FsMutationResult, String> {
+) -> Result<FsMutationResult, ItemError> {
     if kind == "database" {
-        return Err("Legacy database layers are read-only until DB-10".to_string());
+        return Err(ItemError::Refused(
+            "Legacy database layers are read-only until DB-10".to_string(),
+        ));
     }
     let layer_path = layer_file_path(note_path, kind)?;
     if !layer_path.exists() {
-        return Err(format!(
+        return Err(ItemError::NotFound(format!(
             "Layer file not found: {}",
             path_string(&layer_path)
-        ));
+        )));
     }
     let mut result = trash(
         vault,

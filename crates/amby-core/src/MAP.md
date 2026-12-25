@@ -93,7 +93,7 @@ read the [vault format](../../../docs/vault-format.md) and
 
 - **Vault authorization / canonical paths** — [paths.rs](paths.rs), [vault_context.rs](vault_context.rs), [desktop path grants](../../../src-tauri/src/path_grants.rs)
 - **YAML, note envelope (BOM, line endings)** — [frontmatter.rs](frontmatter.rs)
-- **Bundle/layer/note operations** — [bundle/mod.rs](bundle/mod.rs), [bundle/notes.rs](bundle/notes.rs), [bundle/layers.rs](bundle/layers.rs), [bundle/assets.rs](bundle/assets.rs)
+- **Bundle/layer/note operations** — [bundle/mod.rs](bundle/mod.rs), [bundle/notes.rs](bundle/notes.rs), [bundle/layers.rs](bundle/layers.rs), [bundle/assets.rs](bundle/assets.rs); why one of them did not happen: [bundle/error.rs](bundle/error.rs)
 - **Mutation planning, execution, rollback** — [bundle/planning.rs](bundle/planning.rs), [bundle/execute.rs](bundle/execute.rs), [bundle/rollback.rs](bundle/rollback.rs), [bundle/path_ops.rs](bundle/path_ops.rs)
 - **Properties of notes (appendix З), old `properties.json`** — [property_groups map](property_groups/MAP.md), [property_store.rs](property_store.rs), [property_template.rs](property_template.rs), [commands/properties.rs](../../../src-tauri/src/commands/properties.rs)
 

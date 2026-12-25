@@ -391,11 +391,11 @@ impl FolderRemap {
     }
 
     /// Undo stages the inverse sidecar changes before moving the folder back.
-    pub fn reverse_with(
+    pub fn reverse_with<E: From<String>>(
         &self,
         root: &Path,
-        relocate: impl FnOnce() -> Result<(), String>,
-    ) -> Result<(), String> {
+        relocate: impl FnOnce() -> Result<(), E>,
+    ) -> Result<(), E> {
         self.publish(root)?;
         if let Err(error) = relocate() {
             Self::restore(root, &self.changes);

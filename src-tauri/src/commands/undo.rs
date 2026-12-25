@@ -287,7 +287,7 @@ fn undo_paths(
         .iter()
         .map(|restore| core_undo::path_after_undo(&moved, &restore.path))
         .collect::<Vec<PathBuf>>();
-    Ok(finish_path_mutation(
+    finish_path_mutation(
         db,
         runtime,
         watcher_state,
@@ -296,7 +296,7 @@ fn undo_paths(
         result,
         restored,
         "undo",
-    )?)
+    )
 }
 
 fn undo_merge(

@@ -238,7 +238,7 @@ fn failed_child_creation_does_not_promote_the_parent_note() {
 
     let error = create_note_impl(&parent, "Untitled").err().unwrap();
 
-    assert!(error.contains("same name"));
+    assert!(error.to_string().contains("same name"));
     assert_eq!(fs::read_to_string(&parent).unwrap(), "parent");
     assert!(!vault.join("Untitled").exists());
 }
@@ -251,7 +251,7 @@ fn standalone_note_cannot_duplicate_a_bundle_name() {
 
     let error = create_note_impl(&vault, "Parent").err().unwrap();
 
-    assert!(error.contains("already exists"));
+    assert!(error.to_string().contains("already exists"));
     assert!(!vault.join("Parent.md").exists());
 }
 
@@ -278,7 +278,7 @@ fn invalid_layer_does_not_promote_a_note() {
 
     let error = create_layer_impl(&note, "unknown").err().unwrap();
 
-    assert!(error.contains("Unknown layer kind"));
+    assert!(error.to_string().contains("Unknown layer kind"));
     assert!(note.exists());
     assert!(!vault.join("Note").exists());
 }
@@ -291,7 +291,7 @@ fn database_layer_writer_is_disabled_without_promoting_a_note() {
 
     let error = create_layer_impl(&note, "database").err().unwrap();
 
-    assert!(error.contains("DB-10"));
+    assert!(error.to_string().contains("DB-10"));
     assert!(note.exists());
     assert!(!vault.join("Note").exists());
 }
@@ -385,7 +385,7 @@ fn failed_move_restores_a_promoted_target_note() {
         .err()
         .unwrap();
 
-    assert!(error.contains("Source not found"));
+    assert!(error.to_string().contains("Source not found"));
     assert_eq!(fs::read_to_string(&target).unwrap(), "target");
     assert!(!vault.join("Target").exists());
 }
@@ -509,7 +509,7 @@ fn bundle_rename_conflict_is_rejected_before_any_file_moves() {
         .err()
         .unwrap();
 
-    assert!(error.contains("Target already exists"));
+    assert!(error.to_string().contains("Target already exists"));
     assert_eq!(
         fs::read_to_string(vault.join("Old").join("Old.md")).unwrap(),
         "main"
@@ -600,7 +600,9 @@ fn bundle_rename_failure_after_first_inner_step_rolls_back_every_file() {
     super::execute::fail_bundle_rename_before_inner_step(0);
 
     eprintln!("WIN-FS.5: first inner rename completed; failure injected before step 2");
-    assert!(error.contains("injected bundle rename failure before inner step 2"));
+    assert!(error
+        .to_string()
+        .contains("injected bundle rename failure before inner step 2"));
     assert_eq!(
         fs::read(vault.join("Old").join("Old.md")).unwrap(),
         b"main bytes"
@@ -857,7 +859,9 @@ fn manifest_name_rewrite_is_atomic_and_preserves_unparseable_manifests() {
     let error = rewrite_manifest_name(&manifest, "Newer").unwrap_err();
     crate::frontmatter::clear_atomic_write_failure();
     assert!(
-        error.contains("could not update the database manifest name"),
+        error
+            .to_string()
+            .contains("could not update the database manifest name"),
         "{error}"
     );
     assert_eq!(std::fs::read(&manifest).unwrap(), before);
@@ -881,7 +885,7 @@ fn rename_refuses_a_file_that_appears_after_the_availability_check() {
     })
     .unwrap_err();
 
-    assert!(error.contains("already exists"), "{error}");
+    assert!(error.to_string().contains("already exists"), "{error}");
     assert_eq!(std::fs::read_to_string(&target).unwrap(), "someone else");
     assert_eq!(std::fs::read_to_string(&source).unwrap(), "source");
     std::fs::remove_dir_all(&vault).ok();
@@ -901,7 +905,7 @@ fn rename_refuses_a_folder_that_appears_after_the_availability_check() {
     })
     .unwrap_err();
 
-    assert!(error.contains("already exists"), "{error}");
+    assert!(error.to_string().contains("already exists"), "{error}");
     assert_eq!(
         std::fs::read_to_string(target.join("theirs.md")).unwrap(),
         "theirs"
@@ -942,7 +946,10 @@ const UNSAFE_ITEM_NAMES: &[&str] = &[
 fn item_name_validation_rejects_service_reserved_and_unsafe_names() {
     for name in UNSAFE_ITEM_NAMES {
         let error = super::path_ops::validate_item_name("item", name).unwrap_err();
-        assert!(error.starts_with("Invalid item name"), "{name:?}: {error}");
+        assert!(
+            error.to_string().starts_with("Invalid item name"),
+            "{name:?}: {error}"
+        );
     }
     let too_long = "n".repeat(201);
     assert!(super::path_ops::validate_item_name("item", &too_long).is_err());
@@ -972,19 +979,31 @@ fn rename_and_create_reject_unsafe_names_without_touching_anything() {
         let error = rename_item_impl(&vault, &note, name)
             .map(|_| ())
             .unwrap_err();
-        assert!(error.starts_with("Invalid"), "{name:?}: {error}");
+        assert!(
+            error.to_string().starts_with("Invalid"),
+            "{name:?}: {error}"
+        );
         let error = rename_item_impl(&vault, &folder, name)
             .map(|_| ())
             .unwrap_err();
-        assert!(error.starts_with("Invalid"), "{name:?}: {error}");
+        assert!(
+            error.to_string().starts_with("Invalid"),
+            "{name:?}: {error}"
+        );
         let error = preview_rename_item(&vault, &note, name)
             .map(|_| ())
             .unwrap_err();
-        assert!(error.starts_with("Invalid"), "{name:?}: {error}");
+        assert!(
+            error.to_string().starts_with("Invalid"),
+            "{name:?}: {error}"
+        );
         let error = prepare_create_note_impl(&vault, name)
             .map(|_| ())
             .unwrap_err();
-        assert!(error.starts_with("Invalid"), "{name:?}: {error}");
+        assert!(
+            error.to_string().starts_with("Invalid"),
+            "{name:?}: {error}"
+        );
         assert!(
             super::layers::create_canvas_impl(&vault, name).is_err(),
             "{name:?}"

@@ -1,5 +1,6 @@
 //! Why an operation on the trash did not happen. The `Display` text is what crosses IPC, where
 //! `storage_error` classifies it, so a change of wording is a change of contract.
+use crate::storage_error::{StorageError, StorageErrorCode};
 use std::fmt;
 use std::path::PathBuf;
 
@@ -100,6 +101,21 @@ impl From<std::time::SystemTimeError> for TrashError {
 impl From<String> for TrashError {
     fn from(sentence: String) -> Self {
         Self::Helper(sentence)
+    }
+}
+
+impl From<TrashError> for StorageError {
+    fn from(error: TrashError) -> Self {
+        let code = match error {
+            TrashError::Io(error) => return StorageError::from_io(&error),
+            TrashError::File(error) => return error.into(),
+            TrashError::Helper(sentence) => return sentence.into(),
+            TrashError::NotFound => StorageErrorCode::NotFound,
+            TrashError::Occupied(_) => StorageErrorCode::AlreadyExists,
+            TrashError::OutsideVault => StorageErrorCode::InvalidPath,
+            _ => StorageErrorCode::Failed,
+        };
+        StorageError::new(code, error.to_string())
     }
 }
 

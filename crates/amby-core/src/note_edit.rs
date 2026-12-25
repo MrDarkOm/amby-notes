@@ -276,7 +276,7 @@ fn edit_path(root: &Path, relative: &str, scope: Option<&Path>) -> Result<PathBu
         if name.starts_with('.')
             || is_service_directory(&name.to_ascii_lowercase())
             || name.eq_ignore_ascii_case("metadata.md")
-            || crate::bundle::validate_item_name("note", name) != Ok(name)
+            || crate::bundle::validate_item_name("note", name).ok() != Some(name)
         {
             return Err("accessDenied");
         }

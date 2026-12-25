@@ -150,7 +150,7 @@ type Removal = fn(
     &crate::vault_context::VaultContext,
     &WatcherState,
     String,
-) -> Result<crate::model::MutationOutcome, String>;
+) -> Result<crate::model::MutationOutcome, crate::storage_error::StorageError>;
 
 /// The ways of the commands to take an item away that a test may run. The system trash is not
 /// among them: a refusal of the system asks Finder, and a success leaves the file in the user's

@@ -4,7 +4,8 @@
 //!
 //! Commands translated so far: `create_note`, `create_folder`, `create_file`, `rename_item`,
 //! `move_item`, `delete_item`, `archive_item`, opening a vault, reading and searching notes, the AI
-//! chats and consents, the ID migrations, the version history, the properties of notes. The rest still send a bare string.
+//! chats and consents, the ID migrations, the version history, the properties of notes, the layers
+//! of a note, canvases and sketches. The rest still send a bare string.
 
 use serde::Serialize;
 
@@ -66,17 +67,10 @@ impl StorageError {
     }
 }
 
-/// How the delete command begins a refusal of the system trash.
-pub const TRASH_UNAVAILABLE: &str = "trashUnavailable: ";
-
 /// The helpers under the commands still report a sentence. Only the parts of it that Amby wrote
 /// and the OS wrote decide: the numeric OS code at the very end, or a fixed sentence at the very
 /// start. A path in the middle never counts.
 fn classify(message: &str) -> StorageErrorCode {
-    // Said by the delete command itself; whatever the system answered stands after it.
-    if message.starts_with(TRASH_UNAVAILABLE) {
-        return StorageErrorCode::TrashUnavailable;
-    }
     // Said by the lock of the vault and by the recovery that runs before it is opened.
     if message == "vaultBusy" {
         return StorageErrorCode::VaultBusy;
@@ -201,14 +195,6 @@ mod tests {
             (
                 "vaultRecoveryRequired: No access (os error 13)",
                 StorageErrorCode::VaultRecoveryRequired,
-            ),
-            (
-                "trashUnavailable: Could not move /v/a.md (os error 5)",
-                StorageErrorCode::TrashUnavailable,
-            ),
-            (
-                "Disk error in /v/trashUnavailable: /a.md",
-                StorageErrorCode::Failed,
             ),
             // A folder called like the code decides nothing: only the whole head counts.
             (

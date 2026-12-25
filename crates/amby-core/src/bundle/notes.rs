@@ -1,6 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use super::error::ItemError;
 use crate::frontmatter;
 use crate::model::{FsMutationResult, PathChange};
 
@@ -29,17 +30,17 @@ pub fn preview_ensure_bundle_path(note_path: &Path) -> Vec<PathChange> {
     }]
 }
 
-pub fn ensure_bundle_path(note_path: &Path) -> Result<(PathBuf, Vec<PathChange>), String> {
+pub fn ensure_bundle_path(note_path: &Path) -> Result<(PathBuf, Vec<PathChange>), ItemError> {
     if note_path.is_dir() {
         if let Some(manifest) = crate::database::discovery::find_manifest_path(note_path) {
             return Ok((manifest, Vec::new()));
         }
     }
     if !note_path.is_file() || !is_supported_document(note_path) {
-        return Err(format!(
+        return Err(ItemError::Refused(format!(
             "Not a supported document: {}",
             path_string(note_path)
-        ));
+        )));
     }
     if is_bundle_main_note(note_path) {
         return Ok((note_path.to_path_buf(), Vec::new()));
@@ -50,27 +51,30 @@ pub fn ensure_bundle_path(note_path: &Path) -> Result<(PathBuf, Vec<PathChange>)
         .extension()
         .and_then(|s| s.to_str())
         .unwrap_or("md");
-    let parent = note_path
-        .parent()
-        .ok_or_else(|| format!("Document has no parent: {}", path_string(note_path)))?;
+    let parent = note_path.parent().ok_or_else(|| {
+        ItemError::Refused(format!(
+            "Document has no parent: {}",
+            path_string(note_path)
+        ))
+    })?;
     let bundle_dir = parent.join(&stem);
     let new_note = bundle_dir.join(format!("{stem}.{ext}"));
 
     if bundle_dir.exists() {
-        return Err(format!(
+        return Err(ItemError::AlreadyExists(format!(
             "Bundle container already exists: {}",
             path_string(&bundle_dir)
-        ));
+        )));
     }
 
-    fs::create_dir(&bundle_dir).map_err(|e| e.to_string())?;
+    fs::create_dir(&bundle_dir)?;
     if let Err(error) = fs::rename(note_path, &new_note) {
         let cleanup = fs::remove_dir(&bundle_dir);
         return Err(match cleanup {
-            Ok(()) => error.to_string(),
-            Err(cleanup_error) => format!(
+            Ok(()) => error.into(),
+            Err(cleanup_error) => ItemError::Unfinished(format!(
                 "Could not promote note: {error}; could not remove empty bundle directory: {cleanup_error}"
-            ),
+            )),
         });
     }
 
@@ -86,28 +90,25 @@ pub fn ensure_bundle_path(note_path: &Path) -> Result<(PathBuf, Vec<PathChange>)
 pub(crate) fn rollback_bundle_promotion(
     original_note: &Path,
     main_note: &Path,
-) -> Result<(), String> {
+) -> Result<(), ItemError> {
     let bundle_dir = main_note
         .parent()
-        .ok_or_else(|| "Bundle note has no parent".to_string())?;
+        .ok_or_else(|| ItemError::Refused("Bundle note has no parent".to_string()))?;
     if original_note.exists() {
-        return Err(format!(
+        return Err(ItemError::Refused(format!(
             "Cannot restore note because the original path is occupied: {}",
             path_string(original_note)
-        ));
+        )));
     }
-    let entries = fs::read_dir(bundle_dir)
-        .map_err(|error| error.to_string())?
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(|error| error.to_string())?;
+    let entries = fs::read_dir(bundle_dir)?.collect::<Result<Vec<_>, _>>()?;
     if entries.len() != 1 || entries[0].path() != main_note {
-        return Err(format!(
+        return Err(ItemError::Refused(format!(
             "Cannot roll back a non-empty bundle: {}",
             path_string(bundle_dir)
-        ));
+        )));
     }
-    fs::rename(main_note, original_note).map_err(|error| error.to_string())?;
-    fs::remove_dir(bundle_dir).map_err(|error| error.to_string())
+    fs::rename(main_note, original_note)?;
+    Ok(fs::remove_dir(bundle_dir)?)
 }
 
 /// The item a delete, archive or move acts on: the bundle folder for a bundle's main note, the path
@@ -139,7 +140,7 @@ impl CreateNotePlan {
 
     /// The same plan with `body` (Markdown without an `amby-id`, as a rendered template) as the
     /// new note's text, under a fresh ID.
-    pub fn with_body(self, body: &str) -> Result<Self, String> {
+    pub fn with_body(self, body: &str) -> Result<Self, ItemError> {
         let note_id = ulid::Ulid::generate().to_string();
         Ok(Self {
             initial_source: frontmatter::body_with_id(body, &note_id)?,
@@ -164,7 +165,7 @@ impl CreateNotePlan {
         })
     }
 
-    pub fn commit(self) -> Result<FsMutationResult, String> {
+    pub fn commit(self) -> Result<FsMutationResult, ItemError> {
         let Self {
             parent_path,
             prospective_container,
@@ -177,29 +178,28 @@ impl CreateNotePlan {
             let (main_note, changes) = ensure_bundle_path(&parent_path)?;
             let container = main_note
                 .parent()
-                .ok_or_else(|| format!("Bundle note has no parent: {}", path_string(&main_note)))?
+                .ok_or_else(|| {
+                    ItemError::Refused(format!(
+                        "Bundle note has no parent: {}",
+                        path_string(&main_note)
+                    ))
+                })?
                 .to_path_buf();
             (container, changes, Some(main_note))
         } else {
             (prospective_container, Vec::new(), None)
         };
-        let new_note = container.join(
-            planned_note
-                .file_name()
-                .ok_or_else(|| format!("Invalid note path: {}", path_string(&planned_note)))?,
-        );
+        let new_note = container.join(planned_note.file_name().ok_or_else(|| {
+            ItemError::InvalidName(format!("Invalid note path: {}", path_string(&planned_note)))
+        })?);
         if let Err(error) = frontmatter::atomic_write_new(&new_note, &initial_source) {
-            let error = match error {
-                frontmatter::AtomicCreateError::AlreadyExists => {
-                    format!("Note already exists: {}", path_string(&new_note))
-                }
-                frontmatter::AtomicCreateError::Other(error) => error.message,
-            };
+            let taken = format!("Note already exists: {}", path_string(&new_note));
+            let error = ItemError::not_created(taken, error);
             if let Some(main_note) = promoted_main {
                 if let Err(rollback_error) = rollback_bundle_promotion(&parent_path, &main_note) {
-                    return Err(format!(
+                    return Err(ItemError::Unfinished(format!(
                         "Could not create child note: {error}; bundle rollback failed: {rollback_error}"
-                    ));
+                    )));
                 }
             }
             return Err(error);
@@ -223,33 +223,39 @@ impl CreateNotePlan {
     }
 }
 
-pub fn prepare_create_note_impl(parent_path: &Path, name: &str) -> Result<CreateNotePlan, String> {
+pub fn prepare_create_note_impl(
+    parent_path: &Path,
+    name: &str,
+) -> Result<CreateNotePlan, ItemError> {
     let trimmed = super::path_ops::validate_item_name("note", name)?;
 
     let (prospective_container, should_promote) = if parent_path.is_file() {
         if !is_supported_document(parent_path) {
-            return Err(format!(
+            return Err(ItemError::Refused(format!(
                 "Not a supported document: {}",
                 path_string(parent_path)
-            ));
+            )));
         }
         if is_bundle_main_note(parent_path) {
             (
                 parent_path
                     .parent()
                     .ok_or_else(|| {
-                        format!(
+                        ItemError::Refused(format!(
                             "Bundle document has no parent: {}",
                             path_string(parent_path)
-                        )
+                        ))
                     })?
                     .to_path_buf(),
                 false,
             )
         } else {
-            let parent = parent_path
-                .parent()
-                .ok_or_else(|| format!("Document has no parent: {}", path_string(parent_path)))?;
+            let parent = parent_path.parent().ok_or_else(|| {
+                ItemError::Refused(format!(
+                    "Document has no parent: {}",
+                    path_string(parent_path)
+                ))
+            })?;
             (parent.join(file_stem(parent_path)?), true)
         }
     } else {
@@ -258,16 +264,16 @@ pub fn prepare_create_note_impl(parent_path: &Path, name: &str) -> Result<Create
 
     if should_promote {
         if prospective_container.exists() {
-            return Err(format!(
+            return Err(ItemError::AlreadyExists(format!(
                 "Bundle container already exists: {}",
                 path_string(&prospective_container)
-            ));
+            )));
         }
     } else if !prospective_container.is_dir() {
-        return Err(format!(
+        return Err(ItemError::Refused(format!(
             "Not a directory: {}",
             path_string(&prospective_container)
-        ));
+        )));
     }
 
     let planned_note = prospective_container.join(format!("{trimmed}.md"));
@@ -281,13 +287,15 @@ pub fn prepare_create_note_impl(parent_path: &Path, name: &str) -> Result<Create
         prospective_container.join(format!("{parent_stem}.{ext}"))
     });
     if planned_main.as_ref() == Some(&planned_note) {
-        return Err("A child note cannot have the same name as its parent note".to_string());
+        return Err(ItemError::Refused(
+            "A child note cannot have the same name as its parent note".to_string(),
+        ));
     }
     if planned_note.exists() || sibling_bundle.exists() {
-        return Err(format!(
+        return Err(ItemError::AlreadyExists(format!(
             "Note already exists: {}",
             path_string(&planned_note)
-        ));
+        )));
     }
 
     let note_id = ulid::Ulid::generate().to_string();
@@ -302,6 +310,6 @@ pub fn prepare_create_note_impl(parent_path: &Path, name: &str) -> Result<Create
 }
 
 #[cfg(any(test, feature = "test-support"))]
-pub fn create_note_impl(parent_path: &Path, name: &str) -> Result<FsMutationResult, String> {
+pub fn create_note_impl(parent_path: &Path, name: &str) -> Result<FsMutationResult, ItemError> {
     prepare_create_note_impl(parent_path, name)?.commit()
 }

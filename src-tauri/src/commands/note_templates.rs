@@ -117,13 +117,7 @@ pub(crate) fn create_from_template_inner(
     let root = db.root()?;
     let settings = settings(&root, Module::Templates)?;
     let body = rendered(&root, &settings, template, name.trim(), &Moment::now())?;
-    Ok(create_note_with_body(
-        db,
-        watcher_state,
-        parent_path,
-        name,
-        Some(&body),
-    )?)
+    create_note_with_body(db, watcher_state, parent_path, name, Some(&body))
 }
 
 #[tauri::command]

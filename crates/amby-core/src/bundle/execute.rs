@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 
+use super::error::ItemError;
 use crate::icons_favorites::{FolderRemap, MovedFolderMetadata};
 use crate::model::{FsMutationResult, PathChange};
 
@@ -23,12 +24,12 @@ pub(super) fn fail_bundle_rename_before_inner_step(step: usize) {
     FAIL_BUNDLE_RENAME_BEFORE_INNER_STEP.with(|requested| requested.set(step));
 }
 
-fn rename_bundle_file(current: &Path, renamed: &Path, _step: usize) -> Result<(), String> {
+fn rename_bundle_file(current: &Path, renamed: &Path, _step: usize) -> Result<(), ItemError> {
     #[cfg(test)]
     if FAIL_BUNDLE_RENAME_BEFORE_INNER_STEP.with(|requested| requested.get()) == _step {
-        return Err(format!(
+        return Err(ItemError::Refused(format!(
             "injected bundle rename failure before inner step {_step}"
-        ));
+        )));
     }
     rename_path_case_safe(current, renamed)
 }
@@ -37,7 +38,7 @@ fn rollback_partial_bundle_rename(
     new_dir: &Path,
     old_dir: &Path,
     renamed_inside_new_dir: &[(PathBuf, PathBuf)],
-) -> Result<(), String> {
+) -> Result<(), ItemError> {
     for (current, previous) in renamed_inside_new_dir.iter().rev() {
         if current.exists() {
             rename_path_case_safe(current, previous)?;
@@ -50,7 +51,7 @@ pub fn rename_item_impl(
     vault: &Path,
     path: &Path,
     new_name: &str,
-) -> Result<FsMutationResult, String> {
+) -> Result<FsMutationResult, ItemError> {
     rename_item_recording_metadata(vault, path, new_name, &mut MovedFolderMetadata::default())
 }
 
@@ -59,19 +60,21 @@ pub fn rename_item_recording_metadata(
     path: &Path,
     new_name: &str,
     moved_metadata: &mut MovedFolderMetadata,
-) -> Result<FsMutationResult, String> {
+) -> Result<FsMutationResult, ItemError> {
     let trimmed = super::path_ops::validate_item_name("item", new_name)?;
     if is_vault_root(vault, path) {
-        return Err("The vault itself cannot be renamed".to_string());
+        return Err(ItemError::Refused(
+            "The vault itself cannot be renamed".to_string(),
+        ));
     }
 
     if is_bundle_main_note_in(vault, path) {
         let bundle_dir = path
             .parent()
-            .ok_or_else(|| "Bundle note has no parent".to_string())?;
+            .ok_or_else(|| ItemError::Refused("Bundle note has no parent".to_string()))?;
         let parent = bundle_dir
             .parent()
-            .ok_or_else(|| "Bundle has no parent".to_string())?;
+            .ok_or_else(|| ItemError::Refused("Bundle has no parent".to_string()))?;
         let old_stem = file_stem(path)?;
         let ext = path.extension().and_then(|s| s.to_str()).unwrap_or("md");
         let new_dir = parent.join(trimmed);
@@ -107,8 +110,12 @@ pub fn rename_item_recording_metadata(
         let mut renamed_inside_new_dir = Vec::new();
         let mut inner_step = 0;
         for (old_path, new_path) in rename_specs {
-            let old_name = old_path.file_name().ok_or("Bundle file has no name")?;
-            let new_name = new_path.file_name().ok_or("Bundle file has no name")?;
+            let old_name = old_path
+                .file_name()
+                .ok_or_else(|| ItemError::Refused("Bundle file has no name".into()))?;
+            let new_name = new_path
+                .file_name()
+                .ok_or_else(|| ItemError::Refused("Bundle file has no name".into()))?;
             let current = new_dir.join(old_name);
             let renamed = new_dir.join(new_name);
             if current == renamed {
@@ -122,10 +129,10 @@ pub fn rename_item_recording_metadata(
                         bundle_dir,
                         &renamed_inside_new_dir,
                     ) {
-                        Ok(()) => format!("Could not rename bundle file: {error}"),
-                        Err(rollback_error) => format!(
+                        Ok(()) => error.context("Could not rename bundle file"),
+                        Err(rollback_error) => ItemError::Unfinished(format!(
                             "Could not rename bundle file: {error}; rollback failed: {rollback_error}"
-                        ),
+                        )),
                     },
                 );
             }
@@ -136,8 +143,12 @@ pub fn rename_item_recording_metadata(
             Ok(moved) => moved,
             Err(error) => {
                 rollback_partial_bundle_rename(&new_dir, bundle_dir, &renamed_inside_new_dir)
-                    .map_err(|rollback| format!("{error}; folder rollback failed: {rollback}"))?;
-                return Err(error);
+                    .map_err(|rollback| {
+                        ItemError::Unfinished(format!(
+                            "{error}; folder rollback failed: {rollback}"
+                        ))
+                    })?;
+                return Err(error.into());
             }
         };
 
@@ -164,7 +175,7 @@ pub fn rename_item_recording_metadata(
     } else if path.is_file() {
         let parent = path
             .parent()
-            .ok_or_else(|| "File has no parent".to_string())?;
+            .ok_or_else(|| ItemError::Refused("File has no parent".to_string()))?;
         let ext = path
             .extension()
             .map(|e| format!(".{}", e.to_string_lossy()))
@@ -189,7 +200,7 @@ pub fn rename_item_recording_metadata(
     } else if path.is_dir() {
         let parent = path
             .parent()
-            .ok_or_else(|| "Folder has no parent".to_string())?;
+            .ok_or_else(|| ItemError::Refused("Folder has no parent".to_string()))?;
         let new_path = parent.join(trimmed);
         crate::paths::confine(vault, &new_path)?;
         ensure_rename_target_available(path, &new_path)?;
@@ -200,9 +211,10 @@ pub fn rename_item_recording_metadata(
         *moved_metadata = match metadata.publish(vault) {
             Ok(moved) => moved,
             Err(error) => {
-                rename_path_case_safe(&new_path, path)
-                    .map_err(|rollback| format!("{error}; folder rollback failed: {rollback}"))?;
-                return Err(error);
+                rename_path_case_safe(&new_path, path).map_err(|rollback| {
+                    ItemError::Unfinished(format!("{error}; folder rollback failed: {rollback}"))
+                })?;
+                return Err(error.into());
             }
         };
         let old_name = file_name(path).unwrap_or_default();
@@ -239,7 +251,10 @@ pub fn rename_item_recording_metadata(
             deleted_ids: Vec::new(),
         })
     } else {
-        Err(format!("Path not found: {}", path_string(path)))
+        Err(ItemError::NotFound(format!(
+            "Path not found: {}",
+            path_string(path)
+        )))
     }
 }
 
@@ -247,7 +262,7 @@ pub fn move_item_impl(
     vault: &Path,
     source_path: &Path,
     target_path: &Path,
-) -> Result<FsMutationResult, String> {
+) -> Result<FsMutationResult, ItemError> {
     move_item_recording_metadata(
         vault,
         source_path,
@@ -261,13 +276,18 @@ pub fn move_item_recording_metadata(
     source_path: &Path,
     target_path: &Path,
     moved_metadata: &mut MovedFolderMetadata,
-) -> Result<FsMutationResult, String> {
+) -> Result<FsMutationResult, ItemError> {
     let target_dir = if target_path.is_file() {
         let promoted_target = !is_bundle_main_note(target_path);
         let (main_note, mut target_changes) = ensure_bundle_path(target_path)?;
         let dir = main_note
             .parent()
-            .ok_or_else(|| format!("Bundle note has no parent: {}", path_string(&main_note)))?
+            .ok_or_else(|| {
+                ItemError::Refused(format!(
+                    "Bundle note has no parent: {}",
+                    path_string(&main_note)
+                ))
+            })?
             .to_path_buf();
         let mut result = match move_item_to_dir(vault, source_path, &dir, moved_metadata) {
             Ok(result) => result,
@@ -275,9 +295,9 @@ pub fn move_item_recording_metadata(
                 if promoted_target {
                     if let Err(rollback_error) = rollback_bundle_promotion(target_path, &main_note)
                     {
-                        return Err(format!(
+                        return Err(ItemError::Unfinished(format!(
                             "Move failed: {error}; target bundle rollback failed: {rollback_error}"
-                        ));
+                        )));
                     }
                 }
                 return Err(error);
@@ -297,32 +317,39 @@ fn move_item_to_dir(
     source_path: &Path,
     target_dir: &Path,
     moved_metadata: &mut MovedFolderMetadata,
-) -> Result<FsMutationResult, String> {
+) -> Result<FsMutationResult, ItemError> {
     if !target_dir.is_dir() {
-        return Err(format!(
+        return Err(ItemError::Refused(format!(
             "Target is not a directory: {}",
             path_string(target_dir)
-        ));
+        )));
     }
 
     let source_root = resolve_item_root(vault, source_path);
     if is_vault_root(vault, &source_root) {
-        return Err("The vault itself cannot be moved".to_string());
+        return Err(ItemError::Refused(
+            "The vault itself cannot be moved".to_string(),
+        ));
     }
     if !source_root.exists() {
-        return Err(format!("Source not found: {}", path_string(source_path)));
+        return Err(ItemError::NotFound(format!(
+            "Source not found: {}",
+            path_string(source_path)
+        )));
     }
     if target_dir.starts_with(&source_root) {
-        return Err("Cannot move an item into itself".to_string());
+        return Err(ItemError::Refused(
+            "Cannot move an item into itself".to_string(),
+        ));
     }
 
     let source_name = file_name(&source_root)?;
     let destination = target_dir.join(source_name);
     if destination.exists() {
-        return Err(format!(
+        return Err(ItemError::AlreadyExists(format!(
             "Target already exists: {}",
             path_string(&destination)
-        ));
+        )));
     }
 
     let markdown_paths = collect_refactor_paths(&source_root)?;
@@ -332,14 +359,19 @@ fn move_item_to_dir(
         .then(|| FolderRemap::prepare(vault, &source_root, &destination))
         .transpose()?;
     let bundle_main = is_bundle_main_note_in(vault, source_path);
-    crate::atomic_fs::rename_no_replace(&source_root, &destination).map_err(|e| e.to_string())?;
+    crate::atomic_fs::rename_no_replace(&source_root, &destination)?;
     if let Some(metadata) = metadata {
         *moved_metadata = match metadata.publish(vault) {
             Ok(moved) => moved,
             Err(error) => {
-                crate::atomic_fs::rename_no_replace(&destination, &source_root)
-                    .map_err(|rollback| format!("{error}; folder rollback failed: {rollback}"))?;
-                return Err(error);
+                crate::atomic_fs::rename_no_replace(&destination, &source_root).map_err(
+                    |rollback| {
+                        ItemError::Unfinished(format!(
+                            "{error}; folder rollback failed: {rollback}"
+                        ))
+                    },
+                )?;
+                return Err(error.into());
             }
         };
     }
@@ -373,7 +405,7 @@ fn move_item_to_dir(
 /// cannot be parsed is left untouched (preserved, not repaired). The write is
 /// atomic so a crash can never leave a truncated manifest, and a failure is
 /// returned so callers can log it; the folder rename already happened.
-pub(super) fn rewrite_manifest_name(manifest_path: &Path, name: &str) -> Result<(), String> {
+pub(super) fn rewrite_manifest_name(manifest_path: &Path, name: &str) -> Result<(), ItemError> {
     if !manifest_path.is_file() {
         return Ok(());
     }
@@ -384,11 +416,12 @@ pub(super) fn rewrite_manifest_name(manifest_path: &Path, name: &str) -> Result<
         return Ok(());
     };
     crate::atomic_fs::replace_unchanged(manifest_path, &bytes, pretty.as_bytes()).map_err(|error| {
-        format!("Renamed, but could not update the database manifest name: {error}")
+        let detail = format!("Renamed, but could not update the database manifest name: {error}");
+        ItemError::Refused(detail)
     })
 }
 
-pub(crate) fn render_manifest_name(bytes: &[u8], name: &str) -> Result<Option<String>, String> {
+pub(crate) fn render_manifest_name(bytes: &[u8], name: &str) -> Result<Option<String>, ItemError> {
     let Ok(mut value) = serde_json::from_slice::<serde_json::Value>(bytes) else {
         return Ok(None);
     };
@@ -404,5 +437,5 @@ pub(crate) fn render_manifest_name(bytes: &[u8], name: &str) -> Result<Option<St
     );
     serde_json::to_string_pretty(&value)
         .map(Some)
-        .map_err(|error| error.to_string())
+        .map_err(|error| ItemError::Refused(error.to_string()))
 }

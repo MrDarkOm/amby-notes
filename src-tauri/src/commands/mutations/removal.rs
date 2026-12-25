@@ -10,7 +10,7 @@ use crate::lock_util::LockExt;
 use crate::model::*;
 use crate::paths;
 use crate::recycle_bin;
-use crate::storage_error::{StorageError, TRASH_UNAVAILABLE};
+use crate::storage_error::{StorageError, StorageErrorCode};
 use crate::system_recycle_bin;
 use crate::vault_context::VaultContext;
 use crate::watcher::{PathFingerprint, WatcherState};
@@ -154,7 +154,7 @@ struct Removal {
 
 impl Removal {
     /// Resolves the item and refuses one that a pending database recovery holds. Changes nothing.
-    fn prepare(db: &VaultContext, path: &str) -> Result<Self, String> {
+    fn prepare(db: &VaultContext, path: &str) -> Result<Self, StorageError> {
         let path = paths::guard(db, path)?;
         let vault = db.root()?;
         let scope = removal_scope(&vault, &path)?;
@@ -194,8 +194,8 @@ impl Removal {
         watcher_state: &WatcherState,
         runtime: Option<&DatabaseRuntimeState>,
         undo: Option<UndoRecord>,
-        remove: impl FnOnce(&Self) -> Result<FsMutationResult, String>,
-    ) -> Result<MutationOutcome, String> {
+        remove: impl FnOnce(&Self) -> Result<FsMutationResult, StorageError>,
+    ) -> Result<MutationOutcome, StorageError> {
         let preview = &self.preview;
         let mut writes = vec![(preview.original_path.clone(), PathFingerprint::Missing)];
         writes.extend(
@@ -235,7 +235,7 @@ pub(crate) fn delete_item_inner(
     runtime: Option<&DatabaseRuntimeState>,
     path: String,
     mode: recycle_bin::DeleteMode,
-) -> Result<MutationOutcome, String> {
+) -> Result<MutationOutcome, StorageError> {
     let _mutation_guard = db.mutation_gate.lock_or_recover();
     delete_item_locked(db, watcher_state, runtime, path, mode)
 }
@@ -248,7 +248,7 @@ pub(crate) fn delete_item_locked(
     runtime: Option<&DatabaseRuntimeState>,
     path: String,
     mode: recycle_bin::DeleteMode,
-) -> Result<MutationOutcome, String> {
+) -> Result<MutationOutcome, StorageError> {
     if mode == recycle_bin::DeleteMode::Permanent {
         recycle_bin::reject_symlink_for_permanent_delete(Path::new(&path))?;
     }
@@ -271,15 +271,19 @@ pub(crate) fn delete_item_locked(
     removal.run(db, watcher_state, runtime, undo, |item| match mode {
         recycle_bin::DeleteMode::System => {
             system_recycle_bin::move_to_system_trash_scoped(&item.vault, &item.path, item.scope)
-                .map_err(|error| format!("{TRASH_UNAVAILABLE}{error}"))
+                .map_err(|error| StorageError::new(StorageErrorCode::TrashUnavailable, error))
         }
         // К4: the setting «Переносить в архив» does what «В архив» does.
-        recycle_bin::DeleteMode::Archive => {
-            crate::archive::move_to_archive_scoped(&item.vault, &item.path, item.scope)
-        }
-        recycle_bin::DeleteMode::Permanent => {
-            recycle_bin::delete_permanently_scoped(&item.vault, &item.path, item.scope)
-        }
+        recycle_bin::DeleteMode::Archive => Ok(crate::archive::move_to_archive_scoped(
+            &item.vault,
+            &item.path,
+            item.scope,
+        )?),
+        recycle_bin::DeleteMode::Permanent => Ok(recycle_bin::delete_permanently_scoped(
+            &item.vault,
+            &item.path,
+            item.scope,
+        )?),
     })
 }
 
@@ -305,7 +309,7 @@ pub(crate) fn archive_item_inner(
     watcher_state: &WatcherState,
     runtime: Option<&DatabaseRuntimeState>,
     path: String,
-) -> Result<MutationOutcome, String> {
+) -> Result<MutationOutcome, StorageError> {
     let _mutation_guard = db.mutation_gate.lock_or_recover();
     archive_item_locked(db, watcher_state, runtime, &path).map(|archived| archived.outcome)
 }
@@ -317,12 +321,16 @@ pub(crate) fn archive_item_locked(
     watcher_state: &WatcherState,
     runtime: Option<&DatabaseRuntimeState>,
     path: &str,
-) -> Result<ArchivedItem, String> {
+) -> Result<ArchivedItem, StorageError> {
     let removal = Removal::prepare(db, path)?;
     let archive_id = removal.planned_archive_id();
     let undo = archive_id.clone().map(|id| removal.archive_undo(id));
     let outcome = removal.run(db, watcher_state, runtime, undo, |item| {
-        crate::archive::move_to_archive_scoped(&item.vault, &item.path, item.scope)
+        Ok(crate::archive::move_to_archive_scoped(
+            &item.vault,
+            &item.path,
+            item.scope,
+        )?)
     })?;
     Ok(ArchivedItem {
         outcome,

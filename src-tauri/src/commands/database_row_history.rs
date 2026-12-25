@@ -102,7 +102,7 @@ pub(crate) fn undo_created_row_with(
         row.path.to_string_lossy().into_owned(),
         restorable(mode),
     )
-    .map_err(|sentence| DatabaseError::failed("undoDatabaseMutationFailed", sentence))?;
+    .map_err(|error| DatabaseError::failed("undoDatabaseMutationFailed", error.detail))?;
     history.finish_row_undo(database_id);
     Ok((
         history.result(database_id, vec![row.note_id.clone()], None),
