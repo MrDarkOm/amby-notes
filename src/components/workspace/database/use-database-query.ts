@@ -6,7 +6,7 @@ import {
   useDatabaseStore,
   type DatabaseHostKind,
 } from "./database-store"
-import { reportOperationError } from "@/lib/operation-errors"
+import { isNotFoundError, reportOperationError } from "@/lib/operation-errors"
 import { isStaleCursor } from "./is-stale-cursor"
 
 const DEFAULT_PAGE_SIZE = 100
@@ -190,6 +190,7 @@ export function useDatabaseQuery({
               ...latest,
               status: "error",
               error: messageOf(error),
+              errorIsNotFound: isNotFoundError(error),
               loadedInvalidationSeq: currentInvalidationSeq,
             })
           }
@@ -268,7 +269,7 @@ export function useDatabaseQuery({
 
   const retry = React.useCallback(async () => {
     const currentHost = useDatabaseStore.getState().hosts[key]
-    if (currentHost?.error?.includes("not found")) {
+    if (currentHost?.status === "error" && currentHost.errorIsNotFound) {
       try {
         await storage.rebuildDatabaseProjection()
       } catch {

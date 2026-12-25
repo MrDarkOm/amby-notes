@@ -70,6 +70,7 @@
 
 ## Fixes
 
+- **Try again in a database:** when a database or view is not found, "Try again" rebuilds the database index in every interface language. It did so only in English; in the others it just repeated the query.
 - **A folder without access:** one folder that Amby cannot read no longer keeps the whole vault from opening. The rest opens, the bell names the folder, and its notes stay in the file tree and are not treated as deleted. Databases can be viewed; changes in them, workshops and sync wait until the folder can be read.
 - **Android build:** importing files and pictures compiles again after the change of error types.
 - **Properties with several lines:** a text property or a wrapped text cell of a table with line breaks is saved now; it was refused before and the file kept the old value. An Enter left at the end of the field is not saved as a part of the value.

@@ -25,6 +25,8 @@ export interface DatabaseHostSession {
   projection: ProjectionVersion | null
   diagnostics: DatabaseDiagnostic[]
   error: string | null
+  /** The failure in `error` says that the database or view is gone. Read only with status "error". */
+  errorIsNotFound?: boolean
   nextCursor: string | null
   totalCount: number | null
 }
