@@ -15,7 +15,16 @@ function fixture(context, { agentFiles = true, devOnlyFile = null } = {}) {
     mkdirSync(dirname(destination), { recursive: true })
     writeFileSync(destination, text)
   }
-  for (const directory of ["src", "src-tauri", "crates", "docs", "scripts", "tests", "site"]) {
+  for (const directory of [
+    "src",
+    "src-tauri",
+    "crates",
+    "docs",
+    "scripts",
+    "tests",
+    "site",
+    "sync",
+  ]) {
     mkdirSync(join(root, directory))
   }
   for (const file of ["scripts/check-project-map.mjs", "scripts/promotion-paths.mjs"]) {

@@ -106,7 +106,16 @@ function checkProjectMap() {
     }
   }
 
-  for (const directory of ["src", "src-tauri", "crates", "docs", "scripts", "tests", "site"]) {
+  for (const directory of [
+    "src",
+    "src-tauri",
+    "crates",
+    "docs",
+    "scripts",
+    "tests",
+    "site",
+    "sync",
+  ]) {
     discover(directory)
   }
 
