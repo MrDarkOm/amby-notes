@@ -1,4 +1,5 @@
 //! Per-vault consent to send search results to a cloud provider.
+use super::store_error::AiStoreError;
 use super::AiConfig;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -14,7 +15,7 @@ struct ConsentFile {
     decisions: BTreeMap<String, bool>,
 }
 
-fn endpoint(config: &AiConfig) -> Result<reqwest::Url, String> {
+fn endpoint(config: &AiConfig) -> Result<reqwest::Url, AiStoreError> {
     let default = match config.provider.as_str() {
         "ollama" => "http://localhost:11434",
         "openai" => "https://api.openai.com",
@@ -35,12 +36,12 @@ fn endpoint(config: &AiConfig) -> Result<reqwest::Url, String> {
                 reqwest::Url::parse("https://claude.ai/amby-isolated-agent/1").expect("static URL"),
             )
         }
-        _ => return Err("Invalid provider".into()),
+        _ => return Err(AiStoreError::Helper("Invalid provider".into())),
     };
     if config.provider == "azure" {
-        return super::azure_url(config);
+        return Ok(super::azure_url(config)?);
     }
-    super::provider_base_url(config, default)
+    Ok(super::provider_base_url(config, default)?)
 }
 
 fn local(url: &reqwest::Url) -> bool {
@@ -73,11 +74,14 @@ fn key(config: &AiConfig, url: &reqwest::Url) -> String {
     format!("{:x}", Sha256::digest(bytes))
 }
 
-fn file(root: &Path) -> Result<std::path::PathBuf, String> {
-    crate::paths::confine_rel_no_symlinks(root, ".amby/ai/consents.json")
+fn file(root: &Path) -> Result<std::path::PathBuf, AiStoreError> {
+    Ok(crate::paths::confine_rel_no_symlinks(
+        root,
+        ".amby/ai/consents.json",
+    )?)
 }
 
-fn read(root: &Path) -> Result<ConsentFile, String> {
+fn read(root: &Path) -> Result<ConsentFile, AiStoreError> {
     let path = file(root)?;
     let metadata = match fs::symlink_metadata(&path) {
         Ok(metadata) => metadata,
@@ -87,29 +91,27 @@ fn read(root: &Path) -> Result<ConsentFile, String> {
                 decisions: BTreeMap::new(),
             })
         }
-        Err(error) => return Err(error.to_string()),
+        Err(error) => return Err(error.into()),
     };
     if !metadata.is_file() || metadata.len() > 1024 * 1024 {
-        return Err("Consent file unavailable".into());
+        return Err(AiStoreError::Unavailable);
     }
     let mut bytes = Vec::new();
-    fs::File::open(path)
-        .map_err(|error| error.to_string())?
+    fs::File::open(path)?
         .take(1024 * 1024 + 1)
-        .read_to_end(&mut bytes)
-        .map_err(|error| error.to_string())?;
+        .read_to_end(&mut bytes)?;
     if bytes.len() > 1024 * 1024 {
-        return Err("Consent file unavailable".into());
+        return Err(AiStoreError::Unavailable);
     }
     let data: ConsentFile =
-        serde_json::from_slice(&bytes).map_err(|_| "Consent file unavailable")?;
+        serde_json::from_slice(&bytes).map_err(|_| AiStoreError::Unavailable)?;
     if data.version != 1 {
-        return Err("Unsupported consent version".into());
+        return Err(AiStoreError::UnsupportedVersion);
     }
     Ok(data)
 }
 
-pub(crate) fn status(root: &Path, config: &AiConfig) -> Result<&'static str, String> {
+pub(crate) fn status(root: &Path, config: &AiConfig) -> Result<&'static str, AiStoreError> {
     let url = endpoint(config)?;
     if local(&url) {
         return Ok("local");
@@ -121,7 +123,7 @@ pub(crate) fn status(root: &Path, config: &AiConfig) -> Result<&'static str, Str
     })
 }
 
-pub(crate) fn decide(root: &Path, config: &AiConfig, allowed: bool) -> Result<(), String> {
+pub(crate) fn decide(root: &Path, config: &AiConfig, allowed: bool) -> Result<(), AiStoreError> {
     let url = endpoint(config)?;
     if local(&url) {
         return Ok(());
@@ -130,8 +132,8 @@ pub(crate) fn decide(root: &Path, config: &AiConfig, allowed: bool) -> Result<()
     data.decisions.insert(key(config, &url), allowed);
     super::chats::ensure_dir(root, ".amby/ai")?;
     let path = file(root)?;
-    let bytes = serde_json::to_vec(&data).map_err(|error| error.to_string())?;
-    crate::frontmatter::atomic_write_bytes(&path, &bytes)
+    let bytes = serde_json::to_vec(&data)?;
+    Ok(crate::frontmatter::atomic_write_bytes(&path, &bytes)?)
 }
 
 #[cfg(test)]

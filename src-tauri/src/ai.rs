@@ -34,6 +34,7 @@ pub mod local_apps;
 pub mod proposals;
 mod provider_stream;
 pub(crate) use amby_core::ai_tools as tools;
+pub(crate) mod store_error;
 pub mod turn;
 
 pub const MAX_MESSAGES_COUNT: usize = 100;

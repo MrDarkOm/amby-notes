@@ -103,12 +103,12 @@ export const commands = {
 	 *  the developer tools: `invoke("rollback_archive_migration")`.
 	 */
 	rollbackArchiveMigration: (options?: InvokeOptions) => typedError<string[], string>(__TAURI_INVOKE("rollback_archive_migration", undefined, options)),
-	aiListChats: (generation: number, options?: InvokeOptions) => typedError<ChatEntry[], string>(__TAURI_INVOKE("ai_list_chats", { generation }, options)),
-	aiLoadChat: (generation: number, id: string, options?: InvokeOptions) => typedError<LoadedChat, string>(__TAURI_INVOKE("ai_load_chat", { generation, id }, options)),
-	aiSaveChat: (generation: number, chat: Chat, expectedRevision: string | null, options?: InvokeOptions) => typedError<string, string>(__TAURI_INVOKE("ai_save_chat", { generation, chat, expectedRevision }, options)),
-	aiTrashChat: (generation: number, id: string, expectedRevision: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("ai_trash_chat", { generation, id, expectedRevision }, options)),
-	aiSearchConsent: (generation: number, config: AiConfig, options?: InvokeOptions) => typedError<string, string>(__TAURI_INVOKE("ai_search_consent", { generation, config }, options)),
-	aiSetSearchConsent: (generation: number, config: AiConfig, allowed: boolean, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("ai_set_search_consent", { generation, config, allowed }, options)),
+	aiListChats: (generation: number, options?: InvokeOptions) => typedError<ChatEntry[], StorageError>(__TAURI_INVOKE("ai_list_chats", { generation }, options)),
+	aiLoadChat: (generation: number, id: string, options?: InvokeOptions) => typedError<LoadedChat, StorageError>(__TAURI_INVOKE("ai_load_chat", { generation, id }, options)),
+	aiSaveChat: (generation: number, chat: Chat, expectedRevision: string | null, options?: InvokeOptions) => typedError<string, StorageError>(__TAURI_INVOKE("ai_save_chat", { generation, chat, expectedRevision }, options)),
+	aiTrashChat: (generation: number, id: string, expectedRevision: string, options?: InvokeOptions) => typedError<null, StorageError>(__TAURI_INVOKE("ai_trash_chat", { generation, id, expectedRevision }, options)),
+	aiSearchConsent: (generation: number, config: AiConfig, options?: InvokeOptions) => typedError<string, StorageError>(__TAURI_INVOKE("ai_search_consent", { generation, config }, options)),
+	aiSetSearchConsent: (generation: number, config: AiConfig, allowed: boolean, options?: InvokeOptions) => typedError<null, StorageError>(__TAURI_INVOKE("ai_set_search_consent", { generation, config, allowed }, options)),
 	aiRunTurn: (request: AiTurnRequest, options?: InvokeOptions) => typedError<AiTurnResult, AiChatError>(__TAURI_INVOKE("ai_run_turn", { request }, options)),
 	/**  Applies a pending proposal. `unsaved_paths` are the notes open with unsaved edits. */
 	aiApplyProposal: (generation: number, id: string, unsavedPaths: string[], deleteMode: DeleteMode | null, options?: InvokeOptions) => typedError<ProposalCard, string>(__TAURI_INVOKE("ai_apply_proposal", { generation, id, unsavedPaths, deleteMode }, options)),
