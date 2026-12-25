@@ -3457,6 +3457,7 @@ export const zhCN = {
     attachmentTypeNotAllowed: "不会从笔记中打开此类型的文件，它可能是程序或脚本。",
     addressNotAllowed: "只能从笔记中打开 http 和 https 网址。",
     openFailed: "无法打开该文件或地址。",
+    saveCopyFailed: "无法保存文件副本。请检查所选文件夹是否可写入。",
     revealFailed: "无法在{{place}}中显示该文件或文件夹。",
     unavailable: "浏览器版本中不可用。",
     fetchTitle: "获取标题",

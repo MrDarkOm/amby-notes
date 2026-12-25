@@ -3662,6 +3662,8 @@ export const pl = {
       "Pliki tego typu nie są otwierane z notatki: może to być program lub skrypt.",
     addressNotAllowed: "Z notatki otwiera się tylko adresy internetowe http i https.",
     openFailed: "Nie udało się otworzyć pliku lub adresu.",
+    saveCopyFailed:
+      "Nie udało się zapisać kopii pliku. Sprawdź, czy można zapisywać w wybranym folderze.",
     revealFailed: "Nie udało się pokazać pliku lub folderu w: {{place}}.",
     unavailable: "To nie jest dostępne w wersji przeglądarkowej.",
     fetchTitle: "Pobierz tytuł",

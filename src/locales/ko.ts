@@ -3583,6 +3583,7 @@ export const ko = {
       "프로그램이나 스크립트일 수 있으므로 이 유형의 파일은 노트에서 열지 않습니다.",
     addressNotAllowed: "노트에서는 http 및 https 웹 주소만 열 수 있습니다.",
     openFailed: "파일 또는 주소를 열지 못했습니다.",
+    saveCopyFailed: "파일 사본을 저장하지 못했습니다. 선택한 폴더에 쓸 수 있는지 확인하세요.",
     revealFailed: "{{place}}에서 파일 또는 폴더를 표시하지 못했습니다.",
     unavailable: "브라우저 버전에서는 사용할 수 없습니다.",
     fetchTitle: "제목 가져오기",

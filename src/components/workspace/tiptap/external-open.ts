@@ -11,6 +11,7 @@ const MESSAGE_KEYS: Partial<Record<ExternalOpenErrorCode, string>> = {
   AttachmentOutsideAssets: "externalOpen.attachmentOutsideAssets",
   AttachmentTypeNotAllowed: "externalOpen.attachmentTypeNotAllowed",
   AddressNotAllowed: "externalOpen.addressNotAllowed",
+  SaveFailed: "externalOpen.saveCopyFailed",
   Unavailable: "externalOpen.unavailable",
   PrivateAddress: "externalOpen.privateAddress",
   TooManyRedirects: "externalOpen.tooManyRedirects",

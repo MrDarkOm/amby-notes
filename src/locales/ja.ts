@@ -3628,6 +3628,8 @@ export const ja = {
       "この種類のファイルはノートから開けません。プログラムやスクリプトの可能性があります。",
     addressNotAllowed: "ノートから開けるのは、httpとhttpsのWebアドレスだけです。",
     openFailed: "ファイルまたはアドレスを開けませんでした。",
+    saveCopyFailed:
+      "ファイルのコピーを保存できませんでした。選択したフォルダに書き込めるか確認してください。",
     revealFailed: "ファイルまたはフォルダを{{place}}で表示できませんでした。",
     unavailable: "ブラウザ版では利用できません。",
     fetchTitle: "タイトルを取得",

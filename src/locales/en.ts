@@ -3499,6 +3499,8 @@ export const en = {
       "Files of this type are not opened from a note: it could be a program or a script.",
     addressNotAllowed: "Only http and https web addresses are opened from a note.",
     openFailed: "Could not open the file or address.",
+    saveCopyFailed:
+      "Could not save a copy of the file. Check that you can write to the chosen folder.",
     revealFailed: "Could not show the file or folder in {{place}}.",
     unavailable: "This is not available in the browser version.",
     fetchTitle: "Fetch title",

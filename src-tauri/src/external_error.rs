@@ -20,6 +20,8 @@ pub enum ExternalErrorCode {
     PageTimeout,
     VaultNotKnown,
     VaultFolderMissing,
+    /// The copy of an attachment was not written where the person chose.
+    SaveFailed,
     /// Everything else: the system could not be asked, or did not do it.
     OpenFailed,
 }

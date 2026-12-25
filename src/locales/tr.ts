@@ -3606,6 +3606,8 @@ export const tr = {
     attachmentTypeNotAllowed: "Bu türdeki dosyalar nottan açılmaz: program veya betik olabilir.",
     addressNotAllowed: "Nottan yalnızca http ve https web adresleri açılır.",
     openFailed: "Dosya veya adres açılamadı.",
+    saveCopyFailed:
+      "Dosyanın bir kopyası kaydedilemedi. Seçilen klasöre yazılabildiğini kontrol edin.",
     revealFailed: "Dosya veya klasör {{place}} içinde gösterilemedi.",
     unavailable: "Bu özellik tarayıcı sürümünde kullanılamaz.",
     fetchTitle: "Başlığı getir",

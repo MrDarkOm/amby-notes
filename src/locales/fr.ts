@@ -3706,6 +3706,8 @@ export const fr = {
       "Les fichiers de ce type ne s'ouvrent pas depuis une note : il pourrait s'agir d'un programme ou d'un script.",
     addressNotAllowed: "Seules les adresses web http et https s'ouvrent depuis une note.",
     openFailed: "Impossible d'ouvrir le fichier ou l'adresse.",
+    saveCopyFailed:
+      "Impossible d'enregistrer une copie du fichier. Vérifiez que vous pouvez écrire dans le dossier choisi.",
     revealFailed: "Impossible d'afficher le fichier ou le dossier dans {{place}}.",
     unavailable: "Indisponible dans la version navigateur.",
     fetchTitle: "Récupérer le titre",

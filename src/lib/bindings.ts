@@ -1802,6 +1802,8 @@ export type ExternalError = {
 export type ExternalErrorCode = "AttachmentNotFound" | "AttachmentOutsideAssets" | "AttachmentTypeNotAllowed" | "AddressNotAllowed" | 
 /**  An address of this computer or of the local network. */
 "PrivateAddress" | "TooManyRedirects" | "PageNotHtml" | "PageBadStatus" | "PageEncodingUnsupported" | "PageHasNoTitle" | "PageNetworkFailed" | "PageTimeout" | "VaultNotKnown" | "VaultFolderMissing" | 
+/**  The copy of an attachment was not written where the person chose. */
+"SaveFailed" | 
 /**  Everything else: the system could not be asked, or did not do it. */
 "OpenFailed";
 

@@ -235,8 +235,17 @@ pub async fn save_attachment_copy(
         return Ok(None);
     };
     let destination = chosen.to_string();
-    fs::copy(&file, &destination).map_err(ExternalError::failed)?;
+    copy_attachment(&file, Path::new(&destination))?;
     Ok(Some(destination))
+}
+
+fn copy_attachment(file: &Path, destination: &Path) -> Result<(), ExternalError> {
+    fs::copy(file, destination)
+        .map(drop)
+        .map_err(|error| ExternalError {
+            code: ExternalErrorCode::SaveFailed,
+            detail: error.to_string(),
+        })
 }
 
 /// Opens a web address in the system's browser.
@@ -306,6 +315,16 @@ mod tests {
         assert!(resolve_openable_attachment(&vault, &bundle_note, "assets/plan.pdf").is_ok());
         let note = vault.join("Note.md");
         assert!(resolve_openable_attachment(&vault, &note, "clip.mp4").is_ok());
+    }
+
+    #[test]
+    fn a_copy_that_was_not_written_is_told_from_a_file_that_did_not_open() {
+        let (vault, _) = vault_with(&["assets/report.pdf"]);
+        let file = vault.join("assets/report.pdf");
+        copy_attachment(&file, &vault.join("copy.pdf")).unwrap();
+        assert_eq!(fs::read(vault.join("copy.pdf")).unwrap(), b"x");
+        let refused = copy_attachment(&file, &vault.join("missing/copy.pdf")).unwrap_err();
+        assert_eq!(refused.code, ExternalErrorCode::SaveFailed);
     }
 
     #[test]
