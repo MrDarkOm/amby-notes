@@ -20,7 +20,9 @@ pub enum ItemError {
     Unfinished(String),
     /// The icons and favorites of a folder cannot follow it.
     Icons(IconsError),
-    /// The sentence of a helper (the trash, frontmatter).
+    /// The header of the note was not read or rewritten.
+    Frontmatter(crate::frontmatter::YamlBindingError),
+    /// The sentence of a helper (the trash).
     Helper(String),
     /// The item does not take this operation: the vault itself, a folder into itself, a wrong file.
     Refused(String),
@@ -34,6 +36,7 @@ impl ItemError {
             Self::Io(error) => Self::File(FileError::from(error).context(prefix)),
             Self::File(error) => Self::File(error.context(prefix)),
             Self::Icons(error) => Self::Refused(say(error.to_string())),
+            Self::Frontmatter(error) => Self::Refused(say(error.to_string())),
             Self::NotFound(sentence) => Self::NotFound(say(sentence)),
             Self::AlreadyExists(sentence) => Self::AlreadyExists(say(sentence)),
             Self::InvalidName(sentence) => Self::InvalidName(say(sentence)),
@@ -58,6 +61,7 @@ impl std::fmt::Display for ItemError {
             Self::Io(error) => write!(formatter, "{error}"),
             Self::File(error) => write!(formatter, "{error}"),
             Self::Icons(error) => write!(formatter, "{error}"),
+            Self::Frontmatter(error) => write!(formatter, "{error}"),
             Self::NotFound(sentence)
             | Self::AlreadyExists(sentence)
             | Self::InvalidName(sentence)
@@ -79,6 +83,12 @@ impl From<std::io::Error> for ItemError {
 impl From<FileError> for ItemError {
     fn from(error: FileError) -> Self {
         Self::File(error)
+    }
+}
+
+impl From<crate::frontmatter::YamlBindingError> for ItemError {
+    fn from(error: crate::frontmatter::YamlBindingError) -> Self {
+        Self::Frontmatter(error)
     }
 }
 
@@ -120,7 +130,9 @@ impl From<ItemError> for StorageError {
             ItemError::NotFound(_) => StorageErrorCode::NotFound,
             ItemError::AlreadyExists(_) => StorageErrorCode::AlreadyExists,
             ItemError::InvalidName(_) => StorageErrorCode::InvalidPath,
-            ItemError::Unfinished(_) | ItemError::Refused(_) => StorageErrorCode::Failed,
+            ItemError::Frontmatter(_) | ItemError::Unfinished(_) | ItemError::Refused(_) => {
+                StorageErrorCode::Failed
+            }
         };
         StorageError::new(code, error.to_string())
     }

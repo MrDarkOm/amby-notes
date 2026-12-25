@@ -199,8 +199,7 @@ fn run_relation_value(
 
     let mut source_content = content;
     if clean_targets.is_empty() {
-        source_content =
-            frontmatter::remove_yaml_binding_lossless_typed(&source_content, prop_name)?;
+        source_content = frontmatter::remove_yaml_binding_lossless(&source_content, prop_name)?;
     } else {
         let val = PropertyValue::Relation {
             target_note_ids: clean_targets.clone(),
@@ -210,11 +209,8 @@ fn run_relation_value(
             &val,
             &PropertyDefinition::Relation(rel_prop.clone()),
         ) {
-            source_content = frontmatter::replace_yaml_binding_lossless_typed(
-                &source_content,
-                prop_name,
-                &yaml_val,
-            )?;
+            source_content =
+                frontmatter::replace_yaml_binding_lossless(&source_content, prop_name, &yaml_val)?;
         }
     }
 
@@ -291,7 +287,7 @@ fn run_relation_value(
                             inv_prop_def,
                         )
                     {
-                        source_content = frontmatter::replace_yaml_binding_lossless_typed(
+                        source_content = frontmatter::replace_yaml_binding_lossless(
                             &source_content,
                             inv_prop_name,
                             &y_val,
@@ -321,7 +317,7 @@ fn run_relation_value(
                             inv_prop_def,
                         )
                     {
-                        let t_next = frontmatter::replace_yaml_binding_lossless_typed(
+                        let t_next = frontmatter::replace_yaml_binding_lossless(
                             &t_content,
                             inv_prop_name,
                             &y_val,
@@ -347,7 +343,7 @@ fn run_relation_value(
                 if list.contains(&request.note_id) {
                     list.retain(|id| id != &request.note_id);
                     if list.is_empty() {
-                        source_content = frontmatter::remove_yaml_binding_lossless_typed(
+                        source_content = frontmatter::remove_yaml_binding_lossless(
                             &source_content,
                             inv_prop_name,
                         )?;
@@ -362,7 +358,7 @@ fn run_relation_value(
                                 inv_prop_def,
                             )
                         {
-                            source_content = frontmatter::replace_yaml_binding_lossless_typed(
+                            source_content = frontmatter::replace_yaml_binding_lossless(
                                 &source_content,
                                 inv_prop_name,
                                 &y_val,
@@ -388,7 +384,7 @@ fn run_relation_value(
                 if list.contains(&request.note_id) {
                     list.retain(|id| id != &request.note_id);
                     let t_next = if list.is_empty() {
-                        frontmatter::remove_yaml_binding_lossless_typed(&t_content, inv_prop_name)?
+                        frontmatter::remove_yaml_binding_lossless(&t_content, inv_prop_name)?
                     } else {
                         let r_val = PropertyValue::Relation {
                             target_note_ids: list,
@@ -404,7 +400,7 @@ fn run_relation_value(
                                 "Failed to serialize relation",
                             )
                         })?;
-                        frontmatter::replace_yaml_binding_lossless_typed(
+                        frontmatter::replace_yaml_binding_lossless(
                             &t_content,
                             inv_prop_name,
                             &y_val,

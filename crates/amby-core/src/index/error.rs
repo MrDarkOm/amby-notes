@@ -27,7 +27,9 @@ pub enum IndexError {
     /// The version of a note was not kept, so the note was not written.
     History(HistoryError),
     Properties(PropertyError),
-    /// The sentence of a shared helper (frontmatter).
+    /// The header of the note was not read or rewritten.
+    Frontmatter(crate::frontmatter::YamlBindingError),
+    /// The sentence of a shared helper.
     Helper(String),
 }
 
@@ -35,6 +37,7 @@ impl std::fmt::Display for IndexError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::File(error) => write!(formatter, "{error}"),
+            Self::Frontmatter(error) => write!(formatter, "{error}"),
             Self::History(error) => write!(formatter, "{error}"),
             Self::Properties(error) => write!(formatter, "{error}"),
             Self::Sqlite(error) => write!(formatter, "{error}"),
@@ -76,6 +79,12 @@ impl From<HistoryError> for IndexError {
 impl From<PropertyError> for IndexError {
     fn from(error: PropertyError) -> Self {
         Self::Properties(error)
+    }
+}
+
+impl From<crate::frontmatter::YamlBindingError> for IndexError {
+    fn from(error: crate::frontmatter::YamlBindingError) -> Self {
+        Self::Frontmatter(error)
     }
 }
 

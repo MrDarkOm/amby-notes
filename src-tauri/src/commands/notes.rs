@@ -604,6 +604,7 @@ pub fn restore_deleted_note(
             &request.content,
             &request.note_id,
         )
+        .map_err(String::from)
     }
     .map_err(WriteNoteError::failed)?;
     let bytes = if opaque {

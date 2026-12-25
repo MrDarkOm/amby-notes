@@ -201,7 +201,7 @@ pub(crate) fn resolve_note_path_for_id_optional_hinted(
                     }
                 }
                 Err(error) => {
-                    unreadable_entry.get_or_insert(error);
+                    unreadable_entry.get_or_insert(error.to_string());
                 }
             }
         }

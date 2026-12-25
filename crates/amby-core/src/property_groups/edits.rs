@@ -116,7 +116,7 @@ fn write_note(
     note_id: &str,
     names: &[&str],
     reason: &str,
-    edit: impl Fn(&str) -> Result<String, String>,
+    edit: impl Fn(&str) -> Result<String, frontmatter::YamlBindingError>,
 ) -> Result<(), PropertyError> {
     let _text_write = hold_text_write(vault)?;
     for _ in 0..EDIT_ATTEMPTS {

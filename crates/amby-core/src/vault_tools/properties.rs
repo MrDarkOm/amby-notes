@@ -66,6 +66,7 @@ fn code(error: PropertyError) -> &'static str {
         | PropertyError::Io(_)
         | PropertyError::File(_)
         | PropertyError::History(_)
+        | PropertyError::Frontmatter(_)
         | PropertyError::Damaged(_)
         | PropertyError::Changed
         | PropertyError::Helper(_)

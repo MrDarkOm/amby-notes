@@ -268,7 +268,7 @@ pub(super) fn insert_yaml_conflicts(
                     record,
                     property,
                     &binding.key,
-                    serde_json::json!({ "error": error }),
+                    serde_json::json!({ "error": error.message }),
                     &note_revision,
                 )?;
             }

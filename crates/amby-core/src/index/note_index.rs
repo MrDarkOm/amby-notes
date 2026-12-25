@@ -421,7 +421,7 @@ pub fn prepare_note_write_from_path(
     let next = if opaque {
         prepare_opaque_note_text(vault, &path, note_id, &current, content).map_err(String::from)
     } else {
-        frontmatter::replace_body_preserving_id(&current, content, note_id)
+        frontmatter::replace_body_preserving_id(&current, content, note_id).map_err(String::from)
     }
     .map_err(WriteNoteError::failed)?;
     let persisted_bytes = if opaque {

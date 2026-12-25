@@ -349,7 +349,9 @@ impl From<&crate::frontmatter::YamlBindingError> for FailureReason {
         use crate::frontmatter::YamlBindingErrorKind::*;
         match error.kind {
             UnsafeKey | ValueSerialize | MissingEnvelope | InconsistentBoundary
-            | NonMappingRoot | DuplicateKey | UnexpectedChange => FailureReason::Failed,
+            | NonMappingRoot | DuplicateKey | UnexpectedChange | KeyTaken | Identity | NotUtf8 => {
+                FailureReason::Failed
+            }
             UnsupportedValue | InvalidYaml | InvalidResultEnvelope | InvalidResultYaml => {
                 FailureReason::InvalidValue
             }

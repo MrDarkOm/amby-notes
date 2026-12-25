@@ -294,7 +294,7 @@ fn assign_identities_locked(
         let next = match frontmatter::body_with_id(&content, &id) {
             Ok(next) => next,
             Err(error) => {
-                note.identity_error = Some(error);
+                note.identity_error = Some(error.message);
                 continue;
             }
         };

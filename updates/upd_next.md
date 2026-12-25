@@ -87,6 +87,7 @@
 - **Typed errors in the backend, archive and old trash:** listing, preview, restore and removal send a code. A refusal of the system trash while an archived file is removed has its own code, and the file stays in the archive.
 - **Typed errors in the backend, notes, attachments and the vault:** reading a note and its details, a conflict copy, importing and exporting files, and loading, refreshing, reindexing and watching the vault send a code.
 - **Typed errors in the backend, settings:** reading and saving the settings of the app and of a vault send a code: no access, a name that is not allowed.
+- **Typed errors in the backend, the header of a note:** the functions that read and rewrite frontmatter fail with one typed error that says its kind; the twin functions that returned text are gone. Writing a text file keeps the kind of the failure.
 - **Tests:** the browser test of the settings sections waits for the app to load before it opens Settings; it sometimes pressed the neighbouring button.
 - **Notes with a plugin's own block** — a note containing a block or formatting of a plugin is saved, as ordinary text. Such a note stopped saving without a word, and turning the plugin off lost the text typed since. If a note cannot be written, Amby says so and the note stays unsaved.
 - **Conflict window** — it no longer reacts to Space or Enter when it opens while you type, and the typing does not reach the note behind it.

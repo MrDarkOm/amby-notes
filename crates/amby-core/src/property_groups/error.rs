@@ -37,7 +37,9 @@ pub enum PropertyError {
     Damaged(String),
     /// Another program changed the file between reading and writing it.
     Changed,
-    /// The sentence of a frontmatter helper.
+    /// The header of the note was not read or rewritten.
+    Frontmatter(crate::frontmatter::YamlBindingError),
+    /// The sentence of a shared helper.
     Helper(String),
     /// The change is not one the note or the vault takes now.
     Refused(String),
@@ -61,6 +63,7 @@ impl std::fmt::Display for PropertyError {
             Self::Sqlite(error) => write!(formatter, "{error}"),
             Self::Io(error) => write!(formatter, "{error}"),
             Self::File(error) => write!(formatter, "{error}"),
+            Self::Frontmatter(error) => write!(formatter, "{error}"),
             Self::History(error) => write!(formatter, "{error}"),
             Self::NotMigrated => formatter.write_str("Properties are not migrated to groups yet"),
             Self::NewerFormat => formatter
@@ -128,6 +131,12 @@ impl From<std::str::Utf8Error> for PropertyError {
     }
 }
 
+impl From<crate::frontmatter::YamlBindingError> for PropertyError {
+    fn from(error: crate::frontmatter::YamlBindingError) -> Self {
+        Self::Frontmatter(error)
+    }
+}
+
 impl From<String> for PropertyError {
     fn from(sentence: String) -> Self {
         Self::Helper(sentence)
@@ -142,6 +151,7 @@ impl From<IndexError> for PropertyError {
             IndexError::Io(error) => Self::Io(error),
             IndexError::File(error) => Self::File(error),
             IndexError::History(error) => Self::History(error),
+            IndexError::Frontmatter(error) => Self::Frontmatter(error),
             IndexError::NoteNotFound(id) => Self::NoteNotFound(id),
             IndexError::Identity(sentence) => Self::NoIdentity(sentence),
             other => Self::Helper(other.to_string()),

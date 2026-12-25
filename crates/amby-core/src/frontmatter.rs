@@ -2,7 +2,9 @@ use serde_yaml::{Mapping, Value};
 use std::fs;
 use std::path::Path;
 
+use crate::file_error::FileError;
 use crate::model::{FrontmatterProperty, FrontmatterStatus, NoteProperties};
+use crate::storage_error::{StorageError, StorageErrorCode};
 
 // The atomic-write layer lives in `atomic_fs`; the old paths stay valid.
 pub use crate::atomic_fs::{
@@ -119,14 +121,21 @@ pub(crate) fn split_frontmatter_envelope(content: &str) -> Option<(&str, &str)> 
 /// Parse the user-owned YAML mapping without reconstructing its envelope.
 /// Callers that need to write must use one of the lossless splice helpers
 /// below; this read helper exists for database YAML conflict projection.
-pub(crate) fn frontmatter_yaml_mapping(content: &str) -> Result<Option<Mapping>, String> {
+pub(crate) fn frontmatter_yaml_mapping(content: &str) -> Result<Option<Mapping>, YamlBindingError> {
     let Some((yaml, _)) = split_frontmatter(content) else {
         return Ok(None);
     };
-    match parse_yaml(yaml).map_err(|error| error.to_string())? {
+    match parse_yaml(yaml).map_err(invalid_yaml)? {
         Value::Mapping(mapping) => Ok(Some(mapping)),
-        _ => Err("Frontmatter must be a YAML mapping".to_owned()),
+        _ => Err(YamlBindingError::new(
+            YamlBindingErrorKind::NonMappingRoot,
+            "Frontmatter must be a YAML mapping",
+        )),
     }
+}
+
+fn invalid_yaml(error: serde_yaml::Error) -> YamlBindingError {
+    YamlBindingError::new(YamlBindingErrorKind::InvalidYaml, error.to_string())
 }
 
 fn parse_yaml(yaml: &str) -> Result<Value, serde_yaml::Error> {
@@ -179,6 +188,12 @@ pub enum YamlBindingErrorKind {
     InvalidResultEnvelope,
     InvalidResultYaml,
     UnexpectedChange,
+    /// The new name of a key is taken.
+    KeyTaken,
+    /// The `amby-id` is missing, is not a ULID, or belongs to another note.
+    Identity,
+    /// The text whose format has to be kept is not UTF-8.
+    NotUtf8,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -204,6 +219,13 @@ impl std::fmt::Display for YamlBindingError {
 
 impl std::error::Error for YamlBindingError {}
 
+/// None of the kinds is one the interface tells apart: the header stays as it was.
+impl From<YamlBindingError> for StorageError {
+    fn from(error: YamlBindingError) -> Self {
+        StorageError::new(StorageErrorCode::Failed, error.message)
+    }
+}
+
 impl From<YamlBindingError> for String {
     fn from(error: YamlBindingError) -> Self {
         error.message
@@ -216,16 +238,6 @@ impl From<YamlBindingError> for String {
 /// opaque bytes. The parsed mapping comparison below is the final guard
 /// against a splice that changes anything besides the requested key.
 pub fn replace_yaml_binding_lossless(
-    content: &str,
-    key: &str,
-    value: &Value,
-) -> Result<String, String> {
-    replace_yaml_binding_lossless_typed(content, key, value).map_err(String::from)
-}
-
-/// [`replace_yaml_binding_lossless`] with a typed error so database callers do
-/// not have to classify sentences that contain user-chosen property keys.
-pub fn replace_yaml_binding_lossless_typed(
     content: &str,
     key: &str,
     value: &Value,
@@ -836,13 +848,7 @@ fn yaml_inline_value(value: &Value) -> Result<String, YamlBindingError> {
 /// Remove one top-level scalar YAML binding while preserving every other byte
 /// in the frontmatter envelope. A missing key is a no-op; duplicate keys are
 /// refused rather than guessing which user value should be removed.
-pub(crate) fn remove_yaml_binding_lossless(content: &str, key: &str) -> Result<String, String> {
-    remove_yaml_binding_lossless_typed(content, key).map_err(String::from)
-}
-
-/// [`remove_yaml_binding_lossless`] with a typed error so database callers do
-/// not have to classify sentences that contain user-chosen property keys.
-pub(crate) fn remove_yaml_binding_lossless_typed(
+pub(crate) fn remove_yaml_binding_lossless(
     content: &str,
     key: &str,
 ) -> Result<String, YamlBindingError> {
@@ -963,10 +969,13 @@ pub(crate) fn upsert_frontmatter_list(
     note_id: &str,
     key: &str,
     items: &[String],
-) -> Result<String, String> {
+) -> Result<String, YamlBindingError> {
     let key = key.trim();
     if key.is_empty() {
-        return Err("Property key cannot be empty".to_owned());
+        return Err(YamlBindingError::new(
+            YamlBindingErrorKind::UnsafeKey,
+            "Property key cannot be empty",
+        ));
     }
     let content_with_envelope = if split_frontmatter(content).is_some() {
         content.to_owned()
@@ -1083,41 +1092,64 @@ pub(crate) fn rename_yaml_key_lossless(
     content: &str,
     old_key: &str,
     new_key: &str,
-) -> Result<String, String> {
+) -> Result<String, YamlBindingError> {
     validate_binding_key(old_key)?;
     validate_binding_key(new_key)?;
-    let (yaml, _) = split_frontmatter(content)
-        .ok_or_else(|| "YAML binding requires a closed frontmatter envelope".to_owned())?;
+    let (yaml, _) = split_frontmatter(content).ok_or_else(|| {
+        YamlBindingError::new(
+            YamlBindingErrorKind::MissingEnvelope,
+            "YAML binding requires a closed frontmatter envelope",
+        )
+    })?;
     let (yaml_start, yaml_end, envelope_end) = frontmatter_yaml_offsets(content, yaml)?;
-    let original =
-        parse_yaml(yaml).map_err(|error| format!("Invalid frontmatter YAML: {error}"))?;
+    let original = parse_yaml(yaml).map_err(|error| {
+        YamlBindingError::new(
+            YamlBindingErrorKind::InvalidYaml,
+            format!("Invalid frontmatter YAML: {error}"),
+        )
+    })?;
     let Value::Mapping(mapping) = original else {
-        return Err("YAML binding requires a mapping frontmatter root".to_owned());
+        return Err(YamlBindingError::new(
+            YamlBindingErrorKind::NonMappingRoot,
+            "YAML binding requires a mapping frontmatter root",
+        ));
     };
     let entries = scan_top_level_yaml_entries(yaml)?;
     validate_mapping_entries(&mapping, &entries)?;
     let old = Value::String(old_key.to_owned());
     let new = Value::String(new_key.to_owned());
     if entries.iter().any(|entry| entry.key == new) {
-        return Err(format!("YAML binding key '{new_key}' already exists"));
+        return Err(YamlBindingError::new(
+            YamlBindingErrorKind::KeyTaken,
+            format!("YAML binding key '{new_key}' already exists"),
+        ));
     }
     let matching = entries
         .iter()
         .filter(|entry| entry.key == old)
         .collect::<Vec<_>>();
     let [entry] = matching.as_slice() else {
-        return Err(format!(
-            "YAML binding key '{old_key}' is missing or duplicated"
+        return Err(YamlBindingError::new(
+            YamlBindingErrorKind::DuplicateKey,
+            format!("YAML binding key '{old_key}' is missing or duplicated"),
         ));
     };
     if entry.value_kind == YamlValueKind::Complex {
-        return Err(format!(
-            "YAML binding key '{old_key}' has an unsupported, anchored, or multiline value"
+        return Err(YamlBindingError::new(
+            YamlBindingErrorKind::ComplexValue,
+            format!(
+                "YAML binding key '{old_key}' has an unsupported, anchored, or multiline value"
+            ),
         ));
     }
     let line = &yaml[entry.line_start..entry.line_end];
-    let (key_text, _) = top_level_key_colon(line.trim_end_matches(['\n', '\r']))
-        .ok_or_else(|| "YAML binding key line is not understood".to_owned())?;
+    let (key_text, _) =
+        top_level_key_colon(line.trim_end_matches(['\n', '\r'])).ok_or_else(|| {
+            YamlBindingError::new(
+                YamlBindingErrorKind::UnsupportedMapping,
+                "YAML binding key line is not understood",
+            )
+        })?;
     let key_start = entry.line_start;
     let key_end = key_start + key_text.len();
     let mut next_yaml = yaml.to_owned();
@@ -1133,7 +1165,7 @@ pub(crate) fn rename_yaml_key_lossless(
         &content[yaml_end..envelope_end],
         &content[envelope_end..]
     );
-    validate_yaml_mapping_change(&next, &expected).map_err(String::from)
+    validate_yaml_mapping_change(&next, &expected)
 }
 
 pub fn property_value_to_yaml_value(value: &str, property_type: &str) -> Value {
@@ -1193,10 +1225,13 @@ pub fn upsert_frontmatter_property(
     key: &str,
     value: &str,
     property_type: &str,
-) -> Result<String, String> {
+) -> Result<String, YamlBindingError> {
     let key = key.trim();
     if key.is_empty() {
-        return Err("Property key cannot be empty".to_owned());
+        return Err(YamlBindingError::new(
+            YamlBindingErrorKind::UnsafeKey,
+            "Property key cannot be empty",
+        ));
     }
     let yaml_value = property_value_to_yaml_value(value, property_type);
 
@@ -1209,10 +1244,13 @@ pub fn upsert_frontmatter_property(
     replace_yaml_binding_lossless(&content_with_envelope, key, &yaml_value)
 }
 
-pub fn remove_frontmatter_property(content: &str, key: &str) -> Result<String, String> {
+pub fn remove_frontmatter_property(content: &str, key: &str) -> Result<String, YamlBindingError> {
     let key = key.trim();
     if key.is_empty() {
-        return Err("Property key cannot be empty".to_owned());
+        return Err(YamlBindingError::new(
+            YamlBindingErrorKind::UnsafeKey,
+            "Property key cannot be empty",
+        ));
     }
     remove_yaml_binding_lossless(content, key)
 }
@@ -1357,16 +1395,15 @@ pub fn note_properties(content: &str) -> NoteProperties {
     }
 }
 
-pub fn read_markdown(path: &Path) -> Result<ParsedMarkdown, String> {
-    fs::read_to_string(path)
-        .map(|content| parse_markdown(&content))
-        .map_err(|e| e.to_string())
+pub fn read_markdown(path: &Path) -> std::io::Result<ParsedMarkdown> {
+    fs::read_to_string(path).map(|content| parse_markdown(&content))
 }
 
-pub fn body_with_id(content: &str, id: &str) -> Result<String, String> {
+pub fn body_with_id(content: &str, id: &str) -> Result<String, YamlBindingError> {
     if !is_amby_id(id) {
-        return Err(format!(
-            "Invalid {AMBY_ID_FIELD}: expected a canonical uppercase ULID"
+        return Err(YamlBindingError::new(
+            YamlBindingErrorKind::Identity,
+            format!("Invalid {AMBY_ID_FIELD}: expected a canonical uppercase ULID"),
         ));
     }
     body_with_identity_field(content, id, AMBY_ID_FIELD)
@@ -1378,7 +1415,7 @@ pub(crate) fn body_with_identity_field(
     content: &str,
     id: &str,
     field: &str,
-) -> Result<String, String> {
+) -> Result<String, YamlBindingError> {
     // Keep a source BOM at byte zero while inserting the generated envelope.
     // Leaving it attached to the old body would make `atomic_write` restore a
     // second BOM at byte zero and persist the original one inside Markdown.
@@ -1394,15 +1431,25 @@ pub(crate) fn body_with_identity_field(
     };
     let mut expected = Mapping::new();
     let next = if let Some(opening) = opening {
-        let (yaml, _) = split_frontmatter(content)
-            .ok_or_else(|| "Cannot insert an id into unterminated frontmatter".to_string())?;
-        expected = match parse_yaml(yaml).map_err(|e| e.to_string())? {
+        let (yaml, _) = split_frontmatter(content).ok_or_else(|| {
+            YamlBindingError::new(
+                YamlBindingErrorKind::MissingEnvelope,
+                "Cannot insert an id into unterminated frontmatter",
+            )
+        })?;
+        expected = match parse_yaml(yaml).map_err(invalid_yaml)? {
             Value::Mapping(map) => map,
-            _ => return Err("Cannot update malformed or non-map frontmatter".to_string()),
+            _ => {
+                return Err(YamlBindingError::new(
+                    YamlBindingErrorKind::NonMappingRoot,
+                    "Cannot update malformed or non-map frontmatter",
+                ))
+            }
         };
         if expected.contains_key(Value::String(field.to_string())) {
-            return Err(format!(
-                "Refusing to replace an existing frontmatter {field}"
+            return Err(YamlBindingError::new(
+                YamlBindingErrorKind::Identity,
+                format!("Refusing to replace an existing frontmatter {field}"),
             ));
         }
         let insertion = bom.len() + opening.len();
@@ -1433,7 +1480,10 @@ pub(crate) fn body_with_identity_field(
         .and_then(|(yaml, _)| parse_yaml(yaml).ok())
         .is_some_and(|value| value == Value::Mapping(expected));
     if !valid {
-        return Err("Cannot insert an id without changing existing YAML".to_string());
+        return Err(YamlBindingError::new(
+            YamlBindingErrorKind::UnexpectedChange,
+            "Cannot insert an id without changing existing YAML",
+        ));
     }
     Ok(next)
 }
@@ -1443,19 +1493,29 @@ pub(crate) fn body_with_identity_field(
 /// conflict of synchronisation that stays as a note of its own (docs/sync-plan.md, Р7). It refuses
 /// what it cannot do without guessing: no trusted `amby-id`, an id that is not a ULID, the key
 /// twice, or a result that does not read back as `id`.
-pub fn with_replaced_amby_id(content: &str, id: &str) -> Result<String, String> {
+pub fn with_replaced_amby_id(content: &str, id: &str) -> Result<String, YamlBindingError> {
     if !is_amby_id(id) {
-        return Err(format!(
-            "Invalid {AMBY_ID_FIELD}: expected a canonical uppercase ULID"
+        return Err(YamlBindingError::new(
+            YamlBindingErrorKind::Identity,
+            format!("Invalid {AMBY_ID_FIELD}: expected a canonical uppercase ULID"),
         ));
     }
     let parsed = parse_markdown(content);
     let old = parsed
         .note_id()
-        .ok_or_else(|| "The note has no trusted amby-id to replace".to_string())?
+        .ok_or_else(|| {
+            YamlBindingError::new(
+                YamlBindingErrorKind::Identity,
+                "The note has no trusted amby-id to replace",
+            )
+        })?
         .to_string();
-    let (envelope, body) = split_frontmatter_envelope(content)
-        .ok_or_else(|| "The note has no frontmatter".to_string())?;
+    let (envelope, body) = split_frontmatter_envelope(content).ok_or_else(|| {
+        YamlBindingError::new(
+            YamlBindingErrorKind::MissingEnvelope,
+            "The note has no frontmatter",
+        )
+    })?;
     let mut changed = String::with_capacity(content.len());
     let mut replaced = 0;
     for line in envelope.split_inclusive('\n') {
@@ -1472,20 +1532,33 @@ pub fn with_replaced_amby_id(content: &str, id: &str) -> Result<String, String> 
         changed.push_str(line);
     }
     if replaced != 1 {
-        return Err("Cannot find exactly one amby-id line to replace".to_string());
+        return Err(YamlBindingError::new(
+            YamlBindingErrorKind::DuplicateKey,
+            "Cannot find exactly one amby-id line to replace",
+        ));
     }
     changed.push_str(body);
     let reparsed = parse_markdown(&changed);
     if reparsed.note_id() != Some(id) || reparsed.body != parsed.body {
-        return Err("The replacement did not read back as expected".to_string());
+        return Err(YamlBindingError::new(
+            YamlBindingErrorKind::UnexpectedChange,
+            "The replacement did not read back as expected",
+        ));
     }
     Ok(changed)
 }
 
-pub fn replace_body_preserving_id(content: &str, body: &str, id: &str) -> Result<String, String> {
+pub fn replace_body_preserving_id(
+    content: &str,
+    body: &str,
+    id: &str,
+) -> Result<String, YamlBindingError> {
     let parsed = parse_markdown(content);
     if parsed.has_frontmatter && !parsed.yaml_is_map {
-        return Err("Cannot update malformed or non-map frontmatter".to_string());
+        return Err(YamlBindingError::new(
+            YamlBindingErrorKind::NonMappingRoot,
+            "Cannot update malformed or non-map frontmatter",
+        ));
     }
 
     if let Some((envelope, _)) = split_frontmatter_envelope(content) {
@@ -1494,9 +1567,10 @@ pub fn replace_body_preserving_id(content: &str, body: &str, id: &str) -> Result
         // would silently normalize comments, ordering and unknown YAML forms.
         // Refuse an unexpected identity instead of replacing a user edit.
         if parsed.note_id() != Some(id) {
-            return Err(
-                "Refusing to replace frontmatter whose id no longer matches this note".to_string(),
-            );
+            return Err(YamlBindingError::new(
+                YamlBindingErrorKind::Identity,
+                "Refusing to replace frontmatter whose id no longer matches this note",
+            ));
         }
         Ok(format!("{envelope}{body}"))
     } else {
@@ -1509,18 +1583,26 @@ pub fn replace_body_preserving_id(content: &str, body: &str, id: &str) -> Result
 pub fn replace_body_preserving_opaque_frontmatter(
     content: &str,
     body: &str,
-) -> Result<String, String> {
-    let (envelope, old_body) = split_frontmatter_envelope(content)
-        .ok_or("The frontmatter boundary changed; refresh and reopen the note")?;
+) -> Result<String, YamlBindingError> {
+    let (envelope, old_body) = split_frontmatter_envelope(content).ok_or_else(|| {
+        YamlBindingError::new(
+            YamlBindingErrorKind::InconsistentBoundary,
+            "The frontmatter boundary changed; refresh and reopen the note",
+        )
+    })?;
     let body = text_bytes_from_template(old_body, body)?;
-    let body = String::from_utf8(body).map_err(|error| error.to_string())?;
+    let body = String::from_utf8(body)
+        .map_err(|error| YamlBindingError::new(YamlBindingErrorKind::NotUtf8, error.to_string()))?;
     Ok(format!("{envelope}{body}"))
 }
 
 /// Read-only reconstruction of historical version-1 migration outputs. Used
 /// solely to verify crash recovery/rollback against raw backups. Never publish
 /// these bytes: all new assignments use the namespaced field.
-pub(crate) fn legacy_migration_outputs(content: &str, id: &str) -> Result<Vec<Vec<u8>>, String> {
+pub(crate) fn legacy_migration_outputs(
+    content: &str,
+    id: &str,
+) -> Result<Vec<Vec<u8>>, YamlBindingError> {
     let mut outputs = Vec::new();
     if let Ok(lossless) = body_with_identity_field(content, id, LEGACY_ID_FIELD) {
         outputs.push(lossless.into_bytes());
@@ -1529,9 +1611,14 @@ pub(crate) fn legacy_migration_outputs(content: &str, id: &str) -> Result<Vec<Ve
         .strip_prefix('\u{feff}')
         .map_or(("", content), |text| ("\u{feff}", text));
     let serialized = if let Some((yaml, body)) = split_frontmatter(content) {
-        let mut map = match parse_yaml(yaml).map_err(|e| e.to_string())? {
+        let mut map = match parse_yaml(yaml).map_err(invalid_yaml)? {
             Value::Mapping(map) => map,
-            _ => return Err("Invalid legacy migration backup".into()),
+            _ => {
+                return Err(YamlBindingError::new(
+                    YamlBindingErrorKind::NonMappingRoot,
+                    "Invalid legacy migration backup",
+                ))
+            }
         };
         map.insert(
             Value::String(LEGACY_ID_FIELD.into()),
@@ -1539,7 +1626,10 @@ pub(crate) fn legacy_migration_outputs(content: &str, id: &str) -> Result<Vec<Ve
         );
         format!(
             "{bom}---\n{}---\n{body}",
-            serde_yaml::to_string(&map).map_err(|e| e.to_string())?
+            serde_yaml::to_string(&map).map_err(|error| YamlBindingError::new(
+                YamlBindingErrorKind::ValueSerialize,
+                error.to_string()
+            ))?
         )
     } else {
         format!("{bom}---\n{LEGACY_ID_FIELD}: {id}\n---\n{without_bom}")
@@ -1548,24 +1638,24 @@ pub(crate) fn legacy_migration_outputs(content: &str, id: &str) -> Result<Vec<Ve
     Ok(outputs)
 }
 
-pub fn atomic_write(path: &Path, content: &str) -> Result<(), String> {
-    Ok(atomic_write_bytes(
-        path,
-        &text_bytes_for_write(path, content)?,
-    )?)
+pub fn atomic_write(path: &Path, content: &str) -> Result<(), FileError> {
+    atomic_write_bytes(path, &text_bytes_for_write(path, content)?)
 }
 
 /// Return the exact bytes `atomic_write` will publish for an existing text
 /// file. Watcher own-write records use this before publication so the atomic
 /// rename event can be matched without a post-write race.
-pub fn text_bytes_for_write(path: &Path, content: &str) -> Result<Vec<u8>, String> {
+pub fn text_bytes_for_write(path: &Path, content: &str) -> Result<Vec<u8>, FileError> {
     preserve_text_format(path, content)
 }
 
 /// Apply the BOM and dominant line-ending convention of an in-memory source
 /// template. External deletion removes the path before Amby can inspect its
 /// bytes, so explicit restoration uses the last complete source read instead.
-pub fn text_bytes_from_template(template: &str, content: &str) -> Result<Vec<u8>, String> {
+pub fn text_bytes_from_template(
+    template: &str,
+    content: &str,
+) -> Result<Vec<u8>, YamlBindingError> {
     preserve_text_format_bytes(template.as_bytes(), content, "restore template")
 }
 
@@ -1573,26 +1663,31 @@ pub fn text_bytes_from_template(template: &str, content: &str) -> Result<Vec<u8>
 /// Editors commonly normalize strings to LF and omit a BOM, so restoring both
 /// characteristics here prevents an otherwise unrelated save from reformatting
 /// a vault shared with another editor.
-fn preserve_text_format(path: &Path, content: &str) -> Result<Vec<u8>, String> {
+fn preserve_text_format(path: &Path, content: &str) -> Result<Vec<u8>, FileError> {
     let existing = match fs::read(path) {
         Ok(existing) => existing,
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
             return Ok(content.as_bytes().to_vec());
         }
-        Err(err) => return Err(err.to_string()),
+        Err(err) => return Err(err.into()),
     };
     preserve_text_format_bytes(&existing, content, &path.display().to_string())
+        .map_err(|error| FileError::failed(error.message))
 }
 
 fn preserve_text_format_bytes(
     existing: &[u8],
     content: &str,
     source_label: &str,
-) -> Result<Vec<u8>, String> {
+) -> Result<Vec<u8>, YamlBindingError> {
     let has_bom = existing.starts_with(&[0xEF, 0xBB, 0xBF]);
     let text = if has_bom { &existing[3..] } else { existing };
-    std::str::from_utf8(text)
-        .map_err(|_| format!("Refusing to use non-UTF-8 text template: {source_label}"))?;
+    std::str::from_utf8(text).map_err(|_| {
+        YamlBindingError::new(
+            YamlBindingErrorKind::NotUtf8,
+            format!("Refusing to use non-UTF-8 text template: {source_label}"),
+        )
+    })?;
 
     let mut normalized = content
         .strip_prefix('\u{feff}')

@@ -702,3 +702,40 @@ fn an_amby_id_is_not_replaced_when_it_cannot_be_done_without_guessing() {
     )
     .is_err());
 }
+
+#[test]
+fn a_refused_change_of_the_header_says_its_kind() {
+    use YamlBindingErrorKind::*;
+    let id = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
+    let other = "01ARZ3NDEKTSV4RRFFQ69G5FAW";
+    let note = format!("---\namby-id: {id}\nold: 1\nnew: 2\n---\nBody");
+    let kind = |result: Result<String, YamlBindingError>| result.unwrap_err().kind;
+
+    assert_eq!(kind(body_with_id("Body", "not-an-id")), Identity);
+    assert_eq!(kind(body_with_id(&note, other)), Identity);
+    assert_eq!(
+        kind(replace_body_preserving_id(&note, "Next", other)),
+        Identity
+    );
+    assert_eq!(kind(body_with_id("---\n- a\n---\n", id)), NonMappingRoot);
+    assert_eq!(
+        kind(rename_yaml_key_lossless(&note, "old", "new")),
+        KeyTaken
+    );
+    assert_eq!(kind(remove_frontmatter_property(&note, " ")), UnsafeKey);
+    // The words of a key decide nothing.
+    let error = rename_yaml_key_lossless(&note, "old", "new").unwrap_err();
+    assert_eq!(StorageError::from(error).code, StorageErrorCode::Failed);
+}
+
+#[test]
+fn a_file_that_cannot_be_kept_in_its_format_is_not_written() {
+    let folder = std::env::temp_dir().join(format!("amby-format-{}", ulid::Ulid::generate()));
+    fs::create_dir_all(&folder).unwrap();
+    let path = folder.join("Note.md");
+    fs::write(&path, [0xFF, 0xFE, 0x00]).unwrap();
+    let error = atomic_write(&path, "text").unwrap_err();
+    assert_eq!(error.kind, crate::file_error::FileErrorKind::Failed);
+    assert_eq!(fs::read(&path).unwrap(), [0xFF, 0xFE, 0x00]);
+    fs::remove_dir_all(folder).unwrap();
+}

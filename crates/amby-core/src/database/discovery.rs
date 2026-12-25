@@ -533,7 +533,7 @@ fn read_candidates(
                     });
                     continue;
                 }
-                frontmatter::read_markdown(&path)
+                frontmatter::read_markdown(&path).map_err(|error| error.to_string())
             }
             Ok(_) => Err("Expected a regular Markdown file".to_owned()),
             Err(error) => Err(error.to_string()),

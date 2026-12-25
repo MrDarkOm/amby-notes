@@ -22,7 +22,9 @@ pub enum MigrationError {
     Io(std::io::Error),
     /// A path was refused, or a file was not read, locked or written.
     File(crate::file_error::FileError),
-    /// The sentence of a shared helper (path guard, atomic write, text lock, frontmatter).
+    /// The header of the note was not read or rewritten.
+    Frontmatter(crate::frontmatter::YamlBindingError),
+    /// The sentence of a shared helper.
     Helper(String),
 }
 
@@ -35,6 +37,7 @@ impl std::fmt::Display for MigrationError {
             ),
             Self::Io(error) => write!(formatter, "{error}"),
             Self::File(error) => write!(formatter, "{error}"),
+            Self::Frontmatter(error) => write!(formatter, "{error}"),
             Self::Journal(sentence)
             | Self::UnsafePath(sentence)
             | Self::NoteChanged(sentence)
@@ -56,6 +59,12 @@ impl From<crate::file_error::FileError> for MigrationError {
 impl From<std::io::Error> for MigrationError {
     fn from(error: std::io::Error) -> Self {
         Self::Io(error)
+    }
+}
+
+impl From<crate::frontmatter::YamlBindingError> for MigrationError {
+    fn from(error: crate::frontmatter::YamlBindingError) -> Self {
+        Self::Frontmatter(error)
     }
 }
 

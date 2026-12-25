@@ -546,9 +546,11 @@ fn sync_note_with_resolution(
                                 &binding.key,
                                 &yaml,
                             )
+                            .map_err(String::from)
                         }),
                     None => {
                         crate::frontmatter::remove_yaml_binding_lossless(&next_note, &binding.key)
+                            .map_err(String::from)
                     }
                 };
                 match export_result {

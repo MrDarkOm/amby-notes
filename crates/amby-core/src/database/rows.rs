@@ -372,7 +372,7 @@ pub(crate) fn plan_database_row(
             // An empty value has no line, like a cleared cell.
             None | Some((_, None)) => {}
             Some((key, Some(value))) => {
-                match frontmatter::replace_yaml_binding_lossless_typed(&note_content, key, &value) {
+                match frontmatter::replace_yaml_binding_lossless(&note_content, key, &value) {
                     Ok(updated) => note_content = updated,
                     Err(error) if asked => {
                         return Err(Refusal::yaml_binding(
@@ -516,12 +516,12 @@ fn duplicate_database_row_in(
     let content = fs::read_to_string(&source.path)
         .map_err(|error| Refusal::io(error).context("Could not read the row"))?;
     let note_id = ulid::Ulid::generate().to_string();
-    let with_id = frontmatter::replace_yaml_binding_lossless_typed(
+    let with_id = frontmatter::replace_yaml_binding_lossless(
         &content,
         frontmatter::AMBY_ID_FIELD,
         &serde_yaml::Value::String(note_id.clone()),
     )?;
-    let note_content = frontmatter::replace_yaml_binding_lossless_typed(
+    let note_content = frontmatter::replace_yaml_binding_lossless(
         &with_id,
         frontmatter::AMBY_TITLE_FIELD,
         &serde_yaml::Value::String(title.to_owned()),
