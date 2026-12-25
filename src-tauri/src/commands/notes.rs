@@ -1,4 +1,5 @@
 use crate::lock_util::LockExt;
+use crate::storage_error::StorageError;
 use std::fs;
 use std::time::UNIX_EPOCH;
 
@@ -311,7 +312,7 @@ pub fn read_note(
     db: tauri::State<'_, VaultContext>,
     note_id: String,
     operation_id: Option<String>,
-) -> Result<NoteReadOutcome, String> {
+) -> Result<NoteReadOutcome, StorageError> {
     let telemetry =
         crate::logging::OperationGuard::begin("note.read", operation_id, note_id.clone());
     let operation_span = tracing::error_span!("note_read", operation_id = tracing::field::Empty);
@@ -330,7 +331,7 @@ pub fn read_note(
         }
         Err((error, code)) => {
             telemetry.fail(code);
-            Err(error)
+            Err(error.into())
         }
     }
 }
@@ -593,6 +594,7 @@ pub fn restore_deleted_note(
             &request.source_template,
             &request.content,
         )
+        .map_err(String::from)
     } else {
         frontmatter::replace_body_preserving_id(
             &request.source_template,
@@ -636,6 +638,7 @@ pub fn restore_deleted_note(
     let revision = vault_index::body_revision(if opaque { &persisted } else { &body });
     let index_result =
         vault_index::upsert_note_index(conn, &conn.root, &request.note_id, &body, &path)
+            .map_err(String::from)
             .and_then(|_| property_groups::restore_cache_any(conn, &conn.root));
     let path_string = path.to_string_lossy().to_string();
     drop(conn_guard);
@@ -733,10 +736,10 @@ pub fn get_file_metadata(
 pub fn get_note_properties(
     db: tauri::State<'_, VaultContext>,
     note_id: String,
-) -> Result<NoteProperties, String> {
+) -> Result<NoteProperties, StorageError> {
     let conn_guard = db.conn.lock_or_recover();
     let conn = conn_guard.as_ref().ok_or("No vault open")?;
-    vault_index::note_properties(conn, &conn.root, &note_id)
+    Ok(vault_index::note_properties(conn, &conn.root, &note_id)?)
 }
 
 #[tauri::command]
@@ -753,10 +756,12 @@ pub fn backup_custom_properties(
 
 #[tauri::command]
 #[specta::specta]
-pub fn list_tags(db: tauri::State<'_, VaultContext>) -> Result<Vec<vault_index::TagEntry>, String> {
+pub fn list_tags(
+    db: tauri::State<'_, VaultContext>,
+) -> Result<Vec<vault_index::TagEntry>, StorageError> {
     let conn_guard = db.conn.lock_or_recover();
     let conn = conn_guard.as_ref().ok_or("No vault open")?;
-    vault_index::list_tags(conn, &conn.root)
+    Ok(vault_index::list_tags(conn, &conn.root)?)
 }
 
 #[tauri::command]
@@ -764,22 +769,22 @@ pub fn list_tags(db: tauri::State<'_, VaultContext>) -> Result<Vec<vault_index::
 pub fn search_notes(
     db: tauri::State<'_, VaultContext>,
     query: String,
-) -> Result<Vec<vault_index::SearchResult>, String> {
+) -> Result<Vec<vault_index::SearchResult>, StorageError> {
     let conn_guard = db.conn.lock_or_recover();
     let conn = conn_guard.as_ref().ok_or("No vault open")?;
-    vault_index::search_notes(conn, &conn.root, &query)
+    Ok(vault_index::search_notes(conn, &conn.root, &query)?)
 }
 
 #[tauri::command]
 #[specta::specta]
-pub async fn get_link_graph(app: tauri::AppHandle) -> Result<vault_index::LinkGraph, String> {
+pub async fn get_link_graph(app: tauri::AppHandle) -> Result<vault_index::LinkGraph, StorageError> {
     tauri::async_runtime::spawn_blocking(move || {
         use tauri::Manager;
         let root = app.state::<VaultContext>().root()?;
-        super::whole_vault_reads::graph_of(&root)
+        Ok(super::whole_vault_reads::graph_of(&root)?)
     })
     .await
-    .map_err(|error| error.to_string())?
+    .map_err(|error| StorageError::from(error.to_string()))?
 }
 
 #[cfg(test)]
@@ -956,6 +961,7 @@ mod tests {
         context
             .with_active(|active| {
                 crate::vault_index::upsert_note_index(active, &active.root, id, "body\n", &new_path)
+                    .map_err(String::from)
             })
             .expect("index follows the rename");
         drop(held);

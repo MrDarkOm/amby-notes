@@ -1,3 +1,4 @@
+use super::error::IndexError;
 use rusqlite::{Connection, OptionalExtension};
 
 /// Secondary indexes on `db_values` (and `db_value_options`). Kept in one shared list so
@@ -40,23 +41,21 @@ pub(crate) const DB_VALUES_SECONDARY_INDEXES: &[(&str, &str)] = &[
     ),
 ];
 
-pub fn init_schema(conn: &Connection) -> Result<(), String> {
+pub fn init_schema(conn: &Connection) -> Result<(), IndexError> {
     let has_workshops: bool = conn
         .query_row(
             "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'project_workshops'",
             [],
             |_| Ok(()),
         )
-        .optional()
-        .map_err(|e| e.to_string())?
+        .optional()?
         .is_some();
     if !has_workshops {
         conn.execute_batch(
             "DROP TABLE IF EXISTS project_sections;
              DROP TABLE IF EXISTS project_projects;
              DROP TABLE IF EXISTS project_diagnostics;",
-        )
-        .map_err(|e| e.to_string())?;
+        )?;
     }
 
     conn.execute_batch(
@@ -359,36 +358,29 @@ pub fn init_schema(conn: &Connection) -> Result<(), String> {
             INSERT INTO notes_fts(rowid, title, content) VALUES (new.rowid, new.title, new.content);
         END;
         "#,
-    )
-    .map_err(|e| e.to_string())?;
+    )?;
 
     for (_, sql) in DB_VALUES_SECONDARY_INDEXES {
-        conn.execute(sql, []).map_err(|e| e.to_string())?;
+        conn.execute(sql, [])?;
     }
 
     // Cache-only schema version 2. Introspection makes an interrupted upgrade
     // repeatable; NULL stamps force one read of old rows without touching Markdown
     // or durable property sidecars. DDL and the outcome marker commit together.
-    let has_mtime_ns: bool = conn
-        .query_row(
-            "SELECT EXISTS(SELECT 1 FROM pragma_table_info('notes') WHERE name = 'mtime_ns')",
-            [],
-            |row| row.get(0),
-        )
-        .map_err(|error| error.to_string())?;
-    let tx = conn
-        .unchecked_transaction()
-        .map_err(|error| error.to_string())?;
+    let has_mtime_ns: bool = conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM pragma_table_info('notes') WHERE name = 'mtime_ns')",
+        [],
+        |row| row.get(0),
+    )?;
+    let tx = conn.unchecked_transaction()?;
     if !has_mtime_ns {
-        tx.execute("ALTER TABLE notes ADD COLUMN mtime_ns INTEGER", [])
-            .map_err(|error| error.to_string())?;
+        tx.execute("ALTER TABLE notes ADD COLUMN mtime_ns INTEGER", [])?;
     }
     tx.execute(
         "INSERT INTO index_metadata (key, value) VALUES ('file_stamp_version', '2') ON CONFLICT(key) DO UPDATE SET value = excluded.value",
         [],
-    )
-    .map_err(|error| error.to_string())?;
-    tx.commit().map_err(|error| error.to_string())?;
+    )?;
+    tx.commit()?;
 
     // `project_sections` gained its link columns over time. The table is a cache rebuilt from the
     // structure files, so an older one is widened and the project index is marked unbuilt: the
@@ -400,41 +392,34 @@ pub fn init_schema(conn: &Connection) -> Result<(), String> {
         "arcs_property_id",
         "characters_property_id",
     ] {
-        let present: bool = conn
-            .query_row(
-                "SELECT EXISTS(SELECT 1 FROM pragma_table_info('project_sections') WHERE name = ?1)",
-                [column],
-                |row| row.get(0),
-            )
-            .map_err(|error| error.to_string())?;
+        let present: bool = conn.query_row(
+            "SELECT EXISTS(SELECT 1 FROM pragma_table_info('project_sections') WHERE name = ?1)",
+            [column],
+            |row| row.get(0),
+        )?;
         if !present {
             missing_link_columns.push(column);
         }
     }
     if !missing_link_columns.is_empty() {
-        let tx = conn
-            .unchecked_transaction()
-            .map_err(|error| error.to_string())?;
+        let tx = conn.unchecked_transaction()?;
         for column in missing_link_columns {
             tx.execute(
                 &format!("ALTER TABLE project_sections ADD COLUMN {column} TEXT"),
                 [],
-            )
-            .map_err(|error| error.to_string())?;
+            )?;
         }
         tx.execute(
             "DELETE FROM index_metadata WHERE key = 'project_index_epoch'",
             [],
-        )
-        .map_err(|error| error.to_string())?;
-        tx.commit().map_err(|error| error.to_string())?;
+        )?;
+        tx.commit()?;
     }
 
     conn.execute(
         "INSERT INTO index_metadata (key, value) VALUES ('database_schema_version', '1') ON CONFLICT(key) DO UPDATE SET value = excluded.value",
         [],
-    )
-    .map_err(|error| error.to_string())?;
+    )?;
 
     // Existing vault indexes predate the FTS table. Keep the rebuildable cache
     // in sync once without changing any user-owned Markdown source files.
@@ -444,16 +429,13 @@ pub fn init_schema(conn: &Connection) -> Result<(), String> {
             [],
             |row| row.get(0),
         )
-        .optional()
-        .map_err(|e| e.to_string())?;
+        .optional()?;
     if fts_version.as_deref() != Some("1") {
-        conn.execute("INSERT INTO notes_fts(notes_fts) VALUES ('rebuild')", [])
-            .map_err(|e| e.to_string())?;
+        conn.execute("INSERT INTO notes_fts(notes_fts) VALUES ('rebuild')", [])?;
         conn.execute(
             "INSERT INTO index_metadata (key, value) VALUES ('notes_fts_version', '1') ON CONFLICT(key) DO UPDATE SET value = excluded.value",
             [],
-        )
-        .map_err(|e| e.to_string())?;
+        )?;
     }
     Ok(())
 }

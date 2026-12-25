@@ -1,3 +1,4 @@
+use super::error::IndexError;
 use rusqlite::{Connection, OptionalExtension};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
@@ -75,11 +76,11 @@ pub fn fail_next_index_stage(stage: u8) {
 }
 
 #[cfg(any(test, feature = "test-support"))]
-pub fn check_index_failure(stage: u8) -> Result<(), String> {
+pub fn check_index_failure(stage: u8) -> Result<(), IndexError> {
     INDEX_FAILURE_STAGE.with(|configured| {
         if configured.get() == Some(stage) {
             configured.set(None);
-            Err(format!("injected index failure at SQL stage {stage}"))
+            Err(format!("injected index failure at SQL stage {stage}").into())
         } else {
             Ok(())
         }
@@ -87,31 +88,32 @@ pub fn check_index_failure(stage: u8) -> Result<(), String> {
 }
 
 #[cfg(not(any(test, feature = "test-support")))]
-pub fn check_index_failure(_stage: u8) -> Result<(), String> {
+pub fn check_index_failure(_stage: u8) -> Result<(), IndexError> {
     Ok(())
 }
 
-pub fn list_notes(conn: &Connection, vault: &Path) -> Result<Vec<IndexedNote>, String> {
-    let mut stmt = conn
-        .prepare("SELECT id, path, title, mtime, word_count FROM notes ORDER BY path")
-        .map_err(|e| e.to_string())?;
-    let rows = stmt
-        .query_map([], |row| {
-            let rel_path: String = row.get(1)?;
-            Ok(IndexedNote {
-                id: row.get(0)?,
-                path: path_string(&abs_from_rel(vault, &rel_path)),
-                title: row.get(2)?,
-                modified: row.get::<_, Option<i64>>(3)?.map(|v| v as u64),
-                word_count: row.get::<_, i64>(4)? as usize,
-            })
+pub fn list_notes(conn: &Connection, vault: &Path) -> Result<Vec<IndexedNote>, IndexError> {
+    let mut stmt =
+        conn.prepare("SELECT id, path, title, mtime, word_count FROM notes ORDER BY path")?;
+    let rows = stmt.query_map([], |row| {
+        let rel_path: String = row.get(1)?;
+        Ok(IndexedNote {
+            id: row.get(0)?,
+            path: path_string(&abs_from_rel(vault, &rel_path)),
+            title: row.get(2)?,
+            modified: row.get::<_, Option<i64>>(3)?.map(|v| v as u64),
+            word_count: row.get::<_, i64>(4)? as usize,
         })
-        .map_err(|e| e.to_string())?;
+    })?;
     rows.collect::<Result<Vec<_>, _>>()
-        .map_err(|e| e.to_string())
+        .map_err(IndexError::from)
 }
 
-pub fn note_by_id(conn: &Connection, vault: &Path, note_id: &str) -> Result<IndexedNote, String> {
+pub fn note_by_id(
+    conn: &Connection,
+    vault: &Path,
+    note_id: &str,
+) -> Result<IndexedNote, IndexError> {
     conn.query_row(
         "SELECT id, path, title, mtime, word_count FROM notes WHERE id = ?1",
         [note_id],
@@ -126,9 +128,8 @@ pub fn note_by_id(conn: &Connection, vault: &Path, note_id: &str) -> Result<Inde
             })
         },
     )
-    .optional()
-    .map_err(|e| e.to_string())?
-    .ok_or_else(|| format!("Note not found: {note_id}"))
+    .optional()?
+    .ok_or_else(|| IndexError::NoteNotFound(note_id.to_owned()))
 }
 
 pub fn body_revision(body: &str) -> String {
@@ -143,7 +144,7 @@ pub fn read_note_with_reason(
     conn: &Connection,
     vault: &Path,
     note_id: &str,
-) -> Result<NoteReadOutcome, (String, &'static str)> {
+) -> Result<NoteReadOutcome, (IndexError, &'static str)> {
     let note = note_by_id(conn, vault, note_id).map_err(|error| (error, "NoteNotIndexed"))?;
     let source = fs::read_to_string(Path::new(&note.path)).map_err(|error| {
         let code = match error.kind() {
@@ -152,7 +153,7 @@ pub fn read_note_with_reason(
             std::io::ErrorKind::PermissionDenied => "PermissionDenied",
             _ => "IoError",
         };
-        (error.to_string(), code)
+        (error.into(), code)
     })?;
     Ok(note_read_outcome(note_id, source))
 }
@@ -161,7 +162,7 @@ pub fn read_note(
     conn: &Connection,
     vault: &Path,
     note_id: &str,
-) -> Result<NoteReadOutcome, String> {
+) -> Result<NoteReadOutcome, IndexError> {
     read_note_with_reason(conn, vault, note_id).map_err(|(error, _)| error)
 }
 
@@ -198,9 +199,9 @@ pub fn note_properties(
     conn: &Connection,
     vault: &Path,
     note_id: &str,
-) -> Result<crate::model::NoteProperties, String> {
+) -> Result<crate::model::NoteProperties, IndexError> {
     let note = note_by_id(conn, vault, note_id)?;
-    let content = fs::read_to_string(&note.path).map_err(|error| error.to_string())?;
+    let content = fs::read_to_string(&note.path)?;
     let mut properties = frontmatter::note_properties(&content);
     let parsed = frontmatter::parse_markdown(&content);
     if parsed.frontmatter_status.is_malformed() {
@@ -212,7 +213,7 @@ pub fn note_properties(
         return Ok(properties);
     }
     if let Err(error) = ensure_unique_identity(conn, note_id) {
-        properties.parse_error = Some(error);
+        properties.parse_error = Some(error.to_string());
         properties.body_read_only = true;
         return Ok(properties);
     }
@@ -235,7 +236,7 @@ pub fn upsert_note_index(
     note_id: &str,
     body: &str,
     note_path: &Path,
-) -> Result<(), String> {
+) -> Result<(), IndexError> {
     let prepared = prepare_note_index(vault, note_id, body, note_path)?;
     upsert_prepared_note_index(conn, &prepared)
 }
@@ -243,10 +244,10 @@ pub fn upsert_note_index(
 pub fn upsert_prepared_note_index(
     conn: &Connection,
     prepared: &PreparedNoteIndex,
-) -> Result<(), String> {
-    let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
+) -> Result<(), IndexError> {
+    let tx = conn.unchecked_transaction()?;
     apply_prepared_note_index(&tx, prepared)?;
-    tx.commit().map_err(|e| e.to_string())
+    tx.commit().map_err(IndexError::from)
 }
 
 pub fn prepare_note_index(
@@ -254,7 +255,7 @@ pub fn prepare_note_index(
     note_id: &str,
     body: &str,
     note_path: &Path,
-) -> Result<PreparedNoteIndex, String> {
+) -> Result<PreparedNoteIndex, IndexError> {
     let parsed = frontmatter::read_markdown(note_path).ok();
     let frontmatter_tags = parsed
         .as_ref()
@@ -281,16 +282,13 @@ pub fn prepare_note_index_from_parts(
     note_path: &Path,
     frontmatter_tags: Vec<String>,
     links: Vec<(String, String, String)>,
-) -> Result<PreparedNoteIndex, String> {
+) -> Result<PreparedNoteIndex, IndexError> {
     let FileStamp {
         mtime,
         mtime_ns,
         size,
     } = metadata_stamp(note_path)?;
-    let rel_path = note_path
-        .strip_prefix(vault)
-        .map(normalize_rel_path)
-        .map_err(|e| e.to_string())?;
+    let rel_path = note_path.strip_prefix(vault).map(normalize_rel_path)?;
     let title = title_for(note_path, body);
     Ok(PreparedNoteIndex {
         note_id: note_id.to_string(),
@@ -335,7 +333,7 @@ pub(super) fn searchable_text(body: &str) -> Cow<'_, str> {
 pub fn apply_prepared_note_index(
     tx: &rusqlite::Transaction<'_>,
     prepared: &PreparedNoteIndex,
-) -> Result<(), String> {
+) -> Result<(), IndexError> {
     apply_prepared_note_index_inner(tx, prepared, true)
 }
 
@@ -343,14 +341,13 @@ fn apply_prepared_note_index_inner(
     tx: &rusqlite::Transaction<'_>,
     prepared: &PreparedNoteIndex,
     resolve_links: bool,
-) -> Result<(), String> {
+) -> Result<(), IndexError> {
     let note_id = &prepared.note_id;
 
     tx.execute(
         "DELETE FROM notes WHERE path = ?1 AND id <> ?2",
         rusqlite::params![prepared.rel_path, note_id],
-    )
-    .map_err(|error| error.to_string())?;
+    )?;
 
     tx.execute(
         r#"
@@ -376,29 +373,24 @@ fn apply_prepared_note_index_inner(
             word_count(&prepared.body) as i64,
             prepared.mtime_ns
         ],
-    )
-    .map_err(|e| e.to_string())?;
+    )?;
     check_index_failure(1)?;
 
-    tx.execute("DELETE FROM tags WHERE note_id = ?1", [note_id])
-        .map_err(|e| e.to_string())?;
+    tx.execute("DELETE FROM tags WHERE note_id = ?1", [note_id])?;
     for tag in extract_tags(&prepared.body, &prepared.frontmatter_tags) {
         tx.execute(
             "INSERT OR IGNORE INTO tags (note_id, tag) VALUES (?1, ?2)",
             rusqlite::params![note_id, tag],
-        )
-        .map_err(|e| e.to_string())?;
+        )?;
     }
     check_index_failure(2)?;
 
-    tx.execute("DELETE FROM links WHERE note_id = ?1", [note_id])
-        .map_err(|e| e.to_string())?;
+    tx.execute("DELETE FROM links WHERE note_id = ?1", [note_id])?;
     for (raw, target, label) in &prepared.links {
         tx.execute(
             "INSERT INTO links (note_id, raw, target, label, target_note_id) VALUES (?1, ?2, ?3, ?4, NULL)",
             rusqlite::params![note_id, raw, target, label],
-        )
-        .map_err(|e| e.to_string())?;
+        )?;
     }
     check_index_failure(3)?;
 
@@ -427,7 +419,7 @@ pub fn prepare_note_write_from_path(
         return Err(WriteNoteError::RevisionConflict { actual_revision });
     }
     let next = if opaque {
-        prepare_opaque_note_text(vault, &path, note_id, &current, content)
+        prepare_opaque_note_text(vault, &path, note_id, &current, content).map_err(String::from)
     } else {
         frontmatter::replace_body_preserving_id(&current, content, note_id)
     }
@@ -488,22 +480,24 @@ pub fn prepare_opaque_note_text(
     note_id: &str,
     current: &str,
     content: &str,
-) -> Result<String, String> {
+) -> Result<String, IndexError> {
     let parsed = frontmatter::parse_markdown(current);
     if !parsed.frontmatter_status.is_malformed()
         || note_id != opaque_id(&relative_path(vault, path)?, parsed.frontmatter_status)
     {
-        return Err(
-            "The frontmatter boundary or identity changed; refresh and reopen the note".into(),
-        );
+        return Err(IndexError::Identity(
+            "The frontmatter boundary or identity changed; refresh and reopen the note",
+        ));
     }
     if note_id.starts_with(OPAQUE_SOURCE_PREFIX) {
         // With no closing delimiter there is no safe body boundary. This is an
         // explicit full-source edit, never an automatic YAML repair or ID write.
         String::from_utf8(frontmatter::text_bytes_from_template(current, content)?)
-            .map_err(|error| error.to_string())
+            .map_err(IndexError::from)
     } else {
-        frontmatter::replace_body_preserving_opaque_frontmatter(current, content)
+        Ok(frontmatter::replace_body_preserving_opaque_frontmatter(
+            current, content,
+        )?)
     }
 }
 
@@ -572,54 +566,54 @@ pub fn note_metadata(
     conn: &Connection,
     vault: &Path,
     note_id: &str,
-) -> Result<IndexedNote, String> {
+) -> Result<IndexedNote, IndexError> {
     note_by_id(conn, vault, note_id)
 }
 
-pub fn note_created_at(conn: &Connection, note_id: &str) -> Result<Option<u64>, String> {
+pub fn note_created_at(conn: &Connection, note_id: &str) -> Result<Option<u64>, IndexError> {
     conn.query_row(
         "SELECT created_at FROM notes WHERE id = ?1",
         [note_id],
         |row| row.get::<_, Option<i64>>(0),
     )
     .map(|value| value.map(|timestamp| timestamp as u64))
-    .map_err(|error| error.to_string())
+    .map_err(IndexError::from)
 }
 
-pub fn note_path_for_id(conn: &Connection, vault: &Path, note_id: &str) -> Result<PathBuf, String> {
+pub fn note_path_for_id(
+    conn: &Connection,
+    vault: &Path,
+    note_id: &str,
+) -> Result<PathBuf, IndexError> {
     let note = note_by_id(conn, vault, note_id)?;
     Ok(PathBuf::from(note.path))
 }
 
-pub fn relative_path(vault: &Path, path: &Path) -> Result<String, String> {
+pub fn relative_path(vault: &Path, path: &Path) -> Result<String, IndexError> {
     path.strip_prefix(vault)
         .map(normalize_rel_path)
-        .map_err(|e| e.to_string())
+        .map_err(IndexError::from)
 }
 
 pub fn prepare_note_at_path(
     conn: &Connection,
     vault: &Path,
     path: &Path,
-) -> Result<PreparedNoteIndex, String> {
+) -> Result<PreparedNoteIndex, IndexError> {
     let identities = collect_note_index_identities(conn)?;
     prepare_note_at_path_with_identities(vault, path, &identities)
 }
 
 pub fn collect_note_index_identities(
     conn: &Connection,
-) -> Result<NoteIndexIdentitySnapshot, String> {
-    let mut statement = conn
-        .prepare("SELECT id, path FROM notes")
-        .map_err(|error| error.to_string())?;
-    let rows = statement
-        .query_map([], |row| {
-            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
-        })
-        .map_err(|error| error.to_string())?;
+) -> Result<NoteIndexIdentitySnapshot, IndexError> {
+    let mut statement = conn.prepare("SELECT id, path FROM notes")?;
+    let rows = statement.query_map([], |row| {
+        Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+    })?;
     let mut snapshot = NoteIndexIdentitySnapshot::default();
     for row in rows {
-        let (id, path) = row.map_err(|error| error.to_string())?;
+        let (id, path) = row?;
         snapshot.by_path.insert(path.clone(), id.clone());
         snapshot.by_id.insert(id, path);
     }
@@ -630,9 +624,9 @@ pub fn prepare_note_at_path_with_identities(
     vault: &Path,
     path: &Path,
     identities: &NoteIndexIdentitySnapshot,
-) -> Result<PreparedNoteIndex, String> {
+) -> Result<PreparedNoteIndex, IndexError> {
     let rel_path = relative_path(vault, path)?;
-    let content = fs::read_to_string(path).map_err(|e| e.to_string())?;
+    let content = fs::read_to_string(path)?;
     let parsed = frontmatter::parse_markdown(&content);
 
     if parsed.frontmatter_status.is_malformed() {
@@ -696,7 +690,7 @@ pub fn prepare_path_changes(
     conn: &Connection,
     vault: &Path,
     changes: &[crate::model::PathChange],
-) -> Result<Vec<PreparedNoteIndex>, String> {
+) -> Result<Vec<PreparedNoteIndex>, IndexError> {
     let identities = collect_note_index_identities(conn)?;
     prepare_path_changes_with_identities(vault, changes, &identities)
 }
@@ -705,7 +699,7 @@ pub fn prepare_path_changes_with_identities(
     vault: &Path,
     changes: &[crate::model::PathChange],
     identities: &NoteIndexIdentitySnapshot,
-) -> Result<Vec<PreparedNoteIndex>, String> {
+) -> Result<Vec<PreparedNoteIndex>, IndexError> {
     let mut prepared = Vec::new();
     for change in changes {
         if change.new_path.is_empty() {
@@ -727,7 +721,7 @@ pub fn prepare_path_changes_with_identities(
         let id = identities.by_path.get(&old_rel).cloned();
 
         if let Some(id) = id.filter(|id| !is_path_identity(id)) {
-            let content = fs::read_to_string(new_path).map_err(|e| e.to_string())?;
+            let content = fs::read_to_string(new_path)?;
             let parsed = frontmatter::parse_markdown(&content);
             if parsed.frontmatter_status.is_malformed() {
                 prepared.push(prepare_note_at_path_with_identities(
@@ -769,7 +763,7 @@ pub fn collect_index_mutation_inputs(
     vault: &Path,
     _changes: &[crate::model::PathChange],
     deleted_paths: &[String],
-) -> Result<(NoteIndexIdentitySnapshot, Vec<String>), String> {
+) -> Result<(NoteIndexIdentitySnapshot, Vec<String>), IndexError> {
     Ok((
         collect_note_index_identities(conn)?,
         prepare_deleted_ids(conn, vault, deleted_paths)?,
@@ -781,7 +775,7 @@ pub fn prepare_index_mutation(
     changes: &[crate::model::PathChange],
     identities: &NoteIndexIdentitySnapshot,
     deleted_ids: Vec<String>,
-) -> Result<PreparedIndexMutation, String> {
+) -> Result<PreparedIndexMutation, IndexError> {
     Ok(PreparedIndexMutation {
         notes: prepare_path_changes_with_identities(vault, changes, identities)?,
         deleted_ids,
@@ -825,7 +819,7 @@ pub fn prepare_deleted_ids(
     conn: &Connection,
     vault: &Path,
     deleted_paths: &[String],
-) -> Result<Vec<String>, String> {
+) -> Result<Vec<String>, IndexError> {
     let mut deleted_ids = Vec::new();
     for path in deleted_paths {
         let path = Path::new(path);
@@ -837,8 +831,7 @@ pub fn prepare_deleted_ids(
             .query_row("SELECT id FROM notes WHERE path = ?1", [&rel_path], |row| {
                 row.get(0)
             })
-            .optional()
-            .map_err(|e| e.to_string())?;
+            .optional()?;
         if let Some(id) = id {
             deleted_ids.push(id);
         }
@@ -849,19 +842,15 @@ pub fn prepare_deleted_ids(
 pub fn apply_deleted_ids(
     tx: &rusqlite::Transaction<'_>,
     deleted_ids: &[String],
-) -> Result<(), String> {
+) -> Result<(), IndexError> {
     for id in deleted_ids {
         tx.execute(
             "UPDATE links SET target_note_id = NULL WHERE target_note_id = ?1",
             [id],
-        )
-        .map_err(|e| e.to_string())?;
-        tx.execute("DELETE FROM tags WHERE note_id = ?1", [id])
-            .map_err(|e| e.to_string())?;
-        tx.execute("DELETE FROM links WHERE note_id = ?1", [id])
-            .map_err(|e| e.to_string())?;
-        tx.execute("DELETE FROM notes WHERE id = ?1", [id])
-            .map_err(|e| e.to_string())?;
+        )?;
+        tx.execute("DELETE FROM tags WHERE note_id = ?1", [id])?;
+        tx.execute("DELETE FROM links WHERE note_id = ?1", [id])?;
+        tx.execute("DELETE FROM notes WHERE id = ?1", [id])?;
     }
     Ok(())
 }
@@ -870,8 +859,8 @@ pub fn apply_prepared_index_updates(
     conn: &Connection,
     prepared_notes: &[PreparedNoteIndex],
     deleted_ids: &[String],
-) -> Result<(), String> {
-    let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
+) -> Result<(), IndexError> {
+    let tx = conn.unchecked_transaction()?;
     for prepared in prepared_notes {
         apply_prepared_note_index_inner(&tx, prepared, false)?;
     }
@@ -882,14 +871,14 @@ pub fn apply_prepared_index_updates(
             super::links::resolve_links_for_note_with(&tx, &prepared.note_id, &lookup)?;
         }
     }
-    tx.commit().map_err(|e| e.to_string())
+    tx.commit().map_err(IndexError::from)
 }
 
 pub fn index_apply_path_changes(
     conn: &Connection,
     vault: &Path,
     changes: &[crate::model::PathChange],
-) -> Result<(), String> {
+) -> Result<(), IndexError> {
     let prepared = prepare_path_changes(conn, vault, changes)?;
     apply_prepared_index_updates(conn, &prepared, &[])
 }
@@ -899,7 +888,7 @@ pub fn index_apply_mutation(
     vault: &Path,
     changes: &[crate::model::PathChange],
     deleted_paths: &[String],
-) -> Result<Vec<String>, String> {
+) -> Result<Vec<String>, IndexError> {
     let prepared = prepare_path_changes(conn, vault, changes)?;
     let deleted_ids = prepare_deleted_ids(conn, vault, deleted_paths)?;
     apply_prepared_index_updates(conn, &prepared, &deleted_ids)?;
@@ -910,13 +899,13 @@ pub fn note_id_for_path(
     conn: &Connection,
     vault: &Path,
     path: &Path,
-) -> Result<Option<String>, String> {
+) -> Result<Option<String>, IndexError> {
     let rel_path = relative_path(vault, path)?;
     conn.query_row("SELECT id FROM notes WHERE path = ?1", [&rel_path], |row| {
         row.get(0)
     })
     .optional()
-    .map_err(|e| e.to_string())
+    .map_err(IndexError::from)
 }
 
 pub fn index_update_note(
@@ -924,11 +913,11 @@ pub fn index_update_note(
     vault: &Path,
     path: &Path,
     content: &str,
-) -> Result<(), String> {
+) -> Result<(), IndexError> {
     let parsed = frontmatter::parse_markdown(content);
     let note_id = parsed
         .note_id()
-        .ok_or_else(|| "Note does not have a frontmatter ID".to_string())?;
+        .ok_or(IndexError::Identity("Note does not have a frontmatter ID"))?;
     ensure_unique_identity(conn, note_id)?;
     upsert_note_index(conn, vault, note_id, &parsed.body, path)
 }

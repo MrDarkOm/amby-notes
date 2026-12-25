@@ -227,6 +227,7 @@ pub fn refresh_database_change(
         let active = scope.active;
         active
             .refresh_pending_index()
+            .map_err(String::from)
             .map_err(failed("projectionRebuildFailed"))?;
         if matches!(kind, DatabaseChangeKind::Note) {
             return Ok(state);

@@ -129,7 +129,12 @@ fn activate(root: &Path) -> VaultContext {
 
 fn loaded_tree(context: &VaultContext) -> Vec<TreeItem> {
     context
-        .with_active(|active| active.refresh().map(|loaded| loaded.tree))
+        .with_active(|active| {
+            active
+                .refresh()
+                .map(|loaded| loaded.tree)
+                .map_err(String::from)
+        })
         .unwrap()
 }
 
@@ -1258,7 +1263,7 @@ fn assert_external_change_equals_full(vault: &Vault, change: impl FnOnce(&Vault)
 
     let changed = change(vault).into_iter().collect::<HashSet<_>>();
     let refresh = context
-        .with_active(|active| active.refresh_paths(changed.clone()))
+        .with_active(|active| active.refresh_paths(changed.clone()).map_err(String::from))
         .unwrap()
         .expect("a few changed paths must be refreshed by path");
     apply(&mut tree, &vault.0, &refresh.patch);
@@ -1376,7 +1381,9 @@ fn deleting_a_note_whose_id_duplicates_wait_for_needs_the_full_scan() {
     fs::remove_file(vault.path("Projects/Conflicted.md")).unwrap();
     let refresh = context
         .with_active(|active| {
-            active.refresh_paths(HashSet::from([vault.path("Projects/Conflicted.md")]))
+            active
+                .refresh_paths(HashSet::from([vault.path("Projects/Conflicted.md")]))
+                .map_err(String::from)
         })
         .unwrap();
     assert!(
@@ -1390,7 +1397,11 @@ fn the_vault_root_event_cannot_be_refreshed_by_path() {
     let vault = fixture();
     let context = activate(&vault.0);
     let refresh = context
-        .with_active(|active| active.refresh_paths(HashSet::from([vault.0.clone()])))
+        .with_active(|active| {
+            active
+                .refresh_paths(HashSet::from([vault.0.clone()]))
+                .map_err(String::from)
+        })
         .unwrap();
     assert!(
         refresh.is_none(),
@@ -1404,18 +1415,22 @@ fn a_path_in_a_hidden_folder_changes_nothing_and_one_outside_the_vault_needs_the
     let context = activate(&vault.0);
     let outside = context
         .with_active(|active| {
-            active.refresh_paths(HashSet::from([PathBuf::from("/elsewhere/x.md")]))
+            active
+                .refresh_paths(HashSet::from([PathBuf::from("/elsewhere/x.md")]))
+                .map_err(String::from)
         })
         .unwrap();
     assert!(outside.is_none());
     let mut tree = loaded_tree(&context);
     let refresh = context
         .with_active(|active| {
-            active.refresh_paths(HashSet::from([
-                vault.path(".amby/notes.db"),
-                vault.path("assets/image.png"),
-                vault.path(".git/config"),
-            ]))
+            active
+                .refresh_paths(HashSet::from([
+                    vault.path(".amby/notes.db"),
+                    vault.path("assets/image.png"),
+                    vault.path(".git/config"),
+                ]))
+                .map_err(String::from)
         })
         .unwrap()
         .expect("ignored paths are still a point refresh");

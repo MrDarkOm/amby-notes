@@ -1,3 +1,4 @@
+use super::error::IndexError;
 use std::path::Path;
 
 use rusqlite::Connection;
@@ -87,32 +88,26 @@ pub fn conflict_copy_is_duplicate(vault: &Path, rel_path: &str, claimed: &str) -
     crate::frontmatter::parse_markdown(&text).note_id() == Some(claimed)
 }
 
-pub fn ensure_unique_identity(conn: &Connection, note_id: &str) -> Result<(), String> {
+pub fn ensure_unique_identity(conn: &Connection, note_id: &str) -> Result<(), IndexError> {
     if is_path_identity(note_id) {
-        return Err(
-            "Note identity is invalid or duplicated; fix its frontmatter before this operation"
-                .into(),
-        );
+        return Err(IndexError::Identity(
+            "Note identity is invalid or duplicated; fix its frontmatter before this operation",
+        ));
     }
     let prefix = format!("{CONFLICT_PREFIX}{note_id}:");
     // Every id that starts with `prefix` lies in [prefix, prefix with its last ':' made ';'):
     // a range on the primary key instead of a scan of every note (З68: the scan made the
     // migration of 50 000 notes take minutes).
     let end = format!("{CONFLICT_PREFIX}{note_id};");
-    let mut statement = conn
-        .prepare_cached("SELECT id FROM notes WHERE id >= ?1 AND id < ?2")
-        .map_err(|error| error.to_string())?;
-    let rows = statement
-        .query_map([&prefix, &end], |row| row.get::<_, String>(0))
-        .map_err(|error| error.to_string())?;
+    let mut statement = conn.prepare_cached("SELECT id FROM notes WHERE id >= ?1 AND id < ?2")?;
+    let rows = statement.query_map([&prefix, &end], |row| row.get::<_, String>(0))?;
     for row in rows {
-        let key = row.map_err(|error| error.to_string())?;
+        let key = row?;
         // The copy of a conflict of synchronisation does not count (Р7).
         if !is_sync_conflict_copy(&key[prefix.len()..]) {
-            return Err(
-                "Duplicate note identity; fix the duplicate frontmatter before this operation"
-                    .into(),
-            );
+            return Err(IndexError::Identity(
+                "Duplicate note identity; fix the duplicate frontmatter before this operation",
+            ));
         }
     }
     Ok(())

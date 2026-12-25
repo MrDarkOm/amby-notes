@@ -1,3 +1,4 @@
+use super::error::IndexError;
 use rusqlite::{Connection, OptionalExtension};
 use std::collections::{HashMap, HashSet};
 use std::fs;
@@ -47,7 +48,7 @@ pub fn plan_inbound_wiki_rewrites(
     conn: &Connection,
     vault: &Path,
     changes: &[crate::model::PathChange],
-) -> Result<Vec<PlannedWikiRewrite>, String> {
+) -> Result<Vec<PlannedWikiRewrite>, IndexError> {
     let inputs = collect_inbound_wiki_rewrite_inputs(conn, vault, changes)?;
     build_inbound_wiki_rewrites(vault, changes, inputs)
 }
@@ -57,7 +58,7 @@ pub fn collect_inbound_wiki_rewrite_inputs(
     conn: &Connection,
     vault: &Path,
     changes: &[crate::model::PathChange],
-) -> Result<InboundWikiRewriteInputs, String> {
+) -> Result<InboundWikiRewriteInputs, IndexError> {
     let mut moved_sources = HashMap::<String, String>::new();
     let mut targets = HashMap::<String, MovedNote>::new();
     for change in changes {
@@ -77,8 +78,7 @@ pub fn collect_inbound_wiki_rewrite_inputs(
             .query_row("SELECT id FROM notes WHERE path = ?1", [&old_rel], |row| {
                 row.get(0)
             })
-            .optional()
-            .map_err(|error| error.to_string())?;
+            .optional()?;
         if let Some(id) = id {
             targets.insert(id, MovedNote::new(&old_rel, &new_rel));
         }
@@ -101,15 +101,12 @@ pub fn collect_inbound_wiki_rewrite_inputs(
         let mut statement = conn
             .prepare(
                 "SELECT notes.path, links.raw FROM links JOIN notes ON notes.id = links.note_id WHERE links.target_note_id = ?1",
-            )
-            .map_err(|error| error.to_string())?;
+            )?;
         let rows = statement
             .query_map([target_id], |row| {
                 Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
-            })
-            .map_err(|error| error.to_string())?
-            .collect::<Result<Vec<_>, _>>()
-            .map_err(|error| error.to_string())?;
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
         for (source_rel, raw) in rows {
             if let Some(replacement) =
                 target.written_as(&normalize_wiki_target(&raw), target_id, &owners)
@@ -128,7 +125,7 @@ pub fn collect_inbound_wiki_rewrite_inputs(
                 relative_path(vault, Path::new(&change.new_path))?,
             ))
         })
-        .collect::<Result<Vec<_>, String>>()?;
+        .collect::<Result<Vec<_>, IndexError>>()?;
     let moved_absolute = changes
         .iter()
         .map(|change| {
@@ -212,10 +209,8 @@ impl MovedNote {
     }
 }
 
-fn all_notes(conn: &Connection) -> Result<Vec<(String, String, String)>, String> {
-    let mut statement = conn
-        .prepare("SELECT id, path, title FROM notes")
-        .map_err(|error| error.to_string())?;
+fn all_notes(conn: &Connection) -> Result<Vec<(String, String, String)>, IndexError> {
+    let mut statement = conn.prepare("SELECT id, path, title FROM notes")?;
     let notes = statement
         .query_map([], |row| {
             Ok((
@@ -223,10 +218,8 @@ fn all_notes(conn: &Connection) -> Result<Vec<(String, String, String)>, String>
                 row.get::<_, String>(1)?,
                 row.get::<_, String>(2)?,
             ))
-        })
-        .map_err(|error| error.to_string())?
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(|error| error.to_string())?;
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
     Ok(notes)
 }
 
@@ -268,7 +261,7 @@ fn archive_wiki_targets(
     notes: &[(String, String, String)],
     targets: &HashMap<String, MovedNote>,
     owners_after: &HashMap<String, Vec<String>>,
-) -> Result<HashMap<String, String>, String> {
+) -> Result<HashMap<String, String>, IndexError> {
     if targets.is_empty() {
         return Ok(HashMap::new());
     }
@@ -319,7 +312,7 @@ pub fn build_inbound_wiki_rewrites(
     vault: &Path,
     _changes: &[crate::model::PathChange],
     inputs: InboundWikiRewriteInputs,
-) -> Result<Vec<PlannedWikiRewrite>, String> {
+) -> Result<Vec<PlannedWikiRewrite>, IndexError> {
     let mut by_source = HashMap::<PathBuf, Vec<(String, String)>>::new();
     for (source_rel, raw, replacement) in inputs.inbound_links {
         let original_path = vault.join(&source_rel);
@@ -589,7 +582,7 @@ pub(crate) fn render_rewrite(rewrite: &PlannedWikiRewrite, original: &str) -> Op
 pub fn apply_planned_wiki_rewrites(
     vault: &Path,
     plan: &[PlannedWikiRewrite],
-) -> Result<Vec<PathBuf>, String> {
+) -> Result<Vec<PathBuf>, IndexError> {
     Ok(apply_planned_wiki_rewrites_recorded(vault, plan)?
         .into_iter()
         .map(|note| note.path)
@@ -605,8 +598,8 @@ pub struct RecordedRewrite {
     pub digest: String,
 }
 
-fn no_version() -> String {
-    "The link rewrite kept no version".to_string()
+fn no_version() -> IndexError {
+    "The link rewrite kept no version".to_owned().into()
 }
 
 /// How often the links of one note are rewritten again when a program that does not know the text lock
@@ -620,11 +613,11 @@ fn rewrite_note(
     vault: &Path,
     rewrite: &PlannedWikiRewrite,
     taken: history::BatchSnapshot,
-) -> Result<Option<(RecordedRewrite, Vec<u8>)>, String> {
+) -> Result<Option<(RecordedRewrite, Vec<u8>)>, IndexError> {
     let path = &rewrite.source_path;
     let _text_write = crate::paths::hold_text_write(vault)?;
     for _ in 0..REWRITE_ATTEMPTS {
-        let original = fs::read_to_string(path).map_err(|error| error.to_string())?;
+        let original = fs::read_to_string(path)?;
         let next = match render_rewrite(rewrite, &original) {
             Some(next) if next != original => next.into_bytes(),
             _ => return Ok(None),
@@ -646,10 +639,10 @@ fn rewrite_note(
                 return Ok(Some((note, original.into_bytes())));
             }
             Err(ReplaceError::Changed) => {}
-            Err(ReplaceError::Failed(error)) => return Err(error),
+            Err(ReplaceError::Failed(error)) => return Err(error.into()),
         }
     }
-    Err(ReplaceError::Changed.to_string())
+    Err(IndexError::NoteChanged(ReplaceError::Changed.to_string()))
 }
 
 /// Applies the plan; every note it changes first becomes a kept `link-refactor` version (even with
@@ -657,11 +650,10 @@ fn rewrite_note(
 pub fn apply_planned_wiki_rewrites_recorded(
     vault: &Path,
     plan: &[PlannedWikiRewrite],
-) -> Result<Vec<RecordedRewrite>, String> {
+) -> Result<Vec<RecordedRewrite>, IndexError> {
     let mut proposed = Vec::<(&PlannedWikiRewrite, String)>::new();
     for rewrite in plan {
-        let original =
-            fs::read_to_string(&rewrite.source_path).map_err(|error| error.to_string())?;
+        let original = fs::read_to_string(&rewrite.source_path)?;
         let Some(next) = render_rewrite(rewrite, &original) else {
             continue;
         };

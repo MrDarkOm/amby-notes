@@ -1,3 +1,4 @@
+use super::error::IndexError;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
 use std::collections::HashMap;
@@ -183,22 +184,18 @@ pub fn extract_links(content: &str) -> Vec<(String, String, String)> {
     links
 }
 
-pub fn build_note_lookup(conn: &Connection) -> Result<HashMap<String, String>, String> {
-    let mut stmt = conn
-        .prepare("SELECT id, path, title FROM notes")
-        .map_err(|e| e.to_string())?;
-    let rows = stmt
-        .query_map([], |row| {
-            Ok((
-                row.get::<_, String>(0)?,
-                row.get::<_, String>(1)?,
-                row.get::<_, String>(2)?,
-            ))
-        })
-        .map_err(|e| e.to_string())?;
+pub fn build_note_lookup(conn: &Connection) -> Result<HashMap<String, String>, IndexError> {
+    let mut stmt = conn.prepare("SELECT id, path, title FROM notes")?;
+    let rows = stmt.query_map([], |row| {
+        Ok((
+            row.get::<_, String>(0)?,
+            row.get::<_, String>(1)?,
+            row.get::<_, String>(2)?,
+        ))
+    })?;
     let mut lookup = HashMap::new();
     for row in rows {
-        let (id, path, title) = row.map_err(|e| e.to_string())?;
+        let (id, path, title) = row?;
         lookup.insert(title.to_lowercase(), id.clone());
         lookup.insert(path.trim_end_matches(".md").to_lowercase(), id.clone());
         if let Some(name) = path.split('/').next_back() {
@@ -210,38 +207,33 @@ pub fn build_note_lookup(conn: &Connection) -> Result<HashMap<String, String>, S
 
 /// Resolve every link. Only rows whose target changes are written: an index build writes the
 /// resolved links once, and a later pass leaves the rest of the table alone.
-pub fn resolve_links(conn: &Connection) -> Result<(), String> {
+pub fn resolve_links(conn: &Connection) -> Result<(), IndexError> {
     let lookup = build_note_lookup(conn)?;
 
-    let mut link_stmt = conn
-        .prepare("SELECT rowid, target, target_note_id FROM links")
-        .map_err(|e| e.to_string())?;
-    let mut rows = link_stmt.query([]).map_err(|e| e.to_string())?;
+    let mut link_stmt = conn.prepare("SELECT rowid, target, target_note_id FROM links")?;
+    let mut rows = link_stmt.query([])?;
     // Collected first: the table is not written while it is being read.
     let mut changes = Vec::<(i64, Option<&String>)>::new();
-    while let Some(row) = rows.next().map_err(|e| e.to_string())? {
-        let target: String = row.get(1).map_err(|e| e.to_string())?;
-        let current: Option<String> = row.get(2).map_err(|e| e.to_string())?;
+    while let Some(row) = rows.next()? {
+        let target: String = row.get(1)?;
+        let current: Option<String> = row.get(2)?;
         let resolved = lookup.get(&target);
         if current.as_ref() != resolved {
-            changes.push((row.get(0).map_err(|e| e.to_string())?, resolved));
+            changes.push((row.get(0)?, resolved));
         }
     }
     drop(rows);
     drop(link_stmt);
 
-    let mut update = conn
-        .prepare_cached("UPDATE links SET target_note_id = ?1 WHERE rowid = ?2")
-        .map_err(|e| e.to_string())?;
+    let mut update =
+        conn.prepare_cached("UPDATE links SET target_note_id = ?1 WHERE rowid = ?2")?;
     for (rowid, target_id) in changes {
-        update
-            .execute(params![target_id, rowid])
-            .map_err(|e| e.to_string())?;
+        update.execute(params![target_id, rowid])?;
     }
     Ok(())
 }
 
-pub fn resolve_links_for_note(conn: &Connection, note_id: &str) -> Result<(), String> {
+pub fn resolve_links_for_note(conn: &Connection, note_id: &str) -> Result<(), IndexError> {
     let lookup = build_note_lookup(conn)?;
     resolve_links_for_note_with(conn, note_id, &lookup)
 }
@@ -251,15 +243,14 @@ pub fn resolve_links_for_note_with(
     conn: &Connection,
     note_id: &str,
     lookup: &HashMap<String, String>,
-) -> Result<(), String> {
+) -> Result<(), IndexError> {
     let row: Option<(String, String)> = conn
         .query_row(
             "SELECT path, title FROM notes WHERE id = ?1",
             [note_id],
             |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)),
         )
-        .optional()
-        .map_err(|e| e.to_string())?;
+        .optional()?;
     let Some((path, title)) = row else {
         return Ok(());
     };
@@ -274,25 +265,18 @@ pub fn resolve_links_for_note_with(
     keys.sort();
     keys.dedup();
 
-    let mut stmt = conn
-        .prepare_cached("SELECT rowid, target FROM links WHERE note_id = ?1")
-        .map_err(|e| e.to_string())?;
+    let mut stmt = conn.prepare_cached("SELECT rowid, target FROM links WHERE note_id = ?1")?;
     let outgoing = stmt
         .query_map([note_id], |r| {
             Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
-        })
-        .map_err(|e| e.to_string())?
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(|e| e.to_string())?;
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
     drop(stmt);
-    let mut update_outgoing = conn
-        .prepare_cached("UPDATE links SET target_note_id = ?1 WHERE rowid = ?2")
-        .map_err(|e| e.to_string())?;
+    let mut update_outgoing =
+        conn.prepare_cached("UPDATE links SET target_note_id = ?1 WHERE rowid = ?2")?;
     for (rowid, target) in outgoing {
         let target_id = lookup.get(&target);
-        update_outgoing
-            .execute(params![target_id, rowid])
-            .map_err(|e| e.to_string())?;
+        update_outgoing.execute(params![target_id, rowid])?;
     }
 
     let placeholders = keys.iter().map(|_| "?").collect::<Vec<_>>().join(",");
@@ -301,21 +285,17 @@ pub fn resolve_links_for_note_with(
     bind.extend(keys.iter().cloned());
     conn.prepare_cached(&format!(
         "UPDATE links SET target_note_id = NULL WHERE target_note_id = ?1 AND target NOT IN ({placeholders})"
-    ))
-        .map_err(|e| e.to_string())?
-        .execute(rusqlite::params_from_iter(bind.iter()))
-        .map_err(|e| e.to_string())?;
+    ))?
+        .execute(rusqlite::params_from_iter(bind.iter()))?;
     conn.prepare_cached(&format!(
         "UPDATE links SET target_note_id = ?1 WHERE target IN ({placeholders})"
-    ))
-    .map_err(|e| e.to_string())?
-    .execute(rusqlite::params_from_iter(bind.iter()))
-    .map_err(|e| e.to_string())?;
+    ))?
+    .execute(rusqlite::params_from_iter(bind.iter()))?;
 
     Ok(())
 }
 
-pub fn link_graph(conn: &Connection, vault: &Path) -> Result<LinkGraph, String> {
+pub fn link_graph(conn: &Connection, vault: &Path) -> Result<LinkGraph, IndexError> {
     let notes = list_notes(conn, vault)?;
     let mut nodes: HashMap<String, LinkGraphNode> = notes
         .iter()
@@ -331,21 +311,18 @@ pub fn link_graph(conn: &Connection, vault: &Path) -> Result<LinkGraph, String> 
         })
         .collect();
     let mut edges = Vec::new();
-    let mut stmt = conn
-        .prepare("SELECT note_id, target, label, target_note_id FROM links ORDER BY note_id")
-        .map_err(|e| e.to_string())?;
-    let rows = stmt
-        .query_map([], |row| {
-            Ok((
-                row.get::<_, String>(0)?,
-                row.get::<_, String>(1)?,
-                row.get::<_, String>(2)?,
-                row.get::<_, Option<String>>(3)?,
-            ))
-        })
-        .map_err(|e| e.to_string())?;
+    let mut stmt =
+        conn.prepare("SELECT note_id, target, label, target_note_id FROM links ORDER BY note_id")?;
+    let rows = stmt.query_map([], |row| {
+        Ok((
+            row.get::<_, String>(0)?,
+            row.get::<_, String>(1)?,
+            row.get::<_, String>(2)?,
+            row.get::<_, Option<String>>(3)?,
+        ))
+    })?;
     for row in rows {
-        let (source, target, label, target_note_id) = row.map_err(|e| e.to_string())?;
+        let (source, target, label, target_note_id) = row?;
         let (target_id, unresolved) = if let Some(id) = target_note_id {
             (id, false)
         } else {

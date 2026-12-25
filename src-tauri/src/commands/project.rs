@@ -270,6 +270,7 @@ pub fn create_text_page(
                 note_path,
                 &source,
             )
+            .map_err(String::from)
         });
     if let Err(error) = indexed {
         tracing::warn!(event = "text_page_index_update_failed", %error);
@@ -703,6 +704,7 @@ pub fn create_workshop_entity(
                 note_path,
                 &source,
             )
+            .map_err(String::from)
         });
     if let Err(error) = indexed {
         tracing::warn!(event = "workshop_entity_index_update_failed", %error);

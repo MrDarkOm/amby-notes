@@ -1,5 +1,6 @@
 //! A read-only view of visible Markdown notes for headless clients.
 
+use super::error::IndexError;
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -78,7 +79,7 @@ impl ReadVault {
     pub(crate) fn plan_rewrites(
         &self,
         changes: &[crate::model::PathChange],
-    ) -> Result<Vec<super::PlannedWikiRewrite>, String> {
+    ) -> Result<Vec<super::PlannedWikiRewrite>, IndexError> {
         super::plan_inbound_wiki_rewrites(self.conn(), &self.root, changes)
     }
 
@@ -214,16 +215,14 @@ fn fresh_snapshot(root: &Path) -> Option<snapshot::IndexSnapshot> {
     fresh(root, &index).ok()?.then_some(index)
 }
 
-fn fresh(root: &Path, index: &Connection) -> Result<bool, String> {
+fn fresh(root: &Path, index: &Connection) -> Result<bool, IndexError> {
     // A matching path set and nanosecond stamps make the snapshot reusable.
     // Older schemas, conflicts and unreadable paths use the disk view.
-    let version: String = index
-        .query_row(
-            "SELECT value FROM index_metadata WHERE key = 'identity_version'",
-            [],
-            |row| row.get(0),
-        )
-        .map_err(|error| error.to_string())?;
+    let version: String = index.query_row(
+        "SELECT value FROM index_metadata WHERE key = 'identity_version'",
+        [],
+        |row| row.get(0),
+    )?;
     if version != "4" {
         return Ok(false);
     }
@@ -232,15 +231,12 @@ fn fresh(root: &Path, index: &Connection) -> Result<bool, String> {
         return Ok(false);
     }
     for entry in WalkDir::new(root).into_iter().filter_entry(visible) {
-        let entry = entry.map_err(|error| error.to_string())?;
+        let entry = entry?;
         let path = entry.path();
         if !entry.file_type().is_file() || !is_markdown(path) || file_name(path) == "Metadata.md" {
             continue;
         }
-        let relative = path
-            .strip_prefix(root)
-            .map(normalize_rel_path)
-            .map_err(|error| error.to_string())?;
+        let relative = path.strip_prefix(root).map(normalize_rel_path)?;
         let Some((_, mtime, size)) = stamps.remove(&relative) else {
             return Ok(false);
         };
@@ -252,16 +248,15 @@ fn fresh(root: &Path, index: &Connection) -> Result<bool, String> {
     Ok(stamps.is_empty())
 }
 
-pub(crate) fn disk_catalog(root: &Path) -> Result<Connection, String> {
+pub(crate) fn disk_catalog(root: &Path) -> Result<Connection, IndexError> {
     disk_catalog_with_unreadable(root).map(|(conn, _)| conn)
 }
 
-fn disk_catalog_with_unreadable(root: &Path) -> Result<(Connection, Vec<String>), String> {
+fn disk_catalog_with_unreadable(root: &Path) -> Result<(Connection, Vec<String>), IndexError> {
     // Use the same search/tag/link semantics as the app. This private SQLite
     // connection has no path, and the indexer's identity writer is never called.
-    let mut conn = Connection::open_in_memory().map_err(|error| error.to_string())?;
-    conn.execute_batch("PRAGMA temp_store = MEMORY;")
-        .map_err(|error| error.to_string())?;
+    let mut conn = Connection::open_in_memory()?;
+    conn.execute_batch("PRAGMA temp_store = MEMORY;")?;
     super::init_schema(&conn)?;
     let entries = WalkDir::new(root).into_iter().filter_entry(visible);
     let mut warnings = Vec::new();
@@ -274,7 +269,7 @@ fn disk_catalog_with_unreadable(root: &Path) -> Result<(Connection, Vec<String>)
         entries,
     )?;
     notes.sort_by_key(|note| super::is_sync_conflict_copy(&note.rel_path));
-    let tx = conn.transaction().map_err(|error| error.to_string())?;
+    let tx = conn.transaction()?;
     let mut seen = HashSet::new();
     for note in notes {
         let id = if note.parsed_id.is_none()
@@ -289,7 +284,7 @@ fn disk_catalog_with_unreadable(root: &Path) -> Result<(Connection, Vec<String>)
         seen.insert(id);
     }
     super::resolve_links(&tx)?;
-    tx.commit().map_err(|error| error.to_string())?;
+    tx.commit()?;
     Ok((conn, unreadable))
 }
 

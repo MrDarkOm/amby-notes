@@ -1,3 +1,4 @@
+use super::error::IndexError;
 use rusqlite::Connection;
 use serde::Serialize;
 use std::collections::HashSet;
@@ -149,36 +150,32 @@ pub fn extract_tags(content: &str, frontmatter_tags: &[String]) -> Vec<String> {
     tags
 }
 
-pub fn list_tags(conn: &Connection, vault: &Path) -> Result<Vec<TagEntry>, String> {
-    let mut stmt = conn
-        .prepare(
-            r#"
+pub fn list_tags(conn: &Connection, vault: &Path) -> Result<Vec<TagEntry>, IndexError> {
+    let mut stmt = conn.prepare(
+        r#"
             SELECT t.tag, n.id, n.path, n.title, n.mtime, n.word_count
             FROM tags t
             JOIN notes n ON n.id = t.note_id
             ORDER BY t.tag, n.path
             "#,
-        )
-        .map_err(|e| e.to_string())?;
-    let rows = stmt
-        .query_map([], |row| {
-            let rel_path: String = row.get(2)?;
-            Ok((
-                row.get::<_, String>(0)?,
-                IndexedNote {
-                    id: row.get(1)?,
-                    path: path_string(&abs_from_rel(vault, &rel_path)),
-                    title: row.get(3)?,
-                    modified: row.get::<_, Option<i64>>(4)?.map(|v| v as u64),
-                    word_count: row.get::<_, i64>(5)? as usize,
-                },
-            ))
-        })
-        .map_err(|e| e.to_string())?;
+    )?;
+    let rows = stmt.query_map([], |row| {
+        let rel_path: String = row.get(2)?;
+        Ok((
+            row.get::<_, String>(0)?,
+            IndexedNote {
+                id: row.get(1)?,
+                path: path_string(&abs_from_rel(vault, &rel_path)),
+                title: row.get(3)?,
+                modified: row.get::<_, Option<i64>>(4)?.map(|v| v as u64),
+                word_count: row.get::<_, i64>(5)? as usize,
+            },
+        ))
+    })?;
 
     let mut result: Vec<TagEntry> = Vec::new();
     for row in rows {
-        let (tag, note) = row.map_err(|e| e.to_string())?;
+        let (tag, note) = row?;
         match result.last_mut() {
             Some(entry) if entry.tag == tag => entry.notes.push(note),
             _ => result.push(TagEntry {

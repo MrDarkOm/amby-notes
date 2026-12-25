@@ -1,3 +1,4 @@
+use super::error::IndexError;
 use rusqlite::{Connection, OpenFlags};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -10,22 +11,20 @@ pub fn db_path(vault: &Path) -> PathBuf {
 
 /// A second connection for a long read, so that the vault's own one stays free. It never creates
 /// or changes the index; WAL lets it read beside a writer.
-pub fn open_reading_connection(vault: &Path) -> Result<Connection, String> {
+pub fn open_reading_connection(vault: &Path) -> Result<Connection, IndexError> {
     let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
-    let conn = Connection::open_with_flags(db_path(vault), flags).map_err(|e| e.to_string())?;
-    conn.execute_batch("PRAGMA busy_timeout = 5000;")
-        .map_err(|e| e.to_string())?;
+    let conn = Connection::open_with_flags(db_path(vault), flags)?;
+    conn.execute_batch("PRAGMA busy_timeout = 5000;")?;
     Ok(conn)
 }
 
-pub fn open_connection(vault: &Path) -> Result<Connection, String> {
+pub fn open_connection(vault: &Path) -> Result<Connection, IndexError> {
     let amby_dir = vault.join(".amby");
-    fs::create_dir_all(&amby_dir).map_err(|e| e.to_string())?;
-    let conn = Connection::open(db_path(vault)).map_err(|e| e.to_string())?;
+    fs::create_dir_all(&amby_dir)?;
+    let conn = Connection::open(db_path(vault))?;
     // WAL + a busy timeout keep reads and writes from colliding now that heavy
     // commands run concurrently on the blocking thread pool.
-    conn.execute_batch("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;")
-        .map_err(|e| e.to_string())?;
+    conn.execute_batch("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;")?;
     init_schema(&conn)?;
     Ok(conn)
 }

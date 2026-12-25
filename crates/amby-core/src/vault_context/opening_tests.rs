@@ -1,9 +1,9 @@
 //! The opening that may not give IDs (`Opening::assign_ids` = false): one pass over the notes that
 //! either opens the vault or refuses before anything is written into a note.
 use super::*;
+use crate::index::IndexError;
 use crate::vault::apply_id_migration;
 use crate::vault::tree::TreeItem;
-use crate::vault_index::NEEDS_IDENTITY;
 use std::fs;
 
 const FIRST: &str = "01J00000000000000000000001";
@@ -20,7 +20,7 @@ impl Vault {
         let header = id.map_or(String::new(), |id| format!("---\namby-id: {id}\n---\n"));
         fs::write(self.0.join(name), format!("{header}Text of {name}\n")).unwrap();
     }
-    fn open(&self, context: &VaultContext, assign_ids: bool) -> Result<OpenedForTest, String> {
+    fn open(&self, context: &VaultContext, assign_ids: bool) -> Result<OpenedForTest, IndexError> {
         let mut seen = Vec::new();
         let opened = context.activate_with(
             self.0.to_str().unwrap(),
@@ -51,7 +51,10 @@ fn a_note_without_an_id_refuses_the_opening_and_nothing_is_written() {
     let context = VaultContext::new();
     let (_, generation, _) = old.open(&context, false).unwrap();
 
-    assert_eq!(new.open(&context, false).unwrap_err(), NEEDS_IDENTITY);
+    assert!(matches!(
+        new.open(&context, false).unwrap_err(),
+        IndexError::NeedsIdentity
+    ));
 
     assert_eq!(fs::read(new.0.join("B.md")).unwrap(), before);
     let journals = fs::read_dir(new.0.join(".amby/migrations"))
@@ -75,7 +78,10 @@ fn a_note_that_came_without_an_id_is_found_with_an_index_too() {
     vault.open(&VaultContext::new(), false).unwrap();
     vault.note("From outside.md", None);
     let context = VaultContext::new();
-    assert_eq!(vault.open(&context, false).unwrap_err(), NEEDS_IDENTITY);
+    assert!(matches!(
+        vault.open(&context, false).unwrap_err(),
+        IndexError::NeedsIdentity
+    ));
     assert_eq!(vault.open(&context, true).unwrap().0, 2);
 }
 
@@ -86,10 +92,10 @@ fn a_file_changed_while_the_vault_was_closed_is_read_again() {
     vault.open(&VaultContext::new(), false).unwrap();
     // The ID was taken out by another program.
     vault.note("A.md", None);
-    assert_eq!(
+    assert!(matches!(
         vault.open(&VaultContext::new(), false).unwrap_err(),
-        NEEDS_IDENTITY
-    );
+        IndexError::NeedsIdentity
+    ));
 }
 
 /// A rename made in Finder while Amby was closed is first seen by the ordinary opening.
@@ -138,7 +144,10 @@ fn an_unfinished_migration_still_stops_the_opening() {
         serde_json::from_slice(&fs::read(&journal).unwrap()).unwrap();
     value["status"] = "inProgress".into();
     fs::write(&journal, serde_json::to_vec(&value).unwrap()).unwrap();
-    let error = vault.open(&VaultContext::new(), false).unwrap_err();
+    let error = vault
+        .open(&VaultContext::new(), false)
+        .unwrap_err()
+        .to_string();
     assert!(error.contains("must be recovered"), "{error}");
 }
 

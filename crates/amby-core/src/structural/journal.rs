@@ -599,7 +599,7 @@ mod tests {
         interrupted(&vault);
         let connection = crate::vault_index::open_connection(&vault.0).unwrap();
         let error = crate::vault_index::sync_vault(&connection, &vault.0).unwrap_err();
-        assert_eq!(error, "recoveryRequired");
+        assert_eq!(error.to_string(), "recoveryRequired");
         assert_eq!(fs::read(vault.0.join("Renamed.md")).unwrap(), b"Body\r\n");
         assert!(recover(&vault.0).unwrap());
     }

@@ -174,7 +174,10 @@ fn desktop_e2e_switching_vault_rejects_old_generation_and_keeps_flush() {
 
     let reopened = VaultContext::new();
     let busy_active = reopened.activate(second_vault.0.to_str().unwrap(), |_| Ok(()), |_, _| ());
-    assert_eq!(busy_active, Err("vaultBusy".into()));
+    assert_eq!(
+        busy_active.map_err(String::from),
+        Err("vaultBusy".to_string())
+    );
     // Switching away from the first vault releases its desktop lease immediately.
     activate(&reopened, &first_vault.0);
     reopened
@@ -431,12 +434,14 @@ fn desktop_e2e_large_vault_smoke_reports_scan_reopen_update_and_search() {
     .unwrap();
     queue_change(&reopened, &vault.0, path);
     reopened
-        .with_active(|active| active.refresh().map(|_| ()))
+        .with_active(|active| active.refresh().map(|_| ()).map_err(String::from))
         .unwrap();
     let one_file_update = update_started.elapsed();
     let search_started = Instant::now();
     reopened
-        .with_active(|active| index::search_notes(active, &active.root, "updated-token"))
+        .with_active(|active| {
+            index::search_notes(active, &active.root, "updated-token").map_err(String::from)
+        })
         .unwrap();
     let search = search_started.elapsed();
     eprintln!(
@@ -465,7 +470,7 @@ fn report_single_file_actions(context: &VaultContext, root: &Path, count: usize)
     let timed_refresh = || {
         let started = Instant::now();
         context
-            .with_active(|active| active.refresh().map(|_| ()))
+            .with_active(|active| active.refresh().map(|_| ()).map_err(String::from))
             .unwrap();
         started.elapsed()
     };
@@ -543,7 +548,11 @@ fn report_single_file_actions(context: &VaultContext, root: &Path, count: usize)
     .unwrap();
     let started = Instant::now();
     let refreshed = context
-        .with_active(|active| active.refresh_paths(std::collections::HashSet::from([edited])))
+        .with_active(|active| {
+            active
+                .refresh_paths(std::collections::HashSet::from([edited]))
+                .map_err(String::from)
+        })
         .unwrap();
     line += &format!(" external_edit_by_path={:?}", started.elapsed());
     assert!(refreshed.is_some(), "one edited path is refreshed by path");
