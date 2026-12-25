@@ -13,12 +13,9 @@ struct RebuildCache<'a> {
 }
 
 impl<'a> RebuildCache<'a> {
-    fn enlarge(conn: &'a Connection) -> Result<Self, String> {
-        let previous: i64 = conn
-            .query_row("PRAGMA cache_size", [], |row| row.get(0))
-            .map_err(|error| error.to_string())?;
-        conn.execute_batch(&format!("PRAGMA cache_size = -{REBUILD_CACHE_KIB}"))
-            .map_err(|error| error.to_string())?;
+    fn enlarge(conn: &'a Connection) -> Result<Self, Refusal> {
+        let previous: i64 = conn.query_row("PRAGMA cache_size", [], |row| row.get(0))?;
+        conn.execute_batch(&format!("PRAGMA cache_size = -{REBUILD_CACHE_KIB}"))?;
         Ok(Self { conn, previous })
     }
 }
@@ -35,7 +32,7 @@ pub(super) fn rebuild_projection(
     conn: &Connection,
     vault: &Path,
     changed: Option<&[&str]>,
-) -> Result<ProjectionReport, String> {
+) -> Result<ProjectionReport, Refusal> {
     init_schema(conn)?;
     let discovery = discover_vault(vault)?;
     let manifests = read_manifests(&discovery)?;
@@ -43,7 +40,10 @@ pub(super) fn rebuild_projection(
 }
 
 /// The full rebuild of a vault whose index was just compared with the disk.
-pub(super) fn rebuild_indexed(conn: &Connection, vault: &Path) -> Result<ProjectionReport, String> {
+pub(super) fn rebuild_indexed(
+    conn: &Connection,
+    vault: &Path,
+) -> Result<ProjectionReport, Refusal> {
     init_schema(conn)?;
     let indexed = crate::index::indexed_notes(conn)?;
     let discovery = discover_indexed_vault(vault, &indexed)?;
@@ -85,7 +85,7 @@ fn publish_discovery(
     manifests: Vec<ParsedJson<DatabaseManifest>>,
     loaded: Option<Vec<DatabaseInput>>,
     changed: Option<&[&str]>,
-) -> Result<ProjectionReport, String> {
+) -> Result<ProjectionReport, Refusal> {
     // An error freezes only the database whose container holds the faulty file.
     // Errors outside every database container (an unreadable note elsewhere in
     // the vault) never block publishing: they are still stored as diagnostics.
@@ -113,12 +113,10 @@ fn publish_discovery(
         let seq = metadata_value(conn, "database_projection_seq")?
             .and_then(|value| value.parse::<u64>().ok())
             .unwrap_or(0);
-        let tx = conn
-            .unchecked_transaction()
-            .map_err(|error| error.to_string())?;
+        let tx = conn.unchecked_transaction()?;
         replace_diagnostics(&tx, &discovery.diagnostics)?;
         set_metadata(&tx, "database_projection_status", STALE_READ_ONLY)?;
-        tx.commit().map_err(|error| error.to_string())?;
+        tx.commit()?;
         return Ok(ProjectionReport {
             published: false,
             state: STALE_READ_ONLY.to_owned(),
@@ -158,25 +156,21 @@ fn publish_discovery(
     };
     // Declared before the transaction so the cache size is restored after it ends.
     let _cache = RebuildCache::enlarge(conn)?;
-    let tx = conn
-        .unchecked_transaction()
-        .map_err(|error| error.to_string())?;
+    let tx = conn.unchecked_transaction()?;
     replace_projection(&tx, &discovery, &inputs, state, &frozen, &preserved, &kept)?;
     set_metadata(&tx, "database_projection_epoch", &epoch)?;
     set_metadata(&tx, "database_projection_seq", &seq.to_string())?;
     set_metadata(&tx, "database_projection_status", overall)?;
     set_metadata(&tx, "database_projection_source_stamp", &source_stamp)?;
     set_metadata(&tx, "database_projection_rules", PROJECTION_RULES)?;
-    tx.commit().map_err(|error| error.to_string())?;
+    tx.commit()?;
 
     Ok(ProjectionReport {
         published: true,
         state: overall.to_owned(),
         epoch,
         seq,
-        diagnostics: conn
-            .query_row("SELECT COUNT(*) FROM db_diagnostics", [], |row| row.get(0))
-            .map_err(|error| error.to_string())?,
+        diagnostics: conn.query_row("SELECT COUNT(*) FROM db_diagnostics", [], |row| row.get(0))?,
     })
 }
 
@@ -189,7 +183,7 @@ pub(super) fn scoped_kept_databases(
     frozen: &HashSet<String>,
     stored: &HashSet<String>,
     changed: &[&str],
-) -> Result<HashSet<String>, String> {
+) -> Result<HashSet<String>, Refusal> {
     let discovered: HashSet<String> = discovery
         .databases
         .iter()
@@ -224,18 +218,14 @@ pub(super) fn scoped_kept_databases(
             }
         }
     }
-    let mut statement = conn
-        .prepare(
-            "SELECT database_id, config_json FROM db_properties WHERE property_type = 'relation'",
-        )
-        .map_err(|error| error.to_string())?;
+    let mut statement = conn.prepare(
+        "SELECT database_id, config_json FROM db_properties WHERE property_type = 'relation'",
+    )?;
     let stored_relations = statement
         .query_map([], |row| {
             Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
-        })
-        .map_err(|error| error.to_string())?
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(|error| error.to_string())?;
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
     drop(statement);
     for (database_id, config) in stored_relations {
         let target = serde_json::from_str::<Value>(&config)
@@ -284,22 +274,18 @@ pub(super) fn scoped_kept_databases(
                 [&database.database_id],
                 |row| Ok((row.get(0)?, row.get(1)?)),
             )
-            .optional()
-            .map_err(|error| error.to_string())?;
+            .optional()?;
         let unchanged = published
             .as_ref()
             .is_some_and(|(revision, state)| *revision == database.revision && state == HEALTHY);
         if database.read_only || !unchanged {
             return Ok(HashSet::new());
         }
-        let mut statement = conn
-            .prepare("SELECT note_id FROM db_members WHERE database_id = ?1")
-            .map_err(|error| error.to_string())?;
+        let mut statement =
+            conn.prepare("SELECT note_id FROM db_members WHERE database_id = ?1")?;
         let members = statement
-            .query_map([&database.database_id], |row| row.get::<_, String>(0))
-            .map_err(|error| error.to_string())?
-            .collect::<Result<HashSet<_>, _>>()
-            .map_err(|error| error.to_string())?;
+            .query_map([&database.database_id], |row| row.get::<_, String>(0))?
+            .collect::<Result<HashSet<_>, _>>()?;
         drop(statement);
         let mut expected = HashSet::new();
         for note in discovery
@@ -308,13 +294,11 @@ pub(super) fn scoped_kept_databases(
             .filter(|note| note.owner_database_id.as_deref() == Some(database.database_id.as_str()))
         {
             if let Some(note_id) = note.note_id.as_deref() {
-                let known: bool = conn
-                    .query_row(
-                        "SELECT EXISTS(SELECT 1 FROM notes WHERE id = ?1)",
-                        [note_id],
-                        |row| row.get(0),
-                    )
-                    .map_err(|error| error.to_string())?;
+                let known: bool = conn.query_row(
+                    "SELECT EXISTS(SELECT 1 FROM notes WHERE id = ?1)",
+                    [note_id],
+                    |row| row.get(0),
+                )?;
                 if known {
                     expected.insert(note_id.to_owned());
                 }
@@ -327,15 +311,11 @@ pub(super) fn scoped_kept_databases(
     Ok(kept)
 }
 
-pub(super) fn stored_database_ids(conn: &Connection) -> Result<HashSet<String>, String> {
-    let mut statement = conn
-        .prepare("SELECT database_id FROM db_databases")
-        .map_err(|error| error.to_string())?;
+pub(super) fn stored_database_ids(conn: &Connection) -> Result<HashSet<String>, Refusal> {
+    let mut statement = conn.prepare("SELECT database_id FROM db_databases")?;
     let ids = statement
-        .query_map([], |row| row.get::<_, String>(0))
-        .map_err(|error| error.to_string())?
-        .collect::<Result<HashSet<_>, _>>()
-        .map_err(|error| error.to_string())?;
+        .query_map([], |row| row.get::<_, String>(0))?
+        .collect::<Result<HashSet<_>, _>>()?;
     Ok(ids)
 }
 
@@ -345,7 +325,7 @@ pub(super) fn stored_database_ids(conn: &Connection) -> Result<HashSet<String>, 
 pub(super) fn frozen_database_ids(
     conn: &Connection,
     discovery: &DiscoveryResult,
-) -> Result<HashSet<String>, String> {
+) -> Result<HashSet<String>, Refusal> {
     let mut containers: Vec<(String, String)> = discovery
         .databases
         .iter()
@@ -356,16 +336,12 @@ pub(super) fn frozen_database_ids(
             )
         })
         .collect();
-    let mut statement = conn
-        .prepare("SELECT container_path, database_id FROM db_databases")
-        .map_err(|error| error.to_string())?;
+    let mut statement = conn.prepare("SELECT container_path, database_id FROM db_databases")?;
     let stored = statement
         .query_map([], |row| {
             Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
-        })
-        .map_err(|error| error.to_string())?
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(|error| error.to_string())?;
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
     drop(statement);
     containers.extend(stored);
 

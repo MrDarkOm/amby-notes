@@ -8,29 +8,25 @@ pub(super) fn replace_projection(
     frozen: &HashSet<String>,
     preserved: &HashSet<String>,
     kept: &HashSet<String>,
-) -> Result<(), String> {
+) -> Result<(), Refusal> {
     // Frozen databases keep their last good rows (read-only); kept databases keep their
     // published rows untouched (scoped rebuild). Everything else is replaced.
     let skipped: HashSet<String> = preserved.union(kept).cloned().collect();
     if !skipped.is_empty() {
         let ids = stored_database_ids(tx)?;
         for id in ids.iter().filter(|id| !skipped.contains(*id)) {
-            tx.execute("DELETE FROM db_values_fts WHERE database_id = ?1", [id])
-                .map_err(|error| error.to_string())?;
-            tx.execute("DELETE FROM db_databases WHERE database_id = ?1", [id])
-                .map_err(|error| error.to_string())?;
+            tx.execute("DELETE FROM db_values_fts WHERE database_id = ?1", [id])?;
+            tx.execute("DELETE FROM db_databases WHERE database_id = ?1", [id])?;
         }
         if kept.is_empty() {
-            tx.execute("DELETE FROM db_diagnostics", [])
-                .map_err(|error| error.to_string())?;
+            tx.execute("DELETE FROM db_diagnostics", [])?;
         }
         for id in preserved {
             for table in ["db_databases", "db_views", "db_templates"] {
                 tx.execute(
                     &format!("UPDATE {table} SET projection_state = ?1 WHERE database_id = ?2"),
                     params![STALE_READ_ONLY, id],
-                )
-                .map_err(|error| error.to_string())?;
+                )?;
             }
         }
     }
@@ -55,8 +51,7 @@ pub(super) fn replace_projection(
             "db_databases",
             "db_diagnostics",
         ] {
-            tx.execute(&format!("DELETE FROM {table}"), [])
-                .map_err(|error| error.to_string())?;
+            tx.execute(&format!("DELETE FROM {table}"), [])?;
         }
     }
 
@@ -122,8 +117,7 @@ pub(super) fn replace_projection(
                     record.value.note_id,
                     record.revision,
                 ],
-            )
-            .map_err(|error| error.to_string())?;
+            )?;
             insert_record_values(tx, input, record, &owner_by_note_id, &note_by_id)?;
             insert_yaml_conflicts(tx, input, record, note)?;
         }
@@ -189,24 +183,23 @@ pub(super) fn secondary_index_drop_count() -> usize {
     SECONDARY_INDEX_DROP_COUNT.with(|count| count.get())
 }
 
-pub(super) fn drop_db_values_secondary_indexes(tx: &Transaction<'_>) -> Result<(), String> {
+pub(super) fn drop_db_values_secondary_indexes(tx: &Transaction<'_>) -> Result<(), Refusal> {
     #[cfg(test)]
     SECONDARY_INDEX_DROP_COUNT.with(|count| count.set(count.get() + 1));
     for (name, _) in crate::index::schema::DB_VALUES_SECONDARY_INDEXES {
-        tx.execute(&format!("DROP INDEX IF EXISTS {name}"), [])
-            .map_err(|error| error.to_string())?;
+        tx.execute(&format!("DROP INDEX IF EXISTS {name}"), [])?;
     }
     Ok(())
 }
 
-pub(super) fn create_db_values_secondary_indexes(tx: &Transaction<'_>) -> Result<(), String> {
+pub(super) fn create_db_values_secondary_indexes(tx: &Transaction<'_>) -> Result<(), Refusal> {
     for (_, sql) in crate::index::schema::DB_VALUES_SECONDARY_INDEXES {
-        tx.execute(sql, []).map_err(|error| error.to_string())?;
+        tx.execute(sql, [])?;
     }
     Ok(())
 }
 
-pub(super) fn evict_preserved_note(tx: &Transaction<'_>, note_id: &str) -> Result<(), String> {
+pub(super) fn evict_preserved_note(tx: &Transaction<'_>, note_id: &str) -> Result<(), Refusal> {
     for table in [
         "db_values_fts",
         "db_values",
@@ -216,14 +209,12 @@ pub(super) fn evict_preserved_note(tx: &Transaction<'_>, note_id: &str) -> Resul
         tx.execute(
             &format!("DELETE FROM {table} WHERE note_id = ?1"),
             [note_id],
-        )
-        .map_err(|error| error.to_string())?;
+        )?;
     }
     tx.execute(
         "DELETE FROM db_relation_edges WHERE source_note_id = ?1",
         [note_id],
-    )
-    .map_err(|error| error.to_string())?;
+    )?;
     Ok(())
 }
 
@@ -232,7 +223,7 @@ pub(super) fn insert_yaml_conflicts(
     input: &DatabaseInput,
     record: &ParsedJson<RecordShard>,
     note: &DiscoveredNote,
-) -> Result<(), String> {
+) -> Result<(), Refusal> {
     let bindings = input
         .manifest
         .value
@@ -331,7 +322,7 @@ pub(super) fn insert_yaml_conflict(
     yaml_key: &str,
     yaml_json: serde_json::Value,
     note_revision: &str,
-) -> Result<(), String> {
+) -> Result<(), Refusal> {
     let property_id = property.id().unwrap_or_default();
     let shard_json = record
         .value
@@ -354,8 +345,7 @@ pub(super) fn insert_yaml_conflict(
             note_revision,
             record.revision,
         ],
-    )
-    .map_err(|error| error.to_string())?;
+    )?;
     let _ = yaml_key;
     Ok(())
 }
@@ -363,12 +353,11 @@ pub(super) fn insert_yaml_conflict(
 pub(super) fn append_yaml_conflict_diagnostics(
     tx: &Transaction<'_>,
     kept: &HashSet<String>,
-) -> Result<(), String> {
+) -> Result<(), Refusal> {
     let mut statement = tx
         .prepare(
             "SELECT database_id, note_id, property_id FROM db_yaml_conflicts ORDER BY database_id, note_id, property_id",
-        )
-        .map_err(|error| error.to_string())?;
+        )?;
     let conflicts = statement
         .query_map([], |row| {
             Ok((
@@ -376,10 +365,8 @@ pub(super) fn append_yaml_conflict_diagnostics(
                 row.get::<_, String>(1)?,
                 row.get::<_, String>(2)?,
             ))
-        })
-        .map_err(|error| error.to_string())?
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(|error| error.to_string())?;
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
     drop(statement);
     for (database_id, note_id, property_id) in conflicts {
         if kept.contains(&database_id) {
@@ -400,8 +387,7 @@ pub(super) fn append_yaml_conflict_diagnostics(
                 })
                 .to_string(),
             ],
-        )
-        .map_err(|error| error.to_string())?;
+        )?;
     }
     Ok(())
 }

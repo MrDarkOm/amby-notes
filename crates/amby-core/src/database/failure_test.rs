@@ -645,3 +645,27 @@ fn yaml_binding_error_kinds_preserve_pinned_reasons_and_ignore_key_words() {
         );
     }
 }
+
+#[test]
+fn a_failure_of_the_index_keeps_its_reason() {
+    use crate::index::IndexError;
+    let denied = std::io::Error::from(std::io::ErrorKind::PermissionDenied);
+    for (error, reason) in [
+        (
+            IndexError::NoteNotFound("01A".into()),
+            FailureReason::NotFound,
+        ),
+        // The name of the note decides nothing.
+        (
+            IndexError::NoteChanged("Already exists: x.md".into()),
+            FailureReason::RevisionConflict,
+        ),
+        (IndexError::Io(denied), FailureReason::Io),
+        (
+            IndexError::Sqlite(rusqlite::Error::QueryReturnedNoRows),
+            FailureReason::Failed,
+        ),
+    ] {
+        assert_eq!(Refusal::from(error).reason, reason);
+    }
+}

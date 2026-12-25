@@ -6,6 +6,7 @@
 //! The refresh is a hint (SQLite is rebuildable): a failed refresh never undoes the durable write.
 //! It is reported as a typed [`ProjectionOutcome`] and, where the result carries warnings, as a
 //! [`ProjectionWarning`] whose text is produced in this file only.
+use crate::database::failure::Refusal;
 use crate::database::model::{DatabaseError, DatabaseModuleState, ProjectionVersion};
 use crate::database::projection::{self, ProjectionReport};
 use crate::database::rows::{index_created_database_row, CreatedDatabaseRow};
@@ -19,7 +20,7 @@ use std::collections::HashMap;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ProjectionOutcome {
     Published(ProjectionVersion),
-    Failed(String),
+    Failed(Refusal),
 }
 
 /// What a person is told when the refresh failed after the durable write succeeded.
@@ -87,7 +88,7 @@ impl DatabaseScope<'_> {
 
     /// Publishes a finished refresh, or logs why it failed. The one place that turns a
     /// `ProjectionReport` into a runtime version.
-    pub fn publish(&self, report: Result<ProjectionReport, String>) -> ProjectionOutcome {
+    pub fn publish(&self, report: Result<ProjectionReport, Refusal>) -> ProjectionOutcome {
         match report {
             Ok(report) => {
                 self.set_projection(&report);

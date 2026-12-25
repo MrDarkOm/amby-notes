@@ -5,7 +5,7 @@ pub(super) fn insert_database(
     input: &DatabaseInput,
     state: &str,
     note_by_path: &HashMap<&str, &DiscoveredNote>,
-) -> Result<(), String> {
+) -> Result<(), Refusal> {
     let manifest = &input.manifest.value;
     let attached_relative = input
         .database
@@ -20,7 +20,7 @@ pub(super) fn insert_database(
     let cover_json = manifest
         .cover
         .as_ref()
-        .map(|cover| serde_json::to_string(cover).map_err(|error| error.to_string()))
+        .map(|cover| serde_json::to_string(cover))
         .transpose()?;
     tx.execute(
         "INSERT INTO db_databases (database_id, container_path, attached_note_id, name, icon, cover_json, locked, format_version, manifest_revision, projection_state) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
@@ -36,8 +36,7 @@ pub(super) fn insert_database(
             input.database.revision,
             if input.database.read_only { STALE_READ_ONLY } else { state },
         ],
-    )
-    .map_err(|error| error.to_string())?;
+    )?;
     Ok(())
 }
 
@@ -54,21 +53,27 @@ pub(super) fn relative_path_from_container(database: &DiscoveredDatabase, path: 
         .unwrap_or_default()
 }
 
-pub(super) fn insert_properties(tx: &Transaction<'_>, input: &DatabaseInput) -> Result<(), String> {
+pub(super) fn insert_properties(
+    tx: &Transaction<'_>,
+    input: &DatabaseInput,
+) -> Result<(), Refusal> {
     for (position, property) in input.manifest.value.properties.iter().enumerate() {
         let Some(property_id) = property.id() else {
             continue;
         };
-        let object = serde_json::to_value(property)
-            .map_err(|error| error.to_string())?
+        let object = serde_json::to_value(property)?
             .as_object()
             .cloned()
-            .ok_or_else(|| "property must serialize as an object".to_owned())?;
+            .ok_or_else(|| {
+                Refusal::new(
+                    FailureReason::InvalidValue,
+                    "property must serialize as an object",
+                )
+            })?;
         let config_json = object
             .get("config")
             .map(serde_json::to_string)
-            .transpose()
-            .map_err(|error| error.to_string())?
+            .transpose()?
             .unwrap_or_else(|| "{}".to_owned());
         let binding = property.yaml_binding();
         tx.execute(
@@ -87,8 +92,7 @@ pub(super) fn insert_properties(tx: &Transaction<'_>, input: &DatabaseInput) -> 
                 binding.map(|binding| binding.key.as_str()),
                 binding.map(|binding| binding.direction.as_str()),
             ],
-        )
-        .map_err(|error| error.to_string())?;
+        )?;
         insert_options(tx, &input.manifest.value.database_id, property)?;
     }
     Ok(())
@@ -98,7 +102,7 @@ pub(super) fn insert_options(
     tx: &Transaction<'_>,
     database_id: &str,
     property: &PropertyDefinition,
-) -> Result<(), String> {
+) -> Result<(), Refusal> {
     let options = match property {
         PropertyDefinition::Select(fields) | PropertyDefinition::MultiSelect(fields) => fields
             .config
@@ -140,8 +144,7 @@ pub(super) fn insert_options(
                 color,
                 group,
             ],
-        )
-        .map_err(|error| error.to_string())?;
+        )?;
     }
     Ok(())
 }
@@ -150,7 +153,7 @@ pub(super) fn insert_member(
     tx: &Transaction<'_>,
     input: &DatabaseInput,
     note: &DiscoveredNote,
-) -> Result<(), String> {
+) -> Result<(), Refusal> {
     let parent_note_id = note
         .parent_note_id
         .as_deref()
@@ -162,12 +165,11 @@ pub(super) fn insert_member(
             note.note_id.as_deref().unwrap_or_default(),
             parent_note_id,
             note.relative_path,
-            serde_json::to_string(&note.category_path).map_err(|error| error.to_string())?,
+            serde_json::to_string(&note.category_path)?,
             note.depth as i64,
             text_sort_key(&note.title),
         ],
-    )
-    .map_err(|error| error.to_string())?;
+    )?;
     Ok(())
 }
 
@@ -175,7 +177,7 @@ pub(super) fn insert_views_and_templates(
     tx: &Transaction<'_>,
     input: &DatabaseInput,
     state: &str,
-) -> Result<(), String> {
+) -> Result<(), Refusal> {
     let database_id = &input.manifest.value.database_id;
     let view_dir = input.database.container_path.join(".ambd/views");
     for (position, view_id) in input.manifest.value.view_order.iter().enumerate() {
@@ -186,7 +188,7 @@ pub(super) fn insert_views_and_templates(
             .iter()
             .find(|v| &v.view_id == view_id)
         {
-            let bytes = view_bytes(view_file).map_err(|e| e.to_string())?;
+            let bytes = view_bytes(view_file)?;
             let revision = raw_revision(&bytes);
             Some(ParsedJson {
                 value: view_file.clone(),
@@ -227,8 +229,8 @@ pub(super) fn insert_views_and_templates(
             .iter()
             .find(|item| &item.template_id == template_id)
         {
-            let bytes = serde_json::to_vec(template).map_err(|error| error.to_string())?;
-            let parsed = parse_template(&bytes).map_err(|error| error.to_string())?;
+            let bytes = serde_json::to_vec(template)?;
+            let parsed = parse_template(&bytes)?;
             insert_template(tx, database_id, position, &parsed, state)?;
             continue;
         }
@@ -253,10 +255,9 @@ pub(super) fn insert_view(
     position: usize,
     view: &ParsedJson<crate::database::format::DatabaseViewFile>,
     state: &str,
-) -> Result<(), String> {
-    let query_json = serde_json::to_string(&view.value).map_err(|error| error.to_string())?;
-    let layout_json =
-        serde_json::to_string(&view.value.layout_config).map_err(|error| error.to_string())?;
+) -> Result<(), Refusal> {
+    let query_json = serde_json::to_string(&view.value)?;
+    let layout_json = serde_json::to_string(&view.value.layout_config)?;
     tx.execute(
         "INSERT INTO db_views (database_id, view_id, position, name, layout, revision, query_json, layout_json, projection_state) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
         params![
@@ -270,8 +271,7 @@ pub(super) fn insert_view(
             layout_json,
             state,
         ],
-    )
-    .map_err(|error| error.to_string())?;
+    )?;
     Ok(())
 }
 
@@ -281,7 +281,7 @@ pub(super) fn insert_template(
     position: usize,
     template: &ParsedJson<crate::database::format::DatabaseTemplateFile>,
     state: &str,
-) -> Result<(), String> {
+) -> Result<(), Refusal> {
     tx.execute(
         "INSERT INTO db_templates (database_id, template_id, position, name, revision, body, values_json, projection_state) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
         params![
@@ -291,11 +291,10 @@ pub(super) fn insert_template(
             template.value.name,
             template.revision,
             template.value.body,
-            serde_json::to_string(&template.value.values).map_err(|error| error.to_string())?,
+            serde_json::to_string(&template.value.values)?,
             state,
         ],
-    )
-    .map_err(|error| error.to_string())?;
+    )?;
     Ok(())
 }
 
@@ -305,11 +304,11 @@ fn execute_cached(
     tx: &Transaction<'_>,
     sql: &str,
     params: impl rusqlite::Params,
-) -> Result<(), String> {
+) -> Result<(), Refusal> {
     tx.prepare_cached(sql)
         .and_then(|mut statement| statement.execute(params))
         .map(|_| ())
-        .map_err(|error| error.to_string())
+        .map_err(Refusal::from)
 }
 
 pub(super) fn insert_record_values(
@@ -318,7 +317,7 @@ pub(super) fn insert_record_values(
     record: &ParsedJson<RecordShard>,
     owner_by_note_id: &HashMap<String, String>,
     note_by_id: &HashMap<&str, &DiscoveredNote>,
-) -> Result<(), String> {
+) -> Result<(), Refusal> {
     let property_ids = input
         .manifest
         .value
@@ -330,7 +329,7 @@ pub(super) fn insert_record_values(
         if !property_ids.contains(property_id.as_str()) {
             continue;
         }
-        let canonical_json = serde_json::to_string(value).map_err(|error| error.to_string())?;
+        let canonical_json = serde_json::to_string(value)?;
         let columns = typed_columns(value);
         execute_cached(tx,
             "INSERT INTO db_values (database_id, note_id, property_id, value_type, canonical_json, text_value, text_sort_key, decimal_value, decimal_sort_key, bool_value, date_start, date_end, date_start_key, date_end_key, date_precision, option_id, source_revision) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)",
@@ -353,8 +352,7 @@ pub(super) fn insert_record_values(
                 columns.option_id,
                 record.revision,
             ],
-        )
-        .map_err(|error| error.to_string())?;
+        )?;
         insert_value_children(
             tx,
             input,
@@ -374,8 +372,7 @@ pub(super) fn insert_record_values(
                     property_id,
                     searchable,
                 ],
-            )
-            .map_err(|error| error.to_string())?;
+            )?;
         }
     }
     Ok(())
@@ -389,7 +386,7 @@ pub(super) fn insert_value_children(
     value: &PropertyValue,
     owner_by_note_id: &HashMap<String, String>,
     note_by_id: &HashMap<&str, &DiscoveredNote>,
-) -> Result<(), String> {
+) -> Result<(), Refusal> {
     match value {
         PropertyValue::MultiSelect { option_ids, .. } => {
             for (position, option_id) in option_ids.iter().enumerate() {
@@ -402,8 +399,7 @@ pub(super) fn insert_value_children(
                         option_id,
                         position as i64,
                     ],
-                )
-                .map_err(|error| error.to_string())?;
+                )?;
             }
         }
         PropertyValue::Files { items, .. } => {
@@ -448,8 +444,7 @@ pub(super) fn insert_value_children(
                         position as i64,
                         target_state,
                     ],
-                )
-                .map_err(|error| error.to_string())?;
+                )?;
             }
         }
         _ => {}
@@ -464,7 +459,7 @@ pub(super) fn insert_file_value(
     property_id: &str,
     position: usize,
     item: &FileValue,
-) -> Result<(), String> {
+) -> Result<(), Refusal> {
     tx.execute(
         "INSERT INTO db_value_files (database_id, note_id, property_id, asset_id, position, relative_path, name, mime_type, size_bytes) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
         params![
@@ -478,7 +473,6 @@ pub(super) fn insert_file_value(
             item.mime_type,
             item.size_bytes as i64,
         ],
-    )
-    .map_err(|error| error.to_string())?;
+    )?;
     Ok(())
 }

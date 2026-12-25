@@ -1,20 +1,19 @@
 use super::*;
 
-pub(super) fn note_exists(tx: &Transaction<'_>, note_id: &str) -> Result<bool, String> {
+pub(super) fn note_exists(tx: &Transaction<'_>, note_id: &str) -> Result<bool, Refusal> {
     tx.query_row(
         "SELECT EXISTS(SELECT 1 FROM notes WHERE id = ?1)",
         [note_id],
         |row| row.get(0),
     )
-    .map_err(|error| error.to_string())
+    .map_err(Refusal::from)
 }
 
 pub(super) fn replace_diagnostics(
     tx: &Transaction<'_>,
     diagnostics: &[DiscoveryDiagnostic],
-) -> Result<(), String> {
-    tx.execute("DELETE FROM db_diagnostics", [])
-        .map_err(|error| error.to_string())?;
+) -> Result<(), Refusal> {
+    tx.execute("DELETE FROM db_diagnostics", [])?;
     insert_diagnostics(tx, diagnostics)
 }
 
@@ -24,22 +23,20 @@ pub(super) fn replace_scoped_diagnostics(
     tx: &Transaction<'_>,
     diagnostics: &[DiscoveryDiagnostic],
     kept: &HashSet<String>,
-) -> Result<(), String> {
-    let kept_ids = serde_json::to_string(&kept.iter().collect::<Vec<_>>())
-        .map_err(|error| error.to_string())?;
+) -> Result<(), Refusal> {
+    let kept_ids = serde_json::to_string(&kept.iter().collect::<Vec<_>>())?;
     tx.execute(
         "DELETE FROM db_diagnostics WHERE scope_kind = 'vault' \
          OR scope_key NOT IN (SELECT value FROM json_each(?1))",
         [kept_ids],
-    )
-    .map_err(|error| error.to_string())?;
+    )?;
     insert_diagnostics(tx, diagnostics)
 }
 
 pub(super) fn insert_diagnostics(
     tx: &Transaction<'_>,
     diagnostics: &[DiscoveryDiagnostic],
-) -> Result<(), String> {
+) -> Result<(), Refusal> {
     for diagnostic in diagnostics {
         tx.execute(
             "INSERT INTO db_diagnostics (diagnostic_id, scope_kind, scope_key, code, severity, details_json, first_seen_at, last_seen_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, strftime('%s','now'), strftime('%s','now'))",
@@ -55,8 +52,7 @@ pub(super) fn insert_diagnostics(
                 })
                 .to_string(),
             ],
-        )
-        .map_err(|error| error.to_string())?;
+        )?;
     }
     Ok(())
 }
@@ -89,30 +85,29 @@ pub(super) fn diagnostic_severity(severity: DiagnosticSeverity) -> &'static str 
     }
 }
 
-pub(super) fn set_metadata(tx: &Transaction<'_>, key: &str, value: &str) -> Result<(), String> {
+pub(super) fn set_metadata(tx: &Transaction<'_>, key: &str, value: &str) -> Result<(), Refusal> {
     tx.execute(
         "INSERT INTO index_metadata (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
         params![key, value],
-    )
-    .map_err(|error| error.to_string())?;
+    )?;
     Ok(())
 }
 
-pub(super) fn metadata_value(conn: &Connection, key: &str) -> Result<Option<String>, String> {
+pub(super) fn metadata_value(conn: &Connection, key: &str) -> Result<Option<String>, Refusal> {
     conn.query_row(
         "SELECT value FROM index_metadata WHERE key = ?1",
         [key],
         |row| row.get(0),
     )
     .optional()
-    .map_err(|error| error.to_string())
+    .map_err(Refusal::from)
 }
 
-pub(super) fn database_source_stamp(vault: &Path) -> Result<String, String> {
+pub(super) fn database_source_stamp(vault: &Path) -> Result<String, Refusal> {
     let mut files = Vec::new();
     let mut walker = walkdir::WalkDir::new(vault).follow_links(false).into_iter();
     while let Some(entry) = walker.next() {
-        let entry = entry.map_err(|error| error.to_string())?;
+        let entry = entry.map_err(|error| Refusal::storage(error.to_string()))?;
         let path = entry.path();
         if entry.file_type().is_dir() {
             if path.components().any(|component| {
@@ -127,7 +122,7 @@ pub(super) fn database_source_stamp(vault: &Path) -> Result<String, String> {
         }
         let relative = path
             .strip_prefix(vault)
-            .map_err(|error| error.to_string())?;
+            .map_err(|error| Refusal::storage(error.to_string()))?;
         let components = relative.components().collect::<Vec<_>>();
         if components.iter().any(|component| {
             component
@@ -147,7 +142,7 @@ pub(super) fn database_source_stamp(vault: &Path) -> Result<String, String> {
         if !is_manifest && !is_database_shard {
             continue;
         }
-        let metadata = fs::symlink_metadata(path).map_err(|error| error.to_string())?;
+        let metadata = fs::symlink_metadata(path)?;
         if !metadata.file_type().is_file() {
             continue;
         }

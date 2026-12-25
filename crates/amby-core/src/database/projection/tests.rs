@@ -315,6 +315,31 @@ fn broken_rebuild_preserves_existing_projection_and_marks_stale() {
     fs::remove_dir_all(vault).unwrap();
 }
 
+/// The person is told what is wrong with the database, not only that the refresh failed.
+#[test]
+fn a_refresh_that_meets_a_broken_or_missing_manifest_says_which() {
+    let vault = temp_vault("refresh-reason");
+    let database = vault.join("Database");
+    fs::create_dir_all(&database).unwrap();
+    let id = "01J00000000000000000000000";
+    let path = database.join("ambd.json");
+    fs::write(
+        &path,
+        serde_json::to_vec_pretty(&manifest(id, None)).unwrap(),
+    )
+    .unwrap();
+    let conn = open_connection(&vault).unwrap();
+    rebuild_database_projection(&conn, &vault).unwrap();
+    fs::write(&path, b"{broken").unwrap();
+    let broken = refresh_database_views(&conn, &vault, id).unwrap_err();
+    assert_eq!(broken.reason, FailureReason::InvalidValue);
+    fs::remove_file(&path).unwrap();
+    let missing = refresh_database_views(&conn, &vault, id).unwrap_err();
+    assert_eq!(missing.reason, FailureReason::Io);
+    drop(conn);
+    fs::remove_dir_all(vault).unwrap();
+}
+
 /// Its size and time are the same, so the index alone does not show that it cannot be read.
 #[cfg(unix)]
 #[test]
@@ -2356,7 +2381,10 @@ fn failed_full_rebuild_rolls_back_with_secondary_indexes_present() {
     .unwrap();
 
     let err = rebuild_database_projection(&conn, &vault).unwrap_err();
-    assert!(err.contains("injected db_values failure"), "got: {err}");
+    assert!(
+        err.message.contains("injected db_values failure"),
+        "got: {err}"
+    );
     assert_eq!(
         db_index_definitions(&conn),
         before_indexes,

@@ -119,8 +119,8 @@ pub async fn upgrade_database_layout(
                             Some(ProjectionVersion::from(&report)),
                         );
                     }
-                    Err(message) => {
-                        result = Err(DatabaseError::failed("projectionRebuildFailed", message))
+                    Err(refusal) => {
+                        result = Err(DatabaseError::refused("projectionRebuildFailed", refusal))
                     }
                 }
             }
@@ -147,8 +147,8 @@ pub async fn upgrade_database_layout(
     .map_err(|error| DatabaseError::failed("databaseLayoutFailed", error.to_string()))?
 }
 
-fn projection_error(message: String) -> DatabaseError {
-    DatabaseError::failed("projectionRefreshFailed", message)
+fn projection_error(refusal: Refusal) -> DatabaseError {
+    DatabaseError::refused("projectionRefreshFailed", refusal)
 }
 
 #[tauri::command]
@@ -185,13 +185,13 @@ pub fn set_database_module_enabled(
     runtime.set_enabled(actual_generation, true);
     if let Some(projection) =
         crate::database::projection::cached_projection_version(&active.connection, &active.root)
-            .map_err(|message| DatabaseError::failed("projectionReadFailed", message))?
+            .map_err(refused("projectionReadFailed"))?
     {
         return Ok(runtime.set_projection(actual_generation, Some(projection)));
     }
     let report =
         crate::database::projection::rebuild_database_projection(&active.connection, &active.root)
-            .map_err(failed("projectionRebuildFailed"))?;
+            .map_err(refused("projectionRebuildFailed"))?;
     Ok(runtime.set_projection(actual_generation, Some(ProjectionVersion::from(&report))))
 }
 
@@ -227,14 +227,13 @@ pub fn refresh_database_change(
         let active = scope.active;
         active
             .refresh_pending_index()
-            .map_err(String::from)
-            .map_err(failed("projectionRebuildFailed"))?;
+            .map_err(|error| DatabaseError::refused("projectionRebuildFailed", error.into()))?;
         if matches!(kind, DatabaseChangeKind::Note) {
             return Ok(state);
         }
         let database_id = || {
             summary::database_id_for_container(&active.connection, &change.container_path)
-                .map_err(|error| projection_error(error.to_string()))
+                .map_err(|error| projection_error(error.into()))
         };
         let rebuild = || {
             crate::database::projection::rebuild_database_projection(
@@ -288,7 +287,7 @@ pub fn rebuild_database_projection(
 ) -> Result<DatabaseModuleState, DatabaseError> {
     run_database_exclusive(&context, &runtime, None, |scope| {
         let report = crate::database::projection::rebuild_after_pending_index(scope.active)
-            .map_err(failed("projectionRebuildFailed"))?;
+            .map_err(refused("projectionRebuildFailed"))?;
         Ok(scope.set_projection(&report))
     })
 }
@@ -773,7 +772,7 @@ pub fn apply_database_value_batch(
             if let ProjectionOutcome::Failed(error) =
                 scope.refresh_values(&request.database_id, &note_ids)
             {
-                ProjectionWarning::IncrementalUpdate(error).push_into(&mut result.warnings);
+                ProjectionWarning::IncrementalUpdate(error.message).push_into(&mut result.warnings);
             }
             tracing::info!(
                 event = "apply_database_value_batch",

@@ -44,7 +44,7 @@ pub(super) const PROJECTION_RULES: &str = "2";
 pub fn cached_projection_version(
     conn: &Connection,
     vault: &Path,
-) -> Result<Option<crate::database::model::ProjectionVersion>, String> {
+) -> Result<Option<crate::database::model::ProjectionVersion>, Refusal> {
     init_schema(conn)?;
     if metadata_value(conn, "database_projection_status")?.as_deref() != Some(HEALTHY) {
         return Ok(None);
@@ -83,24 +83,25 @@ pub fn update_database_values_incremental(
     vault: &Path,
     database_id: &str,
     note_ids: &[String],
-) -> Result<ProjectionReport, String> {
+) -> Result<ProjectionReport, Refusal> {
     if note_ids.is_empty() {
         return projection_report(conn);
     }
     init_schema(conn)?;
-    let container_path: String = conn
-        .query_row(
-            "SELECT container_path FROM db_databases WHERE database_id = ?1",
-            [database_id],
-            |row| row.get(0),
-        )
-        .map_err(|error| error.to_string())?;
-    let container = crate::paths::confine(vault, &vault.join(&container_path))?;
+    let container_path: String = conn.query_row(
+        "SELECT container_path FROM db_databases WHERE database_id = ?1",
+        [database_id],
+        |row| row.get(0),
+    )?;
+    let container =
+        crate::paths::confine(vault, &vault.join(&container_path)).map_err(Refusal::storage)?;
     let manifest_path = crate::database::discovery::manifest_path_for_container(&container);
-    let manifest = parse_manifest(&fs::read(&manifest_path).map_err(|error| error.to_string())?)
-        .map_err(|error| error.to_string())?;
+    let manifest = parse_manifest(&fs::read(&manifest_path)?)?;
     if manifest.value.database_id != database_id {
-        return Err("database manifest identity changed before incremental projection".to_owned());
+        return Err(Refusal::new(
+            FailureReason::InvalidValue,
+            "database manifest identity changed before incremental projection",
+        ));
     }
 
     // Prepare all source reads before opening the short SQLite publish
@@ -109,7 +110,10 @@ pub fn update_database_values_incremental(
     let mut records = Vec::with_capacity(note_ids.len());
     for note_id in note_ids {
         if ulid::Ulid::from_string(note_id).is_err() {
-            return Err("noteId must be a canonical ULID".to_owned());
+            return Err(Refusal::new(
+                FailureReason::InvalidValue,
+                "noteId must be a canonical ULID",
+            ));
         }
         let note_path = crate::database::mutations::resolve_note_path_for_id_hinted(
             Some(conn),
@@ -121,7 +125,7 @@ pub fn update_database_values_incremental(
             Ok(ref path) => match fs::read(path) {
                 Ok(bytes) => {
                     let revision = raw_revision(&bytes);
-                    let content = String::from_utf8(bytes.clone()).map_err(|e| e.to_string())?;
+                    let content = String::from_utf8(bytes.clone())?;
                     let mut values = BTreeMap::new();
                     if let Ok(Some(mapping)) = frontmatter::frontmatter_yaml_mapping(&content) {
                         for property in &manifest.value.properties {
@@ -185,7 +189,7 @@ pub fn update_database_values_incremental(
                     })
                 }
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
-                Err(error) => return Err(error.to_string()),
+                Err(error) => return Err(error.into()),
             },
             Err(_) if manifest.value.format_version >= 2 => None,
             Err(_) => {
@@ -193,29 +197,29 @@ pub fn update_database_values_incremental(
                     .join(".ambd/records")
                     .join(format!("{note_id}.json"));
                 match fs::read(&record_path) {
-                    Ok(bytes) => Some(parse_record(&bytes).map_err(|error| error.to_string())?),
+                    Ok(bytes) => Some(parse_record(&bytes)?),
                     Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
-                    Err(error) => return Err(error.to_string()),
+                    Err(error) => return Err(error.into()),
                 }
             }
         };
         if let Some(record) = &record {
             if record.value.database_id != database_id || record.value.note_id != *note_id {
-                return Err(format!("record shard identity mismatch for {note_id}"));
+                return Err(Refusal::new(
+                    FailureReason::InvalidValue,
+                    format!("record shard identity mismatch for {note_id}"),
+                ));
             }
         }
         records.push((note_id.clone(), record));
     }
 
-    let tx = conn
-        .unchecked_transaction()
-        .map_err(|error| error.to_string())?;
+    let tx = conn.unchecked_transaction()?;
     for (note_id, record) in records {
         tx.execute(
             "DELETE FROM db_relation_edges WHERE source_database_id = ?1 AND source_note_id = ?2",
             params![database_id, note_id],
-        )
-        .map_err(|error| error.to_string())?;
+        )?;
         for table in [
             "db_value_files",
             "db_value_options",
@@ -227,8 +231,7 @@ pub fn update_database_values_incremental(
             tx.execute(
                 &format!("DELETE FROM {table} WHERE database_id = ?1 AND note_id = ?2"),
                 params![database_id, note_id],
-            )
-            .map_err(|error| error.to_string())?;
+            )?;
         }
         if let Some(record) = record {
             let property_ids = manifest
@@ -253,8 +256,7 @@ pub fn update_database_values_incremental(
             tx.execute(
                 "INSERT INTO db_record_revisions (database_id, note_id, revision) VALUES (?1, ?2, ?3)",
                 params![database_id, note_id, record.revision],
-            )
-            .map_err(|error| error.to_string())?;
+            )?;
         }
     }
     crate::database::formula::compute_formulas_for_notes(
@@ -276,7 +278,7 @@ pub fn update_database_values_incremental(
         .saturating_add(1);
     set_metadata(&tx, "database_projection_seq", &seq.to_string())?;
     set_metadata(&tx, "database_projection_status", HEALTHY)?;
-    tx.commit().map_err(|error| error.to_string())?;
+    tx.commit()?;
     projection_report(conn)
 }
 
@@ -287,34 +289,33 @@ pub fn refresh_database_views(
     conn: &Connection,
     vault: &Path,
     database_id: &str,
-) -> Result<ProjectionReport, String> {
+) -> Result<ProjectionReport, Refusal> {
     init_schema(conn)?;
-    let container_path: String = conn
-        .query_row(
-            "SELECT container_path FROM db_databases WHERE database_id = ?1",
-            [database_id],
-            |row| row.get(0),
-        )
-        .map_err(|error| error.to_string())?;
-    let container = crate::paths::confine(vault, &vault.join(&container_path))?;
+    let container_path: String = conn.query_row(
+        "SELECT container_path FROM db_databases WHERE database_id = ?1",
+        [database_id],
+        |row| row.get(0),
+    )?;
+    let container =
+        crate::paths::confine(vault, &vault.join(&container_path)).map_err(Refusal::storage)?;
     let manifest_path = crate::database::discovery::manifest_path_for_container(&container);
-    let manifest_bytes = fs::read(&manifest_path).map_err(|error| error.to_string())?;
-    let manifest = parse_manifest(&manifest_bytes).map_err(|error| error.to_string())?;
+    let manifest_bytes = fs::read(&manifest_path)?;
+    let manifest = parse_manifest(&manifest_bytes)?;
     if manifest.value.database_id != database_id {
-        return Err("Database manifest identity mismatch".to_owned());
+        return Err(Refusal::new(
+            FailureReason::InvalidValue,
+            "Database manifest identity mismatch",
+        ));
     }
     let state =
         metadata_value(conn, "database_projection_status")?.unwrap_or_else(|| HEALTHY.to_owned());
-    let tx = conn
-        .unchecked_transaction()
-        .map_err(|error| error.to_string())?;
-    tx.execute("DELETE FROM db_views WHERE database_id = ?1", [database_id])
-        .map_err(|error| error.to_string())?;
+    let tx = conn.unchecked_transaction()?;
+    tx.execute("DELETE FROM db_views WHERE database_id = ?1", [database_id])?;
     let view_dir = container.join(".ambd/views");
     for (position, view_id) in manifest.value.view_order.iter().enumerate() {
         let view =
             if let Some(view_file) = manifest.value.views.iter().find(|v| &v.view_id == view_id) {
-                let bytes = view_bytes(view_file).map_err(|e| e.to_string())?;
+                let bytes = view_bytes(view_file)?;
                 let revision = raw_revision(&bytes);
                 Some(ParsedJson {
                     value: view_file.clone(),
@@ -342,11 +343,11 @@ pub fn refresh_database_views(
         .unwrap_or(0)
         .saturating_add(1);
     set_metadata(&tx, "database_projection_seq", &seq.to_string())?;
-    tx.commit().map_err(|error| error.to_string())?;
+    tx.commit()?;
     projection_report(conn)
 }
 
-pub(super) fn projection_report(conn: &Connection) -> Result<ProjectionReport, String> {
+pub(super) fn projection_report(conn: &Connection) -> Result<ProjectionReport, Refusal> {
     Ok(ProjectionReport {
         published: true,
         state: metadata_value(conn, "database_projection_status")?
@@ -356,9 +357,7 @@ pub(super) fn projection_report(conn: &Connection) -> Result<ProjectionReport, S
         seq: metadata_value(conn, "database_projection_seq")?
             .and_then(|value| value.parse::<u64>().ok())
             .unwrap_or(0),
-        diagnostics: conn
-            .query_row("SELECT COUNT(*) FROM db_diagnostics", [], |row| row.get(0))
-            .map_err(|error| error.to_string())?,
+        diagnostics: conn.query_row("SELECT COUNT(*) FROM db_diagnostics", [], |row| row.get(0))?,
     })
 }
 
@@ -370,8 +369,8 @@ pub(super) fn insert_incremental_value(
     value: &PropertyValue,
     source_revision: &str,
     manifest: &DatabaseManifest,
-) -> Result<(), String> {
-    let canonical_json = serde_json::to_string(value).map_err(|error| error.to_string())?;
+) -> Result<(), Refusal> {
+    let canonical_json = serde_json::to_string(value)?;
     let columns = typed_columns(value);
     tx.execute(
         "INSERT INTO db_values (database_id, note_id, property_id, value_type, canonical_json, text_value, text_sort_key, decimal_value, decimal_sort_key, bool_value, date_start, date_end, date_start_key, date_end_key, date_precision, option_id, source_revision) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)",
@@ -394,16 +393,14 @@ pub(super) fn insert_incremental_value(
             columns.option_id,
             source_revision,
         ],
-    )
-    .map_err(|error| error.to_string())?;
+    )?;
     match value {
         PropertyValue::MultiSelect { option_ids, .. } => {
             for (position, option_id) in option_ids.iter().enumerate() {
                 tx.execute(
                     "INSERT INTO db_value_options (database_id, note_id, property_id, option_id, position) VALUES (?1, ?2, ?3, ?4, ?5)",
                     params![database_id, note_id, property_id, option_id, position as i64],
-                )
-                .map_err(|error| error.to_string())?;
+                )?;
             }
         }
         PropertyValue::Files { items, .. } => {
@@ -411,8 +408,7 @@ pub(super) fn insert_incremental_value(
                 tx.execute(
                     "INSERT INTO db_value_files (database_id, note_id, property_id, asset_id, position, relative_path, name, mime_type, size_bytes) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
                     params![database_id, note_id, property_id, item.asset_id, position as i64, item.relative_path, item.name, item.mime_type, item.size_bytes as i64],
-                )
-                .map_err(|error| error.to_string())?;
+                )?;
             }
         }
         PropertyValue::Relation {
@@ -435,8 +431,7 @@ pub(super) fn insert_incremental_value(
                         [target_note_id],
                         |row| row.get(0),
                     )
-                    .optional()
-                    .map_err(|error| error.to_string())?;
+                    .optional()?;
                 let target_state = match (owner.as_deref(), target_database_id) {
                     (None, _) => "missing",
                     (Some(owner), Some(target)) if owner == target => "resolved",
@@ -445,8 +440,7 @@ pub(super) fn insert_incremental_value(
                 tx.execute(
                     "INSERT INTO db_relation_edges (source_database_id, source_note_id, property_id, target_note_id, position, target_state) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
                     params![database_id, note_id, property_id, target_note_id, position as i64, target_state],
-                )
-                .map_err(|error| error.to_string())?;
+                )?;
             }
         }
         _ => {}
@@ -456,8 +450,7 @@ pub(super) fn insert_incremental_value(
         tx.execute(
             "INSERT INTO db_values_fts (database_id, note_id, property_id, searchable_text) VALUES (?1, ?2, ?3, ?4)",
             params![database_id, note_id, property_id, searchable],
-        )
-        .map_err(|error| error.to_string())?;
+        )?;
     }
     Ok(())
 }

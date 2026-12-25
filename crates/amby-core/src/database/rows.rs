@@ -565,11 +565,12 @@ pub fn index_created_database_row(
     connection: &rusqlite::Connection,
     vault: &Path,
     created: &CreatedDatabaseRow,
-) -> Result<(), String> {
+) -> Result<(), Refusal> {
     let note_path = Path::new(&created.note_path);
-    let source = fs::read_to_string(note_path).map_err(|error| error.to_string())?;
-    crate::vault_index::index_update_note(connection, vault, note_path, &source)
-        .map_err(String::from)
+    let source = fs::read_to_string(note_path)?;
+    Ok(crate::vault_index::index_update_note(
+        connection, vault, note_path, &source,
+    )?)
 }
 
 fn load_default_template(

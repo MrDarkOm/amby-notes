@@ -314,14 +314,15 @@ fn databases_of(vault: &Path, boundaries: &[ContainerBoundary]) -> Vec<Discovere
 fn discover_boundaries(
     vault: &Path,
     diagnostics: &mut Vec<DiscoveryDiagnostic>,
-) -> Result<Vec<ContainerBoundary>, String> {
+) -> Result<Vec<ContainerBoundary>, Refusal> {
     let mut boundaries = Vec::new();
     for entry in WalkDir::new(vault)
         .follow_links(false)
         .into_iter()
         .filter_entry(should_visit)
     {
-        let entry = entry.map_err(|error| format!("Cannot scan vault: {error}"))?;
+        let entry =
+            entry.map_err(|error| Refusal::storage(format!("Cannot scan vault: {error}")))?;
         let path = entry.path();
         if entry.file_type().is_symlink() {
             diagnose_symlink(vault, path, diagnostics);
@@ -336,7 +337,7 @@ fn discover_boundaries(
 
         let root = path
             .parent()
-            .ok_or_else(|| format!("Manifest has no parent: {}", path.display()))?
+            .ok_or_else(|| Refusal::storage(format!("Manifest has no parent: {}", path.display())))?
             .to_path_buf();
         if let Err(error) = paths::confine(vault, &root) {
             push_diagnostic(
@@ -583,7 +584,7 @@ fn read_note_batch(
     indexed: &HashMap<String, KnownNote>,
     candidates: &mut Vec<NoteCandidate>,
     diagnostics: &mut Vec<DiscoveryDiagnostic>,
-) -> Result<(), String> {
+) -> Result<(), Refusal> {
     let chunk = paths.len().div_ceil(workers).max(256);
     if paths.len() <= chunk {
         let (notes, warnings) = read_candidates(vault, paths, indexed);
@@ -596,17 +597,19 @@ fn read_note_batch(
                 .map(|part| {
                     std::thread::Builder::new()
                         .spawn_scoped(scope, move || read_candidates(vault, part, indexed))
-                        .map_err(|error| format!("Cannot start note discovery: {error}"))
+                        .map_err(|error| {
+                            Refusal::storage(format!("Cannot start note discovery: {error}"))
+                        })
                 })
                 .collect::<Result<Vec<_>, _>>()?;
             for handle in handles {
                 let (notes, warnings) = handle
                     .join()
-                    .map_err(|_| "Note discovery worker failed".to_owned())?;
+                    .map_err(|_| Refusal::storage("Note discovery worker failed"))?;
                 candidates.extend(notes);
                 diagnostics.extend(warnings);
             }
-            Ok::<_, String>(())
+            Ok::<_, Refusal>(())
         })?;
     }
     paths.clear();
@@ -619,7 +622,7 @@ fn discover_notes(
     boundaries: &[ContainerBoundary],
     indexed: &HashMap<String, KnownNote>,
     diagnostics: &mut Vec<DiscoveryDiagnostic>,
-) -> Result<Vec<DiscoveredNote>, String> {
+) -> Result<Vec<DiscoveredNote>, Refusal> {
     let mut candidates = Vec::new();
     const BATCH_SIZE: usize = 4096;
     let workers = std::thread::available_parallelism().map_or(1, |count| count.get().min(4));
@@ -631,7 +634,8 @@ fn discover_notes(
             .filter_entry(should_visit)
     });
     for entry in entries {
-        let entry = entry.map_err(|error| format!("Cannot scan vault: {error}"))?;
+        let entry =
+            entry.map_err(|error| Refusal::storage(format!("Cannot scan vault: {error}")))?;
         let path = entry.path();
         if entry.file_type().is_symlink() {
             read_note_batch(

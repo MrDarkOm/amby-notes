@@ -412,6 +412,20 @@ impl From<rusqlite::Error> for Refusal {
     }
 }
 
+/// The note index, or the opening of the vault, failed under a database operation.
+impl From<crate::index::IndexError> for Refusal {
+    fn from(error: crate::index::IndexError) -> Self {
+        use crate::index::IndexError::*;
+        match error {
+            Sqlite(error) => error.into(),
+            Io(error) => error.into(),
+            NoteNotFound(_) => Self::new(FailureReason::NotFound, error.to_string()),
+            NoteChanged(sentence) => Self::new(FailureReason::RevisionConflict, sentence),
+            _ => StorageError::from(error).into(),
+        }
+    }
+}
+
 /// A sentence of a backend outside the database module (the index, a deletion). Only the code of
 /// the operating system and Amby's own fixed heads count, never a path or a name inside it.
 impl From<StorageError> for Refusal {

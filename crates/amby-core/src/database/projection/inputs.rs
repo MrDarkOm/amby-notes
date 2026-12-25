@@ -8,14 +8,11 @@ pub(super) struct DatabaseInput {
 
 pub(super) fn read_manifests(
     discovery: &DiscoveryResult,
-) -> Result<Vec<ParsedJson<DatabaseManifest>>, String> {
+) -> Result<Vec<ParsedJson<DatabaseManifest>>, Refusal> {
     discovery
         .databases
         .iter()
-        .map(|database| {
-            let bytes = fs::read(&database.manifest_path).map_err(|error| error.to_string())?;
-            parse_manifest(&bytes).map_err(|error| error.to_string())
-        })
+        .map(|database| Ok(parse_manifest(&fs::read(&database.manifest_path)?)?))
         .collect()
 }
 
@@ -24,7 +21,7 @@ pub(super) fn load_inputs(
     discovery: &DiscoveryResult,
     manifests: Vec<ParsedJson<DatabaseManifest>>,
     kept: &HashSet<String>,
-) -> Result<Vec<DatabaseInput>, String> {
+) -> Result<Vec<DatabaseInput>, Refusal> {
     let mut inputs = Vec::new();
     for (database, manifest) in discovery.databases.iter().zip(manifests) {
         if kept.contains(&database.database_id) {
@@ -44,7 +41,7 @@ pub(super) fn load_records(
     database: &DiscoveredDatabase,
     manifest: &DatabaseManifest,
     notes: &[DiscoveredNote],
-) -> Result<Vec<ParsedJson<RecordShard>>, String> {
+) -> Result<Vec<ParsedJson<RecordShard>>, Refusal> {
     load_records_with_parallelism(database, manifest, notes, true)
 }
 
@@ -53,7 +50,7 @@ pub(super) fn load_records_sequential(
     database: &DiscoveredDatabase,
     manifest: &DatabaseManifest,
     notes: &[DiscoveredNote],
-) -> Result<Vec<ParsedJson<RecordShard>>, String> {
+) -> Result<Vec<ParsedJson<RecordShard>>, Refusal> {
     load_records_with_parallelism(database, manifest, notes, false)
 }
 
@@ -158,7 +155,7 @@ fn load_records_with_parallelism(
     manifest: &DatabaseManifest,
     notes: &[DiscoveredNote],
     allow_parallel: bool,
-) -> Result<Vec<ParsedJson<RecordShard>>, String> {
+) -> Result<Vec<ParsedJson<RecordShard>>, Refusal> {
     const PARALLEL_THRESHOLD: usize = 64;
 
     let db_notes: Vec<&DiscoveredNote> = notes
@@ -184,17 +181,22 @@ fn load_records_with_parallelism(
                         .spawn_scoped(scope, move || {
                             load_note_records_slice(database, manifest, part)
                         })
-                        .map_err(|error| format!("Cannot start record loading: {error}"))
+                        .map_err(|error| {
+                            Refusal::new(
+                                FailureReason::Failed,
+                                format!("Cannot start record loading: {error}"),
+                            )
+                        })
                 })
                 .collect::<Result<Vec<_>, _>>()?;
             let mut combined = Vec::with_capacity(db_notes.len());
             for handle in handles {
-                let part_records = handle
-                    .join()
-                    .map_err(|_| "Record loading worker failed".to_owned())?;
+                let part_records = handle.join().map_err(|_| {
+                    Refusal::new(FailureReason::Failed, "Record loading worker failed")
+                })?;
                 combined.extend(part_records);
             }
-            Ok::<_, String>(combined)
+            Ok::<_, Refusal>(combined)
         })?
     };
 

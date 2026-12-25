@@ -18,6 +18,7 @@ use super::discovery::{
     discover_indexed_vault, discover_vault, DiagnosticCode, DiagnosticSeverity, DiscoveredDatabase,
     DiscoveredNote, DiscoveryDiagnostic, DiscoveryResult,
 };
+use super::failure::{FailureReason, Refusal};
 use super::format::{
     parse_manifest, parse_record, parse_template, parse_view, raw_revision, view_bytes,
     DatabaseManifest, FileValue, ParsedJson, PropertyDefinition, PropertyValue, RecordShard,
@@ -49,7 +50,7 @@ pub struct RelationProjectionReport {
 /// Reconcile pending paths first so newly arrived notes can become database members.
 pub fn rebuild_after_pending_index(
     active: &crate::vault_context::ActiveVault,
-) -> Result<ProjectionReport, String> {
+) -> Result<ProjectionReport, Refusal> {
     active.refresh_pending_index()?;
     rebuild_database_projection(&active.connection, &active.root)
 }
@@ -57,7 +58,7 @@ pub fn rebuild_after_pending_index(
 pub fn rebuild_database_projection(
     conn: &Connection,
     vault: &Path,
-) -> Result<ProjectionReport, String> {
+) -> Result<ProjectionReport, Refusal> {
     rebuild_projection(conn, vault, None)
 }
 
@@ -66,7 +67,7 @@ pub fn rebuild_database_projection(
 pub(crate) fn rebuild_after_index_sync(
     conn: &Connection,
     vault: &Path,
-) -> Result<ProjectionReport, String> {
+) -> Result<ProjectionReport, Refusal> {
     rebuild_indexed(conn, vault)
 }
 
@@ -80,7 +81,7 @@ pub fn rebuild_database_projection_scoped(
     conn: &Connection,
     vault: &Path,
     changed: &[&str],
-) -> Result<ProjectionReport, String> {
+) -> Result<ProjectionReport, Refusal> {
     rebuild_projection(conn, vault, Some(changed))
 }
 

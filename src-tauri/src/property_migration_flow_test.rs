@@ -61,7 +61,9 @@ fn a_moved_note_with_properties_is_carried_over_and_listed_by_the_database() {
     .unwrap();
     context
         .with_active(|active| {
-            rebuild_database_projection(&active.connection, &active.root).map(|_| ())
+            rebuild_database_projection(&active.connection, &active.root)
+                .map(|_| ())
+                .map_err(String::from)
         })
         .unwrap();
 
@@ -109,7 +111,9 @@ fn a_moved_note_with_properties_is_carried_over_and_listed_by_the_database() {
         ids.push(property.property_id);
         context
             .with_active(|active| {
-                rebuild_database_projection(&active.connection, &active.root).map(|_| ())
+                rebuild_database_projection(&active.connection, &active.root)
+                    .map(|_| ())
+                    .map_err(String::from)
             })
             .unwrap();
     }
@@ -158,6 +162,7 @@ fn a_moved_note_with_properties_is_carried_over_and_listed_by_the_database() {
                 std::slice::from_ref(&note_id),
             )
             .map(|_| ())
+            .map_err(String::from)
         })
         .expect("the incremental projection accepts the batch");
 
