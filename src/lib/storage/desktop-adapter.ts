@@ -1,7 +1,8 @@
 import { listen } from "@tauri-apps/api/event"
 import { errorType, logger } from "@/lib/logger"
 import { commands, type DatabaseSummary as BindingDatabaseSummary } from "@/lib/bindings"
-import { unwrapCommand } from "./ipc-result"
+import { externalOpenError } from "./external-error"
+import { callCommand, unwrapCommand } from "./ipc-result"
 import { isValidItemName } from "./item-name"
 import { desktopOperationError, StorageOperationError } from "./operation-error"
 import { joinStoragePath } from "./storage-path"
@@ -1274,31 +1275,31 @@ export class DesktopAdapter implements StoragePort {
   }
 
   async openInExplorer(path: string): Promise<void> {
-    await unwrapCommand(commands.openInExplorer(path))
+    await callCommand(commands.openInExplorer(path), externalOpenError)
   }
 
   async revealVaultFolder(id: string): Promise<void> {
-    await unwrapCommand(commands.revealVaultFolder(id))
+    await callCommand(commands.revealVaultFolder(id), externalOpenError)
   }
 
   async revealAppDataFolder(): Promise<void> {
-    await unwrapCommand(commands.revealAppDataFolder())
+    await callCommand(commands.revealAppDataFolder(), externalOpenError)
   }
 
   async openAttachment(notePath: string, attachmentPath: string): Promise<void> {
-    await unwrapCommand(commands.openAttachment(notePath, attachmentPath))
+    await callCommand(commands.openAttachment(notePath, attachmentPath), externalOpenError)
   }
 
   async saveAttachmentCopy(notePath: string, attachmentPath: string): Promise<string | null> {
-    return unwrapCommand(commands.saveAttachmentCopy(notePath, attachmentPath))
+    return callCommand(commands.saveAttachmentCopy(notePath, attachmentPath), externalOpenError)
   }
 
   async openWebAddress(address: string): Promise<void> {
-    await unwrapCommand(commands.openWebAddress(address))
+    await callCommand(commands.openWebAddress(address), externalOpenError)
   }
 
   async fetchPageInfo(address: string): Promise<PageInfo> {
-    return unwrapCommand(commands.fetchPageInfo(address))
+    return callCommand(commands.fetchPageInfo(address), externalOpenError)
   }
 
   async pickAssetFile(imagesOnly: boolean): Promise<string | null> {

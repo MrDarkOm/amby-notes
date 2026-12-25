@@ -7,6 +7,7 @@ mod cli_structural;
 mod commands;
 mod credentials;
 mod dictation;
+mod external_error;
 mod keychain_access;
 pub mod logging;
 mod mcp_clients;

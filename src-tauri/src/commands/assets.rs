@@ -194,9 +194,9 @@ pub(crate) fn import_asset_bytes_inner(
 pub fn open_in_explorer(
     scope: tauri::State<paths::VaultScope>,
     path: String,
-) -> Result<(), String> {
+) -> Result<(), crate::external_error::ExternalError> {
     let path = paths::guard(&scope, &path)?;
-    crate::system_open::reveal_path(&path).map_err(|code| code.to_string())
+    Ok(crate::system_open::reveal_path(&path)?)
 }
 
 #[tauri::command]

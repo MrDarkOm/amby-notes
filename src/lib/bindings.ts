@@ -327,23 +327,23 @@ export const commands = {
 	updateDossierTemplate: (request: UpdateDossierTemplateRequest, options?: InvokeOptions) => typedError<UpdatedDossierTemplate, ProjectError>(__TAURI_INVOKE("update_dossier_template", { request }, options)),
 	/**  A page of a world section, linked to a story in the same write when one is chosen. */
 	createWorkshopEntity: (request: CreateWorkshopEntityRequest, options?: InvokeOptions) => typedError<CreatedWorkshopEntity, ProjectError>(__TAURI_INVOKE("create_workshop_entity", { request }, options)),
-	openInExplorer: (path: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("open_in_explorer", { path }, options)),
+	openInExplorer: (path: string, options?: InvokeOptions) => typedError<null, ExternalError>(__TAURI_INVOKE("open_in_explorer", { path }, options)),
 	/**  Opens an attachment of a note with the system's program for its type. */
-	openAttachment: (notePath: string, attachmentPath: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("open_attachment", { notePath, attachmentPath }, options)),
+	openAttachment: (notePath: string, attachmentPath: string, options?: InvokeOptions) => typedError<null, ExternalError>(__TAURI_INVOKE("open_attachment", { notePath, attachmentPath }, options)),
 	/**
 	 *  Shows the folder of a known vault in the system's file manager. Works on the start screen and for a
 	 *  vault that is not the open one: the folder is found in the list of known vaults, not in the open vault.
 	 */
-	revealVaultFolder: (id: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("reveal_vault_folder", { id }, options)),
+	revealVaultFolder: (id: string, options?: InvokeOptions) => typedError<null, ExternalError>(__TAURI_INVOKE("reveal_vault_folder", { id }, options)),
 	/**  Shows the app's own data folder (settings, the list of vaults) in the system's file manager. */
-	revealAppDataFolder: (options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("reveal_app_data_folder", undefined, options)),
+	revealAppDataFolder: (options?: InvokeOptions) => typedError<null, ExternalError>(__TAURI_INVOKE("reveal_app_data_folder", undefined, options)),
 	/**
 	 *  Saves a copy of an attachment of a note where the person chooses: the file's own bytes, not
 	 *  a re-encoded picture. The attachment is judged by the same rules as for opening it.
 	 */
-	saveAttachmentCopy: (notePath: string, attachmentPath: string, options?: InvokeOptions) => typedError<string | null, string>(__TAURI_INVOKE("save_attachment_copy", { notePath, attachmentPath }, options)),
+	saveAttachmentCopy: (notePath: string, attachmentPath: string, options?: InvokeOptions) => typedError<string | null, ExternalError>(__TAURI_INVOKE("save_attachment_copy", { notePath, attachmentPath }, options)),
 	/**  Opens a web address in the system's browser. */
-	openWebAddress: (address: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("open_web_address", { address }, options)),
+	openWebAddress: (address: string, options?: InvokeOptions) => typedError<null, ExternalError>(__TAURI_INVOKE("open_web_address", { address }, options)),
 	cliPathStatus: (options?: InvokeOptions) => typedError<CliPathSettingsStatus, CliPathError>(__TAURI_INVOKE("cli_path_status", undefined, options)),
 	cliPathInstall: (options?: InvokeOptions) => typedError<CliPathStatus, CliPathError>(__TAURI_INVOKE("cli_path_install", undefined, options)),
 	cliPathRemove: (options?: InvokeOptions) => typedError<CliPathStatus, CliPathError>(__TAURI_INVOKE("cli_path_remove", undefined, options)),
@@ -361,7 +361,7 @@ export const commands = {
 	 *  person asked for it. The rules (public addresses only, size, time, plain text) are in
 	 *  [`crate::page_info`].
 	 */
-	fetchPageInfo: (address: string, options?: InvokeOptions) => typedError<PageInfo, string>(__TAURI_INVOKE("fetch_page_info", { address }, options)),
+	fetchPageInfo: (address: string, options?: InvokeOptions) => typedError<PageInfo, ExternalError>(__TAURI_INVOKE("fetch_page_info", { address }, options)),
 	importAsset: (notePath: string, sourcePath: string, options?: InvokeOptions) => typedError<ImportedAsset, string>(__TAURI_INVOKE("import_asset", { notePath, sourcePath }, options)),
 	importAssetBytes: (notePath: string, bytes: number[], suggestedExt: string, options?: InvokeOptions) => typedError<ImportedAsset, string>(__TAURI_INVOKE("import_asset_bytes", { notePath, bytes, suggestedExt }, options)),
 	importFiles: (targetDir: string | null, sources: string[], options?: InvokeOptions) => typedError<ImportFilesResult, string>(__TAURI_INVOKE("import_files", { targetDir, sources }, options)),
@@ -1792,6 +1792,18 @@ export type EnsuredPlotLinks = {
 	replayed: boolean,
 	warnings: string[],
 };
+
+export type ExternalError = {
+	code: ExternalErrorCode,
+	/**  For the logs only; may contain paths. Never shown. */
+	detail: string,
+};
+
+export type ExternalErrorCode = "AttachmentNotFound" | "AttachmentOutsideAssets" | "AttachmentTypeNotAllowed" | "AddressNotAllowed" | 
+/**  An address of this computer or of the local network. */
+"PrivateAddress" | "TooManyRedirects" | "PageNotHtml" | "PageBadStatus" | "PageEncodingUnsupported" | "PageHasNoTitle" | "PageNetworkFailed" | "PageTimeout" | "VaultNotKnown" | "VaultFolderMissing" | 
+/**  Everything else: the system could not be asked, or did not do it. */
+"OpenFailed";
 
 /**  The meaning of a failure for a person, not the internal type that raised it. */
 export type FailureReason = 

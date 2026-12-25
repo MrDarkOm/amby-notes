@@ -1,3 +1,4 @@
+import { ExternalOpenError } from "./external-error"
 import type { StoragePort } from "./port"
 import { WEB_VAULT } from "./web-tree"
 import { withWebStorage } from "./web-storage-error"
@@ -22,11 +23,11 @@ export class WebAdapterCore extends WebHistoryAdapter implements StoragePort {
 
   async revealVaultFolder(_id: string): Promise<void> {
     // Browser development has no folders on disk to show.
-    throw new Error("AttachmentOpenUnavailable")
+    throw new ExternalOpenError("Unavailable")
   }
 
   async revealAppDataFolder(): Promise<void> {
-    throw new Error("AttachmentOpenUnavailable")
+    throw new ExternalOpenError("Unavailable")
   }
 
   async saveAttachmentCopy(_notePath: string, _attachmentPath: string): Promise<string | null> {
@@ -35,16 +36,16 @@ export class WebAdapterCore extends WebHistoryAdapter implements StoragePort {
 
   async openAttachment(_notePath: string, _attachmentPath: string): Promise<void> {
     // Browser development has no files on disk to hand to a system program.
-    throw new Error("AttachmentOpenUnavailable")
+    throw new ExternalOpenError("Unavailable")
   }
 
   async fetchPageInfo(_address: string): Promise<PageInfo> {
     // A page cannot ask another site for its title; only the desktop app does.
-    throw new Error("FetchUnavailable")
+    throw new ExternalOpenError("Unavailable")
   }
 
   async openWebAddress(address: string): Promise<void> {
-    if (!/^https?:\/\//iu.test(address)) throw new Error("AddressNotAllowed")
+    if (!/^https?:\/\//iu.test(address)) throw new ExternalOpenError("AddressNotAllowed")
     window.open(address, "_blank", "noopener,noreferrer")
   }
 

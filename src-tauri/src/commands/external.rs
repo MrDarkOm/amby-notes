@@ -13,8 +13,9 @@
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
+use crate::external_error::{ExternalError, ExternalErrorCode};
 use crate::paths;
-use crate::system_open::{self, plain_path, ERR_OPEN_FAILED};
+use crate::system_open::{self, plain_path};
 use crate::vault_context::VaultContext;
 
 /// What may be handed to the system program. Documents and media, no archives, no
@@ -28,14 +29,6 @@ const OPENABLE_EXTENSIONS: &[&str] = &[
 ];
 
 const MAX_ADDRESS_LEN: usize = 2048;
-
-/// The codes the webview turns into a message.
-pub const ERR_NOT_FOUND: &str = "AttachmentNotFound";
-pub const ERR_OUTSIDE_ASSETS: &str = "AttachmentOutsideAssets";
-pub const ERR_TYPE_NOT_ALLOWED: &str = "AttachmentTypeNotAllowed";
-pub const ERR_ADDRESS_NOT_ALLOWED: &str = "AddressNotAllowed";
-pub const ERR_VAULT_NOT_KNOWN: &str = "VaultNotKnown";
-pub const ERR_VAULT_FOLDER_MISSING: &str = "VaultFolderMissing";
 
 /// The file in the app-data folder that lists the vaults the person has opened (`recent`).
 const WORKSPACES_FILE: &str = "workspaces.json";
@@ -74,9 +67,9 @@ pub(crate) fn resolve_openable_attachment(
     vault: &Path,
     note: &Path,
     attachment: &str,
-) -> Result<PathBuf, &'static str> {
+) -> Result<PathBuf, ExternalErrorCode> {
     if attachment.is_empty() || attachment.len() > 1024 || attachment.contains('\0') {
-        return Err(ERR_NOT_FOUND);
+        return Err(ExternalErrorCode::AttachmentNotFound);
     }
     let relative = Path::new(attachment);
     if relative.has_root()
@@ -84,17 +77,19 @@ pub(crate) fn resolve_openable_attachment(
             .components()
             .any(|part| matches!(part, Component::Prefix(_) | Component::ParentDir))
     {
-        return Err(ERR_OUTSIDE_ASSETS);
+        return Err(ExternalErrorCode::AttachmentOutsideAssets);
     }
-    let vault_real = vault.canonicalize().map_err(|_| ERR_NOT_FOUND)?;
-    let mut refusal = ERR_NOT_FOUND;
+    let vault_real = vault
+        .canonicalize()
+        .map_err(|_| ExternalErrorCode::AttachmentNotFound)?;
+    let mut refusal = ExternalErrorCode::AttachmentNotFound;
     for candidate in candidates(vault, note, attachment) {
         // `confine` follows symbolic links: a link to something outside the vault fails
         // here, and a link inside it is judged by the file it leads to below.
         let real = match paths::confine(vault, &candidate) {
             Ok(real) => real,
             Err(_) if candidate.exists() => {
-                refusal = ERR_OUTSIDE_ASSETS;
+                refusal = ExternalErrorCode::AttachmentOutsideAssets;
                 continue;
             }
             Err(_) => continue,
@@ -103,7 +98,7 @@ pub(crate) fn resolve_openable_attachment(
             continue;
         }
         let Ok(inside) = real.strip_prefix(&vault_real) else {
-            refusal = ERR_OUTSIDE_ASSETS;
+            refusal = ExternalErrorCode::AttachmentOutsideAssets;
             continue;
         };
         let parts: Vec<_> = inside.components().collect();
@@ -115,10 +110,10 @@ pub(crate) fn resolve_openable_attachment(
             matches!(part, Component::Normal(name) if name.to_string_lossy().eq_ignore_ascii_case("assets"))
         });
         if !normal_only || !in_assets {
-            return Err(ERR_OUTSIDE_ASSETS);
+            return Err(ExternalErrorCode::AttachmentOutsideAssets);
         }
         if !extension_allowed(&real) {
-            return Err(ERR_TYPE_NOT_ALLOWED);
+            return Err(ExternalErrorCode::AttachmentTypeNotAllowed);
         }
         return Ok(real);
     }
@@ -126,21 +121,21 @@ pub(crate) fn resolve_openable_attachment(
 }
 
 /// An `http` or `https` address, written the way it is handed to the system.
-pub(crate) fn parse_web_address(address: &str) -> Result<String, &'static str> {
+pub(crate) fn parse_web_address(address: &str) -> Result<String, ExternalErrorCode> {
     let address = address.trim();
     if address.is_empty()
         || address.len() > MAX_ADDRESS_LEN
         || address.chars().any(|c| c.is_control() || c.is_whitespace())
     {
-        return Err(ERR_ADDRESS_NOT_ALLOWED);
+        return Err(ExternalErrorCode::AddressNotAllowed);
     }
-    let url = reqwest::Url::parse(address).map_err(|_| ERR_ADDRESS_NOT_ALLOWED)?;
+    let url = reqwest::Url::parse(address).map_err(|_| ExternalErrorCode::AddressNotAllowed)?;
     if !matches!(url.scheme(), "http" | "https")
         || url.host_str().is_none_or(str::is_empty)
         || !url.username().is_empty()
         || url.password().is_some()
     {
-        return Err(ERR_ADDRESS_NOT_ALLOWED);
+        return Err(ExternalErrorCode::AddressNotAllowed);
     }
     Ok(url.into())
 }
@@ -152,12 +147,11 @@ pub fn open_attachment(
     context: tauri::State<'_, VaultContext>,
     note_path: String,
     attachment_path: String,
-) -> Result<(), String> {
+) -> Result<(), ExternalError> {
     let note = paths::guard(&context, &note_path)?;
     let vault = context.root()?;
-    let file = resolve_openable_attachment(&vault, &note, &attachment_path)
-        .map_err(|code| code.to_string())?;
-    system_open::open_path(&file).map_err(|code| code.to_string())
+    let file = resolve_openable_attachment(&vault, &note, &attachment_path)?;
+    Ok(system_open::open_path(&file)?)
 }
 
 /// The folder of a known vault, by the id the list of vaults gives it. The list is the app's own
@@ -166,9 +160,9 @@ pub fn open_attachment(
 pub(crate) fn vault_folder_from_registry(
     registry: &str,
     id: &str,
-) -> Result<PathBuf, &'static str> {
+) -> Result<PathBuf, ExternalErrorCode> {
     let registry: serde_json::Value =
-        serde_json::from_str(registry).map_err(|_| ERR_VAULT_NOT_KNOWN)?;
+        serde_json::from_str(registry).map_err(|_| ExternalErrorCode::VaultNotKnown)?;
     let path = registry
         .get("recent")
         .and_then(serde_json::Value::as_array)
@@ -178,10 +172,10 @@ pub(crate) fn vault_folder_from_registry(
         .and_then(|vault| vault.get("path"))
         .and_then(serde_json::Value::as_str)
         .filter(|path| !path.is_empty())
-        .ok_or(ERR_VAULT_NOT_KNOWN)?;
-    let real = fs::canonicalize(path).map_err(|_| ERR_VAULT_FOLDER_MISSING)?;
+        .ok_or(ExternalErrorCode::VaultNotKnown)?;
+    let real = fs::canonicalize(path).map_err(|_| ExternalErrorCode::VaultFolderMissing)?;
     if !real.is_dir() {
-        return Err(ERR_VAULT_FOLDER_MISSING);
+        return Err(ExternalErrorCode::VaultFolderMissing);
     }
     Ok(plain_path(&real))
 }
@@ -190,23 +184,23 @@ pub(crate) fn vault_folder_from_registry(
 /// vault that is not the open one: the folder is found in the list of known vaults, not in the open vault.
 #[tauri::command]
 #[specta::specta]
-pub fn reveal_vault_folder(app: tauri::AppHandle, id: String) -> Result<(), String> {
+pub fn reveal_vault_folder(app: tauri::AppHandle, id: String) -> Result<(), ExternalError> {
     let registry = match fs::read_to_string(crate::app_data::app_root(&app)?.join(WORKSPACES_FILE))
     {
         Ok(text) => text,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
-        Err(_) => return Err(ERR_OPEN_FAILED.to_string()),
+        Err(error) => return Err(ExternalError::failed(error)),
     };
-    let folder = vault_folder_from_registry(&registry, &id).map_err(|code| code.to_string())?;
-    system_open::open_path(&folder).map_err(|code| code.to_string())
+    let folder = vault_folder_from_registry(&registry, &id)?;
+    Ok(system_open::open_path(&folder)?)
 }
 
 /// Shows the app's own data folder (settings, the list of vaults) in the system's file manager.
 #[tauri::command]
 #[specta::specta]
-pub fn reveal_app_data_folder(app: tauri::AppHandle) -> Result<(), String> {
+pub fn reveal_app_data_folder(app: tauri::AppHandle) -> Result<(), ExternalError> {
     let root = crate::app_data::app_root(&app)?;
-    system_open::open_path(&root).map_err(|code| code.to_string())
+    Ok(system_open::open_path(&root)?)
 }
 
 /// Saves a copy of an attachment of a note where the person chooses: the file's own bytes, not
@@ -218,14 +212,13 @@ pub async fn save_attachment_copy(
     context: tauri::State<'_, VaultContext>,
     note_path: String,
     attachment_path: String,
-) -> Result<Option<String>, String> {
+) -> Result<Option<String>, ExternalError> {
     use tauri_plugin_dialog::DialogExt;
     use tokio::sync::oneshot;
 
     let note = paths::guard(&context, &note_path)?;
     let vault = context.root()?;
-    let file = resolve_openable_attachment(&vault, &note, &attachment_path)
-        .map_err(|code| code.to_string())?;
+    let file = resolve_openable_attachment(&vault, &note, &attachment_path)?;
     let default_name = file
         .file_name()
         .map(|name| name.to_string_lossy().to_string())
@@ -238,20 +231,20 @@ pub async fn save_attachment_copy(
         .save_file(move |path| {
             let _ = tx.send(path);
         });
-    let Some(chosen) = rx.await.map_err(|e| e.to_string())? else {
+    let Some(chosen) = rx.await.map_err(ExternalError::failed)? else {
         return Ok(None);
     };
     let destination = chosen.to_string();
-    fs::copy(&file, &destination).map_err(|e| e.to_string())?;
+    fs::copy(&file, &destination).map_err(ExternalError::failed)?;
     Ok(Some(destination))
 }
 
 /// Opens a web address in the system's browser.
 #[tauri::command]
 #[specta::specta]
-pub fn open_web_address(address: String) -> Result<(), String> {
-    let address = parse_web_address(&address).map_err(|code| code.to_string())?;
-    system_open::open_address(&address).map_err(|code| code.to_string())
+pub fn open_web_address(address: String) -> Result<(), ExternalError> {
+    let address = parse_web_address(&address)?;
+    Ok(system_open::open_address(&address)?)
 }
 
 /// The title and the description of the page at a web address, fetched once because the
@@ -259,10 +252,11 @@ pub fn open_web_address(address: String) -> Result<(), String> {
 /// [`crate::page_info`].
 #[tauri::command]
 #[specta::specta]
-pub async fn fetch_page_info(address: String) -> Result<crate::page_info::PageInfo, String> {
-    crate::page_info::fetch_page_info(&address, &crate::page_info::Limits::production())
-        .await
-        .map_err(|code| code.to_string())
+pub async fn fetch_page_info(address: String) -> Result<crate::page_info::PageInfo, ExternalError> {
+    Ok(
+        crate::page_info::fetch_page_info(&address, &crate::page_info::Limits::production())
+            .await?,
+    )
 }
 
 #[cfg(test)]
@@ -320,7 +314,7 @@ mod tests {
         for path in ["docs/report.pdf", "report.pdf"] {
             assert_eq!(
                 resolve_openable_attachment(&vault, &note, path),
-                Err(ERR_OUTSIDE_ASSETS),
+                Err(ExternalErrorCode::AttachmentOutsideAssets),
                 "{path}"
             );
         }
@@ -332,7 +326,7 @@ mod tests {
         for path in [".amby/assets/data.pdf", "assets/.hidden/x.pdf"] {
             assert_eq!(
                 resolve_openable_attachment(&vault, &note, path),
-                Err(ERR_OUTSIDE_ASSETS),
+                Err(ExternalErrorCode::AttachmentOutsideAssets),
                 "{path}"
             );
         }
@@ -354,17 +348,17 @@ mod tests {
         ] {
             assert_eq!(
                 resolve_openable_attachment(&vault, &note, path),
-                Err(ERR_OUTSIDE_ASSETS),
+                Err(ExternalErrorCode::AttachmentOutsideAssets),
                 "{path}"
             );
         }
         assert_eq!(
             resolve_openable_attachment(&vault, &note, ""),
-            Err(ERR_NOT_FOUND)
+            Err(ExternalErrorCode::AttachmentNotFound)
         );
         assert_eq!(
             resolve_openable_attachment(&vault, &note, "assets/missing.pdf"),
-            Err(ERR_NOT_FOUND)
+            Err(ExternalErrorCode::AttachmentNotFound)
         );
     }
 
@@ -395,7 +389,9 @@ mod tests {
             assert!(
                 matches!(
                     result,
-                    Err(ERR_TYPE_NOT_ALLOWED) | Err(ERR_OUTSIDE_ASSETS) | Err(ERR_NOT_FOUND)
+                    Err(ExternalErrorCode::AttachmentTypeNotAllowed)
+                        | Err(ExternalErrorCode::AttachmentOutsideAssets)
+                        | Err(ExternalErrorCode::AttachmentNotFound)
                 ),
                 "{file}: {result:?}"
             );
@@ -407,7 +403,7 @@ mod tests {
         let (vault, note) = vault_with(&["assets/a.pdf.command", "assets/b.command.pdf"]);
         assert_eq!(
             resolve_openable_attachment(&vault, &note, "assets/a.pdf.command"),
-            Err(ERR_TYPE_NOT_ALLOWED)
+            Err(ExternalErrorCode::AttachmentTypeNotAllowed)
         );
         // A name that merely contains a program's extension is a PDF to the system.
         assert!(resolve_openable_attachment(&vault, &note, "assets/b.command.pdf").is_ok());
@@ -435,7 +431,7 @@ mod tests {
         ] {
             assert_eq!(
                 resolve_openable_attachment(&vault, &note, path),
-                Err(ERR_OUTSIDE_ASSETS),
+                Err(ExternalErrorCode::AttachmentOutsideAssets),
                 "{path}"
             );
         }
@@ -459,12 +455,12 @@ mod tests {
         // Leads out of `assets` inside the vault: refused.
         assert_eq!(
             resolve_openable_attachment(&vault, &note, "assets/shortcut.pdf"),
-            Err(ERR_OUTSIDE_ASSETS)
+            Err(ExternalErrorCode::AttachmentOutsideAssets)
         );
         // Looks like a PDF but is a script: the real file's type decides.
         assert_eq!(
             resolve_openable_attachment(&vault, &note, "assets/nice.pdf"),
-            Err(ERR_TYPE_NOT_ALLOWED)
+            Err(ExternalErrorCode::AttachmentTypeNotAllowed)
         );
     }
 
@@ -497,12 +493,15 @@ mod tests {
         ] {
             assert_eq!(
                 parse_web_address(address),
-                Err(ERR_ADDRESS_NOT_ALLOWED),
+                Err(ExternalErrorCode::AddressNotAllowed),
                 "{address:?}"
             );
         }
         let long = format!("https://example.com/{}", "a".repeat(MAX_ADDRESS_LEN));
-        assert_eq!(parse_web_address(&long), Err(ERR_ADDRESS_NOT_ALLOWED));
+        assert_eq!(
+            parse_web_address(&long),
+            Err(ExternalErrorCode::AddressNotAllowed)
+        );
     }
 
     #[test]
@@ -552,15 +551,15 @@ mod tests {
         let registry = registry_for(&[("v1", &vault)]);
         assert_eq!(
             vault_folder_from_registry(&registry, "nope"),
-            Err(ERR_VAULT_NOT_KNOWN)
+            Err(ExternalErrorCode::VaultNotKnown)
         );
         assert_eq!(
             vault_folder_from_registry("", "v1"),
-            Err(ERR_VAULT_NOT_KNOWN)
+            Err(ExternalErrorCode::VaultNotKnown)
         );
         assert_eq!(
             vault_folder_from_registry("{not json", "v1"),
-            Err(ERR_VAULT_NOT_KNOWN)
+            Err(ExternalErrorCode::VaultNotKnown)
         );
     }
 
@@ -578,7 +577,7 @@ mod tests {
         ] {
             assert_eq!(
                 vault_folder_from_registry(&registry, &given),
-                Err(ERR_VAULT_NOT_KNOWN),
+                Err(ExternalErrorCode::VaultNotKnown),
                 "{given:?}"
             );
         }
@@ -593,11 +592,11 @@ mod tests {
         let registry = registry_for(&[("gone", &gone), ("file", &file)]);
         assert_eq!(
             vault_folder_from_registry(&registry, "gone"),
-            Err(ERR_VAULT_FOLDER_MISSING)
+            Err(ExternalErrorCode::VaultFolderMissing)
         );
         assert_eq!(
             vault_folder_from_registry(&registry, "file"),
-            Err(ERR_VAULT_FOLDER_MISSING)
+            Err(ExternalErrorCode::VaultFolderMissing)
         );
     }
 }

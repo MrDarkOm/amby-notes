@@ -5,6 +5,7 @@
 import { cleanup, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import i18n from "@/lib/i18n"
+import { ExternalOpenError } from "@/lib/storage/external-error"
 import { ImageCropDialog } from "./ImageCropDialog"
 import { saveNoteImage } from "./image-save"
 import { useAppNoticesStore } from "../notices/use-app-notices-store"
@@ -56,7 +57,9 @@ describe("the crop window", () => {
 
 describe("saving a picture of the vault", () => {
   it("goes to the centre as a warning, in words, when the copy is refused", async () => {
-    calls.saveAttachmentCopy.mockRejectedValue(new Error("AttachmentNotFound /vault/x.png"))
+    calls.saveAttachmentCopy.mockRejectedValue(
+      new ExternalOpenError("AttachmentNotFound", "/vault/x.png"),
+    )
     const editor = {} as never
     await saveNoteImage(editor, "assets/x.png", "asset://x.png")
     const [notice] = useAppNoticesStore.getState().notices

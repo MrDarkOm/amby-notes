@@ -17,6 +17,7 @@
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::time::Duration;
 
+use crate::external_error::ExternalErrorCode;
 use futures_util::StreamExt;
 use reqwest::{Client, Url};
 use serde::Serialize;
@@ -28,17 +29,6 @@ const MAX_ADDRESS_LEN: usize = 2048;
 pub const MAX_TITLE_CHARS: usize = 200;
 pub const MAX_DESCRIPTION_CHARS: usize = 300;
 const USER_AGENT: &str = "Amby-Notes-link-preview";
-
-/// The codes the webview turns into a sentence.
-pub const ERR_ADDRESS_NOT_ALLOWED: &str = "AddressNotAllowed";
-pub const ERR_PRIVATE_ADDRESS: &str = "PrivateAddress";
-pub const ERR_TOO_MANY_REDIRECTS: &str = "TooManyRedirects";
-pub const ERR_NOT_HTML: &str = "PageNotHtml";
-pub const ERR_BAD_STATUS: &str = "PageBadStatus";
-pub const ERR_ENCODING: &str = "PageEncodingUnsupported";
-pub const ERR_NO_TITLE: &str = "PageHasNoTitle";
-pub const ERR_NETWORK: &str = "PageNetworkFailed";
-pub const ERR_TIMEOUT: &str = "PageTimeout";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -158,21 +148,21 @@ fn is_local_name(host: &str) -> bool {
         || host.ends_with(".ip6.arpa")
 }
 
-fn parse_http_url(address: &str) -> Result<Url, &'static str> {
+fn parse_http_url(address: &str) -> Result<Url, ExternalErrorCode> {
     let address = address.trim();
     if address.is_empty()
         || address.len() > MAX_ADDRESS_LEN
         || address.chars().any(|c| c.is_control() || c.is_whitespace())
     {
-        return Err(ERR_ADDRESS_NOT_ALLOWED);
+        return Err(ExternalErrorCode::AddressNotAllowed);
     }
-    let url = Url::parse(address).map_err(|_| ERR_ADDRESS_NOT_ALLOWED)?;
+    let url = Url::parse(address).map_err(|_| ExternalErrorCode::AddressNotAllowed)?;
     if !matches!(url.scheme(), "http" | "https")
         || url.host_str().is_none_or(str::is_empty)
         || !url.username().is_empty()
         || url.password().is_some()
     {
-        return Err(ERR_ADDRESS_NOT_ALLOWED);
+        return Err(ExternalErrorCode::AddressNotAllowed);
     }
     Ok(url)
 }
@@ -386,46 +376,46 @@ pub(crate) struct Hop {
 /// One request and one name lookup: the part of a fetch that touches the network, so that
 /// the rules above can be tested without one.
 pub(crate) trait Transport {
-    async fn resolve(&self, host: &str, port: u16) -> Result<Vec<IpAddr>, &'static str>;
+    async fn resolve(&self, host: &str, port: u16) -> Result<Vec<IpAddr>, ExternalErrorCode>;
     /// Asks `url` once. `pin` is the name and the address it was checked to resolve to; the
     /// connection goes to that address and to no other.
-    async fn get(&self, url: &Url, pin: Option<(&str, IpAddr)>) -> Result<Hop, &'static str>;
+    async fn get(&self, url: &Url, pin: Option<(&str, IpAddr)>) -> Result<Hop, ExternalErrorCode>;
 }
 
 pub(crate) async fn fetch_with<T: Transport>(
     transport: &T,
     address: &str,
     limits: &Limits,
-) -> Result<PageInfo, &'static str> {
+) -> Result<PageInfo, ExternalErrorCode> {
     let mut url = parse_http_url(address)?;
     for hop_number in 0..=MAX_REDIRECTS {
         let pin = match url.host() {
             Some(url::Host::Domain(name)) => {
                 if !limits.allow_private && is_local_name(name) {
-                    return Err(ERR_PRIVATE_ADDRESS);
+                    return Err(ExternalErrorCode::PrivateAddress);
                 }
                 let port = url.port_or_known_default().unwrap_or(80);
                 let addresses = transport.resolve(name, port).await?;
                 if addresses.is_empty()
                     || (!limits.allow_private && !addresses.iter().all(|ip| is_public_ip(*ip)))
                 {
-                    return Err(ERR_PRIVATE_ADDRESS);
+                    return Err(ExternalErrorCode::PrivateAddress);
                 }
                 Some((name.to_string(), addresses[0]))
             }
             Some(url::Host::Ipv4(ip)) => {
                 if !limits.allow_private && !is_public_v4(ip) {
-                    return Err(ERR_PRIVATE_ADDRESS);
+                    return Err(ExternalErrorCode::PrivateAddress);
                 }
                 None
             }
             Some(url::Host::Ipv6(ip)) => {
                 if !limits.allow_private && !is_public_v6(ip) {
-                    return Err(ERR_PRIVATE_ADDRESS);
+                    return Err(ExternalErrorCode::PrivateAddress);
                 }
                 None
             }
-            None => return Err(ERR_ADDRESS_NOT_ALLOWED),
+            None => return Err(ExternalErrorCode::AddressNotAllowed),
         };
         let hop = transport
             .get(&url, pin.as_ref().map(|(name, ip)| (name.as_str(), *ip)))
@@ -433,10 +423,12 @@ pub(crate) async fn fetch_with<T: Transport>(
         match hop.status {
             301 | 302 | 303 | 307 | 308 => {
                 if hop_number == MAX_REDIRECTS {
-                    return Err(ERR_TOO_MANY_REDIRECTS);
+                    return Err(ExternalErrorCode::TooManyRedirects);
                 }
-                let next = hop.location.ok_or(ERR_BAD_STATUS)?;
-                let next = url.join(next.trim()).map_err(|_| ERR_ADDRESS_NOT_ALLOWED)?;
+                let next = hop.location.ok_or(ExternalErrorCode::PageBadStatus)?;
+                let next = url
+                    .join(next.trim())
+                    .map_err(|_| ExternalErrorCode::AddressNotAllowed)?;
                 // The next address goes through the same rules as the first one.
                 url = parse_http_url(next.as_str())?;
             }
@@ -444,33 +436,34 @@ pub(crate) async fn fetch_with<T: Transport>(
                 let content_type = hop.content_type.unwrap_or_default();
                 let essence = content_type.split(';').next().unwrap_or("").trim();
                 if !essence.eq_ignore_ascii_case("text/html") {
-                    return Err(ERR_NOT_HTML);
+                    return Err(ExternalErrorCode::PageNotHtml);
                 }
                 if declared_charset(&content_type).is_some_and(|charset| {
                     !matches!(charset.as_str(), "utf-8" | "utf8" | "us-ascii")
                 }) {
-                    return Err(ERR_ENCODING);
+                    return Err(ExternalErrorCode::PageEncodingUnsupported);
                 }
-                let text = utf8_prefix(&hop.body).ok_or(ERR_ENCODING)?;
-                return extract_page_info(text).ok_or(ERR_NO_TITLE);
+                let text =
+                    utf8_prefix(&hop.body).ok_or(ExternalErrorCode::PageEncodingUnsupported)?;
+                return extract_page_info(text).ok_or(ExternalErrorCode::PageHasNoTitle);
             }
-            _ => return Err(ERR_BAD_STATUS),
+            _ => return Err(ExternalErrorCode::PageBadStatus),
         }
     }
-    Err(ERR_TOO_MANY_REDIRECTS)
+    Err(ExternalErrorCode::TooManyRedirects)
 }
 
 struct NetworkTransport;
 
 impl Transport for NetworkTransport {
-    async fn resolve(&self, host: &str, port: u16) -> Result<Vec<IpAddr>, &'static str> {
+    async fn resolve(&self, host: &str, port: u16) -> Result<Vec<IpAddr>, ExternalErrorCode> {
         tokio::net::lookup_host((host, port))
             .await
             .map(|found| found.map(|addr| addr.ip()).collect())
-            .map_err(|_| ERR_NETWORK)
+            .map_err(|_| ExternalErrorCode::PageNetworkFailed)
     }
 
-    async fn get(&self, url: &Url, pin: Option<(&str, IpAddr)>) -> Result<Hop, &'static str> {
+    async fn get(&self, url: &Url, pin: Option<(&str, IpAddr)>) -> Result<Hop, ExternalErrorCode> {
         let mut builder = Client::builder()
             .redirect(reqwest::redirect::Policy::none())
             // A proxy would make the request from somewhere this check cannot see.
@@ -482,13 +475,15 @@ impl Transport for NetworkTransport {
             // The port of this address is ignored; the one of the URL is used.
             builder = builder.resolve(name, SocketAddr::new(ip, 0));
         }
-        let client = builder.build().map_err(|_| ERR_NETWORK)?;
+        let client = builder
+            .build()
+            .map_err(|_| ExternalErrorCode::PageNetworkFailed)?;
         let response = client
             .get(url.clone())
             .header(reqwest::header::ACCEPT, "text/html")
             .send()
             .await
-            .map_err(|_| ERR_NETWORK)?;
+            .map_err(|_| ExternalErrorCode::PageNetworkFailed)?;
         let header = |name| {
             response
                 .headers()
@@ -510,7 +505,7 @@ impl Transport for NetworkTransport {
             // Only the beginning of the answer is read; the rest is never requested.
             let mut stream = response.bytes_stream();
             while let Some(chunk) = stream.next().await {
-                let chunk = chunk.map_err(|_| ERR_NETWORK)?;
+                let chunk = chunk.map_err(|_| ExternalErrorCode::PageNetworkFailed)?;
                 let room = MAX_BODY_BYTES - body.len();
                 body.extend_from_slice(&chunk[..chunk.len().min(room)]);
                 if body.len() >= MAX_BODY_BYTES {
@@ -528,7 +523,10 @@ impl Transport for NetworkTransport {
 }
 
 /// Fetches the title and the description of the page at `address`.
-pub async fn fetch_page_info(address: &str, limits: &Limits) -> Result<PageInfo, &'static str> {
+pub async fn fetch_page_info(
+    address: &str,
+    limits: &Limits,
+) -> Result<PageInfo, ExternalErrorCode> {
     match tokio::time::timeout(
         limits.total_timeout,
         fetch_with(&NetworkTransport, address, limits),
@@ -536,7 +534,7 @@ pub async fn fetch_page_info(address: &str, limits: &Limits) -> Result<PageInfo,
     .await
     {
         Ok(result) => result,
-        Err(_) => Err(ERR_TIMEOUT),
+        Err(_) => Err(ExternalErrorCode::PageTimeout),
     }
 }
 
@@ -590,17 +588,27 @@ mod tests {
     }
 
     impl Transport for Fake {
-        async fn resolve(&self, host: &str, _port: u16) -> Result<Vec<IpAddr>, &'static str> {
-            self.names.get(host).cloned().ok_or(ERR_NETWORK)
+        async fn resolve(&self, host: &str, _port: u16) -> Result<Vec<IpAddr>, ExternalErrorCode> {
+            self.names
+                .get(host)
+                .cloned()
+                .ok_or(ExternalErrorCode::PageNetworkFailed)
         }
-        async fn get(&self, url: &Url, pin: Option<(&str, IpAddr)>) -> Result<Hop, &'static str> {
+        async fn get(
+            &self,
+            url: &Url,
+            pin: Option<(&str, IpAddr)>,
+        ) -> Result<Hop, ExternalErrorCode> {
             self.asked.lock().unwrap().push(url.to_string());
             self.pinned
                 .lock()
                 .unwrap()
                 .push(pin.map(|(name, ip)| (name.to_string(), ip)));
-            let (status, location, kind, body) =
-                self.pages.get(url.as_str()).cloned().ok_or(ERR_NETWORK)?;
+            let (status, location, kind, body) = self
+                .pages
+                .get(url.as_str())
+                .cloned()
+                .ok_or(ExternalErrorCode::PageNetworkFailed)?;
             Ok(Hop {
                 status,
                 location,
@@ -614,7 +622,7 @@ mod tests {
     const PAGE: &str =
         "<html><head><title>Hello</title><meta name=description content='About it'></head></html>";
 
-    fn run(fake: &Fake, address: &str) -> Result<PageInfo, &'static str> {
+    fn run(fake: &Fake, address: &str) -> Result<PageInfo, ExternalErrorCode> {
         tauri::async_runtime::block_on(fetch_with(fake, address, &Limits::production()))
     }
 
@@ -674,7 +682,11 @@ mod tests {
             "http://mixed.example/",
             "http://v6.example/",
         ] {
-            assert_eq!(run(&fake, address), Err(ERR_PRIVATE_ADDRESS), "{address}");
+            assert_eq!(
+                run(&fake, address),
+                Err(ExternalErrorCode::PrivateAddress),
+                "{address}"
+            );
         }
         assert_eq!(fake.requests(), 0, "a local address must not even be asked");
     }
@@ -720,7 +732,7 @@ mod tests {
             if target.starts_with('/') && !target.starts_with("//") {
                 assert!(result.is_ok(), "{target}");
             } else {
-                assert_eq!(result, Err(ERR_PRIVATE_ADDRESS), "{target}");
+                assert_eq!(result, Err(ExternalErrorCode::PrivateAddress), "{target}");
                 assert_eq!(
                     fake.requests(),
                     1,
@@ -741,12 +753,15 @@ mod tests {
             let fake = public_site().page("https://example.com/", 301, Some(target), None, "");
             assert_eq!(
                 run(&fake, "https://example.com/"),
-                Err(ERR_ADDRESS_NOT_ALLOWED),
+                Err(ExternalErrorCode::AddressNotAllowed),
                 "{target}"
             );
         }
         let missing = public_site().page("https://example.com/", 302, None, None, "");
-        assert_eq!(run(&missing, "https://example.com/"), Err(ERR_BAD_STATUS));
+        assert_eq!(
+            run(&missing, "https://example.com/"),
+            Err(ExternalErrorCode::PageBadStatus)
+        );
     }
 
     #[test]
@@ -772,12 +787,12 @@ mod tests {
         assert!(run(&chain(5), "https://example.com/").is_ok());
         assert_eq!(
             run(&chain(6), "https://example.com/"),
-            Err(ERR_TOO_MANY_REDIRECTS)
+            Err(ExternalErrorCode::TooManyRedirects)
         );
         let looping = public_site().page("https://example.com/", 302, Some("/"), None, "");
         assert_eq!(
             run(&looping, "https://example.com/"),
-            Err(ERR_TOO_MANY_REDIRECTS)
+            Err(ExternalErrorCode::TooManyRedirects)
         );
     }
 
@@ -797,7 +812,7 @@ mod tests {
         ] {
             assert_eq!(
                 run(&fake, address),
-                Err(ERR_ADDRESS_NOT_ALLOWED),
+                Err(ExternalErrorCode::AddressNotAllowed),
                 "{address:?}"
             );
         }
@@ -807,19 +822,28 @@ mod tests {
     #[test]
     fn refuses_an_answer_that_is_not_html_or_not_utf8() {
         for (kind, expected) in [
-            ("application/json", ERR_NOT_HTML),
-            ("image/png", ERR_NOT_HTML),
-            ("application/pdf", ERR_NOT_HTML),
-            ("text/plain", ERR_NOT_HTML),
-            ("text/htmlx", ERR_NOT_HTML),
-            ("text/html; charset=windows-1251", ERR_ENCODING),
-            ("text/html; charset=iso-8859-1", ERR_ENCODING),
+            ("application/json", ExternalErrorCode::PageNotHtml),
+            ("image/png", ExternalErrorCode::PageNotHtml),
+            ("application/pdf", ExternalErrorCode::PageNotHtml),
+            ("text/plain", ExternalErrorCode::PageNotHtml),
+            ("text/htmlx", ExternalErrorCode::PageNotHtml),
+            (
+                "text/html; charset=windows-1251",
+                ExternalErrorCode::PageEncodingUnsupported,
+            ),
+            (
+                "text/html; charset=iso-8859-1",
+                ExternalErrorCode::PageEncodingUnsupported,
+            ),
         ] {
             let fake = public_site().page("https://example.com/", 200, None, Some(kind), PAGE);
             assert_eq!(run(&fake, "https://example.com/"), Err(expected), "{kind}");
         }
         let none = public_site().page("https://example.com/", 200, None, None, PAGE);
-        assert_eq!(run(&none, "https://example.com/"), Err(ERR_NOT_HTML));
+        assert_eq!(
+            run(&none, "https://example.com/"),
+            Err(ExternalErrorCode::PageNotHtml)
+        );
         let mut fake = public_site();
         fake.pages.insert(
             "https://example.com/".into(),
@@ -830,7 +854,10 @@ mod tests {
                 b"<title>\xff\xfe</title>".to_vec(),
             ),
         );
-        assert_eq!(run(&fake, "https://example.com/"), Err(ERR_ENCODING));
+        assert_eq!(
+            run(&fake, "https://example.com/"),
+            Err(ExternalErrorCode::PageEncodingUnsupported)
+        );
     }
 
     #[test]
@@ -846,7 +873,10 @@ mod tests {
             Some(HTML),
             "<html><head></head></html>",
         );
-        assert_eq!(run(&fake, "https://example.com/"), Err(ERR_NO_TITLE));
+        assert_eq!(
+            run(&fake, "https://example.com/"),
+            Err(ExternalErrorCode::PageHasNoTitle)
+        );
     }
 
     // ── what is cut out of a page ─────────────────────────────────────────────────
@@ -1002,7 +1032,7 @@ mod tests {
             let (port, _) = serve(http(HTML, &late), false).await;
             assert_eq!(
                 fetch_page_info(&format!("http://127.0.0.1:{port}/"), &test_limits(5_000)).await,
-                Err(ERR_NO_TITLE)
+                Err(ExternalErrorCode::PageHasNoTitle)
             );
         });
     }
@@ -1013,7 +1043,7 @@ mod tests {
             let (port, _) = serve(http("application/json", br#"{"title":"x"}"#), false).await;
             assert_eq!(
                 fetch_page_info(&format!("http://127.0.0.1:{port}/"), &test_limits(5_000)).await,
-                Err(ERR_NOT_HTML)
+                Err(ExternalErrorCode::PageNotHtml)
             );
         });
     }
@@ -1025,7 +1055,7 @@ mod tests {
             let started = std::time::Instant::now();
             assert_eq!(
                 fetch_page_info(&format!("http://127.0.0.1:{port}/"), &test_limits(300)).await,
-                Err(ERR_TIMEOUT)
+                Err(ExternalErrorCode::PageTimeout)
             );
             assert!(started.elapsed() < Duration::from_secs(5));
         });
@@ -1042,7 +1072,7 @@ mod tests {
             ] {
                 assert_eq!(
                     fetch_page_info(&address, &Limits::production()).await,
-                    Err(ERR_PRIVATE_ADDRESS),
+                    Err(ExternalErrorCode::PrivateAddress),
                     "{address}"
                 );
             }
@@ -1073,7 +1103,7 @@ mod tests {
             let next = parse_http_url(hop.location.as_deref().unwrap()).unwrap();
             assert_eq!(
                 fetch_with(&transport, next.as_str(), &Limits::production()).await,
-                Err(ERR_PRIVATE_ADDRESS)
+                Err(ExternalErrorCode::PrivateAddress)
             );
             assert_eq!(connections.load(std::sync::atomic::Ordering::SeqCst), 0);
         });
