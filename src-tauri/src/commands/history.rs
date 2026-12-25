@@ -4,6 +4,7 @@ use crate::model::*;
 use crate::paths;
 use crate::recovery::RecoveryEntry;
 use crate::recycle_bin;
+use crate::storage_error::StorageError;
 use crate::vault_context::VaultContext;
 use crate::vault_index;
 use crate::watcher::{self, WatcherState};
@@ -39,17 +40,17 @@ fn scoped_recovery_root(
 pub fn list_snapshots(
     scope: tauri::State<paths::VaultScope>,
     source_path: String,
-) -> Result<Vec<history::SnapshotEntry>, String> {
+) -> Result<Vec<history::SnapshotEntry>, StorageError> {
     let source_path = paths::guard(&scope, &source_path)?;
-    history::list_snapshots(&scope.get()?, &source_path)
+    Ok(history::list_snapshots(&scope.get()?, &source_path)?)
 }
 
 #[tauri::command]
 #[specta::specta]
 pub fn get_history_stats(
     scope: tauri::State<paths::VaultScope>,
-) -> Result<history::HistoryStats, String> {
-    history::get_history_stats(&scope.get()?)
+) -> Result<history::HistoryStats, StorageError> {
+    Ok(history::get_history_stats(&scope.get()?)?)
 }
 
 #[tauri::command]
@@ -58,13 +59,17 @@ pub fn cleanup_history(
     scope: tauri::State<paths::VaultScope>,
     retention: history::HistoryRetention,
     source_path: Option<String>,
-) -> Result<history::HistoryCleanupResult, String> {
+) -> Result<history::HistoryCleanupResult, StorageError> {
     let _mutation_guard = scope.mutation_gate.lock_or_recover();
     let source_path = source_path
         .as_deref()
         .map(|path| paths::guard(&scope, path))
         .transpose()?;
-    history::cleanup_history_for_source(&scope.get()?, retention, source_path.as_deref())
+    Ok(history::cleanup_history_for_source(
+        &scope.get()?,
+        retention,
+        source_path.as_deref(),
+    )?)
 }
 
 #[tauri::command]
@@ -73,12 +78,16 @@ pub fn preview_history_cleanup(
     scope: tauri::State<paths::VaultScope>,
     retention: history::HistoryRetention,
     source_path: Option<String>,
-) -> Result<history::HistoryCleanupPreview, String> {
+) -> Result<history::HistoryCleanupPreview, StorageError> {
     let source_path = source_path
         .as_deref()
         .map(|path| paths::guard(&scope, path))
         .transpose()?;
-    history::preview_history_cleanup_for_source(&scope.get()?, retention, source_path.as_deref())
+    Ok(history::preview_history_cleanup_for_source(
+        &scope.get()?,
+        retention,
+        source_path.as_deref(),
+    )?)
 }
 
 #[tauri::command]
@@ -89,7 +98,7 @@ pub fn restore_snapshot(
     db: tauri::State<'_, VaultContext>,
     watcher_state: tauri::State<'_, WatcherState>,
     snapshot_id: String,
-) -> Result<String, String> {
+) -> Result<String, StorageError> {
     let _mutation_guard = db.mutation_gate.lock_or_recover();
     let vault = scope.get()?;
     let generation = db.generation()?;
@@ -109,7 +118,7 @@ pub fn restore_snapshot(
             watcher_state
                 .self_writes
                 .cancel_prepared_write(&prepared_write);
-            return Err(error);
+            return Err(error.into());
         }
     };
     watcher::notify_published_files(&app, &vault, generation, std::slice::from_ref(&path), None);
@@ -130,9 +139,9 @@ pub fn delete_snapshot(
     scope: tauri::State<paths::VaultScope>,
     db: tauri::State<'_, VaultContext>,
     snapshot_id: String,
-) -> Result<(), String> {
+) -> Result<(), StorageError> {
     let _mutation_guard = db.mutation_gate.lock_or_recover();
-    history::delete_snapshot(&scope.get()?, &snapshot_id)
+    Ok(history::delete_snapshot(&scope.get()?, &snapshot_id)?)
 }
 
 #[tauri::command]
@@ -140,8 +149,8 @@ pub fn delete_snapshot(
 pub fn read_snapshot_text(
     scope: tauri::State<paths::VaultScope>,
     snapshot_id: String,
-) -> Result<history::SnapshotText, String> {
-    history::read_snapshot_text(&scope.get()?, &snapshot_id)
+) -> Result<history::SnapshotText, StorageError> {
+    Ok(history::read_snapshot_text(&scope.get()?, &snapshot_id)?)
 }
 
 #[tauri::command]

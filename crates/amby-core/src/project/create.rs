@@ -285,7 +285,7 @@ pub(super) fn write_file_safe(
                 return Err(Interrupt::Conflict(actual));
             }
             crate::history::snapshot_before_write(env.vault, path, bytes, history_kind)
-                .map_err(Interrupt::Error)?;
+                .map_err(|error| Interrupt::Error(error.to_string()))?;
             let prepared = env
                 .watcher
                 .prepare_write([(&path, self_write::fingerprint_for_bytes(bytes))]);

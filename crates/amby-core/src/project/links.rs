@@ -337,7 +337,7 @@ pub(super) fn write_planned_manifest(
     }
     let bytes = write.post_text.as_bytes();
     crate::history::snapshot_before_write(env.vault, &path, bytes, "database-manifest")
-        .map_err(Interrupt::Error)?;
+        .map_err(|error| Interrupt::Error(error.to_string()))?;
     let prepared = env
         .watcher
         .prepare_write([(&path, self_write::fingerprint_for_bytes(bytes))]);

@@ -487,6 +487,7 @@ pub fn plain_restore_write(
             bytes: bytes.to_vec(),
         },
     )
+    .map_err(String::from)
     .map(|_| true)
 }
 

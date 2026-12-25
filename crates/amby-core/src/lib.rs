@@ -12,6 +12,7 @@ pub mod desktop_launch;
 pub mod file_error;
 pub mod frontmatter;
 pub mod history;
+pub mod history_error;
 pub mod icons_favorites;
 pub mod index;
 pub mod lock_util;

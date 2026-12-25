@@ -58,6 +58,7 @@ read the [vault format](../../../docs/vault-format.md) and
 **Versions and recovery**
 
 - [history.rs](history.rs) — Versions of notes → [structural](structural/MAP.md)
+- [history_error.rs](history_error.rs) — Why a version was not kept or put back
 - [recovery.rs](recovery.rs) — Drafts after a crash → [structural](structural/MAP.md)
 - [undo.rs](undo.rs) — Exact undo of rename, move and merge → [structural](structural/MAP.md)
 - [staging_recovery.rs](staging_recovery.rs) — Staging files left by a crash → [structural](structural/MAP.md)

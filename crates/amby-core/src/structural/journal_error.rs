@@ -29,6 +29,8 @@ pub(in crate::structural) enum JournalError {
     Io(std::io::Error),
     /// A path was refused, or a file was not read, locked or written.
     File(crate::file_error::FileError),
+    /// The version of a rewritten note was not kept or did not follow a move.
+    History(crate::history_error::HistoryError),
     Json(serde_json::Error),
     Walk(walkdir::Error),
     OutsideTree(std::path::StripPrefixError),
@@ -63,6 +65,7 @@ impl fmt::Display for JournalError {
             Self::SpecialFile => "The moved tree contains a symbolic link or special file",
             Self::Io(error) => return error.fmt(f),
             Self::File(error) => return error.fmt(f),
+            Self::History(error) => return error.fmt(f),
             Self::Json(error) => return error.fmt(f),
             Self::Walk(error) => return error.fmt(f),
             Self::OutsideTree(error) => return error.fmt(f),
@@ -78,6 +81,12 @@ impl std::error::Error for JournalError {}
 impl From<crate::file_error::FileError> for JournalError {
     fn from(error: crate::file_error::FileError) -> Self {
         Self::File(error)
+    }
+}
+
+impl From<crate::history_error::HistoryError> for JournalError {
+    fn from(error: crate::history_error::HistoryError) -> Self {
+        Self::History(error)
     }
 }
 
