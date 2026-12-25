@@ -1,42 +1,58 @@
 # Desktop Rust backend map
 
-Domain services live in [amby-core](../../crates/amby-core/src/MAP.md).
+Where things are in `src-tauri/src/`. This map names every area and file with a line about it; how a
+part works is in the map beside its code. Notes, index, databases, bundles, history and trash live in
+[amby-core](../../crates/amby-core/src/MAP.md).
 
-- **Bootstrap, state, IPC registration, Specta export** — [lib.rs](lib.rs), [state.rs](state.rs), [shared models](../../crates/amby-core/src/model.rs)
-- **Bundled CLI entry point** — [main.rs](main.rs) forwards AppImage's `--amby-cli` argument to the sibling executable. [Packaging](../../scripts/prepare-cli-sidecar.mjs) prepares the target-matched binary.
-- **Local CLI requests** — [cli_structural.rs](cli_structural.rs) reports the existing desktop lease for status requests. For mutations it validates the active vault, serializes requests with desktop mutations and publishes index and watcher changes. MCP mutations also validate the write grant and refresh the index without assigning IDs. See the [local CLI protocol](../../docs/cli-ipc.md).
-- **Android document imports** — [asset and text commands](commands/assets.rs) pass picker URIs to [mobile_import.rs](commands/mobile_import.rs). Provider reads stay outside the mutation gate; [path grants](path_grants.rs) are one-use, generation-bound handles. [Tests](commands/mobile_import_tests.rs).
-- **Android foreground refresh** — [lib.rs](lib.rs) forwards main window resume to [resume_vault](commands/vault.rs). [WatcherState](watcher.rs) queues a root invalidation for the active generation only and honors sync batches.
-- **Platform folder picker** — [commands/mod.rs](commands/mod.rs) shares desktop folder selection; mobile rejects filesystem paths and `open_vault` opens one app-private vault ([mobile_vault.rs](commands/mobile_vault.rs)). Desktop-only dialogs and menus are guarded in [state.rs](state.rs) and [lib.rs](lib.rs).
-- **Desktop vault lease** — [commands/vault.rs](commands/vault.rs) reserves the vault before activation or ID migration. [The core vault context](../../crates/amby-core/src/vault_context.rs) keeps the lease for the process and shares recovery with the CLI.
-- **Desktop launch arguments** — [cli_open.rs](cli_open.rs) validates note-open requests and accepts the session-only Dev updates flag at startup and through single-instance delivery.
-- **The amby command on PATH** — [cli_path.rs](cli_path.rs) (tests in [cli_path_tests.rs](cli_path_tests.rs)) links the bundled CLI into `~/.local/bin` (external user directory) with a marked shell-profile line, or adds the app folder to the Windows user `Path`; commands in [commands/cli_path.rs](commands/cli_path.rs). It only changes or removes what it wrote. Isolated profiles report unavailable controls and refuse changes with `isolatedProfile`.
-- **AI clients over MCP** — [mcp_clients.rs](mcp_clients.rs) registers the open vault's `amby mcp` in Claude Code, Codex and Antigravity (`agy`) through their own `mcp add`/`mcp remove`, opens Cursor's install link, and atomically removes only the Amby entry from Cursor's config on disconnect; commands in [commands/mcp_clients.rs](commands/mcp_clients.rs). Isolated profiles refuse connect and disconnect before touching the client.
-- **Start over (reset local app data)** — [start_over.rs](start_over.rs) (tests in [start_over_tests.rs](start_over_tests.rs)) and [commands/start_over.rs](commands/start_over.rs) hold `mutation_gate` from final clean verification through vault close and allow-list cleanup; preserves all vaults, installed modules, and unknown entries, never follows symlinks, and returns per-item results. Isolated profiles skip system PATH, MCP and OS keychain changes. The Settings result asks the user to reopen the same test profile manually.
-- **Narrow IPC boundaries** — [commands/](commands/): notes, vault, mutations (deletion, archive: [removal.rs](commands/mutations/removal.rs)), history, assets, database, project, modules, debug; [commands/undo.rs](commands/undo.rs) undoes a rename or move that rewrote links, and a merge, exactly (records from `FsMutationResult.undo`, codes `undoItemMoved` / `undoNoteChanged` / `undoUnavailable`)
-- **Open with the system (attachment, address, vault folder by id)** — [commands/external.rs](commands/external.rs) (rules), [system_open.rs](system_open.rs) (one place that starts the system program)
-- **Title of a web page for a bookmark (the only outgoing request of a note)** — [page_info.rs](page_info.rs), command in [commands/external.rs](commands/external.rs)
-- **Startup timing** — [native_contract.rs](native_contract.rs) accepts measurement events only in the isolated native UI harness with `AMBY_NATIVE_TIMING`.
-- **Filesystem events** — [watcher.rs](watcher.rs) releases one event per path and generation at the outermost batch end (first-seen order, latest kind); the [native CLI probe](native_contract.rs) checks a real append.
-- **Signed app update channels / release identity** — [updater.rs](updater.rs), [updater/tests.rs](updater/tests.rs), [release_identity.rs](release_identity.rs) (shared with [build.rs](../build.rs)); [update contract](../../docs/update-system.md)
-- **Live workspace module changes** — [cli_structural.rs](cli_structural.rs) handles leased module requests. [watcher.rs](watcher.rs) delivers generation-scoped workspace config events. [app_data.rs](app_data.rs) compares workspace config bytes under the mutation gate.
-- **Global app data / packages** — [app_data.rs](app_data.rs), [package_manager/](package_manager/mod.rs), [plugin_zip.rs](plugin_zip.rs). The package manager is split by stage (`manifest`, [`verification`](package_manager/verification.rs), `official`, `installation`, `publication`, `versions`, `github`, `community`, `community_install`, `error`); `mod.rs` re-exports the public surface. A debug build started with `AMBY_APP_DATA_DIR` keeps its workspace list, settings and AI sign-ins there (as the CLI does), and release builds ignore the variable. The native contract and native UI harnesses supply their own `NativeAppDataRoot`. `app_root_with_isolation` resolves the path and its isolation together. [Debug log paths](commands/debug.rs) keep logs inside isolated roots.
-- **Plugin development folders** — [plugin_development.rs](plugin_development.rs) owns picker-approved global connections,
-  confined bundle reads and debounced plugin watches. [Module commands](commands/modules.rs) expose the native picker,
-  list and load actions. App settings changes reconcile watchers separately from the vault watcher.
-- **AI providers and conversations** — [ai.rs](ai.rs), [ai/catalog.rs](ai/catalog.rs), [ai/connections.rs](ai/connections.rs), [ai/turn.rs](ai/turn.rs), [ai/provider_stream.rs](ai/provider_stream.rs), [read-only AI tools](../../crates/amby-core/src/ai_tools.rs) (panel list: every shared read tool but the listed exceptions, plus the proposal tools of every shared write tool; [shared definitions](../../crates/amby-core/src/tool_set/mod.rs); Claude Code names are derived from it in [ai/claude_code.rs](ai/claude_code.rs)), [index snapshot](../../crates/amby-core/src/index/snapshot.rs), [ai/consent.rs](ai/consent.rs), [ai/codex.rs](ai/codex.rs), [ai/codex/agent.rs](ai/codex/agent.rs), [ai/codex/launch.rs](ai/codex/launch.rs), [ai/codex/home.rs](ai/codex/home.rs), [ai/codex/mcp.rs](ai/codex/mcp.rs), [ai/local_apps.rs](ai/local_apps.rs) (detects installed local model programs; runs nothing), [dictation.rs](dictation.rs) (system dictation, macOS), [ai/proposals.rs](ai/proposals.rs) (proposal cards: store, apply / reject / undo under the mutation gate), [ai/claude_code.rs](ai/claude_code.rs) (Claude Code CLI: protocol, argv, boundary guard), [ai/claude_code/launch.rs](ai/claude_code/launch.rs) (process lifecycle, sign-in, catalog, IPC), [ai/claude_code/home.rs](ai/claude_code/home.rs) (isolated `CLAUDE_CONFIG_DIR`, environment), [ai/chats.rs](ai/chats.rs), [commands/ai_chats.rs](commands/ai_chats.rs), [credentials.rs](credentials.rs) (AI keys: keyring `com.ambynotes.ai` on desktop, Keystore store `amby-ai` via [secrets_android.rs](sync/secrets_android.rs) on Android; keyring is a desktop-only dependency)
-- **Reset secure storage (Android)** — [secure_reset.rs](secure_reset.rs), [IPC](commands/secure_storage.rs): wipes only the Keystore stores
-- **Encrypted sync: connect screen** — [sync/](sync/mod.rs): `service.rs` (flows, names), `secrets.rs` (key store `com.ambynotes.sync`, one entry for AK + token; Android uses the Keystore-backed [secrets_android.rs](sync/secrets_android.rs)), `connection.rs`, `password.rs`, `types.rs`; IPC in [commands/sync.rs](commands/sync.rs); client in [sync map](../../sync/MAP.md)
-- **Encrypted sync: engine** — [sync/](sync/mod.rs): ports — `vault_fs.rs` (atomic write, `sync-overwrite` snapshot, trash), `state_db.rs` (`.amby/sync/state.db`), `remote.rs` (HTTP), `clock.rs`; `space.rs`, `session.rs` (when a pass runs, Р8 stops), `runtime.rs`, `hints.rs` (Д70), `conflict_store.rs`, `app_hooks.rs` (events to windows, `EventBatch` in [watcher.rs](watcher.rs)), `vault_types.rs`; rename and move commands in [commands/mutations.rs](commands/mutations.rs) record hints; the watcher in [commands/vault.rs](commands/vault.rs) starts and stops the session
-- **Sync process restart tests** — [process_restart_tests.rs](sync/process_restart_tests.rs) runs a child engine against a loopback server and two temporary vaults; test-only checkpoints in [remote.rs](sync/remote.rs) and [vault_fs.rs](sync/vault_fs.rs) exit before the next durable update.
-- **Encrypted sync: server versions and deleted files (Э5)** — [sync/server_history.rs](sync/server_history.rs) (flows; restores via `history::commit_snapshot_restore` and no-replace create); IPC in [commands/sync.rs](commands/sync.rs); pure part: [sync map](../../sync/MAP.md); UI: [history](../../src/components/workspace/history/history-preview.tsx), [archive](../../src/components/workspace/panels/archive-server-section.tsx)
-- **Native logging / diagnostics** — [logging.rs](logging.rs), [commands/debug.rs](commands/debug.rs)
+## Folders
 
-Before the first sync pass, [sync/backup.rs](sync/backup.rs) makes a verified copy in app data
-(`backups/<vault key>/<ULID>/`, `receipt.json` beside it, set by `set_home`), never beside the vault.
-`runtime.rs` enforces it before enablement and automatic resumption; `VaultSyncStatus.backup_path`
-and `backup_missing` expose it. The first completed pass records `first_sync_ms`; `activate_vault`
-deletes the copy 14 days later. Old in-vault receipts stay readable.
+| Folder | What is there | Details |
+| --- | --- | --- |
+| [commands/](commands/) | Every IPC command | [IPC commands](commands/MAP.md) |
+| [ai/](ai/) | AI providers, turns, chats, Codex and Claude Code | [AI](ai/MAP.md) |
+| [sync/](sync/) | The app side of encrypted sync, backups before it | [Sync](sync/MAP.md) |
+| [package_manager/](package_manager/) | Installing, verifying, updating plugins | [Plugins](package_manager/MAP.md) |
+| [updater/](updater/), [shadow_check/](shadow_check/) | Tests of the files of the same name | |
+
+## Files by area
+
+| Area | File | What it does | Details |
+| --- | --- | --- | --- |
+| Start and windows | [lib.rs](lib.rs) | App builder, state, windows, registration of every command, Specta export | [Tauri](../MAP.md) |
+|  | [main.rs](main.rs) | Executable; passes `--amby-cli` on to the bundled CLI | [details](commands/MAP.md) |
+|  | [state.rs](state.rs) | Main window, app menu, quit, shared state | [Tauri](../MAP.md) |
+|  | [terminate_gate.rs](terminate_gate.rs) | Quit from the Dock menu on macOS | [Tauri](../MAP.md) |
+|  | [cli_open.rs](cli_open.rs) | Launch arguments, queued note opens | [details](commands/MAP.md) |
+| Vault and files | [app_data.rs](app_data.rs) | Settings and app data on disk, workspace config | [details](commands/MAP.md) |
+|  | [path_grants.rs](path_grants.rs) | Paths that Rust itself gave out | [security](../../docs/filesystem-security.md) |
+|  | [watcher.rs](watcher.rs) | File changes in the vault, events to the windows | [details](commands/MAP.md) |
+|  | [shadow_check.rs](shadow_check.rs) | Development check that a point update equals a full one | [core](../../crates/amby-core/src/MAP.md) |
+| Opening outside | [system_open.rs](system_open.rs) | Starts the system program for a file, folder or address | [details](commands/MAP.md) |
+|  | [external_error.rs](external_error.rs) | Why something outside was not opened, with its codes | [details](commands/MAP.md) |
+|  | [page_info.rs](page_info.rs) | Title of a web page for a bookmark | [details](commands/MAP.md) |
+| CLI and AI clients | [cli_structural.rs](cli_structural.rs) | Requests of the `amby` CLI and MCP to the open app | [details](commands/MAP.md) |
+|  | [cli_path.rs](cli_path.rs) | `amby` on the PATH | [details](commands/MAP.md) |
+|  | [mcp_clients.rs](mcp_clients.rs) | Connecting Claude Code, Codex, Cursor and Antigravity | [details](commands/MAP.md) |
+| AI | [ai.rs](ai.rs) | Providers over HTTP | [details](ai/MAP.md) |
+|  | [credentials.rs](credentials.rs) | AI keys in the system key store | [details](ai/MAP.md) |
+|  | [dictation.rs](dictation.rs) | System dictation | [details](ai/MAP.md) |
+| Plugins | [plugin_development.rs](plugin_development.rs) | Plugins loaded from a folder | [details](package_manager/MAP.md) |
+|  | [plugin_network.rs](plugin_network.rs) | Web requests of plugins | [details](package_manager/MAP.md) |
+|  | [plugin_secrets.rs](plugin_secrets.rs) | Keys of plugins | [details](package_manager/MAP.md) |
+|  | [plugin_zip.rs](plugin_zip.rs) | ZIP reader for packages | [details](package_manager/MAP.md) |
+| Key store | [keychain_access.rs](keychain_access.rs) | One macOS key store access at a time, no dialogs in the background | [details](sync/MAP.md) |
+|  | [secure_reset.rs](secure_reset.rs) | Reset of the Android key store | [details](sync/MAP.md) |
+| App itself | [app_icon.rs](app_icon.rs) | Switching the icon of the app | [Tauri](../MAP.md) |
+|  | [updater.rs](updater.rs) | Update channels | [details](commands/MAP.md) |
+|  | [release_identity.rs](release_identity.rs) | Channel and version of this build | [details](commands/MAP.md) |
+|  | [start_over.rs](start_over.rs) | Reset of local app data | [details](commands/MAP.md) |
+|  | [logging.rs](logging.rs) | Diagnostics log | [details](commands/MAP.md) |
+| Test harness | [native_contract.rs](native_contract.rs) | Real window and IPC harness | [tests](../../tests/MAP.md) |
+|  | [native_contract_ai.rs](native_contract_ai.rs) | Local AI provider for the harness | [tests](../../tests/MAP.md) |
+
+Shared models are in [amby-core](../../crates/amby-core/src/model.rs).
+
+## Tests
 
 Desktop tests live beside commands and in [desktop_e2e_tests.rs](desktop_e2e_tests.rs),
 [tree_patch_tests.rs](tree_patch_tests.rs), and
@@ -44,15 +60,4 @@ Desktop tests live beside commands and in [desktop_e2e_tests.rs](desktop_e2e_tes
 Run `npm run rust:test` to run both crates and regenerate
 [bindings.ts](../../src/lib/bindings.ts) through Specta. See the [tests map](../../tests/MAP.md)
 for live checks.
-
-Desktop and harness bootstrap use the same profile decision for AI API keys and sync secrets. Isolated profiles keep each in memory until the process exits. Regular profiles use the original OS services.
-
-Plugins: [requests](plugin_network.rs), [keys](plugin_secrets.rs), [IPC](commands/plugin_host.rs), [notes](commands/plugin_notes.rs).
-
-System key store UI policy: [keychain_access.rs](keychain_access.rs) serializes macOS access, suppresses dialogs for background sync, allows them in explicit account actions. AI keys share the lock.
-
-Backup catalog and verified restore into a separate folder: [sync/backup_restore.rs](sync/backup_restore.rs), called by [commands/backups.rs](commands/backups.rs); journals and scoping: [vault format](../../docs/vault-format.md#backup-and-git-policy).
-
-`SyncRuntime::delete_space` (Л6–Л9) keeps local files.
-
-AI connections live only in `ai-connections.json` (an `ai` section of version 1); a missing file means no connections. The old `ai` section of `settings.json` and the files `settings.ai-v1.*`, `settings.pre-ai-connections.backup.json` (runtime backup) are no longer read, rewritten or deleted. The native checks that read the file are in [ai/connections.rs](ai/connections.rs).
+Others at this level: [archive_command_tests.rs](archive_command_tests.rs), [cli_path_tests.rs](cli_path_tests.rs), [database_row_undo_tests.rs](database_row_undo_tests.rs), [index_incremental_tests.rs](index_incremental_tests.rs), [note_modules_tests.rs](note_modules_tests.rs), [path_grants_tests.rs](path_grants_tests.rs), [plugin_network_tests.rs](plugin_network_tests.rs), [plugin_notes_tests.rs](plugin_notes_tests.rs), [security_integration_test.rs](security_integration_test.rs), [start_over_tests.rs](start_over_tests.rs), [undo_tests.rs](undo_tests.rs).
