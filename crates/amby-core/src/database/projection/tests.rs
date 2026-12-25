@@ -684,7 +684,7 @@ fn measure_rebuild_phases(root: &Path) -> Value {
     let ms = |start: std::time::Instant| start.elapsed().as_secs_f64() * 1000.0;
 
     let start = std::time::Instant::now();
-    let discovery = discover_vault(root).unwrap();
+    let discovery = crate::database::discovery::discover_vault(root).unwrap();
     let discover_vault_ms = ms(start);
 
     let start = std::time::Instant::now();

@@ -347,8 +347,9 @@ the file can be read again, its next watcher event or a rescan indexes it.
 
 The same holds for a folder that cannot be entered. The vault opens without it, a notice names the
 folder, and the notes the index knows in it keep their rows, their identity and history, and their
-place in the tree. A copy elsewhere with the same `amby-id` is a conflict, not a move. Sync, database
-discovery and workshop discovery stay strict: they stop instead of working from a partial listing.
+place in the tree. A copy elsewhere with the same `amby-id` is a conflict, not a move. Databases can be
+read: those inside the folder keep what they had published, read-only. Sync, workshops and every change
+of a database that looks through the vault stay strict: they stop instead of working from a part of it.
 
 ### Lossless ID insertion
 

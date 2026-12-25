@@ -34,7 +34,7 @@ pub(super) fn rebuild_projection(
     changed: Option<&[&str]>,
 ) -> Result<ProjectionReport, Refusal> {
     init_schema(conn)?;
-    let discovery = discover_vault(vault)?;
+    let discovery = discover_readable_vault(vault)?;
     let manifests = read_manifests(&discovery)?;
     publish_discovery(conn, vault, discovery, manifests, None, changed)
 }
@@ -351,6 +351,15 @@ pub(super) fn frozen_database_ids(
         .iter()
         .filter(|diagnostic| diagnostic.severity == DiagnosticSeverity::Error)
     {
+        if diagnostic.code == DiagnosticCode::UnreadableFolder {
+            // The databases inside are unknown now, not gone: they keep what they had published.
+            frozen.extend(
+                containers
+                    .iter()
+                    .filter(|(container, _)| path_in_container(container, &diagnostic.path))
+                    .map(|(_, database_id)| database_id.clone()),
+            );
+        }
         let owner = containers
             .iter()
             .filter(|(container, _)| path_in_container(&diagnostic.path, container))

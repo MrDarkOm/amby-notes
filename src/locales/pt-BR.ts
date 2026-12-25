@@ -1802,6 +1802,7 @@ export const ptBR = {
       missingShard: "Falta uma parte dos dados do banco de dados que deveria existir.",
       databaseIdMismatch: "Um arquivo de dados pertence a outro banco de dados.",
       invalidShardFilename: "Um arquivo de dados tem um nome não permitido.",
+      unreadableFolder: "Não é possível ler uma pasta. O que havia nela foi mantido como estava.",
       symlinkEscape: "Um link na pasta do banco de dados leva para fora do cofre e foi ignorado.",
       nestedBoundary:
         "O banco de dados está dentro de outro banco de dados: o aninhado não é usado.",
@@ -2377,8 +2378,8 @@ export const ptBR = {
         line: "Os dados foram mantidos e nada foi excluído — não há nada a fazer. Os detalhes estão no log de depuração.",
       },
       unreadableFolders: {
-        title: "Pastas que o Amby não consegue ler: {{count}}",
-        line: "{{names}}. Nada foi excluído e o restante do cofre está aberto. Bancos de dados, oficinas e sincronização podem não funcionar até que o Amby tenha acesso.",
+        title: "O Amby não consegue ler: {{names}}",
+        line: "Nada foi excluído e o restante do cofre está aberto. Até que o Amby tenha acesso, os bancos de dados só podem ser visualizados, e as oficinas e a sincronização podem não funcionar.",
       },
       recoveryBlockedDatabases: {
         title: "Alguns bancos de dados estão somente leitura",

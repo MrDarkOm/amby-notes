@@ -1822,6 +1822,8 @@ export const fr = {
         "Une partie des données de la base de données qui devrait exister est manquante.",
       databaseIdMismatch: "Un fichier de données appartient à une autre base de données.",
       invalidShardFilename: "Un fichier de données porte un nom non autorisé.",
+      unreadableFolder:
+        "Un dossier ne peut pas être lu. Son contenu précédent est conservé tel quel.",
       symlinkEscape: "Un lien du dossier de la base de données mène hors du coffre et est ignoré.",
       nestedBoundary:
         "La base de données se trouve à l’intérieur d’une autre : la base imbriquée n’est pas utilisée.",
@@ -2401,8 +2403,8 @@ export const fr = {
         line: "Les données sont conservées et rien n’a été supprimé : il n’y a rien à faire. Les détails sont dans le journal de débogage.",
       },
       unreadableFolders: {
-        title: "Dossiers qu’Amby ne peut pas lire : {{count}}",
-        line: "{{names}}. Rien n’a été supprimé et le reste du coffre est ouvert. Les bases de données, les ateliers et la synchronisation peuvent ne pas fonctionner tant qu’Amby n’y a pas accès.",
+        title: "Amby ne peut pas lire : {{names}}",
+        line: "Rien n’a été supprimé et le reste du coffre est ouvert. Tant qu’Amby n’y a pas accès, les bases de données sont en lecture seule, et les ateliers et la synchronisation peuvent ne pas fonctionner.",
       },
       recoveryBlockedDatabases: {
         title: "Certaines bases de données sont en lecture seule",

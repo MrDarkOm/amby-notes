@@ -15,8 +15,8 @@ use serde_json::Value;
 use ulid::Ulid;
 
 use super::discovery::{
-    discover_indexed_vault, discover_vault, DiagnosticCode, DiagnosticSeverity, DiscoveredDatabase,
-    DiscoveredNote, DiscoveryDiagnostic, DiscoveryResult,
+    discover_indexed_vault, discover_readable_vault, DiagnosticCode, DiagnosticSeverity,
+    DiscoveredDatabase, DiscoveredNote, DiscoveryDiagnostic, DiscoveryResult,
 };
 use super::failure::{FailureReason, Refusal};
 use super::format::{

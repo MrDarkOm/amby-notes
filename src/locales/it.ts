@@ -1809,6 +1809,8 @@ export const it = {
       missingShard: "Manca una parte dei dati del database che dovrebbe esistere.",
       databaseIdMismatch: "Un file di dati appartiene a un altro database.",
       invalidShardFilename: "Un file di dati ha un nome non consentito.",
+      unreadableFolder:
+        "Una cartella non può essere letta. Il suo contenuto precedente è conservato com’era.",
       symlinkEscape: "Un link nella cartella del database porta fuori dal vault e viene ignorato.",
       nestedBoundary:
         "Il database si trova dentro un altro database: quello annidato non viene usato.",
@@ -2383,8 +2385,8 @@ export const it = {
         line: "I dati sono conservati e non è stato eliminato nulla: non c'è nulla da fare. I dettagli sono nel log di debug.",
       },
       unreadableFolders: {
-        title: "Cartelle che Amby non può leggere: {{count}}",
-        line: "{{names}}. Nulla è stato eliminato e il resto del vault è aperto. Database, laboratori e sincronizzazione potrebbero non funzionare finché Amby non ha accesso.",
+        title: "Amby non può leggere: {{names}}",
+        line: "Nulla è stato eliminato e il resto del vault è aperto. Finché Amby non ha accesso, i database si possono solo consultare, e laboratori e sincronizzazione potrebbero non funzionare.",
       },
       recoveryBlockedDatabases: {
         title: "Alcuni database sono di sola lettura",

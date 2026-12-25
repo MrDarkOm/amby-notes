@@ -1828,6 +1828,8 @@ export const de = {
       missingShard: "Ein Teil der Datenbankdaten, der vorhanden sein sollte, fehlt.",
       databaseIdMismatch: "Eine Datendatei gehört zu einer anderen Datenbank.",
       invalidShardFilename: "Eine Datendatei hat einen unzulässigen Namen.",
+      unreadableFolder:
+        "Ein Ordner kann nicht gelesen werden. Sein bisheriger Inhalt bleibt erhalten.",
       symlinkEscape:
         "Ein Link im Datenbankordner führt aus dem Vault hinaus und wird übersprungen.",
       nestedBoundary:
@@ -2411,8 +2413,8 @@ export const de = {
         line: "Die Daten sind erhalten und nichts wurde gelöscht – Sie müssen nichts tun. Details stehen im Debug-Protokoll.",
       },
       unreadableFolders: {
-        title: "Ordner, die Amby nicht lesen kann: {{count}}",
-        line: "{{names}}. Nichts wurde gelöscht, der übrige Tresor ist geöffnet. Datenbanken, Werkstätten und Synchronisierung funktionieren möglicherweise nicht, bis Amby Zugriff hat.",
+        title: "Amby kann nicht lesen: {{names}}",
+        line: "Nichts wurde gelöscht, der übrige Tresor ist geöffnet. Bis Amby Zugriff hat, lassen sich Datenbanken nur ansehen; Werkstätten und Synchronisierung funktionieren möglicherweise nicht.",
       },
       recoveryBlockedDatabases: {
         title: "Einige Datenbanken sind schreibgeschützt",

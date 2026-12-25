@@ -1811,6 +1811,8 @@ export const es = {
       missingShard: "Falta una parte de los datos de la base de datos que debería existir.",
       databaseIdMismatch: "Un archivo de datos pertenece a otra base de datos.",
       invalidShardFilename: "Un archivo de datos tiene un nombre no permitido.",
+      unreadableFolder:
+        "No se puede leer una carpeta. Lo que contenía se conserva tal como estaba.",
       symlinkEscape:
         "Un enlace de la carpeta de la base de datos apunta fuera de la bóveda y se omite.",
       nestedBoundary: "La base de datos está dentro de otra base de datos: la anidada no se usa.",
@@ -2390,8 +2392,8 @@ export const es = {
         line: "Los datos se conservan y no se eliminó nada: no hay nada que hacer. Los detalles están en el registro de depuración.",
       },
       unreadableFolders: {
-        title: "Carpetas que Amby no puede leer: {{count}}",
-        line: "{{names}}. No se ha eliminado nada y el resto del almacén está abierto. Es posible que las bases de datos, los talleres y la sincronización no funcionen hasta que Amby tenga acceso.",
+        title: "Amby no puede leer: {{names}}",
+        line: "No se ha eliminado nada y el resto del almacén está abierto. Hasta que Amby tenga acceso, las bases de datos solo se pueden ver, y los talleres y la sincronización podrían no funcionar.",
       },
       recoveryBlockedDatabases: {
         title: "Algunas bases de datos son de solo lectura",

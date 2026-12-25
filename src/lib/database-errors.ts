@@ -107,6 +107,7 @@ const DIAGNOSTIC_CODES = new Set([
   "invalidShardFilename",
   "symlinkEscape",
   "nestedBoundary",
+  "unreadableFolder",
 ])
 
 /**

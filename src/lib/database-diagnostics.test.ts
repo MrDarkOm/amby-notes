@@ -20,6 +20,7 @@ describe("text of a remark about a database (docs/notices.md §10)", () => {
     "InvalidShardFilename",
     "SymlinkEscape",
     "NestedBoundary",
+    "UnreadableFolder",
   ])("has a text for %s in both languages", (code) => {
     for (const language of ["ru", "en"]) {
       const text = databaseDiagnosticText(code, i18n.getFixedT(language))

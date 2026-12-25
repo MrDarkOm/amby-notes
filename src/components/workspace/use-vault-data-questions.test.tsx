@@ -343,7 +343,7 @@ describe("what is said in the centre", () => {
     await load()
     expect(useVaultStore.getState().vault).toBe("/new")
     expect(useAppNoticesStore.getState().notices).toMatchObject([
-      { id: "unreadable-folders", level: "warning", params: { count: 1, names: "«Private»" } },
+      { id: "unreadable-folders", level: "warning", params: { names: "«Private»" } },
     ])
   })
 

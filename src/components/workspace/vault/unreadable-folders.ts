@@ -24,7 +24,7 @@ export function reportUnreadableFolders(warnings: readonly string[] = []) {
     id: NOTICE,
     level: "warning",
     titleKey: "notices.app.unreadableFolders.title",
-    params: { count: found.length, names: names.join(", ") + (found.length > NAMED ? "…" : "") },
+    params: { names: names.join(", ") + (found.length > NAMED ? "…" : "") },
     lineKey: "notices.app.unreadableFolders.line",
   })
 }

@@ -1694,6 +1694,7 @@ export const zhCN = {
       missingShard: "缺少本应存在的一部分数据库数据。",
       databaseIdMismatch: "有一个数据文件属于另一个数据库。",
       invalidShardFilename: "有一个数据文件的名称不被允许。",
+      unreadableFolder: "无法读取某个文件夹。其中原有的内容保持不变。",
       symlinkEscape: "数据库文件夹中的一个链接指向库之外，已被跳过。",
       nestedBoundary: "该数据库位于另一个数据库内部：嵌套的数据库不会被使用。",
       general: "关于数据库的一条提示。数据未改变。代码：{{code}}。",
@@ -2227,8 +2228,8 @@ export const zhCN = {
         line: "数据已保留，没有删除任何内容，无需你做任何事。详情见调试日志。",
       },
       unreadableFolders: {
-        title: "Amby 无法读取的文件夹：{{count}}",
-        line: "{{names}}。没有删除任何内容，仓库的其余部分已打开。在 Amby 获得访问权限之前，数据库、工坊和同步可能无法使用。",
+        title: "Amby 无法读取：{{names}}",
+        line: "没有删除任何内容，仓库的其余部分已打开。在 Amby 获得访问权限之前，数据库只能查看，工坊和同步可能无法使用。",
       },
       recoveryBlockedDatabases: {
         title: "部分数据库为只读",

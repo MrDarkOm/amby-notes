@@ -1781,6 +1781,7 @@ export const ja = {
       missingShard: "存在するはずのデータベースのデータの一部が見つかりません。",
       databaseIdMismatch: "データファイルが別のデータベースに属しています。",
       invalidShardFilename: "データファイルの名前が許可されていません。",
+      unreadableFolder: "フォルダーを読み取れません。以前の内容はそのまま保持されています。",
       symlinkEscape:
         "データベースのフォルダー内のリンクがボールトの外を指しているため、スキップされました。",
       nestedBoundary:
@@ -2350,8 +2351,8 @@ export const ja = {
         line: "データは保持されており、何も削除されていません。対応は不要です。詳細はデバッグログにあります。",
       },
       unreadableFolders: {
-        title: "Ambyが読み取れないフォルダー: {{count}}",
-        line: "{{names}}。削除されたものはなく、保管庫の残りは開いています。Ambyがアクセスできるようになるまで、データベース、工房、同期が動作しないことがあります。",
+        title: "Ambyが読み取れません: {{names}}",
+        line: "削除されたものはなく、保管庫の残りは開いています。Ambyがアクセスできるようになるまで、データベースは閲覧のみ可能で、工房と同期は動作しないことがあります。",
       },
       recoveryBlockedDatabases: {
         title: "一部のデータベースは読み取り専用です",

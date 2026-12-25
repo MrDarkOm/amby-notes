@@ -75,6 +75,7 @@ pub(super) fn diagnostic_code(code: DiagnosticCode) -> &'static str {
         DiagnosticCode::InvalidShardFilename => "invalidShardFilename",
         DiagnosticCode::SymlinkEscape => "symlinkEscape",
         DiagnosticCode::NestedBoundary => "nestedBoundary",
+        DiagnosticCode::UnreadableFolder => "unreadableFolder",
     }
 }
 
@@ -107,7 +108,21 @@ pub(super) fn database_source_stamp(vault: &Path) -> Result<String, Refusal> {
     let mut files = Vec::new();
     let mut walker = walkdir::WalkDir::new(vault).follow_links(false).into_iter();
     while let Some(entry) = walker.next() {
-        let entry = entry.map_err(|error| Refusal::storage(error.to_string()))?;
+        let entry = match entry {
+            Ok(entry) => entry,
+            Err(error) => {
+                let Some(folder) = crate::vault::scan::closed_folder(&error) else {
+                    return Err(Refusal::storage(error.to_string()));
+                };
+                // A stamp of its own: the databases are read again once the folder opens.
+                files.push((
+                    format!("closed:{}", crate::vault::scan::normalize_rel_path(folder)),
+                    0,
+                    0,
+                ));
+                continue;
+            }
+        };
         let path = entry.path();
         if entry.file_type().is_dir() {
             if path.components().any(|component| {
@@ -142,7 +157,18 @@ pub(super) fn database_source_stamp(vault: &Path) -> Result<String, Refusal> {
         if !is_manifest && !is_database_shard {
             continue;
         }
-        let metadata = fs::symlink_metadata(path)?;
+        let metadata = match fs::symlink_metadata(path) {
+            Ok(metadata) => metadata,
+            Err(error) if crate::vault::scan::says_gone(&error) => return Err(error.into()),
+            Err(_) => {
+                files.push((
+                    format!("closed:{}", crate::vault::scan::normalize_rel_path(path)),
+                    0,
+                    0,
+                ));
+                continue;
+            }
+        };
         if !metadata.file_type().is_file() {
             continue;
         }

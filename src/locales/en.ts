@@ -1759,6 +1759,7 @@ export const en = {
       missingShard: "A part of the database data that should exist is missing.",
       databaseIdMismatch: "A data file belongs to another database.",
       invalidShardFilename: "A data file has a name that is not allowed.",
+      unreadableFolder: "A folder cannot be read. What was in it is kept as it was.",
       symlinkEscape: "A link in the database folder leads outside the vault and is skipped.",
       nestedBoundary: "The database lies inside another database: the nested one is not used.",
       general: "A remark about the database. The data is unchanged. Code: {{code}}.",
@@ -2321,8 +2322,8 @@ export const en = {
         line: "The data is kept and nothing was deleted — there is nothing to do. Details are in the debug log.",
       },
       unreadableFolders: {
-        title: "Folders Amby cannot read: {{count}}",
-        line: "{{names}}. Nothing was deleted, and the rest of the vault is open. Databases, workshops and sync may not work until Amby has access.",
+        title: "Amby cannot read: {{names}}",
+        line: "Nothing was deleted, and the rest of the vault is open. Until Amby has access, databases can only be viewed, and workshops and sync may not work.",
       },
       recoveryBlockedDatabases: {
         title: "Some databases are read-only",

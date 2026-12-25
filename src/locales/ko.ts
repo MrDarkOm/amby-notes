@@ -1757,6 +1757,7 @@ export const ko = {
       missingShard: "있어야 할 데이터베이스 데이터의 일부가 없습니다.",
       databaseIdMismatch: "데이터 파일이 다른 데이터베이스에 속해 있습니다.",
       invalidShardFilename: "데이터 파일의 이름을 사용할 수 없습니다.",
+      unreadableFolder: "폴더를 읽을 수 없습니다. 이전 내용은 그대로 보존됩니다.",
       symlinkEscape: "데이터베이스 폴더의 링크가 보관함 밖을 가리키므로 건너뜁니다.",
       nestedBoundary:
         "데이터베이스가 다른 데이터베이스 안에 있습니다. 중첩된 데이터베이스는 사용되지 않습니다.",
@@ -2315,8 +2316,8 @@ export const ko = {
         line: "데이터는 보존되었고 삭제된 것은 없습니다. 하실 일은 없습니다. 자세한 내용은 디버그 로그에 있습니다.",
       },
       unreadableFolders: {
-        title: "Amby가 읽을 수 없는 폴더: {{count}}",
-        line: "{{names}}. 삭제된 것은 없으며 보관함의 나머지는 열려 있습니다. Amby가 접근할 수 있을 때까지 데이터베이스, 작업실, 동기화가 작동하지 않을 수 있습니다.",
+        title: "Amby가 읽을 수 없음: {{names}}",
+        line: "삭제된 것은 없으며 보관함의 나머지는 열려 있습니다. Amby가 접근할 수 있을 때까지 데이터베이스는 보기만 가능하며 작업실과 동기화가 작동하지 않을 수 있습니다.",
       },
       recoveryBlockedDatabases: {
         title: "일부 데이터베이스가 읽기 전용입니다",

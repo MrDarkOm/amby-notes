@@ -479,3 +479,39 @@ fn scoped_rebuild_falls_back_to_full_when_another_database_is_out_of_date() {
     drop(conn);
     fs::remove_dir_all(vault).unwrap();
 }
+
+#[cfg(unix)]
+#[test]
+fn a_folder_that_cannot_be_entered_freezes_only_the_databases_in_it() {
+    use std::os::unix::fs::PermissionsExt;
+    let (vault, conn) = two_published_databases("closed");
+    let closed = vault.join("B");
+    let set = |mode| fs::set_permissions(&closed, fs::Permissions::from_mode(mode)).unwrap();
+    write_row(&vault, "A", "Created", "01J00000000000000000000A02");
+    set(0o000);
+    if fs::read_dir(&closed).is_ok() {
+        // Running as a user who ignores permissions.
+        set(0o755);
+        return;
+    }
+    sync_vault(&conn, &vault).unwrap();
+    let rebuilt = rebuild_database_projection(&conn, &vault);
+    let opened = rebuild_after_index_sync(&conn, &vault);
+    let strict = crate::database::discovery::discover_vault(&vault);
+    let pending = crate::database::layout::scan(&vault);
+    set(0o755);
+
+    assert!(rebuilt.unwrap().published);
+    assert!(opened.unwrap().published);
+    assert_eq!(member_titles(&conn, SCOPE_A), ["Created", "Row"]);
+    assert_eq!(database_state(&conn, SCOPE_A), HEALTHY);
+    assert_eq!(member_titles(&conn, SCOPE_B), ["Row"]);
+    assert_eq!(database_state(&conn, SCOPE_B), STALE_READ_ONLY);
+    // A change is still not decided from a part of the vault.
+    assert!(strict.is_err());
+    assert_eq!(pending.unwrap().pending_databases, 1);
+
+    rebuild_database_projection(&conn, &vault).unwrap();
+    assert_eq!(database_state(&conn, SCOPE_B), HEALTHY);
+    fs::remove_dir_all(vault).unwrap();
+}

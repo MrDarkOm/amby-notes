@@ -19,7 +19,7 @@ it("names the folders that could not be read and goes away once they can be", ()
     {
       id: "unreadable-folders",
       level: "warning",
-      params: { count: 2, names: "«Work/Private», «Old»" },
+      params: { names: "«Work/Private», «Old»" },
     },
   ])
   reportUnreadableFolders([])

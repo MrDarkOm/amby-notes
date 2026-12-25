@@ -1773,6 +1773,7 @@ export const tr = {
       missingShard: "Var olması gereken bir veritabanı verisi parçası eksik.",
       databaseIdMismatch: "Bir veri dosyası başka bir veritabanına ait.",
       invalidShardFilename: "Bir veri dosyasının adına izin verilmiyor.",
+      unreadableFolder: "Bir klasör okunamıyor. İçindekiler olduğu gibi korunuyor.",
       symlinkEscape: "Veritabanı klasöründeki bir bağlantı kasanın dışına çıkıyor ve atlanıyor.",
       nestedBoundary: "Veritabanı başka bir veritabanının içinde: iç içe olan kullanılmıyor.",
       general: "Veritabanıyla ilgili bir not. Veriler değişmedi. Kod: {{code}}.",
@@ -2334,8 +2335,8 @@ export const tr = {
         line: "Veriler saklanıyor ve hiçbir şey silinmedi — yapılacak bir şey yok. Ayrıntılar hata ayıklama günlüğünde.",
       },
       unreadableFolders: {
-        title: "Amby’nin okuyamadığı klasörler: {{count}}",
-        line: "{{names}}. Hiçbir şey silinmedi, kasanın geri kalanı açık. Amby erişim kazanana kadar veritabanları, atölyeler ve eşitleme çalışmayabilir.",
+        title: "Amby okuyamıyor: {{names}}",
+        line: "Hiçbir şey silinmedi, kasanın geri kalanı açık. Amby erişim kazanana kadar veritabanları yalnızca görüntülenebilir; atölyeler ve eşitleme çalışmayabilir.",
       },
       recoveryBlockedDatabases: {
         title: "Bazı veritabanları salt okunur",

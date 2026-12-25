@@ -70,7 +70,7 @@
 
 ## Fixes
 
-- **A folder without access:** one folder that Amby cannot read no longer keeps the whole vault from opening. The rest opens, the bell names the folder, and its notes stay in the file tree and are not treated as deleted. Databases, workshops and sync wait until the folder can be read.
+- **A folder without access:** one folder that Amby cannot read no longer keeps the whole vault from opening. The rest opens, the bell names the folder, and its notes stay in the file tree and are not treated as deleted. Databases can be viewed; changes in them, workshops and sync wait until the folder can be read.
 - **Android build:** importing files and pictures compiles again after the change of error types.
 - **Properties with several lines:** a text property or a wrapped text cell of a table with line breaks is saved now; it was refused before and the file kept the old value. An Enter left at the end of the field is not saved as a part of the value.
 - **A note that cannot be read:** a click on it says so under the file tree instead of doing nothing.

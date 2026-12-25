@@ -1800,6 +1800,8 @@ export const pl = {
       missingShard: "Brakuje części danych bazy danych, która powinna istnieć.",
       databaseIdMismatch: "Plik danych należy do innej bazy danych.",
       invalidShardFilename: "Plik danych ma niedozwoloną nazwę.",
+      unreadableFolder:
+        "Nie można odczytać folderu. Jego dotychczasowa zawartość została zachowana.",
       symlinkEscape: "Link w folderze bazy danych prowadzi poza sejf i jest pomijany.",
       nestedBoundary: "Baza danych leży wewnątrz innej bazy danych: zagnieżdżona nie jest używana.",
       general: "Uwaga dotycząca bazy danych. Dane nie zostały zmienione. Kod: {{code}}.",
@@ -2376,8 +2378,8 @@ export const pl = {
         line: "Dane są zachowane i nic nie zostało usunięte — nie musisz nic robić. Szczegóły są w logu debugowania.",
       },
       unreadableFolders: {
-        title: "Foldery, których Amby nie może odczytać: {{count}}",
-        line: "{{names}}. Nic nie zostało usunięte, a reszta sejfu jest otwarta. Bazy, pracownie i synchronizacja mogą nie działać, dopóki Amby nie uzyska dostępu.",
+        title: "Amby nie może odczytać: {{names}}",
+        line: "Nic nie zostało usunięte, a reszta sejfu jest otwarta. Dopóki Amby nie ma dostępu, bazy można tylko przeglądać, a pracownie i synchronizacja mogą nie działać.",
       },
       recoveryBlockedDatabases: {
         title: "Niektóre bazy są tylko do odczytu",
