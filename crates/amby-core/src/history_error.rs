@@ -33,6 +33,8 @@ impl std::fmt::Display for HistoryError {
     }
 }
 
+impl std::error::Error for HistoryError {}
+
 impl From<std::io::Error> for HistoryError {
     fn from(error: std::io::Error) -> Self {
         Self::Io(error)
