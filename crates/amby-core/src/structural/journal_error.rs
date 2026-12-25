@@ -27,6 +27,8 @@ pub(in crate::structural) enum JournalError {
     NonUtf8Path,
     SpecialFile,
     Io(std::io::Error),
+    /// A path was refused, or a file was not read, locked or written.
+    File(crate::file_error::FileError),
     Json(serde_json::Error),
     Walk(walkdir::Error),
     OutsideTree(std::path::StripPrefixError),
@@ -60,6 +62,7 @@ impl fmt::Display for JournalError {
             Self::NonUtf8Path => "Non-UTF-8 moved path",
             Self::SpecialFile => "The moved tree contains a symbolic link or special file",
             Self::Io(error) => return error.fmt(f),
+            Self::File(error) => return error.fmt(f),
             Self::Json(error) => return error.fmt(f),
             Self::Walk(error) => return error.fmt(f),
             Self::OutsideTree(error) => return error.fmt(f),
@@ -71,6 +74,12 @@ impl fmt::Display for JournalError {
 }
 
 impl std::error::Error for JournalError {}
+
+impl From<crate::file_error::FileError> for JournalError {
+    fn from(error: crate::file_error::FileError) -> Self {
+        Self::File(error)
+    }
+}
 
 impl From<std::io::Error> for JournalError {
     fn from(error: std::io::Error) -> Self {

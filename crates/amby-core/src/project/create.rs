@@ -233,7 +233,7 @@ fn write_template(
         }
         Err(error) => {
             env.watcher.cancel_prepared_write(&prepared);
-            Err(Interrupt::Error(error))
+            Err(Interrupt::Error(error.to_string()))
         }
     }
 }
@@ -270,7 +270,7 @@ pub(super) fn write_file_safe(
                     if committed(path, planned_revision) {
                         Ok(())
                     } else {
-                        Err(Interrupt::Error(error))
+                        Err(Interrupt::Error(error.to_string()))
                     }
                 }
             }
@@ -304,7 +304,7 @@ pub(super) fn write_file_safe(
                     if committed(path, planned_revision) {
                         Ok(())
                     } else {
-                        Err(Interrupt::Error(error))
+                        Err(Interrupt::Error(error.to_string()))
                     }
                 }
             }
@@ -1139,7 +1139,7 @@ pub fn create_story(env: &Env, request: &CreateStoryRequest) -> Result<CreatedSt
             .prepare_write([(&card_path, self_write::fingerprint_for_bytes(&card_bytes))]);
         durable::create_new(&card_path, &card_bytes, LABEL).map_err(|e| {
             env.watcher.cancel_prepared_write(&prepared_card);
-            Interrupt::Error(e)
+            Interrupt::Error(e.to_string())
         })?;
         env.watcher.confirm_prepared_write(&prepared_card);
         checkpoint(Step::CardNoteCreated)?;

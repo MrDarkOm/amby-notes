@@ -574,7 +574,7 @@ fn run_relation_value(
                         )
                     })
                     .map_err(|error| {
-                        let message = error.message.clone();
+                        let message = crate::file_error::FileError::failed(&error.message);
                         refused = Some(error);
                         message
                     })

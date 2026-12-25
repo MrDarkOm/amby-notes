@@ -373,6 +373,13 @@ impl From<std::io::Error> for Refusal {
     }
 }
 
+/// The path guards and the file helpers. Whatever they refuse is storage for a database operation.
+impl From<crate::file_error::FileError> for Refusal {
+    fn from(error: crate::file_error::FileError) -> Self {
+        Self::storage(error)
+    }
+}
+
 /// A file somebody else changed is a conflict; the rest is storage.
 impl From<crate::atomic_fs::ReplaceError> for Refusal {
     fn from(error: crate::atomic_fs::ReplaceError) -> Self {
@@ -419,6 +426,7 @@ impl From<crate::index::IndexError> for Refusal {
         match error {
             Sqlite(error) => error.into(),
             Io(error) => error.into(),
+            File(error) => error.into(),
             NoteNotFound(_) => Self::new(FailureReason::NotFound, error.to_string()),
             NoteChanged(sentence) => Self::new(FailureReason::RevisionConflict, sentence),
             _ => StorageError::from(error).into(),

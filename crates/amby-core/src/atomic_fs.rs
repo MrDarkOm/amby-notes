@@ -8,6 +8,8 @@ use std::io::{Read, Write};
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use crate::file_error::FileError;
+
 pub(crate) static TEMP_FILE_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 #[cfg(all(test, unix))]
@@ -32,14 +34,14 @@ thread_local! {
 /// as files through the standard library, so the renamed file's own sync is
 /// still the strongest portable guarantee there.
 #[cfg(unix)]
-pub fn sync_parent_directory(parent: &Path) -> Result<(), String> {
+pub fn sync_parent_directory(parent: &Path) -> Result<(), FileError> {
     fs::File::open(parent)
         .and_then(|dir| dir.sync_all())
-        .map_err(|error| error.to_string())
+        .map_err(FileError::from)
 }
 
 #[cfg(not(unix))]
-pub fn sync_parent_directory(_parent: &Path) -> Result<(), String> {
+pub fn sync_parent_directory(_parent: &Path) -> Result<(), FileError> {
     Ok(())
 }
 
@@ -126,15 +128,17 @@ fn run_before_replace_hook(path: &Path) {
 }
 
 #[cfg(test)]
-fn fail_if_requested(stage: u64) -> Result<(), String> {
+fn fail_if_requested(stage: u64) -> Result<(), FileError> {
     if FAIL_ATOMIC_WRITE_STAGE.with(|requested| requested.get()) == stage {
-        return Err(format!("injected atomic-write failure at stage {stage}"));
+        return Err(FileError::failed(format!(
+            "injected atomic-write failure at stage {stage}"
+        )));
     }
     Ok(())
 }
 
 #[cfg(not(test))]
-fn fail_if_requested(_stage: u64) -> Result<(), String> {
+fn fail_if_requested(_stage: u64) -> Result<(), FileError> {
     Ok(())
 }
 
@@ -172,14 +176,14 @@ fn copy_existing_permissions(target: &Path, temp: &Path) {
 #[derive(Debug, PartialEq, Eq)]
 pub enum AtomicCreateError {
     AlreadyExists,
-    Other(String),
+    Other(FileError),
 }
 
 fn atomic_create_error(error: std::io::Error) -> AtomicCreateError {
     if error.kind() == std::io::ErrorKind::AlreadyExists {
         AtomicCreateError::AlreadyExists
     } else {
-        AtomicCreateError::Other(error.to_string())
+        AtomicCreateError::Other(error.into())
     }
 }
 
@@ -235,9 +239,9 @@ fn fallback_copy_temp_new(source: &Path, target: &Path) -> Result<(), AtomicCrea
         created_target = true;
         #[cfg(test)]
         if FAIL_NO_REPLACE_FALLBACK_COPY.with(|fail| fail.get()) {
-            return Err(AtomicCreateError::Other(
-                "injected no-replace fallback copy failure".to_string(),
-            ));
+            return Err(AtomicCreateError::Other(FileError::failed(
+                "injected no-replace fallback copy failure",
+            )));
         }
         std::io::copy(&mut reader, &mut writer).map_err(atomic_create_error)?;
         writer.sync_all().map_err(atomic_create_error)
@@ -265,7 +269,10 @@ fn fallback_copy_temp_new(source: &Path, target: &Path) -> Result<(), AtomicCrea
 #[cfg_attr(not(any(test, target_os = "android")), allow(dead_code))]
 fn publish_via_staged_rename(source: &Path, target: &Path) -> Result<(), AtomicCreateError> {
     let parent = target.parent().ok_or_else(|| {
-        AtomicCreateError::Other(format!("Path has no parent: {}", target.display()))
+        AtomicCreateError::Other(FileError::failed(format!(
+            "Path has no parent: {}",
+            target.display()
+        )))
     })?;
     let name = target.file_name().unwrap_or_default().to_string_lossy();
     let staging = temp_sibling(parent, &name);
@@ -283,9 +290,9 @@ fn publish_via_staged_rename(source: &Path, target: &Path) -> Result<(), AtomicC
             writer
                 .write_all(&first[..read])
                 .map_err(atomic_create_error)?;
-            return Err(AtomicCreateError::Other(
-                "injected staged copy failure".to_string(),
-            ));
+            return Err(AtomicCreateError::Other(FileError::failed(
+                "injected staged copy failure",
+            )));
         }
         std::io::copy(&mut reader, &mut writer).map_err(atomic_create_error)?;
         writer.sync_all().map_err(atomic_create_error)
@@ -664,7 +671,7 @@ pub(crate) fn remove_file_with_retry(path: &Path) -> std::io::Result<()> {
 /// Write a complete replacement beside the target, sync it to disk, then
 /// rename it into place. A unique sibling avoids collisions between concurrent
 /// writes and keeps a crash from leaving a truncated user file at `path`.
-pub fn atomic_write_bytes(path: &Path, content: &[u8]) -> Result<(), String> {
+pub fn atomic_write_bytes(path: &Path, content: &[u8]) -> Result<(), FileError> {
     atomic_write_bytes_checked(path, content, || Ok(()))
 }
 
@@ -674,7 +681,7 @@ pub fn atomic_write_bytes(path: &Path, content: &[u8]) -> Result<(), String> {
 pub enum ReplaceError {
     /// The file no longer holds the bytes the caller read: somebody else wrote or removed it.
     Changed,
-    Failed(String),
+    Failed(FileError),
 }
 
 impl std::fmt::Display for ReplaceError {
@@ -735,7 +742,7 @@ fn replace_checked(
     path: &Path,
     expected: Option<&[u8]>,
     content: &[u8],
-    before_compare: impl FnOnce() -> Result<(), String>,
+    before_compare: impl FnOnce() -> Result<(), FileError>,
 ) -> Result<(), ReplaceError> {
     let mut changed = false;
     atomic_write_bytes_checked(path, content, || {
@@ -749,7 +756,7 @@ fn replace_checked(
             return Ok(());
         }
         changed = true;
-        Err(ReplaceError::Changed.to_string())
+        Err(FileError::failed(ReplaceError::Changed.to_string()))
     })
     .map_err(|error| match changed {
         true => ReplaceError::Changed,
@@ -760,31 +767,32 @@ fn replace_checked(
 pub(crate) fn atomic_write_bytes_checked(
     path: &Path,
     content: &[u8],
-    before_publish: impl FnOnce() -> Result<(), String>,
-) -> Result<(), String> {
-    let parent = path
-        .parent()
-        .ok_or_else(|| format!("Path has no parent: {}", path.to_string_lossy()))?;
-    create_dir_all_with_retry(parent).map_err(|e| e.to_string())?;
+    before_publish: impl FnOnce() -> Result<(), FileError>,
+) -> Result<(), FileError> {
+    let parent = path.parent().ok_or_else(|| {
+        FileError::failed(format!("Path has no parent: {}", path.to_string_lossy()))
+    })?;
+    create_dir_all_with_retry(parent)?;
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     let tmp = temp_sibling(parent, &name);
 
     let nth_fault = nth_write_fault();
-    let write_result = (|| -> Result<(), String> {
+    let write_result = (|| -> Result<(), FileError> {
         let mut file = retry_windows_io(|| {
             fs::OpenOptions::new()
                 .write(true)
                 .create_new(true)
                 .open(&tmp)
-        })
-        .map_err(|e| e.to_string())?;
+        })?;
         if nth_fault == Some(false) {
-            return Err("injected atomic-write failure before publish".to_owned());
+            return Err(FileError::failed(
+                "injected atomic-write failure before publish",
+            ));
         }
         fail_if_requested(1)?;
-        file.write_all(content).map_err(|e| e.to_string())?;
+        file.write_all(content)?;
         fail_if_requested(2)?;
-        file.sync_all().map_err(|e| e.to_string())?;
+        file.sync_all()?;
         fail_if_requested(3)?;
         drop(file);
         copy_existing_permissions(path, &tmp);
@@ -792,13 +800,15 @@ pub(crate) fn atomic_write_bytes_checked(
         #[cfg(test)]
         run_before_replace_hook(path);
         before_publish()?;
-        atomic_rename_with_retry(&tmp, path).map_err(|e| e.to_string())?;
+        atomic_rename_with_retry(&tmp, path)?;
         if nth_fault == Some(true) {
             #[cfg(any(test, feature = "test-support"))]
             if ABORT_AT_FAULT.with(|abort| abort.get()) {
                 std::process::abort();
             }
-            return Err("injected atomic-write failure after publish".to_owned());
+            return Err(FileError::failed(
+                "injected atomic-write failure after publish",
+            ));
         }
         sync_parent_directory(parent)
     })();
@@ -813,9 +823,12 @@ pub(crate) fn atomic_write_bytes_checked(
 /// create_new reservation plus synced stream copy where hard links are absent.
 pub fn atomic_write_bytes_new(path: &Path, content: &[u8]) -> Result<(), AtomicCreateError> {
     let parent = path.parent().ok_or_else(|| {
-        AtomicCreateError::Other(format!("Path has no parent: {}", path.display()))
+        AtomicCreateError::Other(FileError::failed(format!(
+            "Path has no parent: {}",
+            path.display()
+        )))
     })?;
-    create_dir_all_with_retry(parent).map_err(|err| AtomicCreateError::Other(err.to_string()))?;
+    create_dir_all_with_retry(parent).map_err(|error| AtomicCreateError::Other(error.into()))?;
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     let tmp = temp_sibling(parent, &name);
 
@@ -826,11 +839,11 @@ pub fn atomic_write_bytes_new(path: &Path, content: &[u8]) -> Result<(), AtomicC
                 .create_new(true)
                 .open(&tmp)
         })
-        .map_err(|err| AtomicCreateError::Other(err.to_string()))?;
+        .map_err(|error| AtomicCreateError::Other(error.into()))?;
         file.write_all(content)
-            .map_err(|err| AtomicCreateError::Other(err.to_string()))?;
+            .map_err(|error| AtomicCreateError::Other(error.into()))?;
         file.sync_all()
-            .map_err(|err| AtomicCreateError::Other(err.to_string()))?;
+            .map_err(|error| AtomicCreateError::Other(error.into()))?;
         drop(file);
         publish_prepared_no_replace(&tmp, path)?;
         // The target is now safely published. A stale temp link is harmless,
@@ -853,7 +866,7 @@ pub fn atomic_copy_file_new(
     path: &Path,
     max_bytes: u64,
 ) -> Result<u64, AtomicCreateError> {
-    let reader = fs::File::open(source).map_err(|err| AtomicCreateError::Other(err.to_string()))?;
+    let reader = fs::File::open(source).map_err(|error| AtomicCreateError::Other(error.into()))?;
     atomic_copy_reader_new(reader, path, max_bytes, |_| {})
 }
 
@@ -866,9 +879,12 @@ pub fn atomic_copy_reader_new(
     before_publish: impl FnOnce(&Path),
 ) -> Result<u64, AtomicCreateError> {
     let parent = path.parent().ok_or_else(|| {
-        AtomicCreateError::Other(format!("Path has no parent: {}", path.display()))
+        AtomicCreateError::Other(FileError::failed(format!(
+            "Path has no parent: {}",
+            path.display()
+        )))
     })?;
-    create_dir_all_with_retry(parent).map_err(|err| AtomicCreateError::Other(err.to_string()))?;
+    create_dir_all_with_retry(parent).map_err(|error| AtomicCreateError::Other(error.into()))?;
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     let tmp = temp_sibling(parent, &name);
 
@@ -876,31 +892,31 @@ pub fn atomic_copy_reader_new(
         .write(true)
         .create_new(true)
         .open(&tmp)
-        .map_err(|err| AtomicCreateError::Other(err.to_string()))?;
+        .map_err(|error| AtomicCreateError::Other(error.into()))?;
     let copy_result = (|| -> Result<u64, AtomicCreateError> {
         let mut total_copied: u64 = 0;
         let mut buffer = [0u8; 64 * 1024];
         loop {
             let read_bytes = reader
                 .read(&mut buffer)
-                .map_err(|err| AtomicCreateError::Other(err.to_string()))?;
+                .map_err(|error| AtomicCreateError::Other(error.into()))?;
             if read_bytes == 0 {
                 break;
             }
             total_copied += read_bytes as u64;
             if total_copied > max_bytes {
-                return Err(AtomicCreateError::Other(format!(
+                return Err(AtomicCreateError::Other(FileError::failed(format!(
                     "File size exceeds maximum allowed limit ({max_bytes} bytes)"
-                )));
+                ))));
             }
             writer
                 .write_all(&buffer[..read_bytes])
-                .map_err(|err| AtomicCreateError::Other(err.to_string()))?;
+                .map_err(|error| AtomicCreateError::Other(error.into()))?;
         }
 
         writer
             .sync_all()
-            .map_err(|err| AtomicCreateError::Other(err.to_string()))?;
+            .map_err(|error| AtomicCreateError::Other(error.into()))?;
         drop(writer);
 
         before_publish(&tmp);

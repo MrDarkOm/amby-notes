@@ -13,6 +13,7 @@ use amby_sync_core::engine::icons_favorites::{is_portable_id, Kind};
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 
+use crate::file_error::FileError;
 use crate::{atomic_fs, paths};
 
 const KINDS: [Kind; 2] = [Kind::Icons, Kind::Favorites];
@@ -302,13 +303,15 @@ pub(crate) fn replace_checked(
     before: Option<&[u8]>,
     after: &[u8],
 ) -> Result<(), String> {
-    atomic_fs::atomic_write_bytes_checked(path, after, || {
-        if read_optional(path)?.as_deref() == before {
+    Ok(atomic_fs::atomic_write_bytes_checked(path, after, || {
+        if read_optional(path).map_err(FileError::failed)?.as_deref() == before {
             Ok(())
         } else {
-            Err("Workspace metadata changed before publication".into())
+            Err(FileError::failed(
+                "Workspace metadata changed before publication",
+            ))
         }
-    })
+    })?)
 }
 
 /// Destination keys changed by a folder move, used to undo only those rows.

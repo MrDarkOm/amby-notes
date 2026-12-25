@@ -20,6 +20,8 @@ pub enum MigrationError {
     Identity(String),
     NotAVault(String),
     Io(std::io::Error),
+    /// A path was refused, or a file was not read, locked or written.
+    File(crate::file_error::FileError),
     /// The sentence of a shared helper (path guard, atomic write, text lock, frontmatter).
     Helper(String),
 }
@@ -32,6 +34,7 @@ impl std::fmt::Display for MigrationError {
                 "An unfinished ID migration must be recovered first: {journal}"
             ),
             Self::Io(error) => write!(formatter, "{error}"),
+            Self::File(error) => write!(formatter, "{error}"),
             Self::Journal(sentence)
             | Self::UnsafePath(sentence)
             | Self::NoteChanged(sentence)
@@ -41,6 +44,12 @@ impl std::fmt::Display for MigrationError {
             | Self::NotAVault(sentence)
             | Self::Helper(sentence) => formatter.write_str(sentence),
         }
+    }
+}
+
+impl From<crate::file_error::FileError> for MigrationError {
+    fn from(error: crate::file_error::FileError) -> Self {
+        Self::File(error)
     }
 }
 
@@ -67,6 +76,7 @@ impl From<MigrationError> for StorageError {
     fn from(error: MigrationError) -> Self {
         let code = match &error {
             MigrationError::Io(error) => return StorageError::from_io(error),
+            MigrationError::File(error) => return error.clone().into(),
             MigrationError::Helper(sentence) => return sentence.as_str().into(),
             MigrationError::Unfinished(_) => StorageErrorCode::RecoveryRequired,
             MigrationError::UnsafePath(_) => StorageErrorCode::InvalidPath,

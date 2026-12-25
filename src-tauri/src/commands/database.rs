@@ -51,9 +51,11 @@ use crate::lock_util::LockExt;
 use crate::vault_context::VaultContext;
 use crate::watcher::WatcherState;
 
-/// `.map_err(failed("code"))` for a backend outside the database module that reports a sentence.
-pub(super) fn failed(code: &'static str) -> impl Fn(String) -> DatabaseError {
-    move |message| DatabaseError::failed(code, message)
+/// `.map_err(refused_file("code"))` for a path that was refused or a file that was not locked.
+pub(super) fn refused_file(
+    code: &'static str,
+) -> impl Fn(amby_core::file_error::FileError) -> DatabaseError {
+    move |error| DatabaseError::refused(code, error.into())
 }
 
 /// `.map_err(refused("code"))` for a refusal that carries its own reason.
@@ -376,14 +378,14 @@ pub fn create_database(
                 .as_deref()
                 .map(|path| crate::paths::confine(root, std::path::Path::new(path)))
                 .transpose()
-                .map_err(failed("invalidParentPath"))?
+                .map_err(refused_file("invalidParentPath"))?
                 .map(|path| path.to_string_lossy().to_string());
             request.note_path = request
                 .note_path
                 .as_deref()
                 .map(|path| crate::paths::confine(root, std::path::Path::new(path)))
                 .transpose()
-                .map_err(failed("invalidNotePath"))?
+                .map_err(refused_file("invalidNotePath"))?
                 .map(|path| path.to_string_lossy().to_string());
             if request.mode == crate::database::mutations::DatabaseCreateMode::Attached {
                 use amby_core::vault_tools::modules::{Module, Modules};
@@ -421,7 +423,7 @@ pub fn create_database_of_kind(
         |scope| {
             let root = &scope.active.root;
             let parent = crate::paths::confine(root, std::path::Path::new(&request.parent_path))
-                .map_err(failed("invalidParentPath"))?;
+                .map_err(refused_file("invalidParentPath"))?;
             let create = CreateDatabaseRequest {
                 expected_generation: request.expected_generation,
                 mode: crate::database::mutations::DatabaseCreateMode::Standalone,

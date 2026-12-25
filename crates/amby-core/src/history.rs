@@ -196,7 +196,7 @@ fn read_legacy_metadata(root: &Path) -> Vec<SnapshotMetadata> {
 
 fn history_lock(vault: &Path) -> Result<fs::File, String> {
     crate::paths::confine_rel_no_symlinks(vault, ".amby/history")?;
-    crate::paths::lock_vault_file(vault, ".amby/history/.lock")
+    Ok(crate::paths::lock_vault_file(vault, ".amby/history/.lock")?)
 }
 
 // A history read on a vault with no history must not create metadata. Use
@@ -266,10 +266,10 @@ fn write_manifest(root: &Path, manifest: &HistoryManifest) -> Result<(), String>
     }
     #[cfg(test)]
     MANIFEST_WRITES.with(|count| count.set(count.get() + 1));
-    frontmatter::atomic_write_bytes(
+    Ok(frontmatter::atomic_write_bytes(
         &manifest_path(root),
         &serde_json::to_vec_pretty(manifest).map_err(|error| error.to_string())?,
-    )
+    )?)
 }
 
 fn read_manifest(root: &Path) -> Result<Option<HistoryManifest>, String> {
@@ -847,6 +847,7 @@ pub(crate) fn snapshot_batch_before_write(
         .zip(&data)
         .try_for_each(|(snapshot, (_, bytes))| {
             frontmatter::atomic_write_bytes(&snapshot_data_path(&root, &snapshot.id), bytes)
+                .map_err(String::from)
         })
         .and_then(|()| write_manifest(&root, &manifest));
     if let Err(error) = published {
@@ -1035,7 +1036,7 @@ fn snapshot_before_write_with_id(
     if let Err(error) = frontmatter::atomic_write_bytes(&data_path, &current) {
         let cleanup = fs::remove_file(snapshot_journal_path(&root));
         return match cleanup {
-            Ok(()) => Err(error),
+            Ok(()) => Err(error.into()),
             Err(cleanup_error) => Err(format!(
                 "History snapshot write failed ({error}); recovery journal cleanup failed: {cleanup_error}"
             )),

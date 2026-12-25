@@ -116,7 +116,7 @@ pub fn import_asset(
             }
             Err(frontmatter::AtomicCreateError::Other(error)) => {
                 watcher_state.self_writes.cancel_prepared_write(&prepared);
-                return Err(error);
+                return Err(error.into());
             }
         }
     }
@@ -182,7 +182,7 @@ pub(crate) fn import_asset_bytes_inner(
             }
             Err(frontmatter::AtomicCreateError::Other(error)) => {
                 watcher_state.self_writes.cancel_prepared_write(&prepared);
-                return Err(error);
+                return Err(error.into());
             }
         }
     }

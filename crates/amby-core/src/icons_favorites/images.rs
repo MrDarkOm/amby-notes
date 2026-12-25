@@ -45,7 +45,10 @@ fn hash(bytes: &[u8]) -> String {
 }
 
 fn image_path(root: &Path, name: &str) -> Result<std::path::PathBuf, String> {
-    paths::confine_rel_no_symlinks(root, &format!(".amby/icon-images/{name}"))
+    Ok(paths::confine_rel_no_symlinks(
+        root,
+        &format!(".amby/icon-images/{name}"),
+    )?)
 }
 
 pub(super) fn store(root: &Path, value: &str) -> Result<String, String> {

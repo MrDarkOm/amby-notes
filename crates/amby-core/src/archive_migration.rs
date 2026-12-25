@@ -145,6 +145,12 @@ impl From<ArchiveError> for RunError {
     }
 }
 
+impl From<crate::file_error::FileError> for RunError {
+    fn from(error: crate::file_error::FileError) -> Self {
+        Self::Failed(error.message)
+    }
+}
+
 impl From<std::io::Error> for RunError {
     fn from(error: std::io::Error) -> Self {
         Self::Failed(error.to_string())

@@ -1549,7 +1549,10 @@ pub(crate) fn legacy_migration_outputs(content: &str, id: &str) -> Result<Vec<Ve
 }
 
 pub fn atomic_write(path: &Path, content: &str) -> Result<(), String> {
-    atomic_write_bytes(path, &text_bytes_for_write(path, content)?)
+    Ok(atomic_write_bytes(
+        path,
+        &text_bytes_for_write(path, content)?,
+    )?)
 }
 
 /// Return the exact bytes `atomic_write` will publish for an existing text

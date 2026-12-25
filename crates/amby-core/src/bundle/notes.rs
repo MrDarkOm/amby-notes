@@ -193,7 +193,7 @@ impl CreateNotePlan {
                 frontmatter::AtomicCreateError::AlreadyExists => {
                     format!("Note already exists: {}", path_string(&new_note))
                 }
-                frontmatter::AtomicCreateError::Other(error) => error,
+                frontmatter::AtomicCreateError::Other(error) => error.message,
             };
             if let Some(main_note) = promoted_main {
                 if let Err(rollback_error) = rollback_bundle_promotion(&parent_path, &main_note) {

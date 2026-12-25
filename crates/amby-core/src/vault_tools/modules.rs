@@ -489,11 +489,11 @@ fn publish(path: &Path, expected: &[u8], output: &[u8]) -> Result<(), &'static s
         if read_bytes(path).ok().flatten().as_deref() == Some(expected) {
             Ok(())
         } else {
-            Err(CONFLICT.into())
+            Err(crate::file_error::FileError::failed(CONFLICT))
         }
     })
     .map_err(|error| {
-        if error == CONFLICT {
+        if error.message == CONFLICT {
             CONFLICT
         } else {
             UNAVAILABLE

@@ -72,7 +72,7 @@ pub fn create_layer_impl(note_path: &Path, kind: &str) -> Result<LayerResult, St
                     ));
                 }
             }
-            return Err(error);
+            return Err(error.into());
         }
     }
 
@@ -261,7 +261,7 @@ fn create_drawing(kind: &DrawingKind, parent_path: &Path, name: &str) -> Result<
                 path_string(&path)
             ));
         }
-        Err(frontmatter::AtomicCreateError::Other(error)) => return Err(error),
+        Err(frontmatter::AtomicCreateError::Other(error)) => return Err(error.into()),
     }
     Ok(path)
 }
@@ -291,7 +291,7 @@ fn attach_drawing(kind: &DrawingKind, drawing_path: &Path) -> Result<FsMutationR
         Err(frontmatter::AtomicCreateError::AlreadyExists) => {
             return Err(format!("Note already exists: {}", path_string(&note_path)));
         }
-        Err(frontmatter::AtomicCreateError::Other(error)) => return Err(error),
+        Err(frontmatter::AtomicCreateError::Other(error)) => return Err(error.into()),
     }
     let (main_note, mut path_changes) = match ensure_bundle_path(&note_path) {
         Ok(result) => result,

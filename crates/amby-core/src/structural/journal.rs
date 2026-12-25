@@ -10,6 +10,7 @@ use sha2::{Digest, Sha256};
 use unicode_normalization::UnicodeNormalization;
 use walkdir::WalkDir;
 
+use crate::file_error::FileError;
 use crate::{atomic_fs, durable, history};
 
 #[path = "journal_error.rs"]
@@ -337,13 +338,15 @@ fn apply(root: &Path, step: &Step) -> Result<(), JournalError> {
             history::snapshot_before_structural_write(root, &path, after.as_bytes(), snapshot)?;
             let unchanged = || {
                 if read_text(&path)
-                    .map_err(|error| error.to_string())?
+                    .map_err(|error| FileError::failed(error.to_string()))?
                     .as_deref()
                     == Some(before)
                 {
                     Ok(())
                 } else {
-                    Err(JournalError::ChangedBeforePublication.to_string())
+                    Err(FileError::failed(
+                        JournalError::ChangedBeforePublication.to_string(),
+                    ))
                 }
             };
             Ok(atomic_fs::atomic_write_bytes_checked(

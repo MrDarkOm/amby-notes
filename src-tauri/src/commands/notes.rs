@@ -299,7 +299,7 @@ pub fn save_conflict_copy(
             }
             Err(frontmatter::AtomicCreateError::Other(error)) => {
                 watcher_state.self_writes.cancel_prepared_write(&prepared);
-                return Err(error);
+                return Err(error.into());
             }
         }
     }

@@ -242,9 +242,9 @@ impl Edit {
                 .map_err(|_| "historyFailed")?
                 .ok_or("revisionConflict")?;
         atomic_fs::atomic_write_bytes_checked(&self.path, self.after.as_bytes(), || {
-            unchanged().map_err(str::to_owned)
+            unchanged().map_err(crate::file_error::FileError::failed)
         })
-        .map_err(|error| match error.as_str() {
+        .map_err(|error| match error.message.as_str() {
             "revisionConflict" => "revisionConflict",
             "accessDenied" => "accessDenied",
             _ => "unavailable",

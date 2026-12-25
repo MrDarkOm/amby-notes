@@ -9,6 +9,7 @@ pub mod bundle;
 pub mod cli_ipc;
 pub mod database;
 pub mod desktop_launch;
+pub mod file_error;
 pub mod frontmatter;
 pub mod history;
 pub mod icons_favorites;

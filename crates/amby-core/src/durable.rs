@@ -6,6 +6,7 @@
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
+use crate::file_error::{FileError, FileErrorKind};
 use crate::frontmatter::{self, AtomicCreateError};
 
 /// Operation IDs become file names, so they are restricted to a portable subset.
@@ -30,8 +31,8 @@ pub(crate) fn valid_revision(value: &str) -> bool {
 pub(crate) fn relative_components<'a>(
     relative: &'a str,
     label: &str,
-) -> Result<Vec<&'a str>, String> {
-    let unsafe_path = || format!("Unsafe path in {label} journal");
+) -> Result<Vec<&'a str>, FileError> {
+    let unsafe_path = || FileError::unsafe_path(format!("Unsafe path in {label} journal"));
     if relative.is_empty()
         || relative.contains('\\')
         || Path::new(relative)
@@ -53,60 +54,63 @@ pub(crate) fn relative_components<'a>(
 /// Joins `relative` under `vault`, rejecting symlinks anywhere on the way
 /// (including aliases that stay inside the vault) and paths that canonicalize
 /// elsewhere.
-pub fn guarded_path(vault: &Path, relative: &str, label: &str) -> Result<PathBuf, String> {
+pub fn guarded_path(vault: &Path, relative: &str, label: &str) -> Result<PathBuf, FileError> {
     let mut path = vault.to_path_buf();
     for component in relative_components(relative, label)? {
         path.push(component);
         match fs::symlink_metadata(&path) {
             Ok(metadata) if metadata.file_type().is_symlink() => {
-                return Err(format!("Symlink in {label} path"));
+                return Err(FileError::unsafe_path(format!("Symlink in {label} path")));
             }
             Ok(_) => {}
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-            Err(error) => return Err(error.to_string()),
+            Err(error) => return Err(error.into()),
         }
     }
     if crate::paths::confine(vault, &path)? != path {
-        return Err(format!("{label} path changed"));
+        return Err(FileError::unsafe_path(format!("{label} path changed")));
     }
     Ok(path)
 }
 
 /// Inverse of [`guarded_path`]: a vault-relative `/`-joined string.
-pub fn relative_string(vault: &Path, path: &Path, label: &str) -> Result<String, String> {
+pub fn relative_string(vault: &Path, path: &Path, label: &str) -> Result<String, FileError> {
     let relative = path
         .strip_prefix(vault)
-        .map_err(|_| format!("{label} path is outside the vault"))?;
+        .map_err(|_| FileError::unsafe_path(format!("{label} path is outside the vault")))?;
     let parts = relative
         .components()
         .map(|component| match component {
             Component::Normal(name) => name
                 .to_str()
-                .ok_or_else(|| format!("Non-UTF-8 {label} path")),
-            _ => Err(format!("Unsafe {label} path")),
+                .ok_or_else(|| FileError::unsafe_path(format!("Non-UTF-8 {label} path"))),
+            _ => Err(FileError::unsafe_path(format!("Unsafe {label} path"))),
         })
         .collect::<Result<Vec<_>, _>>()?;
     Ok(parts.join("/"))
 }
 
 /// Creates a file that must not exist yet (no-replace).
-pub(crate) fn create_new(path: &Path, bytes: &[u8], label: &str) -> Result<(), String> {
+pub(crate) fn create_new(path: &Path, bytes: &[u8], label: &str) -> Result<(), FileError> {
     match frontmatter::atomic_write_bytes_new(path, bytes) {
         Ok(()) => Ok(()),
-        Err(AtomicCreateError::AlreadyExists) => Err(format!("{label} file already exists")),
+        Err(AtomicCreateError::AlreadyExists) => Err(FileError::new(
+            FileErrorKind::AlreadyExists,
+            format!("{label} file already exists"),
+        )),
         Err(AtomicCreateError::Other(error)) => Err(error),
     }
 }
 
 #[cfg(unix)]
-pub(crate) fn sync_directory(path: &Path) -> Result<(), String> {
+pub(crate) fn sync_directory(path: &Path) -> Result<(), FileError> {
     fs::File::open(path)
         .and_then(|directory| directory.sync_all())
-        .map_err(|error| error.to_string())
+        .map_err(FileError::from)
 }
 
 #[cfg(not(unix))]
-pub(crate) fn sync_directory(_path: &Path) -> Result<(), String> {
+pub(crate) fn sync_directory(_path: &Path) -> Result<(), FileError> {
     // Match the cross-platform atomic-write helper's directory-sync policy.
     Ok(())
 }
@@ -170,6 +174,7 @@ mod tests {
         create_new(&file, b"one", "Test").unwrap();
         assert!(create_new(&file, b"two", "Test")
             .unwrap_err()
+            .message
             .contains("already exists"));
         assert_eq!(fs::read(&file).unwrap(), b"one");
         sync_directory(&vault).unwrap();

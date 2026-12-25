@@ -2,6 +2,7 @@
 //! about it; the sentences are for the logs and may name a file.
 
 use crate::atomic_fs::ReplaceError;
+use crate::file_error::FileError;
 use crate::storage_error::{StorageError, StorageErrorCode};
 
 #[derive(Debug)]
@@ -19,13 +20,16 @@ pub enum IndexError {
     Unscannable(String),
     /// Another program wrote the note between reading and writing it.
     NoteChanged(String),
-    /// The sentence of a shared helper (path guard, history, atomic write, frontmatter).
+    /// A path was refused, or a file was not read, locked or written.
+    File(FileError),
+    /// The sentence of a shared helper (history, frontmatter).
     Helper(String),
 }
 
 impl std::fmt::Display for IndexError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::File(error) => write!(formatter, "{error}"),
             Self::Sqlite(error) => write!(formatter, "{error}"),
             Self::Io(error) => write!(formatter, "{error}"),
             Self::NoteNotFound(id) => write!(formatter, "Note not found: {id}"),
@@ -47,6 +51,12 @@ impl From<rusqlite::Error> for IndexError {
 impl From<std::io::Error> for IndexError {
     fn from(error: std::io::Error) -> Self {
         Self::Io(error)
+    }
+}
+
+impl From<FileError> for IndexError {
+    fn from(error: FileError) -> Self {
+        Self::File(error)
     }
 }
 
@@ -84,7 +94,7 @@ impl From<ReplaceError> for IndexError {
     fn from(error: ReplaceError) -> Self {
         match error {
             ReplaceError::Changed => Self::NoteChanged(error.to_string()),
-            ReplaceError::Failed(sentence) => Self::Helper(sentence),
+            ReplaceError::Failed(error) => Self::File(error),
         }
     }
 }
@@ -99,6 +109,7 @@ impl From<IndexError> for String {
 impl From<IndexError> for StorageError {
     fn from(error: IndexError) -> Self {
         let code = match &error {
+            IndexError::File(error) => return error.clone().into(),
             IndexError::Io(error) => return StorageError::from_io(error),
             IndexError::Helper(sentence) => return sentence.as_str().into(),
             IndexError::NoteNotFound(_) => StorageErrorCode::NotFound,

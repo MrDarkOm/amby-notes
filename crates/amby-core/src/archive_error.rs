@@ -23,6 +23,8 @@ pub enum ArchiveError {
     /// The rules of the trash, which the archive shares for what may be removed at all.
     Trash(TrashError),
     Io(std::io::Error),
+    /// A path was refused, or a file was not read, locked or written.
+    File(crate::file_error::FileError),
     Json(serde_json::Error),
     /// The path guards, the atomic writes and the system trash still report a sentence.
     Helper(String),
@@ -47,6 +49,7 @@ impl fmt::Display for ArchiveError {
             Self::NoPlaceToReturn => "The archived item has no place to return to",
             Self::Trash(error) => return error.fmt(f),
             Self::Io(error) => return error.fmt(f),
+            Self::File(error) => return error.fmt(f),
             Self::Json(error) => return error.fmt(f),
             Self::Helper(sentence) => sentence,
         };
@@ -59,6 +62,12 @@ impl std::error::Error for ArchiveError {}
 impl From<TrashError> for ArchiveError {
     fn from(error: TrashError) -> Self {
         Self::Trash(error)
+    }
+}
+
+impl From<crate::file_error::FileError> for ArchiveError {
+    fn from(error: crate::file_error::FileError) -> Self {
+        Self::File(error)
     }
 }
 

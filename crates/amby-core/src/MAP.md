@@ -83,6 +83,7 @@ read the [vault format](../../../docs/vault-format.md) and
 **Shared**
 
 - [model.rs](model.rs) — Types that cross IPC
+- [file_error.rs](file_error.rs) — Why a path was refused or a file was not written
 - [storage_error.rs](storage_error.rs) — Error codes the interface gets
 - [lock_util.rs](lock_util.rs) — Locks after a panic
 - [scale_bench_fixture.rs](scale_bench_fixture.rs) — Vaults for the benchmarks → [tests](../../../tests/MAP.md)

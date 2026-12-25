@@ -52,7 +52,13 @@ impl From<ExternalErrorCode> for ExternalError {
     }
 }
 
-/// The path guard and the open vault still answer with a sentence.
+impl From<amby_core::file_error::FileError> for ExternalError {
+    fn from(error: amby_core::file_error::FileError) -> Self {
+        Self::failed(error.message)
+    }
+}
+
+/// The open vault still answers with a sentence.
 impl From<String> for ExternalError {
     fn from(detail: String) -> Self {
         Self::failed(detail)

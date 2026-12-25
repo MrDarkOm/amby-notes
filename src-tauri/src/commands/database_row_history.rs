@@ -5,7 +5,7 @@
 //! cleaned by that one path and no second deletion exists.
 use std::path::PathBuf;
 
-use crate::commands::database::failed;
+use crate::commands::database::refused_file;
 use crate::commands::mutations::delete_item_locked;
 use crate::database::history::{DatabaseCreatedRow, DatabaseHistoryState, DatabaseUndoRedoResult};
 use crate::database::model::DatabaseError;
@@ -76,9 +76,9 @@ pub(crate) fn undo_created_row_with(
     }
     let root = context
         .root()
-        .map_err(failed("undoDatabaseMutationFailed"))?;
+        .map_err(|sentence| DatabaseError::failed("undoDatabaseMutationFailed", sentence))?;
     let _text_write =
-        crate::paths::lock_text_write(&root).map_err(failed("undoDatabaseMutationFailed"))?;
+        crate::paths::lock_text_write(&root).map_err(refused_file("undoDatabaseMutationFailed"))?;
     let unsaved: Vec<PathBuf> = unsaved_paths.iter().map(PathBuf::from).collect();
     // Twice: the second look is immediately before the move, so an edit that landed while the
     // first one ran is still seen. A rename into the trash cannot lose a later edit either: the
@@ -102,7 +102,7 @@ pub(crate) fn undo_created_row_with(
         row.path.to_string_lossy().into_owned(),
         restorable(mode),
     )
-    .map_err(failed("undoDatabaseMutationFailed"))?;
+    .map_err(|sentence| DatabaseError::failed("undoDatabaseMutationFailed", sentence))?;
     history.finish_row_undo(database_id);
     Ok((
         history.result(database_id, vec![row.note_id.clone()], None),
@@ -120,7 +120,7 @@ pub(crate) fn redo_created_row(
     row: &DatabaseCreatedRow,
 ) -> Result<DatabaseUndoRedoResult, DatabaseError> {
     let _text_write = crate::paths::lock_text_write(&scope.active.root)
-        .map_err(failed("redoDatabaseMutationFailed"))?;
+        .map_err(refused_file("redoDatabaseMutationFailed"))?;
     let restored = redo_row(&scope.active.root, &watcher.self_writes, database_id, row)
         .map_err(|error| DatabaseError::refused("redoDatabaseMutationFailed", error))?;
     match restored {

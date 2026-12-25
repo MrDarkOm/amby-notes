@@ -65,7 +65,10 @@ pub(super) fn write_session(root: &Path, contents: &str) -> Result<(), String> {
 }
 
 fn mark(path: &Path, status: &str) -> Result<(), String> {
-    atomic_fs::atomic_write_bytes(path, format!("{{\"status\":\"{status}\"}}\n").as_bytes())
+    Ok(atomic_fs::atomic_write_bytes(
+        path,
+        format!("{{\"status\":\"{status}\"}}\n").as_bytes(),
+    )?)
 }
 
 pub(super) fn run(root: &Path) -> Result<(), String> {

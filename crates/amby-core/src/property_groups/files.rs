@@ -427,9 +427,9 @@ fn put_line(
     line: Option<&str>,
 ) -> Result<bool, ReplaceError> {
     if read.is_some_and(|file| file.classified.has_bad()) {
-        return Err(ReplaceError::Failed(
-            "The file has a line that cannot be used; nothing is written".to_string(),
-        ));
+        return Err(ReplaceError::Failed(crate::file_error::FileError::failed(
+            "The file has a line that cannot be used; nothing is written",
+        )));
     }
     let classified = read.map_or_else(Classified::empty, |file| file.classified.clone());
     let before = read.map(|file| file.bytes.as_slice());
@@ -464,7 +464,7 @@ fn put_line(
         // removal is as safe as any other edit, and then the file goes (З4, З50).
         replace_bytes(vault, path, before, &content)?;
         if fs::read(path).is_ok_and(|now| now == content) {
-            fs::remove_file(path).map_err(|error| ReplaceError::Failed(error.to_string()))?;
+            fs::remove_file(path).map_err(|error| ReplaceError::Failed(error.into()))?;
         }
         return Ok(true);
     }

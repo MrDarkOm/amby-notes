@@ -106,6 +106,12 @@ impl From<serde_json::Error> for PackageError {
     }
 }
 
+impl From<amby_core::file_error::FileError> for PackageError {
+    fn from(error: amby_core::file_error::FileError) -> Self {
+        Self::Helper(error.message)
+    }
+}
+
 impl From<String> for PackageError {
     fn from(sentence: String) -> Self {
         Self::Helper(sentence)

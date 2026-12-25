@@ -1,3 +1,4 @@
+use crate::file_error::FileError;
 use crate::vault_context::VaultContext;
 use std::ffi::OsString;
 use std::fs;
@@ -16,14 +17,17 @@ pub type VaultScope = VaultContext;
 /// escapes but cannot eliminate a post-check symlink-swap (TOCTOU) race. Evaluate
 /// a cross-platform directory-handle API such as `cap-std`; Unix-only `openat`
 /// is not sufficient for the Windows target.
-pub fn confine(vault: &Path, candidate: &Path) -> Result<PathBuf, String> {
+pub fn confine(vault: &Path, candidate: &Path) -> Result<PathBuf, FileError> {
     // Reject traversal syntactically before Win32 interprets a verbatim path.
     // Otherwise '\\?\...\..' can fail as an opaque OS error before scoping.
     if candidate
         .components()
         .any(|part| matches!(part, std::path::Component::ParentDir))
     {
-        return Err(format!("Path escapes vault: {}", candidate.display()));
+        return Err(FileError::unsafe_path(format!(
+            "Path escapes vault: {}",
+            candidate.display()
+        )));
     }
     #[cfg(windows)]
     for component in candidate.components() {
@@ -38,13 +42,15 @@ pub fn confine(vault: &Path, candidate: &Path) -> Result<PathBuf, String> {
                 || name.ends_with(['.', ' '])
                 || name.contains([':', '<', '>', '"', '|', '?', '*'])
             {
-                return Err(format!("Invalid Windows path component: {name}"));
+                return Err(FileError::unsafe_path(format!(
+                    "Invalid Windows path component: {name}"
+                )));
             }
         }
     }
-    let vault_real = vault
-        .canonicalize()
-        .map_err(|e| format!("Vault not accessible ({}): {e}", vault.display()))?;
+    let vault_real = vault.canonicalize().map_err(|error| {
+        FileError::from(error).context(format!("Vault not accessible ({})", vault.display()))
+    })?;
 
     let mut existing = candidate.to_path_buf();
     let mut tail: Vec<OsString> = Vec::new();
@@ -59,12 +65,15 @@ pub fn confine(vault: &Path, candidate: &Path) -> Result<PathBuf, String> {
         }
     }
 
-    let mut resolved = existing
-        .canonicalize()
-        .map_err(|e| format!("Path not accessible ({}): {e}", existing.display()))?;
+    let mut resolved = existing.canonicalize().map_err(|error| {
+        FileError::from(error).context(format!("Path not accessible ({})", existing.display()))
+    })?;
     for name in tail.iter().rev() {
         if name == ".." {
-            return Err(format!("Path escapes vault: {}", candidate.display()));
+            return Err(FileError::unsafe_path(format!(
+                "Path escapes vault: {}",
+                candidate.display()
+            )));
         }
         if name == "." {
             continue;
@@ -75,27 +84,35 @@ pub fn confine(vault: &Path, candidate: &Path) -> Result<PathBuf, String> {
     if resolved.starts_with(&vault_real) {
         Ok(resolved)
     } else {
-        Err(format!("Path escapes vault: {}", candidate.display()))
+        Err(FileError::unsafe_path(format!(
+            "Path escapes vault: {}",
+            candidate.display()
+        )))
     }
 }
 
 /// Guard a raw path against the active vault scope (managed state).
-pub fn guard(context: &VaultContext, candidate: &str) -> Result<PathBuf, String> {
-    confine(&context.root()?, Path::new(candidate))
+pub fn guard(context: &VaultContext, candidate: &str) -> Result<PathBuf, FileError> {
+    confine(
+        &context.root().map_err(FileError::failed)?,
+        Path::new(candidate),
+    )
 }
 
 /// Resolve a *relative* path `rel` under `root` and verify it stays inside.
 /// `root` must already exist (callers create it first). Rejects absolute paths
 /// and `..` traversal — used by the app-data / vault-meta storage commands where
 /// the webview supplies only a relative file name (e.g. `blocks/<id>.json`).
-pub fn confine_rel(root: &Path, rel: &str) -> Result<PathBuf, String> {
+pub fn confine_rel(root: &Path, rel: &str) -> Result<PathBuf, FileError> {
     let rel_path = Path::new(rel);
     if rel_path.has_root()
         || rel_path
             .components()
             .any(|part| matches!(part, std::path::Component::Prefix(_)))
     {
-        return Err(format!("Path must be relative: {rel}"));
+        return Err(FileError::unsafe_path(format!(
+            "Path must be relative: {rel}"
+        )));
     }
     confine(root, &root.join(rel_path))
 }
@@ -104,24 +121,28 @@ pub fn confine_rel(root: &Path, rel: &str) -> Result<PathBuf, String> {
 /// components before canonicalization; the selected root itself may be an OS
 /// alias (for example /var on macOS). Like `confine`, this is not a protection
 /// against another process replacing a directory after the check.
-pub fn confine_rel_no_symlinks(root: &Path, rel: &str) -> Result<PathBuf, String> {
-    let root = root.canonicalize().map_err(|error| error.to_string())?;
+pub fn confine_rel_no_symlinks(root: &Path, rel: &str) -> Result<PathBuf, FileError> {
+    let root = root.canonicalize()?;
     let mut candidate = root.clone();
     if rel.is_empty() {
-        return Err("Path must not be empty".into());
+        return Err(FileError::unsafe_path("Path must not be empty"));
     }
     for component in Path::new(rel).components() {
         let std::path::Component::Normal(name) = component else {
-            return Err(format!("Unsafe relative path: {rel}"));
+            return Err(FileError::unsafe_path(format!(
+                "Unsafe relative path: {rel}"
+            )));
         };
         candidate.push(name);
         match std::fs::symlink_metadata(&candidate) {
             Ok(metadata) if metadata.file_type().is_symlink() => {
-                return Err(format!("Symbolic links are not allowed: {rel}"));
+                return Err(FileError::unsafe_path(format!(
+                    "Symbolic links are not allowed: {rel}"
+                )));
             }
             Ok(_) => {}
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-            Err(error) => return Err(error.to_string()),
+            Err(error) => return Err(error.into()),
         }
     }
     confine(&root, &candidate)
@@ -129,32 +150,29 @@ pub fn confine_rel_no_symlinks(root: &Path, rel: &str) -> Result<PathBuf, String
 
 /// A private advisory lock shared by cooperating Amby processes. Keep the
 /// empty lock file in place so all holders refer to the same filesystem entry.
-pub(crate) fn lock_vault_file(vault: &Path, relative: &str) -> Result<fs::File, String> {
+pub(crate) fn lock_vault_file(vault: &Path, relative: &str) -> Result<fs::File, FileError> {
     let file = open_vault_lock(vault, relative)?;
-    file.lock().map_err(|error| error.to_string())?;
+    file.lock()?;
     Ok(file)
 }
 
-pub(crate) fn open_vault_lock(vault: &Path, relative: &str) -> Result<fs::File, String> {
+pub(crate) fn open_vault_lock(vault: &Path, relative: &str) -> Result<fs::File, FileError> {
     let path = confine_rel_no_symlinks(vault, relative)?;
-    let parent = path.parent().ok_or("Lock path has no parent")?;
-    fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+    let parent = path
+        .parent()
+        .ok_or_else(|| FileError::failed("Lock path has no parent"))?;
+    fs::create_dir_all(parent)?;
     if fs::symlink_metadata(&path).is_ok_and(|metadata| !metadata.is_file()) {
-        return Err("Vault lock is not a file".into());
+        return Err(FileError::failed("Vault lock is not a file"));
     }
     let file = fs::OpenOptions::new()
         .read(true)
         .write(true)
         .create(true)
         .truncate(false)
-        .open(path)
-        .map_err(|error| error.to_string())?;
-    if !file
-        .metadata()
-        .map_err(|error| error.to_string())?
-        .is_file()
-    {
-        return Err("Vault lock is not a file".into());
+        .open(path)?;
+    if !file.metadata()?.is_file() {
+        return Err(FileError::failed("Vault lock is not a file"));
     }
     Ok(file)
 }
@@ -205,10 +223,12 @@ fn lock_key(vault: &Path) -> PathBuf {
 /// Coordinate simple text writes with the desktop save revision check. Every writer of a note or
 /// of a synced file holds it from its last look at the file until the replacement: the desktop,
 /// the CLI, MCP and sync are kept apart by nothing else (`mutation_gate` is one process only).
-pub fn lock_text_write(vault: &Path) -> Result<TextWriteLock, String> {
+pub fn lock_text_write(vault: &Path) -> Result<TextWriteLock, FileError> {
     if holds_text_write(vault) {
         // Waiting for ourselves would hang the operation for good.
-        return Err("The text lock is held by this operation already".to_owned());
+        return Err(FileError::failed(
+            "The text lock is held by this operation already",
+        ));
     }
     Ok(TextWriteLock::new(
         vault,
@@ -218,7 +238,7 @@ pub fn lock_text_write(vault: &Path) -> Result<TextWriteLock, String> {
 
 /// [`lock_text_write`] for code that also runs inside an operation holding the lock: `None` when
 /// this thread has it already.
-pub fn hold_text_write(vault: &Path) -> Result<Option<TextWriteLock>, String> {
+pub fn hold_text_write(vault: &Path) -> Result<Option<TextWriteLock>, FileError> {
     if holds_text_write(vault) {
         return Ok(None);
     }
@@ -231,12 +251,12 @@ fn holds_text_write(vault: &Path) -> bool {
 }
 
 /// An index transaction must never wait for a writer that may need SQLite.
-pub(crate) fn try_lock_text_write(vault: &Path) -> Result<Option<TextWriteLock>, String> {
+pub(crate) fn try_lock_text_write(vault: &Path) -> Result<Option<TextWriteLock>, FileError> {
     let file = open_vault_lock(vault, TEXT_LOCK)?;
     match file.try_lock() {
         Ok(()) => Ok(Some(TextWriteLock::new(vault, file))),
         Err(fs::TryLockError::WouldBlock) => Ok(None),
-        Err(fs::TryLockError::Error(error)) => Err(error.to_string()),
+        Err(fs::TryLockError::Error(error)) => Err(error.into()),
     }
 }
 

@@ -383,7 +383,7 @@ fn migrations_dir(vault: &Path) -> PathBuf {
 fn write_new(path: &Path, bytes: &[u8]) -> Result<(), String> {
     match frontmatter::atomic_write_bytes_new(path, bytes) {
         Ok(()) | Err(frontmatter::AtomicCreateError::AlreadyExists) => Ok(()),
-        Err(frontmatter::AtomicCreateError::Other(error)) => Err(error),
+        Err(frontmatter::AtomicCreateError::Other(error)) => Err(error.into()),
     }
 }
 

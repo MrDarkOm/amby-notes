@@ -14,7 +14,7 @@ fn atomic_write_failure_at_each_phase_keeps_original_and_cleans_temp() {
         fs::write(&path, "original").unwrap();
         FAIL_ATOMIC_WRITE_STAGE.with(|requested| requested.set(stage));
         let error = atomic_write_bytes(&path, b"replacement").unwrap_err();
-        assert!(error.contains("injected"));
+        assert!(error.message.contains("injected"));
         assert_eq!(fs::read_to_string(&path).unwrap(), "original");
         assert_eq!(fs::read_dir(&dir).unwrap().count(), 1, "stage {stage}");
     }

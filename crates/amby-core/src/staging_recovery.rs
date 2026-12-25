@@ -382,7 +382,7 @@ pub fn restore_recovered_staging_copy(root: &Path, id: &str) -> Result<String, S
                 });
             }
             Err(atomic_fs::AtomicCreateError::AlreadyExists) => continue,
-            Err(atomic_fs::AtomicCreateError::Other(error)) => return Err(error),
+            Err(atomic_fs::AtomicCreateError::Other(error)) => return Err(error.into()),
         }
     }
     Err("No free name for the recovered copy".to_string())

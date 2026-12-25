@@ -13,6 +13,7 @@ use super::model::{ProjectError, WorkshopSummary, WORKSHOP_FILE_NAME};
 use crate::atomic_fs::atomic_write_bytes_checked;
 use crate::database::format::raw_revision;
 use crate::durable::guarded_path;
+use crate::file_error::FileError;
 
 mod preview;
 
@@ -217,12 +218,12 @@ pub(super) fn publish(path: &Path, previous: &str, next: &Registry) -> Result<()
     let revision = raw_revision(&bytes);
     let result = atomic_write_bytes_checked(path, &bytes, || {
         let actual = read_registry(path)
-            .map_err(|error| error.to_string())?
+            .map_err(|error| FileError::failed(error.to_string()))?
             .revision;
         if actual == previous {
             Ok(())
         } else {
-            Err("Import registry changed".into())
+            Err(FileError::failed("Import registry changed"))
         }
     });
     if let Err(error) = result {

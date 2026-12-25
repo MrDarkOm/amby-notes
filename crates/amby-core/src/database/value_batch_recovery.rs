@@ -755,7 +755,7 @@ impl BatchRecovery {
                 crate::atomic_fs::ReplaceError::Changed => {
                     format!("record changed meanwhile: {}", path.display())
                 }
-                crate::atomic_fs::ReplaceError::Failed(error) => error,
+                crate::atomic_fs::ReplaceError::Failed(error) => error.message,
             };
             // A write that reports an error may still have published its bytes.
             let attempted = if changed { index } else { index + 1 };

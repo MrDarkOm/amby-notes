@@ -22,6 +22,8 @@ pub enum TrashError {
     NoParent,
     UnsafePreviewPath,
     Io(std::io::Error),
+    /// A path was refused, or a file was not read, locked or written.
+    File(crate::file_error::FileError),
     Json(serde_json::Error),
     #[cfg(any(test, feature = "test-support"))]
     Clock(std::time::SystemTimeError),
@@ -58,6 +60,7 @@ impl fmt::Display for TrashError {
                 );
             }
             Self::Io(error) => return error.fmt(f),
+            Self::File(error) => return error.fmt(f),
             Self::Json(error) => return error.fmt(f),
             #[cfg(any(test, feature = "test-support"))]
             Self::Clock(error) => return error.fmt(f),
@@ -68,6 +71,12 @@ impl fmt::Display for TrashError {
 }
 
 impl std::error::Error for TrashError {}
+
+impl From<crate::file_error::FileError> for TrashError {
+    fn from(error: crate::file_error::FileError) -> Self {
+        Self::File(error)
+    }
+}
 
 impl From<std::io::Error> for TrashError {
     fn from(error: std::io::Error) -> Self {
