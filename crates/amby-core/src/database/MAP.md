@@ -3,9 +3,15 @@
 Owns database files, queries and projections. See [commands/database.rs](../../../../src-tauri/src/commands/database.rs); frontend contracts are in
 [storage/database-port.ts](../../../../src/lib/storage/database-port.ts).
 
+Details: [writes and recovery](mutations/MAP.md), [projection, queries, formulas and rollups](projection/MAP.md).
+
+## Files
+
 - **Domain/IPC types** — [model.rs](model.rs)
-- **Failure reasons (stable codes for the UI)** — [failure.rs](failure.rs): `FailureReason`, `Refusal` (typed, preferred), `classify` (text fallback); see docs/database-runtime.md §12
+- **Failure reasons (stable codes for the UI)** — [failure.rs](failure.rs): `FailureReason`, `Refusal` (typed, preferred), `classify` (tests only); see docs/database-runtime.md §12
 - **Parse/validation/discovery** — [format.rs](format.rs) ([YAML values](format/frontmatter_values.rs)), [validation.rs](validation.rs), [discovery.rs](discovery.rs)
+- **Agent guide** — [agent_guide.rs](agent_guide.rs)
+- **Watcher events of databases** — [events.rs](events.rs)
 - **Schema/value mutations and write coordination** — [mutations/](mutations/) (one module per kind), [mutation_state.rs](mutation_state.rs)
 - **Rows (create, duplicate → `Refusal`) and attachments** — [rows.rs](rows.rs), [assets.rs](assets.rs)
 - **Saved view operations** — [views.rs](views.rs)
@@ -25,24 +31,10 @@ Owns database files, queries and projections. See [commands/database.rs](../../.
 - **Lists the UI reads from the projection (database list, note context, properties, options)** — [summary.rs](summary.rs)
 - **Database list** — `discover_database_listing` (database folders only) in [discovery.rs](discovery.rs)
 
-`mutations/` keeps a flat public surface (`database::mutations::*`, re-exported from `mod.rs`):
-`types.rs` request/result types; `create.rs` create/rename database; `property_create.rs`,
-`property_type.rs`, `property_edit.rs` (rename, delete, reorder), `property_config.rs`,
-`property_options.rs` property schema edits; `relation_schema.rs` relation config helpers;
-`relation_value.rs` + `relation_write.rs` relation value updates and their rollback;
-`value_batch.rs` value batches; `durable_values.rs` the "no stored values" guard;
-`support.rs` JSON/path helpers (index = hint). Tests under `mutations/tests/` follow the same names;
-`common.rs` holds fixtures shared by several of them.
+## Rules
 
 Read the [database format](../../../../docs/database-format.md), [vault format](../../../../docs/vault-format.md) and
 [database runtime](../../../../docs/database-runtime.md); confirm in `format.rs`.
-
-Before a watcher-driven projection refresh or rebuild, pending note-index changes are
-consumed first (`ActiveVault::refresh_pending_index`): projection membership depends on
-the note index and can otherwise omit newly received notes.
-Rebuilds freeze per database (`frozen_database_ids`); errors outside containers don't.
-Row/property commands use `DatabaseScope::rebuild_databases_or_warn` (changed database + relation
-closure; unprovable → full).
 
 `src-tauri/src/commands/database.rs` is a thin boundary: a writing command is one `run_database_mutation` call whose body
 does the durable write and then refreshes through the `DatabaseScope` (`rebuild_or_warn`, `refresh_views`,
@@ -59,93 +51,7 @@ mutations; see the formula failure contract in
 [engineering.md](../../../../docs/engineering.md). Keep vault generation, operation
 IDs, mutation locking and transaction boundaries coordinated across the command.
 
-`update_database_property_config` in `mutations/property_config.rs` edits the settings of a Number, Date or
-Formula property (display formats are free; a date's time and range wait for its values to be
-clear). `update_database_property_options` in `mutations/property_options.rs` replaces a Select, Multi-select
-or Status option list in the manifest only (IDs kept, snapshot first);
-a renamed option keeps its old name as an alias (records store names). It never
-rewrites records: a removed option stays in values as a diagnostic name.
-
-`create_database` generates IDs. Repeatable callers pass `PlannedDatabaseIds` to
-`create_database_with_ids` and recompute `new_database_manifest_bytes` to recognize
-untouched manifests. `build_new_property` accepts `PlannedPropertyIds`.
-`rows::create_database_row_with_values` seeds a new row.
-[kinds.rs](mutations/kinds.rs) defines task boards. The [agent guide](agent_guide.rs)
-recognizes localized session names checked by [its parity test](agent_guide_test.rs).
-
-Property rename in `mutations/property_edit.rs` changes only the manifest. YAML bindings
-stay intact; a legacy property's previous name is pinned as its storage key first. Never
-recursively rename YAML keys in notes or nested databases. Formula/rollup names stay computed metadata without bindings.
-Before publishing, use discovery ownership and the shared YAML resolver to reject
-value changes, ambiguous storage keys and formula references by name.
-An attached database's main note belongs to its outer one.
-
-`apply_value_batch` publishes recovery via `value_batch_recovery.rs` before the first note write.
-Undo/redo steps (`history.rs`) use the same journal and remove it when finished.
-Directory, backup or `inProgress` journal failure aborts with notes untouched. Finalization failure
-warns and keeps backups/journal; an unfinished same-ID journal is never overwritten. Faults:
-`frontmatter::inject_nth_atomic_write_failure`. Pending journals hold their DBs via `pending_summary`;
-desktop/CLI heals other journals of the same DB (`recover_stale_batches`) after preflight; scoped never does.
-
-`rollup.rs` holds the only list of rollup aggregations per target kind and does the
-arithmetic (exact decimals; earliest/latest by date key). Zero, no data and a failure differ: a sum over nothing is 0, average/min/max over nothing
-store a null, a failure stores no value plus a diagnostic. `percentChecked` counts checked boxes or
-done-group Status options over all related pages, in whole hundredths rounded down.
-`rollup_config.rs` validates and creates/changes a rollup (this database's relation, a field of the
-related database, compatible aggregation, not itself). Legacy `avg`/`countUnique` are
-read as `average`/`unique`. `contextPageId` on a query or aggregate replaces `@currentPage`
-filter operands and is part of the cursor identity.
-
-`propertyIds` selects returned values including inverse relations (omitted = all, [] = none).
-Filters and sorts still see all fields. The cursor includes the selection and `manualOrder`.
-Without sorts, `json_each` ranks manually placed IDs first, then the rest in ordinary order.
-Use `rows.rs` → `duplicate_database_row` to copy a row beside its source with fresh `amby-id`/`amby-title`
-and all other bytes intact. Plain copying repeats IDs.
-
-`filter_operators.rs` is the only list of filter operators per field kind. Query
-compilation and `validate_view` both use it (legacy spellings `is`, `gt`, ... map to
-canonical names); the UI's `filter-operators.json` must equal it. "Does not
-equal" includes rows without a value. A Status option needs a `group`; creation assigns
-one by position, older manifests without it read as `notStarted`.
-
-`relation_lookup.rs` answers the picker from the SQLite projection only: keyset-paged title search
-over one database's members, and batch ID → title/path resolution (`ok` or `missing`; a trashed note
-looks deleted).
-
-`assets.rs::resolve_database_asset_paths` turns stored `assets/<note-id>/<file>` paths
-into absolute image paths for card covers. Layout v2: flat `assets/<type>_<ULID>.<ext>`; v1: `.ambd/assets/<note-id>/`. Links, non-images and oversized files are refused. If the
-completed journal cannot be written, the journal and backups move to
-`quarantine/` (runtime journal directory) so activation never rolls back a confirmed write.
-
-`.ambd/records` shards are no longer moved into frontmatter (the transfer and migration were removed
-after 0.1.9; shards are never deleted). Only layout v1 reads them for YAML sync; layout v2 reads Markdown
-and rejects legacy YAML sync writes.
-
-Relation value mutations require the source raw-byte `expectedRevision`, recheck
-planned note/manifest bytes before publication, and return post-write `revisions`
-for the UI queue. Rollback keeps later external edits and reports incomplete restoration. `relation_recovery.rs` persists versioned journals, no-replace raw
-backups and completed outcomes before history/watcher confirmation. Operation-ID
-replay must compare the payload, ignoring only vault generation. Activation in
-`vault_context.rs` validates all pending operations before any restore or index
-load and never overwrites external edits or corrupt recovery data: such a journal
-makes only its databases read-only (all if unreadable) via
-[recovery_scope.rs](recovery_scope.rs). No editor draft retention for this data.
-Mutations also return `affectedNotes` (written files, removed inverse targets).
-`src-tauri/src/commands/database.rs` refreshes them through
-`projection::update_relation_values_incremental`, reports per-database failures
-and publishes the last good projection. Never refresh only the new targets or
-rely on watcher events to repair unlink.
-
-Reciprocal property creation prepares source and target schemas before writing.
-It requires an operation ID and both raw manifest revisions (one for a self-pair).
-`relation_schema_recovery.rs` owns separate version-1 creation and version-2
-configuration/type-change manifest journals, raw backups, conditional rollback
-and replay of the original forward/inverse IDs.
-Activation must preflight both Relation recovery namespaces before restoring
-either. Existing Relation changes prepare up to three coalesced manifests and
-require related raw revisions. Topology changes reject durable values on both
-sides; disconnect preserves the inverse property as a one-way relation. Keep
-owned-note discovery and fail-closed YAML/record/template checks in preflight.
+## Tests
 
 Tests: `format_test.rs`, `discovery_test.rs`, `mutations/tests/`,
 `projection/tests.rs`, `query_test.rs`, `formula_test.rs`,
