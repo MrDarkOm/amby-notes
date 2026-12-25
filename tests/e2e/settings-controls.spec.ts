@@ -40,6 +40,9 @@ test("each settings section opens scrolled to the top", async ({ page }) => {
     localStorage.setItem("amby:g:settings.json", JSON.stringify({ prefs: { language: "en" } })),
   )
   await seedVault(page, { Note: "Text\n" })
+  // The activity bar still moves its buttons while the app starts, so a click right away can land on
+  // the neighbour of Settings.
+  await expect(page.getByRole("tree").getByRole("treeitem").first()).toBeVisible()
   await page.locator('[data-activity-button="settings"]').first().click()
   const dialog = page.getByRole("dialog", { name: t.settings.window.title })
   const panel = dialog.locator(".settings-section-panel")
