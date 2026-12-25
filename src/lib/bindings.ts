@@ -32,11 +32,11 @@ export const commands = {
 	 */
 	refreshVaultPaths: (paths: string[], options?: InvokeOptions) => typedError<PathsRefresh | null, string>(__TAURI_INVOKE("refresh_vault_paths", { paths }, options)),
 	reindexVault: (options?: InvokeOptions) => typedError<LoadVaultResult, string>(__TAURI_INVOKE("reindex_vault", undefined, options)),
-	applyIdMigration: (vaultPath: string, options?: InvokeOptions) => typedError<IdMigrationResult, string>(__TAURI_INVOKE("apply_id_migration", { vaultPath }, options)),
+	applyIdMigration: (vaultPath: string, options?: InvokeOptions) => typedError<IdMigrationResult, StorageError>(__TAURI_INVOKE("apply_id_migration", { vaultPath }, options)),
 	/**  Opening one note: gives it an `amby-id` if it has none, without walking the vault (CORE-04). */
-	applyNoteIdMigration: (noteId: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("apply_note_id_migration", { noteId }, options)),
-	inspectIdMigrations: (vaultPath: string, options?: InvokeOptions) => typedError<IdMigrationRecovery[], string>(__TAURI_INVOKE("inspect_id_migrations", { vaultPath }, options)),
-	recoverIdMigration: (vaultPath: string, journalPath: string, action: IdMigrationRecoveryAction, options?: InvokeOptions) => typedError<IdMigrationRecovery, string>(__TAURI_INVOKE("recover_id_migration", { vaultPath, journalPath, action }, options)),
+	applyNoteIdMigration: (noteId: string, options?: InvokeOptions) => typedError<null, StorageError>(__TAURI_INVOKE("apply_note_id_migration", { noteId }, options)),
+	inspectIdMigrations: (vaultPath: string, options?: InvokeOptions) => typedError<IdMigrationRecovery[], StorageError>(__TAURI_INVOKE("inspect_id_migrations", { vaultPath }, options)),
+	recoverIdMigration: (vaultPath: string, journalPath: string, action: IdMigrationRecoveryAction, options?: InvokeOptions) => typedError<IdMigrationRecovery, StorageError>(__TAURI_INVOKE("recover_id_migration", { vaultPath, journalPath, action }, options)),
 	listFiles: (options?: InvokeOptions) => typedError<TreeItem[], string>(__TAURI_INVOKE("list_files", undefined, options)),
 	readFile: (path: string, options?: InvokeOptions) => typedError<string, string>(__TAURI_INVOKE("read_file", { path }, options)),
 	/**
@@ -3316,6 +3316,10 @@ export type StorageErrorCode = "notFound" | "alreadyExists" | "permissionDenied"
  *  first. Nothing was changed.
  */
 "recoveryRequired" | 
+/**  The CLI, an agent or sync works in the vault right now. */
+"vaultBusy" | 
+/**  An unfinished operation of the whole vault could not be finished, so the vault stays closed. */
+"vaultRecoveryRequired" | 
 /**
  *  The system trash did not take the item: a network folder has none, the item is too large for
  *  it, or it is switched off. Nothing was deleted.

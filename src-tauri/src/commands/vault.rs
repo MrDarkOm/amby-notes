@@ -5,6 +5,7 @@ use std::sync::Arc;
 use tauri::{Emitter, Manager};
 
 use crate::path_grants::{self, PathGrants};
+use crate::storage_error::StorageError;
 use crate::vault_context;
 use crate::vault_index;
 use crate::watcher::{self, WatcherState};
@@ -311,27 +312,29 @@ struct IdMigrationProgress {
 async fn run_id_migration<T: Send + 'static>(
     app: tauri::AppHandle,
     vault_path: String,
-    run: impl FnOnce(&Path, vault_index::MigrationProgress) -> Result<T, String> + Send + 'static,
-) -> Result<T, String> {
+    run: impl FnOnce(&Path, vault_index::MigrationProgress) -> Result<T, vault_index::MigrationError>
+        + Send
+        + 'static,
+) -> Result<T, StorageError> {
     tauri::async_runtime::spawn_blocking(move || {
         let context = app.state::<vault_context::VaultContext>();
         let _mutation_guard = context.mutation_gate.lock_or_recover();
         let canonical =
             trusted_vault_folder(&app, &context, &app.state::<PathGrants>(), &vault_path)?;
         if !canonical.is_dir() {
-            return Err(format!("Vault is not a directory: {}", canonical.display()));
+            return Err(format!("Vault is not a directory: {}", canonical.display()).into());
         }
         let _lease = context.reserve_desktop(&canonical)?;
         amby_core::structural::recover_desktop(&canonical)?;
-        run(&canonical, &mut |done, total| {
+        Ok(run(&canonical, &mut |done, total| {
             let _ = app.emit(
                 ID_MIGRATION_PROGRESS_EVENT,
                 IdMigrationProgress { done, total },
             );
-        })
+        })?)
     })
     .await
-    .map_err(|error| error.to_string())?
+    .map_err(|error| StorageError::from(error.to_string()))?
 }
 
 #[tauri::command]
@@ -339,7 +342,7 @@ async fn run_id_migration<T: Send + 'static>(
 pub async fn apply_id_migration(
     app: tauri::AppHandle,
     vault_path: String,
-) -> Result<vault_index::IdMigrationResult, String> {
+) -> Result<vault_index::IdMigrationResult, StorageError> {
     run_id_migration(
         app,
         vault_path,
@@ -354,7 +357,7 @@ pub async fn apply_id_migration(
 pub fn apply_note_id_migration(
     context: tauri::State<'_, vault_context::VaultContext>,
     note_id: String,
-) -> Result<(), String> {
+) -> Result<(), StorageError> {
     let _mutation_guard = context.mutation_gate.lock_or_recover();
     let (root, rel_path) = {
         let conn_guard = context.conn.lock_or_recover();
@@ -367,8 +370,8 @@ pub fn apply_note_id_migration(
         (conn.root.clone(), rel)
     };
     let _text_write = crate::paths::lock_text_write(&root)?;
-    amby_core::structural::ensure_clean_for_text_edit(&root).map_err(str::to_owned)?;
-    vault_index::apply_note_id_migration(&root, &rel_path)
+    amby_core::structural::ensure_clean_for_text_edit(&root)?;
+    Ok(vault_index::apply_note_id_migration(&root, &rel_path)?)
 }
 
 #[tauri::command]
@@ -378,9 +381,9 @@ pub fn inspect_id_migrations(
     context: tauri::State<'_, vault_context::VaultContext>,
     grants: tauri::State<'_, PathGrants>,
     vault_path: String,
-) -> Result<Vec<vault_index::IdMigrationRecovery>, String> {
+) -> Result<Vec<vault_index::IdMigrationRecovery>, StorageError> {
     let canonical = trusted_vault_folder(&app, &context, &grants, &vault_path)?;
-    vault_index::unfinished_id_migrations(&canonical)
+    Ok(vault_index::unfinished_id_migrations(&canonical)?)
 }
 
 #[tauri::command]
@@ -390,7 +393,7 @@ pub async fn recover_id_migration(
     vault_path: String,
     journal_path: String,
     action: vault_index::IdMigrationRecoveryAction,
-) -> Result<vault_index::IdMigrationRecovery, String> {
+) -> Result<vault_index::IdMigrationRecovery, StorageError> {
     run_id_migration(app, vault_path, move |vault, progress| {
         vault_index::recover_id_migration_with_progress(vault, &journal_path, action, progress)
     })

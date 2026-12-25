@@ -3,7 +3,8 @@
 //! the detail carries the user's own paths ("Collision notes" is a folder name, not a collision).
 //!
 //! Commands translated so far: `create_note`, `create_folder`, `create_file`, `rename_item`,
-//! `move_item`, `delete_item`, `archive_item`. The rest still send a bare string.
+//! `move_item`, `delete_item`, `archive_item`, the AI chats and consents, the ID migrations. The
+//! rest still send a bare string.
 
 use serde::Serialize;
 
@@ -24,6 +25,10 @@ pub enum StorageErrorCode {
     /// An unfinished earlier operation holds this file or database; the vault has to recover it
     /// first. Nothing was changed.
     RecoveryRequired,
+    /// The CLI, an agent or sync works in the vault right now.
+    VaultBusy,
+    /// An unfinished operation of the whole vault could not be finished, so the vault stays closed.
+    VaultRecoveryRequired,
     /// The system trash did not take the item: a network folder has none, the item is too large for
     /// it, or it is switched off. Nothing was deleted.
     TrashUnavailable,
@@ -67,6 +72,13 @@ fn classify(message: &str) -> StorageErrorCode {
     // Said by the delete command itself; whatever the system answered stands after it.
     if message.starts_with(TRASH_UNAVAILABLE) {
         return StorageErrorCode::TrashUnavailable;
+    }
+    // Said by the lock of the vault and by the recovery that runs before it is opened.
+    if message == "vaultBusy" {
+        return StorageErrorCode::VaultBusy;
+    }
+    if message.starts_with("vaultRecoveryRequired: ") {
+        return StorageErrorCode::VaultRecoveryRequired;
     }
     if let Some(number) = os_error_number(message) {
         match number {
@@ -180,6 +192,12 @@ mod tests {
             ("Invalid item name", StorageErrorCode::InvalidPath),
             ("Something else", StorageErrorCode::Failed),
             ("recoveryRequired", StorageErrorCode::RecoveryRequired),
+            ("vaultBusy", StorageErrorCode::VaultBusy),
+            ("Disk error in /v/vaultBusy", StorageErrorCode::Failed),
+            (
+                "vaultRecoveryRequired: No access (os error 13)",
+                StorageErrorCode::VaultRecoveryRequired,
+            ),
             (
                 "trashUnavailable: Could not move /v/a.md (os error 5)",
                 StorageErrorCode::TrashUnavailable,

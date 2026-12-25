@@ -39,6 +39,8 @@ export function typedOperationError(error: {
     | "undoNoteChanged"
     | "undoUnavailable"
     | "recoveryRequired"
+    | "vaultBusy"
+    | "vaultRecoveryRequired"
     | "trashUnavailable"
   detail: string
 }): StorageOperationError {

@@ -9,6 +9,7 @@ use std::time::UNIX_EPOCH;
 use ulid::Ulid;
 use walkdir::WalkDir;
 
+use super::migration_error::MigrationError;
 use super::scan::*;
 use crate::frontmatter;
 
@@ -105,11 +106,11 @@ pub fn fail_next_migration_stage(stage: u8) {
 }
 
 #[cfg(test)]
-pub fn check_migration_failure(stage: u8) -> Result<(), String> {
+pub fn check_migration_failure(stage: u8) -> Result<(), MigrationError> {
     MIGRATION_FAILURE_STAGE.with(|configured| {
         if configured.get() == Some(stage) {
             configured.set(None);
-            Err(format!("injected migration failure at stage {stage}"))
+            Err(format!("injected migration failure at stage {stage}").into())
         } else {
             Ok(())
         }
@@ -117,7 +118,7 @@ pub fn check_migration_failure(stage: u8) -> Result<(), String> {
 }
 
 #[cfg(not(test))]
-pub fn check_migration_failure(_stage: u8) -> Result<(), String> {
+pub fn check_migration_failure(_stage: u8) -> Result<(), MigrationError> {
     Ok(())
 }
 
@@ -125,35 +126,44 @@ pub fn migration_directory(vault: &Path) -> PathBuf {
     vault.join(".amby").join("migrations")
 }
 
-pub fn write_migration_journal(path: &Path, journal: &IdMigrationJournal) -> Result<(), String> {
-    let parent = path
-        .parent()
-        .ok_or_else(|| format!("Migration journal has no parent: {}", path.display()))?;
-    fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+pub fn write_migration_journal(
+    path: &Path,
+    journal: &IdMigrationJournal,
+) -> Result<(), MigrationError> {
+    let parent = path.parent().ok_or_else(|| {
+        MigrationError::UnsafePath(format!(
+            "Migration journal has no parent: {}",
+            path.display()
+        ))
+    })?;
+    fs::create_dir_all(parent)?;
     let encoded = serde_json::to_vec_pretty(journal).map_err(|error| error.to_string())?;
-    frontmatter::atomic_write_bytes(path, &encoded)
+    Ok(frontmatter::atomic_write_bytes(path, &encoded)?)
 }
 
 /// `None` for the oldest journals (version 1, a list of modified paths): they were only written
 /// once the migration had finished, so there is nothing to recover and they are skipped.
-pub fn read_migration_journal(path: &Path) -> Result<Option<IdMigrationJournal>, String> {
-    let encoded = fs::read(path).map_err(|error| error.to_string())?;
+pub fn read_migration_journal(path: &Path) -> Result<Option<IdMigrationJournal>, MigrationError> {
+    let encoded = fs::read(path)?;
     let value: serde_json::Value = serde_json::from_slice(&encoded)
-        .map_err(|error| format!("Invalid migration journal: {error}"))?;
+        .map_err(|error| MigrationError::Journal(format!("Invalid migration journal: {error}")))?;
     let supported = value
         .get("version")
         .and_then(serde_json::Value::as_u64)
         .is_some_and(|version| matches!(version, 1 | 2))
         && value.get("kind").and_then(serde_json::Value::as_str) == Some(ID_MIGRATION_KIND);
     if !supported {
-        return Err(format!("Unsupported migration journal: {}", path.display()));
+        return Err(MigrationError::Journal(format!(
+            "Unsupported migration journal: {}",
+            path.display()
+        )));
     }
     if value.get("status").is_none() && value.get("files").is_none() {
         return Ok(None);
     }
     serde_json::from_value(value)
         .map(Some)
-        .map_err(|error| format!("Invalid migration journal: {error}"))
+        .map_err(|error| MigrationError::Journal(format!("Invalid migration journal: {error}")))
 }
 
 pub fn recovery_from_journal(path: &Path, journal: &IdMigrationJournal) -> IdMigrationRecovery {
@@ -171,13 +181,13 @@ static FINISHED_JOURNALS: std::sync::LazyLock<
     std::sync::Mutex<HashMap<PathBuf, (u64, std::time::SystemTime)>>,
 > = std::sync::LazyLock::new(Default::default);
 
-pub fn unfinished_id_migrations(vault: &Path) -> Result<Vec<IdMigrationRecovery>, String> {
+pub fn unfinished_id_migrations(vault: &Path) -> Result<Vec<IdMigrationRecovery>, MigrationError> {
     let directory = crate::paths::confine_rel_no_symlinks(vault, ".amby/migrations")?;
     if !directory.exists() {
         return Ok(Vec::new());
     }
     let mut recoveries = Vec::new();
-    for entry in fs::read_dir(&directory).map_err(|error| error.to_string())? {
+    for entry in fs::read_dir(&directory)? {
         let entry = entry.map_err(|error| error.to_string())?;
         let path = entry.path();
         if path.extension().and_then(|extension| extension.to_str()) != Some("json") {
@@ -232,20 +242,24 @@ pub fn unfinished_id_migrations(vault: &Path) -> Result<Vec<IdMigrationRecovery>
     Ok(recoveries)
 }
 
-pub fn checked_journal_path(vault: &Path, journal_path: &str) -> Result<PathBuf, String> {
-    let root = vault.canonicalize().map_err(|error| error.to_string())?;
+pub fn checked_journal_path(vault: &Path, journal_path: &str) -> Result<PathBuf, MigrationError> {
+    let root = vault.canonicalize()?;
     let candidate = Path::new(journal_path);
     let relative = candidate
         .strip_prefix(vault)
         .or_else(|_| candidate.strip_prefix(&root))
-        .map_err(|_| "Migration journal is outside this vault".to_string())?;
+        .map_err(|_| {
+            MigrationError::UnsafePath("Migration journal is outside this vault".into())
+        })?;
     if relative.parent() != Some(Path::new(".amby/migrations"))
         || relative
             .extension()
             .and_then(|extension| extension.to_str())
             != Some("json")
     {
-        return Err("Migration journal is outside this vault's migration directory".into());
+        return Err(MigrationError::UnsafePath(
+            "Migration journal is outside this vault's migration directory".into(),
+        ));
     }
     confined_migration_relative_path(&root, &normalize_rel_path(relative), "Migration journal")
 }
@@ -258,12 +272,15 @@ fn validate_migration_paths(
     vault: &Path,
     journal_path: &Path,
     journal: &IdMigrationJournal,
-) -> Result<(PathBuf, Vec<(PathBuf, PathBuf)>), String> {
+) -> Result<(PathBuf, Vec<(PathBuf, PathBuf)>), MigrationError> {
     let vault_root = vault
         .canonicalize()
-        .map_err(|error| format!("Vault is not accessible: {error}"))?;
+        .map_err(|error| MigrationError::NotAVault(format!("Vault is not accessible: {error}")))?;
     if !vault_root.is_dir() {
-        return Err(format!("Vault is not a directory: {}", vault.display()));
+        return Err(MigrationError::NotAVault(format!(
+            "Vault is not a directory: {}",
+            vault.display()
+        )));
     }
 
     let checked_journal = checked_journal_path(vault, &path_string(journal_path))?;
@@ -272,7 +289,9 @@ fn validate_migration_paths(
             .canonicalize()
             .map_err(|error| error.to_string())?
     {
-        return Err("Migration journal path changed during validation".to_string());
+        return Err(MigrationError::UnsafePath(
+            "Migration journal path changed during validation".into(),
+        ));
     }
 
     let backup_root = confined_migration_relative_path(
@@ -288,7 +307,9 @@ fn validate_migration_paths(
             if first == ".amby" && second == "backups"
     );
     if !is_amby_backups || backup_relative.components().count() != 3 {
-        return Err("Migration backup root must be inside .amby/backups".to_string());
+        return Err(MigrationError::UnsafePath(
+            "Migration backup root must be inside .amby/backups".into(),
+        ));
     }
 
     let mut paths = Vec::with_capacity(journal.files.len());
@@ -297,16 +318,16 @@ fn validate_migration_paths(
     for file in &journal.files {
         let source = confined_migration_relative_path(&vault_root, &file.path, "Migration source")?;
         if source.extension().and_then(|extension| extension.to_str()) != Some("md") {
-            return Err(format!(
+            return Err(MigrationError::UnsafePath(format!(
                 "Migration source must be a Markdown file: {}",
                 file.path
-            ));
+            )));
         }
         if is_reserved_migration_source(&file.path) {
-            return Err(format!(
+            return Err(MigrationError::UnsafePath(format!(
                 "Migration source is inside an excluded vault directory: {}",
                 file.path
-            ));
+            )));
         }
 
         let backup_relative_file = Path::new(&file.backup_path);
@@ -318,20 +339,26 @@ fn validate_migration_paths(
             "Migration backup file",
         )?;
         if !backup.starts_with(&backup_root) || backup == backup_root {
-            return Err(format!(
+            return Err(MigrationError::UnsafePath(format!(
                 "Migration backup escapes its operation root: {}",
                 file.backup_path
-            ));
+            )));
         }
         if !sources.insert(source.clone()) || !backups.insert(backup.clone()) {
-            return Err("Migration journal contains duplicate source or backup paths".into());
+            return Err(MigrationError::UnsafePath(
+                "Migration journal contains duplicate source or backup paths".into(),
+            ));
         }
         // A note deleted since the journal was written has nothing left to migrate.
         if !(source.is_file() || is_missing(&source)) || (backup.exists() && !backup.is_file()) {
-            return Err("Migration source/backup must be a regular file".into());
+            return Err(MigrationError::UnsafePath(
+                "Migration source/backup must be a regular file".into(),
+            ));
         }
         if !is_amby_id(&file.id) {
-            return Err("Invalid planned migration ID".into());
+            return Err(MigrationError::Identity(
+                "Invalid planned migration ID".into(),
+            ));
         }
         paths.push((source, backup));
     }
@@ -359,10 +386,10 @@ fn is_reserved_migration_source(path: &str) -> bool {
     })
 }
 
-fn validate_relative_migration_path(path: &Path, label: &str) -> Result<(), String> {
+fn validate_relative_migration_path(path: &Path, label: &str) -> Result<(), MigrationError> {
     let text = path
         .to_str()
-        .ok_or_else(|| format!("{label} must be UTF-8"))?;
+        .ok_or_else(|| MigrationError::UnsafePath(format!("{label} must be UTF-8")))?;
     if text.is_empty()
         || text.contains(['\\', '\0', ':'])
         || text
@@ -372,7 +399,9 @@ fn validate_relative_migration_path(path: &Path, label: &str) -> Result<(), Stri
             .components()
             .any(|component| !matches!(component, std::path::Component::Normal(_)))
     {
-        return Err(format!("{label} contains an unsafe relative path"));
+        return Err(MigrationError::UnsafePath(format!(
+            "{label} contains an unsafe relative path"
+        )));
     }
     Ok(())
 }
@@ -381,7 +410,7 @@ fn confined_migration_relative_path(
     vault_root: &Path,
     relative: &str,
     label: &str,
-) -> Result<PathBuf, String> {
+) -> Result<PathBuf, MigrationError> {
     let relative_path = Path::new(relative);
     validate_relative_migration_path(relative_path, label)?;
     confined_migration_path(vault_root, vault_root, relative_path, label)
@@ -392,14 +421,14 @@ fn confined_migration_path(
     base: &Path,
     relative: &Path,
     label: &str,
-) -> Result<PathBuf, String> {
+) -> Result<PathBuf, MigrationError> {
     validate_relative_migration_path(relative, label)?;
     let candidate = base.join(relative);
     let within_root = candidate
         .strip_prefix(vault_root)
-        .map_err(|_| format!("{label} is outside vault"))?;
+        .map_err(|_| MigrationError::UnsafePath(format!("{label} is outside vault")))?;
     crate::paths::confine_rel_no_symlinks(vault_root, &normalize_rel_path(within_root))
-        .map_err(|error| format!("{label}: {error}"))
+        .map_err(|error| format!("{label}: {error}").into())
 }
 
 /// How many notes share one journal write. The journal lists the whole vault and every write of
@@ -414,8 +443,8 @@ pub type MigrationProgress<'a> = &'a mut dyn FnMut(usize, usize);
 /// Runs `work` for every index on a few threads. The results come back in the order of `indexes`.
 fn in_parallel(
     indexes: &[usize],
-    work: impl Fn(usize) -> Result<(), String> + Sync,
-) -> Vec<(usize, Result<(), String>)> {
+    work: impl Fn(usize) -> Result<(), MigrationError> + Sync,
+) -> Vec<(usize, Result<(), MigrationError>)> {
     if indexes.len() < 2 {
         return indexes.iter().map(|&index| (index, work(index))).collect();
     }
@@ -447,9 +476,9 @@ fn in_parallel(
 fn record_group(
     journal_path: &Path,
     journal: &mut IdMigrationJournal,
-    results: Vec<(usize, Result<(), String>)>,
+    results: Vec<(usize, Result<(), MigrationError>)>,
     reached: IdMigrationFileStatus,
-) -> Result<(), String> {
+) -> Result<(), MigrationError> {
     let mut failure = None;
     for (index, result) in results {
         match result {
@@ -464,17 +493,17 @@ fn record_group(
 }
 
 /// Publishes the raw bytes of a note as its backup; an existing backup is never replaced.
-fn back_up_note(source: &Path, backup: &Path) -> Result<(), String> {
+fn back_up_note(source: &Path, backup: &Path) -> Result<(), MigrationError> {
     if is_missing(source) {
         return Ok(());
     }
-    let original = fs::read(source).map_err(|error| error.to_string())?;
+    let original = fs::read(source)?;
     if let Some(parent) = backup.parent() {
-        fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+        fs::create_dir_all(parent)?;
     }
     match frontmatter::atomic_write_bytes_new(backup, &original) {
         Ok(()) | Err(frontmatter::AtomicCreateError::AlreadyExists) => Ok(()),
-        Err(frontmatter::AtomicCreateError::Other(error)) => Err(error),
+        Err(frontmatter::AtomicCreateError::Other(error)) => Err(error.into()),
     }
 }
 
@@ -485,14 +514,18 @@ fn write_planned_id(
     backup: &Path,
     file: &IdMigrationFile,
     version: u8,
-) -> Result<(), String> {
+) -> Result<(), MigrationError> {
     if is_missing(source) {
         return Ok(());
     }
-    let original = fs::read(backup).map_err(|error| error.to_string())?;
-    let current = fs::read(source).map_err(|error| error.to_string())?;
-    let outputs = migration_outputs(&original, &file.id, version)
-        .map_err(|error| format!("{}: {error}", file.path))?;
+    let original = fs::read(backup)?;
+    let current = fs::read(source)?;
+    let outputs = migration_outputs(&original, &file.id, version).map_err(|error| match error {
+        MigrationError::Identity(sentence) => {
+            MigrationError::Identity(format!("{}: {sentence}", file.path))
+        }
+        other => format!("{}: {other}", file.path).into(),
+    })?;
     if outputs.contains(&current) {
         return Ok(());
     }
@@ -510,15 +543,15 @@ fn write_planned_id(
     match crate::atomic_fs::replace_unchanged(source, &original, next.as_bytes()) {
         Err(crate::atomic_fs::ReplaceError::Changed) if is_missing(source) => Ok(()),
         Err(crate::atomic_fs::ReplaceError::Changed) => Err(changed_after_backup(file)),
-        written => written.map_err(String::from),
+        written => written.map_err(|error| String::from(error).into()),
     }
 }
 
-fn changed_after_backup(file: &IdMigrationFile) -> String {
-    format!(
+fn changed_after_backup(file: &IdMigrationFile) -> MigrationError {
+    MigrationError::NoteChanged(format!(
         "Refusing to overwrite a note changed after its migration backup: {}",
         file.path
-    )
+    ))
 }
 
 /// Applies the plan group by group. In a group every backup is durable and recorded before the
@@ -529,17 +562,22 @@ pub fn apply_migration_journal(
     journal_path: &Path,
     journal: &mut IdMigrationJournal,
     progress: MigrationProgress,
-) -> Result<(), String> {
+) -> Result<(), MigrationError> {
     let (_backup_root, file_paths) = validate_migration_paths(vault, journal_path, journal)?;
     if matches!(journal.status, IdMigrationStatus::Completed) {
         return Ok(());
     }
     if matches!(journal.status, IdMigrationStatus::RolledBack) {
-        return Err("Cannot resume a rolled-back migration".to_string());
+        return Err(MigrationError::NotRecoverable(
+            "Cannot resume a rolled-back migration".into(),
+        ));
     }
     let rolled_back = |file: &&IdMigrationFile| file.status == IdMigrationFileStatus::RolledBack;
     if let Some(file) = journal.files.iter().find(rolled_back) {
-        return Err(format!("Cannot resume rolled-back note: {}", file.path));
+        return Err(MigrationError::NotRecoverable(format!(
+            "Cannot resume rolled-back note: {}",
+            file.path
+        )));
     }
     journal.status = IdMigrationStatus::InProgress;
     write_migration_journal(journal_path, journal)?;
@@ -585,19 +623,27 @@ pub fn apply_migration_journal(
     write_migration_journal(journal_path, journal)
 }
 
-fn migration_outputs(original: &[u8], id: &str, version: u8) -> Result<Vec<Vec<u8>>, String> {
+fn migration_outputs(
+    original: &[u8],
+    id: &str,
+    version: u8,
+) -> Result<Vec<Vec<u8>>, MigrationError> {
     if !is_amby_id(id) {
-        return Err("Invalid planned migration ID".into());
+        return Err(MigrationError::Identity(
+            "Invalid planned migration ID".into(),
+        ));
     }
     let content = std::str::from_utf8(original).map_err(|e| e.to_string())?;
     let parsed = frontmatter::parse_markdown(content);
     if parsed.note_id().is_some_and(|existing| existing != id) {
-        return Err("Migration would change an existing identity".into());
+        return Err(MigrationError::Identity(
+            "Migration would change an existing identity".into(),
+        ));
     }
     let mut outputs = Vec::new();
     match frontmatter::body_with_id(content, id) {
         Ok(next) => outputs.push(next.into_bytes()),
-        Err(error) if version != 1 => return Err(error),
+        Err(error) if version != 1 => return Err(error.into()),
         Err(_) => {}
     }
     if version == 1 {
@@ -613,7 +659,7 @@ pub fn rollback_migration_journal(
     vault: &Path,
     journal_path: &Path,
     journal: &mut IdMigrationJournal,
-) -> Result<(), String> {
+) -> Result<(), MigrationError> {
     let (_backup_root, file_paths) = validate_migration_paths(vault, journal_path, journal)?;
     if matches!(journal.status, IdMigrationStatus::RolledBack) {
         return Ok(());
@@ -631,20 +677,23 @@ pub fn rollback_migration_journal(
                 // No backup means this file has not reached a write boundary.
                 continue;
             }
-            return Err(format!("Migration backup is missing: {}", backup.display()));
+            return Err(MigrationError::BackupMissing(format!(
+                "Migration backup is missing: {}",
+                backup.display()
+            )));
         }
-        let original = fs::read(backup).map_err(|error| error.to_string())?;
-        let current = fs::read(source).map_err(|error| error.to_string())?;
+        let original = fs::read(backup)?;
+        let current = fs::read(source)?;
         if current == original {
             continue;
         }
         if migration_outputs(&original, &file.id, journal.version)?.contains(&current) {
             to_restore.insert(index);
         } else if journal.status == IdMigrationStatus::Completed {
-            return Err(format!(
+            return Err(MigrationError::NoteChanged(format!(
                 "Refusing to roll back a note changed after migration: {}",
                 file.path
-            ));
+            )));
         }
     }
     for (index, (source, backup)) in file_paths.iter().enumerate() {
@@ -654,14 +703,14 @@ pub fn rollback_migration_journal(
         if to_restore.contains(&index) {
             let _text_write = crate::paths::hold_text_write(vault)?;
             // Read again: the checks of a large vault take a while.
-            let original = fs::read(backup).map_err(|error| error.to_string())?;
-            let current = fs::read(source).map_err(|error| error.to_string())?;
+            let original = fs::read(backup)?;
+            let current = fs::read(source)?;
             let file = &journal.files[index];
             if migration_outputs(&original, &file.id, journal.version)?.contains(&current) {
                 match crate::atomic_fs::replace_bytes(vault, source, &current, &original) {
                     // Edited in this instant: it keeps its text, as any other edited note.
                     Ok(()) | Err(crate::atomic_fs::ReplaceError::Changed) => {}
-                    Err(error) => return Err(error.into()),
+                    Err(error) => return Err(String::from(error).into()),
                 }
             }
         }
@@ -672,9 +721,12 @@ pub fn rollback_migration_journal(
     write_migration_journal(journal_path, journal)
 }
 
-pub fn preflight_vault(vault: &Path) -> Result<VaultPreflight, String> {
+pub fn preflight_vault(vault: &Path) -> Result<VaultPreflight, MigrationError> {
     if !vault.is_dir() {
-        return Err(format!("Not a directory: {}", path_string(vault)));
+        return Err(MigrationError::NotAVault(format!(
+            "Not a directory: {}",
+            path_string(vault)
+        )));
     }
     let mut report = VaultPreflight {
         notes: 0,
@@ -744,7 +796,7 @@ pub fn recover_id_migration(
     vault: &Path,
     journal_path: &str,
     action: IdMigrationRecoveryAction,
-) -> Result<IdMigrationRecovery, String> {
+) -> Result<IdMigrationRecovery, MigrationError> {
     recover_id_migration_with_progress(vault, journal_path, action, &mut |_, _| {})
 }
 
@@ -753,10 +805,12 @@ pub fn recover_id_migration_with_progress(
     journal_path: &str,
     action: IdMigrationRecoveryAction,
     progress: MigrationProgress,
-) -> Result<IdMigrationRecovery, String> {
+) -> Result<IdMigrationRecovery, MigrationError> {
     let journal_path = checked_journal_path(vault, journal_path)?;
     let Some(mut journal) = read_migration_journal(&journal_path)? else {
-        return Err("This migration was already completed and needs no recovery".to_string());
+        return Err(MigrationError::NotRecoverable(
+            "This migration was already completed and needs no recovery".into(),
+        ));
     };
     validate_migration_paths(vault, &journal_path, &journal)?;
     match action {
@@ -779,12 +833,9 @@ pub fn recover_id_migration_with_progress(
 /// note without an `amby-id` gets a generated one, with the same journal and backup as the full
 /// pass. A generic `id`, a ULID included, belongs to the user or another app: it is neither read
 /// nor copied (CORE-05), so such a note needs no walk of the vault.
-pub fn apply_note_id_migration(vault: &Path, rel_path: &str) -> Result<(), String> {
+pub fn apply_note_id_migration(vault: &Path, rel_path: &str) -> Result<(), MigrationError> {
     if let Some(recovery) = unfinished_id_migrations(vault)?.first() {
-        return Err(format!(
-            "An unfinished ID migration must be recovered first: {}",
-            recovery.journal_path
-        ));
+        return Err(MigrationError::Unfinished(recovery.journal_path.clone()));
     }
     let Ok(content) = fs::read_to_string(abs_from_rel(vault, rel_path)) else {
         return Ok(());
@@ -805,21 +856,18 @@ pub fn apply_note_id_migration(vault: &Path, rel_path: &str) -> Result<(), Strin
     Ok(())
 }
 
-pub fn apply_id_migration(vault: &Path) -> Result<IdMigrationResult, String> {
+pub fn apply_id_migration(vault: &Path) -> Result<IdMigrationResult, MigrationError> {
     apply_id_migration_with_progress(vault, &mut |_, _| {})
 }
 
 pub fn apply_id_migration_with_progress(
     vault: &Path,
     progress: MigrationProgress,
-) -> Result<IdMigrationResult, String> {
+) -> Result<IdMigrationResult, MigrationError> {
     // The preflight lists unfinished migrations as well; the journals are scanned once.
     let preflight = preflight_vault(vault)?;
     if let Some(recovery) = preflight.unfinished_migrations.first() {
-        return Err(format!(
-            "An unfinished ID migration must be recovered first: {}",
-            recovery.journal_path
-        ));
+        return Err(MigrationError::Unfinished(recovery.journal_path.clone()));
     }
     if preflight.planned_id_writes.is_empty() {
         // Nothing to write: no journal and no backup. This runs before every note is
@@ -839,7 +887,7 @@ fn apply_planned_id_writes(
     vault: &Path,
     planned: &[String],
     progress: MigrationProgress,
-) -> Result<IdMigrationResult, String> {
+) -> Result<IdMigrationResult, MigrationError> {
     let stamp = std::time::SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_err(|error| error.to_string())?
@@ -860,15 +908,13 @@ fn apply_planned_id_writes(
         status: IdMigrationStatus::Planned,
         files: planned
             .iter()
-            .map(|path| {
-                Ok(IdMigrationFile {
-                    path: path.clone(),
-                    backup_path: path.clone(),
-                    id: Ulid::generate().to_string(),
-                    status: IdMigrationFileStatus::Pending,
-                })
+            .map(|path| IdMigrationFile {
+                path: path.clone(),
+                backup_path: path.clone(),
+                id: Ulid::generate().to_string(),
+                status: IdMigrationFileStatus::Pending,
             })
-            .collect::<Result<Vec<_>, String>>()?,
+            .collect(),
     };
     write_migration_journal(&journal_path, &journal)?;
     apply_migration_journal(vault, &journal_path, &mut journal, progress)?;
@@ -1204,7 +1250,7 @@ mod tests {
         fs::write(&edited, "# Edited meanwhile\n").unwrap();
         let error = apply_migration_journal(&vault, &journal_path, &mut journal, &mut |_, _| {})
             .unwrap_err();
-        assert!(error.contains("Refusing to overwrite"), "{error}");
+        assert!(matches!(error, MigrationError::NoteChanged(_)), "{error}");
         assert_eq!(fs::read(&edited).unwrap(), b"# Edited meanwhile\n");
 
         let mut stored = read_migration_journal(&journal_path).unwrap().unwrap();
@@ -1281,7 +1327,7 @@ mod tests {
                 let error =
                     apply_migration_journal(&vault, &journal_path, &mut journal, &mut |_, _| {})
                         .unwrap_err();
-                assert!(error.contains("Refusing to overwrite"), "{error}");
+                assert!(matches!(error, MigrationError::NoteChanged(_)), "{error}");
                 assert_eq!(
                     journal.files[0].status,
                     IdMigrationFileStatus::BackupCreated
@@ -1339,7 +1385,7 @@ mod tests {
         let before = sources(&vault, &journal);
         let stored = fs::read(&journal_path).unwrap();
         let error = rollback_migration_journal(&vault, &journal_path, &mut journal).unwrap_err();
-        assert!(error.contains("Refusing to roll back"), "{error}");
+        assert!(matches!(error, MigrationError::NoteChanged(_)), "{error}");
         assert_eq!(sources(&vault, &journal), before);
         assert_eq!(fs::read(&journal_path).unwrap(), stored);
         fs::remove_dir_all(vault).unwrap();
