@@ -600,7 +600,8 @@ export const de = {
         links: "Zeigt eingehende und ausgehende Links der geöffneten Notiz.",
         graph: "Öffnet einen interaktiven Graphen der Links zwischen Notizen.",
         ai: "Lokale und Cloud-Modelle für die Arbeit mit Notizinhalten.",
-        excalidraw: "Handgezeichnete Diagramme, Skizzen und visuelle Notizen.",
+        excalidraw:
+          "Handgezeichnete Diagramme, Skizzen und visuelle Notizen. Excalidraw, für Amby angepasst.",
         canvas: "Visuelles, unendliches Canvas mit Notizkarten, Verbindungen und Medien.",
         creative:
           "Atelier für Schreibende: Figuren, Schauplätze, Beziehungen der Handlung, Pinnwände und Manuskriptgliederungen.",

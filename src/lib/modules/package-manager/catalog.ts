@@ -115,7 +115,7 @@ export const OFFICIAL_PLUGIN_CATALOG: ModuleCatalog = {
   lastUpdated: "2026-12-07T00:00:00.000Z",
   modules: {
     ...snapshotPluginEntry("amby.creative", "0.0.1", "0.1.10-beta.4"),
-    ...snapshotPluginEntry("amby.excalidraw", "1.0.0", "0.1.11"),
+    ...snapshotPluginEntry("amby.excalidraw", "0.0.1", "0.1.11"),
   },
 }
 

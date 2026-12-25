@@ -582,7 +582,8 @@ export const tr = {
         links: "Açık not için gelen ve giden bağlantıları gösterir.",
         graph: "Notlar arasındaki bağlantıların etkileşimli grafiğini açar.",
         ai: "Not içeriğiyle çalışmak için yerel ve bulut modelleri.",
-        excalidraw: "El çizimi diyagramlar, eskizler ve görsel notlar.",
+        excalidraw:
+          "El çizimi diyagramlar, eskizler ve görsel notlar. Amby için değiştirilmiş Excalidraw.",
         canvas: "Not kartları, bağlantılar ve medya içeren görsel sonsuz tuval.",
         creative:
           "Yazarlar için stüdyo: karakterler, mekânlar, anlatı ilişkileri, mantar panolar ve taslak anahatları.",

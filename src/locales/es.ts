@@ -600,7 +600,8 @@ export const es = {
         links: "Muestra los enlaces entrantes y salientes de la nota abierta.",
         graph: "Abre un grafo interactivo de los enlaces entre notas.",
         ai: "Modelos locales y en la nube para trabajar con el contenido de las notas.",
-        excalidraw: "Diagramas dibujados a mano, bocetos y notas visuales.",
+        excalidraw:
+          "Diagramas dibujados a mano, bocetos y notas visuales. Excalidraw, modificado para Amby.",
         canvas: "Lienzo visual infinito con tarjetas de notas, conexiones y contenido multimedia.",
         creative:
           "Estudio para escritores: personajes, lugares, relaciones narrativas, tableros de corcho y esquemas de manuscritos.",

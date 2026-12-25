@@ -589,7 +589,8 @@ export const pl = {
         links: "Pokazuje linki przychodzące i wychodzące dla otwartej notatki.",
         graph: "Otwiera interaktywny graf powiązań między notatkami.",
         ai: "Modele lokalne i w chmurze do pracy z treścią notatek.",
-        excalidraw: "Odręczne diagramy, szkice i notatki wizualne.",
+        excalidraw:
+          "Odręczne diagramy, szkice i notatki wizualne. Excalidraw zmodyfikowany dla Amby.",
         canvas: "Wizualne nieskończone płótno z kartami notatek, połączeniami i multimediami.",
         creative:
           "Studio pisarza: postacie, miejsca, powiązania fabularne, tablice korkowe i konspekty rękopisów.",

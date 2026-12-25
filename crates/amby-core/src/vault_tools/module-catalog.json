@@ -148,11 +148,11 @@
     "requires": [],
     "ru": {
       "name": "Набросок",
-      "description": "Быстрые зарисовки, схемы и скетчи от руки."
+      "description": "Быстрые зарисовки, схемы и скетчи от руки. Excalidraw, изменённый для Amby."
     },
     "en": {
       "name": "Sketch",
-      "description": "Hand-drawn diagrams, sketches, and visual notes."
+      "description": "Hand-drawn diagrams, sketches, and visual notes. Excalidraw, modified for Amby."
     }
   }
 ]

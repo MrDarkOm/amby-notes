@@ -578,7 +578,8 @@ export const en = {
         links: "Shows incoming and outgoing links for the open note.",
         graph: "Opens an interactive graph of links between notes.",
         ai: "Local and cloud models for working with note content.",
-        excalidraw: "Hand-drawn diagrams, sketches, and visual notes.",
+        excalidraw:
+          "Hand-drawn diagrams, sketches, and visual notes. Excalidraw, modified for Amby.",
         canvas: "Visual infinite canvas with note cards, connections, and media.",
         creative:
           "Writers' studio: characters, locations, narrative relations, corkboards, and manuscript outlines.",

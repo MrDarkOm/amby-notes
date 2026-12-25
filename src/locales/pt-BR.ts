@@ -592,7 +592,8 @@ export const ptBR = {
         links: "Mostra os links de entrada e de saída da nota aberta.",
         graph: "Abre um grafo interativo dos links entre as notas.",
         ai: "Modelos locais e na nuvem para trabalhar com o conteúdo das notas.",
-        excalidraw: "Diagramas, esboços e notas visuais feitos à mão.",
+        excalidraw:
+          "Diagramas, esboços e notas visuais feitos à mão. Excalidraw, modificado para o Amby.",
         canvas: "Tela infinita visual com cartões de notas, conexões e mídia.",
         creative:
           "Estúdio para escritores: personagens, locais, relações narrativas, quadros de cortiça e estruturas de manuscrito.",
