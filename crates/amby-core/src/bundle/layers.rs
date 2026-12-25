@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use super::error::ItemError;
 use crate::frontmatter;
 use crate::model::{FsMutationResult, LayerResult, PathChange};
+use crate::recycle_bin::TrashError;
 
 use super::notes::{ensure_bundle_path, rollback_bundle_promotion};
 use super::path_ops::file_stem;
@@ -443,7 +444,11 @@ pub(super) fn delete_layer_with(
     vault: &Path,
     note_path: &Path,
     kind: &str,
-    trash: impl FnOnce(&Path, &Path, crate::recycle_bin::TrashScope) -> Result<FsMutationResult, String>,
+    trash: impl FnOnce(
+        &Path,
+        &Path,
+        crate::recycle_bin::TrashScope,
+    ) -> Result<FsMutationResult, TrashError>,
 ) -> Result<FsMutationResult, ItemError> {
     if kind == "database" {
         return Err(ItemError::Refused(

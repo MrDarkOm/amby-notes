@@ -5,6 +5,7 @@ use crate::atomic_fs::ReplaceError;
 use crate::file_error::FileError;
 use crate::frontmatter::AtomicCreateError;
 use crate::icons_favorites::IconsError;
+use crate::recycle_bin::TrashError;
 use crate::storage_error::{StorageError, StorageErrorCode};
 
 #[derive(Debug)]
@@ -22,7 +23,9 @@ pub enum ItemError {
     Icons(IconsError),
     /// The header of the note was not read or rewritten.
     Frontmatter(crate::frontmatter::YamlBindingError),
-    /// The sentence of a helper (the trash).
+    /// The item was not put in the trash.
+    Trash(TrashError),
+    /// The sentence of a helper.
     Helper(String),
     /// The item does not take this operation: the vault itself, a folder into itself, a wrong file.
     Refused(String),
@@ -36,6 +39,7 @@ impl ItemError {
             Self::Io(error) => Self::File(FileError::from(error).context(prefix)),
             Self::File(error) => Self::File(error.context(prefix)),
             Self::Icons(error) => Self::Refused(say(error.to_string())),
+            Self::Trash(error) => Self::Refused(say(error.to_string())),
             Self::Frontmatter(error) => Self::Refused(say(error.to_string())),
             Self::NotFound(sentence) => Self::NotFound(say(sentence)),
             Self::AlreadyExists(sentence) => Self::AlreadyExists(say(sentence)),
@@ -61,6 +65,7 @@ impl std::fmt::Display for ItemError {
             Self::Io(error) => write!(formatter, "{error}"),
             Self::File(error) => write!(formatter, "{error}"),
             Self::Icons(error) => write!(formatter, "{error}"),
+            Self::Trash(error) => write!(formatter, "{error}"),
             Self::Frontmatter(error) => write!(formatter, "{error}"),
             Self::NotFound(sentence)
             | Self::AlreadyExists(sentence)
@@ -89,6 +94,12 @@ impl From<FileError> for ItemError {
 impl From<crate::frontmatter::YamlBindingError> for ItemError {
     fn from(error: crate::frontmatter::YamlBindingError) -> Self {
         Self::Frontmatter(error)
+    }
+}
+
+impl From<TrashError> for ItemError {
+    fn from(error: TrashError) -> Self {
+        Self::Trash(error)
     }
 }
 
@@ -126,6 +137,7 @@ impl From<ItemError> for StorageError {
             ItemError::Io(error) => return StorageError::from_io(&error),
             ItemError::File(error) => return error.into(),
             ItemError::Icons(error) => return error.into(),
+            ItemError::Trash(error) => return error.into(),
             ItemError::Helper(sentence) => return sentence.into(),
             ItemError::NotFound(_) => StorageErrorCode::NotFound,
             ItemError::AlreadyExists(_) => StorageErrorCode::AlreadyExists,

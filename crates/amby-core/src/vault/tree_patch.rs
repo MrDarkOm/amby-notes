@@ -143,7 +143,7 @@ pub fn patch_for_paths(
     conn: &Connection,
     vault: &Path,
     touched: &[PathBuf],
-) -> Result<Option<TreePatch>, String> {
+) -> std::io::Result<Option<TreePatch>> {
     // Nothing touched is not "nothing changed": the caller did not learn what changed, so the
     // renderer reloads instead of applying a patch of no operations (TREE-01).
     if touched.is_empty() {

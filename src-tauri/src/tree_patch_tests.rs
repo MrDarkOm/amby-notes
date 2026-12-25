@@ -1182,6 +1182,7 @@ fn an_empty_patch_for_nothing_touched_is_a_reload_not_a_no_change() {
     let patch = context
         .with_active(|active| {
             crate::vault::tree_patch::patch_for_paths(&active.connection, &vault.0, &[])
+                .map_err(|error| error.to_string())
         })
         .unwrap();
     assert!(

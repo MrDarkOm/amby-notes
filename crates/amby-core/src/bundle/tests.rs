@@ -795,6 +795,7 @@ fn deleted_note_layer_can_be_reattached_without_moving_other_layers() {
     let result = super::layers::delete_layer_with(&vault, &note, "note", |root, file, scope| {
         assert_eq!(file, note);
         crate::archive::move_to_archive_scoped(root, file, scope)
+            .map_err(|error| crate::recycle_bin::TrashError::Helper(error.to_string()))
     })
     .unwrap();
     assert_eq!(result.primary_path.as_deref(), bundle.to_str());

@@ -177,28 +177,53 @@ pub struct VaultContext {
     active_desktop_lease: Mutex<Option<(PathBuf, Arc<File>)>>,
 }
 
+/// No vault is open, so there is nothing to answer about.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NoVaultOpen;
+
+impl std::fmt::Display for NoVaultOpen {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("No vault is open")
+    }
+}
+
+impl std::error::Error for NoVaultOpen {}
+
+impl From<NoVaultOpen> for String {
+    fn from(error: NoVaultOpen) -> Self {
+        error.to_string()
+    }
+}
+
+impl From<NoVaultOpen> for crate::storage_error::StorageError {
+    fn from(error: NoVaultOpen) -> Self {
+        Self::new(
+            crate::storage_error::StorageErrorCode::Failed,
+            error.to_string(),
+        )
+    }
+}
+
 impl VaultContext {
     pub fn new() -> Self {
         Self::default()
     }
 
-    pub fn get(&self) -> Result<PathBuf, String> {
+    pub fn get(&self) -> Result<PathBuf, NoVaultOpen> {
         self.root()
     }
 
-    pub fn generation(&self) -> Result<u64, String> {
+    pub fn generation(&self) -> Result<u64, NoVaultOpen> {
         self.conn
             .lock_or_recover()
             .as_ref()
             .map(|active| active.generation)
-            .ok_or_else(|| "No vault is open".to_string())
+            .ok_or(NoVaultOpen)
     }
 
-    pub fn root(&self) -> Result<PathBuf, String> {
+    pub fn root(&self) -> Result<PathBuf, NoVaultOpen> {
         let active = self.conn.lock_or_recover();
-        let active = active
-            .as_ref()
-            .ok_or_else(|| "No vault is open".to_string())?;
+        let active = active.as_ref().ok_or(NoVaultOpen)?;
         Ok(active.root.clone())
     }
 
@@ -357,9 +382,9 @@ impl VaultContext {
         Ok(result)
     }
 
-    pub fn set_watcher_identity(&self, watcher_identity: Option<u64>) -> Result<(), String> {
+    pub fn set_watcher_identity(&self, watcher_identity: Option<u64>) -> Result<(), NoVaultOpen> {
         let mut active = self.conn.lock_or_recover();
-        let active = active.as_mut().ok_or("No vault is open")?;
+        let active = active.as_mut().ok_or(NoVaultOpen)?;
         if active.watcher_identity == watcher_identity {
             return Ok(());
         }
@@ -367,9 +392,9 @@ impl VaultContext {
         Ok(())
     }
 
-    pub fn mark_index_rebuild_required(&self) -> Result<(), String> {
+    pub fn mark_index_rebuild_required(&self) -> Result<(), NoVaultOpen> {
         let mut active = self.conn.lock_or_recover();
-        let active = active.as_mut().ok_or("No vault is open")?;
+        let active = active.as_mut().ok_or(NoVaultOpen)?;
         active.index_health.set(IndexState::RebuildRequired);
         Ok(())
     }
@@ -863,7 +888,7 @@ mod tests {
         .join();
         assert!(context.conn.is_poisoned());
 
-        assert_eq!(context.generation(), Err("No vault is open".to_string()));
+        assert_eq!(context.generation(), Err(NoVaultOpen));
     }
 
     #[test]

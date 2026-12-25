@@ -158,18 +158,10 @@ pub fn reject_symlink_for_permanent_delete(requested: &Path) -> Result<(), Trash
 /// entries are resolved exactly like a trash move so callers can report the
 /// same `deleted_paths`.
 pub fn delete_permanently(vault: &Path, path: &Path) -> Result<FsMutationResult, TrashError> {
-    remove_for_good(vault, path, TrashScope::Item)
+    delete_permanently_scoped(vault, path, TrashScope::Item)
 }
 
 pub fn delete_permanently_scoped(
-    vault: &Path,
-    path: &Path,
-    scope: TrashScope,
-) -> Result<FsMutationResult, String> {
-    Ok(remove_for_good(vault, path, scope)?)
-}
-
-fn remove_for_good(
     vault: &Path,
     path: &Path,
     scope: TrashScope,

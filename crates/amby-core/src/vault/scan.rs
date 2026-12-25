@@ -118,10 +118,8 @@ pub struct FileStamp {
     pub size: i64,
 }
 
-pub fn metadata_stamp(path: &Path) -> Result<FileStamp, String> {
-    fs::metadata(path)
-        .map(|meta| stamp_of(&meta))
-        .map_err(|e| e.to_string())
+pub fn metadata_stamp(path: &Path) -> std::io::Result<FileStamp> {
+    fs::metadata(path).map(|meta| stamp_of(&meta))
 }
 
 pub fn stamp_of(meta: &fs::Metadata) -> FileStamp {

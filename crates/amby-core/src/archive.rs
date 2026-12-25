@@ -230,19 +230,11 @@ pub(crate) fn files_below(base: &Path, dir: &Path, out: &mut Vec<String>) {
 /// file moved (К8). A path outside the vault or inside `.amby/` is refused. When the place in the
 /// archive is taken, the item goes next to it under a free name and nothing in the archive is
 /// replaced.
-pub fn move_to_archive(vault: &Path, path: &Path) -> Result<FsMutationResult, String> {
+pub fn move_to_archive(vault: &Path, path: &Path) -> Result<FsMutationResult, ArchiveError> {
     move_to_archive_scoped(vault, path, crate::recycle_bin::TrashScope::Item)
 }
 
 pub fn move_to_archive_scoped(
-    vault: &Path,
-    path: &Path,
-    scope: crate::recycle_bin::TrashScope,
-) -> Result<FsMutationResult, String> {
-    Ok(put_in_archive(vault, path, scope)?)
-}
-
-fn put_in_archive(
     vault: &Path,
     path: &Path,
     scope: crate::recycle_bin::TrashScope,

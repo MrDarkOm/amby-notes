@@ -22,6 +22,8 @@ pub enum TrashError {
     Occupied(PathBuf),
     NoParent,
     UnsafePreviewPath,
+    /// The system trash did not take the item. Nothing was deleted.
+    SystemRefused(String),
     Io(std::io::Error),
     /// A path was refused, or a file was not read, locked or written.
     File(crate::file_error::FileError),
@@ -65,7 +67,7 @@ impl fmt::Display for TrashError {
             Self::Json(error) => return error.fmt(f),
             #[cfg(any(test, feature = "test-support"))]
             Self::Clock(error) => return error.fmt(f),
-            Self::Helper(sentence) => sentence,
+            Self::SystemRefused(sentence) | Self::Helper(sentence) => sentence,
         };
         f.write_str(sentence)
     }
@@ -111,6 +113,7 @@ impl From<TrashError> for StorageError {
             TrashError::File(error) => return error.into(),
             TrashError::Helper(sentence) => return sentence.into(),
             TrashError::NotFound => StorageErrorCode::NotFound,
+            TrashError::SystemRefused(_) => StorageErrorCode::TrashUnavailable,
             TrashError::Occupied(_) => StorageErrorCode::AlreadyExists,
             TrashError::OutsideVault => StorageErrorCode::InvalidPath,
             _ => StorageErrorCode::Failed,

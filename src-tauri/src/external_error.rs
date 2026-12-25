@@ -58,7 +58,13 @@ impl From<amby_core::file_error::FileError> for ExternalError {
     }
 }
 
-/// The open vault still answers with a sentence.
+impl From<amby_core::vault_context::NoVaultOpen> for ExternalError {
+    fn from(error: amby_core::vault_context::NoVaultOpen) -> Self {
+        Self::failed(error.to_string())
+    }
+}
+
+/// The folder of the app data still answers with a sentence.
 impl From<String> for ExternalError {
     fn from(detail: String) -> Self {
         Self::failed(detail)

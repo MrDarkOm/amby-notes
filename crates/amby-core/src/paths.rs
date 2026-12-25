@@ -94,7 +94,9 @@ pub fn confine(vault: &Path, candidate: &Path) -> Result<PathBuf, FileError> {
 /// Guard a raw path against the active vault scope (managed state).
 pub fn guard(context: &VaultContext, candidate: &str) -> Result<PathBuf, FileError> {
     confine(
-        &context.root().map_err(FileError::failed)?,
+        &context
+            .root()
+            .map_err(|error| FileError::failed(error.to_string()))?,
         Path::new(candidate),
     )
 }

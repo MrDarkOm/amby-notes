@@ -35,7 +35,7 @@ use crate::frontmatter;
 use crate::lock_util::LockExt;
 use crate::paths;
 use crate::storage_error::{StorageError, StorageErrorCode};
-use crate::vault_context::VaultContext;
+use crate::vault_context::{NoVaultOpen, VaultContext};
 
 /// Root of the global app-data area: `{local_data_dir}/Amby/notes`. Created if missing.
 pub fn app_root(app: &tauri::AppHandle) -> Result<PathBuf, String> {
@@ -403,7 +403,7 @@ pub fn delete_vault_meta(
 /// `None` is for a caller that does not know the vault generation; deletion
 /// never accepts it.
 fn refuse_stale_generation(
-    current: impl FnOnce() -> Result<u64, String>,
+    current: impl FnOnce() -> Result<u64, NoVaultOpen>,
     expected: Option<u64>,
 ) -> Result<(), StorageError> {
     match expected {
@@ -417,7 +417,7 @@ fn refuse_stale_generation(
 fn write_vault_meta_under_gate(
     gate: &Mutex<()>,
     root: impl FnOnce() -> Result<PathBuf, String>,
-    current_generation: impl FnOnce() -> Result<u64, String>,
+    current_generation: impl FnOnce() -> Result<u64, NoVaultOpen>,
     expected_generation: Option<u64>,
     rel: &str,
     contents: &str,
@@ -446,7 +446,7 @@ fn write_vault_meta_under_gate(
 fn delete_vault_meta_under_gate(
     gate: &Mutex<()>,
     root: impl FnOnce() -> Result<PathBuf, String>,
-    current_generation: impl FnOnce() -> Result<u64, String>,
+    current_generation: impl FnOnce() -> Result<u64, NoVaultOpen>,
     expected_generation: Option<u64>,
     rel: &str,
 ) -> Result<(), StorageError> {

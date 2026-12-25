@@ -1,5 +1,6 @@
 use crate::bundle::path_string;
 use crate::model::FsMutationResult;
+use crate::recycle_bin::TrashError;
 use std::path::Path;
 
 /// Move a vault item into the operating system's trash instead of keeping a
@@ -10,7 +11,7 @@ pub fn move_to_system_trash_scoped(
     vault: &Path,
     path: &Path,
     scope: crate::recycle_bin::TrashScope,
-) -> Result<FsMutationResult, String> {
+) -> Result<FsMutationResult, TrashError> {
     move_to_system_trash_with(vault, path, scope, move_path)
 }
 
@@ -19,14 +20,14 @@ fn move_to_system_trash_with(
     path: &Path,
     scope: crate::recycle_bin::TrashScope,
     trash: impl FnOnce(&Path) -> Result<(), String>,
-) -> Result<FsMutationResult, String> {
+) -> Result<FsMutationResult, TrashError> {
     let preview = crate::recycle_bin::preview_move_to_trash_scoped(vault, path, scope)?;
     let deleted_paths = preview
         .deleted_paths
         .iter()
         .map(|path| path_string(path))
         .collect();
-    trash(&preview.original_path)?;
+    trash(&preview.original_path).map_err(TrashError::SystemRefused)?;
     Ok(FsMutationResult {
         tree_patch: None,
         also_touched: Vec::new(),
@@ -295,6 +296,33 @@ mod scope_tests {
         .unwrap();
         assert_eq!(result.deleted_paths, vec![path_string(&canonical_note)]);
         assert!(bundle.join("Note.canvas").is_file());
+        fs::remove_dir_all(vault).unwrap();
+    }
+
+    #[test]
+    fn a_refusal_of_the_system_has_its_own_code_and_a_wrong_path_does_not() {
+        use crate::storage_error::{StorageError, StorageErrorCode};
+        let vault = std::env::temp_dir().join(format!("amby-no-trash-{}", ulid::Ulid::generate()));
+        fs::create_dir_all(vault.join("Folder")).unwrap();
+        let note = vault.join("Folder/Note.md");
+        fs::write(&note, "note").unwrap();
+        let refuse = |_: &Path| Err("No such file or directory (os error 2)".to_string());
+
+        let refused = move_to_system_trash_with(&vault, &note, TrashScope::ExactFile, refuse)
+            .err()
+            .unwrap();
+        assert_eq!(
+            StorageError::from(refused).code,
+            StorageErrorCode::TrashUnavailable
+        );
+        assert_eq!(fs::read_to_string(&note).unwrap(), "note");
+        let whole = move_to_system_trash_with(&vault, &vault, TrashScope::Item, refuse)
+            .err()
+            .unwrap();
+        assert_ne!(
+            StorageError::from(whole).code,
+            StorageErrorCode::TrashUnavailable
+        );
         fs::remove_dir_all(vault).unwrap();
     }
 }
