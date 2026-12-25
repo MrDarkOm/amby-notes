@@ -20,7 +20,7 @@ describe("vault-meta writes are bound to the vault generation (IPC-11)", () => {
   it("surfaces a stale-generation refusal", async () => {
     vi.spyOn(commands, "writeVaultMeta").mockResolvedValue({
       status: "error",
-      error: "vaultGenerationConflict",
+      error: { code: "failed", detail: "vaultGenerationConflict" },
     })
     await expect(new DesktopAdapter().writeVaultRaw("session.json", "{}", 6)).rejects.toBeDefined()
   })
@@ -34,7 +34,7 @@ describe("vault-meta writes are bound to the vault generation (IPC-11)", () => {
     })
     const write = vi.spyOn(commands, "writeVaultMeta").mockResolvedValue({
       status: "error",
-      error: "vaultGenerationConflict",
+      error: { code: "failed", detail: "vaultGenerationConflict" },
     })
     const adapter = new DesktopAdapter()
     const repository = new SettingsRepository(() => adapter)
@@ -53,7 +53,7 @@ describe("vault-meta writes are bound to the vault generation (IPC-11)", () => {
   it("passes the generation to deletion and surfaces a stale-generation refusal", async () => {
     const remove = vi.spyOn(commands, "deleteVaultMeta").mockResolvedValue({
       status: "error",
-      error: "vaultGenerationConflict",
+      error: { code: "failed", detail: "vaultGenerationConflict" },
     })
     await expect(new DesktopAdapter().deleteVaultMeta("session.json", 6)).rejects.toThrow(
       "vaultGenerationConflict",

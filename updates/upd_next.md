@@ -86,6 +86,7 @@
 - **Typed errors in the backend, drafts after a crash:** drafts and recovered files fail with `RecoveryError`, and their commands send a code: no access, not found, an identifier that is not allowed. A retry of the recovery sends one too.
 - **Typed errors in the backend, archive and old trash:** listing, preview, restore and removal send a code. A refusal of the system trash while an archived file is removed has its own code, and the file stays in the archive.
 - **Typed errors in the backend, notes, attachments and the vault:** reading a note and its details, a conflict copy, importing and exporting files, and loading, refreshing, reindexing and watching the vault send a code.
+- **Typed errors in the backend, settings:** reading and saving the settings of the app and of a vault send a code: no access, a name that is not allowed.
 - **Notes with a plugin's own block** — a note containing a block or formatting of a plugin is saved, as ordinary text. Such a note stopped saving without a word, and turning the plugin off lost the text typed since. If a note cannot be written, Amby says so and the note stays unsaved.
 - **Conflict window** — it no longer reacts to Space or Enter when it opens while you type, and the typing does not reach the note behind it.
 - **Properties with a taken name** — adding a property whose name the note already has no longer overwrites its value. The form shows a hint and does not save until the name is free.
