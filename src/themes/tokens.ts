@@ -1050,7 +1050,7 @@ export const TOKEN_REGISTRY: readonly TokenSpec[] = [
     category: "color",
     kind: "color",
     themable: false,
-    description: "macOS close control in the settings window fallback.",
+    description: "Close button in the title bar of Settings on macOS.",
   },
   {
     name: "--color-settings-traffic-light-minimize",
@@ -1066,7 +1066,7 @@ export const TOKEN_REGISTRY: readonly TokenSpec[] = [
     category: "color",
     kind: "color",
     themable: false,
-    description: "macOS maximize control in the settings window fallback.",
+    description: "Maximize button in the title bar of Settings on macOS.",
   },
   {
     name: "--color-editor-callout-tint-teal",

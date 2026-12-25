@@ -4,7 +4,7 @@ import { Maximize, Minimize, X } from "lucide-react"
 import { animate, type AnimationPlaybackControls } from "motion/react"
 import { motionTransition, motionTransitions } from "@/lib/motion-config"
 import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog"
-import { isMobileShell } from "@/lib/platform"
+import { isMacHost, isMobileShell } from "@/lib/platform"
 import { IconButton } from "@/components/ui/icon-button"
 import { useSettingsStore } from "../use-settings-store"
 import {
@@ -14,6 +14,7 @@ import {
   type SettingsViewport,
 } from "./settings-window-geometry"
 import { detectWindowControlsSide } from "../header-tabs"
+import { SettingsTrafficLights } from "./settings-traffic-lights"
 
 const EDGES: SettingsResizeEdge[] = ["n", "s", "w", "e", "nw", "ne", "sw", "se"]
 // The app's top bar height: on macOS the native traffic lights are drawn over it.
@@ -49,6 +50,7 @@ export function SettingsWindowFrame({
 }) {
   const { t } = useTranslation()
   const mobile = isMobileShell()
+  const trafficLights = isMacHost() && !mobile
   const geometry = useSettingsStore((s) => s.settingsWindowGeometry)
   const saveGeometry = useSettingsStore((s) => s.setSettingsWindowGeometry)
   const gesture = React.useRef<Gesture | null>(null)
@@ -214,32 +216,40 @@ export function SettingsWindowFrame({
           }}
         >
           <DialogTitle className="sr-only">{t("settings.window.title")}</DialogTitle>
+          {trafficLights && (
+            <SettingsTrafficLights
+              maximized={geometry.maximized}
+              onToggleMaximize={toggleMaximize}
+            />
+          )}
           {toolbar}
           {/* The buttons end at the content panel's right edge, below them. */}
-          <div className="ml-auto flex items-center gap-1">
-            {!mobile && (
-              <IconButton
-                label={t(
-                  geometry.maximized ? "settings.window.restore" : "settings.window.maximize",
-                )}
-                onClick={toggleMaximize}
-              >
-                {geometry.maximized ? (
-                  <Minimize className="size-4" />
-                ) : (
-                  <Maximize className="size-4" />
-                )}
-              </IconButton>
-            )}
-            <DialogClose asChild>
-              <IconButton
-                label={t("settings.window.close")}
-                className="hover:bg-danger hover:text-fg-on-danger"
-              >
-                <X className="size-4" />
-              </IconButton>
-            </DialogClose>
-          </div>
+          {!trafficLights && (
+            <div className="ml-auto flex items-center gap-1">
+              {!mobile && (
+                <IconButton
+                  label={t(
+                    geometry.maximized ? "settings.window.restore" : "settings.window.maximize",
+                  )}
+                  onClick={toggleMaximize}
+                >
+                  {geometry.maximized ? (
+                    <Minimize className="size-4" />
+                  ) : (
+                    <Maximize className="size-4" />
+                  )}
+                </IconButton>
+              )}
+              <DialogClose asChild>
+                <IconButton
+                  label={t("settings.window.close")}
+                  className="hover:bg-danger hover:text-fg-on-danger"
+                >
+                  <X className="size-4" />
+                </IconButton>
+              </DialogClose>
+            </div>
+          )}
         </header>
         {children}
         {!mobile &&
