@@ -50,9 +50,13 @@ apply without plugins, before consent and in Safe mode.
 - App and plugin code can use HTTPS and secure WebSockets. Plain HTTP and WebSockets
   are limited to `localhost` and `127.0.0.1`. Libraries can load fonts over HTTPS.
 - The window blocks remote pictures, media, frames, style sheets and scripts.
-- A running plugin can send notes to external servers or local programs. Disabling a
-  plugin leaves any requests, timers or sockets it did not clean up active until they
-  finish or Amby restarts.
+- A running plugin can send notes to external servers or local programs.
+- `api.network.fetch` is a second channel. The request is made by the Rust side, so
+  this policy and CORS do not apply to it, and any `http://` or `https://` address works.
+- Disabling a plugin or turning on Safe mode cancels its `api.network.fetch` calls and
+  refuses new ones. The page's own `fetch`, timers and sockets that the plugin did not
+  clean up stay active until they finish or Amby restarts. The cancellation is done by the
+  plugin host in the window; the Rust command does not check Safe mode itself.
 - CSS from a note could request a remote font. For Mermaid diagrams the library removes
   `@font-face`. The browser test in `tests/e2e/asset-csp.spec.ts` checks this behavior.
 

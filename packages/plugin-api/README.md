@@ -608,8 +608,8 @@ The CLI emits a single ESM `dist/index.js`, `dist/manifest.json` with `kind: "co
 API with the host. Run `npx amby-plugin build` for a one-off build.
 
 In **Settings → Plugins**, turn on **Developer mode**, choose **Load plugin folder…**, select
-`dist/`, and confirm the third-party security prompt. Turn on **Third-party plugins** to run
-the plugin. The app reloads the connected plugin after successful builds. Use **Reload** to retry
+`dist/`, and confirm the third-party security prompt. The first time, Amby also asks whether to
+allow third-party plugins; choose **Allow** to run the plugin. The app reloads the connected plugin after successful builds. Use **Reload** to retry
 manually and **Disconnect** to forget the folder and restore any installed copy.
 If you change the plugin ID, disconnect the folder and connect it again.
 
