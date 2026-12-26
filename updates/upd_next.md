@@ -72,6 +72,8 @@
 
 - **App icon on Linux** — Going back to the default icon now restores the icon your launcher had before, including one you set yourself. Your other launcher edits and the icons of its actions stay as they are.
 
+- **Markdown files from plugins** — A plugin can no longer add a Markdown file as an attachment that it then cannot read. It gets a clear refusal, nothing is created, and it can make a note instead. Adding Markdown files yourself works as before.
+
 - **Workshop installation checks** — The browser test now verifies that the Workshop tree button appears on installation and disappears on removal.
 
 - **Android crash recovery** — Amby starts saving a recovery draft as soon as the editor sends the Markdown. Discarding a draft also waits for a pending replacement so it does not reappear after restart.

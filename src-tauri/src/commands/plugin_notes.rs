@@ -194,6 +194,26 @@ pub(crate) fn create_inner(
     Ok((note, paths))
 }
 
+/// Whether a file name belongs to a note, in any spelling a file system can resolve to one:
+/// any case, trailing dots and spaces, an NTFS stream. Plugins handle notes through `api.notes`
+/// only. The plugin host has the same rule (`namesNote` in `plugin-notes.ts`), and both are
+/// tested with `tests/fixtures/plugin-attachment-names.json`.
+fn names_note(name: &str) -> bool {
+    let before_stream = name.split(':').next().unwrap_or_default();
+    // The whole name too: outside Windows `10:30.md` is one name, and a note.
+    has_note_extension(before_stream) || has_note_extension(name)
+}
+
+fn has_note_extension(name: &str) -> bool {
+    // Unicode White_Space and the byte order mark.
+    let space = |c: char| c.is_whitespace() || c == '\u{feff}';
+    let name = name.trim_end_matches(|c: char| c == '.' || space(c));
+    name.rsplit_once('.').is_some_and(|(_, extension)| {
+        let extension = extension.trim_matches(space);
+        extension.eq_ignore_ascii_case("md") || extension.eq_ignore_ascii_case("markdown")
+    })
+}
+
 /// The bytes of a visible file that is not a note, as Base64.
 #[tauri::command(async)]
 #[specta::specta]
@@ -215,7 +235,10 @@ pub(crate) fn read_attachment_inner(root: &Path, path: &str) -> Result<String, S
         };
         error(kind, code)
     })?;
-    if crate::vault::scan::is_markdown(&file) {
+    if file
+        .file_name()
+        .is_some_and(|name| names_note(&name.to_string_lossy()))
+    {
         return Err(error(StorageErrorCode::InvalidPath, "notAnAttachment"));
     }
     let size = std::fs::metadata(&file)
@@ -254,6 +277,9 @@ pub(crate) fn add_attachment_inner(
     let name = name.trim();
     if name.is_empty() || name.len() > 255 || name.contains(['/', '\\', '\n', '\r', '\0']) {
         return Err(error(StorageErrorCode::InvalidPath, "invalidName"));
+    }
+    if names_note(name) {
+        return Err(error(StorageErrorCode::InvalidPath, "notAnAttachment"));
     }
     if data.len() / 4 * 3 > MAX_BYTES + 2 {
         return Err(error(StorageErrorCode::Failed, TOO_LARGE));

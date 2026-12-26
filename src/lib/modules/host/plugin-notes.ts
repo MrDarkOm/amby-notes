@@ -79,6 +79,26 @@ export interface PluginNotesService {
 const MAX_NOTE_LENGTH = 10_000_000
 const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024
 
+/** The same rule as `names_note` in `plugin_notes.rs`: a note is never added as an attachment. */
+function namesNote(name: string): boolean {
+  // The whole name too: outside Windows `10:30.md` is one name, and a note.
+  return hasNoteExtension(name.split(":", 1)[0]) || hasNoteExtension(name)
+}
+
+/** Unicode White_Space and the byte order mark, as in Rust. */
+const SPACE = /^[\p{White_Space}\uFEFF]$/u
+
+function hasNoteExtension(name: string): boolean {
+  let end = name.length
+  while (end > 0 && (name[end - 1] === "." || SPACE.test(name[end - 1]))) end--
+  const dot = name.lastIndexOf(".", end - 1)
+  if (dot < 0) return false
+  let start = dot + 1
+  while (start < end && SPACE.test(name[start])) start++
+  // Without the `u` flag only ASCII letters match, not the Kelvin sign for `k`.
+  return /^(md|markdown)$/i.test(name.slice(start, end))
+}
+
 interface PluginNotesGate {
   moduleId: string
   hasVault: boolean
@@ -178,6 +198,9 @@ export function createPluginNotesApis(gate: PluginNotesGate): {
       add: async (noteId, attachment) => {
         const id = requireText(noteId, "The ID of a note")
         const name = requireText(attachment?.name, "The name of a file")
+        if (namesNote(name)) {
+          throw new PluginApiError("invalidArgument", "Create a note with api.notes.create")
+        }
         const { bytes } = attachment
         if (!(bytes instanceof Uint8Array) && !(bytes instanceof ArrayBuffer)) {
           throw new PluginApiError(

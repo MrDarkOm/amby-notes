@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
+import names from "../../../../tests/fixtures/plugin-attachment-names.json"
 import { PluginApiError } from "./plugin-error"
 import { createPluginNotesApis, type PluginNotesService } from "./plugin-notes"
 
@@ -174,5 +175,23 @@ describe("api.attachments", () => {
     )
     const bytes = new ArrayBuffer(25 * 1024 * 1024 + 1)
     await expect(attachments.add("n1", { name: "a", bytes })).rejects.toEqual(code("tooLarge"))
+  })
+})
+
+describe("api.attachments.add and Markdown names", () => {
+  // The same cases as in `plugin_notes_tests.rs`.
+  it.each(names.refused)("refuses %j before the workspace is asked", async (name) => {
+    const { attachments } = apis()
+    await expect(attachments.add("n1", { name, bytes: new Uint8Array([1]) })).rejects.toEqual(
+      code("invalidArgument"),
+    )
+    expect(service.addAttachment).not.toHaveBeenCalled()
+  })
+
+  it.each(names.accepted)("passes %j on with the same bytes", async (name) => {
+    const { attachments } = apis()
+    const bytes = new Uint8Array([0, 13, 10, 255])
+    await attachments.add("n1", { name, bytes })
+    expect(service.addAttachment).toHaveBeenCalledWith("n1", name, bytes, expect.any(Function))
   })
 })

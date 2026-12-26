@@ -366,6 +366,9 @@ const bytes = await api.attachments.read(file.path) // Uint8Array
 
 - `add` stores the file where Amby keeps the attachments of this note and gives it a free name; `name` is
   what people see in the link. The note itself is not changed: write `markdown` into it.
+- A Markdown file is a note, not an attachment: `add` refuses a name ending in `.md` or `.markdown`
+  (in any case, also with trailing dots or spaces) with `invalidArgument`, and creates nothing. Make
+  it with `api.notes.create({ title: "Report", markdown: "# Report\n" })`.
 - `read` takes a path from the root of the vault. Notes are refused (use `api.notes.read`), and so
   are hidden folders such as `.amby/`.
 - Up to 25 MB each way. The whole file is in memory, so work with large files one at a time.
