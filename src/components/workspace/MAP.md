@@ -7,7 +7,7 @@ hooks and surfaces (pane renderers, layouts, dock, splits: [orchestration/](orch
 Where things are. How they work, the rules and the traps: [details](details/MAP.md).
 
 - **Documents, buffers, dirty state** — [use-doc-store.ts](use-doc-store.ts), [document-buffer-lifecycle.ts](document-buffer-lifecycle.ts)
-- **Tabs, split panes and navigation** — [use-tabs-store.ts](use-tabs-store.ts), [use-tab-actions.ts](use-tab-actions.ts), [tab-target.ts](tab-target.ts), [header-tabs.tsx](header-tabs.tsx), [split-tree.ts](split-tree.ts), [pane-tab-bar.tsx](pane-tab-bar.tsx), [pane-dnd.ts](pane-dnd.ts)
+- **Tabs, split panes and navigation** — [use-tabs-store.ts](use-tabs-store.ts), [use-tab-actions.ts](use-tab-actions.ts), [mounted-editors.ts](mounted-editors.ts) (which tabs have an editor; a tab action never unmounts one with unwritten text), [tab-target.ts](tab-target.ts), [header-tabs.tsx](header-tabs.tsx), [split-tree.ts](split-tree.ts), [pane-tab-bar.tsx](pane-tab-bar.tsx), [pane-dnd.ts](pane-dnd.ts)
 - **Vault and tree data** — [use-vault-store.ts](use-vault-store.ts), [use-vault-data.ts](use-vault-data.ts), [session](vault/use-vault-session.ts), [start](vault/start-screen.tsx), [manager](vault/vault-manager.tsx), [workspace-picker.tsx](workspace-picker.tsx)
 - **View preferences and settings** — [use-view-state-store.ts](use-view-state-store.ts), [use-settings-store.ts](use-settings-store.ts), [app-config.ts](app-config.ts)
 - **Layout and panels** — [workspace-layout.tsx](workspace-layout.tsx), [panel-host.tsx](panel-host.tsx), [panel-registry.tsx](panel-registry.tsx), [panels/](panels/), [history](history/history-preview.tsx)

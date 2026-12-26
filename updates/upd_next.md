@@ -70,6 +70,8 @@
 
 ## Fixes
 
+- **Live Preview** — If Amby cannot turn an edit into Markdown, closing a tab or changing views keeps the text available for another save attempt. Other panes cannot overwrite the unsaved text.
+
 - **Note properties** — When another program creates a property file at the same time as Amby, Amby keeps unrelated entries and stops if both programs changed the same entry. This also protects properties during migration.
 
 - **Try again in a database:** when a database or view is not found, "Try again" rebuilds the database index in every interface language. It did so only in English; in the others it just repeated the query.

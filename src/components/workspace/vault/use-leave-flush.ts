@@ -45,7 +45,7 @@ export function useLeaveFlush(desktop: boolean, sessionWriteBlocked: SessionWrit
     if (!desktop) return
     const windowLabel = getCurrentWindow().label
     const isClean = () => {
-      flushEditorSerializations()
+      if (!flushEditorSerializations()) return false
       const generation = useVaultStore.getState().generation
       const autosave = inspectAutosaveGeneration(generation)
       const recovery = inspectRecoveryQueue()

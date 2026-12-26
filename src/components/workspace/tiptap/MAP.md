@@ -6,7 +6,7 @@ Owns rich editing and byte-preserving Markdown conversion.
 Read [Markdown compatibility](../../../../docs/markdown-compatibility.md) and
 [vault format](../../../../docs/vault-format.md) before serialization changes.
 
-- **React/ProseMirror lifecycle** — [TiptapEditor.tsx](TiptapEditor.tsx), [editor-serialization-lifecycle.ts](editor-serialization-lifecycle.ts), [use-editor-serialization.ts](use-editor-serialization.ts) (the save gate and flushes)
+- **React/ProseMirror lifecycle** — [TiptapEditor.tsx](TiptapEditor.tsx), [editor-serialization-lifecycle.ts](editor-serialization-lifecycle.ts), [use-editor-serialization.ts](use-editor-serialization.ts) (the save gate, flushes, and text that cannot be written: [rules](../autosave/details/MAP.md))
 - **Public conversion API and Live admission** — [markdown.ts](markdown.ts), [markdown-compatibility.ts](markdown-compatibility.ts), [markdown-meaning.ts](markdown-meaning.ts)
 - **Source text kept per top-level block** — [markdown-block-source.ts](markdown-block-source.ts), [markdown-markup.ts](markdown-markup.ts)
 - **Parse / serialize** — [markdown-parser.ts](markdown-parser.ts), [markdown-serializer.ts](markdown-serializer.ts), [markdown-unknown-content.ts](markdown-unknown-content.ts) (plugin nodes and marks become ordinary text)

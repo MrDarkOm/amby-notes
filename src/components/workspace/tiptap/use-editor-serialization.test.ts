@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import * as React from "react"
 import { act, cleanup, renderHook } from "@testing-library/react"
 import { Editor } from "@tiptap/core"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
@@ -10,7 +11,15 @@ import {
 import { flushBeforeLeaving } from "../autosave/autosave-lifecycle"
 import { onBurstDraft } from "../autosave/burst-draft"
 import { useNoteNoticesStore } from "../note-notices/use-note-notices-store"
-import { flushEditorSerializations } from "./editor-serialization-lifecycle"
+import { useDocStore } from "../use-doc-store"
+import { useVaultStore } from "../use-vault-store"
+import {
+  EditorTabKeyContext,
+  flushEditorSerializations,
+  flushEditorsOfTab,
+  hasUnwrittenEditorText,
+  unwrittenEditorText,
+} from "./editor-serialization-lifecycle"
 import { markEditorUserIntent } from "./editor-user-intent"
 import { buildExtensions } from "./extensions"
 import { markdownToDoc } from "./markdown"
@@ -43,12 +52,16 @@ afterEach(() => {
   serializer.broken = false
   useNoteNoticesStore.getState().setSaveFailed("note", false)
   cleanup()
+  // Text a test left behind goes with its documents.
+  act(() => useDocStore.getState().clearDocs())
   for (const editor of editors.splice(0)) editor.destroy()
   clearSourceRewriteSnapshots()
   vi.useRealTimers()
 })
 
-function setup(value: string, noteId?: string) {
+function setup(value: string, noteId?: string, tabKey?: string) {
+  const wrapper = ({ children }: { children: React.ReactNode }) =>
+    React.createElement(EditorTabKeyContext.Provider, { value: tabKey }, children)
   const onChange = vi.fn()
   const onContentDirty = vi.fn()
   const onContentClean = vi.fn()
@@ -63,7 +76,7 @@ function setup(value: string, noteId?: string) {
       })
       return serialization
     },
-    { initialProps: { value } },
+    { initialProps: { value }, wrapper },
   )
   const serialization = (): EditorSerialization => hook.result.current
   const editor = new Editor({
@@ -74,7 +87,9 @@ function setup(value: string, noteId?: string) {
     onUpdate: ({ editor: ed, transaction }) => serialization().handleUpdate(ed, transaction),
   })
   editors.push(editor)
-  const lifecycle = renderHook(() => useEditorSerializationLifecycle(editor, serialization()))
+  const lifecycle = renderHook(() => useEditorSerializationLifecycle(editor, serialization()), {
+    wrapper,
+  })
   const insert = (text: string, position = 2) =>
     act(() => {
       editor.view.dispatch(editor.state.tr.insertText(text, position))
@@ -332,4 +347,150 @@ it("says a note that cannot be written is not saved, and keeps it unsaved until 
   expect(serialization().flush(editor)).toBe(true)
   expect(onChange).toHaveBeenCalledWith("H!ello")
   expect(useNoteNoticesStore.getState().saveFailed.note).toBeUndefined()
+})
+
+/** An open note, as the workspace holds it: the held text belongs to this content. */
+function openDoc(id: string, content: string) {
+  useDocStore.getState().setDoc(id, {
+    id,
+    title: id,
+    content,
+    source: content,
+    path: `/vault/${id}.md`,
+    created: "",
+    modified: "",
+    wordCount: 1,
+  })
+}
+
+function failToWrite(value: string, tabKey?: string) {
+  openDoc("note", value)
+  const view = setup(value, "note", tabKey)
+  serializer.broken = true
+  act(() => view.serialization().markUserIntent())
+  view.insert("!")
+  return view
+}
+
+it("never calls leaving safe after an editor went away with text it could not write (D14)", async () => {
+  const { lifecycle, editor, onChange } = failToWrite("Hello")
+  lifecycle.unmount()
+  editor.destroy()
+
+  await expect(flushBeforeLeaving(0)).resolves.toMatchObject({ flushed: false, safe: false })
+  expect(hasUnwrittenEditorText("note")).toBe(true)
+  expect(useNoteNoticesStore.getState().saveFailed.note).toBe(true)
+  expect(onChange).not.toHaveBeenCalled()
+
+  // The retry needs no editor.
+  serializer.broken = false
+  await expect(flushBeforeLeaving(0)).resolves.toMatchObject({ safe: true })
+  expect(onChange).toHaveBeenCalledExactlyOnceWith("H!ello")
+  expect(hasUnwrittenEditorText("note")).toBe(false)
+  expect(useNoteNoticesStore.getState().saveFailed.note).toBeUndefined()
+  flushEditorSerializations()
+  expect(onChange).toHaveBeenCalledOnce()
+})
+
+it("gives the text of a failed teardown to the next editor of the note, and only once (D14)", () => {
+  const first = failToWrite("Hello", "tab-1")
+  first.lifecycle.unmount()
+
+  const other = setup("Other", "other", "tab-2")
+  expect(other.editor.getText()).toBe("Other")
+
+  const second = setup("Hello", "note", "tab-3")
+  expect(second.editor.getText()).toBe("H!ello")
+  expect(flushEditorSerializations()).toBe(false)
+  expect(flushEditorsOfTab("tab-3")).toBe(false)
+
+  serializer.broken = false
+  expect(flushEditorSerializations()).toBe(true)
+  expect(second.onChange).toHaveBeenCalledExactlyOnceWith("H!ello")
+  expect(first.onChange).not.toHaveBeenCalled()
+  expect(hasUnwrittenEditorText("note")).toBe(false)
+})
+
+it("drops the held text when the note was replaced or its vault was left (D14)", async () => {
+  failToWrite("Hello").lifecycle.unmount()
+  act(() => useDocStore.getState().patchDoc("note", { content: "Restored" }))
+  expect(hasUnwrittenEditorText("note")).toBe(false)
+  expect(setup("Restored", "note").editor.getText()).toBe("Restored")
+  cleanup()
+
+  // The same id in another vault is another note.
+  serializer.broken = false
+  const old = failToWrite("Hello")
+  act(() => useVaultStore.getState().setVault("/copy"))
+  old.lifecycle.unmount()
+  expect(hasUnwrittenEditorText("note")).toBe(false)
+  expect(useNoteNoticesStore.getState().saveFailed.note).toBeUndefined()
+  serializer.broken = false
+  await expect(flushBeforeLeaving(0)).resolves.toMatchObject({ safe: true })
+  expect(old.onChange).not.toHaveBeenCalled()
+  expect(setup("Hello", "note").editor.getText()).toBe("Hello")
+})
+
+it("answers for one tab without the failure of another (D14)", () => {
+  failToWrite("Hello", "tab-1")
+  setup("Other", "other", "tab-2")
+  expect(flushEditorsOfTab("tab-1")).toBe(false)
+  expect(flushEditorsOfTab("tab-2")).toBe(true)
+  expect(flushEditorSerializations()).toBe(false)
+})
+
+it("does not let an editor that went away write or clear anything for the next one (D14)", () => {
+  const first = failToWrite("Hello", "tab-1")
+  first.lifecycle.unmount()
+  const second = setup("Hello", "note", "tab-2")
+  second.insert("?")
+
+  // A late blur of the first editor, when its text could be written again.
+  serializer.broken = false
+  expect(first.serialization().flush(first.editor)).toBe(true)
+  first.lifecycle.unmount()
+  expect(first.onChange).not.toHaveBeenCalled()
+  expect(unwrittenEditorText("note")).toMatchObject({ tabKey: "tab-2", held: false })
+  expect(useNoteNoticesStore.getState().saveFailed.note).toBe(true)
+
+  expect(second.serialization().flush(second.editor)).toBe(true)
+  expect(second.onChange).toHaveBeenCalledExactlyOnceWith("H?!ello")
+})
+
+it("writes nothing into the next vault when only the vault changed (D14)", () => {
+  // No document changes here, so nothing but the generation says the text is out of date.
+  const held = failToWrite("Hello")
+  held.lifecycle.unmount()
+  act(() => useVaultStore.getState().setVault("/next"))
+  serializer.broken = false
+  expect(flushEditorSerializations()).toBe(true)
+  expect(held.onChange).not.toHaveBeenCalled()
+  expect(useNoteNoticesStore.getState().saveFailed.note).toBeUndefined()
+
+  // The same for editors still mounted: one whose text could not be written, one with a pending edit.
+  const failed = failToWrite("Hello")
+  serializer.broken = false
+  const pending = setup("Other", "other")
+  act(() => pending.serialization().markUserIntent())
+  pending.insert("!")
+  act(() => useVaultStore.getState().setVault("/after"))
+  vi.advanceTimersByTime(SERIALIZE_DEBOUNCE_MS + 1_000)
+  failed.lifecycle.unmount()
+  pending.lifecycle.unmount()
+  expect(flushEditorSerializations()).toBe(true)
+  expect(failed.onChange).not.toHaveBeenCalled()
+  expect(pending.onChange).not.toHaveBeenCalled()
+  expect(useNoteNoticesStore.getState().saveFailed.note).toBeUndefined()
+})
+
+it("gives the text to an editor of the note that is already open when the old one goes (D14)", () => {
+  const first = failToWrite("Hello", "tab-1")
+  const second = setup("Hello", "note", "tab-2")
+  expect(second.editor.getText()).toBe("Hello")
+  first.lifecycle.unmount()
+  expect(second.editor.getText()).toBe("H!ello")
+  expect(unwrittenEditorText("note")).toMatchObject({ tabKey: "tab-2", held: false })
+  // It goes away in turn: the text is held again, not given back to it.
+  second.lifecycle.unmount()
+  expect(unwrittenEditorText("note")).toMatchObject({ held: true })
 })
