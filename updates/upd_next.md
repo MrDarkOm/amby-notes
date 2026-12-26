@@ -70,6 +70,8 @@
 
 ## Fixes
 
+- **Launch measurements** — Separate cached index rebuilds from first launch and show how long each stage took in two recorded launches with 100,000 notes.
+
 - **Keep unsaved text during conflicts** — If Live Preview cannot convert edits to Markdown, Amby keeps them available for retry when files change or you try to merge, archive or delete notes. Choosing the disk version explicitly discards the pending edits.
 
 - **Android editing and Back** — Compact editing keeps the first line below the status bar after rotation. Search leaves room for system navigation. Back closes the section chooser before closing its drawer.

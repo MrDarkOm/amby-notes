@@ -225,13 +225,35 @@ be edited. Memory is the host process only, without WebKit's processes.
 | 50,000  | 18.8 s                        | 4.7 s         | 3.4 s           | 382 MB |
 | 100,000 | 36.5 s                        | 8.3 s         | 6.4 s           | 643 MB |
 
-After card 38 (2026-12-23, `37ec254d` with the change of `1a76257e`, same Mac and script; first launches with the files in the system
-cache, two runs; 10,000 notes were not measured again). These rows replace the ones above:
+Card 38 used a separate tracing harness on the same Mac, with thin LTO and 16 codegen units.
+The generated notes already had IDs. Rebuilding the index after deleting only the index files
+with the notes in the OS cache measures neither first ID migration nor startup on a fresh clone.
+Keep the first table for the earlier launch conditions. The following measurements are historical
+and predate the scan and discovery changes in `16f49e53` and `51eb3feb`.
 
-| Notes   | First launch | Next launches | Tree is visible | Memory |
-| ------- | ------------ | ------------- | --------------- | ------ |
-| 50,000  | 5.7 s        | 1.4 s         | 1.2 s           | 454 MB |
-| 100,000 | 11.0 s       | 2.3 s         | 1.9 s           | 793 MB |
+| Trace  | Notes   | Index rebuild, cached files | Next launches | Tree visible | Host memory |
+| ------ | ------- | --------------------------- | ------------- | ------------ | ----------- |
+| Step 8 | 10,000  | —                           | 0.84 s        | 0.66 s       | 187 MB      |
+| Step 8 | 50,000  | 5.7 s                       | —             | —            | —           |
+| Step 9 | 50,000  | —                           | 1.43 s        | 1.19 s       | 454 MB      |
+| Step 9 | 100,000 | 11.0 s                      | 2.25 s        | 1.86 s       | 793 MB      |
+
+Step 9 includes the parallel tree build (`37ec254d` with the change of `1a76257e`).
+Step 8 predates it. Each rebuild figure uses two runs. Warm columns use medians excluding
+run 0 (three launches at 10k and 50k, five at 100k). Dashes indicate no value reported here.
+
+**Two individual warm launches at 100,000 notes**, in milliseconds from process start.
+The intervals are consecutive. The original trace includes 2,312 ms of preflight and 2,749 ms
+of loading, including 2,621 ms inside the native load command. Step 9 records command entry
+and receipt of the reply, so its backend and IPC times can only be reported together.
+
+| Trace in `.release-evidence/card38/` | Startup until first vault command | Vault work and IPC | Reply to visible tree | Tree to editable note | Total |
+| ------------------------------------ | --------------------------------: | -----------------: | --------------------: | --------------------: | ----: |
+| `trace/next-100000-run1.json`        |                               426 |              5,061 |                   932 |                 1,848 | 8,267 |
+| `trace-step9/next-100000-run5.json`  |                               423 |              1,327 |                   109 |                   393 | 2,252 |
+
+For the candidate, repeat all three sizes under one build profile and harness. Separate fresh
+clones, cached index rebuilds, warm launches and the first migration of notes without IDs.
 
 Memory is 19% and 23% higher than in the first table, but Amby does not hold more data (100,000 notes, `be64cec4` against `d37df0d7`,
 macOS 27, three runs each). About 13 MB of the allocator's memory is in use in both. The rest was freed after the opening: macOS keeps
