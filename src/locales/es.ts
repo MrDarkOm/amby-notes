@@ -907,7 +907,8 @@ export const es = {
         mobileData: "Descargar con datos móviles",
         mobileDataHint: "Las actualizaciones pueden descargarse en una red de uso medido",
         updateTo: "Actualizar a {{version}}",
-        confirming: "Confirma la instalación en la ventana de Android.",
+        confirming:
+          "Confirma la instalación en la ventana de Android. Amby se cerrará durante la actualización; vuelve a abrirlo después.",
         installed: "La actualización está instalada. Vuelve a abrir Amby.",
         needsWifi:
           "Esta red es de uso medido. Conéctate a una red Wi-Fi o activa arriba «Descargar con datos móviles».",

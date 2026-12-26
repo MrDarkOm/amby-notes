@@ -839,7 +839,7 @@ export const zhCN = {
         mobileData: "使用移动数据下载",
         mobileDataHint: "允许在按流量计费的网络上下载更新",
         updateTo: "更新到 {{version}}",
-        confirming: "请在 Android 窗口中确认安装。",
+        confirming: "请在 Android 窗口中确认安装。更新时 Amby 会关闭，完成后请重新打开。",
         installed: "更新已安装。请重新打开 Amby。",
         needsWifi: "当前网络按流量计费。请连接 Wi-Fi，或打开上方的“使用移动数据下载”。",
         permission: "Android 需要你允许从 Amby 安装应用。请在系统设置中允许，然后再次点按“更新”。",

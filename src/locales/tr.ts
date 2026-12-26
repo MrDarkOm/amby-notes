@@ -888,7 +888,8 @@ export const tr = {
         mobileData: "Mobil veriyle indir",
         mobileDataHint: "Güncellemeler sayaçlı ağda indirilebilir",
         updateTo: "{{version}} sürümüne güncelle",
-        confirming: "Kurulumu Android penceresinde onaylayın.",
+        confirming:
+          "Kurulumu Android penceresinde onaylayın. Güncelleme sırasında Amby kapanır; ardından yeniden açın.",
         installed: "Güncelleme kuruldu. Amby’yi yeniden açın.",
         needsWifi:
           "Bu ağ sayaçlı. Wi-Fi’ye bağlanın veya yukarıdaki “Mobil veriyle indir” seçeneğini açın.",

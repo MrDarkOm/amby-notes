@@ -900,7 +900,8 @@ export const ptBR = {
         mobileData: "Baixar usando dados móveis",
         mobileDataHint: "As atualizações podem ser baixadas em uma rede limitada",
         updateTo: "Atualizar para {{version}}",
-        confirming: "Confirme a instalação na janela do Android.",
+        confirming:
+          "Confirme a instalação na janela do Android. O Amby será fechado durante a atualização; abra-o novamente depois.",
         installed: "A atualização foi instalada. Abra o Amby novamente.",
         needsWifi:
           "Esta rede é limitada. Conecte-se ao Wi-Fi ou ative acima “Baixar usando dados móveis”.",

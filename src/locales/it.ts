@@ -902,7 +902,8 @@ export const it = {
         mobileData: "Scarica con i dati mobili",
         mobileDataHint: "Gli aggiornamenti possono essere scaricati su una rete a consumo",
         updateTo: "Aggiorna a {{version}}",
-        confirming: "Conferma l’installazione nella finestra di Android.",
+        confirming:
+          "Conferma l’installazione nella finestra di Android. Amby si chiude durante l’aggiornamento; riaprilo al termine.",
         installed: "L’aggiornamento è installato. Riapri Amby.",
         needsWifi:
           "Questa rete è a consumo. Collegati a una rete Wi-Fi o attiva qui sopra «Scarica con i dati mobili».",

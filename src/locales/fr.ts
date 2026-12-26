@@ -910,7 +910,8 @@ export const fr = {
         mobileData: "Télécharger avec les données mobiles",
         mobileDataHint: "Les mises à jour peuvent être téléchargées sur un réseau limité",
         updateTo: "Mettre à jour vers {{version}}",
-        confirming: "Confirmez l’installation dans la fenêtre Android.",
+        confirming:
+          "Confirmez l’installation dans la fenêtre Android. Amby se ferme pendant la mise à jour ; rouvrez-le ensuite.",
         installed: "La mise à jour est installée. Rouvrez Amby.",
         needsWifi:
           "Ce réseau est limité. Connectez-vous en Wi-Fi ou activez ci-dessus « Télécharger avec les données mobiles ».",

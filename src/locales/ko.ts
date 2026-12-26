@@ -877,7 +877,8 @@ export const ko = {
         mobileData: "모바일 데이터로 다운로드",
         mobileDataHint: "데이터 요금이 부과되는 네트워크에서도 업데이트를 다운로드할 수 있습니다",
         updateTo: "{{version}}(으)로 업데이트",
-        confirming: "Android 창에서 설치를 확인하세요.",
+        confirming:
+          "Android 창에서 설치를 확인하세요. 업데이트 중에 Amby가 닫힙니다. 완료되면 다시 여세요.",
         installed: "업데이트가 설치되었습니다. Amby를 다시 여세요.",
         needsWifi:
           "데이터 요금이 부과되는 네트워크입니다. Wi-Fi에 연결하거나 위의 ‘모바일 데이터로 다운로드’를 켜세요.",

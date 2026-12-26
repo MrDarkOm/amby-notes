@@ -910,7 +910,8 @@ export const de = {
         mobileData: "Über mobile Daten herunterladen",
         mobileDataHint: "Updates dürfen in getakteten Netzwerken heruntergeladen werden",
         updateTo: "Auf {{version}} aktualisieren",
-        confirming: "Bestätige die Installation im Android-Fenster.",
+        confirming:
+          "Bestätige die Installation im Android-Fenster. Amby wird dabei geschlossen; öffne es danach erneut.",
         installed: "Das Update ist installiert. Öffne Amby erneut.",
         needsWifi:
           "Dieses Netzwerk ist getaktet. Verbinde dich mit WLAN (Wi-Fi) oder aktiviere oben „Über mobile Daten herunterladen“.",

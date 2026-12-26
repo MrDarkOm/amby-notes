@@ -896,7 +896,8 @@ export const pl = {
         mobileData: "Pobieraj przez sieć komórkową",
         mobileDataHint: "Aktualizacje można pobierać w sieci z limitem danych",
         updateTo: "Zaktualizuj do {{version}}",
-        confirming: "Potwierdź instalację w oknie systemu Android.",
+        confirming:
+          "Potwierdź instalację w oknie systemu Android. Podczas aktualizacji Amby się zamknie; potem otwórz ją ponownie.",
         installed: "Aktualizacja została zainstalowana. Otwórz Amby ponownie.",
         needsWifi:
           "Ta sieć ma limit danych. Połącz się z Wi-Fi albo włącz powyżej „Pobieraj przez sieć komórkową”.",

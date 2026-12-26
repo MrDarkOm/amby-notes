@@ -882,7 +882,8 @@ export const en = {
         mobileData: "Download over mobile data",
         mobileDataHint: "Updates may be downloaded on a metered network",
         updateTo: "Update to {{version}}",
-        confirming: "Confirm the installation in the Android window.",
+        confirming:
+          "Confirm the installation in the Android window. Amby closes during the update; open it again afterwards.",
         installed: "The update is installed. Open Amby again.",
         needsWifi:
           "This network is metered. Connect to Wi-Fi, or turn on “Download over mobile data” above.",

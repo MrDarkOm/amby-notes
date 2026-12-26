@@ -894,7 +894,8 @@ export const ja = {
         mobileData: "モバイルデータでダウンロード",
         mobileDataHint: "従量制ネットワークでもアップデートをダウンロードできます",
         updateTo: "{{version}} に更新",
-        confirming: "Android の画面でインストールを確認してください。",
+        confirming:
+          "Android の画面でインストールを確認してください。更新中に Amby は終了します。完了後にもう一度開いてください。",
         installed: "アップデートをインストールしました。Amby をもう一度開いてください。",
         needsWifi:
           "このネットワークは従量制です。Wi-Fi に接続するか、上の「モバイルデータでダウンロード」をオンにしてください。",
