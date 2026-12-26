@@ -2384,6 +2384,7 @@ export const it = {
       nothingChanged: "I tuoi dati non sono interessati.",
       pastedPicturesLine:
         "Il resto del testo è stato incollato. Aggiungi le immagini mancanti dai rispettivi file.",
+      notAddedLine: "La nota non è cambiata. Controlla lo spazio libero e l'accesso alla cartella.",
       pasteDroppedLine:
         "La nota è stata chiusa, cambiata o bloccata durante il salvataggio delle immagini. Incolla di nuovo.",
       vaultOpenFailed: {
@@ -2598,6 +2599,8 @@ export const it = {
       writeFailedTitle: "La copia di sicurezza anti-crash non è stata scritta",
       writeFailedLine:
         "La nota viene salvata come al solito, ma se l'app si chiude all'improvviso le ultime modifiche potrebbero andare perse. Controlla lo spazio su disco e l'accesso alla cartella.",
+      writeFailedUnsavedLine:
+        "Se l'app si chiude ora, le ultime modifiche potrebbero andare perse.",
       readFailedTitle: "Impossibile leggere la copia di sicurezza anti-crash",
       readFailedLine:
         "Per questa nota potrebbe esistere una bozza non salvata. Non è stata eliminata né persa; riapri la nota più tardi.",
@@ -3157,6 +3160,7 @@ export const it = {
     imageResetSize: "Dimensione originale",
     imageDelete: "Elimina immagine",
     imageFailed: "Impossibile leggere l'immagine.",
+    imageAddFailed: "Impossibile aggiungere l'immagine.",
     fileFailed: "Impossibile aggiungere il file.",
     pastedPicturesFailed: "Non tutte le immagini sono state incollate",
     pasteDropped: "Non è stato incollato nulla",

@@ -2377,6 +2377,7 @@ export const pl = {
       },
       nothingChanged: "Twoje dane nie zostały naruszone.",
       pastedPicturesLine: "Reszta tekstu została wklejona. Dodaj brakujące obrazy z ich plików.",
+      notAddedLine: "Notatka się nie zmieniła. Sprawdź wolne miejsce na dysku i dostęp do folderu.",
       pasteDroppedLine:
         "Notatkę zamknięto, zmieniono lub zablokowano podczas zapisywania jej obrazów. Wklej ponownie.",
       vaultOpenFailed: {
@@ -2596,6 +2597,8 @@ export const pl = {
       writeFailedTitle: "Nie zapisano kopii awaryjnej",
       writeFailedLine:
         "Notatka jest zapisana jak zwykle, ale jeśli aplikacja nieoczekiwanie się zamknie, ostatnie zmiany mogą zostać utracone. Sprawdź wolne miejsce na dysku i dostęp do folderu.",
+      writeFailedUnsavedLine:
+        "Jeśli aplikacja teraz się zamknie, ostatnie zmiany mogą zostać utracone.",
       readFailedTitle: "Nie udało się odczytać kopii awaryjnej",
       readFailedLine:
         "Dla tej notatki może istnieć niezapisana wersja robocza. Nie została usunięta ani utracona; otwórz notatkę ponownie później.",
@@ -3143,6 +3146,7 @@ export const pl = {
     imageResetSize: "Rozmiar oryginalny",
     imageDelete: "Usuń obraz",
     imageFailed: "Nie udało się odczytać obrazu.",
+    imageAddFailed: "Nie udało się dodać obrazu.",
     fileFailed: "Nie udało się dodać pliku.",
     pastedPicturesFailed: "Nie wszystkie obrazy zostały wklejone",
     pasteDropped: "Nic nie wklejono",

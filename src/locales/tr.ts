@@ -2334,6 +2334,7 @@ export const tr = {
       nothingChanged: "Verileriniz etkilenmedi.",
       pastedPicturesLine:
         "Metnin geri kalanı yapıştırıldı. Eksik görselleri dosyalarından ekleyin.",
+      notAddedLine: "Not değişmedi. Boş disk alanını ve klasöre erişimi kontrol edin.",
       pasteDroppedLine:
         "Görseller kaydedilirken not kapatıldı, değiştirildi veya kilitlendi. Yeniden yapıştırın.",
       vaultOpenFailed: {
@@ -2540,6 +2541,7 @@ export const tr = {
       writeFailedTitle: "Çökmeye karşı güvenlik kopyası yazılamadı",
       writeFailedLine:
         "Not her zamanki gibi kaydedildi, ancak uygulama beklenmedik şekilde kapanırsa son düzenlemeler kaybolabilir. Disk alanını ve klasöre erişimi kontrol edin.",
+      writeFailedUnsavedLine: "Uygulama şimdi kapanırsa son düzenlemeler kaybolabilir.",
       readFailedTitle: "Çökmeye karşı güvenlik kopyası okunamadı",
       readFailedLine:
         "Bu not için kaydedilmemiş bir taslak olabilir. Silinmedi veya kaybolmadı; notu daha sonra yeniden açın.",
@@ -3087,6 +3089,7 @@ export const tr = {
     imageResetSize: "Özgün boyut",
     imageDelete: "Görseli sil",
     imageFailed: "Görsel okunamadı.",
+    imageAddFailed: "Görsel eklenemedi.",
     fileFailed: "Dosya eklenemedi.",
     pastedPicturesFailed: "Görsellerin tümü yapıştırılamadı",
     pasteDropped: "Hiçbir şey yapıştırılmadı",

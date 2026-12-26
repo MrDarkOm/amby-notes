@@ -37,7 +37,7 @@ import { insertFootnote } from "./footnote-nodes"
 import { insertMathBlock } from "./math-block"
 import { importImageFromClipboard } from "./media-drop"
 import { attachmentKind } from "./attachment-kind"
-import { reportFileFailure, reportImageFailure } from "./image-failure"
+import { reportFileFailure, reportImageAddFailure } from "./image-failure"
 import { importAsset, pickAssetFile } from "@/lib/storage"
 import type { DatabaseViewChoice } from "@/components/workspace/database/database-view-picker-model"
 import { useDatabaseStore } from "@/components/workspace/database/database-store"
@@ -127,7 +127,7 @@ async function pickAndImportImage(ctx?: BlockMediaContext): Promise<string | nul
     if (!result) throw new Error("The picture was not imported")
     return result.relPath
   } catch {
-    reportImageFailure()
+    reportImageAddFailure()
     return null
   }
 }

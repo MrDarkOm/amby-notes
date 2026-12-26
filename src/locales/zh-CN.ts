@@ -2223,6 +2223,7 @@ export const zhCN = {
       },
       nothingChanged: "你的数据不受影响。",
       pastedPicturesLine: "其余文本已粘贴。请从文件添加缺少的图片。",
+      notAddedLine: "笔记未发生更改。请检查磁盘可用空间和文件夹的访问权限。",
       pasteDroppedLine: "在保存图片时，笔记已被关闭、切换或锁定。请重新粘贴。",
       vaultOpenFailed: {
         title: "无法打开库“{{name}}”",
@@ -2416,6 +2417,7 @@ export const zhCN = {
       writeFailedTitle: "崩溃保护副本未能写入",
       writeFailedLine:
         "笔记仍会照常保存，但如果应用意外关闭，最近的编辑可能会丢失。请检查磁盘空间和文件夹的访问权限。",
+      writeFailedUnsavedLine: "如果应用现在关闭，最近的编辑可能会丢失。",
       readFailedTitle: "无法读取崩溃保护副本",
       readFailedLine: "此笔记可能存在未保存的草稿。它没有被删除或丢失；请稍后重新打开该笔记。",
     },
@@ -2933,6 +2935,7 @@ export const zhCN = {
     imageResetSize: "原始大小",
     imageDelete: "删除图片",
     imageFailed: "无法读取该图片。",
+    imageAddFailed: "无法添加该图片。",
     fileFailed: "无法添加文件。",
     pastedPicturesFailed: "部分图片未粘贴",
     pasteDropped: "未粘贴任何内容",

@@ -27,6 +27,23 @@ describe("picking a file or an image from the block menu", () => {
   })
 
   it.each([
+    ["image-local", "editorToolbar.imageAddFailed"],
+    ["file-local", "editorToolbar.fileFailed"],
+  ])("%s does not claim to know why it failed", async (id, titleKey) => {
+    const editor = new Editor({ extensions: schemaExtensions, content: "<p>text</p>" })
+    storage.pickAssetFile.mockResolvedValue("picked-asset:1")
+    storage.importAsset.mockRejectedValue(new Error("No space left on device"))
+    await item(id).inline(editor, ctx)
+    const [notice] = notices()
+    expect(notice).toMatchObject({
+      level: "warning",
+      titleKey,
+      lineKey: "notices.app.notAddedLine",
+    })
+    editor.destroy()
+  })
+
+  it.each([
     ["image-local", "image-failed"],
     ["file-local", "file-failed"],
   ])("%s reports a failed import as one warning and leaves the note alone", async (id, notice) => {

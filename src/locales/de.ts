@@ -2412,6 +2412,8 @@ export const de = {
       nothingChanged: "Ihre Daten sind nicht betroffen.",
       pastedPicturesLine:
         "Der übrige Text wurde eingefügt. Fügen Sie die fehlenden Bilder aus ihren Dateien hinzu.",
+      notAddedLine:
+        "Die Notiz wurde nicht geändert. Prüfen Sie den Speicherplatz und den Zugriff auf den Ordner.",
       pasteDroppedLine:
         "Die Notiz wurde geschlossen, gewechselt oder gesperrt, während ihre Bilder gespeichert wurden. Fügen Sie erneut ein.",
       vaultOpenFailed: {
@@ -2625,6 +2627,8 @@ export const de = {
       writeFailedTitle: "Die Absturzsicherung wurde nicht geschrieben",
       writeFailedLine:
         "Die Notiz wird wie gewohnt gespeichert, doch wenn die App unerwartet schließt, könnten die letzten Änderungen verloren gehen. Prüfen Sie den Speicherplatz und den Zugriff auf den Ordner.",
+      writeFailedUnsavedLine:
+        "Wenn die App jetzt schließt, könnten die letzten Änderungen verloren gehen.",
       readFailedTitle: "Die Absturzsicherung konnte nicht gelesen werden",
       readFailedLine:
         "Für diese Notiz gibt es möglicherweise einen ungespeicherten Entwurf. Er wurde weder gelöscht noch ist er verloren; öffnen Sie die Notiz später erneut.",
@@ -3196,6 +3200,7 @@ export const de = {
     imageResetSize: "Originalgröße",
     imageDelete: "Bild löschen",
     imageFailed: "Das Bild konnte nicht gelesen werden.",
+    imageAddFailed: "Das Bild konnte nicht hinzugefügt werden.",
     fileFailed: "Die Datei konnte nicht hinzugefügt werden.",
     pastedPicturesFailed: "Nicht alle Bilder wurden eingefügt",
     pasteDropped: "Nichts wurde eingefügt",

@@ -366,7 +366,12 @@ function NoteNoticesOf({
           testId={`note-notice-recovery-${recoveryProblem}-failed`}
           level="warning"
           title={t(`noteNotices.recovery.${recoveryProblem}FailedTitle`)}
-          lines={[t(`noteNotices.recovery.${recoveryProblem}FailedLine`)]}
+          lines={[
+            // "Saved as usual" would contradict the card that says the note could not be saved.
+            recoveryProblem === "write" && saveFailed
+              ? t("noteNotices.recovery.writeFailedUnsavedLine")
+              : t(`noteNotices.recovery.${recoveryProblem}FailedLine`),
+          ]}
         />
       ),
     })

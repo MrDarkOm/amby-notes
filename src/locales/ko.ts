@@ -2314,6 +2314,7 @@ export const ko = {
       },
       nothingChanged: "데이터에는 영향이 없습니다.",
       pastedPicturesLine: "나머지 텍스트는 붙여넣었습니다. 빠진 이미지는 파일에서 추가하세요.",
+      notAddedLine: "노트는 변경되지 않았습니다. 디스크 공간과 폴더 접근 권한을 확인하세요.",
       pasteDroppedLine:
         "이미지를 저장하는 동안 노트가 닫히거나 바뀌거나 잠겼습니다. 다시 붙여넣으세요.",
       vaultOpenFailed: {
@@ -2516,6 +2517,7 @@ export const ko = {
       writeFailedTitle: "비정상 종료 대비 복구본을 쓰지 못했습니다",
       writeFailedLine:
         "노트는 평소처럼 저장되지만, 앱이 예기치 않게 종료되면 최근 편집 내용이 손실될 수 있습니다. 디스크 공간과 폴더 접근 권한을 확인하세요.",
+      writeFailedUnsavedLine: "지금 앱이 종료되면 최근 편집 내용이 손실될 수 있습니다.",
       readFailedTitle: "비정상 종료 대비 복구본을 읽을 수 없습니다",
       readFailedLine:
         "이 노트에 저장되지 않은 임시 저장본이 있을 수 있습니다. 삭제되거나 손실되지 않았으니 나중에 노트를 다시 여세요.",
@@ -3063,6 +3065,7 @@ export const ko = {
     imageResetSize: "원래 크기",
     imageDelete: "이미지 삭제",
     imageFailed: "이미지를 읽을 수 없습니다.",
+    imageAddFailed: "이미지를 추가할 수 없습니다.",
     fileFailed: "파일을 추가할 수 없습니다.",
     pastedPicturesFailed: "일부 이미지를 붙여넣지 못했습니다",
     pasteDropped: "아무것도 붙여넣지 않았습니다",

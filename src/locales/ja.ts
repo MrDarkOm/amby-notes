@@ -2350,6 +2350,8 @@ export const ja = {
       nothingChanged: "データには影響ありません。",
       pastedPicturesLine:
         "残りのテキストは貼り付けました。足りない画像はファイルから追加してください。",
+      notAddedLine:
+        "ノートは変更されていません。ディスクの空き容量とフォルダーへのアクセスを確認してください。",
       pasteDroppedLine:
         "画像の保存中にノートが閉じられたか、切り替えられたか、ロックされました。もう一度貼り付けてください。",
       vaultOpenFailed: {
@@ -2550,6 +2552,7 @@ export const ja = {
       writeFailedTitle: "クラッシュ対策のコピーを書き込めませんでした",
       writeFailedLine:
         "ノートは通常どおり保存されますが、アプリが予期せず終了した場合、最新の編集内容が失われる可能性があります。ディスクの空き容量とフォルダーへのアクセスを確認してください。",
+      writeFailedUnsavedLine: "今アプリが終了すると、最新の編集内容が失われる可能性があります。",
       readFailedTitle: "クラッシュ対策のコピーを読み取れませんでした",
       readFailedLine:
         "このノートには未保存の下書きがある可能性があります。削除も消失もされていません。後でもう一度ノートを開いてください。",
@@ -3105,6 +3108,7 @@ export const ja = {
     imageResetSize: "元のサイズ",
     imageDelete: "画像を削除",
     imageFailed: "画像を読み取れませんでした。",
+    imageAddFailed: "画像を追加できませんでした。",
     fileFailed: "ファイルを追加できませんでした。",
     pastedPicturesFailed: "貼り付けられなかった画像があります",
     pasteDropped: "何も貼り付けられませんでした",

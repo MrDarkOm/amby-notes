@@ -2377,6 +2377,7 @@ export const ptBR = {
       nothingChanged: "Seus dados não foram afetados.",
       pastedPicturesLine:
         "O restante do texto foi colado. Adicione as imagens que faltam a partir dos arquivos.",
+      notAddedLine: "A nota não mudou. Verifique o espaço livre e o acesso à pasta.",
       pasteDroppedLine:
         "A nota foi fechada, trocada ou bloqueada enquanto as imagens eram salvas. Cole novamente.",
       vaultOpenFailed: {
@@ -2589,6 +2590,7 @@ export const ptBR = {
       writeFailedTitle: "A cópia de segurança contra falhas não foi gravada",
       writeFailedLine:
         "A nota é salva normalmente, mas, se o app fechar de repente, as últimas edições podem ser perdidas. Verifique o espaço em disco e o acesso à pasta.",
+      writeFailedUnsavedLine: "Se o app fechar agora, as últimas edições podem ser perdidas.",
       readFailedTitle: "Não foi possível ler a cópia de segurança contra falhas",
       readFailedLine:
         "Pode existir um rascunho não salvo desta nota. Ele não foi excluído nem perdido; abra a nota novamente mais tarde.",
@@ -3147,6 +3149,7 @@ export const ptBR = {
     imageResetSize: "Tamanho original",
     imageDelete: "Excluir imagem",
     imageFailed: "Não foi possível ler a imagem.",
+    imageAddFailed: "Não foi possível adicionar a imagem.",
     fileFailed: "Não foi possível adicionar o arquivo.",
     pastedPicturesFailed: "Nem todas as imagens foram coladas",
     pasteDropped: "Nada foi colado",

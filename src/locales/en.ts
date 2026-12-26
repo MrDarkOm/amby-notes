@@ -2321,6 +2321,7 @@ export const en = {
       nothingChanged: "Your data is not affected.",
       pastedPicturesLine:
         "The rest of the text was pasted. Add the missing pictures from their files.",
+      notAddedLine: "The note has not changed. Check the free space and access to the folder.",
       pasteDroppedLine:
         "The note was closed, switched or locked while its pictures were being stored. Paste again.",
       vaultOpenFailed: {
@@ -2524,6 +2525,7 @@ export const en = {
       writeFailedTitle: "The crash safety copy was not written",
       writeFailedLine:
         "The note is saved as usual, but if the app closes unexpectedly, the latest edits could be lost. Check the disk space and access to the folder.",
+      writeFailedUnsavedLine: "If the app closes now, the latest edits could be lost.",
       readFailedTitle: "The crash safety copy could not be read",
       readFailedLine:
         "An unsaved draft may exist for this note. It was not deleted or lost; open the note again later.",
@@ -3068,6 +3070,7 @@ export const en = {
     imageResetSize: "Original size",
     imageDelete: "Delete image",
     imageFailed: "The image could not be read.",
+    imageAddFailed: "The image could not be added.",
     fileFailed: "The file could not be added.",
     pastedPicturesFailed: "Not all pictures were pasted",
     pasteDropped: "Nothing was pasted",

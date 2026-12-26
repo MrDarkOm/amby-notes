@@ -2,6 +2,8 @@
 
 ## What's new
 
+- **Clearer notices when something could not be stored** — A picture or file that could not be added now says that the note has not changed and suggests checking the free space and access to the folder. When the note cannot be saved, the warning about the crash safety copy no longer says that the note is saved as usual.
+
 - **Updates on Android** — Amby finds new versions by itself and shows them in Settings → Updates, with an Update button and download progress. Android asks you to confirm the installation. Downloads wait for Wi-Fi unless you allow mobile data. Amby now has its permanent app ID, so an earlier test build stays a separate app and its notes do not move by themselves.
 
 - **Settings window on macOS** — Settings has its own close and maximize buttons in the top left corner, like a Mac window. The search field now sits below them, above the list of sections. Windows, Linux and phones keep their layout.

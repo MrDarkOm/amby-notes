@@ -2392,6 +2392,7 @@ export const es = {
       nothingChanged: "Tus datos no se ven afectados.",
       pastedPicturesLine:
         "El resto del texto se pegó. Añade las imágenes que faltan desde sus archivos.",
+      notAddedLine: "La nota no ha cambiado. Revisa el espacio libre y el acceso a la carpeta.",
       pasteDroppedLine:
         "La nota se cerró, cambió o bloqueó mientras se guardaban sus imágenes. Vuelve a pegar.",
       vaultOpenFailed: {
@@ -2603,6 +2604,8 @@ export const es = {
       writeFailedTitle: "No se escribió la copia de seguridad ante fallos",
       writeFailedLine:
         "La nota se guarda como siempre, pero si la aplicación se cierra de forma inesperada, las últimas ediciones podrían perderse. Revisa el espacio en disco y el acceso a la carpeta.",
+      writeFailedUnsavedLine:
+        "Si la aplicación se cierra ahora, las últimas ediciones podrían perderse.",
       readFailedTitle: "No se pudo leer la copia de seguridad ante fallos",
       readFailedLine:
         "Puede que exista un borrador sin guardar de esta nota. No se eliminó ni se perdió; vuelve a abrir la nota más tarde.",
@@ -3163,6 +3166,7 @@ export const es = {
     imageResetSize: "Tamaño original",
     imageDelete: "Eliminar imagen",
     imageFailed: "No se pudo leer la imagen.",
+    imageAddFailed: "No se pudo añadir la imagen.",
     fileFailed: "No se pudo añadir el archivo.",
     pastedPicturesFailed: "No se pegaron todas las imágenes",
     pasteDropped: "No se pegó nada",

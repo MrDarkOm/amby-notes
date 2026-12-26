@@ -13,13 +13,26 @@ export function reportImageFailure(): void {
   })
 }
 
+/**
+ * A picked picture could not be stored in the note. The cause is not known (a full disk, no access, a file
+ * that is too large), so the line suggests what to check and does not claim any of it.
+ */
+export function reportImageAddFailure(): void {
+  useAppNoticesStore.getState().post({
+    id: "image-failed",
+    level: "warning",
+    titleKey: "editorToolbar.imageAddFailed",
+    lineKey: "notices.app.notAddedLine",
+  })
+}
+
 /** A picked file could not be read, was too large or could not be copied; the note is not changed. */
 export function reportFileFailure(): void {
   useAppNoticesStore.getState().post({
     id: "file-failed",
     level: "warning",
     titleKey: "editorToolbar.fileFailed",
-    lineKey: "notices.app.nothingChanged",
+    lineKey: "notices.app.notAddedLine",
   })
 }
 

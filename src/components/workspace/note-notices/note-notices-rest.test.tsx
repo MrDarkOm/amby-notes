@@ -101,3 +101,25 @@ describe("a notice at rest", () => {
     expect(resting()).toBe(true)
   })
 })
+
+describe("the safety copy that could not be written", () => {
+  const line = () => screen.getByTestId("note-notice-recovery-write-failed").textContent
+  const open = () => {
+    useNoteNoticesStore.getState().setRecoveryProblem(PATH, "write")
+    mount(null)
+    // A danger card opens the list by itself; a lone warning waits for a click.
+    if (strip().getAttribute("aria-expanded") !== "true") fireEvent.click(strip())
+  }
+
+  it("says the note is saved as usual while saving works", () => {
+    open()
+    expect(line()).toContain("Заметка сохраняется как обычно")
+  })
+
+  it("does not say so while the note cannot be saved", () => {
+    useNoteNoticesStore.setState({ saveFailed: { [PATH]: true } })
+    open()
+    expect(line()).not.toContain("сохраняется как обычно")
+    expect(line()).toContain("Если программа сейчас закроется, последние правки могут пропасть.")
+  })
+})

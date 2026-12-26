@@ -2401,6 +2401,7 @@ export const fr = {
       nothingChanged: "Vos données ne sont pas affectées.",
       pastedPicturesLine:
         "Le reste du texte a été collé. Ajoutez les images manquantes à partir de leurs fichiers.",
+      notAddedLine: "La note n’a pas changé. Vérifiez l’espace disque et l’accès au dossier.",
       pasteDroppedLine:
         "La note a été fermée, changée ou verrouillée pendant l’enregistrement de ses images. Collez à nouveau.",
       vaultOpenFailed: {
@@ -2617,6 +2618,8 @@ export const fr = {
       writeFailedTitle: "La copie de sécurité en cas de plantage n’a pas été écrite",
       writeFailedLine:
         "La note est enregistrée comme d’habitude, mais si l’app se ferme de façon inattendue, les dernières modifications pourraient être perdues. Vérifiez l’espace disque et l’accès au dossier.",
+      writeFailedUnsavedLine:
+        "Si l’app se ferme maintenant, les dernières modifications pourraient être perdues.",
       readFailedTitle: "La copie de sécurité en cas de plantage n’a pas pu être lue",
       readFailedLine:
         "Un brouillon non enregistré existe peut-être pour cette note. Il n’a été ni supprimé ni perdu ; rouvrez la note plus tard.",
@@ -3183,6 +3186,7 @@ export const fr = {
     imageResetSize: "Taille d’origine",
     imageDelete: "Supprimer l’image",
     imageFailed: "L’image n’a pas pu être lue.",
+    imageAddFailed: "L’image n’a pas pu être ajoutée.",
     fileFailed: "Le fichier n’a pas pu être ajouté.",
     pastedPicturesFailed: "Toutes les images n’ont pas été collées",
     pasteDropped: "Rien n’a été collé",
