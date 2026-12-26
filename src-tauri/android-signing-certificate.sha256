@@ -1,3 +1,4 @@
 # SHA-256 fingerprint of the public certificate that signs the Android APK (64 hex digits,
-# colons allowed). Empty until the owner creates the key: docs/update-system.md, "Android".
+# colons allowed), created by the owner on 2026-12-26: docs/update-system.md, "Android".
 # This is public information. The key and its password never enter the repository.
+E1:82:9B:BB:EE:5E:8A:37:BD:13:51:79:C4:D7:EA:8E:A7:AC:2E:D8:8C:87:C5:22:9B:11:A6:30:B4:77:AC:A8
