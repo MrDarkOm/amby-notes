@@ -36,6 +36,10 @@ pub struct RecoveryEntry {
     pub saved_at_ms: u64,
     pub content: String,
     pub content_hash: String,
+    /// The revision of the file the draft was written over, when the writer knew it. Absent in
+    /// entries of earlier versions, which ignore it in entries of later ones.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base_revision: Option<String>,
 }
 
 fn recovery_root(vault: &Path) -> PathBuf {
@@ -153,6 +157,30 @@ pub fn save_recovery(
     content: &str,
     replaces: Option<&str>,
 ) -> Result<RecoveryEntry, RecoveryError> {
+    save_recovery_from(
+        vault,
+        generation,
+        id,
+        document_kind,
+        path_hint,
+        content,
+        replaces,
+        None,
+    )
+}
+
+/// [`save_recovery`] for a writer that knows the revision of the file its draft was written over.
+#[allow(clippy::too_many_arguments)]
+pub fn save_recovery_from(
+    vault: &Path,
+    generation: u64,
+    id: &str,
+    document_kind: &str,
+    path_hint: &str,
+    content: &str,
+    replaces: Option<&str>,
+    base_revision: Option<&str>,
+) -> Result<RecoveryEntry, RecoveryError> {
     let _lock = recovery_io_lock().lock_or_recover();
     if content.len() as u64 > MAX_ENTRY_SIZE_BYTES {
         return Err(RecoveryError::TooLarge);
@@ -172,6 +200,7 @@ pub fn save_recovery(
         saved_at_ms,
         content: content.to_string(),
         content_hash: hash,
+        base_revision: base_revision.map(str::to_string),
     };
 
     let payload = serde_json::to_vec_pretty(&entry)?;
@@ -431,6 +460,43 @@ mod tests {
         delete_recovery(&vault, id, None).unwrap();
         assert!(read_recovery(&vault, id, None).unwrap().is_none());
         assert_eq!(list_recovery(&vault).unwrap().len(), 0);
+
+        fs::remove_dir_all(vault).unwrap();
+    }
+
+    #[test]
+    fn a_draft_keeps_the_revision_it_was_written_over_and_old_entries_have_none() {
+        let vault = temp_vault();
+        let saved = save_recovery_from(
+            &vault,
+            1,
+            "note",
+            "markdown",
+            "n.md",
+            "text",
+            None,
+            Some("abc"),
+        )
+        .unwrap();
+        let read = read_recovery(&vault, "note", None).unwrap().unwrap();
+        assert_eq!(read.base_revision.as_deref(), Some("abc"));
+
+        // An entry of an earlier version of Amby has no such field, and none is written when unknown.
+        let plain = save_recovery(
+            &vault,
+            1,
+            "note",
+            "markdown",
+            "n.md",
+            "other",
+            Some(&saved.content_hash),
+        )
+        .unwrap();
+        assert_eq!(plain.base_revision, None);
+        let raw = fs::read_to_string(entry_file_path(&recovery_root(&vault), "note")).unwrap();
+        assert!(!raw.contains("baseRevision"), "{raw}");
+        let read = read_recovery(&vault, "note", None).unwrap().unwrap();
+        assert_eq!((read.content.as_str(), read.base_revision), ("other", None));
 
         fs::remove_dir_all(vault).unwrap();
     }

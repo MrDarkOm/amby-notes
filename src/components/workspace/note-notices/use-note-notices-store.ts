@@ -4,6 +4,8 @@ import type { DeleteRefusal } from "../file-actions/delete-refusal"
 
 /** The two answers to an unsaved draft that was found when a note was opened. */
 interface DraftOffer {
+  /** The revision of the file the draft was written over, when the draft says it. */
+  baseRevision?: string
   accept: () => void
   reject: () => void
 }

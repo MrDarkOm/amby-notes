@@ -355,6 +355,7 @@ export function useDocumentCrud({
                   "markdown",
                   document.path,
                   recoveryScope,
+                  document.revision || undefined,
                 )
               } else {
                 void discardRecoveryDraft(document.id, recoveryScope)
@@ -414,6 +415,7 @@ export function useDocumentCrud({
                 "markdown",
                 document.path,
                 recoveryScope,
+                document.revision || undefined,
               )
             } else {
               void discardRecoveryDraft(docId, recoveryScope)

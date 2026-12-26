@@ -552,7 +552,14 @@ export function useDocumentMutations({
           })
           markUnsaved(targetId)
         }
-        void saveRecoveryDraft(targetId, content, "markdown", path, recoveryScope)
+        void saveRecoveryDraft(
+          targetId,
+          content,
+          "markdown",
+          path,
+          recoveryScope,
+          targetDocument?.revision || targetRead?.revision,
+        )
         autosave.enqueueImmediate(autosaveKey(targetId), {
           fileId: targetId,
           path,

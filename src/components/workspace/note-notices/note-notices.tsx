@@ -73,6 +73,7 @@ function NoteNoticesOf({
   const propertyFailed = useNoteNoticesStore((state) => Boolean(state.propertyFailed[document.id]))
   const recoveryProblem = useNoteNoticesStore((state) => state.recoveryProblems[document.id])
   const draftOffer = useNoteNoticesStore((state) => state.draftOffers[document.id])
+  const revision = useDocStore((state) => state.openDocs[document.id]?.revision)
   const deleteRefused = useNoteNoticesStore((state) => state.deleteRefused[document.id])
   const restored = useNoteNoticesStore((state) =>
     relative ? state.restored.includes(relative) : false,
@@ -449,7 +450,14 @@ function NoteNoticesOf({
           testId="note-notice-draft"
           level="decision"
           title={t("noteNotices.draftTitle")}
-          lines={[t("noteNotices.draftDescription")]}
+          lines={[
+            // Claimed only when both revisions are known and differ.
+            t(
+              draftOffer.baseRevision && revision && draftOffer.baseRevision !== revision
+                ? "noteNotices.draftChangedDescription"
+                : "noteNotices.draftDescription",
+            ),
+          ]}
           actions={
             <>
               <Button type="button" size="sm" onClick={draftOffer.accept}>

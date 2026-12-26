@@ -76,6 +76,8 @@
 
 ## Fixes
 
+- **The unsaved-version card says when the file changed since** — If the note was changed after the unsaved version was written, the card now says so, and that restoring keeps the current text in the history. Drafts left by earlier versions of Amby make no such claim.
+
 - **A deletion that did not happen is said where you asked for it** — From a note or a database row, the reason now appears in the note or above the database, not only under the file tree, which may be hidden. It names the reason when it is known: an unfinished recovery, no access, or a trash that refused. Nothing is changed by a refused deletion.
 
 - **A database that is being recovered no longer looks editable** — When an unfinished change keeps a database read-only, its page and its linked views inside notes now say so, lead to the archive, and offer nothing that would change it; the lock button cannot override this. As soon as "Try again" in the archive succeeds, the database can be edited again without restarting.

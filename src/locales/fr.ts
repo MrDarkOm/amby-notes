@@ -2684,6 +2684,8 @@ export const fr = {
     draftTitle: "Une version non enregistrée a été trouvée",
     draftDescription:
       "Elle a été laissée par un plantage ou une fenêtre fermée. Tant que vous ne répondez pas, la note est ouverte en lecture seule.",
+    draftChangedDescription:
+      "Elle est restée après un plantage ou une fenêtre fermée, et le fichier a changé depuis. Si vous la restaurez, le texte actuel du fichier reste dans l'historique. La note est en lecture seule tant que vous n'avez pas répondu.",
     draftRestore: "Restaurer",
     draftDiscard: "Abandonner",
   },

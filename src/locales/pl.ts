@@ -2658,6 +2658,8 @@ export const pl = {
     draftTitle: "Znaleziono niezapisaną wersję",
     draftDescription:
       "Pozostała po awarii lub w zamkniętym oknie. Do czasu Twojej odpowiedzi notatka jest otwarta tylko do odczytu.",
+    draftChangedDescription:
+      "Została po awarii lub zamkniętym oknie, a plik od tego czasu się zmienił. Jeśli ją przywrócisz, obecny tekst pliku zostanie w historii. Do czasu odpowiedzi notatka jest tylko do odczytu.",
     draftRestore: "Przywróć",
     draftDiscard: "Odrzuć",
   },

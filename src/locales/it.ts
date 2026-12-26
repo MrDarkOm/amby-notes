@@ -2662,6 +2662,8 @@ export const it = {
     draftTitle: "È stata trovata una versione non salvata",
     draftDescription:
       "È rimasta dopo un arresto anomalo o in una finestra chiusa. Finché non rispondi, la nota è aperta in sola lettura.",
+    draftChangedDescription:
+      "È rimasta dopo un arresto anomalo o una finestra chiusa, e da allora il file è cambiato. Se la ripristini, il testo attuale del file resta nella cronologia. Finché non rispondi, la nota è di sola lettura.",
     draftRestore: "Ripristina",
     draftDiscard: "Scarta",
   },

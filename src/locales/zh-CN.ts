@@ -2470,6 +2470,8 @@ export const zhCN = {
     mergedLine: "较早的版本在历史中",
     draftTitle: "发现一个未保存的版本",
     draftDescription: "它是在崩溃后或已关闭的窗口中遗留下来的。在你作答之前，该笔记只能阅读。",
+    draftChangedDescription:
+      "它是在崩溃或窗口关闭后遗留的，此后文件已发生变化。如果恢复它，文件当前的文本会保留在历史记录中。在您作出选择之前，笔记为只读。",
     draftRestore: "恢复",
     draftDiscard: "丢弃",
   },

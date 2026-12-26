@@ -215,6 +215,7 @@ describe("recovery drafts", () => {
         null,
         null,
         null,
+        null,
       )
 
       const read = await readRecoveryDraft("note-123")
@@ -266,6 +267,7 @@ describe("recovery drafts", () => {
         "markdown",
         "/vault/Legacy.md",
         "legacy content",
+        null,
         null,
         null,
         null,

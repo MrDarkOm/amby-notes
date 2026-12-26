@@ -70,7 +70,7 @@ export const commands = {
 	restoreSnapshot: (snapshotId: string, options?: InvokeOptions) => typedError<string, StorageError>(__TAURI_INVOKE("restore_snapshot", { snapshotId }, options)),
 	deleteSnapshot: (snapshotId: string, options?: InvokeOptions) => typedError<null, StorageError>(__TAURI_INVOKE("delete_snapshot", { snapshotId }, options)),
 	readSnapshotText: (snapshotId: string, options?: InvokeOptions) => typedError<SnapshotText, StorageError>(__TAURI_INVOKE("read_snapshot_text", { snapshotId }, options)),
-	saveRecovery: (id: string, documentKind: string, pathHint: string, content: string, replaces: string | null, expectedGeneration: number | null, expectedVault: string | null, options?: InvokeOptions) => typedError<RecoveryEntry, StorageError>(__TAURI_INVOKE("save_recovery", { id, documentKind, pathHint, content, replaces, expectedGeneration, expectedVault }, options)),
+	saveRecovery: (id: string, documentKind: string, pathHint: string, content: string, replaces: string | null, expectedGeneration: number | null, expectedVault: string | null, baseRevision: string | null, options?: InvokeOptions) => typedError<RecoveryEntry, StorageError>(__TAURI_INVOKE("save_recovery", { id, documentKind, pathHint, content, replaces, expectedGeneration, expectedVault, baseRevision }, options)),
 	readRecovery: (id: string, except: string | null, expectedGeneration: number | null, expectedVault: string | null, options?: InvokeOptions) => typedError<RecoveryEntry | null, StorageError>(__TAURI_INVOKE("read_recovery", { id, except, expectedGeneration, expectedVault }, options)),
 	deleteRecovery: (id: string, expectedContentHash: string | null, expectedGeneration: number | null, expectedVault: string | null, options?: InvokeOptions) => typedError<null, StorageError>(__TAURI_INVOKE("delete_recovery", { id, expectedContentHash, expectedGeneration, expectedVault }, options)),
 	listRecovery: (expectedGeneration: number | null, expectedVault: string | null, options?: InvokeOptions) => typedError<RecoveryEntry[], StorageError>(__TAURI_INVOKE("list_recovery", { expectedGeneration, expectedVault }, options)),
@@ -2808,6 +2808,11 @@ export type RecoveryEntry = {
 	savedAtMs: number,
 	content: string,
 	contentHash: string,
+	/**
+	 *  The revision of the file the draft was written over, when the writer knew it. Absent in
+	 *  entries of earlier versions, which ignore it in entries of later ones.
+	 */
+	baseRevision?: string | null,
 };
 
 export type RecoveryIssue = {

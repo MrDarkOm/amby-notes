@@ -79,6 +79,11 @@ A super note uses its own `assets/`; an ordinary note uses the vault's
   label after a confirmation and is the only deletion. Commands accept only the listed ULID.
 - `recovery/` — versioned crash-recovery journal for editor and canvas drafts
   that have not reached the filesystem yet, keyed by stable note ID or canvas path.
+  A note's entry may carry `baseRevision`, the revision (SHA-256 of the file bytes) of the file the
+  draft was written over. The field is optional: entries without it open as before and nothing is
+  claimed about them, and earlier versions of Amby ignore it. When it differs from the file's
+  revision, the card of the found draft says that the file changed since. Taking a draft always
+  keeps the file it replaces in history (`note-rewrite`).
 - `recovery/database_relations/` — durable version-1 Relation journals and raw
   backups for cross-database writes. Completed outcomes remain available for
   operation-ID replay. Pending operations are fully validated and conditionally

@@ -2584,6 +2584,8 @@ export const en = {
     draftTitle: "An unsaved version was found",
     draftDescription:
       "It was left by a crash or a closed window. Until you answer, the note is open for reading only.",
+    draftChangedDescription:
+      "It was left by a crash or a closed window, and the file has changed since. If you restore it, the text in the file now stays in the history. Until you answer, the note is open for reading only.",
     draftRestore: "Restore",
     draftDiscard: "Discard",
   },

@@ -2576,6 +2576,8 @@ export const ko = {
     draftTitle: "저장되지 않은 버전을 발견했습니다",
     draftDescription:
       "비정상 종료 후 또는 닫힌 창에 남은 버전입니다. 선택하기 전까지 노트는 읽기 전용으로 열립니다.",
+    draftChangedDescription:
+      "충돌이나 창 닫기 이후 남은 버전이며, 그 뒤로 파일이 변경되었습니다. 복원해도 지금 파일의 내용은 기록에 남습니다. 응답하기 전까지 노트는 읽기 전용입니다.",
     draftRestore: "복원",
     draftDiscard: "버리기",
   },

@@ -166,11 +166,12 @@ pub fn save_recovery(
     replaces: Option<String>,
     expected_generation: Option<u64>,
     expected_vault: Option<String>,
+    base_revision: Option<String>,
 ) -> Result<RecoveryEntry, StorageError> {
     let _mutation_guard = context.mutation_gate.lock_or_recover();
     let (vault, generation) =
         scoped_recovery_root(&context, expected_generation, expected_vault.as_deref())?;
-    Ok(crate::recovery::save_recovery(
+    Ok(crate::recovery::save_recovery_from(
         &vault,
         generation,
         &id,
@@ -178,6 +179,7 @@ pub fn save_recovery(
         &path_hint,
         &content,
         replaces.as_deref(),
+        base_revision.as_deref(),
     )?)
 }
 

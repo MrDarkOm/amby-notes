@@ -2599,6 +2599,8 @@ export const tr = {
     draftTitle: "Kaydedilmemiş bir sürüm bulundu",
     draftDescription:
       "Bir çökmeden sonra veya kapatılan bir pencerede kalmış. Siz yanıt verene kadar not yalnızca okumaya açık.",
+    draftChangedDescription:
+      "Bir çökmeden veya kapanan bir pencereden kaldı ve dosya o zamandan beri değişti. Geri yüklerseniz dosyadaki şimdiki metin geçmişte kalır. Yanıt verene kadar not salt okunur.",
     draftRestore: "Geri yükle",
     draftDiscard: "At",
   },

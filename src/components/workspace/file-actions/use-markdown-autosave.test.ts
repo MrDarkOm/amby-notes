@@ -355,7 +355,14 @@ describe("useMarkdownAutosave", () => {
     const key = result.current.autosaveKey(doc.id)
 
     publishBurstDraft(doc.id, "saved and more")
-    expect(schedule).toHaveBeenLastCalledWith(doc.id, "saved and more", "markdown", doc.path, scope)
+    expect(schedule).toHaveBeenLastCalledWith(
+      doc.id,
+      "saved and more",
+      "markdown",
+      doc.path,
+      scope,
+      doc.revision,
+    )
     expect(useDocStore.getState().openDocs[doc.id].content).toBe("saved")
     expect(result.current.autosave.inspect(key)?.dirty ?? false).toBe(false)
 

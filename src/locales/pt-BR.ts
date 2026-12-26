@@ -2652,6 +2652,8 @@ export const ptBR = {
     draftTitle: "Foi encontrada uma versão não salva",
     draftDescription:
       "Ela ficou após uma falha ou em uma janela fechada. Até você responder, a nota fica aberta somente para leitura.",
+    draftChangedDescription:
+      "Ela ficou após uma falha ou uma janela fechada, e o arquivo mudou desde então. Se você a restaurar, o texto atual do arquivo fica no histórico. Até você responder, a nota é somente leitura.",
     draftRestore: "Restaurar",
     draftDiscard: "Descartar",
   },

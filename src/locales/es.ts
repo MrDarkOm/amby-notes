@@ -2668,6 +2668,8 @@ export const es = {
     draftTitle: "Se encontró una versión sin guardar",
     draftDescription:
       "Quedó tras un cierre inesperado o en una ventana cerrada. Hasta que respondas, la nota está abierta solo para lectura.",
+    draftChangedDescription:
+      "Quedó tras un fallo o una ventana cerrada, y el archivo ha cambiado desde entonces. Si la restaura, el texto actual del archivo queda en el historial. Hasta que responda, la nota es de solo lectura.",
     draftRestore: "Restaurar",
     draftDiscard: "Descartar",
   },

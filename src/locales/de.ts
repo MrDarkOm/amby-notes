@@ -2691,6 +2691,8 @@ export const de = {
     draftTitle: "Eine ungespeicherte Version wurde gefunden",
     draftDescription:
       "Sie ist nach einem Absturz oder in einem geschlossenen Fenster übrig geblieben. Bis Sie antworten, ist die Notiz nur zum Lesen geöffnet.",
+    draftChangedDescription:
+      "Sie blieb nach einem Absturz oder einem geschlossenen Fenster zurück, und die Datei wurde seitdem geändert. Wenn Sie sie wiederherstellen, bleibt der jetzige Text der Datei im Verlauf. Bis Sie antworten, ist die Notiz nur lesbar.",
     draftRestore: "Wiederherstellen",
     draftDiscard: "Verwerfen",
   },
