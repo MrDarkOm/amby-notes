@@ -115,24 +115,24 @@ instead of `ambd.json`, view files and one record shard per row. **Older `db:ben
 in this file and in the audit notes were taken with the old fixture and are not comparable.**
 
 Commands: `npm run db:benchmark -- --size 10000` and the same with `--properties 60`. macOS arm64,
-Rust debug test profile, one run each, old fixture first, then new, on the same checkout.
+Rust debug test profile, one run each, on the same checkout: first without and then with the fix
+that stops reporting a `yamlConflict` for a row that has no legacy record shard.
 
-| Fixture | Properties | Vault index sync | Database rebuild | First page (100) | Three searches |
-| ------- | ---------- | ---------------- | ---------------- | ---------------- | -------------- |
-| old     | 20         | 0.396 s          | 8.033 s          | 13.4 ms          | 126 ms         |
-| new     | 20         | 0.368 s          | 6.732 s          | 162.6 ms         | 581 ms         |
-| old     | 60         | 0.255 s          | 20.761 s         | 32.9 ms          | 291 ms         |
-| new     | 60         | 0.767 s          | 22.732 s         | 384.2 ms         | 1.366 s        |
+| Fix    | Properties | Vault index sync | Database rebuild | First page (100) | Next page | Page size | Three searches |
+| ------ | ---------- | ---------------- | ---------------- | ---------------- | --------- | --------- | -------------- |
+| before | 20         | 0.551 s          | 6.879 s          | 163.3 ms         | 160.6 ms  | 13.3 MB   | 592 ms         |
+| after  | 20         | 0.488 s          | 3.456 s          | 10.6 ms          | 7.7 ms    | 0.27 MB   | 120 ms         |
+| before | 60         | 0.762 s          | 22.707 s         | 383.9 ms         | 380.8 ms  | 30.8 MB   | 1.365 s        |
+| after  | 60         | 0.779 s          | 13.851 s         | 28.1 ms          | 25.2 ms   | 0.63 MB   | 282 ms         |
 
-The row count (10,000) and the search checksum (10590) are the same. The projection checksum
-differs, because it covers revisions of the files. The projected values were compared directly
-(`db_values`: note, property, canonical value) and are identical, except that the 72,000 empty
+The row count (10,000) and the search checksum (10590) are the same before and after. The
+projection checksum differs, as it covers the conflict and diagnostic tables. The page and search
+figures "before" were mostly diagnostics: each page result carried every `yamlConflict` of the
+database.
+
+Against the old fixture, the values the current one projects were compared directly (`db_values`:
+note, property, canonical value) on 2026-12-26 and are identical, except that the 72,000 empty
 texts of the old shards are now absent keys, as the app writes an empty value.
-
-The new page and search figures are mostly diagnostics, not values: with values in the note
-headers the projection reports a `yamlConflict` for every Select and Multi-select value written by
-its option name (the form the app writes) and for some decimals — 61,000 for 20 properties — and
-each page result carries all of them (13 MB instead of 0.3 MB). Measure again after that is fixed.
 
 ## Relation picker search — 2026-10-02
 

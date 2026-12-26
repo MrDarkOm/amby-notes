@@ -76,7 +76,7 @@ of nested documents, not to the file layout of new databases.
 - **Value semantics:**
   - `0` and `false` are valid meaningful values and are not interpreted as empty.
   - Clearing a cell value (an empty string, an empty list of files or links) removes the corresponding key from the frontmatter (`remove_yaml_binding_lossless`).
-  - **Status default (reading rule).** A Status property that has at least one option always has a value. A row whose file has no value for it (no key, `null`, an empty text, no header at all) _reads as_ the default option, in the one place `status_default_option_id` / `apply_status_defaults` (`database/format.rs`), which the projection (lanes and counts, filters, sorting, display, export), the query paths and the CLI/MCP guards (`--if`, `--only-if`, `expectedValue`, `rows`) all use. The default is the configured `defaultOptionIds[0]` if that option still exists, else the first option of the `notStarted` group, else the first option. **No file is rewritten for this**: not on open, not on indexing, not on any read, and there is no migration; a person editing the Markdown, or another program removing the line, is allowed, and it reads as the default. A text that is not empty and names no option stays as it is, in its own column. A Status with no options at all is unchanged (an empty cell stays empty). The SQLite projection is a cache of this reading: it records `database_projection_rules` and is rebuilt once when the rules differ (the current rules are `2`). Writers never clear a Status (`statusRequired`); creating a row writes the default once when nothing else gives a value. Undo is the exception: it restores the exact earlier bytes.
+  - **Status default (reading rule).** A Status property that has at least one option always has a value. A row whose file has no value for it (no key, `null`, an empty text, no header at all) _reads as_ the default option, in the one place `status_default_option_id` / `apply_status_defaults` (`database/format.rs`), which the projection (lanes and counts, filters, sorting, display, export), the query paths and the CLI/MCP guards (`--if`, `--only-if`, `expectedValue`, `rows`) all use. The default is the configured `defaultOptionIds[0]` if that option still exists, else the first option of the `notStarted` group, else the first option. **No file is rewritten for this**: not on open, not on indexing, not on any read, and there is no migration; a person editing the Markdown, or another program removing the line, is allowed, and it reads as the default. A text that is not empty and names no option stays as it is, in its own column. A Status with no options at all is unchanged (an empty cell stays empty). The SQLite projection is a cache of this reading: it records `database_projection_rules` and is rebuilt once when the rules differ (the current rules are `3`; `3` changed only which rows report a YAML conflict, see section 6). Writers never clear a Status (`statusRequired`); creating a row writes the default once when nothing else gives a value. Undo is the exception: it restores the exact earlier bytes.
   - Select/Status/MultiSelect options stay stable under renaming: the value in the frontmatter can be either the option name or its stable ULID (`find_option_id`).
 
 ## 2. General JSON rules
@@ -572,6 +572,9 @@ property creation remain the next P0 tasks.
 
 ## 8. YAML sync base
 
+This applies to version 1 rows that have a readable record shard. A row without one, and every row
+of a version 2 database (leftover `.ambd/records/` files included), reports no YAML conflict.
+
 For each bound property, the record stores the last reconciled
 normalized value:
 
@@ -764,7 +767,8 @@ The rebuild proceeds in this order:
    shard is only a fallback source for properties absent from the frontmatter;
 6. keep orphan/removed legacy shards outside the active projection;
 7. build relations and the inverse projection;
-8. match YAML bindings and create conflicts;
+8. match YAML bindings and create conflicts, only for rows whose record includes a legacy shard
+   file (section 8); a record read from the header alone has nothing to disagree with;
 9. atomically publish the new index generation.
 
 An unreadable durable file stops the replacement of the previous healthy projection or

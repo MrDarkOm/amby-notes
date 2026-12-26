@@ -74,6 +74,8 @@
 
 ## Fixes
 
+- **No more false "YAML and database values" conflicts** — A database could report that a note header and the database disagreed when they held the same value written differently, for example an option by its name. This affected properties bound to a header key, such as renamed ones, and made large databases slow to open and search. Such reports are now made only for old databases that still keep a separate record file for the row. Existing false reports disappear by themselves when the vault is opened.
+
 - **Secure connections on Android** — sync with a server, AI, the plugin store and page titles never got an answer over HTTPS on Android. They now use the certificate store of the phone.
 
 - **Note open in two panes** — When text in both panes could not be saved, saving one of them could mark the whole note as saved, and the text in the other pane could be lost. Each pane now keeps its own text and stays unsaved until that text is written.
