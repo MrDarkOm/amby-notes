@@ -74,7 +74,7 @@
 
 ## Fixes
 
-- **No more false "YAML and database values" conflicts** — A database could report that a note header and the database disagreed when they held the same value written differently, for example an option by its name. This affected properties bound to a header key, such as renamed ones, and made large databases slow to open and search. Such reports are now made only for old databases that still keep a separate record file for the row. Existing false reports disappear by themselves when the vault is opened.
+- **Faster databases with renamed properties** — When a Select or Multi-select property had been renamed, Amby counted every value of it as a conflict in the background. No value was changed, but large databases opened and searched much more slowly. These false conflicts are gone, and existing vaults need no action.
 
 - **Secure connections on Android** — sync with a server, AI, the plugin store and page titles never got an answer over HTTPS on Android. They now use the certificate store of the phone.
 
