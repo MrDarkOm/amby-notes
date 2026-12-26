@@ -149,7 +149,9 @@ file.delete
 file.delete_check_read_failed
 file.delete_failed
 file.delete_flush_failed
+file.delete_unwritten_text
 file.merge_kept_source
+file.merge_unwritten_text
 file.move
 file.move_database_context_failed
 file.move_databases_refresh_failed
