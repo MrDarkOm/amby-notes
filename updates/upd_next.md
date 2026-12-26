@@ -70,6 +70,8 @@
 
 ## Fixes
 
+- **Workshop installation checks** — The browser test now verifies that the Workshop tree button appears on installation and disappears on removal.
+
 - **Android crash recovery** — Amby starts saving a recovery draft as soon as the editor sends the Markdown. Discarding a draft also waits for a pending replacement so it does not reappear after restart.
 
 - **Recovery drafts and plugins** — Plugins can no longer edit a note while you decide whether to restore or discard its recovery draft.
