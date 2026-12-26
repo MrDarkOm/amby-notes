@@ -8,6 +8,8 @@
 # backend `event = "name"`.
 android_back.listen_failed
 android_back.unregister_failed
+android_update_cleanup_failed
+android_update_test_feed
 app_starting
 apply_database_value_batch
 archive.recovery_list_failed

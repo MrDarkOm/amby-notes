@@ -886,6 +886,28 @@ export const ja = {
       restoreSession: "タブとセッションを復元",
     },
     updates: {
+      android: {
+        heading: "アップデート",
+        autoCheck: "起動時にアップデートを確認",
+        autoCheckHint:
+          "Amby の起動時に新しいバージョンを確認します。「更新」を押すまで何もダウンロードしません。",
+        mobileData: "モバイルデータでダウンロード",
+        mobileDataHint: "従量制ネットワークでもアップデートをダウンロードできます",
+        updateTo: "{{version}} に更新",
+        confirming: "Android の画面でインストールを確認してください。",
+        installed: "アップデートをインストールしました。Amby をもう一度開いてください。",
+        needsWifi:
+          "このネットワークは従量制です。Wi-Fi に接続するか、上の「モバイルデータでダウンロード」をオンにしてください。",
+        permission:
+          "Amby からアプリをインストールするには、Android の許可が必要です。システム設定で許可してから、もう一度「更新」を押してください。",
+        openSettings: "設定を開く",
+        conflict:
+          "Android が {{version}} を拒否しました。署名がインストール済みのアプリと異なります。ノートに影響はありません。",
+        storage: "{{version}} に必要な空き容量がありません。容量を空けて、もう一度お試しください。",
+        blocked:
+          "端末が {{version}} のインストールをブロックしました。セキュリティ設定を確認してください。",
+        installedOnly: "インストール版アプリで利用できます",
+      },
       autoUpdate: "自動アップデート",
       autoUpdateHint: "起動時に新しいバージョンをインストールし、通知なしで再起動します",
       channel: "アップデートチャンネル",
@@ -2319,6 +2341,11 @@ export const ja = {
       line: "プラグインが処理を完了できませんでした。もう一度お試しください。解決しない場合は、設定 → プラグインでプラグインをオフにしてから再度オンにしてください。",
     },
     app: {
+      updateAvailable: {
+        title: "バージョン {{version}} を利用できます",
+        line: "開いて更新してください。Android がインストールの確認を求めます。",
+        open: "開く",
+      },
       nothingChanged: "データには影響ありません。",
       pastedPicturesLine:
         "残りのテキストは貼り付けました。足りない画像はファイルから追加してください。",

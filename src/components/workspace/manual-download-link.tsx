@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next"
 import { releasePageUrl } from "@/lib/app-release-page"
+import { isAndroidShell } from "@/lib/platform"
 import { cn } from "@/lib/utils"
 import { openWebAddressInBrowser } from "./tiptap/external-open"
 
@@ -22,7 +23,9 @@ export function ManualDownloadLink({
       className={cn("underline underline-offset-2 hover:text-fg", className)}
       onClick={(event) => {
         event.preventDefault()
-        void openWebAddressInBrowser(url)
+        // Android has no program to hand an address to; its web view opens the browser itself.
+        if (isAndroidShell()) window.open(url, "_blank", "noopener,noreferrer")
+        else void openWebAddressInBrowser(url)
       }}
     >
       {t("common.downloadManually")}

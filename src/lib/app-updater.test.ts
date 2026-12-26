@@ -23,6 +23,7 @@ vi.mock("@/lib/storage", () => ({
 vi.mock("@/lib/platform", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/platform")>()
   return {
+    ...actual,
     isMobileShell: () => {
       const override = native.isMobileShell()
       return override === undefined ? actual.isMobileShell() : override
@@ -282,7 +283,7 @@ describe("silent startup updates", () => {
     expect(useNoticeJournalStore.getState().entries).toHaveLength(0)
   })
 
-  it("reports updater unavailable with a mobile UA and available with a desktop UA in Tauri", async () => {
+  it("is available in the Android app and on desktop, not on other phones", async () => {
     native.isMobileShell.mockReturnValue(undefined as unknown as boolean)
     const { isAppUpdaterAvailable } = await import("./app-updater")
 
@@ -290,13 +291,11 @@ describe("silent startup updates", () => {
       userAgent:
         "Mozilla/5.0 (Linux; Android 14; sdk_gphone64_arm64 Build/UE1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/133.0.0.0 Mobile Safari/537.36",
     })
-    expect(isAppUpdaterAvailable()).toBe(false)
-
-    vi.stubGlobal("navigator", {
-      userAgent:
-        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
-    })
     expect(isAppUpdaterAvailable()).toBe(true)
+    vi.stubGlobal("navigator", {
+      userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15",
+    })
+    expect(isAppUpdaterAvailable()).toBe(false)
   })
 
   it("skips development so installed releases never replace the dev executable", async () => {

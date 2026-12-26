@@ -19,7 +19,9 @@ android {
     namespace = "local.amby.spike"
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
-        applicationId = "local.amby.spike"
+        // The permanent ID of the installed app. The namespace (Kotlin packages, JNI names, the Tauri
+        // identifier) is a different thing and keeps its name.
+        applicationId = "io.github.mrdarkom.amby"
         minSdk = 24
         targetSdk = 37
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()

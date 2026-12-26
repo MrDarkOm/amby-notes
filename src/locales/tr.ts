@@ -880,6 +880,27 @@ export const tr = {
       restoreSession: "Sekmeleri ve oturumu geri yükle",
     },
     updates: {
+      android: {
+        heading: "Güncellemeler",
+        autoCheck: "Açılışta güncellemeleri denetle",
+        autoCheckHint:
+          "Amby açılırken yeni sürüm ara. “Güncelle”ye basana kadar hiçbir şey indirilmez.",
+        mobileData: "Mobil veriyle indir",
+        mobileDataHint: "Güncellemeler sayaçlı ağda indirilebilir",
+        updateTo: "{{version}} sürümüne güncelle",
+        confirming: "Kurulumu Android penceresinde onaylayın.",
+        installed: "Güncelleme kuruldu. Amby’yi yeniden açın.",
+        needsWifi:
+          "Bu ağ sayaçlı. Wi-Fi’ye bağlanın veya yukarıdaki “Mobil veriyle indir” seçeneğini açın.",
+        permission:
+          "Android, Amby’den uygulama kurmak için izninize ihtiyaç duyuyor. Sistem ayarlarından izin verin, sonra yeniden “Güncelle”ye basın.",
+        openSettings: "Ayarları aç",
+        conflict:
+          "Android {{version}} sürümünü reddetti: imzası kurulu uygulamanınkinden farklı. Notlarınız etkilenmedi.",
+        storage: "{{version}} için yeterli boş alan yok. Yer açıp yeniden deneyin.",
+        blocked: "Cihaz {{version}} kurulumunu engelledi. Güvenlik ayarlarını kontrol edin.",
+        installedOnly: "Kurulu uygulamada kullanılabilir",
+      },
       autoUpdate: "Otomatik güncellemeler",
       autoUpdateHint: "Yeni sürümü başlangıçta yükle ve bildirim göstermeden yeniden başlat",
       channel: "Güncelleme kanalı",
@@ -2304,6 +2325,11 @@ export const tr = {
       line: "Eklenti komutu tamamlayamadı. Yeniden deneyin; yine olmazsa Ayarlar → Eklentiler bölümünde eklentiyi kapatıp açın.",
     },
     app: {
+      updateAvailable: {
+        title: "{{version}} sürümü kullanıma hazır",
+        line: "Güncellemek için açın. Android kurulumu onaylamanızı isteyecek.",
+        open: "Aç",
+      },
       nothingChanged: "Verileriniz etkilenmedi.",
       pastedPicturesLine:
         "Metnin geri kalanı yapıştırıldı. Eksik görselleri dosyalarından ekleyin.",

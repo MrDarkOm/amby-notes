@@ -8,6 +8,8 @@
 | [../vite.site.config.ts](../vite.site.config.ts), [../tsconfig.site.json](../tsconfig.site.json) | Demo build and type checking, separate from desktop build                                                                                         |
 | [../scripts/build-site.mjs](../scripts/build-site.mjs)                                           | `npm run build:site`: builds demo, then copies landing page and assets to ignored `build/site/` (runtime build output)                            |
 
+The Android download card is hidden until the latest release has an `_android_arm64.apk` asset.
+
 Deploy the complete `build/site/` (runtime build output) directory, not the source `site/` directory:
 the demo requires the compiled application chunks. No desktop bridge is exposed.
 The iframe uses the existing browser storage adapter. Its Storage objects are

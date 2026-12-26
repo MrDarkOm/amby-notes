@@ -23,6 +23,8 @@ tauri-build = { version = "2", features = [] }
 [features]
 # Explicit opt-in harness; no bridge or test startup in normal release builds.
 native-contract = []
+# Reads Android updates from AMBY_ANDROID_TEST_FEED (docs/update-system.md). Never in a published build.
+android-test-feed = []
 
 [dependencies]
 amby-core = { path = "../crates/amby-core" }

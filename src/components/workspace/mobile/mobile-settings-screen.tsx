@@ -44,7 +44,9 @@ import { Button } from "@/components/ui/button"
 import { mobileTransition } from "@/lib/motion-config"
 import { SUPPORTED_LANGUAGES, setLanguage, type LanguageCode } from "@/lib/i18n"
 import { FONT_SIZE } from "@/themes/preferences"
+import { isAndroidShell } from "@/lib/platform"
 import { SyncSettings } from "../sync/sync-settings"
+import { AndroidUpdateSettings } from "./android-update-settings"
 import type { RefreshSyncState } from "../sync/use-refresh-sync"
 import { useSettingsStore } from "../use-settings-store"
 import { useVaultStore } from "../use-vault-store"
@@ -836,6 +838,14 @@ export function MobileSettingsScreen({
                 {t("mobile.help.versionFooter")}
               </p>
             </div>
+            {isAndroidShell() ? (
+              <section className="amby-mobile-settings-section">
+                <p className="amby-mobile-search-heading">
+                  {t("settings.updates.android.heading")}
+                </p>
+                <AndroidUpdateSettings />
+              </section>
+            ) : null}
             <Button
               variant="custom"
               type="button"

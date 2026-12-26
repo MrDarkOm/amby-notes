@@ -888,6 +888,28 @@ export const pl = {
       restoreSession: "Przywróć karty i sesję",
     },
     updates: {
+      android: {
+        heading: "Aktualizacje",
+        autoCheck: "Sprawdzaj aktualizacje przy uruchomieniu",
+        autoCheckHint:
+          "Szukaj nowej wersji przy starcie Amby. Nic nie zostanie pobrane, dopóki nie naciśniesz „Zaktualizuj”.",
+        mobileData: "Pobieraj przez sieć komórkową",
+        mobileDataHint: "Aktualizacje można pobierać w sieci z limitem danych",
+        updateTo: "Zaktualizuj do {{version}}",
+        confirming: "Potwierdź instalację w oknie systemu Android.",
+        installed: "Aktualizacja została zainstalowana. Otwórz Amby ponownie.",
+        needsWifi:
+          "Ta sieć ma limit danych. Połącz się z Wi-Fi albo włącz powyżej „Pobieraj przez sieć komórkową”.",
+        permission:
+          "Android potrzebuje Twojej zgody na instalowanie aplikacji z Amby. Zezwól na to w ustawieniach systemu i ponownie naciśnij „Zaktualizuj”.",
+        openSettings: "Otwórz ustawienia",
+        conflict:
+          "Android odrzucił {{version}}: jej podpis różni się od podpisu zainstalowanej aplikacji. Twoje notatki są nienaruszone.",
+        storage: "Brakuje wolnego miejsca na {{version}}. Zwolnij miejsce i spróbuj ponownie.",
+        blocked:
+          "Urządzenie zablokowało instalację {{version}}. Sprawdź jego ustawienia zabezpieczeń.",
+        installedOnly: "Dostępne w zainstalowanej aplikacji",
+      },
       autoUpdate: "Automatyczne aktualizacje",
       autoUpdateHint: "Zainstaluj nową wersję przy uruchomieniu i uruchom ponownie bez powiadomień",
       channel: "Kanał aktualizacji",
@@ -2347,6 +2369,11 @@ export const pl = {
       line: "Wtyczka nie mogła go dokończyć. Spróbuj ponownie; jeśli to nie pomoże, wyłącz i włącz wtyczkę w Ustawienia → Wtyczki.",
     },
     app: {
+      updateAvailable: {
+        title: "Dostępna jest wersja {{version}}",
+        line: "Otwórz, aby zaktualizować. Android poprosi o potwierdzenie instalacji.",
+        open: "Otwórz",
+      },
       nothingChanged: "Twoje dane nie zostały naruszone.",
       pastedPicturesLine: "Reszta tekstu została wklejona. Dodaj brakujące obrazy z ich plików.",
       pasteDroppedLine:

@@ -874,6 +874,27 @@ export const en = {
       restoreSession: "Restore tabs and session",
     },
     updates: {
+      android: {
+        heading: "Updates",
+        autoCheck: "Check for updates at startup",
+        autoCheckHint:
+          "Look for a new version when Amby starts. Nothing is downloaded until you press Update.",
+        mobileData: "Download over mobile data",
+        mobileDataHint: "Updates may be downloaded on a metered network",
+        updateTo: "Update to {{version}}",
+        confirming: "Confirm the installation in the Android window.",
+        installed: "The update is installed. Open Amby again.",
+        needsWifi:
+          "This network is metered. Connect to Wi-Fi, or turn on “Download over mobile data” above.",
+        permission:
+          "Android needs your permission to install apps from Amby. Allow it in the system settings, then press Update again.",
+        openSettings: "Open settings",
+        conflict:
+          "Android refused {{version}}: it is signed differently from the installed app. Your notes are not affected.",
+        storage: "There is not enough free space for {{version}}. Free some space and try again.",
+        blocked: "The device blocked the installation of {{version}}. Check its security settings.",
+        installedOnly: "Available in the installed app",
+      },
       autoUpdate: "Automatic updates",
       autoUpdateHint: "Install a new version at startup and restart without notifications",
       channel: "Update channel",
@@ -2291,6 +2312,11 @@ export const en = {
       line: "The plugin could not finish it. Try again; if it fails again, turn the plugin off and on in Settings → Plugins.",
     },
     app: {
+      updateAvailable: {
+        title: "Version {{version}} is available",
+        line: "Open it to update. Android will ask you to confirm the installation.",
+        open: "Open",
+      },
       nothingChanged: "Your data is not affected.",
       pastedPicturesLine:
         "The rest of the text was pasted. Add the missing pictures from their files.",

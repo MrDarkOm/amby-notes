@@ -892,6 +892,29 @@ export const ptBR = {
       restoreSession: "Restaurar abas e sessão",
     },
     updates: {
+      android: {
+        heading: "Atualizações",
+        autoCheck: "Procurar atualizações ao iniciar",
+        autoCheckHint:
+          "Procurar uma nova versão quando o Amby abrir. Nada é baixado até você tocar em “Atualizar”.",
+        mobileData: "Baixar usando dados móveis",
+        mobileDataHint: "As atualizações podem ser baixadas em uma rede limitada",
+        updateTo: "Atualizar para {{version}}",
+        confirming: "Confirme a instalação na janela do Android.",
+        installed: "A atualização foi instalada. Abra o Amby novamente.",
+        needsWifi:
+          "Esta rede é limitada. Conecte-se ao Wi-Fi ou ative acima “Baixar usando dados móveis”.",
+        permission:
+          "O Android precisa da sua permissão para instalar apps a partir do Amby. Permita nas configurações do sistema e toque em “Atualizar” novamente.",
+        openSettings: "Abrir configurações",
+        conflict:
+          "O Android recusou a {{version}}: a assinatura é diferente da do app instalado. Suas notas não foram afetadas.",
+        storage:
+          "Não há espaço livre suficiente para a {{version}}. Libere espaço e tente novamente.",
+        blocked:
+          "O dispositivo bloqueou a instalação da {{version}}. Verifique as configurações de segurança.",
+        installedOnly: "Disponível no app instalado",
+      },
       autoUpdate: "Atualizações automáticas",
       autoUpdateHint: "Instalar uma nova versão ao iniciar e reiniciar sem notificações",
       channel: "Canal de atualização",
@@ -2345,6 +2368,11 @@ export const ptBR = {
       line: "O plugin não conseguiu concluí-lo. Tente novamente; se falhar de novo, desative e ative o plugin em Configurações → Plugins.",
     },
     app: {
+      updateAvailable: {
+        title: "A versão {{version}} está disponível",
+        line: "Abra para atualizar. O Android pedirá que você confirme a instalação.",
+        open: "Abrir",
+      },
       nothingChanged: "Seus dados não foram afetados.",
       pastedPicturesLine:
         "O restante do texto foi colado. Adicione as imagens que faltam a partir dos arquivos.",

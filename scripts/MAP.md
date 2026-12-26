@@ -18,6 +18,7 @@ Pinned dev-only SVGO preserves license comments and records input Git blobs and 
 - **Version consistency** — [check-version-sync.mjs](check-version-sync.mjs), `npm run version:check`
 - **Signed update channels, release tag parsing, full release version for signing and Windows MSI version mapping** — [update-channels.mjs](update-channels.mjs), [update-channels.test.mjs](update-channels.test.mjs); release workflow publishes `stable.json`, `beta.json`, and `dev.json` on the orphaned `update-feed` branch
 - **Dev tag preview and push at the package version** — [release-dev.mjs](release-dev.mjs), [release-dev.test.mjs](release-dev.test.mjs), `npm run release:dev`
+- **Android APK release (owner's Mac only)** — [release-android.mjs](release-android.mjs), [release-android.test.mjs](release-android.test.mjs), [android-version.mjs](android-version.mjs), [android-version.test.mjs](android-version.test.mjs), `npm run release:android`; [rules](../docs/update-system.md#android)
 - **Generated binding drift** — [check-bindings.mjs](check-bindings.mjs), `npm run bindings:check`
 - **Plugin signing keys** — [rotate-module-key.mjs](rotate-module-key.mjs), `npm run modules:new-key`, [module-signing-key.mjs](module-signing-key.mjs), [module-signing-key.test.mjs](module-signing-key.test.mjs)
 - **Bundled CLI** — [prepare-cli-sidecar.mjs](prepare-cli-sidecar.mjs), [check-bundled-cli.mjs](check-bundled-cli.mjs), [installer checks](../.github/workflows/check-cli-bundles.yml), `npm run build:desktop`, [Tauri bundle overlay](../src-tauri/tauri.cli.conf.json)

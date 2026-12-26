@@ -902,6 +902,28 @@ export const fr = {
       restoreSession: "Restaurer les onglets et la session",
     },
     updates: {
+      android: {
+        heading: "Mises à jour",
+        autoCheck: "Rechercher des mises à jour au démarrage",
+        autoCheckHint:
+          "Chercher une nouvelle version au lancement d’Amby. Rien n’est téléchargé tant que vous n’appuyez pas sur « Mettre à jour ».",
+        mobileData: "Télécharger avec les données mobiles",
+        mobileDataHint: "Les mises à jour peuvent être téléchargées sur un réseau limité",
+        updateTo: "Mettre à jour vers {{version}}",
+        confirming: "Confirmez l’installation dans la fenêtre Android.",
+        installed: "La mise à jour est installée. Rouvrez Amby.",
+        needsWifi:
+          "Ce réseau est limité. Connectez-vous en Wi-Fi ou activez ci-dessus « Télécharger avec les données mobiles ».",
+        permission:
+          "Android a besoin de votre autorisation pour installer des applications depuis Amby. Autorisez-le dans les paramètres système, puis appuyez de nouveau sur « Mettre à jour ».",
+        openSettings: "Ouvrir les paramètres",
+        conflict:
+          "Android a refusé {{version}} : sa signature diffère de celle de l’application installée. Vos notes ne sont pas touchées.",
+        storage: "L’espace libre ne suffit pas pour {{version}}. Libérez de l’espace et réessayez.",
+        blocked:
+          "L’appareil a bloqué l’installation de {{version}}. Vérifiez ses paramètres de sécurité.",
+        installedOnly: "Disponible dans l’application installée",
+      },
       autoUpdate: "Mises à jour automatiques",
       autoUpdateHint: "Installe une nouvelle version au démarrage et redémarre sans notification",
       channel: "Canal de mise à jour",
@@ -2370,6 +2392,11 @@ export const fr = {
       line: "Le plugin n’a pas pu la terminer. Réessayez ; si l’échec se répète, désactivez puis réactivez le plugin dans Réglages → Plugins.",
     },
     app: {
+      updateAvailable: {
+        title: "La version {{version}} est disponible",
+        line: "Ouvrez-la pour mettre à jour. Android vous demandera de confirmer l’installation.",
+        open: "Ouvrir",
+      },
       nothingChanged: "Vos données ne sont pas affectées.",
       pastedPicturesLine:
         "Le reste du texte a été collé. Ajoutez les images manquantes à partir de leurs fichiers.",

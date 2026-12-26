@@ -899,6 +899,29 @@ export const es = {
       restoreSession: "Restaurar pestañas y sesión",
     },
     updates: {
+      android: {
+        heading: "Actualizaciones",
+        autoCheck: "Buscar actualizaciones al iniciar",
+        autoCheckHint:
+          "Buscar una versión nueva al abrir Amby. No se descarga nada hasta que pulses «Actualizar».",
+        mobileData: "Descargar con datos móviles",
+        mobileDataHint: "Las actualizaciones pueden descargarse en una red de uso medido",
+        updateTo: "Actualizar a {{version}}",
+        confirming: "Confirma la instalación en la ventana de Android.",
+        installed: "La actualización está instalada. Vuelve a abrir Amby.",
+        needsWifi:
+          "Esta red es de uso medido. Conéctate a una red Wi-Fi o activa arriba «Descargar con datos móviles».",
+        permission:
+          "Android necesita tu permiso para instalar aplicaciones desde Amby. Permítelo en los ajustes del sistema y vuelve a pulsar «Actualizar».",
+        openSettings: "Abrir ajustes",
+        conflict:
+          "Android rechazó {{version}}: su firma no coincide con la de la aplicación instalada. Tus notas no se han visto afectadas.",
+        storage:
+          "No hay espacio libre suficiente para {{version}}. Libera espacio y vuelve a intentarlo.",
+        blocked:
+          "El dispositivo bloqueó la instalación de {{version}}. Revisa sus ajustes de seguridad.",
+        installedOnly: "Disponible en la aplicación instalada",
+      },
       autoUpdate: "Actualizaciones automáticas",
       autoUpdateHint: "Instala una nueva versión al iniciar y reinicia sin avisos",
       channel: "Canal de actualizaciones",
@@ -2360,6 +2383,11 @@ export const es = {
       line: "El complemento no pudo completarlo. Inténtalo de nuevo; si vuelve a fallar, desactiva y activa el complemento en Ajustes → Complementos.",
     },
     app: {
+      updateAvailable: {
+        title: "La versión {{version}} está disponible",
+        line: "Ábrela para actualizar. Android te pedirá que confirmes la instalación.",
+        open: "Abrir",
+      },
       nothingChanged: "Tus datos no se ven afectados.",
       pastedPicturesLine:
         "El resto del texto se pegó. Añade las imágenes que faltan desde sus archivos.",

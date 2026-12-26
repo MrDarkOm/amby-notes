@@ -85,6 +85,7 @@ Choosing the place, in order, the first that fits:
   - "Внимание" (Attention) — `warning`;
   - "Ранее" (Earlier) — the log: `info` and `success` events, newest on top, in compact rows with a time and a link to the object; the last three are visible, "Показать все" (Show all) expands the rest in the same stack; "Очистить" (Clear) is there too.
   - Order from top to bottom: "Требует решения" (by severity), "Внимание", "Ранее". Section headings are small and quiet; an empty section is not shown.
+- **An available Android update** is one `warning` card in "Attention" with an "Open" button to the update settings; it is never a dialog or a toast, and nothing is downloaded without the person ([update system](update-system.md#android)).
 - **The counter** on the bell — the number of entries in "Требует решения" and "Внимание". The color is by the most
   severe level among them. The log does not change the counter: otherwise in a week it says "37", and people
   stop opening the bell.

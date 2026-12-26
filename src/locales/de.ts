@@ -902,6 +902,29 @@ export const de = {
       restoreSession: "Tabs und Sitzung wiederherstellen",
     },
     updates: {
+      android: {
+        heading: "Updates",
+        autoCheck: "Beim Start nach Updates suchen",
+        autoCheckHint:
+          "Beim Start von Amby nach einer neuen Version suchen. Heruntergeladen wird erst, wenn du auf „Aktualisieren“ tippst.",
+        mobileData: "Über mobile Daten herunterladen",
+        mobileDataHint: "Updates dürfen in getakteten Netzwerken heruntergeladen werden",
+        updateTo: "Auf {{version}} aktualisieren",
+        confirming: "Bestätige die Installation im Android-Fenster.",
+        installed: "Das Update ist installiert. Öffne Amby erneut.",
+        needsWifi:
+          "Dieses Netzwerk ist getaktet. Verbinde dich mit WLAN (Wi-Fi) oder aktiviere oben „Über mobile Daten herunterladen“.",
+        permission:
+          "Android braucht deine Erlaubnis, um Apps aus Amby zu installieren. Erlaube es in den Systemeinstellungen und tippe dann erneut auf „Aktualisieren“.",
+        openSettings: "Einstellungen öffnen",
+        conflict:
+          "Android hat {{version}} abgelehnt: Die Signatur weicht von der installierten App ab. Deine Notizen sind nicht betroffen.",
+        storage:
+          "Für {{version}} ist nicht genug Speicherplatz frei. Gib Speicher frei und versuche es erneut.",
+        blocked:
+          "Das Gerät hat die Installation von {{version}} blockiert. Prüfe seine Sicherheitseinstellungen.",
+        installedOnly: "In der installierten App verfügbar",
+      },
       autoUpdate: "Automatische Updates",
       autoUpdateHint: "Neue Version beim Start installieren und ohne Benachrichtigung neu starten",
       channel: "Update-Kanal",
@@ -2380,6 +2403,11 @@ export const de = {
       line: "Das Plugin konnte ihn nicht abschließen. Versuchen Sie es erneut; hilft das nicht, schalten Sie das Plugin unter Einstellungen → Plugins aus und wieder ein.",
     },
     app: {
+      updateAvailable: {
+        title: "Version {{version}} ist verfügbar",
+        line: "Öffne sie zum Aktualisieren. Android bittet dich, die Installation zu bestätigen.",
+        open: "Öffnen",
+      },
       nothingChanged: "Ihre Daten sind nicht betroffen.",
       pastedPicturesLine:
         "Der übrige Text wurde eingefügt. Fügen Sie die fehlenden Bilder aus ihren Dateien hinzu.",

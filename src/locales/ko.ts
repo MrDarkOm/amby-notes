@@ -869,6 +869,27 @@ export const ko = {
       restoreSession: "탭과 세션 복원",
     },
     updates: {
+      android: {
+        heading: "업데이트",
+        autoCheck: "시작할 때 업데이트 확인",
+        autoCheckHint:
+          "Amby를 시작할 때 새 버전을 찾습니다. ‘업데이트’를 누르기 전에는 아무것도 다운로드하지 않습니다.",
+        mobileData: "모바일 데이터로 다운로드",
+        mobileDataHint: "데이터 요금이 부과되는 네트워크에서도 업데이트를 다운로드할 수 있습니다",
+        updateTo: "{{version}}(으)로 업데이트",
+        confirming: "Android 창에서 설치를 확인하세요.",
+        installed: "업데이트가 설치되었습니다. Amby를 다시 여세요.",
+        needsWifi:
+          "데이터 요금이 부과되는 네트워크입니다. Wi-Fi에 연결하거나 위의 ‘모바일 데이터로 다운로드’를 켜세요.",
+        permission:
+          "Amby에서 앱을 설치하려면 Android 권한이 필요합니다. 시스템 설정에서 허용한 다음 ‘업데이트’를 다시 누르세요.",
+        openSettings: "설정 열기",
+        conflict:
+          "Android가 {{version}}을(를) 거부했습니다. 설치된 앱과 서명이 다릅니다. 노트에는 영향이 없습니다.",
+        storage: "{{version}}을(를) 설치할 공간이 부족합니다. 공간을 확보한 후 다시 시도하세요.",
+        blocked: "기기에서 {{version}} 설치를 차단했습니다. 보안 설정을 확인하세요.",
+        installedOnly: "설치된 앱에서 사용할 수 있습니다",
+      },
       autoUpdate: "자동 업데이트",
       autoUpdateHint: "시작할 때 새 버전을 설치하고 알림 없이 다시 시작합니다",
       channel: "업데이트 채널",
@@ -2285,6 +2306,11 @@ export const ko = {
       line: "플러그인이 작업을 마치지 못했습니다. 다시 시도해 보세요. 계속 실패하면 설정 → 플러그인에서 플러그인을 껐다가 켜세요.",
     },
     app: {
+      updateAvailable: {
+        title: "버전 {{version}}을(를) 사용할 수 있습니다",
+        line: "열어서 업데이트하세요. Android에서 설치 확인을 요청합니다.",
+        open: "열기",
+      },
       nothingChanged: "데이터에는 영향이 없습니다.",
       pastedPicturesLine: "나머지 텍스트는 붙여넣었습니다. 빠진 이미지는 파일에서 추가하세요.",
       pasteDroppedLine:

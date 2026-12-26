@@ -54,3 +54,8 @@ sync/reference/__pycache__/
 
 # Local archive of old documents: full texts kept on this machine only, never pushed.
 /docs/archive/
+
+# Android release signing: the key and the local settings never enter the repository
+.release-android.json
+*.jks
+*.keystore

@@ -12,6 +12,7 @@ import { MotionPulse } from "./lib/motion"
 import { motionTransitions } from "./lib/motion-config"
 import { runAutomaticAppUpdate, type StartupUpdateResult } from "./lib/app-updater"
 import { isTauri } from "./lib/storage"
+import { isAndroidShell } from "./lib/platform"
 import { EmojiPickerWarmup } from "./components/workspace/emoji-picker-warmup"
 import { AppIconThemeSync } from "./components/workspace/settings/app-icon-theme-sync"
 import { Workspace } from "./components/workspace/workspace"
@@ -55,6 +56,17 @@ function PreferencesGate() {
   const onboardingDone = useSettingsStore((state) => state.prefs.onboarding.completed)
   const startupUpdateRef = React.useRef<Promise<StartupUpdateResult> | null>(null)
   const [startupUpdateReady, setStartupUpdateReady] = React.useState(false)
+
+  // Android says that an update exists and waits for the person. The launch never waits for it.
+  const androidCheckStarted = React.useRef(false)
+  React.useEffect(() => {
+    if (!preferencesReady || androidCheckStarted.current) return
+    androidCheckStarted.current = true
+    if (!autoUpdate || import.meta.env.DEV || !isTauri() || !isAndroidShell()) return
+    void import("./components/workspace/mobile/android-update-startup").then((module) =>
+      module.checkForUpdateOnStart(updateChannel),
+    )
+  }, [autoUpdate, preferencesReady, updateChannel])
 
   React.useEffect(() => {
     if (!preferencesReady) return

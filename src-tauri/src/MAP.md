@@ -13,6 +13,7 @@ part works is in the map beside its code. Notes, index, databases, bundles, hist
 | [sync/](sync/) | The app side of encrypted sync, backups before it | [Sync](sync/MAP.md) |
 | [package_manager/](package_manager/) | Installing, verifying, updating plugins | [Plugins](package_manager/MAP.md) |
 | [updater/](updater/), [shadow_check/](shadow_check/) | Tests of the files of the same name | |
+| [android_update/](android_update/) | [Commands](android_update/commands.rs), [Android boundary](android_update/device.rs), tests | [updates](../../docs/update-system.md#android) |
 
 ## Files by area
 
@@ -45,6 +46,7 @@ part works is in the map beside its code. Notes, index, databases, bundles, hist
 |  | [secure_reset.rs](secure_reset.rs) | Reset of the Android key store | [details](sync/MAP.md) |
 | App itself | [app_icon.rs](app_icon.rs), [Linux launcher](app_icon/desktop_entry.rs) | Switching the icon of the app | [Tauri](../MAP.md) |
 |  | [updater.rs](updater.rs) | Update channels | [details](commands/MAP.md) |
+|  | [android_update.rs](android_update.rs) | Android feed, version code, checked download | [updates](../../docs/update-system.md#android) |
 |  | [release_identity.rs](release_identity.rs) | Channel and version of this build | [details](commands/MAP.md) |
 |  | [start_over.rs](start_over.rs) | Reset of local app data | [details](commands/MAP.md) |
 |  | [logging.rs](logging.rs) | Diagnostics log | [details](commands/MAP.md) |

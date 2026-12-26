@@ -191,11 +191,11 @@ function existingRelease(feed, channel) {
   return release
 }
 
-function acceptsRelease(feedChannel, releaseChannel) {
+export function acceptsRelease(feedChannel, releaseChannel) {
   return feedChannel === "dev" || releaseChannel === "stable" || feedChannel === releaseChannel
 }
 
-function isNewerRelease(incoming, current) {
+export function isNewerRelease(incoming, current) {
   // semver compares large numeric prerelease identifiers as JS Numbers. Use exact
   // integers for dev sequence numbers and SemVer for their base and channel order.
   const comparableVersion = (release) =>

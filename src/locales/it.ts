@@ -894,6 +894,28 @@ export const it = {
       restoreSession: "Ripristina schede e sessione",
     },
     updates: {
+      android: {
+        heading: "Aggiornamenti",
+        autoCheck: "Cerca aggiornamenti all’avvio",
+        autoCheckHint:
+          "Cerca una nuova versione all’avvio di Amby. Non viene scaricato nulla finché non tocchi «Aggiorna».",
+        mobileData: "Scarica con i dati mobili",
+        mobileDataHint: "Gli aggiornamenti possono essere scaricati su una rete a consumo",
+        updateTo: "Aggiorna a {{version}}",
+        confirming: "Conferma l’installazione nella finestra di Android.",
+        installed: "L’aggiornamento è installato. Riapri Amby.",
+        needsWifi:
+          "Questa rete è a consumo. Collegati a una rete Wi-Fi o attiva qui sopra «Scarica con i dati mobili».",
+        permission:
+          "Android ha bisogno del tuo permesso per installare app da Amby. Consentilo nelle impostazioni di sistema, poi tocca di nuovo «Aggiorna».",
+        openSettings: "Apri impostazioni",
+        conflict:
+          "Android ha rifiutato {{version}}: è firmata in modo diverso dall’app installata. Le tue note non sono state toccate.",
+        storage: "Non c’è abbastanza spazio libero per {{version}}. Libera spazio e riprova.",
+        blocked:
+          "Il dispositivo ha bloccato l’installazione di {{version}}. Controlla le impostazioni di sicurezza.",
+        installedOnly: "Disponibile nell’app installata",
+      },
       autoUpdate: "Aggiornamenti automatici",
       autoUpdateHint: "Installa una nuova versione all'avvio e riavvia senza notifiche",
       channel: "Canale di aggiornamento",
@@ -2353,6 +2375,11 @@ export const it = {
       line: "Il plugin non è riuscito a completarlo. Riprova; se non funziona, disattiva e riattiva il plugin in Impostazioni → Plugin.",
     },
     app: {
+      updateAvailable: {
+        title: "La versione {{version}} è disponibile",
+        line: "Aprila per aggiornare. Android ti chiederà di confermare l’installazione.",
+        open: "Apri",
+      },
       nothingChanged: "I tuoi dati non sono interessati.",
       pastedPicturesLine:
         "Il resto del testo è stato incollato. Aggiungi le immagini mancanti dai rispettivi file.",
