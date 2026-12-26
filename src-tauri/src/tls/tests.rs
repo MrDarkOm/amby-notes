@@ -58,7 +58,12 @@ fn text(relative: &str) -> String {
 
 #[test]
 fn android_keeps_every_part_of_the_certificate_verifier() {
-    for file in ["BuildConfig.kt", "CertificateVerifier.kt", "Revocation.kt"] {
+    for file in [
+        "BuildConfig.kt",
+        "CertificateVerifier.kt",
+        "Revocation.kt",
+        "RevocationLookups.kt",
+    ] {
         assert!(text(&format!("{KOTLIN}/{file}")).contains("package org.rustls.platformverifier"));
     }
     // The component is our copy: nothing of it comes through Gradle.

@@ -3,8 +3,12 @@
 package org.rustls.platformverifier
 
 import android.os.Build
+import android.util.Log
 import androidx.annotation.RequiresApi
+import java.security.cert.CertPath
+import java.security.cert.CertPathValidator
 import java.security.cert.CertPathValidatorException
+import java.security.cert.PKIXParameters
 import java.security.cert.PKIXRevocationChecker
 import java.security.cert.X509Certificate
 import java.util.EnumSet
@@ -34,6 +38,36 @@ internal object Revocation {
       options.add(PKIXRevocationChecker.Option.NO_FALLBACK)
     }
     return options
+  }
+
+  // One for the process, so that handshakes share lookups and what was learned from them.
+  private val shared by lazy { RevocationLookups(log = { Log.w("amby-revocation", it) }) }
+
+  /**
+   * Upstream's validation of [path] with [parameters], in two steps: everything but revocation here
+   * and now, then the revocation lookup, which the handshake waits for only so long
+   * (RevocationLookups). Returns the failure that refuses the certificate, or null.
+   */
+  fun validate(
+    path: CertPath,
+    parameters: PKIXParameters,
+    stapled: ByteArray?,
+    lookups: RevocationLookups = shared,
+  ): CertPathValidatorException? {
+    // Without a checker and with revocation off, the validator reaches for no network.
+    val offline = parameters.clone() as PKIXParameters
+    offline.certPathCheckers = emptyList()
+    try {
+      CertPathValidator.getInstance("PKIX").validate(path, offline)
+    } catch (e: CertPathValidatorException) {
+      return e
+    }
+    val leaf = path.certificates[0] as X509Certificate
+    val issuer =
+      path.certificates.getOrNull(1)?.encoded ?: leaf.issuerX500Principal.encoded
+    return lookups.check(leaf.encoded, issuer, stapled) {
+      CertPathValidator.getInstance("PKIX").validate(path, parameters)
+    }
   }
 
   /** Whether the platform knows the certificate to be revoked, not merely failed to check it. */

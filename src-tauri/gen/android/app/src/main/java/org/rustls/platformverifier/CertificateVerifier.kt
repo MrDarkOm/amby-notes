@@ -3,10 +3,11 @@
 // android/rustls-platform-verifier/src/main/java/org/rustls/platformverifier/CertificateVerifier.kt.
 // Copyright (c) 2022 1Password. MIT OR Apache-2.0, texts in app/rustls-platform-verifier/.
 //
-// Our change (rustls/rustls-platform-verifier#221), marked "Amby:" below: the revocation options and
-// the meaning of a failed check come from Revocation.kt. Upstream closed the issue with 0.2.0, which
-// still refuses a valid certificate whose CRL cannot be fetched. Drop this copy when upstream fixes
-// that. Every difference is recorded in app/rustls-platform-verifier/upstream.patch.
+// Our change (rustls/rustls-platform-verifier#221), marked "Amby:" below: the revocation options,
+// the waiting for the revocation lookup and the meaning of a failed check come from Revocation.kt.
+// Upstream closed the issue with 0.2.0, which still refuses a valid certificate whose CRL cannot be
+// fetched. Drop this copy when upstream fixes that and bounds the lookup. Every difference is
+// recorded in app/rustls-platform-verifier/upstream.patch.
 
 package org.rustls.platformverifier
 
@@ -22,7 +23,6 @@ import java.security.KeyStoreException
 import java.security.MessageDigest
 import java.security.PublicKey
 import java.security.cert.CertPathValidator
-import java.security.cert.CertPathValidatorException
 import java.security.cert.CertificateException
 import java.security.cert.CertificateExpiredException
 import java.security.cert.CertificateFactory
@@ -361,12 +361,13 @@ internal object CertificateVerifier {
             parameters.isRevocationEnabled = false
 
             // Validate the revocation status of the end entity certificate.
-            try {
-                validator.validate(certFactory.generateCertPath(validChain), parameters)
-            } catch (e: CertPathValidatorException) {
-                // Amby: only a known revocation is Revoked; any other failure still refuses.
-                val status = if (Revocation.isRevoked(e)) StatusCode.Revoked else StatusCode.UnknownCert
-                return VerificationResult(status, e.toString())
+            // Amby: the lookup is bounded, and only a known revocation is Revoked; any other failure
+            // still refuses (Revocation.kt).
+            val path = certFactory.generateCertPath(validChain)
+            val failure = Revocation.validate(path, parameters, ocspResponse)
+            if (failure != null) {
+                val status = if (Revocation.isRevoked(failure)) StatusCode.Revoked else StatusCode.UnknownCert
+                return VerificationResult(status, failure.toString())
             }
         } else {
             // This is allowed to be skipped since revocation checking is best-effort.
