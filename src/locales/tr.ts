@@ -2425,6 +2425,9 @@ export const tr = {
       moveKept: "Her şey olduğu yerde kaldı.",
       moveNameTaken: "Hedefte bu ada sahip bir öğe zaten var. Her şey olduğu yerde kaldı.",
       movePartial: "Bazıları zaten taşındı, geri kalanı olduğu yerde kaldı.",
+      deleteHeld:
+        "Tamamlanmamış bir işlem onu tutuyor, bu yüzden yerinde kaldı. Kurtarmayı arşivde yeniden deneyin.",
+      deleteNoAccess: "Erişim yok: silinmeyenler değişmedi. İzinleri kontrol edip yeniden deneyin.",
       deleteLine: "Geri kalanı işlendi. Ayrıntılar hata ayıklama günlüğünde.",
       importSkipped: "Her şey kasaya kopyalanamadı:\n{{list}}",
       nothingChanged: "Hiçbir şey değişmedi.",
@@ -2542,6 +2545,8 @@ export const tr = {
     },
   },
   noteNotices: {
+    deleteFailedTitle: "Not silinmedi",
+    archiveFailedTitle: "Not arşive taşınmadı",
     closeNote: "Notu kapat",
     recovery: {
       writeFailedTitle: "Çökmeye karşı güvenlik kopyası yazılamadı",

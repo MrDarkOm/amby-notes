@@ -2443,6 +2443,10 @@ export const ja = {
       moveKept: "すべて元の場所のままです。",
       moveNameTaken: "移動先に同じ名前の項目がすでにあります。すべて元の場所のままです。",
       movePartial: "一部はすでに移動されており、残りは元の場所のままです。",
+      deleteHeld:
+        "未完了の操作が保持しているため、そのまま残っています。アーカイブで復元をもう一度お試しください。",
+      deleteNoAccess:
+        "アクセスできません。削除されなかったものは変更されていません。権限を確認してもう一度お試しください。",
       deleteLine: "残りは処理されました。詳細はデバッグログにあります。",
       importSkipped: "すべてをボールトにコピーできたわけではありません：\n{{list}}",
       nothingChanged: "何も変更されていません。",
@@ -2553,6 +2557,8 @@ export const ja = {
     },
   },
   noteNotices: {
+    deleteFailedTitle: "ノートは削除されませんでした",
+    archiveFailedTitle: "ノートはアーカイブに移動されませんでした",
     closeNote: "ノートを閉じる",
     recovery: {
       writeFailedTitle: "クラッシュ対策のコピーを書き込めませんでした",

@@ -237,7 +237,7 @@ describe("a note whose text the editor cannot write (D14)", () => {
 
   async function answer(choice: "onKeepRecovery" | "onDiscard") {
     const { result } = setup()
-    let deletion!: Promise<void>
+    let deletion!: Promise<unknown>
     act(() => {
       deletion = result.current.handleDeleteFiles(["n1"])
     })

@@ -2485,6 +2485,10 @@ export const es = {
       moveNameTaken:
         "En el destino ya hay un elemento con este nombre. Todo se quedó donde estaba.",
       movePartial: "Algunos ya se movieron; el resto se quedó donde estaba.",
+      deleteHeld:
+        "Una operación sin terminar lo retiene, por eso sigue donde estaba. Repita la recuperación en el archivo.",
+      deleteNoAccess:
+        "Sin acceso: lo que no se eliminó no ha cambiado. Compruebe los permisos e inténtelo de nuevo.",
       deleteLine: "El resto se procesó. Los detalles están en el registro de depuración.",
       importSkipped: "No se pudo copiar todo en la bóveda:\n{{list}}",
       nothingChanged: "No ha cambiado nada.",
@@ -2605,6 +2609,8 @@ export const es = {
     },
   },
   noteNotices: {
+    deleteFailedTitle: "La nota no se eliminó",
+    archiveFailedTitle: "La nota no se movió al archivo",
     closeNote: "Cerrar nota",
     recovery: {
       writeFailedTitle: "No se escribió la copia de seguridad ante fallos",

@@ -154,6 +154,7 @@ export function useRowEditing({
     actions: rowActions,
     locked: isDatabaseLocked,
     refresh: retry,
+    onError: setMutationError,
   })
   const [sortPromptOpen, setSortPromptOpen] = React.useState(false)
   const sorted = viewSettings.sorts.length > 0

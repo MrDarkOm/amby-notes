@@ -2470,6 +2470,10 @@ export const ptBR = {
       moveKept: "Tudo permaneceu onde estava.",
       moveNameTaken: "O destino já tem um item com esse nome. Tudo permaneceu onde estava.",
       movePartial: "Alguns já foram movidos e o restante permaneceu onde estava.",
+      deleteHeld:
+        "Uma operação inacabada está retendo o item, por isso ele continua onde estava. Tente a recuperação novamente no arquivo morto.",
+      deleteNoAccess:
+        "Sem acesso: o que não foi excluído não mudou. Verifique as permissões e tente novamente.",
       deleteLine: "O restante foi processado. Os detalhes estão no log de depuração.",
       importSkipped: "Nem tudo pôde ser copiado para o cofre:\n{{list}}",
       nothingChanged: "Nada foi alterado.",
@@ -2591,6 +2595,8 @@ export const ptBR = {
     },
   },
   noteNotices: {
+    deleteFailedTitle: "A nota não foi excluída",
+    archiveFailedTitle: "A nota não foi movida para o arquivo morto",
     closeNote: "Fechar nota",
     recovery: {
       writeFailedTitle: "A cópia de segurança contra falhas não foi gravada",

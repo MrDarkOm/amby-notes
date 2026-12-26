@@ -76,6 +76,8 @@
 
 ## Fixes
 
+- **A deletion that did not happen is said where you asked for it** — From a note or a database row, the reason now appears in the note or above the database, not only under the file tree, which may be hidden. It names the reason when it is known: an unfinished recovery, no access, or a trash that refused. Nothing is changed by a refused deletion.
+
 - **A database that is being recovered no longer looks editable** — When an unfinished change keeps a database read-only, its page and its linked views inside notes now say so, lead to the archive, and offer nothing that would change it; the lock button cannot override this. As soon as "Try again" in the archive succeeds, the database can be edited again without restarting.
 
 - **Faster databases with renamed properties** — When a Select or Multi-select property had been renamed, Amby counted every value of it as a conflict in the background. No value was changed, but large databases opened and searched much more slowly. These false conflicts are gone, and existing vaults need no action.

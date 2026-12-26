@@ -58,6 +58,7 @@ import { ViewIcon } from "./view-icon"
 import { useSelectedView } from "./use-selected-view"
 import { useViewDisplayModes } from "./use-view-display-modes"
 import { useToolbarLayout } from "./use-toolbar-layout"
+import { operationErrorText } from "@/lib/operation-errors"
 import { useRecoveryHold } from "./recovery-hold"
 import { RecoveryHoldNotice } from "./recovery-hold-notice"
 import { useDatabaseHistory } from "./use-database-history"
@@ -1199,7 +1200,9 @@ export function DatabaseWorkspace({
                               onDeleteFile: base.onDeleteFile
                                 ? (mode) => {
                                     closePeekAnimated(true)
-                                    base.onDeleteFile?.(mode)
+                                    void Promise.resolve(base.onDeleteFile?.(mode)).catch((error) =>
+                                      setMutationError(operationErrorText(error)),
+                                    )
                                   }
                                 : undefined,
                             }

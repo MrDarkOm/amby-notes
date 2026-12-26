@@ -2477,6 +2477,10 @@ export const it = {
       moveNameTaken:
         "Nella destinazione c'è già un elemento con questo nome. Tutto è rimasto dov'era.",
       movePartial: "Alcuni sono già stati spostati, gli altri sono rimasti dove erano.",
+      deleteHeld:
+        "Un'operazione incompleta lo trattiene, quindi è rimasto dov'era. Riprova il ripristino nell'archivio.",
+      deleteNoAccess:
+        "Accesso negato: ciò che non è stato eliminato è invariato. Controlla i permessi e riprova.",
       deleteLine: "Il resto è stato gestito. I dettagli sono nel log di debug.",
       importSkipped: "Non è stato possibile copiare tutto nel vault:\n{{list}}",
       nothingChanged: "Non è cambiato nulla.",
@@ -2600,6 +2604,8 @@ export const it = {
     },
   },
   noteNotices: {
+    deleteFailedTitle: "La nota non è stata eliminata",
+    archiveFailedTitle: "La nota non è stata spostata nell'archivio",
     closeNote: "Chiudi nota",
     recovery: {
       writeFailedTitle: "La copia di sicurezza anti-crash non è stata scritta",

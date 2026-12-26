@@ -14,6 +14,7 @@ const OPERATION_EVENT_BASES = new Set([
   "read_note",
   "write_note",
   "database.aggregate",
+  "database.delete_rows",
   "database.query",
   "database.recovery_hold",
   "database.rebuild",

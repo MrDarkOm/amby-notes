@@ -73,6 +73,7 @@ function NoteNoticesOf({
   const propertyFailed = useNoteNoticesStore((state) => Boolean(state.propertyFailed[document.id]))
   const recoveryProblem = useNoteNoticesStore((state) => state.recoveryProblems[document.id])
   const draftOffer = useNoteNoticesStore((state) => state.draftOffers[document.id])
+  const deleteRefused = useNoteNoticesStore((state) => state.deleteRefused[document.id])
   const restored = useNoteNoticesStore((state) =>
     relative ? state.restored.includes(relative) : false,
   )
@@ -402,6 +403,38 @@ function NoteNoticesOf({
                 ? t("noteNotices.propertiesToDatabase.busy")
                 : t("noteNotices.propertiesToDatabase.action")}
             </Button>
+          }
+        />
+      ),
+    })
+  }
+  if (deleteRefused) {
+    const close = () => useNoteNoticesStore.getState().setDeleteRefused(document.id, null)
+    const { retryArchive } = deleteRefused
+    notices.push({
+      id: "delete-refused",
+      card: (
+        <Card
+          key="delete-refused"
+          testId="note-notice-delete-refused"
+          level="warning"
+          title={t(
+            deleteRefused.archive
+              ? "noteNotices.archiveFailedTitle"
+              : "noteNotices.deleteFailedTitle",
+          )}
+          lines={[t(deleteRefused.lineKey)]}
+          actions={
+            <>
+              {retryArchive && (
+                <Button type="button" size="sm" onClick={() => void retryArchive()}>
+                  {t("workspace.archive")}
+                </Button>
+              )}
+              <Button type="button" size="sm" variant="outline" onClick={close}>
+                {t("common.close")}
+              </Button>
+            </>
           }
         />
       ),

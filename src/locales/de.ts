@@ -2507,6 +2507,10 @@ export const de = {
       moveNameTaken:
         "Am Zielort gibt es bereits ein Element mit diesem Namen. Alles ist an seinem Platz geblieben.",
       movePartial: "Einiges ist bereits verschoben, der Rest ist an seinem Platz geblieben.",
+      deleteHeld:
+        "Eine unvollendete Aktion hält es fest, daher blieb es, wo es war. Wiederholen Sie die Wiederherstellung im Archiv.",
+      deleteNoAccess:
+        "Kein Zugriff: Was nicht gelöscht wurde, ist unverändert. Prüfen Sie die Berechtigungen und versuchen Sie es erneut.",
       deleteLine: "Der Rest wurde verarbeitet. Details stehen im Debug-Protokoll.",
       importSkipped: "Nicht alles konnte in den Vault kopiert werden:\n{{list}}",
       nothingChanged: "Es hat sich nichts geändert.",
@@ -2628,6 +2632,8 @@ export const de = {
     },
   },
   noteNotices: {
+    deleteFailedTitle: "Die Notiz wurde nicht gelöscht",
+    archiveFailedTitle: "Die Notiz wurde nicht ins Archiv verschoben",
     closeNote: "Notiz schließen",
     recovery: {
       writeFailedTitle: "Die Absturzsicherung wurde nicht geschrieben",

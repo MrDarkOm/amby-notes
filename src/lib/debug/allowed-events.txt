@@ -63,6 +63,7 @@ database.create_view
 database.delete_property
 database.delete_property_failed
 database.delete_row_failed
+database.delete_rows_failed
 database.delete_view
 database.duplicate_row
 database.duplicate_row_failed

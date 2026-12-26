@@ -1,3 +1,4 @@
+import type { DeleteOrigin } from "../file-actions/delete-refusal"
 import { findDocumentDatabaseLayer } from "../database/document-database-layer"
 import type { RenameOutcome } from "../file-actions/rename-outcome"
 import type { DeleteMode } from "../file-actions/use-document-crud"
@@ -116,7 +117,7 @@ interface UsePaneEditorPropsParams {
   handleMoveItem: (sourceIds: string[], targetId: string | null) => Promise<MoveOutcome>
   handleNewFolderIn: (parentId: string | null, requestedName?: string) => Promise<void>
   handleMergeFile: (sourceId: string, targetId: string) => Promise<void>
-  handleDeleteFile: (id: string, mode?: DeleteMode) => Promise<void>
+  handleDeleteFile: (id: string, mode?: DeleteMode, from?: DeleteOrigin) => Promise<unknown>
   handleSelect: (fileId: string, displayTitle?: string) => Promise<void>
   handleUnlinkLayer: (layer: LayerKind) => Promise<void>
   handleDeleteLayer: (layer: LayerKind) => Promise<void>
@@ -495,7 +496,7 @@ export function usePaneEditorProps({
           ? (targetId: string) => handleMergeFile(doc.id, targetId)
           : undefined,
       onShowInExplorer: doc ? () => void showInFileManager(doc.path) : undefined,
-      onDeleteFile: doc ? (mode?: "archive") => handleDeleteFile(doc.id, mode) : undefined,
+      onDeleteFile: doc ? (mode?: "archive") => handleDeleteFile(doc.id, mode, "note") : undefined,
       treeItems: displayTreeItems,
       onOpenItem: handleSelect,
       onUnlinkLayer: handleUnlinkLayer,
@@ -698,7 +699,9 @@ export function usePaneEditorProps({
                       ? (targetId: string) => handleMergeFile(peekDoc.id, targetId)
                       : undefined,
                     onShowInExplorer: () => void showInFileManager(peekDoc.path),
-                    onDeleteFile: (mode?: "archive") => handleDeleteFile(peekDoc.id, mode),
+                    // The peek closes first, so the database says a refusal.
+                    onDeleteFile: (mode?: "archive") =>
+                      databaseRowActions.onDelete?.(peekDoc.id, mode),
                     onTagClick: showTagInPanel,
                     onWikiLinkClick: handleWikiLinkClick,
                     resolveWikiLinkTarget: (target: string): string | null => {

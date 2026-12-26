@@ -2413,6 +2413,10 @@ export const en = {
       moveNameTaken:
         "The destination already has an item with this name. Everything stayed where it was.",
       movePartial: "Some are already moved, the rest stayed where they were.",
+      deleteHeld:
+        "An unfinished operation holds it, so it stayed where it was. Try the recovery again in the archive.",
+      deleteNoAccess:
+        "No access: what was not deleted is unchanged. Check the permissions and try again.",
       deleteLine: "The rest was handled. Details are in the debug log.",
       importSkipped: "Not everything could be copied into the vault:\n{{list}}",
       nothingChanged: "Nothing has changed.",
@@ -2526,6 +2530,8 @@ export const en = {
     },
   },
   noteNotices: {
+    deleteFailedTitle: "The note was not deleted",
+    archiveFailedTitle: "The note was not moved to the archive",
     closeNote: "Close note",
     recovery: {
       writeFailedTitle: "The crash safety copy was not written",

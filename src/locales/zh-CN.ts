@@ -2309,6 +2309,8 @@ export const zhCN = {
       moveKept: "所有内容都保持在原位。",
       moveNameTaken: "目标位置已有同名项目。所有内容都保持在原位。",
       movePartial: "部分内容已移动，其余保持在原位。",
+      deleteHeld: "有未完成的操作占用了它，因此它仍在原处。请在归档中重试恢复。",
+      deleteNoAccess: "没有访问权限：未删除的内容没有任何变化。请检查权限后重试。",
       deleteLine: "其余部分已处理。详情见调试日志。",
       importSkipped: "并非所有内容都能复制到库中：\n{{list}}",
       nothingChanged: "未发生任何更改。",
@@ -2416,6 +2418,8 @@ export const zhCN = {
     },
   },
   noteNotices: {
+    deleteFailedTitle: "笔记未被删除",
+    archiveFailedTitle: "笔记未移入归档",
     closeNote: "关闭笔记",
     recovery: {
       writeFailedTitle: "崩溃保护副本未能写入",

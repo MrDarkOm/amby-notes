@@ -1,5 +1,6 @@
 "use client"
 
+import { refusalError } from "./file-actions/delete-refusal"
 import { isMobileShell } from "@/lib/platform"
 import { visibleDocumentLayer } from "./layer-documents"
 import { projectBundleFolders } from "./tree/bundle-folders"
@@ -773,8 +774,15 @@ export function WorkspaceOrchestration() {
       onToggleFavorite: handleToggleFavorite,
       onOpenInNewTab: handleOpenInNewTab,
       onOpenInNewWindow: handleOpenInNewWindow,
-      onDelete: (noteId) => handleDeleteFile(noteId),
-      onDeleteMany: (noteIds) => handleDeleteFiles(noteIds),
+      // A refusal goes back to the database, which says it where the person asked.
+      onDelete: async (noteId, mode) => {
+        const refusal = await handleDeleteFile(noteId, mode, "caller")
+        if (refusal) throw refusalError(refusal)
+      },
+      onDeleteMany: async (noteIds) => {
+        const refusal = await handleDeleteFiles(noteIds, "delete", "caller")
+        if (refusal) throw refusalError(refusal)
+      },
       // An attached database is the folder of its note; a standalone one is its own folder item.
       onMoveToDatabase: async (noteId, target) => {
         await handleMoveItem([noteId], target.attachedNoteId ?? target.databaseId)

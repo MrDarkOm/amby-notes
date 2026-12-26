@@ -1,3 +1,4 @@
+import type { DeleteOrigin } from "../file-actions/delete-refusal"
 import { MissingTabTarget } from "../missing-tab-target"
 import { findDocumentDatabaseLayer } from "../database/document-database-layer"
 import type { RenameOutcome } from "../file-actions/rename-outcome"
@@ -110,7 +111,7 @@ interface UsePaneRenderersParams {
   handleNewFolderIn: (parentId: string | null, requestedName?: string) => Promise<void>
   handleConvertFolderToNote?: (folderId: string) => Promise<void>
   handleMergeFile: (sourceId: string, targetId: string) => Promise<void>
-  handleDeleteFile: (id: string, mode?: DeleteMode) => Promise<void>
+  handleDeleteFile: (id: string, mode?: DeleteMode, from?: DeleteOrigin) => Promise<unknown>
   handleSelect: (fileId: string, displayTitle?: string) => Promise<void>
   handleUnlinkLayer: (layer: LayerKind) => Promise<void>
   handleDeleteLayer: (layer: LayerKind) => Promise<void>

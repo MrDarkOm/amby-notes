@@ -2470,6 +2470,10 @@ export const pl = {
       moveNameTaken:
         "W miejscu docelowym jest już element o tej nazwie. Wszystko zostało na swoim miejscu.",
       movePartial: "Część została już przeniesiona, reszta została na miejscu.",
+      deleteHeld:
+        "Wstrzymuje to nieukończona operacja, więc pozostało na miejscu. Ponów odzyskiwanie w archiwum.",
+      deleteNoAccess:
+        "Brak dostępu: to, czego nie usunięto, pozostało bez zmian. Sprawdź uprawnienia i spróbuj ponownie.",
       deleteLine: "Resztę obsłużono. Szczegóły są w logu debugowania.",
       importSkipped: "Nie wszystko udało się skopiować do sejfu:\n{{list}}",
       nothingChanged: "Nic się nie zmieniło.",
@@ -2598,6 +2602,8 @@ export const pl = {
     },
   },
   noteNotices: {
+    deleteFailedTitle: "Notatka nie została usunięta",
+    archiveFailedTitle: "Notatka nie została przeniesiona do archiwum",
     closeNote: "Zamknij notatkę",
     recovery: {
       writeFailedTitle: "Nie zapisano kopii awaryjnej",
