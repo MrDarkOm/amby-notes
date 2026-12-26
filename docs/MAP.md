@@ -9,6 +9,7 @@ than silently changing source data to match a plan.
 - **[Agent context design](ai/agent-context.md)** — Maintaining instructions/maps or onboarding a different tool
 - **[Engineering](engineering.md)** — Quality gates, migration practices, package versions, formula failure contracts
 - **[CLI and MCP user guide](guide/cli.md), [на русском](guide/cli.ru.md)** — Writing or checking the people-facing guide to `amby` and `amby mcp` (the contracts are [cli.md](cli.md) and [mcp.md](mcp.md))
+- **[Data and devices guide](guide/your-data.md), [на русском](guide/your-data.ru.md)** — Writing or checking the people-facing guide to storage, copies, a second device, conflicts, read-only databases, plugins and self-hosting
 - **[Notices](notices.md)** — Errors, warnings, conflicts, confirmations, toasts, the notification centre: levels, places, text
 - **[Vault format](vault-format.md)** — Persistence, IDs, YAML, source ownership, conflict/recovery behavior
 - **[Markdown compatibility](markdown-compatibility.md)** — Parsing, serialization, Live Preview admission and fixtures

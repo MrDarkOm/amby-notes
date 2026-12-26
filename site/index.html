@@ -462,6 +462,11 @@
       #faq .center {
         text-align: left;
       }
+      .faq p a {
+        color: inherit;
+        text-decoration: underline;
+        text-underline-offset: 0.2em;
+      }
       .faq {
         max-width: none;
         display: grid;
@@ -889,11 +894,11 @@
               </h3>
               <p>
                 <span data-l="ru"
-                  >Раскладывайте заметки на бесконечном холсте. Для быстрых схем и рисунков есть
-                  Excalidraw.</span
+                  >Раскладывайте заметки на бесконечном холсте. Для схем и рисунков от руки есть
+                  бесплатный плагин Excalidraw.</span
                 ><span data-l="en"
-                  >Arrange notes on an infinite canvas. Use Excalidraw for quick diagrams and
-                  sketches.</span
+                  >Arrange notes on an infinite canvas. For hand-drawn diagrams and sketches there
+                  is a free Excalidraw plugin.</span
                 >
               </p>
               <div class="feature-example"><span>Canvas</span><span>Excalidraw</span></div>
@@ -1089,10 +1094,12 @@
                 <span class="hint"
                   ><span data-l="ru"
                     >Разрешите браузеру устанавливать приложения, когда Android спросит. Обновления
-                    Android тоже просит подтверждать.</span
+                    Android тоже просит подтверждать. Удаление Amby стирает заметки на телефоне:
+                    сначала синхронизируйте их.</span
                   ><span data-l="en"
                     >Allow your browser to install apps when Android asks. Android also asks you to
-                    confirm each update.</span
+                    confirm each update. Uninstalling Amby deletes the notes on the phone, so
+                    synchronize them first.</span
                   ></span
                 >
               </a>
@@ -1159,6 +1166,30 @@
                   >Yes, Amby opens any folder of Markdown. Wiki links, tags, frontmatter and
                   attachments work, and whatever Amby doesn't understand yet stays in the file just
                   as it was — nothing gets lost.</span
+                >
+              </p>
+            </details>
+            <details>
+              <summary>
+                <span data-l="ru">Как не потерять заметки и открыть их на другом устройстве?</span
+                ><span data-l="en">How do I keep notes safe and open them on another device?</span>
+              </summary>
+              <p>
+                <span data-l="ru"
+                  >На компьютере заметки лежат в обычной папке: закройте Amby и скопируйте её на
+                  другой диск. Между устройствами их переносит зашифрованная синхронизация. Как
+                  вернуть копию и подключить устройство — в
+                  <a
+                    href="https://github.com/MrDarkOm/amby-notes/blob/main/docs/guide/your-data.ru.md"
+                    >руководстве о данных и устройствах</a
+                  >.</span
+                ><span data-l="en"
+                  >On a computer notes are in an ordinary folder: close Amby and copy it to another
+                  disk. Encrypted synchronization carries them between devices. How to restore a
+                  copy and connect a device is in the
+                  <a href="https://github.com/MrDarkOm/amby-notes/blob/main/docs/guide/your-data.md"
+                    >data and devices guide</a
+                  >.</span
                 >
               </p>
             </details>

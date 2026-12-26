@@ -4,6 +4,8 @@
 
 - **Clearer notices when something could not be stored** — A picture or file that could not be added now says that the note has not changed and suggests checking the free space and access to the folder. When the note cannot be saved, the warning about the crash safety copy no longer says that the note is saved as usual.
 
+- **Data and devices guide** — A new guide in English and Russian says where notes are kept on a computer and on Android, how to make copies and set up a second device, and what to do about conflicts, read-only databases, plugins and your own sync server. The site and the README link to it, and now say that Excalidraw is a plugin.
+
 - **Updates on Android** — Amby finds new versions by itself and shows them in Settings → Updates, with an Update button and download progress. Android asks you to confirm the installation. Downloads wait for Wi-Fi unless you allow mobile data. Amby now has its permanent app ID, so an earlier test build stays a separate app and its notes do not move by themselves.
 
 - **Settings window on macOS** — Settings has its own close and maximize buttons in the top left corner, like a Mac window. The search field now sits below them, above the list of sections. Windows, Linux and phones keep their layout.
