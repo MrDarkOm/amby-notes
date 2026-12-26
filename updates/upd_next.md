@@ -199,6 +199,8 @@
 
 ## For developers
 
+- **Plugin network access** — Documented the network and font permissions shared by the whole window, including in Safe mode. Added WebKit and native checks for blocked remote content.
+
 - **Smaller modules (no change in behaviour):** the header tabs, vault data hook, browser storage adapter, storage facade and workspace orchestration are split by responsibility. Canvas and sketch commands, delete and archive, and the two relation recovery journals share their common parts, with new tests for refused removals and unreadable journals.
 - **Code cleanup (no visible change):** about 4,700 lines fewer. Unused Rust code (with the test-only writers of the old `properties.json`), UI modules, exports, props, phone styles, 83 texts in each language, the old log parser and the finished token codemod are gone. Repeated helpers and the two copies of Canvas/sketch creation are merged; YAML value conversion and the delete/archive commands have their own files.
 - **Typed Rust errors (no visible change):** the trash, the archive and the structural journal in `amby-core` report their own error types instead of plain strings. The text that reaches the interface is the same, and tests pin it.

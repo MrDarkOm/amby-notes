@@ -583,7 +583,7 @@ puts the stored one back.
 
 ## Building a Community Plugin
 
-Amby follows the Obsidian distribution and trust model for third-party plugins: community plugins are unsigned, run in the main renderer on `@amby/plugin-api` after an explicit user confirmation, and are controlled by the global **Third-party plugins** switch in **Settings → Plugins** (off by default). The network CSP stays closed (`connect-src 'self'`).
+Community plugins are unsigned and run in the main renderer. Amby asks for confirmation before installing one and requires one-time consent (**Allow third-party plugins?**, off by default). **Safe mode** in **Settings → Plugins** stops all plugins, including official ones, without uninstalling them. Use `deactivate` to cancel requests, clear timers and close sockets. Otherwise they may remain active until Amby restarts. See [Web requests](#web-requests-apinetworkfetch).
 
 See the minimal working starter under [`example/`](example/) (`node packages/plugin-api/example/build.mjs`).
 
