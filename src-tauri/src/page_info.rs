@@ -19,7 +19,7 @@ use std::time::Duration;
 
 use crate::external_error::ExternalErrorCode;
 use futures_util::StreamExt;
-use reqwest::{Client, Url};
+use reqwest::Url;
 use serde::Serialize;
 
 pub const MAX_REDIRECTS: usize = 5;
@@ -464,7 +464,7 @@ impl Transport for NetworkTransport {
     }
 
     async fn get(&self, url: &Url, pin: Option<(&str, IpAddr)>) -> Result<Hop, ExternalErrorCode> {
-        let mut builder = Client::builder()
+        let mut builder = crate::tls::client_builder()
             .redirect(reqwest::redirect::Policy::none())
             // A proxy would make the request from somewhere this check cannot see.
             .no_proxy()

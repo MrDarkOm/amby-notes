@@ -189,7 +189,7 @@ async fn fetch_catalog_inner(
     if config.provider == "anthropic" && key.is_none() {
         return Err(AiErrorCode::MissingCredential);
     }
-    let client = reqwest::Client::builder()
+    let client = crate::tls::client_builder()
         .connect_timeout(Duration::from_secs(10))
         .timeout(Duration::from_secs(30))
         .redirect(reqwest::redirect::Policy::none())

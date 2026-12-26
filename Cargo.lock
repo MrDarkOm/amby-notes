@@ -132,6 +132,7 @@ dependencies = [
  "rfd",
  "ring",
  "rusqlite",
+ "rustls-platform-verifier",
  "security-framework 3.7.0",
  "semver",
  "serde",

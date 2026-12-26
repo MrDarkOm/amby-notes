@@ -310,7 +310,7 @@ impl SyncRuntime {
         let url = ServerUrl::parse(&record.server_url, record.allow_http)?;
         Ok(Credentials {
             server_url: record.server_url.clone(),
-            client: SyncClient::new(&url)?,
+            client: SyncClient::with_builder(&url, crate::tls::client_builder())?,
             token: DeviceToken::new(token),
             account_key,
             device_id: record.device_id,

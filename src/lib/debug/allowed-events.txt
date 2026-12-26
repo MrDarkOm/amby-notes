@@ -414,6 +414,7 @@ terminate_cancelled_for_flush
 terminate_flush_timeout
 terminate_hook_failed
 text_page_index_update_failed
+tls_setup_failed
 trash_anomaly
 tree.activate_tab
 tree.import_files

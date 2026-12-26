@@ -22,3 +22,5 @@
 # Loaded by name from Rust (register_android_plugin); its @Command methods are found by reflection.
 -keep class local.amby.spike.DisplayInfoPlugin { *; }
 -keep class local.amby.spike.DisplayInfoArgs { *; }
+# The Kotlin half of rustls-platform-verifier; only Rust calls it, through JNI.
+-keep, includedescriptorclasses class org.rustls.platformverifier.** { *; }

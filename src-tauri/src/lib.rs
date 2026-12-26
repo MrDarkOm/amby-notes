@@ -27,6 +27,7 @@ mod state;
 pub mod sync;
 mod system_open;
 mod terminate_gate;
+mod tls;
 mod updater;
 mod watcher;
 
@@ -477,6 +478,8 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
 pub fn run() {
     init_logging();
     tracing::info!(event = "app_starting");
+    // Before the builder: sync resumes by itself and sends as soon as the app is set up.
+    tls::init();
     let builder = specta_builder();
     #[cfg(debug_assertions)]
     builder

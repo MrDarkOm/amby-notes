@@ -362,7 +362,7 @@ static AI_CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
 
 pub fn get_ai_client() -> &'static reqwest::Client {
     AI_CLIENT.get_or_init(|| {
-        reqwest::Client::builder()
+        crate::tls::client_builder()
             .connect_timeout(Duration::from_secs(10))
             .timeout(Duration::from_secs(120))
             .user_agent("AmbyNotes/0.1.0")

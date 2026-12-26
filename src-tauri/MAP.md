@@ -52,3 +52,5 @@ Never commit `target/` or generated bundles. Ordinary work does not bump version
 
 
 Android [MainActivity](gen/android/app/src/main/java/local/amby/spike/MainActivity.kt) owns keyboard insets and the native Back fallback. The [display info plugin](gen/android/app/src/main/java/local/amby/spike/DisplayInfoPlugin.kt) supplies optional document names and MIME types to the [Rust importer](src/commands/mobile_import.rs). Only the main Android window has permission to register and remove app listeners through [main-mobile.json](capabilities/main-mobile.json).
+
+HTTPS on Android uses the system's certificate verifier: [tls.rs](src/tls.rs) sets it up before the app builder, and [app/build.gradle.kts](gen/android/app/build.gradle.kts) takes its Kotlin half from the `rustls-platform-verifier-android` crate, located with `cargo metadata`; [proguard-rules.pro](gen/android/app/proguard-rules.pro) keeps it. The verifier reads `AndroidCAStore`, so certificates a person installed are trusted without a network security config. Every new HTTP client starts from `tls::client_builder()` (a test enforces it).

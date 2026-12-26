@@ -70,6 +70,8 @@
 
 ## Fixes
 
+- **Secure connections on Android** — sync with a server, AI, the plugin store and page titles never got an answer over HTTPS on Android. They now use the certificate store of the phone.
+
 - **Note open in two panes** — When text in both panes could not be saved, saving one of them could mark the whole note as saved, and the text in the other pane could be lost. Each pane now keeps its own text and stays unsaved until that text is written.
 
 - **Plugin edits next to a note that cannot be saved** — A problem in one note no longer stops a plugin from editing another one.
