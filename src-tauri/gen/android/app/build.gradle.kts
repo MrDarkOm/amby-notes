@@ -14,33 +14,6 @@ val tauriProperties = Properties().apply {
     }
 }
 
-// The Kotlin half of rustls-platform-verifier (src/tls.rs) ships as a Maven repository inside its
-// crate; cargo says where that crate is, so it always matches Cargo.lock.
-val rustlsVerifierRepository = providers.exec {
-    commandLine(
-        "cargo", "metadata", "--format-version", "1", "--locked",
-        "--filter-platform", "aarch64-linux-android",
-        "--manifest-path", rootProject.file("../../Cargo.toml").path,
-    )
-}.standardOutput.asText.map { metadata ->
-    val packages = (groovy.json.JsonSlurper().parseText(metadata) as Map<*, *>)["packages"] as List<*>
-    val crate = packages.map { it as Map<*, *> }
-        .single { it["name"] == "rustls-platform-verifier-android" }
-    File(crate["manifest_path"] as String).resolveSibling("maven")
-}
-
-repositories {
-    exclusiveContent {
-        forRepository {
-            maven {
-                url = uri(rustlsVerifierRepository.get())
-                metadataSources.artifact()
-            }
-        }
-        filter { includeGroup("rustls") }
-    }
-}
-
 android {
     compileSdk = 37
     namespace = "local.amby.spike"
@@ -103,7 +76,6 @@ dependencies {
     implementation("androidx.activity:activity-ktx:1.10.1")
     implementation("com.google.android.material:material:1.12.0")
     implementation("androidx.lifecycle:lifecycle-process:2.10.0")
-    implementation("rustls:rustls-platform-verifier:latest.release")
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.1.4")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.5.0")

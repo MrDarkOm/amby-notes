@@ -1,0 +1,48 @@
+--- a/CertificateVerifier.kt
++++ b/CertificateVerifier.kt
+@@ -1,3 +1,13 @@
++// Copy of the Android component 0.2.0 of rustls-platform-verifier: tag v/0.7.1, commit
++// 252e25161a91af476cbea620e29d277592d27ec7,
++// android/rustls-platform-verifier/src/main/java/org/rustls/platformverifier/CertificateVerifier.kt.
++// Copyright (c) 2022 1Password. MIT OR Apache-2.0, texts in app/rustls-platform-verifier/.
++//
++// Our change (rustls/rustls-platform-verifier#221), marked "Amby:" below: the revocation options and
++// the meaning of a failed check come from Revocation.kt. Upstream closed the issue with 0.2.0, which
++// still refuses a valid certificate whose CRL cannot be fetched. Drop this copy when upstream fixes
++// that. Every difference is recorded in app/rustls-platform-verifier/upstream.patch.
++
+ package org.rustls.platformverifier
+ 
+ import android.annotation.SuppressLint
+@@ -22,7 +32,6 @@
+ import java.security.cert.PKIXRevocationChecker
+ import java.security.cert.X509Certificate
+ import java.util.Date
+-import java.util.EnumSet
+ import javax.net.ssl.TrustManagerFactory
+ import javax.net.ssl.X509TrustManager
+ import javax.security.auth.x500.X500Principal
+@@ -328,10 +337,8 @@
+             val validator = CertPathValidator.getInstance("PKIX")
+             val revocationChecker = validator.revocationChecker as PKIXRevocationChecker
+ 
+-            revocationChecker.options = EnumSet.of(
+-                PKIXRevocationChecker.Option.SOFT_FAIL,
+-                PKIXRevocationChecker.Option.ONLY_END_ENTITY,
+-            )
++            // Amby: CRL alone for a certificate without an OCSP address (Revocation.kt).
++            revocationChecker.options = Revocation.options(endEntity, ocspResponse)
+ 
+             // Use the OCSP data `rustls` provided, if present.
+             // Its expected that the server only sends revocation data for its own leaf certificate.
+@@ -357,7 +364,9 @@
+             try {
+                 validator.validate(certFactory.generateCertPath(validChain), parameters)
+             } catch (e: CertPathValidatorException) {
+-                return VerificationResult(StatusCode.Revoked, e.toString())
++                // Amby: only a known revocation is Revoked; any other failure still refuses.
++                val status = if (Revocation.isRevoked(e)) StatusCode.Revoked else StatusCode.UnknownCert
++                return VerificationResult(status, e.toString())
+             }
+         } else {
+             // This is allowed to be skipped since revocation checking is best-effort.

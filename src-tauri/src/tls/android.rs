@@ -3,7 +3,7 @@
 use jni::objects::{JObject, JValue};
 use jni::{JNIEnv, JavaVM};
 
-/// The Kotlin half of the verifier. Gradle adds it to the app and ProGuard has to keep it.
+/// The Kotlin half of the verifier: our copy under gen/android, which ProGuard has to keep.
 const COMPONENT: &str = "org.rustls.platformverifier.CertificateVerifier";
 
 /// The error is the step that failed.

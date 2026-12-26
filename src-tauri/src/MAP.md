@@ -23,7 +23,7 @@ part works is in the map beside its code. Notes, index, databases, bundles, hist
 |  | [state.rs](state.rs) | Main window, app menu, quit, shared state | [Tauri](../MAP.md) |
 |  | [terminate_gate.rs](terminate_gate.rs) | Quit from the Dock menu on macOS | [Tauri](../MAP.md) |
 |  | [cli_open.rs](cli_open.rs) | Launch arguments, queued note opens | [details](commands/MAP.md) |
-| Network | [tls.rs](tls.rs), [Android setup](tls/android.rs) | Certificate trust; builds every HTTP client of the app | [Tauri](../MAP.md) |
+| Network | [tls.rs](tls.rs), [Android setup](tls/android.rs) | Certificate trust, set up for the Kotlin half; builds every HTTP client | [Tauri](../MAP.md) |
 | Vault and files | [app_data.rs](app_data.rs) | Settings and app data on disk, workspace config | [details](commands/MAP.md) |
 |  | [path_grants.rs](path_grants.rs) | Paths that Rust itself gave out | [security](../../docs/filesystem-security.md) |
 |  | [watcher.rs](watcher.rs) | File changes in the vault, events to the windows | [details](commands/MAP.md) |

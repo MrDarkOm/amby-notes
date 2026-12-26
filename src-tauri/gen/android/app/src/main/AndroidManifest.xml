@@ -5,7 +5,10 @@
     <!-- AndroidTV support -->
     <uses-feature android:name="android.software.leanback" android:required="false" />
 
+    <!-- From API 24, our minimum, the network security config decides about cleartext and
+         usesCleartextTraffic is ignored. -->
     <application
+        android:networkSecurityConfig="@xml/amby_network_security_config"
         android:allowBackup="false"
         android:fullBackupContent="@xml/amby_backup_rules"
         android:dataExtractionRules="@xml/amby_data_extraction_rules"
