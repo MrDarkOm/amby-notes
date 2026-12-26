@@ -7,6 +7,7 @@ import { useDocStore } from "../use-doc-store"
 import { findTreeItem } from "../workspace-tree-utils"
 import { hasUnsavedAutosave, waitForInFlightAutosave } from "../autosave/autosave-lifecycle"
 import { isUnchangedNoteRevision } from "../external-note-reconciliation"
+import { flushNoteText, hasUnwrittenEditorText } from "../tiptap/editor-serialization-lifecycle"
 import { findArchivedCopy, isArchivePath } from "../sync/restore-archived-note"
 import {
   confirmDeletionAgainstFullTree,
@@ -141,12 +142,14 @@ export async function reconcileOpenDocumentTree({
           logger.warn("watcher.moved_note_read_failed", { errorType: errorType(err) })
         }
         if (!isCurrent()) return false
+        // Text the editor cannot write is newer than the buffer: the note stays unsaved.
+        const written = flushNoteText(id)
         const latest = useDocStore.getState().openDocs[id]
         if (found && latest) {
           patchDoc(id, { externallyDeleted: false, externallyArchived: false })
           if (found.content === latest.content) {
             patchDoc(id, { revision: found.revision, source: found.source })
-            markSaved(id)
+            if (written) markSaved(id)
             clearExternalConflict(id)
           } else {
             setExternalConflict({
@@ -203,17 +206,19 @@ export async function reloadChangedOpenDocuments({
         const note = await readNote(vault, noteIdToRead)
         await waitForInFlightAutosave(autosaveKey)
         if (!isCurrent()) return null
-        const latest = useDocStore.getState().openDocs[id]
+        let latest = useDocStore.getState().openDocs[id]
         if (!latest) continue
         const currentConflict = useDocStore.getState().externalConflicts[id]
         if (latest.externallyDeleted || currentConflict?.externalContent === null) {
+          const written = flushNoteText(id)
+          latest = useDocStore.getState().openDocs[id] ?? latest
           patchDoc(id, { externallyDeleted: false, externallyArchived: false })
           if (note.content === latest.content) {
             patchDoc(id, {
               revision: note.revision,
               source: note.source,
             })
-            markSaved(id)
+            if (written) markSaved(id)
             clearExternalConflict(id)
           } else {
             setExternalConflict({
@@ -233,9 +238,14 @@ export async function reloadChangedOpenDocuments({
           }
           continue
         }
+        // Only a real change on disk publishes the text early: our own saves come here as well.
+        // Text that cannot be written marks the note unsaved.
+        flushNoteText(id)
+        latest = useDocStore.getState().openDocs[id] ?? latest
         // A queued save counts as unsaved even when the store flag says clean (SAVE-03).
         const hasLocalEdits = () =>
           useDocStore.getState().unsavedFileIds.has(id) ||
+          hasUnwrittenEditorText(id) ||
           hasUnsavedAutosave({
             generation: useVaultStore.getState().generation,
             kind: "markdown",

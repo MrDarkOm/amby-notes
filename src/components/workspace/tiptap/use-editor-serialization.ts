@@ -84,6 +84,8 @@ export interface EditorSerialization {
    * the person's intent. Returns false when `value` is already what this editor holds.
    */
   acceptExternalValue(value: string): boolean
+  /** Forgets the unpublished edits of `noteId`. True when the editor has to show `currentValue()` again. */
+  discard(noteId: string): boolean
 }
 
 /**
@@ -145,6 +147,9 @@ export function useEditorSerialization(options: EditorSerializationOptions): Edi
     const mark = (noteId: string, held: boolean) => {
       failure = { noteId, text: { generation, tabKey: tabKeyRef.current, held } }
       setEditorTextUnwritten(noteId, failure.text)
+      // A save of older text may have finished since the edit and cleared the mark.
+      const docs = useDocStore.getState()
+      if (docs.openDocs[noteId]) docs.markUnsaved(noteId)
       useNoteNoticesStore.getState().setSaveFailed(noteId, true)
     }
     /** Says on the note that its text is not saved, or takes that back. */
@@ -262,6 +267,12 @@ export function useEditorSerialization(options: EditorSerializationOptions): Edi
           if (written) held.release()
           return written
         },
+        discard: (id) => {
+          if (id !== noteId) return
+          held.release()
+          withdrawBurstDraft()
+          setFailed(false)
+        },
       })
       const unsubscribeDocs = useDocStore.subscribe(dropIfReplaced)
       const unsubscribeVault = useVaultStore.subscribe(dropIfReplaced)
@@ -356,6 +367,15 @@ export function useEditorSerialization(options: EditorSerializationOptions): Edi
         rewriteSnapshotRequestedRef.current = false
         return true
       },
+      discard: (id) => {
+        if (id !== noteIdRef.current || !documentDirtyRef.current) return false
+        userInteractedRef.current = false
+        documentDirtyRef.current = false
+        setFailed(false)
+        clearTimer()
+        withdrawBurstDraft()
+        return true
+      },
     }
   }, [generation])
 }
@@ -363,11 +383,13 @@ export function useEditorSerialization(options: EditorSerializationOptions): Edi
 /**
  * Ties a mounted editor to the lifecycle: a flush before it goes away, a flush at lifecycle
  * boundaries (window close, visibility hide, vault switch) that happen before React unmounts,
- * and the intent mark for controls that live outside the editor's DOM (EDIT-02).
+ * and the intent mark for controls that live outside the editor's DOM (EDIT-02). `showText`
+ * replaces the document when its unpublished edits are discarded.
  */
 export function useEditorSerializationLifecycle(
   editor: Editor | null,
   serialization: EditorSerialization,
+  showText?: (markdown: string) => void,
 ): void {
   const tabKey = React.useContext(EditorTabKeyContext)
   // Flush any pending serialization before this editor instance goes away
@@ -387,8 +409,14 @@ export function useEditorSerializationLifecycle(
   // guarded flush independently of the unmount cleanup above.
   React.useEffect(() => {
     if (!editor || editor.isDestroyed) return
-    return registerEditorSerialization({ flush: () => serialization.flush(editor), tabKey })
-  }, [editor, serialization, tabKey])
+    return registerEditorSerialization({
+      flush: () => serialization.flush(editor),
+      discard: (noteId) => {
+        if (serialization.discard(noteId)) showText?.(serialization.currentValue())
+      },
+      tabKey,
+    })
+  }, [editor, serialization, showText, tabKey])
 
   // Block controls outside the editor DOM mark the person's intent through this (EDIT-02).
   React.useEffect(() => {

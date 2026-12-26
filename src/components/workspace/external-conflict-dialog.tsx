@@ -27,6 +27,7 @@ import {
   pendingSourceRewriteSnapshot,
   settleSourceRewriteSnapshot,
 } from "./autosave/source-rewrite"
+import { discardEditorText, flushNoteText } from "./tiptap/editor-serialization-lifecycle"
 import { NoticeLine } from "@/components/workspace/notices/notice-line"
 
 /**
@@ -65,7 +66,15 @@ export function ExternalConflictDialog() {
   const { patchDoc, markSaved, markUnsaved, clearExternalConflict } = useDocStore.getState()
   const originWindow = isTauri() ? getCurrentWindow().label : "web"
 
+  /** The buffer is older than text its editor cannot write: nothing may be made of it. */
+  function localTextIsReady(errorKey: "conflict.saveFailed" | "conflict.copyFailed") {
+    if (flushNoteText(activeConflict.fileId)) return true
+    setError(t(errorKey))
+    return false
+  }
+
   async function keepLocal() {
+    if (!localTextIsReady("conflict.saveFailed")) return
     setSaving(true)
     setError(null)
     try {
@@ -91,9 +100,10 @@ export function ExternalConflictDialog() {
           source: activeConflict.sourceTemplate ?? document.source,
         })
       } else await writeFile(activeConflict.path, content)
+      const written = flushNoteText(activeConflict.fileId)
       const hasNewerEdits =
         useDocStore.getState().openDocs[activeConflict.fileId]?.content !== content
-      if (!hasNewerEdits) markSaved(activeConflict.fileId)
+      if (written && !hasNewerEdits) markSaved(activeConflict.fileId)
       clearExternalConflict(activeConflict.fileId)
       emitAutosaveConflictResolution(activeConflict.fileId, hasNewerEdits ? "resume" : "discard")
     } catch (err) {
@@ -122,6 +132,8 @@ export function ExternalConflictDialog() {
 
   function acceptExternal() {
     if (activeConflict.externalContent !== null) {
+      // The buffer may already hold the disk text, and then its change would not reach the editor.
+      discardEditorText(activeConflict.fileId)
       patchDoc(activeConflict.fileId, {
         content: activeConflict.externalContent,
         revision: activeConflict.externalRevision,
@@ -139,8 +151,10 @@ export function ExternalConflictDialog() {
 
   function mergeManually() {
     if (activeConflict.externalContent === null) return
+    if (!localTextIsReady("conflict.saveFailed")) return
+    const local = useDocStore.getState().openDocs[activeConflict.fileId]?.content
     patchDoc(activeConflict.fileId, {
-      content: `<<<<<<< Local Amby\n${document.content}\n=======\n${activeConflict.externalContent}\n>>>>>>> External file\n`,
+      content: `<<<<<<< Local Amby\n${local ?? activeConflict.localContent}\n=======\n${activeConflict.externalContent}\n>>>>>>> External file\n`,
       revision: activeConflict.externalRevision,
       source: activeConflict.sourceTemplate ?? document.source,
     })
@@ -150,6 +164,7 @@ export function ExternalConflictDialog() {
   }
 
   async function saveLocalCopy() {
+    if (!localTextIsReady("conflict.copyFailed")) return
     setSaving(true)
     setError(null)
     try {

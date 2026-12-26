@@ -37,6 +37,7 @@ import {
 import { insertTreeItemOptimistically, mutationPaths, removeTreeItem } from "../workspace-mutations"
 import { beginLocalTreeMutation, recordLocalTreePaths } from "../watcher-tree-reconciliation"
 import { dispatchArchiveChanged } from "../use-archive-tree-refresh"
+import { flushNoteText } from "../tiptap/editor-serialization-lifecycle"
 import { hasUnsavedText } from "./has-unsaved-text"
 import { recordRemovalForUndo } from "./undo-operation"
 import { reportTreeActionFailure } from "./action-failure"
@@ -259,6 +260,20 @@ export function useDocumentCrud({
                 targets[0]?.type,
               )
       if (resolution === "cancel") return
+      // Text the editor cannot write has no draft and no version: only a clear "delete without
+      // saving" may take it. Asked again here, so a repeated attempt is a retry.
+      if (resolution !== "discard" && !affected.every((document) => flushNoteText(document.id))) {
+        logger.warn("file.delete_unwritten_text", { mode: resolution })
+        useTreeMessageStore.getState().show({
+          id: "delete-failed",
+          level: "warning",
+          titleKey:
+            resolution === "archive" ? "workspace.archiveManyFailed" : "workspace.deleteManyFailed",
+          params: { failed: targets.length, total: targets.length },
+          lineKey: "notices.tree.moveKept",
+        })
+        return
+      }
       logger.info("file.delete", {
         count: targets.length,
         targets: targets.map((target) => target.path),
@@ -272,9 +287,12 @@ export function useDocumentCrud({
       const removedResults: FsMutationResult[] = []
       try {
         for (const target of targets) {
-          const targetDocuments = affected.filter(
-            (document) => document.id === target.id || isPathInside(document.path, target.root),
-          )
+          // As they are now: the text published since the question goes into the draft.
+          const targetDocuments = affected
+            .filter(
+              (document) => document.id === target.id || isPathInside(document.path, target.root),
+            )
+            .map((document) => useDocStore.getState().openDocs[document.id] ?? document)
           try {
             const result =
               resolution === "archive"

@@ -3,6 +3,7 @@ import { readNote } from "@/lib/storage"
 import { errorType, logger } from "@/lib/logger"
 import { hasUnsavedAutosave, waitForInFlightAutosave } from "./autosave/autosave-lifecycle"
 import { isUnchangedNoteRevision } from "./external-note-reconciliation"
+import { flushNoteText } from "./tiptap/editor-serialization-lifecycle"
 import { useDocStore } from "./use-doc-store"
 import { useVaultStore } from "./use-vault-store"
 
@@ -24,8 +25,8 @@ export async function reloadOpenNotes(vault: string): Promise<void> {
       const note = await readNote(vault, doc.noteId ?? id)
       await waitForInFlightAutosave(key)
       if (useVaultStore.getState().generation !== generation) return
-      const store = useDocStore.getState()
-      const latest = store.openDocs[id]
+      let store = useDocStore.getState()
+      let latest = store.openDocs[id]
       if (!latest) continue
       if (isUnchangedNoteRevision(note.revision, latest.revision, revisionBeforeRead)) {
         if (note.revision === latest.revision && note.source !== latest.source) {
@@ -33,8 +34,12 @@ export async function reloadOpenNotes(vault: string): Promise<void> {
         }
         continue
       }
+      // An older save can clear the dirty flag during the typing delay.
+      const written = flushNoteText(id)
+      store = useDocStore.getState()
+      latest = store.openDocs[id] ?? latest
       // Fresh state, taken after the last await: the flag and the autosave queue together.
-      if (store.unsavedFileIds.has(id) || hasUnsavedAutosave(key)) {
+      if (!written || store.unsavedFileIds.has(id) || hasUnsavedAutosave(key)) {
         store.setExternalConflict({
           fileId: id,
           path: latest.path,

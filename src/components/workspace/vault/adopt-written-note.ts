@@ -1,6 +1,7 @@
 import type { NoteReadOutcome } from "@/lib/storage"
 import { hasUnsavedAutosave } from "../autosave/autosave-lifecycle"
 import { isUnchangedNoteRevision } from "../external-note-reconciliation"
+import { flushNoteText } from "../tiptap/editor-serialization-lifecycle"
 import { useDocStore } from "../use-doc-store"
 import { useVaultStore } from "../use-vault-store"
 
@@ -23,9 +24,12 @@ export function hasOpenNoteEdits(noteId: string): boolean {
 /** Shows text that Amby wrote past the open editor; text typed meanwhile is kept as a conflict. */
 export function adoptWrittenNote(noteId: string, note: NoteReadOutcome): void {
   const { openDocs, patchDoc, markSaved, setExternalConflict } = useDocStore.getState()
-  const latest = openDocs[noteId]
+  let latest = openDocs[noteId]
   if (!latest || isUnchangedNoteRevision(note.revision, latest.revision, undefined)) return
-  if (hasOpenNoteEdits(noteId)) {
+  // An older save can clear the dirty flag during the typing delay.
+  const written = flushNoteText(noteId)
+  latest = useDocStore.getState().openDocs[noteId] ?? latest
+  if (!written || hasOpenNoteEdits(noteId)) {
     setExternalConflict({
       fileId: noteId,
       path: latest.path,

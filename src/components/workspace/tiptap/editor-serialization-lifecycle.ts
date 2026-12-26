@@ -6,6 +6,8 @@ import { useVaultStore } from "../use-vault-store"
 export interface EditorSerializationParticipant {
   /** `false`: the editor holds text that could not be written as Markdown. */
   flush(): boolean | void
+  /** Drops the edits of this note that are not published; other notes are left alone. */
+  discard?(noteId: string): void
   /** The tab whose closing or navigation would unmount this editor. */
   tabKey?: string
 }
@@ -34,6 +36,20 @@ export function flushEditorSerializations(): boolean {
     if (participant.flush() === false) written = false
   }
   return written
+}
+
+/**
+ * Publishes what the editors hold and says whether the note's buffer has all of its text. `false`:
+ * the buffer is older than the editor, so it must not be written, kept as a draft or called saved.
+ */
+export function flushNoteText(noteId: string): boolean {
+  flushEditorSerializations()
+  return !hasUnwrittenEditorText(noteId)
+}
+
+/** The person gave up the edits of the note: its editors show the text of the buffer again. */
+export function discardEditorText(noteId: string): void {
+  for (const participant of [...participants]) participant.discard?.(noteId)
 }
 
 /** The same for the editors of one tab. `false`: unmounting them would lose text. */

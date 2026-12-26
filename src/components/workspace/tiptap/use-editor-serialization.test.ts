@@ -14,6 +14,7 @@ import { useNoteNoticesStore } from "../note-notices/use-note-notices-store"
 import { useDocStore } from "../use-doc-store"
 import { useVaultStore } from "../use-vault-store"
 import {
+  discardEditorText,
   EditorTabKeyContext,
   flushEditorSerializations,
   flushEditorsOfTab,
@@ -493,4 +494,34 @@ it("gives the text to an editor of the note that is already open when the old on
   // It goes away in turn: the text is held again, not given back to it.
   second.lifecycle.unmount()
   expect(unwrittenEditorText("note")).toMatchObject({ held: true })
+})
+
+it("marks the note unsaved again when a save cleared the mark before the failure (D14)", () => {
+  failToWrite("Hello")
+  act(() => useDocStore.getState().markSaved("note"))
+  expect(flushEditorSerializations()).toBe(false)
+  expect(useDocStore.getState().unsavedFileIds.has("note")).toBe(true)
+})
+
+it("discards unwritten text of one note, mounted or held, only on request (D14)", () => {
+  const { editor, lifecycle, onChange } = failToWrite("Hello")
+  flushEditorSerializations()
+  act(() => discardEditorText("other"))
+  expect(hasUnwrittenEditorText("note")).toBe(true)
+
+  act(() => discardEditorText("note"))
+  expect(hasUnwrittenEditorText("note")).toBe(false)
+  expect(useNoteNoticesStore.getState().saveFailed.note).toBeUndefined()
+  serializer.broken = false
+  lifecycle.unmount()
+  editor.destroy()
+  expect(onChange).not.toHaveBeenCalled()
+
+  const held = failToWrite("Hello")
+  held.lifecycle.unmount()
+  act(() => discardEditorText("note"))
+  serializer.broken = false
+  expect(flushEditorSerializations()).toBe(true)
+  expect(held.onChange).not.toHaveBeenCalled()
+  expect(hasUnwrittenEditorText("note")).toBe(false)
 })

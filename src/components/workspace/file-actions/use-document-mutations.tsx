@@ -34,6 +34,7 @@ import {
 } from "@/lib/storage"
 import { flushAutosaveGeneration, holdLayerAutosavesInside } from "../autosave/autosave-lifecycle"
 import { useVaultStore } from "../use-vault-store"
+import { flushNoteText } from "../tiptap/editor-serialization-lifecycle"
 import { useDocStore } from "../use-doc-store"
 import { useTabsStore } from "../use-tabs-store"
 import { useTreeMessageStore } from "../tree/use-tree-message-store"
@@ -514,6 +515,11 @@ export function useDocumentMutations({
         target?.type !== "file"
       )
         return
+      // The merge would keep older text and remove the note, or replace the text, of that editor.
+      if (!flushNoteText(sourceId) || !flushNoteText(targetId)) {
+        logger.warn("file.merge_unwritten_text", { sourceId, targetId })
+        return
+      }
       try {
         await Promise.all([
           autosave.flush(autosaveKey(sourceId)),
@@ -532,6 +538,13 @@ export function useDocumentMutations({
         // The target's text is kept as a version first, so the merge is undone exactly and is not asked
         // about (docs/notices.md, section 9). `null` where it cannot be kept (the browser).
         const snapshotId = await beginMerge(path)
+        // Reading the notes and taking the snapshot can yield to another edit.
+        const stillCurrent = (id: string, original: string) => {
+          if (!flushNoteText(id)) return false
+          const current = useDocStore.getState().openDocs[id]
+          return !current || current.content === original
+        }
+        if (!stillCurrent(sourceId, sourceContent) || !stillCurrent(targetId, targetContent)) return
         if (targetDocument) {
           patchDoc(targetId, {
             content,
@@ -549,7 +562,11 @@ export function useDocumentMutations({
         })
         await autosave.flush(autosaveKey(targetId))
         // The merged text did not reach the disk: the source stays where it is.
-        if (useDocStore.getState().unsavedFileIds.has(targetId)) {
+        if (
+          !stillCurrent(sourceId, sourceContent) ||
+          !stillCurrent(targetId, content) ||
+          useDocStore.getState().unsavedFileIds.has(targetId)
+        ) {
           logger.warn("file.merge_kept_source", { sourceId, targetId })
           return
         }

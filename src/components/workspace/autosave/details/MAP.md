@@ -32,6 +32,11 @@ not shown; other editors of the note are read only. `setTabs` is not refused (de
 anyway (focus mode, a changed plugin) leaves its text held: each flush retries it, the next Live editor of the note takes it over,
 and it is dropped when the note's content is replaced or the vault is left.
 
+Before using local text for conflict resolution, restoration, merging or deletion, call `flushNoteText`
+and read the buffer again. If it fails, leave the editor available for retry. A watcher event, sync refresh
+or an older save finishing cannot make that text clean. Explicitly choosing the disk version calls
+`discardEditorText` even if the buffer already matches the disk. Deleting without saving also gives up the text.
+
 The save that may first rewrite a block's source asks for a history snapshot through
 [source-rewrite.ts](../source-rewrite.ts) (`rewritesSource` on the write).
 
