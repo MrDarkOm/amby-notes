@@ -74,13 +74,24 @@ fn lock_activation(
     Ok(gate)
 }
 
+/// Internal host result. The public plugin API receives only the body. The host needs
+/// the indexed path to check older recovery entries without listing the entire vault.
+#[derive(Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginNoteRead {
+    pub content: String,
+    pub source: String,
+    pub revision: String,
+    pub path: String,
+}
+
 #[tauri::command(async)]
 #[specta::specta]
 pub fn plugin_read_note(
     db: tauri::State<'_, VaultContext>,
     note_id: String,
     expected_generation: u64,
-) -> Result<crate::model::NoteReadOutcome, StorageError> {
+) -> Result<PluginNoteRead, StorageError> {
     read_inner(&db, &note_id, expected_generation)
 }
 
@@ -88,12 +99,19 @@ pub(crate) fn read_inner(
     db: &VaultContext,
     note_id: &str,
     expected_generation: u64,
-) -> Result<crate::model::NoteReadOutcome, StorageError> {
+) -> Result<PluginNoteRead, StorageError> {
     let _gate = lock_activation(db, expected_generation)?;
     super::vault::migrate_note_id_locked(db, note_id)?;
     let guard = db.conn.lock_or_recover();
     let conn = guard.as_ref().ok_or("No vault open")?;
-    Ok(vault_index::read_note(conn, &conn.root, note_id)?)
+    let note = vault_index::read_note(conn, &conn.root, note_id)?;
+    let path = vault_index::note_metadata(conn, &conn.root, note_id)?.path;
+    Ok(PluginNoteRead {
+        content: note.content,
+        source: note.source,
+        revision: note.revision,
+        path,
+    })
 }
 
 #[tauri::command(async)]

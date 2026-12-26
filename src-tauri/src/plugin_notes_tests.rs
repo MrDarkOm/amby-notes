@@ -175,10 +175,12 @@ fn plugin_read_is_bound_to_the_original_activation_even_after_returning() {
     let vault = Vault::new();
     let db = &vault.context;
     let first = db.generation().unwrap();
-    assert!(read_inner(db, NOTE_ID, first)
-        .unwrap()
-        .content
-        .contains("Text"));
+    let original = read_inner(db, NOTE_ID, first).unwrap();
+    assert!(original.content.contains("Text"));
+    assert_eq!(
+        PathBuf::from(original.path),
+        vault.root.join("Projects/Plan.md")
+    );
     let other = vault.root.with_extension("other");
     fs::create_dir(&other).unwrap();
     let path = other.join("Other.md");

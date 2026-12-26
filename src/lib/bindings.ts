@@ -511,7 +511,7 @@ export const commands = {
 	setPluginSecret: (pluginId: string, name: string, value: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("set_plugin_secret", { pluginId, name, value }, options)),
 	removePluginSecret: (pluginId: string, name: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("remove_plugin_secret", { pluginId, name }, options)),
 	pluginListNotes: (expectedGeneration: number, options?: InvokeOptions) => typedError<PluginNote[], StorageError>(__TAURI_INVOKE("plugin_list_notes", { expectedGeneration }, options)),
-	pluginReadNote: (noteId: string, expectedGeneration: number, options?: InvokeOptions) => typedError<NoteReadOutcome, StorageError>(__TAURI_INVOKE("plugin_read_note", { noteId, expectedGeneration }, options)),
+	pluginReadNote: (noteId: string, expectedGeneration: number, options?: InvokeOptions) => typedError<PluginNoteRead, StorageError>(__TAURI_INVOKE("plugin_read_note", { noteId, expectedGeneration }, options)),
 	pluginCreateNote: (folder: string, title: string, markdown: string, expectedGeneration: number, options?: InvokeOptions) => typedError<PluginNote, StorageError>(__TAURI_INVOKE("plugin_create_note", { folder, title, markdown, expectedGeneration }, options)),
 	/**  The bytes of a visible file that is not a note, as Base64. */
 	pluginReadAttachment: (path: string, expectedGeneration: number, options?: InvokeOptions) => typedError<string, StorageError>(__TAURI_INVOKE("plugin_read_attachment", { path, expectedGeneration }, options)),
@@ -2568,6 +2568,17 @@ export type PluginNote = {
 	id: string,
 	path: string,
 	title: string,
+};
+
+/**
+ *  Internal host result. The public plugin API receives only the body. The host needs
+ *  the indexed path to check older recovery entries without listing the entire vault.
+ */
+export type PluginNoteRead = {
+	content: string,
+	source: string,
+	revision: string,
+	path: string,
 };
 
 /**

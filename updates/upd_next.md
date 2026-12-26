@@ -70,6 +70,8 @@
 
 ## Fixes
 
+- **Recovery drafts and plugins** — Plugins can no longer edit a note while you decide whether to restore or discard its recovery draft.
+
 - **Launch measurements** — Separate cached index rebuilds from first launch and show how long each stage took in two recorded launches with 100,000 notes.
 
 - **Keep unsaved text during conflicts** — If Live Preview cannot convert edits to Markdown, Amby keeps them available for retry when files change or you try to merge, archive or delete notes. Choosing the disk version explicitly discards the pending edits.

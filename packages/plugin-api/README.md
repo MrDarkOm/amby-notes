@@ -331,8 +331,12 @@ Use these for notes instead of `api.readFile` and `api.writeFile`: they know abo
   meanwhile. The function must return a string at once: do the slow work (the AI, the web) before
   `edit`, and look for your place in the text you are given, not in an older copy.
 - `"saved"`: the text is on the disk and in the open editor, and the text before it is a version in
-  History. An unchanged text writes nothing. `"conflict"`: another program saved the note, or the
-  person is typing in it; nothing was written, try later. `"readOnly"`: the person locked the note.
+  History. An unchanged text writes nothing.
+- `"conflict"` means the plugin edit was not written. The note may have changed, have unsaved
+  edits, or be waiting for a decision on a recovery draft. If a draft is already awaiting a
+  decision, Amby skips your callback. Wait for the person to restore or discard the draft,
+  then call `edit` again using the fresh text passed to your callback.
+- `"readOnly"` means the person locked the note.
 - `read` and `edit` first save what the person has just typed. When it cannot be saved, `read` gives
   the text of the file.
 - The text comes without the YAML properties at the top, and `edit` leaves them alone. Do not

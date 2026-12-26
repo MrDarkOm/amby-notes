@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test"
-import { liveEditor, openInLive, seedVault, test } from "./support"
+import { localeResources } from "../../src/locales/resources"
+import { liveEditor, openInLive, openNote, storedMarkdown, seedVault, test } from "./support"
 
 // The published bundle keeps the plugin host to itself; the dev server lets a test reach it.
 test.skip(process.env.AMBY_E2E_DEV !== "1", "needs AMBY_E2E_DEV=1")
@@ -54,3 +55,40 @@ test("a plugin edits the open note after the text just typed, and a closed one",
   await page.locator(".amby-tree-row", { hasText: "Other" }).first().click()
   await expect(liveEditor(page)).toContainText("Closed")
 })
+
+for (const restore of [true, false]) {
+  test(`plugin waits for draft ${restore ? "restore" : "discard"} and edits the chosen text`, async ({
+    page,
+  }) => {
+    await seedVault(page, { Draft: "Disk\n" })
+    await expect(page.getByRole("tree")).toBeVisible()
+    const id = "web-vault/Draft.md"
+    const key = "amby:recovery-draft:" + encodeURIComponent(["web-vault", "0", id].join("\u0000"))
+    const record = JSON.stringify({
+      content: "Recovered",
+      savedAt: Date.now(),
+      id,
+      documentKind: "markdown",
+      pathHint: id,
+    })
+    await page.evaluate(({ key, record }) => localStorage.setItem(key, record), { key, record })
+    await page.reload()
+    await openNote(page, "Draft")
+    const offer = page.getByTestId("note-notice-draft")
+    await expect(offer).toBeVisible()
+    expect(await addLine(page, "Draft", "Blocked")).toEqual({ result: "conflict", text: "Disk\n" })
+    expect(await storedMarkdown(page, "Draft")).toBe("Disk\n")
+    expect(await page.evaluate((k) => localStorage.getItem(k), key)).toBe(record)
+    const messages = localeResources.ru.translation.noteNotices
+    await offer
+      .getByRole("button", {
+        name: restore ? messages.draftRestore : messages.draftDiscard,
+        exact: true,
+      })
+      .click()
+    await expect(offer).toBeHidden()
+    const expected = (restore ? "Recovered" : "Disk") + "\n\nPlugin\n"
+    expect(await addLine(page, "Draft", "Plugin")).toEqual({ result: "saved", text: expected })
+    expect(await storedMarkdown(page, "Draft")).toBe(expected)
+  })
+}

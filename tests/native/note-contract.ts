@@ -53,8 +53,10 @@ export const nativeNoteCases: Array<{
       const { generation: before } = await adapter.loadVaultData(first)
       const original = await pluginPort.pluginReadNote(id, before)
       check(
-        original.status === "ok" && original.data.content.includes("First body"),
-        "First body missing",
+        original.status === "ok" &&
+          original.data.content.includes("First body") &&
+          original.data.path === joinStoragePath(first, "Plan.md"),
+        "First body or indexed recovery path missing",
       )
       const { generation: after } = await adapter.loadVaultData(second)
       for (const result of [

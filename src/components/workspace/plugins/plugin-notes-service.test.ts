@@ -13,6 +13,15 @@ const port = vi.hoisted(() => ({
   pluginReadAttachment: vi.fn(),
   pluginAddAttachment: vi.fn(),
 }))
+/** The recovery journal: `own` is the draft of this window, `left` the ones of other windows. */
+const journal = vi.hoisted(() => ({
+  readRecoveryDraft: vi.fn(),
+  readLeftRecoveryDraft: vi.fn(),
+}))
+vi.mock("@/lib/recovery-drafts", async (original) => ({
+  ...(await original<typeof import("@/lib/recovery-drafts")>()),
+  ...journal,
+}))
 vi.mock("@/lib/storage", async (original) => ({
   ...(await original<typeof import("@/lib/storage")>()),
   ...storage,
@@ -25,6 +34,7 @@ vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({ label: "ma
 
 import { NoteRevisionConflictError } from "@/lib/storage"
 import { registerAutosaveLifecycle } from "../autosave/autosave-lifecycle"
+import { useNoteNoticesStore } from "../note-notices/use-note-notices-store"
 import { registerEditorSerialization } from "../tiptap/editor-serialization-lifecycle"
 import { useDocStore } from "../use-doc-store"
 import { useVaultStore } from "../use-vault-store"
@@ -55,6 +65,9 @@ function switchVault(nextVault: string, nextBackendGeneration: number) {
 beforeEach(() => {
   vi.clearAllMocks()
   storage.isTauri.mockReturnValue(true)
+  journal.readRecoveryDraft.mockReset().mockResolvedValue(null)
+  journal.readLeftRecoveryDraft.mockReset().mockResolvedValue(null)
+  useNoteNoticesStore.setState({ draftOffers: {}, recoveryProblems: {} })
   file = { content: "one", revision: "r1", source: "one" }
   storage.loadActiveVaultData.mockResolvedValue({
     generation: 0,
@@ -74,7 +87,7 @@ beforeEach(() => {
   })
   port.pluginReadNote.mockImplementation(async (noteId: string) =>
     noteId === "n1"
-      ? { status: "ok", data: { ...file } }
+      ? { status: "ok", data: { ...file, path: "/vault/Note.md" } }
       : { status: "error", error: { code: "notFound", detail: "notFound" } },
   )
   useDocStore.setState({ openDocs: {}, unsavedFileIds: new Set(), externalConflicts: {} })
@@ -525,5 +538,220 @@ describe("D15 stale read and vault-generation guards", () => {
       sync: { inserted: 0, updated: 0, deleted: 0, warnings: [] },
     })
     await expect(pendingList).rejects.toMatchObject({ code: "cancelled" })
+  })
+})
+
+describe("D16 a draft that waits for an answer", () => {
+  interface Draft {
+    content: string
+    savedAt: number
+  }
+  let own: Record<string, Draft>
+  let left: Record<string, Draft>
+  const draft = (content: string): Draft => ({ content, savedAt: 1 })
+  const change = vi.fn((text: string) => `${text} plugin`)
+  const offer = (id = "n1") =>
+    useNoteNoticesStore.getState().offerDraft(id, { accept: vi.fn(), reject: vi.fn() })
+  const edit = () => service.edit("n1", change, active)
+
+  /** Refused, and nothing of the person was touched. */
+  async function expectRefused() {
+    const before = {
+      file: { ...file },
+      own: { ...own },
+      left: { ...left },
+      docs: useDocStore.getState(),
+      offers: useNoteNoticesStore.getState().draftOffers,
+    }
+    await expect(edit()).resolves.toBe("conflict")
+    expect(change).not.toHaveBeenCalled()
+    expect(storage.writeNote).not.toHaveBeenCalled()
+    expect(file).toEqual(before.file)
+    expect(own).toEqual(before.own)
+    expect(left).toEqual(before.left)
+    expect(useDocStore.getState()).toBe(before.docs)
+    expect(useNoteNoticesStore.getState().draftOffers).toBe(before.offers)
+  }
+
+  beforeEach(() => {
+    own = {}
+    left = {}
+    journal.readRecoveryDraft.mockImplementation(async (id: string) => own[id] ?? left[id] ?? null)
+    journal.readLeftRecoveryDraft.mockImplementation(async (id: string) => left[id] ?? null)
+  })
+
+  it("refuses while the draft is offered, in an open note and after it is closed", async () => {
+    open()
+    offer()
+    await expectRefused()
+    useDocStore.setState({ openDocs: {} })
+    await expectRefused()
+    expect(port.pluginReadNote).not.toHaveBeenCalled()
+  })
+
+  it("refuses for a draft in the journal of a closed note, before anything offered it", async () => {
+    left.n1 = draft("from the last session")
+    await expectRefused()
+    expect(journal.readRecoveryDraft).toHaveBeenCalledWith("n1", { vault: "/vault", generation: 3 })
+  })
+
+  it("checks only the target note and its indexed path, without listing the vault", async () => {
+    await expect(edit()).resolves.toBe("saved")
+    expect(port.pluginListNotes).not.toHaveBeenCalled()
+    expect(journal.readRecoveryDraft.mock.calls.map(([id]) => id)).toEqual([
+      "n1",
+      "/vault/Note.md",
+      "n1",
+      "/vault/Note.md",
+    ])
+    expect(journal.readLeftRecoveryDraft).not.toHaveBeenCalled()
+  })
+
+  it("finds a draft filed under the path of a closed or an open note", async () => {
+    left["/vault/Note.md"] = draft("older draft")
+    await expectRefused()
+    open()
+    await expectRefused()
+  })
+
+  it("finds a draft filed under a Windows path", async () => {
+    useVaultStore.setState({ vault: "C:\\vault" })
+    port.pluginReadNote.mockResolvedValueOnce({
+      status: "ok",
+      data: { ...file, path: "C:\\vault\\Folder\\Note.md" },
+    })
+    left["C:\\vault\\Folder\\Note.md"] = draft("older draft")
+    await expectRefused()
+  })
+
+  it("is not misled by its own saved draft when another window left one", async () => {
+    open()
+    own.n1 = draft("one")
+    left.n1 = draft("typed in window two")
+    await expectRefused()
+  })
+
+  it("refuses when another window leaves its draft while the note is read", async () => {
+    port.pluginReadNote.mockImplementationOnce(async () => {
+      left.n1 = draft("typed in window two")
+      return { status: "ok", data: { ...file } }
+    })
+    await expect(edit()).resolves.toBe("conflict")
+    expect(change).not.toHaveBeenCalled()
+    expect(storage.writeNote).not.toHaveBeenCalled()
+  })
+
+  it("refuses when the draft is offered while the note or the journal is read", async () => {
+    port.pluginReadNote.mockImplementationOnce(async () => {
+      offer()
+      return { status: "ok", data: { ...file } }
+    })
+    await expect(edit()).resolves.toBe("conflict")
+    useNoteNoticesStore.setState({ draftOffers: {} })
+    journal.readRecoveryDraft.mockImplementationOnce(async () => {
+      offer()
+      return null
+    })
+    await expect(edit()).resolves.toBe("conflict")
+    expect(change).not.toHaveBeenCalled()
+    expect(storage.writeNote).not.toHaveBeenCalled()
+  })
+
+  it("writes nothing when a draft appears during the callback, changed text or not", async () => {
+    for (const appear of [() => offer(), () => void (left.n1 = draft("window two"))]) {
+      for (const result of ["new", "one"]) {
+        useNoteNoticesStore.setState({ draftOffers: {} })
+        left = {}
+        const callback = vi.fn(() => {
+          appear()
+          return result
+        })
+        await expect(service.edit("n1", callback, active)).resolves.toBe("conflict")
+        expect(callback).toHaveBeenCalledTimes(1)
+      }
+    }
+    expect(storage.writeNote).not.toHaveBeenCalled()
+  })
+
+  it("keeps what is typed while the journal is read after the callback", async () => {
+    open()
+    change.mockImplementationOnce(() => {
+      journal.readRecoveryDraft.mockImplementationOnce(async () => {
+        useDocStore.getState().patchDoc("n1", { content: "typed" })
+        useDocStore.setState({ unsavedFileIds: new Set(["n1"]) })
+        return null
+      })
+      return "new"
+    })
+    await expect(edit()).resolves.toBe("conflict")
+    expect(storage.writeNote).not.toHaveBeenCalled()
+    expect(doc()?.content).toBe("typed")
+  })
+
+  it("refuses when the journal cannot be read: a draft may be there", async () => {
+    journal.readRecoveryDraft.mockImplementation(async (id: string) => {
+      useNoteNoticesStore.getState().setRecoveryProblem(id, "read")
+      return null
+    })
+    await expectRefused()
+  })
+
+  it("is cancelled, not refused, when the vault changes while the journal is read", async () => {
+    journal.readRecoveryDraft.mockImplementationOnce(async () => {
+      switchVault("/other", 4)
+      return draft("of the old vault")
+    })
+    await expect(edit()).rejects.toMatchObject({ code: "cancelled" })
+    expect(change).not.toHaveBeenCalled()
+    expect(storage.writeNote).not.toHaveBeenCalled()
+  })
+
+  it("does not stop for the draft of another note or one that says the same as the file", async () => {
+    offer("n2")
+    left.n2 = draft("other")
+    left.n1 = draft("one")
+    await expect(edit()).resolves.toBe("saved")
+    expect(file.content).toBe("one plugin")
+  })
+
+  it("edits the restored text, against its revision, once the draft is restored and saved", async () => {
+    open()
+    left.n1 = draft("restored")
+    offer()
+    await expectRefused()
+    // Restored: the text is the draft of this window until its save goes through.
+    useNoteNoticesStore.getState().clearDraftOffer("n1")
+    own.n1 = left.n1
+    left = {}
+    useDocStore.getState().patchDoc("n1", { content: "restored" })
+    useDocStore.setState({ unsavedFileIds: new Set(["n1"]) })
+    await expectRefused()
+    file = { content: "restored", revision: "r2", source: "restored" }
+    open()
+    useDocStore.setState({ unsavedFileIds: new Set() })
+    await expect(edit()).resolves.toBe("saved")
+    expect(change).toHaveBeenCalledExactlyOnceWith("restored")
+    expect(storage.writeNote.mock.calls[0][4]).toBe("r2")
+    expect(doc()).toMatchObject({ content: "restored plugin", revision: "r2+" })
+  })
+
+  it("edits the current text of the file once the draft is discarded", async () => {
+    left.n1 = draft("unwanted")
+    offer()
+    await expectRefused()
+    useNoteNoticesStore.getState().clearDraftOffer("n1")
+    // Still in the journal: the removal has not finished.
+    await expectRefused()
+    left = {}
+    file = { content: "newer", revision: "r5", source: "newer" }
+    await expect(edit()).resolves.toBe("saved")
+    expect(change).toHaveBeenCalledExactlyOnceWith("newer")
+    expect(storage.writeNote.mock.calls[0][4]).toBe("r5")
+  })
+
+  it("looks into the browser journal too", async () => {
+    storage.isTauri.mockReturnValue(false)
+    own.n1 = draft("typed before the reload")
+    await expectRefused()
   })
 })

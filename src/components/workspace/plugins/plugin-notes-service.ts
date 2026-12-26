@@ -8,11 +8,14 @@ import type {
   PluginNotesService,
 } from "@/lib/modules/host/plugin-notes"
 import { isRevisionConflict } from "@/lib/operation-errors"
+import { readLeftRecoveryDraft, readRecoveryDraft } from "@/lib/recovery-drafts"
 import { isTauri, loadActiveVaultData, readNote, writeNote, type TreeItem } from "@/lib/storage"
 import type { Result } from "@/lib/storage/ipc-result"
 import * as pluginPort from "@/lib/storage/plugin-port"
 import { flushAutosaveGeneration } from "../autosave/autosave-lifecycle"
 import { enqueueNoteMutation } from "../note-mutation-queue"
+import { useNoteNoticesStore } from "../note-notices/use-note-notices-store"
+import { recoveryNeedsConfirmation } from "../recovery-restore"
 import { flushEditorSerializations } from "../tiptap/editor-serialization-lifecycle"
 import { useDocStore } from "../use-doc-store"
 import { useVaultStore } from "../use-vault-store"
@@ -138,7 +141,7 @@ async function readExisting(snapshot: VaultSnapshot, noteId: string, isCancelled
   try {
     const note = await readNote(snapshot.vault, noteId)
     assertSameVault(snapshot, isCancelled)
-    return note
+    return { ...note, path: useDocStore.getState().openDocs[noteId]?.path ?? noteId }
   } catch (error) {
     assertSameVault(snapshot, isCancelled)
     if (!(await listForSnapshot(snapshot, isCancelled)).some(({ id }) => id === noteId)) {
@@ -168,6 +171,38 @@ async function settleOpenNote(
   return flushEditorSerializations() && !hasOpenNoteEdits(noteId)
 }
 
+const isDraftOffered = (noteId: string) =>
+  Boolean(useNoteNoticesStore.getState().draftOffers[noteId])
+
+/**
+ * The person has not decided yet about unsaved text of the note, offered here or only in the journal
+ * (the note is closed, or another window left it). Only looks: the draft and its offer stay.
+ */
+async function hasPendingDraft(
+  noteId: string,
+  keys: string[],
+  diskContent: string,
+  snapshot: VaultSnapshot,
+  isCancelled: () => boolean,
+): Promise<boolean> {
+  const scope = { vault: snapshot.vault || null, generation: snapshot.backendGeneration }
+  for (const key of keys) {
+    if (isDraftOffered(noteId)) return true
+    const found = await inVault(snapshot, isCancelled, () => readRecoveryDraft(key, scope))
+    if (useNoteNoticesStore.getState().recoveryProblems[key] === "read") return true
+    if (!found) continue
+    if (recoveryNeedsConfirmation(diskContent, found.content)) return true
+    // A matching draft from this window can hide an older one left by a different window.
+    const left = await inVault(snapshot, isCancelled, () => readLeftRecoveryDraft(key, scope))
+    if (
+      useNoteNoticesStore.getState().recoveryProblems[key] === "read" ||
+      recoveryNeedsConfirmation(diskContent, left?.content)
+    )
+      return true
+  }
+  return isDraftOffered(noteId)
+}
+
 async function edit(
   noteId: string,
   change: (markdown: string) => string,
@@ -179,18 +214,28 @@ async function edit(
     return lockedFileIds.has(noteId) || lockedFileIds.has(`${noteId}:editor`)
   }
   if (isLocked()) return "readOnly"
+  if (isDraftOffered(noteId)) return "conflict"
   // Before the queue: the saves this waits for take their turn in the same queue.
   if (!(await settleOpenNote(noteId, snapshot, isCancelled))) return "conflict"
   return enqueueNoteMutation(snapshot.generation, noteId, async () => {
     assertSameVault(snapshot, isCancelled)
     const note = await readExisting(snapshot, noteId, isCancelled)
     assertSameVault(snapshot, isCancelled)
+    // Older entries can be keyed by the indexed file path instead of the ID.
+    const keys = note.path && note.path !== noteId ? [noteId, note.path] : [noteId]
+    const isDraftPending = () => hasPendingDraft(noteId, keys, note.content, snapshot, isCancelled)
+    if (await isDraftPending()) return "conflict"
+    assertSameVault(snapshot, isCancelled)
     const next = change(note.content)
+    assertSameVault(snapshot, isCancelled)
+    // Another window can leave a draft at any time, so the journal is asked again before the write.
+    if (await isDraftPending()) return "conflict"
     assertSameVault(snapshot, isCancelled)
     if (next === note.content) return "saved"
     if (isLocked()) return "readOnly"
-    // Typed while the file was being read.
-    if (!flushEditorSerializations() || hasOpenNoteEdits(noteId)) return "conflict"
+    // Typed while the file or the journal was being read.
+    if (isDraftOffered(noteId) || !flushEditorSerializations() || hasOpenNoteEdits(noteId))
+      return "conflict"
     try {
       await writeNote(
         snapshot.vault,
