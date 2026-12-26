@@ -229,6 +229,7 @@
 
 ## For developers
 
+- **Database benchmark fixture** — it now writes the current database layout with values in the note headers. Older benchmark figures are not comparable; see `docs/performance-baseline.md`.
 - **Plugin trust documents** — The data-safety contract, the web access rules and the plugin guide now describe the model Amby uses: community plugins run without a sandbox after a warning and a one-time permission. They also separate the window policy from `api.network.fetch`, which Safe mode and disabling a plugin cancel.
 
 - **Plugin network access** — Documented the network and font permissions shared by the whole window, including in Safe mode. Added WebKit and native checks for blocked remote content.

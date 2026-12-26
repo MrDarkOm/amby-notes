@@ -175,3 +175,55 @@ fn the_layout_check_does_not_read_the_notes_of_the_vault() {
     assert_eq!(scan(&fixture.0).unwrap().pending_databases, 1);
     test_seam::DISCOVER_VAULT_CALLS.with(|calls| assert_eq!(calls.get(), 0));
 }
+
+/// The fixture of the database benchmarks (`scripts/generate-database-fixture.mjs`) must be what
+/// the app writes today: nothing for the layout conversion, and every value read from its note.
+/// A few rows are enough, so the script's writer is called directly (its CLI starts at 10,000).
+#[test]
+fn the_benchmark_fixture_has_the_current_layout_and_its_values_are_read() {
+    use crate::database::discovery::discover_databases;
+    use crate::database::projection::rebuild_database_projection;
+
+    let script =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts/generate-database-fixture.mjs");
+    // Rows 1 to 3; only the first one fills the nine "Text" properties.
+    for (properties, expected_values) in [(20, 20 + 11 + 11), (60, 60 + 51 + 51)] {
+        let root = std::env::temp_dir().join(format!("amby-db-fixture-{}", ulid::Ulid::generate()));
+        let output = std::process::Command::new("node")
+            .args(["--input-type=module", "-e"])
+            .arg(
+                "const [script, output, count] = process.argv.slice(1);\
+                 const { pathToFileURL } = await import('node:url');\
+                 const { writeDatabaseFixture } = await import(pathToFileURL(script));\
+                 await writeDatabaseFixture({ output, size: 3, propertyCount: Number(count) });",
+            )
+            .arg(&script)
+            .arg(&root)
+            .arg(properties.to_string())
+            .output()
+            .expect("node runs the fixture script");
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let root = Fixture(root.canonicalize().unwrap());
+
+        assert_eq!(scan(&root.0).unwrap().pending_databases, 0);
+        assert_eq!(discover_databases(&root.0).unwrap().len(), 1);
+        let manifest =
+            parse_manifest(&fs::read(root.0.join("Characters/Characters.json")).unwrap())
+                .unwrap()
+                .value;
+        assert_eq!(manifest.views.len(), 4);
+        assert!(!root.0.join("Characters/.ambd").exists());
+
+        let connection = crate::index::open_connection(&root.0).unwrap();
+        crate::index::sync_vault(&connection, &root.0).unwrap();
+        rebuild_database_projection(&connection, &root.0).unwrap();
+        let values: i64 = connection
+            .query_row("SELECT COUNT(*) FROM db_values", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(values, expected_values, "{properties} properties");
+    }
+}

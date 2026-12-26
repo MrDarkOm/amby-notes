@@ -107,6 +107,33 @@ The benchmark also verifies the complete count (10,000) and a search checksum
 NOT RUN; repeat the same command for those sizes before calling EX-02/EX-43
 complete.
 
+## Database fixture in the current layout — 2026-12-26
+
+Since this date `scripts/generate-database-fixture.mjs` writes what the app creates: one
+`Characters/Characters.json` (formatVersion 2) and the property values in the note headers,
+instead of `ambd.json`, view files and one record shard per row. **Older `db:benchmark` figures
+in this file and in the audit notes were taken with the old fixture and are not comparable.**
+
+Commands: `npm run db:benchmark -- --size 10000` and the same with `--properties 60`. macOS arm64,
+Rust debug test profile, one run each, old fixture first, then new, on the same checkout.
+
+| Fixture | Properties | Vault index sync | Database rebuild | First page (100) | Three searches |
+| ------- | ---------- | ---------------- | ---------------- | ---------------- | -------------- |
+| old     | 20         | 0.396 s          | 8.033 s          | 13.4 ms          | 126 ms         |
+| new     | 20         | 0.368 s          | 6.732 s          | 162.6 ms         | 581 ms         |
+| old     | 60         | 0.255 s          | 20.761 s         | 32.9 ms          | 291 ms         |
+| new     | 60         | 0.767 s          | 22.732 s         | 384.2 ms         | 1.366 s        |
+
+The row count (10,000) and the search checksum (10590) are the same. The projection checksum
+differs, because it covers revisions of the files. The projected values were compared directly
+(`db_values`: note, property, canonical value) and are identical, except that the 72,000 empty
+texts of the old shards are now absent keys, as the app writes an empty value.
+
+The new page and search figures are mostly diagnostics, not values: with values in the note
+headers the projection reports a `yamlConflict` for every Select and Multi-select value written by
+its option name (the form the app writes) and for some decimals — 61,000 for 20 properties — and
+each page result carries all of them (13 MB instead of 0.3 MB). Measure again after that is fixed.
+
 ## Relation picker search — 2026-10-02
 
 Command: `cargo test --manifest-path src-tauri/Cargo.toml --lib relation_search_p95 -- --ignored --nocapture`.
