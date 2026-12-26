@@ -20,6 +20,8 @@ interface: [modules map](../../../src/lib/modules/MAP.md). Everything else of th
 
 ## Details
 
+- [Plugin note commands](../commands/plugin_notes.rs) check the expected vault generation under the mutation gate before note ID migration, reading, creation or attachment access. The gate also serializes vault activation.
+
 - **Stages** — the package manager is split by stage (`manifest`, [`verification`](verification.rs), `official`, `installation`, `publication`, `versions`, `github`, `community`, `community_install`, `error`); `mod.rs` re-exports the public surface.
 - **Plugin development folders** — [plugin_development.rs](../plugin_development.rs) owns picker-approved global connections,
   confined bundle reads and debounced plugin watches. [Module commands](../commands/modules.rs) expose the native picker,

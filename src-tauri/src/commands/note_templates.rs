@@ -147,6 +147,19 @@ pub(super) fn create_in_folder(
     name: String,
     body: &str,
 ) -> Result<(MutationOutcome, Option<std::path::PathBuf>), StorageError> {
+    let _mutation_guard = db.mutation_gate.lock_or_recover();
+    create_in_folder_locked(db, watcher_state, root, relative, name, body)
+}
+
+/// Caller holds the vault mutation gate.
+pub(super) fn create_in_folder_locked(
+    db: &VaultContext,
+    watcher_state: &WatcherState,
+    root: &Path,
+    relative: &str,
+    name: String,
+    body: &str,
+) -> Result<(MutationOutcome, Option<std::path::PathBuf>), StorageError> {
     let folder = if relative.is_empty() {
         root.to_path_buf()
     } else {
@@ -162,7 +175,7 @@ pub(super) fn create_in_folder(
             .last()
             .unwrap_or(&folder)
             .to_path_buf();
-        let _mutation_guard = db.mutation_gate.lock_or_recover();
+
         let prepared = watcher_state
             .self_writes
             .prepare_write([(&folder, PathFingerprint::Directory)]);
@@ -173,8 +186,13 @@ pub(super) fn create_in_folder(
         watcher_state.self_writes.confirm_prepared_write(&prepared);
         new_folder = Some(top);
     }
-    let mut mutation =
-        create_note_with_body(db, watcher_state, path_string(&folder), name, Some(body))?;
+    let mut mutation = super::mutations::create_note_with_body_locked(
+        db,
+        watcher_state,
+        path_string(&folder),
+        name,
+        Some(body),
+    )?;
     if let Some(top) = &new_folder {
         // Without the new folder the patch names a parent the window does not have yet, and the
         // note shows at the root until the folder arrives on its own.

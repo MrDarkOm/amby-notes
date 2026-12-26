@@ -456,6 +456,7 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::plugin_host::set_plugin_secret,
             commands::plugin_host::remove_plugin_secret,
             commands::plugin_notes::plugin_list_notes,
+            commands::plugin_notes::plugin_read_note,
             commands::plugin_notes::plugin_create_note,
             commands::plugin_notes::plugin_read_attachment,
             commands::plugin_notes::plugin_add_attachment,

@@ -510,12 +510,13 @@ export const commands = {
 	getPluginSecret: (pluginId: string, name: string, options?: InvokeOptions) => typedError<string | null, string>(__TAURI_INVOKE("get_plugin_secret", { pluginId, name }, options)),
 	setPluginSecret: (pluginId: string, name: string, value: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("set_plugin_secret", { pluginId, name, value }, options)),
 	removePluginSecret: (pluginId: string, name: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("remove_plugin_secret", { pluginId, name }, options)),
-	pluginListNotes: (options?: InvokeOptions) => typedError<PluginNote[], StorageError>(__TAURI_INVOKE("plugin_list_notes", undefined, options)),
-	pluginCreateNote: (folder: string, title: string, markdown: string, options?: InvokeOptions) => typedError<PluginNote, StorageError>(__TAURI_INVOKE("plugin_create_note", { folder, title, markdown }, options)),
+	pluginListNotes: (expectedGeneration: number, options?: InvokeOptions) => typedError<PluginNote[], StorageError>(__TAURI_INVOKE("plugin_list_notes", { expectedGeneration }, options)),
+	pluginReadNote: (noteId: string, expectedGeneration: number, options?: InvokeOptions) => typedError<NoteReadOutcome, StorageError>(__TAURI_INVOKE("plugin_read_note", { noteId, expectedGeneration }, options)),
+	pluginCreateNote: (folder: string, title: string, markdown: string, expectedGeneration: number, options?: InvokeOptions) => typedError<PluginNote, StorageError>(__TAURI_INVOKE("plugin_create_note", { folder, title, markdown, expectedGeneration }, options)),
 	/**  The bytes of a visible file that is not a note, as Base64. */
-	pluginReadAttachment: (path: string, options?: InvokeOptions) => typedError<string, StorageError>(__TAURI_INVOKE("plugin_read_attachment", { path }, options)),
+	pluginReadAttachment: (path: string, expectedGeneration: number, options?: InvokeOptions) => typedError<string, StorageError>(__TAURI_INVOKE("plugin_read_attachment", { path, expectedGeneration }, options)),
 	/**  Puts a new file where attachments of the note live, under a name that is free. */
-	pluginAddAttachment: (noteId: string, name: string, data: string, options?: InvokeOptions) => typedError<PluginAttachment, StorageError>(__TAURI_INVOKE("plugin_add_attachment", { noteId, name, data }, options)),
+	pluginAddAttachment: (noteId: string, name: string, data: string, expectedGeneration: number, options?: InvokeOptions) => typedError<PluginAttachment, StorageError>(__TAURI_INVOKE("plugin_add_attachment", { noteId, name, data, expectedGeneration }, options)),
 	verifyModuleSignature: (publicKeyHex: string, messageHex: string, signatureStr: string, options?: InvokeOptions) => typedError<boolean, PluginPackageError>(__TAURI_INVOKE("verify_module_signature", { publicKeyHex, messageHex, signatureStr }, options)),
 	openLogFolder: (options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("open_log_folder", undefined, options)),
 	toggleDevtools: (options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("toggle_devtools", undefined, options)),

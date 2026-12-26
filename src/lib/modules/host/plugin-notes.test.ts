@@ -35,7 +35,10 @@ beforeEach(() => {
 describe("api.notes", () => {
   it("fills in the folder and passes the rest", async () => {
     await apis().notes.create({ title: "A", markdown: "" })
-    expect(service.create).toHaveBeenCalledWith({ title: "A", markdown: "", folder: "" })
+    expect(service.create).toHaveBeenCalledWith(
+      { title: "A", markdown: "", folder: "" },
+      expect.any(Function),
+    )
   })
 
   it("refuses wrong arguments before anything is touched", async () => {
@@ -73,13 +76,99 @@ describe("api.notes", () => {
     await expect(notes.list()).rejects.toEqual(code("cancelled"))
     await expect(apis({ hasVault: false }).notes.list()).rejects.toEqual(code("unavailable"))
   })
+
+  it("cancels in-flight reads, lists, creates and attachment calls when the plugin stops", async () => {
+    const cases: Array<{
+      name: string
+      setup: (onCall: (isCancelled?: () => boolean) => void) => void
+      invoke: (api: ReturnType<typeof apis>) => Promise<unknown>
+    }> = [
+      {
+        name: "notes.read",
+        setup: (onCall) => {
+          service.read.mockImplementationOnce(async (_id, isCancelled) => {
+            onCall(isCancelled)
+            return "stale body"
+          })
+        },
+        invoke: ({ notes }) => notes.read("n1"),
+      },
+      {
+        name: "notes.list",
+        setup: (onCall) => {
+          service.list.mockImplementationOnce(async (isCancelled) => {
+            onCall(isCancelled)
+            return [{ id: "n1", path: "Note.md", title: "Note" }]
+          })
+        },
+        invoke: ({ notes }) => notes.list(),
+      },
+      {
+        name: "notes.create",
+        setup: (onCall) => {
+          service.create.mockImplementationOnce(async (_note, isCancelled) => {
+            onCall(isCancelled)
+            return { id: "n2", path: "New.md", title: "New" }
+          })
+        },
+        invoke: ({ notes }) => notes.create({ title: "New", markdown: "" }),
+      },
+      {
+        name: "attachments.read",
+        setup: (onCall) => {
+          service.readAttachment.mockImplementationOnce(async (_path, isCancelled) => {
+            onCall(isCancelled)
+            return new Uint8Array([1, 2])
+          })
+        },
+        invoke: ({ attachments }) => attachments.read("a.bin"),
+      },
+      {
+        name: "attachments.add",
+        setup: (onCall) => {
+          service.addAttachment.mockImplementationOnce(async (_id, _name, _bytes, isCancelled) => {
+            onCall(isCancelled)
+            return { path: "a.bin", markdown: "![](a.bin)" }
+          })
+        },
+        invoke: ({ attachments }) =>
+          attachments.add("n1", { name: "a.bin", bytes: new Uint8Array([1]) }),
+      },
+    ]
+
+    for (const entry of cases) {
+      const api = apis()
+      let observedBefore = true
+      let observedAfter = false
+      entry.setup((isCancelled) => {
+        observedBefore = isCancelled?.() ?? true
+        api.controller.abort()
+        observedAfter = isCancelled?.() ?? false
+      })
+      await expect(entry.invoke(api), entry.name).rejects.toEqual(code("cancelled"))
+      expect(observedBefore, entry.name).toBe(false)
+      expect(observedAfter, entry.name).toBe(true)
+    }
+
+    const failing = apis()
+    service.read.mockImplementationOnce(async () => {
+      failing.controller.abort()
+      throw new Error("disk")
+    })
+    await expect(failing.notes.read("n1")).rejects.toEqual(code("cancelled"))
+  })
 })
 
 describe("api.attachments", () => {
   it("takes bytes only, up to the limit", async () => {
     const { attachments } = apis()
     await attachments.add("n1", { name: "a.png", bytes: new Uint8Array([1]).buffer })
-    expect(service.addAttachment).toHaveBeenCalledWith("n1", "a.png", new Uint8Array([1]))
+    expect(service.addAttachment).toHaveBeenCalledWith(
+      "n1",
+      "a.png",
+      new Uint8Array([1]),
+      expect.any(Function),
+    )
     await expect(attachments.add("n1", { name: "a", bytes: "x" as never })).rejects.toEqual(
       code("invalidArgument"),
     )

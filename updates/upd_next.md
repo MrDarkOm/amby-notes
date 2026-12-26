@@ -70,6 +70,8 @@
 
 ## Fixes
 
+- **Plugin access to notes** — Switching vaults cancels pending plugin reads, even if the new vault has a note with the same ID. Stale requests to create notes or add attachments are refused before they can write into another vault.
+
 - **Live Preview** — If Amby cannot turn an edit into Markdown, closing a tab or changing views keeps the text available for another save attempt. Other panes cannot overwrite the unsaved text.
 
 - **Note properties** — When another program creates a property file at the same time as Amby, Amby keeps unrelated entries and stops if both programs changed the same entry. This also protects properties during migration.

@@ -8,6 +8,7 @@ import { listen } from "@tauri-apps/api/event"
 import { getCurrentWindow } from "@tauri-apps/api/window"
 import { FileRevisionConflictError, NoteRevisionConflictError } from "../../src/lib/storage/types"
 import { StorageOperationError } from "../../src/lib/storage/operation-error"
+import * as pluginPort from "../../src/lib/storage/plugin-port"
 import { joinStoragePath } from "../../src/lib/storage/storage-path"
 import { flattenWebNotes } from "../../src/lib/storage/web-tree"
 import {
@@ -34,6 +35,53 @@ export const nativeNoteCases: Array<{
   name: string
   run: (context: StorageContractContext) => Promise<void>
 }> = [
+  {
+    name: "plugin calls cannot follow a note ID into a different vault or a later activation",
+    async run({ adapter, vaultPath }) {
+      const id = "01JC0000000000000000000009"
+      const first = await adapter.createFolder(vaultPath, "First")
+      const second = await adapter.createFolder(vaultPath, "Second")
+      for (const [folder, body] of [
+        [first, "First body"],
+        [second, "Second body"],
+      ] as const) {
+        await adapter.writeFile(
+          joinStoragePath(folder, "Plan.md"),
+          `---\namby-id: ${id}\n---\n${body}\n`,
+        )
+      }
+      const { generation: before } = await adapter.loadVaultData(first)
+      const original = await pluginPort.pluginReadNote(id, before)
+      check(
+        original.status === "ok" && original.data.content.includes("First body"),
+        "First body missing",
+      )
+      const { generation: after } = await adapter.loadVaultData(second)
+      for (const result of [
+        await pluginPort.pluginReadNote(id, before),
+        await pluginPort.pluginListNotes(before),
+        await pluginPort.pluginCreateNote("Missing", "Unexpected", "stale", before),
+        await pluginPort.pluginReadAttachment("missing.pdf", before),
+        await pluginPort.pluginAddAttachment(id, "unexpected.pdf", "JVBERg==", before),
+      ]) {
+        check(
+          result.status === "error" && result.error.detail === "vaultChanged",
+          "Stale plugin request reached the active vault",
+        )
+      }
+      const current = await pluginPort.pluginReadNote(id, after)
+      check(
+        current.status === "ok" && current.data.content.includes("Second body"),
+        "Second body missing",
+      )
+      await adapter.loadVaultData(first)
+      const stale = await pluginPort.pluginReadNote(id, before)
+      check(
+        stale.status === "error" && stale.error.detail === "vaultChanged",
+        "Reopening revived a stale request",
+      )
+    },
+  },
   {
     name: "native vault metadata backups and deletes reject an old activation",
     async run({ adapter, vaultPath }) {

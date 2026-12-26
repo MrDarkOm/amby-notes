@@ -168,3 +168,39 @@ fn only_visible_files_that_are_not_notes_are_read() {
         TOO_LARGE
     );
 }
+
+#[test]
+fn plugin_read_is_bound_to_the_original_activation_even_after_returning() {
+    use crate::commands::plugin_notes::read_inner;
+    let vault = Vault::new();
+    let db = &vault.context;
+    let first = db.generation().unwrap();
+    assert!(read_inner(db, NOTE_ID, first)
+        .unwrap()
+        .content
+        .contains("Text"));
+    let other = vault.root.with_extension("other");
+    fs::create_dir(&other).unwrap();
+    let path = other.join("Other.md");
+    let bytes = format!("---\namby-id: {NOTE_ID}\n---\nOther body\n");
+    fs::write(&path, &bytes).unwrap();
+    db.activate(other.to_str().unwrap(), |_| Ok(()), |_, _| ())
+        .unwrap();
+    let second = db.generation().unwrap();
+    assert_eq!(
+        read_inner(db, NOTE_ID, first).err().unwrap().detail,
+        "vaultChanged"
+    );
+    assert_eq!(fs::read_to_string(&path).unwrap(), bytes);
+    assert!(read_inner(db, NOTE_ID, second)
+        .unwrap()
+        .content
+        .contains("Other body"));
+    db.activate(vault.root.to_str().unwrap(), |_| Ok(()), |_, _| ())
+        .unwrap();
+    assert_eq!(
+        read_inner(db, NOTE_ID, first).err().unwrap().detail,
+        "vaultChanged"
+    );
+    fs::remove_dir_all(other).unwrap();
+}

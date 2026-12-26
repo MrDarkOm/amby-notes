@@ -34,6 +34,9 @@ async function unwrap<T>(call: Promise<Result<T, { code: string; detail: string 
   if (detail === "attachmentTooLarge") {
     throw new PluginApiError("tooLarge", "A file is limited to 25 MB")
   }
+  if (detail === "vaultChanged" || detail === "vaultGenerationConflict") {
+    throw new PluginApiError("cancelled", "The plugin was turned off or the vault was closed")
+  }
   const refusal = REFUSALS[code]
   if (refusal) throw new PluginApiError(...refusal)
   throw new Error(`plugin storage: ${code}`)
@@ -43,36 +46,102 @@ function requireDesktop(): void {
   if (!isTauri()) throw new PluginApiError("unavailable", "This needs the Amby app")
 }
 
-function requireVault(): string {
-  const { vault, switching } = useVaultStore.getState()
-  // The browser build keeps its notes without opening a vault.
-  if (!isTauri()) return vault ?? ""
-  if (!vault || switching) throw new PluginApiError("unavailable", "No vault is open")
-  return vault
+interface VaultSnapshot {
+  vault: string
+  generation: number
+  backendGeneration: number | null
 }
 
-async function list(): Promise<PluginNote[]> {
-  const vault = requireVault()
-  if (isTauri()) return unwrap(pluginPort.pluginListNotes())
-  const notes: PluginNote[] = []
-  const walk = (items: TreeItem[]) => {
-    for (const item of items) {
-      if (item.type === "file") {
-        notes.push({ id: item.id, path: toRelativeVaultPath(item.path, vault), title: item.name })
-      }
-      walk(item.children ?? [])
-    }
+function captureVault(isCancelled: () => boolean = () => false): VaultSnapshot {
+  if (isCancelled()) {
+    throw new PluginApiError("cancelled", "The plugin was turned off or the vault was closed")
   }
-  walk((await loadActiveVaultData()).tree)
-  return notes.sort((a, b) => (a.path < b.path ? -1 : 1))
+  const { vault, switching, generation, backendGeneration } = useVaultStore.getState()
+  // The browser build keeps its notes without opening a vault.
+  if (!isTauri()) {
+    if (switching) throw new PluginApiError("unavailable", "No vault is open")
+    return { vault: vault ?? "", generation, backendGeneration }
+  }
+  if (!vault || switching || backendGeneration === null) {
+    throw new PluginApiError("unavailable", "No vault is open")
+  }
+  return { vault, generation, backendGeneration }
+}
+
+function isSameVault(snapshot: VaultSnapshot): boolean {
+  const state = useVaultStore.getState()
+  const currentVault = isTauri() ? state.vault : (state.vault ?? "")
+  return (
+    !state.switching &&
+    currentVault === snapshot.vault &&
+    state.generation === snapshot.generation &&
+    state.backendGeneration === snapshot.backendGeneration
+  )
+}
+
+function assertSameVault(snapshot: VaultSnapshot, isCancelled: () => boolean): void {
+  if (isCancelled() || !isSameVault(snapshot)) {
+    throw new PluginApiError("cancelled", "The plugin was turned off or the vault was closed")
+  }
+}
+
+/** A switch or disable supersedes both success and failure of a pending call. */
+async function inVault<T>(
+  snapshot: VaultSnapshot,
+  isCancelled: () => boolean,
+  call: () => Promise<T>,
+): Promise<T> {
+  assertSameVault(snapshot, isCancelled)
+  try {
+    return await call()
+  } finally {
+    assertSameVault(snapshot, isCancelled)
+  }
+}
+
+async function listForSnapshot(
+  snapshot: VaultSnapshot,
+  isCancelled: () => boolean,
+): Promise<PluginNote[]> {
+  return inVault(snapshot, isCancelled, async () => {
+    if (isTauri()) return unwrap(pluginPort.pluginListNotes(snapshot.backendGeneration!))
+    const notes: PluginNote[] = []
+    const walk = (items: TreeItem[]) => {
+      for (const item of items) {
+        if (item.type === "file") {
+          notes.push({
+            id: item.id,
+            path: toRelativeVaultPath(item.path, snapshot.vault),
+            title: item.name,
+          })
+        }
+        walk(item.children ?? [])
+      }
+    }
+    walk((await loadActiveVaultData()).tree)
+    return notes.sort((a, b) => (a.path < b.path ? -1 : 1))
+  })
+}
+
+async function list(isCancelled: () => boolean = () => false): Promise<PluginNote[]> {
+  return listForSnapshot(captureVault(isCancelled), isCancelled)
 }
 
 /** Reads the file; a note that is not in the vault is told apart from one that cannot be read. */
-async function readExisting(vault: string, noteId: string) {
+async function readExisting(snapshot: VaultSnapshot, noteId: string, isCancelled: () => boolean) {
+  if (isTauri()) {
+    return inVault(snapshot, isCancelled, () =>
+      unwrap(pluginPort.pluginReadNote(noteId, snapshot.backendGeneration!)),
+    )
+  }
+  assertSameVault(snapshot, isCancelled)
   try {
-    return await readNote(vault, noteId)
+    const note = await readNote(snapshot.vault, noteId)
+    assertSameVault(snapshot, isCancelled)
+    return note
   } catch (error) {
-    if (!(await list()).some(({ id }) => id === noteId)) {
+    assertSameVault(snapshot, isCancelled)
+    if (!(await listForSnapshot(snapshot, isCancelled)).some(({ id }) => id === noteId)) {
       throw new PluginApiError("notFound", "There is no such note")
     }
     throw error
@@ -80,53 +149,54 @@ async function readExisting(vault: string, noteId: string) {
 }
 
 /** Puts what the person has just typed into the file. False: some of it is still only here. */
-async function settleOpenNote(noteId: string): Promise<boolean> {
+async function settleOpenNote(
+  noteId: string,
+  snapshot: VaultSnapshot,
+  isCancelled: () => boolean,
+): Promise<boolean> {
+  assertSameVault(snapshot, isCancelled)
   if (!useDocStore.getState().openDocs[noteId]) return true
   const written = flushEditorSerializations()
   if (written && !hasOpenNoteEdits(noteId)) return true
   try {
-    await flushAutosaveGeneration(useVaultStore.getState().generation)
+    await flushAutosaveGeneration(snapshot.generation)
   } catch (error) {
     // The failed save stays queued and is found below.
     logger.warn("plugin_notes.flush_failed", { errorType: errorType(error) })
   }
+  assertSameVault(snapshot, isCancelled)
   return flushEditorSerializations() && !hasOpenNoteEdits(noteId)
 }
 
 async function edit(
   noteId: string,
   change: (markdown: string) => string,
-  isCancelled: () => boolean,
+  isCancelled: () => boolean = () => false,
 ): Promise<PluginNoteEditResult> {
-  const vault = requireVault()
-  const { generation, backendGeneration } = useVaultStore.getState()
+  const snapshot = captureVault(isCancelled)
   const isLocked = () => {
     const { lockedFileIds } = useViewStateStore.getState()
     return lockedFileIds.has(noteId) || lockedFileIds.has(`${noteId}:editor`)
   }
   if (isLocked()) return "readOnly"
   // Before the queue: the saves this waits for take their turn in the same queue.
-  if (!(await settleOpenNote(noteId))) return "conflict"
-  return enqueueNoteMutation(generation, noteId, async () => {
-    const requireSameVault = () => {
-      if (isCancelled() || useVaultStore.getState().generation !== generation) {
-        throw new PluginApiError("cancelled", "The plugin was turned off or the vault was closed")
-      }
-    }
-    requireSameVault()
-    const note = await readExisting(vault, noteId)
-    requireSameVault()
+  if (!(await settleOpenNote(noteId, snapshot, isCancelled))) return "conflict"
+  return enqueueNoteMutation(snapshot.generation, noteId, async () => {
+    assertSameVault(snapshot, isCancelled)
+    const note = await readExisting(snapshot, noteId, isCancelled)
+    assertSameVault(snapshot, isCancelled)
     const next = change(note.content)
+    assertSameVault(snapshot, isCancelled)
     if (next === note.content) return "saved"
     if (isLocked()) return "readOnly"
     // Typed while the file was being read.
     if (!flushEditorSerializations() || hasOpenNoteEdits(noteId)) return "conflict"
     try {
       await writeNote(
-        vault,
+        snapshot.vault,
         noteId,
         next,
-        backendGeneration,
+        snapshot.backendGeneration,
         note.revision,
         isTauri() ? getCurrentWindow().label : "web",
         undefined,
@@ -134,20 +204,24 @@ async function edit(
         { rewritesSource: true },
       )
     } catch (error) {
+      assertSameVault(snapshot, isCancelled)
       if (isRevisionConflict(error)) return "conflict"
       throw error
     }
-    await showSavedNote(vault, generation, noteId)
+    await showSavedNote(snapshot, noteId)
     return "saved"
   })
 }
 
 /** The window that wrote a note gets no event about it, so its open editor is told here. */
-async function showSavedNote(vault: string, generation: number, noteId: string): Promise<void> {
+async function showSavedNote(snapshot: VaultSnapshot, noteId: string): Promise<void> {
   if (!useDocStore.getState().openDocs[noteId]) return
+  if (!isSameVault(snapshot)) return
   try {
-    const saved = await readNote(vault, noteId)
-    if (useVaultStore.getState().generation !== generation) return
+    const saved = isTauri()
+      ? await unwrap(pluginPort.pluginReadNote(noteId, snapshot.backendGeneration!))
+      : await readNote(snapshot.vault, noteId)
+    if (!isSameVault(snapshot)) return
     flushEditorSerializations()
     adoptWrittenNote(noteId, saved)
   } catch (error) {
@@ -158,25 +232,36 @@ async function showSavedNote(vault: string, generation: number, noteId: string):
 
 export const pluginNotesService: PluginNotesService = {
   list,
-  read: async (noteId) => {
-    const vault = requireVault()
-    await settleOpenNote(noteId)
-    return (await readExisting(vault, noteId)).content
+  read: async (noteId, isCancelled = () => false) => {
+    const snapshot = captureVault(isCancelled)
+    await settleOpenNote(noteId, snapshot, isCancelled)
+    const note = await readExisting(snapshot, noteId, isCancelled)
+    assertSameVault(snapshot, isCancelled)
+    return note.content
   },
-  create: async ({ folder, title, markdown }) => {
-    requireVault()
+  create: async ({ folder, title, markdown }, isCancelled = () => false) => {
+    const snapshot = captureVault(isCancelled)
     requireDesktop()
-    return unwrap(pluginPort.pluginCreateNote(folder, title, markdown))
+    return inVault(snapshot, isCancelled, () =>
+      unwrap(pluginPort.pluginCreateNote(folder, title, markdown, snapshot.backendGeneration!)),
+    )
   },
   edit,
-  readAttachment: async (path) => {
-    requireVault()
+  readAttachment: async (path, isCancelled = () => false) => {
+    const snapshot = captureVault(isCancelled)
     requireDesktop()
-    return fromBase64(await unwrap(pluginPort.pluginReadAttachment(path)))
+    const encoded = await inVault(snapshot, isCancelled, () =>
+      unwrap(pluginPort.pluginReadAttachment(path, snapshot.backendGeneration!)),
+    )
+    return fromBase64(encoded)
   },
-  addAttachment: async (noteId, name, bytes) => {
-    requireVault()
+  addAttachment: async (noteId, name, bytes, isCancelled = () => false) => {
+    const snapshot = captureVault(isCancelled)
     requireDesktop()
-    return unwrap(pluginPort.pluginAddAttachment(noteId, name, toBase64(bytes)))
+    return inVault(snapshot, isCancelled, () =>
+      unwrap(
+        pluginPort.pluginAddAttachment(noteId, name, toBase64(bytes), snapshot.backendGeneration!),
+      ),
+    )
   },
 }

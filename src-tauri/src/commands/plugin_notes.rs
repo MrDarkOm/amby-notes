@@ -1,6 +1,6 @@
 //! Notes and attachments for plugins (`api.notes`, `api.attachments`). Paths are vault-relative with
-//! `/`; hidden folders and Amby's own are not reachable. Reading and saving a note's text go through
-//! `read_note` and `write_note`, as in the editor.
+//! `/`; hidden folders and Amby's own are not reachable. Plugin reads and writes are bound
+//! to the activation that started them, including the single-note ID migration.
 
 use std::path::Path;
 
@@ -9,9 +9,9 @@ use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine as _;
 use serde::Serialize;
 
-use super::assets::import_asset_bytes_inner;
+use super::assets::import_asset_bytes_locked;
 use super::mutations::mutation_paths;
-use super::note_templates::create_in_folder;
+use super::note_templates::create_in_folder_locked;
 use crate::lock_util::LockExt;
 use crate::storage_error::{StorageError, StorageErrorCode};
 use crate::vault_context::VaultContext;
@@ -61,11 +61,48 @@ fn visible_folder(folder: &str) -> Result<String, StorageError> {
     }
 }
 
+/// Keep the activation fixed from the check through the last filesystem operation.
+/// Vault activation takes this gate before locking the connection too.
+fn lock_activation(
+    db: &VaultContext,
+    expected: u64,
+) -> Result<std::sync::MutexGuard<'_, ()>, StorageError> {
+    let gate = db.mutation_gate.lock_or_recover();
+    if db.generation().ok() != Some(expected) {
+        return Err(error(StorageErrorCode::Failed, "vaultChanged"));
+    }
+    Ok(gate)
+}
+
+#[tauri::command(async)]
+#[specta::specta]
+pub fn plugin_read_note(
+    db: tauri::State<'_, VaultContext>,
+    note_id: String,
+    expected_generation: u64,
+) -> Result<crate::model::NoteReadOutcome, StorageError> {
+    read_inner(&db, &note_id, expected_generation)
+}
+
+pub(crate) fn read_inner(
+    db: &VaultContext,
+    note_id: &str,
+    expected_generation: u64,
+) -> Result<crate::model::NoteReadOutcome, StorageError> {
+    let _gate = lock_activation(db, expected_generation)?;
+    super::vault::migrate_note_id_locked(db, note_id)?;
+    let guard = db.conn.lock_or_recover();
+    let conn = guard.as_ref().ok_or("No vault open")?;
+    Ok(vault_index::read_note(conn, &conn.root, note_id)?)
+}
+
 #[tauri::command(async)]
 #[specta::specta]
 pub fn plugin_list_notes(
     db: tauri::State<'_, VaultContext>,
+    expected_generation: u64,
 ) -> Result<Vec<PluginNote>, StorageError> {
+    let _gate = lock_activation(&db, expected_generation)?;
     list_inner(&db)
 }
 
@@ -101,13 +138,16 @@ pub fn plugin_create_note(
     folder: String,
     title: String,
     markdown: String,
+    expected_generation: u64,
 ) -> Result<PluginNote, StorageError> {
+    let _gate = lock_activation(&db, expected_generation)?;
     let (note, paths) = create_inner(&db, &watcher_state, &folder, title, &markdown)?;
     // Every window, the plugin's own included, brings its tree up to date from this event.
     watcher::notify_published_files(&app, &db.root()?, db.generation()?, &paths, None);
     Ok(note)
 }
 
+/// Caller holds the mutation gate.
 pub(crate) fn create_inner(
     db: &VaultContext,
     watcher_state: &WatcherState,
@@ -118,7 +158,7 @@ pub(crate) fn create_inner(
     let root = db.root()?;
     let folder = visible_folder(folder)?;
     let (outcome, new_folder) =
-        create_in_folder(db, watcher_state, &root, &folder, title.clone(), markdown)?;
+        create_in_folder_locked(db, watcher_state, &root, &folder, title.clone(), markdown)?;
     let mut paths = mutation_paths(&outcome.mutation);
     paths.extend(new_folder);
     paths.sort();
@@ -142,7 +182,9 @@ pub(crate) fn create_inner(
 pub fn plugin_read_attachment(
     db: tauri::State<'_, VaultContext>,
     path: String,
+    expected_generation: u64,
 ) -> Result<String, StorageError> {
+    let _gate = lock_activation(&db, expected_generation)?;
     read_attachment_inner(&db.root()?, &path)
 }
 
@@ -177,10 +219,13 @@ pub fn plugin_add_attachment(
     note_id: String,
     name: String,
     data: String,
+    expected_generation: u64,
 ) -> Result<PluginAttachment, StorageError> {
+    let _gate = lock_activation(&db, expected_generation)?;
     add_attachment_inner(&db, &watcher_state, &note_id, &name, &data)
 }
 
+/// Caller holds the mutation gate.
 pub(crate) fn add_attachment_inner(
     db: &VaultContext,
     watcher_state: &WatcherState,
@@ -212,7 +257,7 @@ pub(crate) fn add_attachment_inner(
         .extension()
         .map(|extension| extension.to_string_lossy().into_owned())
         .unwrap_or_default();
-    let asset = import_asset_bytes_inner(db, watcher_state, &note, &bytes, &extension)?;
+    let asset = import_asset_bytes_locked(db, watcher_state, &note, &bytes, &extension)?;
     let path = vault_index::relative_path(&root, Path::new(&asset.abs_path))?;
     let markdown = link_markdown(&Imported {
         path: path.clone(),

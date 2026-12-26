@@ -712,6 +712,17 @@ pub(crate) fn create_note_with_body(
     body: Option<&str>,
 ) -> Result<MutationOutcome, StorageError> {
     let _mutation_guard = db.mutation_gate.lock_or_recover();
+    create_note_with_body_locked(db, watcher_state, parent_path, name, body)
+}
+
+/// Caller holds the vault mutation gate.
+pub(crate) fn create_note_with_body_locked(
+    db: &VaultContext,
+    watcher_state: &WatcherState,
+    parent_path: String,
+    name: String,
+    body: Option<&str>,
+) -> Result<MutationOutcome, StorageError> {
     let parent_path = paths::guard(db, &parent_path)?;
     if parent_path.is_file() {
         Modules::require(&db.root()?, Module::Supernotes)?;
