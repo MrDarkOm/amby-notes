@@ -393,6 +393,22 @@ pub(super) fn write_line(
     write_line_over(vault, kind, path, read, note_id, line)
 }
 
+/// Migration can resume after a partial publication. Only missing rows may be added.
+pub(super) fn insert_planned_line(
+    vault: &Path,
+    kind: GroupKind,
+    path: &Path,
+    note_id: &str,
+    line: &str,
+) -> Result<(), PropertyError> {
+    let read = read_file(kind, path)?;
+    if line_text(read.as_ref(), note_id).is_some_and(|existing| existing != line) {
+        return Err(PropertyError::Changed);
+    }
+    write_line_over(vault, kind, path, read, note_id, Some(line.to_owned()))?;
+    Ok(())
+}
+
 /// How often an edit is made again when a program that does not know the text lock saves meanwhile.
 pub(super) const EDIT_ATTEMPTS: usize = 8;
 

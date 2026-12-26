@@ -70,6 +70,8 @@
 
 ## Fixes
 
+- **Note properties** — When another program creates a property file at the same time as Amby, Amby keeps unrelated entries and stops if both programs changed the same entry. This also protects properties during migration.
+
 - **Try again in a database:** when a database or view is not found, "Try again" rebuilds the database index in every interface language. It did so only in English; in the others it just repeated the query.
 - **A folder without access:** one folder that Amby cannot read no longer keeps the whole vault from opening. The rest opens, the bell names the folder, and its notes stay in the file tree and are not treated as deleted. Databases can be viewed; changes in them, workshops and sync wait until the folder can be read.
 - **Android build:** importing files and pictures compiles again after the change of error types.

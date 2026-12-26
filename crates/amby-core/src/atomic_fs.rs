@@ -745,15 +745,22 @@ fn replace_checked(
     before_compare: impl FnOnce() -> Result<(), FileError>,
 ) -> Result<(), ReplaceError> {
     let mut changed = false;
-    atomic_write_bytes_checked(path, content, || {
+    write_staged(path, content, |tmp| {
         before_compare()?;
-        let unchanged = match expected {
-            Some(expected) => fs::read(path).is_ok_and(|current| current == expected),
-            None => fs::symlink_metadata(path)
-                .is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound),
-        };
-        if unchanged {
-            return Ok(());
+        if let Some(expected) = expected {
+            if fs::read(path).is_ok_and(|current| current == expected) {
+                return atomic_rename_with_retry(tmp, path).map_err(Into::into);
+            }
+        } else {
+            // Absence must hold at publication, even for writers outside the text lock.
+            match publish_prepared_no_replace(tmp, path) {
+                Ok(()) => {
+                    let _ = fs::remove_file(tmp);
+                    return Ok(());
+                }
+                Err(AtomicCreateError::AlreadyExists) => {}
+                Err(AtomicCreateError::Other(error)) => return Err(error),
+            }
         }
         changed = true;
         Err(FileError::failed(ReplaceError::Changed.to_string()))
@@ -768,6 +775,18 @@ pub(crate) fn atomic_write_bytes_checked(
     path: &Path,
     content: &[u8],
     before_publish: impl FnOnce() -> Result<(), FileError>,
+) -> Result<(), FileError> {
+    write_staged(path, content, |tmp| {
+        before_publish()?;
+        atomic_rename_with_retry(tmp, path)?;
+        Ok(())
+    })
+}
+
+fn write_staged(
+    path: &Path,
+    content: &[u8],
+    publish: impl FnOnce(&Path) -> Result<(), FileError>,
 ) -> Result<(), FileError> {
     let parent = path.parent().ok_or_else(|| {
         FileError::failed(format!("Path has no parent: {}", path.to_string_lossy()))
@@ -799,8 +818,7 @@ pub(crate) fn atomic_write_bytes_checked(
         fail_if_requested(4)?;
         #[cfg(test)]
         run_before_replace_hook(path);
-        before_publish()?;
-        atomic_rename_with_retry(&tmp, path)?;
+        publish(&tmp)?;
         if nth_fault == Some(true) {
             #[cfg(any(test, feature = "test-support"))]
             if ABORT_AT_FAULT.with(|abort| abort.get()) {
