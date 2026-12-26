@@ -387,6 +387,42 @@ describe("recovery drafts", () => {
       expect(localStorage.getItem(otherKey)).not.toBeNull()
     })
 
+    it.each([true, false])(
+      "discard waits for a queued replacement (first save succeeds: %s)",
+      async (success) => {
+        vi.stubEnv("AMBY_SHELL_PLATFORM", "android")
+        const id = "discard-handoff-" + success
+        const entry: RecoveryEntry = {
+          version: 1,
+          vaultGeneration: 1,
+          documentKind: "markdown",
+          id,
+          pathHint: path,
+          savedAtMs: Date.now(),
+          content: "first",
+          contentHash: "first-hash",
+        }
+        const save = vi
+          .spyOn(commands, "saveRecovery")
+          .mockImplementation(async (_id, _kind, _path, content) => {
+            if (content === "first" && !success) throw new Error("storage full")
+            return { status: "ok", data: { ...entry, content, contentHash: content + "-hash" } }
+          })
+        const remove = vi
+          .spyOn(commands, "deleteRecovery")
+          .mockResolvedValue({ status: "ok", data: null })
+        try {
+          scheduleRecoveryDraft(id, "first", "markdown", path)
+          scheduleRecoveryDraft(id, "latest", "markdown", path)
+          await discardRecoveryDraft(id)
+          expect(save).toHaveBeenCalledTimes(2)
+          expect(remove).toHaveBeenCalledExactlyOnceWith(id, "latest-hash", null, null)
+        } finally {
+          vi.unstubAllEnvs()
+        }
+      },
+    )
+
     it("does not let an old discard remove a newer draft", async () => {
       const oldEntry: RecoveryEntry = {
         version: 1,
@@ -445,8 +481,47 @@ describe("recovery drafts", () => {
       }
     }
 
-    it("on the phone, writes the edit of a note that already has a draft within 100 ms", async () => {
-      expect(await edit("android", 100)).toBe("second")
+    it("on the phone, starts the next Markdown draft without a second typing delay", async () => {
+      expect(await edit("android", 0)).toBe("second")
+    })
+
+    it("on the phone, coalesces updates while the previous draft is in flight", async () => {
+      vi.stubEnv("AMBY_SHELL_PLATFORM", "android")
+      vi.useFakeTimers()
+      const setItem = vi.spyOn(localStorage, "setItem")
+      try {
+        for (const text of ["first", "intermediate", "latest"])
+          scheduleRecoveryDraft("in-flight", text, "markdown", path)
+        expect(setItem).toHaveBeenCalledTimes(1)
+        await vi.advanceTimersByTimeAsync(0)
+        expect(setItem).toHaveBeenCalledTimes(2)
+        expect(setItem.mock.lastCall?.[1]).toContain('"latest"')
+      } finally {
+        await discardRecoveryDraft("in-flight")
+        vi.useRealTimers()
+        vi.unstubAllEnvs()
+      }
+    })
+
+    it("on the phone, a failed write hands off to a newer edit without looping", async () => {
+      vi.stubEnv("AMBY_SHELL_PLATFORM", "android")
+      vi.useFakeTimers()
+      const scope = { vault: "/vault", generation: 141 }
+      const setItem = vi.spyOn(localStorage, "setItem").mockImplementationOnce(() => {
+        throw new Error("storage full")
+      })
+      try {
+        scheduleRecoveryDraft("handoff", "first", "markdown", path, scope)
+        scheduleRecoveryDraft("handoff", "latest", "markdown", path, scope)
+        await vi.advanceTimersByTimeAsync(0)
+        expect(setItem).toHaveBeenCalledTimes(2)
+        expect((await readRecoveryDraft("handoff", scope))?.content).toBe("latest")
+        expect(inspectRecoveryQueue(scope).failed).toBe(0)
+      } finally {
+        await discardRecoveryDraft("handoff", scope)
+        vi.useRealTimers()
+        vi.unstubAllEnvs()
+      }
     })
 
     it("on the phone, a relaunch after a force-stop offers the text typed 100 ms before", async () => {

@@ -225,7 +225,11 @@ function startRecoverySave(state: RecoveryQueueState) {
   void promise.then((succeeded) => {
     if (state.inFlight !== promise) return
     state.inFlight = null
-    if (!succeeded.ok) return
+    if (!succeeded.ok) {
+      // A newer mobile edit may already be waiting behind this failed request.
+      if (state.version > version && !state.timer && !state.maxTimer) startRecoverySave(state)
+      return
+    }
     state.savedVersion = Math.max(state.savedVersion, version)
     state.persistedContentHash = succeeded.contentHash
     if (state.lastError !== undefined) {
@@ -281,6 +285,12 @@ function scheduleQueuedRecoveryDraft(
   state.pathHint = pathHint
   state.pendingSince ??= now
   state.ready = true
+  // Live Preview already waits for a pause before publishing Markdown. A second delay here
+  // leaves another word unprotected on Android. An in-flight write still coalesces later edits.
+  if (mobile && documentKind === "markdown") {
+    startRecoverySave(state)
+    return
+  }
   if (!state.timer) {
     state.timer = setTimeout(() => {
       state!.timer = null
@@ -524,7 +534,9 @@ export async function discardRecoveryDraft(
   for (const state of states) {
     const version = state.version
     clearRecoveryTimers(state)
-    if (state.inFlight) await state.inFlight
+    // Completion may start the pending replacement before this continuation runs.
+    // Wait for its hash too, unless the user has typed again since the discard.
+    while (state.inFlight && state.version === version) await state.inFlight
     if (state.version !== version) {
       canRemoveLocalStorage = false
       continue
