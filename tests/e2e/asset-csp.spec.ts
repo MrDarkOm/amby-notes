@@ -250,11 +250,11 @@ test("a diagram in a note cannot make the window request a remote font", async (
   // The same rule in an ordinary style element is requested: the check above can fail.
   await page.evaluate((text) => {
     const style = document.createElement("style")
-    style.textContent = `${text} #font-control { font-family: Control }`
+    style.textContent = `${text} #font-control { font-family: PositiveControl }`
     const sample = document.createElement("p")
     sample.id = "font-control"
-    sample.textContent = "Control"
+    sample.textContent = "PositiveControl"
     document.body.append(style, sample)
-  }, rule("Control"))
-  await expect.poll(() => remote).toEqual(["https://example.test/Control.woff2"])
+  }, rule("PositiveControl"))
+  await expect.poll(() => remote).toEqual(["https://example.test/PositiveControl.woff2"])
 })
