@@ -26,7 +26,10 @@ export function evaluateKeyboardViewport(
 ): KeyboardViewportReading {
   let baseline = memory.baseline
   if (size.width !== memory.width) {
-    const rotated = memory.width < memory.baseline !== size.width < size.height
+    // With the IME open even portrait can be wider than its visible height.
+    // A return to the previous short edge still swaps the full viewport axes.
+    const rotated =
+      memory.width < memory.baseline !== size.width < size.height || size.width === memory.baseline
     baseline = editorFocused && rotated ? memory.width : size.height
   } else if (!editorFocused) {
     baseline = size.height

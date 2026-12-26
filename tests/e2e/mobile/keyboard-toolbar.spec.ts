@@ -58,6 +58,9 @@ test("the keyboard toolbar replaces the bottom islands while the keyboard is ope
 test("in a short landscape window with the keyboard open only the text and the toolbar remain", async ({
   page,
 }) => {
+  await page.addInitScript(() => {
+    ;(window as { AmbyAndroid?: unknown }).AmbyAndroid = { insets: () => "32,0" }
+  })
   await seedVault(page, NOTES)
   await page.locator("[data-mobile-action='create']").tap()
   await page.getByRole("dialog").getByRole("button", { name: "Новая заметка" }).tap()
@@ -74,7 +77,11 @@ test("in a short landscape window with the keyboard open only the text and the t
   const text = await editor.locator("p").first().boundingBox()
   const bar = await toolbar.boundingBox()
   expect(text).not.toBeNull()
-  expect(text!.y).toBeGreaterThanOrEqual(0)
+  await expect(page.locator(".amby-editor-scroll:visible").first()).toHaveCSS(
+    "scroll-padding-top",
+    "32px",
+  )
+  expect(text!.y).toBeGreaterThanOrEqual(32)
   expect(text!.y + text!.height).toBeLessThanOrEqual(bar!.y + 1)
   await page.setViewportSize({ width: 640, height: 360 })
   await expect(page.locator("[data-mobile-header-islands]")).toBeVisible()

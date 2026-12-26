@@ -70,6 +70,8 @@
 
 ## Fixes
 
+- **Android editing and Back** — Compact editing keeps the first line below the status bar after rotation. Search leaves room for system navigation. Back closes the section chooser before closing its drawer.
+
 - **Plugin access to notes** — Switching vaults cancels pending plugin reads, even if the new vault has a note with the same ID. Stale requests to create notes or add attachments are refused before they can write into another vault.
 
 - **Live Preview** — If Amby cannot turn an edit into Markdown, closing a tab or changing views keeps the text available for another save attempt. Other panes cannot overwrite the unsaved text.

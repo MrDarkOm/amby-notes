@@ -78,7 +78,7 @@
 }
 
 .amby-mobile-content[data-keyboard="compact"] {
-  --amby-mobile-chrome-top: 0px;
+  --amby-mobile-chrome-top: var(--amby-safe-top);
 }
 
 /* ── Shared island & touch controls ──────────────────────────────────────── */
@@ -830,7 +830,9 @@ body[data-mobile-root] .settings-row [data-slot="select-trigger"] {
   flex-direction: column;
   background: var(--color-editor-bg);
   padding-top: var(--amby-safe-top);
-  padding-bottom: calc(var(--amby-mobile-bottom-height) + var(--amby-mobile-island-gap) * 2);
+  padding-bottom: calc(
+    var(--amby-safe-bottom) + var(--amby-mobile-bottom-height) + var(--amby-mobile-island-gap) * 2
+  );
 }
 
 .amby-mobile-search-bar {

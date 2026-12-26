@@ -49,6 +49,18 @@ describe("performBack", () => {
     expect(window.AmbyAndroid?.moveToBackground).toHaveBeenCalledTimes(1)
   })
 
+  it("dismisses the section chooser before closing its drawer", () => {
+    const s = shell({ panelOpen: true })
+    document.body.innerHTML = '<div data-mobile-panel="left"><div data-section-list></div></div>'
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") document.querySelector("[data-section-list]")?.remove()
+    }
+    document.addEventListener("keydown", onEscape, { once: true })
+    expect(performBack(s)).toBe("dismiss-overlay")
+    expect(s.closePanel).not.toHaveBeenCalled()
+    expect(performBack(s)).toBe("close-panel")
+  })
+
   it("closes a sheet before the panel, path and history", () => {
     const s = shell({ panelOpen: true, canGoBack: true })
     useMobileShellStore.getState().openSheet("menu")
