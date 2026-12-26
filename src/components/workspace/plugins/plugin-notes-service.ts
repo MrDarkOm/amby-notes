@@ -12,11 +12,11 @@ import { readLeftRecoveryDraft, readRecoveryDraft } from "@/lib/recovery-drafts"
 import { isTauri, loadActiveVaultData, readNote, writeNote, type TreeItem } from "@/lib/storage"
 import type { Result } from "@/lib/storage/ipc-result"
 import * as pluginPort from "@/lib/storage/plugin-port"
-import { flushAutosaveGeneration } from "../autosave/autosave-lifecycle"
+import { flushAutosaveGeneration, waitForInFlightAutosave } from "../autosave/autosave-lifecycle"
 import { enqueueNoteMutation } from "../note-mutation-queue"
 import { useNoteNoticesStore } from "../note-notices/use-note-notices-store"
 import { recoveryNeedsConfirmation } from "../recovery-restore"
-import { flushEditorSerializations } from "../tiptap/editor-serialization-lifecycle"
+import { flushEditorSerializations, flushNoteText } from "../tiptap/editor-serialization-lifecycle"
 import { useDocStore } from "../use-doc-store"
 import { useVaultStore } from "../use-vault-store"
 import { useViewStateStore } from "../use-view-state-store"
@@ -159,16 +159,21 @@ async function settleOpenNote(
 ): Promise<boolean> {
   assertSameVault(snapshot, isCancelled)
   if (!useDocStore.getState().openDocs[noteId]) return true
-  const written = flushEditorSerializations()
-  if (written && !hasOpenNoteEdits(noteId)) return true
+  if (flushNoteText(noteId) && !hasOpenNoteEdits(noteId)) return true
   try {
     await flushAutosaveGeneration(snapshot.generation)
   } catch (error) {
     // The failed save stays queued and is found below.
     logger.warn("plugin_notes.flush_failed", { errorType: errorType(error) })
+    // Another note's save can fail first, while the save of this one is still running.
+    await waitForInFlightAutosave({
+      generation: snapshot.generation,
+      kind: "markdown",
+      documentId: noteId,
+    })
   }
   assertSameVault(snapshot, isCancelled)
-  return flushEditorSerializations() && !hasOpenNoteEdits(noteId)
+  return flushNoteText(noteId) && !hasOpenNoteEdits(noteId)
 }
 
 const isDraftOffered = (noteId: string) =>
@@ -234,7 +239,7 @@ async function edit(
     if (next === note.content) return "saved"
     if (isLocked()) return "readOnly"
     // Typed while the file or the journal was being read.
-    if (isDraftOffered(noteId) || !flushEditorSerializations() || hasOpenNoteEdits(noteId))
+    if (isDraftOffered(noteId) || !flushNoteText(noteId) || hasOpenNoteEdits(noteId))
       return "conflict"
     try {
       await writeNote(

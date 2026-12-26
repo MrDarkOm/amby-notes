@@ -70,6 +70,10 @@
 
 ## Fixes
 
+- **Note open in two panes** — When text in both panes could not be saved, saving one of them could mark the whole note as saved, and the text in the other pane could be lost. Each pane now keeps its own text and stays unsaved until that text is written.
+
+- **Plugin edits next to a note that cannot be saved** — A problem in one note no longer stops a plugin from editing another one.
+
 - **App icon on Linux** — Going back to the default icon now restores the icon your launcher had before, including one you set yourself. Your other launcher edits and the icons of its actions stay as they are.
 
 - **Markdown files from plugins** — A plugin can no longer add a Markdown file as an attachment that it then cannot read. It gets a clear refusal, nothing is created, and it can make a note instead. Adding Markdown files yourself works as before.

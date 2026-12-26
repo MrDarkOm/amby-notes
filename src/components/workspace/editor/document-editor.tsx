@@ -43,8 +43,10 @@ import type { ContentWidth } from "../app-config"
 import { readNotePagesFlag } from "../tiptap/note-pages"
 import type { EditorViewSession } from "./editor-view-session"
 import {
-  EditorTabKeyContext,
+  EditorSurfaceContext,
+  holdsUnwrittenText,
   unwrittenEditorText,
+  useShowsUnwrittenText,
   useUnwrittenEditorText,
 } from "../tiptap/editor-serialization-lifecycle"
 
@@ -373,11 +375,13 @@ export function DocumentEditor({
   // The text was saved when the change to another vault began. What would be typed while that vault
   // is read could no longer be saved.
   const leavingVault = useVaultStore(isLeavingVault)
-  // Text that could not be written exists only in one editor. Another editor of the note (a split)
-  // must not write over it, and Source, which would show the older text, waits until it is written.
-  const tabKey = React.useContext(EditorTabKeyContext)
+  // Text that could not be written exists only in the editor it was typed in. An editor of the note
+  // without such text (a split) must not write over it, and Source, which would show the older text,
+  // waits until it is written.
+  const surface = React.useId()
   const unwritten = useUnwrittenEditorText(documentId)
-  const unwrittenElsewhere = unwritten !== null && (unwritten.held || unwritten.tabKey !== tabKey)
+  const showsUnwritten = useShowsUnwrittenText(documentId, surface)
+  const unwrittenElsewhere = unwritten !== null && !showsUnwritten
   const effectiveLocked =
     isLocked ||
     editingPolicy.readOnly ||
@@ -459,9 +463,9 @@ export function DocumentEditor({
   const handleContentChange = (v: string) => {
     if (!document) return
     // Text that was typed before a lock and could not be written until now is still accepted, but
-    // only from the editor that holds it.
+    // only from an editor that holds such text.
     const waiting = unwrittenEditorText(document.id)
-    if (waiting ? waiting.tabKey !== tabKey : effectiveLocked) return
+    if (waiting ? !holdsUnwrittenText(document.id, surface) : effectiveLocked) return
     // A note with mixed line endings is edited in Source only, and the first save writes all of
     // them in one form: the file being replaced must stay recoverable from history.
     if (document.source && hasMixedLineEndings(document.source)) {
@@ -704,62 +708,64 @@ export function DocumentEditor({
   const publishesChrome = touch && !hideNavigation && editorSurfaceOwner === "document"
 
   const editorBody = (
-    <DocumentBody
-      docId={document.id}
-      embedded={isPeekSurface}
-      afterTitle={afterTitle}
-      docTitle={document.title}
-      docPath={document.path}
-      docModified={document.modified}
-      content={content}
-      onContentChange={handleContentChange}
-      onContentDirty={handleContentDirty}
-      onContentClean={handleContentClean}
-      activeLayer={activeLayer}
-      viewMode={effectiveViewMode}
-      onViewModeChange={handleEditorViewModeChange}
-      contentWidth={contentWidth}
-      onContentWidthChange={onContentWidthChange}
-      isLocked={effectiveLocked}
-      onToggleLock={onToggleLock}
-      fileIcon={fileIcon}
-      onFileIconChange={onFileIconChange}
-      editingTitle={editingTitle}
-      onEditingTitleChange={setEditingTitle}
-      onRenameTitle={onRenameTitle}
-      nestedNotes={nestedNotes}
-      notePagesFlag={notePagesFlag}
-      nestedNotesPlacement={nestedNotesPlacement}
-      onNestedNotesPlacementChange={onNestedNotesPlacementChange}
-      onOpenItem={onOpenItem}
-      onOpenNestedNoteInNewTab={onOpenNestedNoteInNewTab}
-      onTagClick={onTagClick}
-      onWikiLinkClick={onWikiLinkClick}
-      resolveWikiLinkTarget={resolveWikiLinkTarget}
-      fetchTransclusion={fetchTransclusion}
-      vault={vault}
-      treeItems={treeItems}
-      canvasValue={canvasValue}
-      canvasEnabled={canvasEnabled}
-      onCanvasChange={onCanvasChange}
-      onOpenCanvasNote={onOpenCanvasNote}
-      sketchValue={sketchValue}
-      sketchEnabled={sketchEnabled}
-      onSketchChange={onSketchChange}
-      onEnableModule={onEnableModule}
-      databaseBody={databaseBody}
-      editorFrame={editorFrame}
-      hasUnterminatedFrontmatter={document.noteProperties?.frontmatterStatus === "unterminated"}
-      editorSelection={editorSelection}
-      onEditorSelectionChange={handleEditorSelectionChange}
-      editorRef={editorRef}
-      viewSession={viewSession}
-      scrollPositionKey={scrollPositionKey}
-      scrollPosition={scrollPosition}
-      onScrollPositionChange={handleScrollPosition}
-      notices={noticesElement}
-      onHistoryChange={touch ? handleHistoryChange : undefined}
-    />
+    <EditorSurfaceContext.Provider value={surface}>
+      <DocumentBody
+        docId={document.id}
+        embedded={isPeekSurface}
+        afterTitle={afterTitle}
+        docTitle={document.title}
+        docPath={document.path}
+        docModified={document.modified}
+        content={content}
+        onContentChange={handleContentChange}
+        onContentDirty={handleContentDirty}
+        onContentClean={handleContentClean}
+        activeLayer={activeLayer}
+        viewMode={effectiveViewMode}
+        onViewModeChange={handleEditorViewModeChange}
+        contentWidth={contentWidth}
+        onContentWidthChange={onContentWidthChange}
+        isLocked={effectiveLocked}
+        onToggleLock={onToggleLock}
+        fileIcon={fileIcon}
+        onFileIconChange={onFileIconChange}
+        editingTitle={editingTitle}
+        onEditingTitleChange={setEditingTitle}
+        onRenameTitle={onRenameTitle}
+        nestedNotes={nestedNotes}
+        notePagesFlag={notePagesFlag}
+        nestedNotesPlacement={nestedNotesPlacement}
+        onNestedNotesPlacementChange={onNestedNotesPlacementChange}
+        onOpenItem={onOpenItem}
+        onOpenNestedNoteInNewTab={onOpenNestedNoteInNewTab}
+        onTagClick={onTagClick}
+        onWikiLinkClick={onWikiLinkClick}
+        resolveWikiLinkTarget={resolveWikiLinkTarget}
+        fetchTransclusion={fetchTransclusion}
+        vault={vault}
+        treeItems={treeItems}
+        canvasValue={canvasValue}
+        canvasEnabled={canvasEnabled}
+        onCanvasChange={onCanvasChange}
+        onOpenCanvasNote={onOpenCanvasNote}
+        sketchValue={sketchValue}
+        sketchEnabled={sketchEnabled}
+        onSketchChange={onSketchChange}
+        onEnableModule={onEnableModule}
+        databaseBody={databaseBody}
+        editorFrame={editorFrame}
+        hasUnterminatedFrontmatter={document.noteProperties?.frontmatterStatus === "unterminated"}
+        editorSelection={editorSelection}
+        onEditorSelectionChange={handleEditorSelectionChange}
+        editorRef={editorRef}
+        viewSession={viewSession}
+        scrollPositionKey={scrollPositionKey}
+        scrollPosition={scrollPosition}
+        onScrollPositionChange={handleScrollPosition}
+        notices={noticesElement}
+        onHistoryChange={touch ? handleHistoryChange : undefined}
+      />
+    </EditorSurfaceContext.Provider>
   )
 
   return (

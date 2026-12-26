@@ -115,6 +115,7 @@ document.open_failed
 document.restore_deleted_failed
 duplicate_database_row
 editor.diagram_failed
+editor.flush_failed
 editor.live_admission_failed
 editor.note_page_link_copy_failed
 editor.serialize_failed

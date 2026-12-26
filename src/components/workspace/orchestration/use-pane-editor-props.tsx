@@ -25,6 +25,7 @@ import { CANONICAL_EMPTY_CANVAS } from "@/lib/canvas-format"
 import { defaultSketchJson, isSketchPath } from "@/lib/sketch-format"
 import { useDocStore, type Document } from "../use-doc-store"
 import { hasUnsavedAutosave } from "../autosave/autosave-lifecycle"
+import { hasUnwrittenEditorText } from "../tiptap/editor-serialization-lifecycle"
 import { useVaultStore } from "../use-vault-store"
 import type { DocumentViewMode } from "../document-editor"
 import {
@@ -362,9 +363,11 @@ export function usePaneEditorProps({
       onContentClean: (sourceDocumentId?: string) => {
         const targetId = sourceDocumentId || tab?.fileId
         // The text is back to what the editor last published, but a save of an earlier edit may
-        // still be queued: the note stays unsaved until it finishes (SAVE-03).
+        // still be queued: the note stays unsaved until it finishes (SAVE-03). So it does while
+        // another editor of the note holds text it could not write.
         if (
           targetId &&
+          !hasUnwrittenEditorText(targetId) &&
           !hasUnsavedAutosave({
             generation: useVaultStore.getState().generation,
             kind: "markdown",

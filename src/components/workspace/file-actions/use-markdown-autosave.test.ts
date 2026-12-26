@@ -15,6 +15,9 @@ import {
   pendingSourceRewriteSnapshot,
   requestSourceRewriteSnapshot,
 } from "../autosave/source-rewrite"
+import { flushEditorSerializations } from "../tiptap/editor-serialization-lifecycle"
+import { mountUnwrittenEditor } from "../tiptap/unwritten-editor.test-support"
+import { useVaultStore } from "../use-vault-store"
 
 describe("useMarkdownAutosave", () => {
   beforeEach(() => {
@@ -372,6 +375,66 @@ describe("useMarkdownAutosave", () => {
     schedule.mockClear()
     publishBurstDraft(doc.id, "late")
     expect(schedule).not.toHaveBeenCalled()
+  })
+
+  it("keeps the note unsaved and its draft while a second pane cannot write (D17)", async () => {
+    const doc: Document = {
+      id: "note-panes",
+      title: "Note",
+      path: "/vault/Note.md",
+      content: "saved",
+      source: "saved",
+      revision: "before",
+      created: "",
+      modified: "",
+      wordCount: 1,
+    }
+    useDocStore.getState().setDoc(doc.id, doc)
+    vi.spyOn(storage, "writeNote").mockResolvedValue({
+      path: doc.path,
+      revision: "after",
+      indexState: "healthy",
+      warnings: [],
+    })
+    vi.spyOn(storage, "getNoteProperties").mockResolvedValue({
+      hasFrontmatter: false,
+      properties: [],
+      customProperties: [],
+    })
+    const discard = vi.spyOn(recoveryDrafts, "discardRecoveryDraft").mockResolvedValue()
+    const { result } = renderHook(() =>
+      useMarkdownAutosave({
+        vault: "/vault",
+        autosaveGeneration: 1,
+        backendGeneration: 1,
+        windowLabel: "main",
+        applyMutationResult: vi.fn(),
+      }),
+    )
+    useVaultStore.setState({ generation: 1 })
+    const first = mountUnwrittenEditor(doc.id, "first")
+    const second = mountUnwrittenEditor(doc.id, "second")
+    const save = async (content: string) => {
+      act(() => result.current.handleContentChange(doc.id, content))
+      await act(() => result.current.autosave.flush(result.current.autosaveKey(doc.id)))
+    }
+    try {
+      flushEditorSerializations()
+      second.broken = false
+      act(() => void flushEditorSerializations())
+      await save("saved while one pane fails")
+      expect(useDocStore.getState().unsavedFileIds.has(doc.id)).toBe(true)
+      expect(discard).not.toHaveBeenCalled()
+
+      first.broken = false
+      act(() => void flushEditorSerializations())
+      await save("saved after both recovered")
+      await vi.waitFor(() => expect(useDocStore.getState().unsavedFileIds.has(doc.id)).toBe(false))
+      expect(discard).toHaveBeenCalled()
+    } finally {
+      first.dispose()
+      second.dispose()
+    }
   })
 
   it("does not mark document unsaved or schedule autosave when content is identical", () => {

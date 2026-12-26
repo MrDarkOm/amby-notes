@@ -14,18 +14,23 @@ import {
 export function mountUnwrittenEditor(noteId: string, text: string) {
   const mark = { generation: useVaultStore.getState().generation, held: false }
   let pending = true
+  // Like the real editor, the mark is set at the first failure and not again.
+  let marked = false
   const settle = () => {
     pending = false
+    marked = false
     clearEditorTextUnwritten(noteId, mark)
   }
   const discard = vi.fn((id: string) => {
     if (id === noteId) settle()
   })
   const unregister = registerEditorSerialization({
+    noteId: () => noteId,
     flush: () => {
       if (!pending) return true
       if (editor.broken) {
-        setEditorTextUnwritten(noteId, mark)
+        if (!marked) setEditorTextUnwritten(noteId, mark)
+        marked = true
         useDocStore.getState().markUnsaved(noteId)
         return false
       }

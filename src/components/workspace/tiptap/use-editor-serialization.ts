@@ -12,6 +12,7 @@ import { useDocStore } from "../use-doc-store"
 import { useVaultStore } from "../use-vault-store"
 import {
   clearEditorTextUnwritten,
+  EditorSurfaceContext,
   EditorTabKeyContext,
   registerEditorSerialization,
   setEditorTextUnwritten,
@@ -44,8 +45,12 @@ interface HeldText {
   release(): void
   /** Another editor shows the text now: the old one must not write or clear anything late. */
   handOver(): void
+  /** Another editor of the note published `content`: the held text stays, on top of it. */
+  rebase(content: string): void
 }
-const heldTexts = new Map<string, HeldText>()
+const heldTexts = new Map<string, HeldText[]>()
+/** The notes being published right now: that change does not replace what other editors hold. */
+const publishingNotes: (string | null)[] = []
 /** Mounted editors; one may be on screen before the editor it replaces goes away. */
 const adopters = new Set<() => void>()
 
@@ -59,6 +64,7 @@ export interface EditorSerializationOptions {
 }
 
 export interface EditorSerialization {
+  noteId(): string | undefined
   /** The Markdown last loaded or published by this editor. */
   currentValue(): string
   /** The person acted on the editor (key, input, paste, cut, drop, undo, an outside control). */
@@ -104,6 +110,8 @@ export function useEditorSerialization(options: EditorSerializationOptions): Edi
   const timerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
   const maxTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
   const documentDirtyRef = React.useRef(false)
+  // The note changed under text this editor could not write: writing it replaces that change.
+  const divergedRef = React.useRef(false)
   const burstDraftRef = React.useRef(false)
   // One request per loaded text: the first save that may rewrite a block's source.
   const rewriteSnapshotRequestedRef = React.useRef(false)
@@ -113,6 +121,9 @@ export function useEditorSerialization(options: EditorSerializationOptions): Edi
   const tabKey = React.useContext(EditorTabKeyContext)
   const tabKeyRef = React.useRef(tabKey)
   tabKeyRef.current = tabKey
+  const surface = React.useContext(EditorSurfaceContext)
+  const surfaceRef = React.useRef(surface)
+  surfaceRef.current = surface
 
   React.useEffect(() => {
     onChangeRef.current = onChange
@@ -145,8 +156,11 @@ export function useEditorSerialization(options: EditorSerializationOptions): Edi
     /** The mark this editor set on its note: its text is not written. */
     let failure: { noteId: string; text: UnwrittenText } | null = null
     const mark = (noteId: string, held: boolean) => {
-      failure = { noteId, text: { generation, tabKey: tabKeyRef.current, held } }
+      const previous = failure
+      const text = { generation, tabKey: tabKeyRef.current, surface: surfaceRef.current, held }
+      failure = { noteId, text }
       setEditorTextUnwritten(noteId, failure.text)
+      if (previous) clearEditorTextUnwritten(previous.noteId, previous.text)
       // A save of older text may have finished since the edit and cleared the mark.
       const docs = useDocStore.getState()
       if (docs.openDocs[noteId]) docs.markUnsaved(noteId)
@@ -214,6 +228,29 @@ export function useEditorSerialization(options: EditorSerializationOptions): Edi
       return write(ed.state.doc)
     }
 
+    const publish = (markdown: string) => {
+      const noteId = noteIdRef.current ?? null
+      publishingNotes.push(noteId)
+      try {
+        onChangeRef.current(markdown)
+      } finally {
+        publishingNotes.pop()
+      }
+      if (!noteId) return
+      const content = useDocStore.getState().openDocs[noteId]?.content
+      if (content !== undefined) {
+        for (const held of heldTexts.get(noteId) ?? []) held.rebase(content)
+      }
+    }
+
+    /** The note holds other text now than the one this editor's unwritten text was typed into. */
+    const diverge = (content: string) => {
+      if (content === valueRef.current) return
+      valueRef.current = content
+      divergedRef.current = true
+      rewriteSnapshotRequestedRef.current = false
+    }
+
     const write = (doc: PMNode) => {
       const result = serialize(doc)
       if (!result) {
@@ -230,14 +267,34 @@ export function useEditorSerialization(options: EditorSerializationOptions): Edi
       }
       // The note holds text the editor would spell differently, and this edit may be the
       // one that rewrites it: the file being replaced must stay recoverable from history.
-      if (composed.mayRewriteSource && noteIdRef.current && !rewriteSnapshotRequestedRef.current) {
+      const rewrites = composed.mayRewriteSource || divergedRef.current
+      if (rewrites && noteIdRef.current && !rewriteSnapshotRequestedRef.current) {
         rewriteSnapshotRequestedRef.current = true
         requestSourceRewriteSnapshot(noteIdRef.current)
+      }
+      const before = {
+        value: valueRef.current,
+        original: originalValueRef.current,
+        burstDraft: burstDraftRef.current,
+        diverged: divergedRef.current,
       }
       valueRef.current = markdown
       originalValueRef.current = markdown
       burstDraftRef.current = false
-      onChangeRef.current(markdown)
+      divergedRef.current = false
+      try {
+        publish(markdown)
+      } catch (error) {
+        logger.error("editor.flush_failed", { errorType: errorType(error) })
+        // Nobody took the text: it is still only here, and the next flush tries again.
+        valueRef.current = before.value
+        originalValueRef.current = before.original
+        burstDraftRef.current = before.burstDraft
+        divergedRef.current = before.diverged
+        documentDirtyRef.current = true
+        setFailed(true)
+        return false
+      }
       // Only now: a note locked meanwhile still accepts text marked as unwritten.
       setFailed(false)
       return true
@@ -246,14 +303,14 @@ export function useEditorSerialization(options: EditorSerializationOptions): Edi
     const hold = (doc: PMNode) => {
       const noteId = failure?.noteId
       if (!noteId) return
-      const value = valueRef.current
       // The person chose other content (a restored version, the file on disk), deleted the note
       // or left the vault: the text is no longer an edit of what the note holds.
       const replaced = () =>
-        leftVault() || useDocStore.getState().openDocs[noteId]?.content !== value
+        leftVault() ||
+        (!publishingNotes.includes(noteId) &&
+          useDocStore.getState().openDocs[noteId]?.content !== valueRef.current)
       if (replaced()) return setFailed(false)
 
-      heldTexts.get(noteId)?.release()
       const dropIfReplaced = () => {
         if (!replaced()) return false
         held.release()
@@ -261,6 +318,7 @@ export function useEditorSerialization(options: EditorSerializationOptions): Edi
         return true
       }
       const unregister = registerEditorSerialization({
+        noteId: () => noteId,
         flush: () => {
           if (dropIfReplaced()) return true
           const written = write(doc)
@@ -279,26 +337,34 @@ export function useEditorSerialization(options: EditorSerializationOptions): Edi
       const held: HeldText = {
         generation,
         doc,
-        value,
+        value: valueRef.current,
         burstDraft: burstDraftRef.current,
         release: () => {
           unregister()
           unsubscribeDocs()
           unsubscribeVault()
-          if (heldTexts.get(noteId) === held) heldTexts.delete(noteId)
+          const left = (heldTexts.get(noteId) ?? []).filter((other) => other !== held)
+          if (left.length > 0) heldTexts.set(noteId, left)
+          else heldTexts.delete(noteId)
         },
         handOver: () => {
           held.release()
           documentDirtyRef.current = false
+          if (failure) clearEditorTextUnwritten(failure.noteId, failure.text)
           failure = null
         },
+        rebase: (content) => {
+          diverge(content)
+          held.value = content
+        },
       }
-      heldTexts.set(noteId, held)
+      heldTexts.set(noteId, [...(heldTexts.get(noteId) ?? []), held])
       mark(noteId, true)
       for (const adoptHeld of [...adopters]) adoptHeld()
     }
 
     return {
+      noteId: () => failure?.noteId ?? noteIdRef.current,
       currentValue: () => valueRef.current,
       markUserIntent: () => {
         userInteractedRef.current = true
@@ -333,8 +399,10 @@ export function useEditorSerialization(options: EditorSerializationOptions): Edi
       },
       adopt: (ed) => {
         const noteId = noteIdRef.current
-        const held = noteId ? heldTexts.get(noteId) : undefined
-        if (!held || held.generation !== generation || held.value !== valueRef.current) return
+        const held = (noteId ? heldTexts.get(noteId) : undefined)
+          ?.filter((text) => text.generation === generation && text.value === valueRef.current)
+          .pop()
+        if (!held) return
         if (documentDirtyRef.current || ed.isDestroyed) return
         try {
           // Not checked against the schema: what cannot be written may be just what fails there.
@@ -357,6 +425,13 @@ export function useEditorSerialization(options: EditorSerializationOptions): Edi
       },
       acceptExternalValue: (next) => {
         if (next === valueRef.current) return false
+        // Text that could not be written exists only here: the editor keeps it. Every deliberate
+        // replacement discards it first or is refused while it is there.
+        if (failure) {
+          diverge(next)
+          return false
+        }
+        divergedRef.current = false
         userInteractedRef.current = false
         documentDirtyRef.current = false
         setFailed(false)
@@ -410,6 +485,7 @@ export function useEditorSerializationLifecycle(
   React.useEffect(() => {
     if (!editor || editor.isDestroyed) return
     return registerEditorSerialization({
+      noteId: () => serialization.noteId(),
       flush: () => serialization.flush(editor),
       discard: (noteId) => {
         if (serialization.discard(noteId)) showText?.(serialization.currentValue())

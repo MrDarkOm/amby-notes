@@ -15,9 +15,11 @@ import { useDocStore } from "../use-doc-store"
 import { useVaultStore } from "../use-vault-store"
 import {
   discardEditorText,
+  EditorSurfaceContext,
   EditorTabKeyContext,
   flushEditorSerializations,
   flushEditorsOfTab,
+  flushNoteText,
   hasUnwrittenEditorText,
   unwrittenEditorText,
 } from "./editor-serialization-lifecycle"
@@ -60,9 +62,13 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-function setup(value: string, noteId?: string, tabKey?: string) {
+function setup(value: string, noteId?: string, tabKey?: string, surface?: string) {
   const wrapper = ({ children }: { children: React.ReactNode }) =>
-    React.createElement(EditorTabKeyContext.Provider, { value: tabKey }, children)
+    React.createElement(
+      EditorSurfaceContext.Provider,
+      { value: surface },
+      React.createElement(EditorTabKeyContext.Provider, { value: tabKey }, children),
+    )
   const onChange = vi.fn()
   const onContentDirty = vi.fn()
   const onContentClean = vi.fn()
@@ -335,6 +341,9 @@ it("says a note that cannot be written is not saved, and keeps it unsaved until 
   act(() => serialization().markUserIntent())
   insert("!")
   expect(() => flushEditorSerializations()).not.toThrow()
+  // The failure belongs to this note and to no other.
+  expect(flushNoteText("note")).toBe(false)
+  expect(flushNoteText("other")).toBe(true)
 
   expect(useNoteNoticesStore.getState().saveFailed.note).toBe(true)
   expect(onContentDirty).toHaveBeenCalled()
@@ -524,4 +533,170 @@ it("discards unwritten text of one note, mounted or held, only on request (D14)"
   expect(flushEditorSerializations()).toBe(true)
   expect(held.onChange).not.toHaveBeenCalled()
   expect(hasUnwrittenEditorText("note")).toBe(false)
+})
+
+/** Two panes of one note, both holding text that could not be written. */
+function failInTwoPanes() {
+  openDoc("note", "Hello")
+  const first = setup("Hello", "note", "tab-1")
+  const second = setup("Hello", "note", "tab-2")
+  serializer.broken = true
+  for (const [pane, typed] of [
+    [first, "1"],
+    [second, "2"],
+  ] as const) {
+    act(() => pane.serialization().markUserIntent())
+    pane.insert(typed)
+  }
+  act(() => void flushEditorSerializations())
+  return { first, second }
+}
+
+/** Writes the text of one pane only; the other serializer still fails. */
+function recover(pane: ReturnType<typeof setup>) {
+  serializer.broken = false
+  act(() => void expect(pane.serialization().flush(pane.editor)).toBe(true))
+  serializer.broken = true
+}
+
+it.each(["first", "second"] as const)(
+  "stays unwritten until both failing panes recover, the %s one first (D17)",
+  (order) => {
+    const panes = failInTwoPanes()
+    const earlier = panes[order]
+    const later = order === "first" ? panes.second : panes.first
+
+    recover(earlier)
+    expect(hasUnwrittenEditorText("note")).toBe(true)
+    expect(useNoteNoticesStore.getState().saveFailed.note).toBe(true)
+
+    recover(later)
+    expect(hasUnwrittenEditorText("note")).toBe(false)
+    expect(useNoteNoticesStore.getState().saveFailed.note).toBeUndefined()
+  },
+)
+
+it("keeps the unwritten text of a pane when the other pane publishes (D17)", () => {
+  const { first, second } = failInTwoPanes()
+  recover(first)
+
+  // The other pane's text reaches this editor as its new value.
+  second.rerender({ value: "H1ello" })
+  act(() => {
+    if (second.serialization().acceptExternalValue("H1ello")) throw new Error("text replaced")
+  })
+  expect(second.serialization().currentValue()).toBe("H1ello")
+  expect(hasUnwrittenEditorText("note")).toBe(true)
+
+  serializer.broken = false
+  act(() => void flushEditorSerializations())
+  expect(second.onChange).toHaveBeenCalledExactlyOnceWith("H2ello")
+  // The replaced text of the other pane goes to History with that save.
+  expect(pendingSourceRewriteSnapshot("note")).toBeDefined()
+  expect(hasUnwrittenEditorText("note")).toBe(false)
+})
+
+it("keeps the held text of a closed pane when the other pane publishes (D17)", () => {
+  const { first, second } = failInTwoPanes()
+  second.lifecycle.unmount()
+  first.onChange.mockImplementation((content: string) =>
+    useDocStore.getState().patchDoc("note", { content }),
+  )
+  recover(first)
+  expect(useDocStore.getState().openDocs.note.content).toBe("H1ello")
+  expect(hasUnwrittenEditorText("note")).toBe(true)
+
+  serializer.broken = false
+  act(() => void flushEditorSerializations())
+  expect(second.onChange).toHaveBeenCalledExactlyOnceWith("H2ello")
+  expect(hasUnwrittenEditorText("note")).toBe(false)
+})
+
+it("keeps the text of both panes when both are closed (D17)", () => {
+  const { first, second } = failInTwoPanes()
+  first.lifecycle.unmount()
+  second.lifecycle.unmount()
+
+  serializer.broken = false
+  act(() => void flushEditorSerializations())
+  expect(first.onChange).toHaveBeenCalledExactlyOnceWith("H1ello")
+  expect(second.onChange).toHaveBeenCalledExactlyOnceWith("H2ello")
+  expect(hasUnwrittenEditorText("note")).toBe(false)
+})
+
+it("names the note of its failure, not the one it was given since (D17)", () => {
+  openDoc("note", "Hello")
+  const onChange = vi.fn()
+  const hook = renderHook(
+    ({ noteId }) => useEditorSerialization({ value: "Hello", noteId, onChange }),
+    { initialProps: { noteId: "note" } },
+  )
+  const editor = new Editor({
+    element: document.createElement("div"),
+    extensions: buildExtensions({ placeholder: "Start", callbacks: { current: {} as never } }),
+    content: markdownToDoc("Hello"),
+    onTransaction: ({ transaction }) => hook.result.current.handleTransaction(transaction),
+    onUpdate: ({ editor: ed, transaction }) => hook.result.current.handleUpdate(ed, transaction),
+  })
+  editors.push(editor)
+  serializer.broken = true
+  act(() => hook.result.current.markUserIntent())
+  act(() => editor.view.dispatch(editor.state.tr.insertText("!", 2)))
+  act(() => void hook.result.current.flush(editor))
+  hook.rerender({ noteId: "other" })
+  expect(hook.result.current.noteId()).toBe("note")
+  // This editor has no lifecycle to take its mark back.
+  serializer.broken = false
+  act(() => void hook.result.current.flush(editor))
+})
+
+it("stays dirty, marked and retryable when publishing throws (D17)", () => {
+  openDoc("note", "Hello")
+  const pane = setup("Hello", "note")
+  pane.onChange.mockImplementationOnce(() => {
+    throw new Error("refused")
+  })
+  act(() => pane.serialization().markUserIntent())
+  pane.insert("!")
+
+  act(() => void expect(pane.serialization().flush(pane.editor)).toBe(false))
+  expect(pane.serialization().currentValue()).toBe("Hello")
+  expect(hasUnwrittenEditorText("note")).toBe(true)
+  expect(useNoteNoticesStore.getState().saveFailed.note).toBe(true)
+
+  act(() => void expect(pane.serialization().flush(pane.editor)).toBe(true))
+  expect(pane.onChange).toHaveBeenLastCalledWith("H!ello")
+  expect(hasUnwrittenEditorText("note")).toBe(false)
+  expect(useNoteNoticesStore.getState().saveFailed.note).toBeUndefined()
+})
+
+it("keeps held text through a publish that causes another publish (D17)", () => {
+  const { first, second } = failInTwoPanes()
+  second.lifecycle.unmount()
+  openDoc("other", "Other")
+  const other = setup("Other", "other")
+  serializer.broken = false
+  act(() => other.serialization().markUserIntent())
+  other.insert("!")
+  first.onChange.mockImplementation((content: string) => {
+    // Publishing one note may publish another one before its own text is in the store.
+    other.serialization().flush(other.editor)
+    useDocStore.getState().patchDoc("note", { content })
+  })
+
+  act(() => void first.serialization().flush(first.editor))
+  expect(other.onChange).toHaveBeenCalledOnce()
+  expect(hasUnwrittenEditorText("note")).toBe(true)
+  act(() => void flushEditorSerializations())
+  expect(second.onChange).toHaveBeenCalledExactlyOnceWith("H2ello")
+})
+
+it("marks its text with the note editor it belongs to (D17)", () => {
+  openDoc("note", "Hello")
+  const pane = setup("Hello", "note", undefined, "surface-1")
+  serializer.broken = true
+  act(() => pane.serialization().markUserIntent())
+  pane.insert("!")
+  act(() => void flushEditorSerializations())
+  expect(unwrittenEditorText("note")).toMatchObject({ surface: "surface-1" })
 })

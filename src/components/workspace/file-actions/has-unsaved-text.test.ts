@@ -60,6 +60,29 @@ describe("unsaved text before a deletion", () => {
     }
   })
 
+  it("counts the text of a second pane after the first one recovered (D17)", async () => {
+    onDisk("typed")
+    const first = mountUnwrittenEditor("n1", "typed")
+    const second = mountUnwrittenEditor("n1", "other")
+    try {
+      await expect(check()).resolves.toBe(true)
+      second.broken = false
+      await check()
+      // The first pane still holds its text, though the file has all the buffer holds.
+      useDocStore.setState({ unsavedFileIds: new Set() })
+      onDisk("other")
+      await expect(check()).resolves.toBe(true)
+      first.broken = false
+      await check()
+      useDocStore.getState().patchDoc("n1", { content: "typed" })
+      onDisk("typed")
+      await expect(check()).resolves.toBe(false)
+    } finally {
+      first.dispose()
+      second.dispose()
+    }
+  })
+
   it("counts a sketch save that did not reach its file", async () => {
     useDocStore.getState().markUnsaved("n1")
     onDisk("text")
