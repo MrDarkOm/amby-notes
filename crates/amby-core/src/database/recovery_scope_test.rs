@@ -356,6 +356,12 @@ fn blocked_relation_value_journal_for_a_and_b_keeps_c_writable_and_recovers_late
     assert_eq!(fs::read(&a.row_path).unwrap(), a_post);
     assert_eq!(fs::read(&b.row_path).unwrap(), b_post);
 
+    // The Archive panel and the database page are told which databases by ID, not only by name.
+    let issues = crate::recovery_issues::list(&vault.root);
+    let mut expected = vec![a.id.clone(), b.id.clone()];
+    expected.sort();
+    assert_eq!(issues[0].database_ids, expected);
+
     // Every write family is refused for A and B.
     for (db, rel_id) in [(&a, &a_rel), (&b, &b_rel)] {
         let value_err = apply_value_batch_typed(

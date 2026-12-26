@@ -1402,6 +1402,12 @@ export const fr = {
     open: "Ouvrir la base de données",
   },
   databaseWorkspace: {
+    recoveryHold: {
+      unfinished:
+        "Cette base est en lecture seule : une modification précédente n'a pas été terminée. Ses données sont conservées ; relancez la récupération dans l'archive.",
+      unreadable:
+        "Les bases sont en lecture seule : l'enregistrement d'une modification inachevée est illisible. Vos données sont conservées ; ouvrez l'archive pour le voir.",
+    },
     notFound: "Base de données introuvable",
     changeIcon: "Changer l’icône",
     renameTitle: "Renommer la base de données",

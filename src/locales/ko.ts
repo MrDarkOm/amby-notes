@@ -1348,6 +1348,12 @@ export const ko = {
     open: "데이터베이스 열기",
   },
   databaseWorkspace: {
+    recoveryHold: {
+      unfinished:
+        "이 데이터베이스는 읽기 전용입니다. 이전 변경이 완료되지 않았습니다. 데이터는 그대로이니 보관함에서 복구를 다시 시도하세요.",
+      unreadable:
+        "데이터베이스가 읽기 전용입니다. 완료되지 않은 변경의 기록을 읽을 수 없습니다. 데이터는 그대로이니 보관함을 열어 확인하세요.",
+    },
     notFound: "데이터베이스를 찾을 수 없습니다",
     changeIcon: "아이콘 변경",
     renameTitle: "데이터베이스 이름 바꾸기",

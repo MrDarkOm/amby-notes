@@ -1358,6 +1358,12 @@ export const en = {
     open: "Open database",
   },
   databaseWorkspace: {
+    recoveryHold: {
+      unfinished:
+        "This database is read-only: an earlier change to it was not finished. Its data is kept; try the recovery again in the archive.",
+      unreadable:
+        "Databases are read-only: the record of an unfinished change cannot be read. Your data is kept; open the archive to see it.",
+    },
     notFound: "Database not found",
     changeIcon: "Change icon",
     renameTitle: "Rename database",

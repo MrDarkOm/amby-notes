@@ -1394,6 +1394,12 @@ export const es = {
     open: "Abrir base de datos",
   },
   databaseWorkspace: {
+    recoveryHold: {
+      unfinished:
+        "Esta base de datos es de solo lectura: un cambio anterior no se terminó. Sus datos se conservan; repita la recuperación en el archivo.",
+      unreadable:
+        "Las bases de datos son de solo lectura: no se puede leer el registro de un cambio sin terminar. Sus datos se conservan; abra el archivo para verlo.",
+    },
     notFound: "No se encontró la base de datos",
     changeIcon: "Cambiar icono",
     renameTitle: "Renombrar base de datos",

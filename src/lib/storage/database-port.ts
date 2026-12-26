@@ -136,9 +136,22 @@ export interface DatabasePort {
   getDatabaseHistoryStatus(databaseId: string): Promise<DatabaseHistoryStatus>
 }
 
+const recoveryRefusals = new Set<() => void>()
+
+/** Hears that a database write was refused because an unfinished recovery holds the database. */
+export function onRecoveryRefusal(listener: () => void): () => void {
+  recoveryRefusals.add(listener)
+  return () => {
+    recoveryRefusals.delete(listener)
+  }
+}
+
 /** Convert typed domain errors while keeping transport failures untouched. */
 export function unwrapDatabaseCommand<T>(result: Result<T, DatabaseError>): T {
   if (result.status === "ok") return result.data
+  if (result.error.kind === "failed" && result.error.reason === "recovery_required") {
+    for (const listener of recoveryRefusals) listener()
+  }
   throw new DatabaseOperationError(
     result.error.kind,
     databaseErrorMessage(result.error),

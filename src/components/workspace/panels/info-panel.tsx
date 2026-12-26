@@ -14,6 +14,7 @@ import {
   type DatabasePropertySummary,
 } from "@/lib/storage"
 import type { PanelRenderProps } from "../panel-registry"
+import { useRecoveryHold } from "../database/recovery-hold"
 import { createRelationTargetRow, usePropertyMutation } from "../database/use-property-mutation"
 import { useHiddenDatabasePropertyIds } from "@/lib/modules/host"
 import { useDatabaseStore } from "../database/database-store"
@@ -120,10 +121,16 @@ export function InfoPanel({
   const contextKind = properties?.kind
   const contextScope = React.useRef({ noteId: contextNoteId, generation: vaultGeneration })
   contextScope.current = { noteId: contextNoteId, generation: vaultGeneration }
-  const noteDatabaseContext =
+  const loadedContext =
     noteContextState?.noteId === contextNoteId && noteContextState?.generation === vaultGeneration
       ? noteContextState.context
       : null
+  // Held by an unfinished recovery: every guard of a locked database applies.
+  const contextHold = useRecoveryHold(loadedContext?.databaseId)
+  const noteDatabaseContext = React.useMemo(
+    () => (loadedContext && contextHold ? { ...loadedContext, locked: true } : loadedContext),
+    [contextHold, loadedContext],
+  )
   const hiddenPropertyIds = useHiddenDatabasePropertyIds(noteDatabaseContext?.databaseId ?? null)
   const setNoteDatabaseContext = React.useCallback(
     (next: React.SetStateAction<DatabaseNoteContext | null>) => {

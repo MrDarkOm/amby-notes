@@ -1361,6 +1361,12 @@ export const tr = {
     open: "Veritabanını aç",
   },
   databaseWorkspace: {
+    recoveryHold: {
+      unfinished:
+        "Bu veritabanı salt okunur: önceki bir değişiklik tamamlanmadı. Verileri korunuyor; kurtarmayı arşivde yeniden deneyin.",
+      unreadable:
+        "Veritabanları salt okunur: tamamlanmamış bir değişikliğin kaydı okunamıyor. Verileriniz korunuyor; görmek için arşivi açın.",
+    },
     notFound: "Veritabanı bulunamadı",
     changeIcon: "Simgeyi değiştir",
     renameTitle: "Veritabanını yeniden adlandır",

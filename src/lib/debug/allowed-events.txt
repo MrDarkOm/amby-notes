@@ -76,6 +76,7 @@ database.mutate_view_failed
 database.projection_rebuild_failed
 database.query
 database.rebuild
+database.recovery_hold_failed
 database.redo_failed
 database.refresh
 database.rename_property

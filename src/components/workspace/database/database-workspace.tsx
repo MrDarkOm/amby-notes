@@ -58,6 +58,8 @@ import { ViewIcon } from "./view-icon"
 import { useSelectedView } from "./use-selected-view"
 import { useViewDisplayModes } from "./use-view-display-modes"
 import { useToolbarLayout } from "./use-toolbar-layout"
+import { useRecoveryHold } from "./recovery-hold"
+import { RecoveryHoldNotice } from "./recovery-hold-notice"
 import { useDatabaseHistory } from "./use-database-history"
 import { useDatabaseTitle } from "./use-database-title"
 import { useDatabaseViewActions } from "./use-database-view-actions"
@@ -202,7 +204,10 @@ export function DatabaseWorkspace({
   const setIcon = useViewStateStore((state) => state.setIcon)
   const [isLockedStub, setIsLockedStub] = React.useState(false)
   // Phone databases are read-only lists and cards (docs/road/android-screen-inventory.md).
-  const readOnly = useEditorSurfaceProfile() === "touch"
+  const phone = useEditorSurfaceProfile() === "touch"
+  // A database held by an unfinished recovery is read the same way, on any screen.
+  const recoveryHold = useRecoveryHold(database?.databaseId ?? databaseId)
+  const readOnly = phone || recoveryHold !== null
   const isDatabaseLocked =
     readOnly ||
     Boolean(propIsLocked !== undefined ? propIsLocked : database?.locked || isLockedStub)
@@ -790,7 +795,7 @@ export function DatabaseWorkspace({
                 title={title}
               />
             )}
-            {hideHeader ? (
+            {hideHeader && recoveryHold ? null : hideHeader ? (
               <DatabaseSettingsToggle
                 toolbarHost={toolbarHost}
                 queryPanel={queryPanel}
@@ -892,6 +897,7 @@ export function DatabaseWorkspace({
               </div>
             )}
           </div>
+          {recoveryHold && <RecoveryHoldNotice hold={recoveryHold} />}
           {mutationError && !dialogOpen && (
             <NoticeShell
               level="warning"
@@ -923,7 +929,7 @@ export function DatabaseWorkspace({
             retry={retry}
             // On the phone a record opens as a page: the peek has no room and no way out,
             // and Back returns to the database.
-            openRow={readOnly && onOpenNote ? (row) => onOpenNote(row.noteId) : handleRowSelect}
+            openRow={phone && onOpenNote ? (row) => onOpenNote(row.noteId) : handleRowSelect}
             rowMenu={rowMenu}
             rowReorder={rowReorder}
             isDatabaseLocked={isDatabaseLocked}
@@ -942,7 +948,7 @@ export function DatabaseWorkspace({
             handleOpenNote={handleOpenNote}
             handleCreateRelationRow={handleCreateRelationRow}
             titleColumnName={titleColumnName}
-            onTitleColumnNameChange={onTitleColumnNameChange}
+            onTitleColumnNameChange={readOnly ? undefined : onTitleColumnNameChange}
             persistPropertyName={persistPropertyName}
             persistPropertyType={persistPropertyType}
             computedErrors={computedErrors}
@@ -1039,7 +1045,7 @@ export function DatabaseWorkspace({
           onCreate={() => void createProperty()}
         />
         <DatabaseSettingsOverlay
-          settingsOpen={settingsOpen}
+          settingsOpen={settingsOpen && !readOnly}
           settingsPanelTop={settingsPanelTop}
           settingsFocusSignal={settingsFocusSignal}
           hideHeader={hideHeader}
@@ -1082,8 +1088,9 @@ export function DatabaseWorkspace({
         />
 
         {/* Nothing in it works read-only, and the phone islands cover it. */}
-        {readOnly ? null : (
+        {phone ? null : (
           <DatabaseFloatingToolbar
+            lockDisabled={recoveryHold !== null}
             rowCount={activeHost?.totalCount ?? displayRows.length}
             propertyCount={database?.properties.length ?? 0}
             isDatabaseLocked={isDatabaseLocked}

@@ -76,6 +76,8 @@
 
 ## Fixes
 
+- **A database that is being recovered no longer looks editable** — When an unfinished change keeps a database read-only, its page and its linked views inside notes now say so, lead to the archive, and offer nothing that would change it; the lock button cannot override this. As soon as "Try again" in the archive succeeds, the database can be edited again without restarting.
+
 - **Faster databases with renamed properties** — When a Select or Multi-select property had been renamed, Amby counted every value of it as a conflict in the background. No value was changed, but large databases opened and searched much more slowly. These false conflicts are gone, and existing vaults need no action.
 
 - **Secure connections on Android** — sync with a server, AI, the plugin store and page titles never got an answer over HTTPS on Android. They now use the certificate store of the phone.

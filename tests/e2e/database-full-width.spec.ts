@@ -596,3 +596,17 @@ test("row titles are whole and a chart with many groups stays usable at 720px", 
   expect(await clippedBy(last)).toEqual([])
   await shot("d12-chart-end-dark")
 })
+
+test("a database held by an unfinished recovery says so and offers no edit at 640px", async ({
+  page,
+}) => {
+  await openWideDatabase(page, { width: 640, height: 800, heldByRecovery: true })
+  const notice = page.getByTestId("database-recovery-hold")
+  await expect(notice).toContainText(t.databaseWorkspace.recoveryHold.unfinished)
+  await expect(
+    notice.getByRole("button", { name: t.notices.app.recoveryBlockedDatabases.openArchive }),
+  ).toBeVisible()
+  await expect(page.getByRole("button", { name: t.databaseWorkspace.newPage })).toHaveCount(0)
+  await expect(page.getByRole("button", { name: t.docEditor.editMode }).first()).toBeDisabled()
+  await expectNoUnmockedCommands(page)
+})

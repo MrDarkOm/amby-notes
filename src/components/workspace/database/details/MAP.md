@@ -79,3 +79,5 @@ linked-reference, clipboard, layout and editor-lease tests for the changed conce
 [Layout upgrade](../use-database-layout-upgrade.ts): read-only startup scan, explicit backed-up conversion in the centre.
 
 [use-layers.ts](../../use-layers.ts) rereads layers after moves/catalog invalidation and rejects superseded reads.
+
+**Read-only after an unfinished recovery** — [recovery-hold.ts](../recovery-hold.ts) reads `list_recovery_issues` once per vault opening (again after a refused write, a retry in the Archive panel, or focus while held) and matches by database ID. The database page treats a hold like the phone view (`readOnly`), shows [recovery-hold-notice.tsx](../recovery-hold-notice.tsx) and disables the lock button without touching its stored state; a linked view keeps its own settings (they belong to the note) but offers no change of records; the info panel treats the database as locked.

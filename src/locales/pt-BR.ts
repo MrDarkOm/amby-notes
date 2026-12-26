@@ -1386,6 +1386,12 @@ export const ptBR = {
     open: "Abrir banco de dados",
   },
   databaseWorkspace: {
+    recoveryHold: {
+      unfinished:
+        "Este banco de dados é somente leitura: uma alteração anterior não foi concluída. Os dados foram mantidos; tente a recuperação novamente no arquivo morto.",
+      unreadable:
+        "Os bancos de dados são somente leitura: não é possível ler o registro de uma alteração inacabada. Seus dados foram mantidos; abra o arquivo morto para vê-lo.",
+    },
     notFound: "Banco de dados não encontrado",
     changeIcon: "Alterar ícone",
     renameTitle: "Renomear banco de dados",

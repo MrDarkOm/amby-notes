@@ -1408,6 +1408,12 @@ export const de = {
     open: "Datenbank öffnen",
   },
   databaseWorkspace: {
+    recoveryHold: {
+      unfinished:
+        "Diese Datenbank ist schreibgeschützt: Eine frühere Änderung wurde nicht abgeschlossen. Die Daten bleiben erhalten; wiederholen Sie die Wiederherstellung im Archiv.",
+      unreadable:
+        "Datenbanken sind schreibgeschützt: Der Eintrag zu einer unvollendeten Änderung ist nicht lesbar. Ihre Daten bleiben erhalten; öffnen Sie das Archiv, um ihn zu sehen.",
+    },
     notFound: "Datenbank nicht gefunden",
     changeIcon: "Symbol ändern",
     renameTitle: "Datenbank umbenennen",

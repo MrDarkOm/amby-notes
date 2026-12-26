@@ -1390,6 +1390,12 @@ export const it = {
     open: "Apri database",
   },
   databaseWorkspace: {
+    recoveryHold: {
+      unfinished:
+        "Questo database è di sola lettura: una modifica precedente non è stata completata. I dati sono conservati; riprova il ripristino nell'archivio.",
+      unreadable:
+        "I database sono di sola lettura: la registrazione di una modifica incompleta non è leggibile. I tuoi dati sono conservati; apri l'archivio per vederla.",
+    },
     notFound: "Database non trovato",
     changeIcon: "Cambia icona",
     renameTitle: "Rinomina database",

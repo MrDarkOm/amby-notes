@@ -271,7 +271,13 @@ const GLOBAL_FILES = {
 /** Installs the shell before the app starts and opens the app. */
 export async function openWideDatabase(
   page: Page,
-  options: { contentWidth?: "normal" | "full"; width?: number; height?: number } = {},
+  options: {
+    /** An unfinished recovery holds the database. */
+    heldByRecovery?: boolean
+    contentWidth?: "normal" | "full"
+    width?: number
+    height?: number
+  } = {},
 ) {
   await page.route(
     (url) => url.hostname !== "localhost",
@@ -290,7 +296,7 @@ export async function openWideDatabase(
     closedTreeIds: [],
   }
   await page.addInitScript(
-    ({ seed, files, session, pageSize, vaultPath, databaseId }) => {
+    ({ seed, files, session, pageSize, vaultPath, databaseId, held }) => {
       type Handler = (args: Record<string, unknown>) => unknown
       const unmocked: string[] = []
       const queryLog: Window["__ambyQueryLog"] = []
@@ -727,6 +733,22 @@ export async function openWideDatabase(
           favorites: [],
         }),
         scan_database_layout_upgrade: (): { candidates: never[] } => ({ candidates: [] }),
+        list_recovery_issues: () =>
+          held
+            ? [
+                {
+                  id: "j",
+                  kind: "blocking",
+                  operation: "relationValue",
+                  unreadable: false,
+                  databases: [],
+                  databaseIds: [databaseId],
+                  allDatabases: false,
+                  location: ".amby/recovery/database_relations/op.json",
+                  savedAtMs: null,
+                },
+              ]
+            : [],
       }
 
       let callbackId = 1
@@ -760,6 +782,7 @@ export async function openWideDatabase(
       pageSize: PAGE_SIZE,
       vaultPath: VAULT_PATH,
       databaseId: DB_ID,
+      held: Boolean(options.heldByRecovery),
     },
   )
   await page.goto("/")

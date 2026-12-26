@@ -1297,6 +1297,10 @@ export const zhCN = {
     open: "打开数据库",
   },
   databaseWorkspace: {
+    recoveryHold: {
+      unfinished: "此数据库为只读：之前的一项更改未完成。数据已保留，请在归档中重试恢复。",
+      unreadable: "数据库为只读：未完成更改的记录无法读取。数据已保留，请打开归档查看。",
+    },
     notFound: "未找到数据库",
     changeIcon: "更换图标",
     renameTitle: "重命名数据库",

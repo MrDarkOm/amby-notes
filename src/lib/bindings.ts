@@ -2819,6 +2819,8 @@ export type RecoveryIssue = {
 	unreadable: boolean,
 	/**  Names of the databases it holds; empty with `all_databases`. */
 	databases: string[],
+	/**  Their IDs, the ones the interface matches by; empty with `all_databases`. */
+	databaseIds: string[],
 	allDatabases: boolean,
 	/**  The vault-relative path of the journal (or of its backups when only they are left). */
 	location: string,

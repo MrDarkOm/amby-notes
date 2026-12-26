@@ -1382,6 +1382,12 @@ export const pl = {
     open: "Otwórz bazę danych",
   },
   databaseWorkspace: {
+    recoveryHold: {
+      unfinished:
+        "Ta baza jest tylko do odczytu: wcześniejsza zmiana nie została ukończona. Dane są zachowane; ponów odzyskiwanie w archiwum.",
+      unreadable:
+        "Bazy są tylko do odczytu: nie można odczytać zapisu nieukończonej zmiany. Twoje dane są zachowane; otwórz archiwum, aby go zobaczyć.",
+    },
     notFound: "Nie znaleziono bazy danych",
     changeIcon: "Zmień ikonę",
     renameTitle: "Zmień nazwę bazy danych",
