@@ -70,6 +70,8 @@
 
 ## Fixes
 
+- **App icon on Linux** — Going back to the default icon now restores the icon your launcher had before, including one you set yourself. Your other launcher edits and the icons of its actions stay as they are.
+
 - **Workshop installation checks** — The browser test now verifies that the Workshop tree button appears on installation and disappears on removal.
 
 - **Android crash recovery** — Amby starts saving a recovery draft as soon as the editor sends the Markdown. Discarding a draft also waits for a pending replacement so it does not reappear after restart.

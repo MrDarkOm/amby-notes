@@ -34,6 +34,9 @@ use tauri::Manager;
 
 use crate::app_data;
 
+#[cfg(any(target_os = "linux", test))]
+mod desktop_entry;
+
 const CONFIG_FILE: &str = "app-icon.json";
 const CUSTOM_DESKTOP_PNG: &str = "custom-desktop.png";
 const CUSTOM_MACOS_PNG: &str = "custom-macos.png";
@@ -315,7 +318,7 @@ pub(crate) fn cache_bust_tag(active: AppIconId, tone: ResolvedThemeTone, bytes: 
     format!("{kind}-{tone_str}-{short}")
 }
 
-#[cfg(any(target_os = "windows", target_os = "linux"))]
+#[cfg(any(target_os = "windows", target_os = "linux", test))]
 fn cleanup_prefixed_files(dir: &Path, prefix: &str, suffix: &str, keep_name: Option<&str>) {
     let Ok(entries) = fs::read_dir(dir) else {
         return;
@@ -573,66 +576,20 @@ fn apply_linux_persistent_desktop_entry(
         return AppIconPersistenceStatus::RuntimeOnly;
     };
 
-    let apps_icons_dir = data_home
-        .join("icons")
-        .join("hicolor")
-        .join("512x512")
-        .join("apps");
-    let apps_dir = data_home.join("applications");
-
-    let candidate_names = ["amby-notes.desktop", "amby.desktop", "Amby.desktop"];
-    let source_desktop = candidate_names.iter().find_map(|name| {
-        [
-            apps_dir.join(name),
-            PathBuf::from("/usr/share/applications").join(name),
-            PathBuf::from("/usr/local/share/applications").join(name),
-        ]
-        .into_iter()
-        .find(|p| p.is_file())
-        .map(|path| (name, path))
-    });
-
+    let system_dirs = [
+        PathBuf::from("/usr/share/applications"),
+        PathBuf::from("/usr/local/share/applications"),
+    ];
     if is_native_bundle_default(active, tone) {
-        cleanup_prefixed_files(&apps_icons_dir, "amby-notes-icon-", ".png", None);
-        for name in candidate_names {
-            let user_desktop = apps_dir.join(name);
-            if user_desktop.is_file() {
-                if let Ok(content) = fs::read_to_string(&user_desktop) {
-                    if content.contains("Icon=amby-notes-icon-") {
-                        let restored = replace_desktop_icon_line(&content, "amby-notes");
-                        let _ = write_atomic(&user_desktop, restored.as_bytes());
-                    }
-                }
-            }
-        }
-        return AppIconPersistenceStatus::Applied;
+        return desktop_entry::reset(&data_home, &system_dirs);
     }
-
     let icon_stem = format!(
         "amby-notes-icon-{}",
         cache_bust_tag(active, tone, png_bytes)
     );
-    let icon_file = format!("{icon_stem}.png");
-    let icon_path = apps_icons_dir.join(&icon_file);
-    if write_atomic(&icon_path, png_bytes).is_err() {
-        return AppIconPersistenceStatus::PermissionDenied;
-    }
-    cleanup_prefixed_files(
-        &apps_icons_dir,
-        "amby-notes-icon-",
-        ".png",
-        Some(&icon_file),
-    );
-
-    let Some((desktop_name, source_path)) = source_desktop else {
-        return AppIconPersistenceStatus::RuntimeOnly;
-    };
-    let Ok(content) = fs::read_to_string(&source_path) else {
-        return AppIconPersistenceStatus::PermissionDenied;
-    };
-    let updated = replace_desktop_icon_line(&content, &icon_stem);
-    if write_atomic(&apps_dir.join(desktop_name), updated.as_bytes()).is_err() {
-        return AppIconPersistenceStatus::PermissionDenied;
+    let status = desktop_entry::apply(&data_home, &system_dirs, &icon_stem, png_bytes);
+    if status != AppIconPersistenceStatus::Applied {
+        return status;
     }
 
     let _ = std::process::Command::new("gtk-update-icon-cache")
@@ -640,34 +597,10 @@ fn apply_linux_persistent_desktop_entry(
         .arg(data_home.join("icons").join("hicolor"))
         .status();
     let _ = std::process::Command::new("update-desktop-database")
-        .arg(&apps_dir)
+        .arg(data_home.join("applications"))
         .status();
 
-    AppIconPersistenceStatus::Applied
-}
-
-#[cfg(any(target_os = "linux", test))]
-pub(crate) fn replace_desktop_icon_line(content: &str, icon_value: &str) -> String {
-    let mut replaced = false;
-    let mut lines: Vec<String> = content
-        .lines()
-        .map(|line| {
-            if !replaced && line.starts_with("Icon=") {
-                replaced = true;
-                format!("Icon={icon_value}")
-            } else {
-                line.to_string()
-            }
-        })
-        .collect();
-    if !replaced {
-        lines.push(format!("Icon={icon_value}"));
-    }
-    let mut out = lines.join("\n");
-    if content.ends_with('\n') {
-        out.push('\n');
-    }
-    out
+    status
 }
 
 #[cfg(desktop)]
@@ -1033,11 +966,10 @@ pub fn clear_custom_icon(app: &tauri::AppHandle) -> Result<AppIconState, String>
 #[cfg(test)]
 mod tests {
     use super::{
-        cache_bust_tag, is_native_bundle_default, read_config, replace_desktop_icon_line,
-        resolve_tone, validate_png_bytes, wrap_png_as_ico, AppIconAppearance, AppIconId,
-        ResolvedThemeTone, StoredAppIconConfig, CONFIG_FILE, PRESET_DEFAULT_DARK_PNG,
-        PRESET_DEFAULT_LIGHT_PNG, PRESET_MINIMAL_DARK_PNG, PRESET_MINIMAL_LIGHT_PNG,
-        PRESET_WRITER_DARK_PNG, PRESET_WRITER_LIGHT_PNG,
+        cache_bust_tag, is_native_bundle_default, read_config, resolve_tone, validate_png_bytes,
+        wrap_png_as_ico, AppIconAppearance, AppIconId, ResolvedThemeTone, StoredAppIconConfig,
+        CONFIG_FILE, PRESET_DEFAULT_DARK_PNG, PRESET_DEFAULT_LIGHT_PNG, PRESET_MINIMAL_DARK_PNG,
+        PRESET_MINIMAL_LIGHT_PNG, PRESET_WRITER_DARK_PNG, PRESET_WRITER_LIGHT_PNG,
     };
 
     #[test]
@@ -1169,17 +1101,5 @@ mod tests {
         let size = u32::from_le_bytes([ico[14], ico[15], ico[16], ico[17]]) as usize;
         assert_eq!(size, PRESET_DEFAULT_DARK_PNG.len());
         assert_eq!(&ico[22..], PRESET_DEFAULT_DARK_PNG);
-    }
-
-    #[test]
-    fn replaces_or_appends_linux_desktop_icon_line() {
-        let src = "[Desktop Entry]\nName=Amby\nIcon=amby-notes\nType=Application\n";
-        let out = replace_desktop_icon_line(src, "amby-notes-active");
-        assert!(out.contains("Icon=amby-notes-active\n"));
-        assert!(!out.contains("Icon=amby-notes\n"));
-
-        let no_icon = "[Desktop Entry]\nName=Amby\n";
-        let out2 = replace_desktop_icon_line(no_icon, "amby-notes-active");
-        assert!(out2.ends_with("Icon=amby-notes-active\n"));
     }
 }
