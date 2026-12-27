@@ -1554,22 +1554,7 @@ pub(crate) fn restore_needs_copy(path: &Path) -> Result<bool, HistoryError> {
     }
     #[cfg(target_os = "macos")]
     {
-        use std::os::unix::ffi::OsStrExt;
-        let name = std::ffi::CString::new(path.as_os_str().as_bytes())
-            .map_err(|_| HistoryError::Refused("Invalid restore path".into()))?;
-        let mut info = std::mem::MaybeUninit::<libc::statfs>::uninit();
-        // SAFETY: name is NUL terminated. statfs fills the structure on success.
-        if unsafe { libc::statfs(name.as_ptr(), info.as_mut_ptr()) } != 0 {
-            return Err(std::io::Error::last_os_error().into());
-        }
-        // SAFETY: the successful call initialized the output.
-        let kind = unsafe { info.assume_init() }.f_fstypename;
-        let name: Vec<u8> = kind
-            .into_iter()
-            .map(|c| c as u8)
-            .take_while(|c| *c != 0)
-            .collect();
-        Ok(matches!(name.as_slice(), b"exfat" | b"msdos"))
+        Ok(crate::atomic_fs::path_lacks_exchange(path))
     }
     #[cfg(not(target_os = "macos"))]
     {

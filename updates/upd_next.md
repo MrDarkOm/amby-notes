@@ -90,7 +90,7 @@
 
 - **Pages from templates** — Move through templates with the arrow keys and cancel while a page loads. Amby keeps placeholder text in titles literal and refuses a template if its properties are malformed or it would split a page unexpectedly.
 
-- **Concurrent saves and restores** — Amby checks for another save before restoring a local or synced version. On Mac disks that support atomic file exchange, it can also catch an edit made at the instant a note is replaced. Amby reports the conflict and keeps the other app’s version in history, even when automatic history is off. exFAT and FAT disks cannot do this on a Mac, so restoring a version there creates a separate copy, says its name and leaves the note as it is.
+- **Concurrent saves and restores** — Amby checks for another save before restoring a local or synced version. On Mac disks that support atomic file exchange, it also catches an edit made at the instant a note is replaced, reports the conflict and keeps the other app’s version in history, even when automatic history is off. On a Mac, exFAT and FAT disks cannot do this. There Amby checks the old file right after replacing it, and puts the other app’s text back if it changed. A tiny gap remains. Restoring a version there still creates a separate copy, says its name and leaves the note as it is.
 
 - **Database format upgrade keeps a change made meanwhile** — If a database description is changed while it is being converted to the newer format, the change stays and the conversion can be run again.
 

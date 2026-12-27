@@ -123,7 +123,13 @@ pub fn before_replacing(path: &Path, hook: impl FnOnce() + 'static) {
 thread_local! {
     static BEFORE_SWAP: std::cell::RefCell<Option<BeforeReplaceHook>> = const { std::cell::RefCell::new(None) };
     static BEFORE_ROLLBACK_SWAP: std::cell::RefCell<Option<BeforeReplaceHook>> = const { std::cell::RefCell::new(None) };
+    static BEFORE_PLAIN_OPEN: std::cell::RefCell<Option<BeforeReplaceHook>> = const { std::cell::RefCell::new(None) };
+    static BEFORE_PLAIN_RENAME: std::cell::RefCell<Option<BeforeReplaceHook>> = const { std::cell::RefCell::new(None) };
+    static AFTER_PLAIN_RENAME: std::cell::RefCell<Option<BeforeReplaceHook>> = const { std::cell::RefCell::new(None) };
+    static BEFORE_HELD_CLOSE: std::cell::RefCell<Option<BeforeReplaceHook>> = const { std::cell::RefCell::new(None) };
+    static BEFORE_PLAIN_ROLLBACK: std::cell::RefCell<Option<BeforeReplaceHook>> = const { std::cell::RefCell::new(None) };
     static FORCE_SWAP_UNSUPPORTED: std::cell::Cell<Option<libc::c_int>> = const { std::cell::Cell::new(None) };
+    static FORCE_NO_EXCHANGE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static FORCE_ROLLBACK_SWAP_ERROR: std::cell::Cell<Option<libc::c_int>> = const { std::cell::Cell::new(None) };
 }
 
@@ -139,6 +145,17 @@ fn run_before_swap_hook(path: &Path) {
 fn run_before_rollback_swap_hook(path: &Path) {
     let hook =
         BEFORE_ROLLBACK_SWAP.with(|slot| slot.borrow_mut().take_if(|(target, _)| target == path));
+    if let Some((_, hook)) = hook {
+        hook();
+    }
+}
+
+#[cfg(all(test, target_os = "macos"))]
+fn run_hook(
+    slot: &'static std::thread::LocalKey<std::cell::RefCell<Option<BeforeReplaceHook>>>,
+    path: &Path,
+) {
+    let hook = slot.with(|cell| cell.borrow_mut().take_if(|(target, _)| target == path));
     if let Some((_, hook)) = hook {
         hook();
     }
@@ -577,6 +594,8 @@ fn rename_no_replace_os(from: &Path, to: &Path) -> std::io::Result<()> {
 #[cfg(target_os = "macos")]
 #[path = "atomic_swap.rs"]
 mod atomic_swap;
+#[cfg(target_os = "macos")]
+pub(crate) use atomic_swap::path_lacks_exchange;
 
 /// A path for a direct Windows call. The standard library makes long paths verbatim by itself; a
 /// direct call has to do it, or it fails from 260 characters on.

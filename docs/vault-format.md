@@ -487,8 +487,24 @@ vault, the external bytes are also recorded as an `external-save` history versio
 even with history disabled. Automatic pruning skips these versions because each
 may be the only copy of a concurrent save. If rollback or preservation fails,
 unverified entries stay at the staging path for recovery. Recovery skips stale
-files while a vault writer holds the text lock. Filesystems without exchange
-retain the comparison followed by rename, with a small race between the two.
+files while a vault writer holds the text lock. On macOS filesystems without
+atomic exchange (exFAT and FAT32/`msdos`), checked replacements of existing
+regular files never move the live file away: Amby skips the exchange call,
+holds an open descriptor (`O_NOFOLLOW | O_NONBLOCK`) on the live file across
+a plain rename-over, reads the held descriptor immediately afterwards, and
+rereads it once more before closing to catch slightly later in-place writes.
+If the displaced bytes differ from what was expected, Amby writes them
+durably to a sibling staging file first, waits up to half a second for a program that is
+still writing, records them as `external-save` in
+history when the file is visible Markdown of a known vault, and puts them back
+only while the path still holds Amby's staged inode and bytes. If a second outside
+save is already there, it stays, and the displaced text is in history. When history or putting
+back fails, the staging copy stays on disk for recovery. Two honest limits remain on exFAT and FAT32 because the kernel
+provides no atomic exchange: an outside rename landing in the microseconds
+between `open` and `rename` is not captured by the held descriptor, and a
+process stop or disk unplug between `rename` and syncing the displaced bytes
+to the staging sibling can lose them. Other volumes without exchange, such as network
+folders, keep the comparison followed by a plain rename.
 On macOS exFAT and FAT volumes, restoring a version over an existing file with other
 text never replaces it: the version is written beside it as `Name (recovered).ext`, a
 Markdown copy with an `amby-id` gets a new one, and an AI edit there cannot be undone

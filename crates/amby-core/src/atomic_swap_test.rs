@@ -19,8 +19,36 @@ fn make_vault(label: &str, history_enabled: bool) -> std::path::PathBuf {
 fn clear_hooks() {
     BEFORE_SWAP.with(|slot| *slot.borrow_mut() = None);
     BEFORE_ROLLBACK_SWAP.with(|slot| *slot.borrow_mut() = None);
+    BEFORE_PLAIN_OPEN.with(|slot| *slot.borrow_mut() = None);
+    BEFORE_PLAIN_RENAME.with(|slot| *slot.borrow_mut() = None);
+    AFTER_PLAIN_RENAME.with(|slot| *slot.borrow_mut() = None);
+    BEFORE_HELD_CLOSE.with(|slot| *slot.borrow_mut() = None);
+    BEFORE_PLAIN_ROLLBACK.with(|slot| *slot.borrow_mut() = None);
     FORCE_SWAP_UNSUPPORTED.with(|slot| slot.set(None));
+    FORCE_NO_EXCHANGE.with(|slot| slot.set(false));
     FORCE_ROLLBACK_SWAP_ERROR.with(|slot| slot.set(None));
+}
+
+fn set_before_plain_open(path: &Path, hook: impl FnOnce() + 'static) {
+    BEFORE_PLAIN_OPEN.with(|slot| *slot.borrow_mut() = Some((path.to_path_buf(), Box::new(hook))));
+}
+
+fn set_before_plain_rename(path: &Path, hook: impl FnOnce() + 'static) {
+    BEFORE_PLAIN_RENAME
+        .with(|slot| *slot.borrow_mut() = Some((path.to_path_buf(), Box::new(hook))));
+}
+
+fn set_after_plain_rename(path: &Path, hook: impl FnOnce() + 'static) {
+    AFTER_PLAIN_RENAME.with(|slot| *slot.borrow_mut() = Some((path.to_path_buf(), Box::new(hook))));
+}
+
+fn set_before_held_close(path: &Path, hook: impl FnOnce() + 'static) {
+    BEFORE_HELD_CLOSE.with(|slot| *slot.borrow_mut() = Some((path.to_path_buf(), Box::new(hook))));
+}
+
+fn set_before_plain_rollback(path: &Path, hook: impl FnOnce() + 'static) {
+    BEFORE_PLAIN_ROLLBACK
+        .with(|slot| *slot.borrow_mut() = Some((path.to_path_buf(), Box::new(hook))));
 }
 
 fn set_before_swap(path: &Path, hook: impl FnOnce() + 'static) {
@@ -519,5 +547,398 @@ fn recovery_does_not_move_an_old_external_file_during_rollback() {
         Err(ReplaceError::Changed)
     );
     assert_eq!(fs::read(&note).unwrap(), b"external");
+    fs::remove_dir_all(vault).unwrap();
+}
+
+#[test]
+fn fallback_preserves_external_rename_before_open_and_records_history() {
+    let vault = make_vault("fb-rename-before-open", false);
+    let note = vault.join("Note.md");
+    fs::write(&note, b"expected").unwrap();
+
+    let target = note.clone();
+    FORCE_NO_EXCHANGE.with(|slot| slot.set(true));
+    set_before_plain_open(&note, move || atomic_external_replace(&target, b"external"));
+    let result = replace_bytes(&vault, &note, b"expected", b"ours");
+    clear_hooks();
+
+    assert_eq!(result, Err(ReplaceError::Changed));
+    assert_eq!(fs::read(&note).unwrap(), b"external");
+    assert_eq!(
+        external_snapshots(&vault, &note),
+        vec![b"external".to_vec()]
+    );
+    assert!(temp_entries(&vault).is_empty());
+    fs::remove_dir_all(vault).unwrap();
+}
+
+#[test]
+fn fallback_catches_in_place_write_before_rename_and_restores_it() {
+    let vault = make_vault("fb-inplace-before-rename", false);
+    let note = vault.join("Note.md");
+    fs::write(&note, b"expected").unwrap();
+
+    let target = note.clone();
+    FORCE_NO_EXCHANGE.with(|slot| slot.set(true));
+    set_before_plain_rename(&note, move || {
+        fs::write(&target, b"in-place-before").unwrap();
+    });
+    let result = replace_bytes(&vault, &note, b"expected", b"ours");
+    clear_hooks();
+
+    assert_eq!(result, Err(ReplaceError::Changed));
+    assert_eq!(fs::read(&note).unwrap(), b"in-place-before");
+    assert_eq!(
+        external_snapshots(&vault, &note),
+        vec![b"in-place-before".to_vec()]
+    );
+    assert!(temp_entries(&vault).is_empty());
+    fs::remove_dir_all(vault).unwrap();
+}
+
+#[test]
+fn fallback_catches_in_place_write_after_rename_on_held_fd() {
+    let vault = make_vault("fb-inplace-after-rename", false);
+    let note = vault.join("Note.md");
+    fs::write(&note, b"expected").unwrap();
+
+    let wfd = std::sync::Arc::new(std::sync::Mutex::new(
+        fs::OpenOptions::new().write(true).open(&note).unwrap(),
+    ));
+    let wfd_hook = wfd.clone();
+    FORCE_NO_EXCHANGE.with(|slot| slot.set(true));
+    set_after_plain_rename(&note, move || {
+        use std::io::Seek;
+        let mut f = wfd_hook.lock().unwrap();
+        f.set_len(0).unwrap();
+        f.seek(std::io::SeekFrom::Start(0)).unwrap();
+        f.write_all(b"in-place-after").unwrap();
+    });
+    let result = replace_bytes(&vault, &note, b"expected", b"ours");
+    clear_hooks();
+    drop(wfd);
+
+    assert_eq!(result, Err(ReplaceError::Changed));
+    assert_eq!(fs::read(&note).unwrap(), b"in-place-after");
+    assert_eq!(
+        external_snapshots(&vault, &note),
+        vec![b"in-place-after".to_vec()]
+    );
+    assert!(temp_entries(&vault).is_empty());
+    fs::remove_dir_all(vault).unwrap();
+}
+
+#[test]
+fn fallback_rereads_held_fd_before_close_to_catch_late_in_place_write() {
+    let vault = make_vault("fb-inplace-late", false);
+    let note = vault.join("Note.md");
+    fs::write(&note, b"expected").unwrap();
+
+    let wfd = std::sync::Arc::new(std::sync::Mutex::new(
+        fs::OpenOptions::new().write(true).open(&note).unwrap(),
+    ));
+    let wfd_hook = wfd.clone();
+    FORCE_NO_EXCHANGE.with(|slot| slot.set(true));
+    set_before_held_close(&note, move || {
+        use std::io::Seek;
+        let mut f = wfd_hook.lock().unwrap();
+        f.set_len(0).unwrap();
+        f.seek(std::io::SeekFrom::Start(0)).unwrap();
+        f.write_all(b"in-place-late").unwrap();
+    });
+    let result = replace_bytes(&vault, &note, b"expected", b"ours");
+    clear_hooks();
+    drop(wfd);
+
+    assert_eq!(result, Err(ReplaceError::Changed));
+    assert_eq!(fs::read(&note).unwrap(), b"in-place-late");
+    assert_eq!(
+        external_snapshots(&vault, &note),
+        vec![b"in-place-late".to_vec()]
+    );
+    assert!(temp_entries(&vault).is_empty());
+    fs::remove_dir_all(vault).unwrap();
+}
+
+#[test]
+fn fallback_late_in_place_write_after_initial_mismatch_is_preserved() {
+    let vault = make_vault("fb-inplace-double", false);
+    let note = vault.join("Note.md");
+    fs::write(&note, b"expected").unwrap();
+
+    let wfd = std::sync::Arc::new(std::sync::Mutex::new(
+        fs::OpenOptions::new().write(true).open(&note).unwrap(),
+    ));
+    let wfd1 = wfd.clone();
+    let wfd2 = wfd.clone();
+    FORCE_NO_EXCHANGE.with(|slot| slot.set(true));
+    set_after_plain_rename(&note, move || {
+        use std::io::Seek;
+        let mut f = wfd1.lock().unwrap();
+        f.set_len(0).unwrap();
+        f.seek(std::io::SeekFrom::Start(0)).unwrap();
+        f.write_all(b"ext-first").unwrap();
+    });
+    set_before_held_close(&note, move || {
+        use std::io::Seek;
+        let mut f = wfd2.lock().unwrap();
+        f.set_len(0).unwrap();
+        f.seek(std::io::SeekFrom::Start(0)).unwrap();
+        f.write_all(b"ext-second").unwrap();
+    });
+    let result = replace_bytes(&vault, &note, b"expected", b"ours");
+    clear_hooks();
+    drop(wfd);
+
+    assert!(matches!(result, Err(ReplaceError::Failed(_))));
+    assert_eq!(fs::read(&note).unwrap(), b"ext-first");
+    let temps = temp_entries(&vault);
+    assert_eq!(temps.len(), 1);
+    assert_eq!(fs::read(&temps[0]).unwrap(), b"ext-second");
+    let snaps = external_snapshots(&vault, &note);
+    assert!(snaps.contains(&b"ext-first".to_vec()));
+    assert!(snaps.contains(&b"ext-second".to_vec()));
+    fs::remove_dir_all(vault).unwrap();
+}
+
+#[test]
+fn fallback_non_markdown_and_service_files_skip_history_and_restore() {
+    let vault = make_vault("fb-non-md", true);
+    for rel in [
+        ".amby/notes.md",
+        ".hidden.md",
+        "assets/note.md",
+        "data.json",
+        "drawing.canvas",
+    ] {
+        let path = vault.join(rel);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(&path, b"expected").unwrap();
+        let target = path.clone();
+        FORCE_NO_EXCHANGE.with(|slot| slot.set(true));
+        set_before_plain_rename(&path, move || fs::write(&target, b"ext").unwrap());
+        let result = replace_bytes(&vault, &path, b"expected", b"ours");
+        clear_hooks();
+        assert_eq!(result, Err(ReplaceError::Changed), "{rel}");
+        assert_eq!(fs::read(&path).unwrap(), b"ext", "{rel}");
+        assert!(temp_entries(path.parent().unwrap()).is_empty(), "{rel}");
+    }
+    assert!(!vault.join(".amby/history").exists());
+    fs::remove_dir_all(vault).unwrap();
+}
+
+#[test]
+fn fallback_second_race_before_putback_keeps_both_without_overwriting() {
+    let vault = make_vault("fb-second-race-before", false);
+    let note = vault.join("Note.md");
+    fs::write(&note, b"expected").unwrap();
+
+    let t1 = note.clone();
+    let t2 = note.clone();
+    FORCE_NO_EXCHANGE.with(|slot| slot.set(true));
+    set_before_plain_rename(&note, move || fs::write(&t1, b"ext-1").unwrap());
+    set_before_plain_rollback(&note, move || atomic_external_replace(&t2, b"ext-2"));
+    let result = replace_bytes(&vault, &note, b"expected", b"ours");
+    clear_hooks();
+
+    assert_eq!(result, Err(ReplaceError::Changed));
+    assert_eq!(fs::read(&note).unwrap(), b"ext-2");
+    assert!(temp_entries(&vault).is_empty());
+    assert_eq!(external_snapshots(&vault, &note), vec![b"ext-1".to_vec()]);
+    fs::remove_dir_all(vault).unwrap();
+}
+
+#[test]
+fn fallback_second_race_same_content_different_inode_is_not_overwritten() {
+    let vault = make_vault("fb-second-race-same-bytes", false);
+    let note = vault.join("Note.md");
+    fs::write(&note, b"expected").unwrap();
+
+    let t1 = note.clone();
+    let t2 = note.clone();
+    FORCE_NO_EXCHANGE.with(|slot| slot.set(true));
+    set_before_plain_rename(&note, move || fs::write(&t1, b"ext-1").unwrap());
+    set_before_plain_rollback(&note, move || atomic_external_replace(&t2, b"ours"));
+    let result = replace_bytes(&vault, &note, b"expected", b"ours");
+    clear_hooks();
+
+    assert_eq!(result, Err(ReplaceError::Changed));
+    assert_eq!(fs::read(&note).unwrap(), b"ours");
+    assert!(temp_entries(&vault).is_empty());
+    assert_eq!(external_snapshots(&vault, &note), vec![b"ext-1".to_vec()]);
+    fs::remove_dir_all(vault).unwrap();
+}
+
+#[test]
+fn fallback_putback_error_preserves_displaced_staging_and_history() {
+    let vault = make_vault("fb-putback-err", false);
+    let note = vault.join("Note.md");
+    fs::write(&note, b"expected").unwrap();
+
+    let t1 = note.clone();
+    FORCE_NO_EXCHANGE.with(|slot| slot.set(true));
+    FORCE_ROLLBACK_SWAP_ERROR.with(|slot| slot.set(Some(libc::EIO)));
+    set_before_plain_rename(&note, move || fs::write(&t1, b"ext-1").unwrap());
+    let result = replace_bytes(&vault, &note, b"expected", b"ours");
+    clear_hooks();
+
+    assert!(matches!(result, Err(ReplaceError::Failed(_))));
+    let temps = temp_entries(&vault);
+    assert_eq!(temps.len(), 1);
+    assert_eq!(fs::read(&temps[0]).unwrap(), b"ext-1");
+    assert_eq!(external_snapshots(&vault, &note), vec![b"ext-1".to_vec()]);
+    fs::remove_dir_all(vault).unwrap();
+}
+
+#[test]
+fn fallback_history_failure_still_restores_single_race_and_keeps_unrestored_temp() {
+    let vault = make_vault("fb-history-fail", true);
+    fs::create_dir_all(vault.join(".amby/history")).unwrap();
+    fs::write(vault.join(".amby/history/manifest.json"), "{broken").unwrap();
+    let note = vault.join("Note.md");
+    fs::write(&note, b"expected").unwrap();
+
+    // Single race: put-back succeeds, so note holds ext-1 and Changed is returned.
+    let t1 = note.clone();
+    FORCE_NO_EXCHANGE.with(|slot| slot.set(true));
+    set_before_plain_rename(&note, move || fs::write(&t1, b"ext-1").unwrap());
+    let result = replace_bytes(&vault, &note, b"expected", b"ours");
+    clear_hooks();
+    assert_eq!(result, Err(ReplaceError::Changed));
+    assert_eq!(fs::read(&note).unwrap(), b"ext-1");
+    assert!(temp_entries(&vault).is_empty());
+
+    // Double race with broken history: staging file MUST remain on disk.
+    fs::write(&note, b"expected").unwrap();
+    let t1 = note.clone();
+    let t2 = note.clone();
+    FORCE_NO_EXCHANGE.with(|slot| slot.set(true));
+    set_before_plain_rename(&note, move || fs::write(&t1, b"ext-1").unwrap());
+    set_before_plain_rollback(&note, move || atomic_external_replace(&t2, b"ext-2"));
+    let result = replace_bytes(&vault, &note, b"expected", b"ours");
+    clear_hooks();
+    assert!(matches!(result, Err(ReplaceError::Failed(_))));
+    assert_eq!(fs::read(&note).unwrap(), b"ext-2");
+    let temps = temp_entries(&vault);
+    assert_eq!(temps.len(), 1);
+    assert_eq!(fs::read(&temps[0]).unwrap(), b"ext-1");
+    fs::remove_dir_all(vault).unwrap();
+}
+
+#[test]
+fn fallback_refuses_symlink_dir_and_fifo_races_before_open() {
+    let vault = make_vault("fb-special-races", true);
+    let outside = vault.join("outside.txt");
+    fs::write(&outside, b"outside").unwrap();
+
+    // Symlink race
+    let sym = vault.join("Sym.md");
+    fs::write(&sym, b"expected").unwrap();
+    let target = sym.clone();
+    let link_dest = outside.clone();
+    FORCE_NO_EXCHANGE.with(|slot| slot.set(true));
+    set_before_plain_open(&sym, move || {
+        fs::remove_file(&target).unwrap();
+        std::os::unix::fs::symlink(link_dest, &target).unwrap();
+    });
+    let res = replace_bytes(&vault, &sym, b"expected", b"ours");
+    clear_hooks();
+    assert_eq!(res, Err(ReplaceError::Changed));
+    assert!(fs::symlink_metadata(&sym).unwrap().file_type().is_symlink());
+    assert_eq!(fs::read(&outside).unwrap(), b"outside");
+
+    // Dir race
+    let dir_note = vault.join("Dir.md");
+    fs::write(&dir_note, b"expected").unwrap();
+    let target = dir_note.clone();
+    FORCE_NO_EXCHANGE.with(|slot| slot.set(true));
+    set_before_plain_open(&dir_note, move || {
+        fs::remove_file(&target).unwrap();
+        fs::create_dir(&target).unwrap();
+        fs::write(target.join("keep.txt"), b"keep").unwrap();
+    });
+    let res = replace_bytes(&vault, &dir_note, b"expected", b"ours");
+    clear_hooks();
+    assert_eq!(res, Err(ReplaceError::Changed));
+    assert!(dir_note.is_dir());
+    assert_eq!(fs::read(dir_note.join("keep.txt")).unwrap(), b"keep");
+
+    // FIFO race (must not block)
+    let fifo = vault.join("Fifo.md");
+    fs::write(&fifo, b"expected").unwrap();
+    let target = fifo.clone();
+    FORCE_NO_EXCHANGE.with(|slot| slot.set(true));
+    set_before_plain_open(&fifo, move || {
+        fs::remove_file(&target).unwrap();
+        let c = c_path(&target).unwrap();
+        // SAFETY: c is a valid NUL-terminated path.
+        assert_eq!(unsafe { libc::mkfifo(c.as_ptr(), 0o600) }, 0);
+    });
+    let res = replace_bytes(&vault, &fifo, b"expected", b"ours");
+    clear_hooks();
+    assert_eq!(res, Err(ReplaceError::Changed));
+    assert!(!fs::symlink_metadata(&fifo).unwrap().is_file());
+
+    // Normal fallback leaves no temp files
+    let ok_note = vault.join("Ok.md");
+    fs::write(&ok_note, b"expected").unwrap();
+    FORCE_NO_EXCHANGE.with(|slot| slot.set(true));
+    replace_bytes(&vault, &ok_note, b"expected", b"ours").unwrap();
+    clear_hooks();
+    assert_eq!(fs::read(&ok_note).unwrap(), b"ours");
+    assert!(temp_entries(&vault).is_empty());
+    fs::remove_dir_all(vault).unwrap();
+}
+
+#[test]
+fn other_volumes_without_exchange_never_read_the_replaced_file() {
+    // A network volume may refuse reads of a replaced file, so a good save would look failed.
+    let vault = make_vault("fb-network", false);
+    let note = vault.join("Note.md");
+    fs::write(&note, b"expected").unwrap();
+    let opened = std::rc::Rc::new(std::cell::Cell::new(false));
+    let seen = opened.clone();
+    FORCE_SWAP_UNSUPPORTED.with(|slot| slot.set(Some(libc::ENOTSUP)));
+    set_before_plain_open(&note, move || seen.set(true));
+    let result = replace_bytes(&vault, &note, b"expected", b"ours");
+    clear_hooks();
+
+    assert_eq!(result, Ok(()));
+    assert!(!opened.get());
+    assert_eq!(fs::read(&note).unwrap(), b"ours");
+    fs::remove_dir_all(vault).unwrap();
+}
+
+#[test]
+fn fallback_waits_for_an_outside_writer_that_has_only_emptied_the_file() {
+    let vault = make_vault("fb-slow-writer", false);
+    let note = vault.join("Note.md");
+    fs::write(&note, b"expected").unwrap();
+    let writer = std::sync::Arc::new(std::sync::Mutex::new(None));
+    let slot = writer.clone();
+    let target = note.clone();
+    FORCE_NO_EXCHANGE.with(|slot| slot.set(true));
+    set_before_plain_rename(&note, move || {
+        let mut file = fs::OpenOptions::new()
+            .write(true)
+            .truncate(true)
+            .open(&target)
+            .unwrap();
+        *slot.lock().unwrap() = Some(std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(15));
+            file.write_all(b"whole outside text").unwrap();
+        }));
+    });
+    let result = replace_bytes(&vault, &note, b"expected", b"ours");
+    clear_hooks();
+    writer.lock().unwrap().take().unwrap().join().unwrap();
+
+    assert_eq!(result, Err(ReplaceError::Changed));
+    assert_eq!(fs::read(&note).unwrap(), b"whole outside text");
+    assert_eq!(
+        external_snapshots(&vault, &note),
+        vec![b"whole outside text".to_vec()]
+    );
+    assert!(temp_entries(&vault).is_empty());
     fs::remove_dir_all(vault).unwrap();
 }
