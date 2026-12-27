@@ -388,7 +388,9 @@ export function SidebarSearch({
           i === selectedIndex ? "bg-surface-hover" : "hover:bg-surface-hover/60",
         )}
       >
-        <Icon className="size-4 shrink-0 text-fg-muted" />
+        <span aria-hidden className="size-4 shrink-0">
+          <Icon className="size-4 text-fg-muted" />
+        </span>
         <span className="min-w-0 truncate text-ui text-fg">
           {highlight(command.title, nameQuery)}
         </span>

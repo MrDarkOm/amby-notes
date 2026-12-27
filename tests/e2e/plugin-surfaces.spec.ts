@@ -51,6 +51,13 @@ async function startPlugin(page: Page) {
       title: "Another selection action with a longer name",
       run: () => {},
     })
+    api.menus.register({
+      place: "selection",
+      id: "empty-icon",
+      title: "Blank icon",
+      icon,
+      run: () => {},
+    })
     for (const name of ["noteOpened", "noteSaved"]) {
       api.events.on(name, (event: { path: string }) => log.push(`${name} ${event.path}`))
     }
@@ -122,6 +129,13 @@ test("a plugin works with selected text and hears about the note", async ({ page
   const left = await action.locator("svg").evaluate((icon) => icon.getBoundingClientRect().left)
   const other = await longer.locator("svg").evaluate((icon) => icon.getBoundingClientRect().left)
   expect(Math.abs(left - other)).toBeLessThan(1)
+  const blank = page.getByRole("button", { name: "Blank icon" })
+  const textStart = (label: string) =>
+    page.getByText(label, { exact: true }).evaluate((text) => text.getBoundingClientRect().left)
+  await expect(blank).toBeVisible()
+  expect(
+    Math.abs((await textStart("Blank icon")) - (await textStart("Say it louder"))),
+  ).toBeLessThan(1)
   await action.click()
   await expect(liveEditor(page)).toContainText(/QUIET!|WORDS!/)
   await expect.poll(() => log(page)).toContain("noteSaved Draft.md")

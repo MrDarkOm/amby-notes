@@ -675,7 +675,9 @@ export function BubbleToolbar({
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => runPluginItem(item)}
                 >
-                  <item.icon className="size-3.5 shrink-0 text-fg-muted" />
+                  <span aria-hidden className="size-3.5 shrink-0">
+                    <item.icon className="size-3.5 text-fg-muted" />
+                  </span>
                   <span className="min-w-0 wrap-anywhere">{item.title}</span>
                 </Button>
               ))}

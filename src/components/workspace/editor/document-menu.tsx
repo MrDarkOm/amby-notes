@@ -581,7 +581,11 @@ export function useDocumentMenuGroups({
   const pluginGroup: PageMenuItem[] = pluginItems.map(({ key, title, icon: Icon, run }) => ({
     id: `plugin-${key}`,
     label: title,
-    icon: icon(Icon),
+    icon: (
+      <span aria-hidden className="size-3.5 shrink-0">
+        {icon(Icon)}
+      </span>
+    ),
     onSelect: run,
   }))
 

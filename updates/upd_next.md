@@ -80,6 +80,8 @@
 
 ## Fixes
 
+- **Narrow settings and plugin menus** — Sync sign-in no longer leaves a large gap above the tabs. Vault actions wrap to the next line when space is tight. Plugin labels stay aligned even when a custom icon renders nothing.
+
 - **Plugin actions in the selection menu** — Short and long commands now line up, including commands without their own icon.
 
 - **Pages from templates** — Move through templates with the arrow keys and cancel while a page loads. Amby keeps placeholder text in titles literal and refuses a template if its properties are malformed or it would split a page unexpectedly.

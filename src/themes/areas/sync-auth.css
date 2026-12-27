@@ -255,6 +255,10 @@
     gap: 8px;
     padding-block: 12px;
   }
+  .sync-auth-card .settings-row > div:first-child {
+    flex: none;
+    width: 100%;
+  }
   .sync-auth-card .settings-row > div:last-child,
   .sync-auth-tabs {
     width: 100%;
