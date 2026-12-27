@@ -4890,7 +4890,7 @@ export const uk = {
       appIconHint: "Лаунчеру може знадобитися кілька секунд, щоб оновити іконку.",
       iconDefault: "Основна",
       iconWriter: "З ручкою",
-      iconMinimal: "Мінімал",
+      iconLegacy: "Legacy",
       uiScaleLabel: "Масштаб інтерфейсу",
       textSizeLabel: "Розмір шрифту нотаток",
       textSizeValue: "{{size}} px",

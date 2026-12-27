@@ -554,7 +554,7 @@
     settingsSection: "root", // root | general | appearance | interface | editor | modules | plugins | sync | about
     settingsQuery: "",
     settingsThemeMode: "light", // system | light | dark
-    settingsAppIcon: "default", // default | writer | minimal | reading
+    settingsAppIcon: "default", // default | writer | legacy | reading
     settingsUiScale: 100, // 80..130 %
     settingsEditorFontPx: 17, // 13..24 px
     settingsFontFamily: "sans", // system | sans | serif | mono
@@ -2698,7 +2698,7 @@
             ${[
               { id: "default", label: "Основная" },
               { id: "writer", label: "С ручкой" },
-              { id: "minimal", label: "Минимал" },
+              { id: "legacy", label: "Legacy" },
               { id: "reading", label: "С книгой" },
             ]
               .map((opt) => {

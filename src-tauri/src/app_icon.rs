@@ -1,6 +1,6 @@
 //! Application icon management across desktop platforms.
 //!
-//! Supports 3 built-in styles (`default`, `writer`, `minimal`), each with both
+//! Supports 3 built-in styles (`default`, `writer`, `legacy`), each with both
 //! light and dark variants controlled by `AppIconAppearance` (`auto`, `light`, `dark`),
 //! plus a user-uploaded `custom` icon.
 //!
@@ -52,9 +52,9 @@ const PRESET_WRITER_LIGHT_PNG: &[u8] = include_bytes!("../icons/variants/macos/w
 #[cfg(target_os = "macos")]
 const PRESET_WRITER_DARK_PNG: &[u8] = include_bytes!("../icons/variants/macos/writer-dark.png");
 #[cfg(target_os = "macos")]
-const PRESET_MINIMAL_LIGHT_PNG: &[u8] = include_bytes!("../icons/variants/macos/minimal.png");
+const PRESET_LEGACY_LIGHT_PNG: &[u8] = include_bytes!("../icons/variants/macos/legacy-light.png");
 #[cfg(target_os = "macos")]
-const PRESET_MINIMAL_DARK_PNG: &[u8] = include_bytes!("../icons/variants/macos/minimal-dark.png");
+const PRESET_LEGACY_DARK_PNG: &[u8] = include_bytes!("../icons/variants/macos/legacy.png");
 
 #[cfg(not(target_os = "macos"))]
 const PRESET_DEFAULT_DARK_PNG: &[u8] = include_bytes!("../icons/variants/desktop/default.png");
@@ -66,9 +66,9 @@ const PRESET_WRITER_LIGHT_PNG: &[u8] = include_bytes!("../icons/variants/desktop
 #[cfg(not(target_os = "macos"))]
 const PRESET_WRITER_DARK_PNG: &[u8] = include_bytes!("../icons/variants/desktop/writer-dark.png");
 #[cfg(not(target_os = "macos"))]
-const PRESET_MINIMAL_LIGHT_PNG: &[u8] = include_bytes!("../icons/variants/desktop/minimal.png");
+const PRESET_LEGACY_LIGHT_PNG: &[u8] = include_bytes!("../icons/variants/desktop/legacy-light.png");
 #[cfg(not(target_os = "macos"))]
-const PRESET_MINIMAL_DARK_PNG: &[u8] = include_bytes!("../icons/variants/desktop/minimal-dark.png");
+const PRESET_LEGACY_DARK_PNG: &[u8] = include_bytes!("../icons/variants/desktop/legacy.png");
 
 #[cfg(target_os = "windows")]
 const PRESET_DEFAULT_DARK_ICO: &[u8] = include_bytes!("../icons/variants/desktop/default.ico");
@@ -80,9 +80,9 @@ const PRESET_WRITER_LIGHT_ICO: &[u8] = include_bytes!("../icons/variants/desktop
 #[cfg(target_os = "windows")]
 const PRESET_WRITER_DARK_ICO: &[u8] = include_bytes!("../icons/variants/desktop/writer-dark.ico");
 #[cfg(target_os = "windows")]
-const PRESET_MINIMAL_LIGHT_ICO: &[u8] = include_bytes!("../icons/variants/desktop/minimal.ico");
+const PRESET_LEGACY_LIGHT_ICO: &[u8] = include_bytes!("../icons/variants/desktop/legacy-light.ico");
 #[cfg(target_os = "windows")]
-const PRESET_MINIMAL_DARK_ICO: &[u8] = include_bytes!("../icons/variants/desktop/minimal-dark.ico");
+const PRESET_LEGACY_DARK_ICO: &[u8] = include_bytes!("../icons/variants/desktop/legacy.ico");
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -90,7 +90,8 @@ pub enum AppIconId {
     #[default]
     Default,
     Writer,
-    Minimal,
+    /// The icon that was the default before the profile axolotl.
+    Legacy,
     Custom,
 }
 
@@ -136,7 +137,7 @@ pub struct AppIconState {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct StoredAppIconConfig {
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_stored_icon")]
     active: AppIconId,
     #[serde(default)]
     appearance: AppIconAppearance,
@@ -164,6 +165,21 @@ fn is_native_bundle_default(active: AppIconId, tone: ResolvedThemeTone) -> bool 
 
 fn icon_dir(app_root: &Path) -> PathBuf {
     app_root.join("app-icon")
+}
+
+/// The `minimal` style was replaced by the current default. A stored choice of it reads as
+/// the default and keeps the chosen appearance.
+fn deserialize_stored_icon<'de, D>(deserializer: D) -> Result<AppIconId, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let value = String::deserialize(deserializer)?;
+    Ok(match value.as_str() {
+        "writer" => AppIconId::Writer,
+        "legacy" => AppIconId::Legacy,
+        "custom" => AppIconId::Custom,
+        _ => AppIconId::Default,
+    })
 }
 
 fn read_config(dir: &Path) -> StoredAppIconConfig {
@@ -261,8 +277,8 @@ fn resolve_active_png_bytes(dir: &Path, active: AppIconId, tone: ResolvedThemeTo
         (AppIconId::Default, ResolvedThemeTone::Light) => PRESET_DEFAULT_LIGHT_PNG.to_vec(),
         (AppIconId::Writer, ResolvedThemeTone::Light) => PRESET_WRITER_LIGHT_PNG.to_vec(),
         (AppIconId::Writer, ResolvedThemeTone::Dark) => PRESET_WRITER_DARK_PNG.to_vec(),
-        (AppIconId::Minimal, ResolvedThemeTone::Light) => PRESET_MINIMAL_LIGHT_PNG.to_vec(),
-        (AppIconId::Minimal, ResolvedThemeTone::Dark) => PRESET_MINIMAL_DARK_PNG.to_vec(),
+        (AppIconId::Legacy, ResolvedThemeTone::Light) => PRESET_LEGACY_LIGHT_PNG.to_vec(),
+        (AppIconId::Legacy, ResolvedThemeTone::Dark) => PRESET_LEGACY_DARK_PNG.to_vec(),
         (AppIconId::Custom, _) => fs::read(custom_png_path(dir))
             .or_else(|_| fs::read(dir.join(CUSTOM_DESKTOP_PNG)))
             .unwrap_or_else(|_| PRESET_DEFAULT_DARK_PNG.to_vec()),
@@ -276,8 +292,8 @@ fn resolve_active_ico_bytes(dir: &Path, active: AppIconId, tone: ResolvedThemeTo
         (AppIconId::Default, ResolvedThemeTone::Light) => PRESET_DEFAULT_LIGHT_ICO.to_vec(),
         (AppIconId::Writer, ResolvedThemeTone::Light) => PRESET_WRITER_LIGHT_ICO.to_vec(),
         (AppIconId::Writer, ResolvedThemeTone::Dark) => PRESET_WRITER_DARK_ICO.to_vec(),
-        (AppIconId::Minimal, ResolvedThemeTone::Light) => PRESET_MINIMAL_LIGHT_ICO.to_vec(),
-        (AppIconId::Minimal, ResolvedThemeTone::Dark) => PRESET_MINIMAL_DARK_ICO.to_vec(),
+        (AppIconId::Legacy, ResolvedThemeTone::Light) => PRESET_LEGACY_LIGHT_ICO.to_vec(),
+        (AppIconId::Legacy, ResolvedThemeTone::Dark) => PRESET_LEGACY_DARK_ICO.to_vec(),
         (AppIconId::Custom, _) => {
             fs::read(dir.join(CUSTOM_ICO)).unwrap_or_else(|_| PRESET_DEFAULT_DARK_ICO.to_vec())
         }
@@ -303,7 +319,7 @@ pub(crate) fn cache_bust_tag(active: AppIconId, tone: ResolvedThemeTone, bytes: 
     let kind = match active {
         AppIconId::Default => "default",
         AppIconId::Writer => "writer",
-        AppIconId::Minimal => "minimal",
+        AppIconId::Legacy => "legacy",
         AppIconId::Custom => "custom",
     };
     let tone_str = match tone {
@@ -1036,7 +1052,7 @@ mod tests {
         cache_bust_tag, is_native_bundle_default, read_config, replace_desktop_icon_line,
         resolve_tone, validate_png_bytes, wrap_png_as_ico, AppIconAppearance, AppIconId,
         ResolvedThemeTone, StoredAppIconConfig, CONFIG_FILE, PRESET_DEFAULT_DARK_PNG,
-        PRESET_DEFAULT_LIGHT_PNG, PRESET_MINIMAL_DARK_PNG, PRESET_MINIMAL_LIGHT_PNG,
+        PRESET_DEFAULT_LIGHT_PNG, PRESET_LEGACY_DARK_PNG, PRESET_LEGACY_LIGHT_PNG,
         PRESET_WRITER_DARK_PNG, PRESET_WRITER_LIGHT_PNG,
     };
 
@@ -1095,8 +1111,8 @@ mod tests {
             PRESET_DEFAULT_LIGHT_PNG,
             PRESET_WRITER_LIGHT_PNG,
             PRESET_WRITER_DARK_PNG,
-            PRESET_MINIMAL_LIGHT_PNG,
-            PRESET_MINIMAL_DARK_PNG,
+            PRESET_LEGACY_LIGHT_PNG,
+            PRESET_LEGACY_DARK_PNG,
         ] {
             let (w, h) = validate_png_bytes(bytes).unwrap();
             assert_eq!((w, h), (512, 512));
@@ -1122,6 +1138,19 @@ mod tests {
 
         std::fs::write(dir.path().join(CONFIG_FILE), r#"{"appearance":"auto"}"#).unwrap();
         assert_eq!(tone(&read_config(dir.path())), ResolvedThemeTone::Light);
+    }
+
+    #[test]
+    fn a_stored_minimal_icon_becomes_the_default_and_keeps_its_appearance() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(CONFIG_FILE);
+        std::fs::write(&path, r#"{"active":"minimal","appearance":"light"}"#).unwrap();
+        let config = read_config(dir.path());
+        assert_eq!(config.active, AppIconId::Default);
+        assert_eq!(config.appearance, AppIconAppearance::Light);
+
+        std::fs::write(&path, r#"{"active":"legacy"}"#).unwrap();
+        assert_eq!(read_config(dir.path()).active, AppIconId::Legacy);
     }
 
     #[test]

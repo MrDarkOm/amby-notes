@@ -223,7 +223,7 @@ function KeyboardToolbarConfigurator() {
 
 const APP_ICON_STORAGE_KEY = "amby.mobile.appIcon"
 
-type AppIconId = "default" | "writer" | "minimal"
+type AppIconId = "default" | "writer" | "legacy"
 
 const APP_ICONS: readonly {
   id: AppIconId
@@ -244,10 +244,10 @@ const APP_ICONS: readonly {
     darkSrc: "/app-icons/writer-dark.png",
   },
   {
-    id: "minimal",
-    labelKey: "mobile.settings.iconMinimal",
-    lightSrc: "/app-icons/minimal.png",
-    darkSrc: "/app-icons/minimal-dark.png",
+    id: "legacy",
+    labelKey: "mobile.settings.iconLegacy",
+    lightSrc: "/app-icons/legacy-light.png",
+    darkSrc: "/app-icons/legacy.png",
   },
 ]
 
@@ -255,7 +255,9 @@ function parseNativeStyle(native: string | undefined): AppIconId | null {
   if (!native) return null
   if (native === "default" || native === "default-light") return "default"
   if (native === "writer" || native === "writer-dark") return "writer"
-  if (native === "minimal" || native === "minimal-dark") return "minimal"
+  if (native === "legacy" || native === "legacy-light") return "legacy"
+  // The minimal icon was replaced by the default one.
+  if (native === "minimal" || native === "minimal-dark") return "default"
   return null
 }
 
@@ -264,7 +266,7 @@ function readStoredAppIcon(): AppIconId {
   if (native) return native
   try {
     const stored = localStorage.getItem(APP_ICON_STORAGE_KEY)
-    if (stored === "default" || stored === "writer" || stored === "minimal") {
+    if (stored === "default" || stored === "writer" || stored === "legacy") {
       return stored
     }
   } catch {

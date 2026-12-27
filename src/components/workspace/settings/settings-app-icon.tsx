@@ -37,10 +37,10 @@ const BUILTIN_ICONS: readonly {
     darkSrc: "/app-icons/writer-dark.png",
   },
   {
-    id: "minimal",
-    labelKey: "mobile.settings.iconMinimal",
-    lightSrc: "/app-icons/minimal.png",
-    darkSrc: "/app-icons/minimal-dark.png",
+    id: "legacy",
+    labelKey: "mobile.settings.iconLegacy",
+    lightSrc: "/app-icons/legacy-light.png",
+    darkSrc: "/app-icons/legacy.png",
   },
 ]
 

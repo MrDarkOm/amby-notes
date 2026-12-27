@@ -39,11 +39,31 @@ describe("app icon and the theme", () => {
     expect(setAppIcon).toHaveBeenCalledWith("default-light")
   })
 
+  it("switches the previous default icon with the theme", () => {
+    bridge("legacy")
+    localStorage.setItem(APPEARANCE_KEY, "auto")
+    localStorage.setItem("amby.mobile.appIcon", "legacy")
+    render(<AppIconThemeSync />)
+    expect(setAppIcon).toHaveBeenCalledWith("legacy-light")
+  })
+
+  it("replaces a stored minimal icon with the default one", () => {
+    bridge("minimal")
+    localStorage.setItem(APPEARANCE_KEY, "auto")
+    localStorage.setItem("amby.mobile.appIcon", "minimal")
+    render(<AppIconThemeSync />)
+    expect(setAppIcon).toHaveBeenCalledWith("default-light")
+  })
+
   it.each([
     ["default", "dark"],
     ["default-light", "light"],
     ["writer", "light"],
     ["writer-dark", "dark"],
+    ["legacy", "dark"],
+    ["legacy-light", "light"],
+    ["minimal", "light"],
+    ["minimal-dark", "dark"],
   ])("shows the variant already in use on the phone: %s is %s", (current, expected) => {
     bridge(current)
     expect(readMobileAppIconAppearance()).toBe(expected)

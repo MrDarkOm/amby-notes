@@ -24,8 +24,7 @@ export function AppIconThemeSync() {
       try {
         if (readMobileAppIconAppearance() !== "auto") return
         const storedStyle = localStorage.getItem(MOBILE_ICON_KEY)
-        const style =
-          storedStyle === "writer" || storedStyle === "minimal" ? storedStyle : "default"
+        const style = storedStyle === "writer" || storedStyle === "legacy" ? storedStyle : "default"
         window.AmbyAndroid?.setAppIcon?.(resolveAndroidAliasKey(style, tone))
       } catch {
         // ignore storage errors

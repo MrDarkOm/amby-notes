@@ -5012,9 +5012,9 @@ export const de = {
       appIconHeading: "App-Symbol",
       appIconHint:
         "Der Launcher braucht möglicherweise einige Sekunden, um das Symbol zu aktualisieren.",
-      iconDefault: "Klassisch",
+      iconDefault: "Standard",
       iconWriter: "Schreiber",
-      iconMinimal: "Minimal",
+      iconLegacy: "Klassisch",
       uiScaleLabel: "Schriftgröße der Oberfläche",
       textSizeLabel: "Textgröße der Notizen",
       textSizeValue: "{{size}} px",

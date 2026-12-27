@@ -83,6 +83,10 @@ class MainActivity : TauriActivity() {
     "default-light" to "local.amby.spike.MainActivityDefaultLight",
     "writer" to "local.amby.spike.MainActivityWriter",
     "writer-dark" to "local.amby.spike.MainActivityWriterDark",
+    "legacy" to "local.amby.spike.MainActivityLegacy",
+    "legacy-light" to "local.amby.spike.MainActivityLegacyLight",
+    // Replaced by "default". The aliases stay, showing the default icon, so an updated phone
+    // that had one of them enabled keeps its launcher entry.
     "minimal" to "local.amby.spike.MainActivityMinimal",
     "minimal-dark" to "local.amby.spike.MainActivityMinimalDark",
   )

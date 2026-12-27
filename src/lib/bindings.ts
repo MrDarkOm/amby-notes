@@ -658,7 +658,9 @@ export type AppIconAppearance = "auto" | "light" |
 /**  The bundled look. `Auto` is opt-in: it rewrites the icon of the installed app. */
 "dark";
 
-export type AppIconId = "default" | "writer" | "minimal" | "custom";
+export type AppIconId = "default" | "writer" | 
+/**  The icon that was the default before the profile axolotl. */
+"legacy" | "custom";
 
 export type AppIconPersistenceStatus = "applied" | "runtimeOnly" | "unsupported" | "skippedIsolated" | "permissionDenied";
 
