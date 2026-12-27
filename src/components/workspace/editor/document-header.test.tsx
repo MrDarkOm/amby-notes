@@ -198,4 +198,38 @@ describe("the note's header, drawn by the shared bar", () => {
     )
     expect(screen.getAllByRole("button", { name: "Холст" }).length).toBeGreaterThan(0)
   })
+
+  it.each(["canvas", "sketch", "database"] as const)(
+    "offers no detach or delete on the %s button of a held page, and both elsewhere",
+    (layer) => {
+      const label = { canvas: "canvasLayer", sketch: "sketchLayer", database: "databaseLayer" }
+      const header = (recoveryHeld: boolean) => (
+        <DocumentHeader
+          {...props({
+            moreActionsOpen: false,
+            recoveryHeld,
+            databasesEnabled: true,
+            linkedLayers: { canvas: true, sketch: true, database: true, note: true },
+            onUnlinkLayer: vi.fn(),
+            onDeleteLayer: vi.fn(),
+          })}
+        />
+      )
+      const open = () =>
+        fireEvent.contextMenu(
+          screen.getByRole("button", { name: i18n.t(`docEditor.${label[layer]}`) }),
+        )
+      const offered = () =>
+        ["docEditor.detach", "docEditor.delete"].filter((key) =>
+          screen.queryByRole("menuitem", { name: i18n.t(key) }),
+        )
+      render(header(true))
+      open()
+      expect(offered()).toEqual([])
+      cleanup()
+      render(header(false))
+      open()
+      expect(offered()).toEqual(["docEditor.detach", "docEditor.delete"])
+    },
+  )
 })

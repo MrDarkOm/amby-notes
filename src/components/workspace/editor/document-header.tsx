@@ -303,6 +303,10 @@ export function DocumentHeader({
 
   if (hideNavigation) return null
 
+  // The core refuses both on a held page, so its layer buttons offer neither.
+  const unlinkLayer = recoveryHeld ? undefined : onUnlinkLayer
+  const deleteLayer = recoveryHeld ? undefined : onDeleteLayer
+
   const layerSwitcher = (isUltraNarrow: boolean) => {
     if (!supernotesEnabled || !hasDocument || totalLayersCount <= 1) return null
     return isUltraNarrow ? (
@@ -406,8 +410,8 @@ export function DocumentHeader({
             icon={<Database className="size-3.5" />}
             active={activeLayer === "database"}
             onActivate={() => onLayerChange?.("database")}
-            onUnlink={onUnlinkLayer}
-            onDelete={onDeleteLayer}
+            onUnlink={unlinkLayer}
+            onDelete={deleteLayer}
           />
         )}
         {canvasEnabled && (linkedLayers?.canvas || activeLayer === "canvas") && (
@@ -417,8 +421,8 @@ export function DocumentHeader({
             icon={<LayoutGrid className="size-3.5" />}
             active={activeLayer === "canvas"}
             onActivate={() => onLayerChange?.("canvas")}
-            onUnlink={onUnlinkLayer}
-            onDelete={onDeleteLayer}
+            onUnlink={unlinkLayer}
+            onDelete={deleteLayer}
           />
         )}
         {sketchEnabled && (linkedLayers?.sketch || activeLayer === "sketch") && (
@@ -428,8 +432,8 @@ export function DocumentHeader({
             icon={<PenLine className="size-3.5" />}
             active={activeLayer === "sketch"}
             onActivate={() => onLayerChange?.("sketch")}
-            onUnlink={onUnlinkLayer}
-            onDelete={onDeleteLayer}
+            onUnlink={unlinkLayer}
+            onDelete={deleteLayer}
           />
         )}
       </div>
