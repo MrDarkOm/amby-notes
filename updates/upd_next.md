@@ -271,6 +271,8 @@
 - **Phone: the theme can be changed again** — light, dark and system in the phone settings now apply and stay after a restart. The choices for the app icon tone look like buttons, and the handles of selected text no longer lie over the settings.
 
 - **Task lists with an empty item** — a list that ends with an empty task keeps its checkboxes after the note is opened again. Before, every item turned into a bullet with `[ ]`. The file itself was never changed.
+
+- **A database with thousands of rows** — the note that holds the database also drew one hidden button for each row. With 10,000 rows this took about 400 MB, and on a phone Amby could close by itself. The buttons of the notes inside a note are now drawn only while the text of the note is shown, 100 at a time, with a button for more.
 - **Menu items of plugins** — in the file tree they stand above the file actions, as in the menu of the open note; an item without an icon gets the puzzle.
 - **Focus and Escape** — the accent border on tabs, buttons, switches and selects appears only while you move with Tab. Escape closes the emoji and icon picker wherever the focus is.
 - **Phone** — databases are read-only, as planned, and a record opens as a page. Actions that did nothing or belong to the desktop are gone (new canvas, sketch or database, layers). The note text size setting now changes the note. Long menu rows wrap instead of being cut, and search has one clear button.

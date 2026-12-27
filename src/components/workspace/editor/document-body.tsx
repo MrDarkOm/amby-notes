@@ -2,18 +2,9 @@
 
 import type { EditorFrameProps } from "@/lib/modules/host/editor-types"
 
-import { Button } from "@/components/ui/button"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
-import { Check, EyeOff, FileText, PanelBottom, PanelTop, SquareArrowOutUpRight } from "lucide-react"
 
-import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuSeparator,
-  ContextMenuTrigger,
-} from "@/components/ui/context-menu"
 import type { EditorViewSession } from "./editor-view-session"
 import { REVEAL_ANCHOR_EVENT } from "../anchor-navigation"
 import { isLeavingVault, useVaultStore } from "../use-vault-store"
@@ -30,12 +21,10 @@ const LazySourceEditor = React.lazy(() =>
 
 import type { EditorHandle } from "../tiptap/constants"
 import type { MarkdownSelection } from "../tiptap/markdown-selection"
-import { KNOWN_ICONS } from "../tree/tree-types"
-import { TreeIcon } from "../tree/tree-icons"
 import type { TreeItem } from "../sidebar-tree"
-import { stripMdExt } from "./document-breadcrumbs-utils"
 import type { RenameOutcome } from "../file-actions/rename-outcome"
 import { DocumentTitle } from "./document-title"
+import { NestedNotesBar } from "./nested-notes-bar"
 import { NotePagesSlotContext } from "./note-pages-context"
 import { DocumentAreaControls } from "./document-area-controls"
 import { useEditorSurfaceProfile } from "./editor-surface-profile"
@@ -403,77 +392,18 @@ export function DocumentBody({
     LAYER_OPTIONS.find((option) => option.id === activeLayer) ?? LAYER_OPTIONS[0]
   const ActiveLayerIcon = activeLayerMeta.icon
 
+  // While the database, canvas or sketch is shown this layer is hidden, and a database can have
+  // thousands of rows: their buttons would only take memory.
   const nestedNotesBar =
-    nestedNotes.length > 0 && nestedNotesPlacement !== "hidden" ? (
-      <div
-        role="group"
-        aria-label={t("docEditor.nestedNotes")}
-        className={
-          nestedNotesPlacement === "bottom"
-            ? "mt-8 border-t border-line pt-4"
-            : "amby-nested-notes-top"
-        }
-      >
-        <div className="flex flex-wrap gap-1.5">
-          {nestedNotes.map((note) => {
-            const icon =
-              note.icon && !KNOWN_ICONS.has(note.icon)
-                ? note.icon
-                : note.type === "canvas"
-                  ? "canvas"
-                  : note.type === "sketch"
-                    ? "sketch"
-                    : note.type === "database"
-                      ? "database"
-                      : "file"
-            return (
-              <ContextMenu key={note.id}>
-                <ContextMenuTrigger asChild>
-                  <Button
-                    variant={null}
-                    size={null}
-                    type="button"
-                    className="amby-nested-note-button max-w-full gap-1.5 justify-start text-xs font-normal"
-                    onClick={() => onOpenItem?.(note.id)}
-                  >
-                    <span className="flex shrink-0" aria-hidden="true">
-                      <TreeIcon icon={icon} className="size-3.5 text-fg-muted" />
-                    </span>
-                    <span className="truncate">{stripMdExt(note.name)}</span>
-                  </Button>
-                </ContextMenuTrigger>
-                <ContextMenuContent className="w-56">
-                  <ContextMenuItem onSelect={() => onOpenItem?.(note.id)}>
-                    <FileText className="mr-2 size-4" />
-                    {t("docEditor.openNestedNote")}
-                  </ContextMenuItem>
-                  <ContextMenuItem onSelect={() => onOpenNestedNoteInNewTab?.(note.id)}>
-                    <SquareArrowOutUpRight className="mr-2 size-4" />
-                    {t("tree.openInNewTab")}
-                  </ContextMenuItem>
-                  <ContextMenuSeparator />
-                  {(["top", "bottom", "hidden"] as const).map((placement) => (
-                    <ContextMenuItem
-                      key={placement}
-                      onSelect={() => onNestedNotesPlacementChange?.(placement)}
-                    >
-                      {placement === "top" ? (
-                        <PanelTop className="mr-2 size-4" />
-                      ) : placement === "bottom" ? (
-                        <PanelBottom className="mr-2 size-4" />
-                      ) : (
-                        <EyeOff className="mr-2 size-4" />
-                      )}
-                      <span className="flex-1">{t(`docEditor.nestedNotes_${placement}`)}</span>
-                      {nestedNotesPlacement === placement && <Check className="size-4" />}
-                    </ContextMenuItem>
-                  ))}
-                </ContextMenuContent>
-              </ContextMenu>
-            )
-          })}
-        </div>
-      </div>
+    activeLayer === "editor" && nestedNotes.length > 0 && nestedNotesPlacement !== "hidden" ? (
+      <NestedNotesBar
+        key={docId}
+        notes={nestedNotes}
+        placement={nestedNotesPlacement}
+        onPlacementChange={onNestedNotesPlacementChange}
+        onOpen={onOpenItem}
+        onOpenInNewTab={onOpenNestedNoteInNewTab}
+      />
     ) : null
 
   const editor =
