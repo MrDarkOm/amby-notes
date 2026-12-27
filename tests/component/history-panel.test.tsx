@@ -139,6 +139,7 @@ describe("history interface", () => {
     fireEvent.click(screen.getByRole("button", { name: "Выберите заметку" }))
     fireEvent.click(screen.getByRole("button", { name: "Other" }))
     await screen.findByText("other version")
+    vi.mocked(storage.restoreSnapshot).mockResolvedValue("/vault/Other.md")
     fireEvent.click(screen.getByRole("button", { name: "Восстановить версию" }))
     await waitFor(() => expect(storage.restoreSnapshot).toHaveBeenCalledWith("other-snapshot"))
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
