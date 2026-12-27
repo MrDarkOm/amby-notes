@@ -2491,6 +2491,7 @@ export const fr = {
     tree: {
       moveFailed: "Impossible de déplacer « {{name}} »",
       moveFailedMany: "Impossible de déplacer les {{count}} éléments sélectionnés",
+      renameFailed: "Impossible de renommer « {{name}} »",
       moveKept: "Tout est resté à sa place.",
       moveNameTaken:
         "La destination contient déjà un élément portant ce nom. Tout est resté à sa place.",

@@ -1,5 +1,6 @@
 import type { DeleteOrigin } from "../file-actions/delete-refusal"
 import type { MoveFrom } from "../file-actions/move-refusal"
+import { useHeldTreeItems } from "../database/recovery-hold"
 import { findDocumentDatabaseLayer } from "../database/document-database-layer"
 import type { RenameOutcome } from "../file-actions/rename-outcome"
 import type { DeleteMode } from "../file-actions/use-document-crud"
@@ -257,6 +258,8 @@ export function usePaneEditorProps({
   // Build editor props for a given tab. The primary pane (active tab) keeps full
   // functionality; split panes also get independent navigation, editing, view-mode,
   // and autosave.
+  const isHeld = useHeldTreeItems(treeItems)
+
   function paneEditorProps(tab: Tab | null, preserveLayer = false, paneId?: string) {
     const rawDoc = tab ? (useDocStore.getState().openDocs[tab.fileId] ?? null) : null
     const isCanvasOrSketch = isLayerDocument(tab, rawDoc?.path)
@@ -502,6 +505,7 @@ export function usePaneEditorProps({
           : undefined,
       onShowInExplorer: doc ? () => void showInFileManager(doc.path) : undefined,
       onDeleteFile: doc ? (mode?: "archive") => handleDeleteFile(doc.id, mode, "note") : undefined,
+      recoveryHeld: treeItem ? isHeld(treeItem) : false,
       treeItems: displayTreeItems,
       onOpenItem: handleSelect,
       onUnlinkLayer: handleUnlinkLayer,
@@ -704,6 +708,7 @@ export function usePaneEditorProps({
                       ? (targetId: string) => handleMergeFile(peekDoc.id, targetId)
                       : undefined,
                     onShowInExplorer: () => void showInFileManager(peekDoc.path),
+                    recoveryHeld: peekTreeItem ? isHeld(peekTreeItem) : false,
                     // The peek closes first, so the database says a refusal.
                     onDeleteFile: (mode?: "archive") =>
                       databaseRowActions.onDelete?.(peekDoc.id, mode),

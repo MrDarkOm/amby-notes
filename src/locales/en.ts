@@ -2409,6 +2409,7 @@ export const en = {
     tree: {
       moveFailed: "Could not move “{{name}}”",
       moveFailedMany: "Could not move the {{count}} selected",
+      renameFailed: "Could not rename “{{name}}”",
       moveKept: "Everything stayed where it was.",
       moveNameTaken:
         "The destination already has an item with this name. Everything stayed where it was.",

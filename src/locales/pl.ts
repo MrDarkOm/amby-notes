@@ -2466,6 +2466,7 @@ export const pl = {
     tree: {
       moveFailed: "Nie udało się przenieść „{{name}}”",
       moveFailedMany: "Nie udało się przenieść zaznaczonych elementów ({{count}})",
+      renameFailed: "Nie udało się zmienić nazwy „{{name}}”",
       moveKept: "Wszystko zostało na swoim miejscu.",
       moveNameTaken:
         "W miejscu docelowym jest już element o tej nazwie. Wszystko zostało na swoim miejscu.",

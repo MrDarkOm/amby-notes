@@ -2403,6 +2403,7 @@ export const ko = {
     tree: {
       moveFailed: "“{{name}}”을(를) 이동할 수 없습니다",
       moveFailedMany: "선택한 {{count}}개를 이동할 수 없습니다",
+      renameFailed: "“{{name}}”의 이름을 바꿀 수 없습니다",
       moveKept: "모든 항목이 원래 위치에 그대로 있습니다.",
       moveNameTaken:
         "대상 위치에 같은 이름의 항목이 이미 있습니다. 모든 항목이 원래 위치에 그대로 있습니다.",

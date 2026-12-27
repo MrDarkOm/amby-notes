@@ -96,6 +96,7 @@ export interface DocumentHeaderProps {
   onShowInExplorer?: () => void
   onRequestRename?: () => void
   onDeleteFile?: (mode?: "archive") => void
+  recoveryHeld?: boolean
   moreActionsOpen: boolean
   onMoreActionsOpenChange: (open: boolean) => void
 }
@@ -164,6 +165,7 @@ export function DocumentHeader({
   onShowInExplorer,
   onRequestRename,
   onDeleteFile,
+  recoveryHeld,
   moreActionsOpen,
   onMoreActionsOpenChange,
 }: DocumentHeaderProps) {
@@ -296,6 +298,7 @@ export function DocumentHeader({
     onShowInExplorer,
     onRequestRename,
     onDeleteFile,
+    recoveryHeld,
   })
 
   if (hideNavigation) return null

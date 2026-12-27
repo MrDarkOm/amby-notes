@@ -2440,6 +2440,7 @@ export const ja = {
     tree: {
       moveFailed: "「{{name}}」を移動できませんでした",
       moveFailedMany: "選択した{{count}}件を移動できませんでした",
+      renameFailed: "「{{name}}」の名前を変更できませんでした",
       moveKept: "すべて元の場所のままです。",
       moveNameTaken: "移動先に同じ名前の項目がすでにあります。すべて元の場所のままです。",
       moveHeld:

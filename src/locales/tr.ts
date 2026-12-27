@@ -2422,6 +2422,7 @@ export const tr = {
     tree: {
       moveFailed: "“{{name}}” taşınamadı",
       moveFailedMany: "Seçilen {{count}} öğe taşınamadı",
+      renameFailed: "“{{name}}” yeniden adlandırılamadı",
       moveKept: "Her şey olduğu yerde kaldı.",
       moveNameTaken: "Hedefte bu ada sahip bir öğe zaten var. Her şey olduğu yerde kaldı.",
       moveHeld:

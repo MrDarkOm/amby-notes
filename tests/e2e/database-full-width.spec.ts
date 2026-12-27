@@ -610,3 +610,18 @@ test("a database held by an unfinished recovery says so and offers no edit at 64
   await expect(page.getByRole("button", { name: t.docEditor.editMode }).first()).toBeDisabled()
   await expectNoUnmockedCommands(page)
 })
+
+for (const held of [true, false]) {
+  test(`the page menu of a ${held ? "held" : "free"} database`, async ({ page }) => {
+    await openWideDatabase(page, { heldByRecovery: held })
+    if (held) await expect(page.getByTestId("database-recovery-hold")).toBeVisible()
+    await page.getByRole("button", { name: t.docEditor.moreActions }).first().click()
+    const menu = page.getByRole("menu")
+    await expect(menu.getByRole("menuitem", { name: t.tree.openInNewTab })).toBeVisible()
+    await expect(menu.getByRole("menuitem", { name: t.docEditor.copyPath })).toBeVisible()
+    for (const name of [t.tree.rename, t.workspace.archive, t.docEditor.moveFile]) {
+      await expect(menu.getByRole("menuitem", { name, exact: true })).toHaveCount(held ? 0 : 1)
+    }
+    await expectNoUnmockedCommands(page)
+  })
+}

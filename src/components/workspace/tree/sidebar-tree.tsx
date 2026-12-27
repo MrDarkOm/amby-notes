@@ -30,6 +30,8 @@ import { useTreeDnd } from "./use-tree-dnd"
 import { useStableCallback } from "./use-stable-callback"
 import { renameFailureText } from "../file-actions/rename-outcome"
 import { TreeMessage } from "./tree-message"
+import { useTreeMessageStore } from "./use-tree-message-store"
+import { findTreeItem } from "../workspace-tree-utils"
 import { TreeScrollbar } from "./tree-scrollbar"
 import { useScrollMargin } from "./use-scroll-margin"
 
@@ -160,6 +162,42 @@ function SidebarTreeView({
   // ── Flat visible row list ───────────────────────────────────────────────────
   const flatRows = React.useMemo(() => flattenVisible(items, closedIds), [items, closedIds])
   const isHeld = useHeldTreeItems(items)
+  /**
+   * For what has no menu to leave it out of (keys, a drag): when the core would only refuse, say why
+   * under the tree instead of starting it.
+   */
+  const refuseHeld = React.useCallback(
+    (action: "rename" | "delete" | "move", ids: string[], targetId?: string | null) => {
+      const held = (id: string) => {
+        const item = findTreeItem(items, id)
+        return item !== null && isHeld(item)
+      }
+      if (![...ids, ...(targetId ? [targetId] : [])].some(held)) return false
+      const single = ids.length === 1 ? (findTreeItem(items, ids[0])?.name ?? "") : null
+      useTreeMessageStore.getState().show({
+        id: "held",
+        level: "warning",
+        ...(action === "delete"
+          ? {
+              titleKey: "workspace.deleteManyFailed",
+              params: { failed: ids.length, total: ids.length },
+              lineKey: "notices.tree.deleteHeld",
+            }
+          : {
+              titleKey:
+                action === "rename"
+                  ? "notices.tree.renameFailed"
+                  : single === null
+                    ? "notices.tree.moveFailedMany"
+                    : "notices.tree.moveFailed",
+              params: single === null ? { count: ids.length } : { name: single },
+              lineKey: "notices.tree.moveHeld",
+            }),
+      })
+      return true
+    },
+    [isHeld, items],
+  )
   const rootBranchCount = React.useMemo(
     () => items.filter((item) => item.type === "folder" || treeItemHasChildren(item)).length,
     [items],
@@ -349,10 +387,20 @@ function SidebarTreeView({
     selectedIds,
     keyboardFocusId,
     focusRow,
-    setEditingId,
+    setEditingId: (id) => {
+      if (id === null || !refuseHeld("rename", [id])) setEditingId(id)
+    },
     onSelect: handleKeyboardSelect,
-    onDelete: stableOnDelete,
-    onDeleteMany: stableOnDeleteMany,
+    onDelete:
+      stableOnDelete &&
+      ((id) => {
+        if (!refuseHeld("delete", [id])) stableOnDelete(id)
+      }),
+    onDeleteMany:
+      stableOnDeleteMany &&
+      ((ids) => {
+        if (!refuseHeld("delete", ids)) stableOnDeleteMany(ids)
+      }),
     scrollRef,
   })
 
@@ -392,7 +440,11 @@ function SidebarTreeView({
   }, [flatRows, selectedId, autoReveal, revealIndex, virtualizer])
 
   const { ptrDrag, onPtrDragStart } = useTreeDnd({
-    onMoveItem,
+    onMoveItem:
+      onMoveItem &&
+      ((sourceIds, targetId) => {
+        if (!refuseHeld("move", sourceIds, targetId)) onMoveItem(sourceIds, targetId)
+      }),
     onReorderItems,
     selectedIds,
   })

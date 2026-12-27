@@ -2467,6 +2467,7 @@ export const ptBR = {
     tree: {
       moveFailed: "Não foi possível mover “{{name}}”",
       moveFailedMany: "Não foi possível mover os {{count}} itens selecionados",
+      renameFailed: "Não foi possível renomear “{{name}}”",
       moveKept: "Tudo permaneceu onde estava.",
       moveNameTaken: "O destino já tem um item com esse nome. Tudo permaneceu onde estava.",
       moveHeld:

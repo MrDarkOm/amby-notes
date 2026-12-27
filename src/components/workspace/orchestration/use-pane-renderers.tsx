@@ -44,6 +44,7 @@ import { showInFileManager } from "../show-in-file-manager"
 import { flushEditorSerializations } from "../tiptap/editor-serialization-lifecycle"
 import { documentEditorTabs } from "../mounted-editors"
 import { usePaneEditorProps } from "./use-pane-editor-props"
+import { useHeldTreeItems } from "../database/recovery-hold"
 import { useOverlaysStore } from "../use-overlays-store"
 import { useDocumentEditorRetention } from "./use-document-editor-retention"
 
@@ -270,6 +271,8 @@ export function usePaneRenderers({
   const { t } = useTranslation()
   const { retention, generation } = useDocumentEditorRetention()
   useTabKindsVersion()
+  // Part of what makes cached editor props stale: the list of held databases arrives later.
+  const isHeld = useHeldTreeItems(treeItems)
   const creativeFailed = useIsModuleFailed("amby.creative")
   const { paneEditorProps } = usePaneEditorProps({
     treeItemById,
@@ -517,6 +520,7 @@ export function usePaneRenderers({
             defaultDatabaseContentWidth,
             isMultiPane,
             leaf?.id,
+            treeItem ? isHeld(treeItem) : false,
           ] as const
           const cacheKey = `${tab.key}:${tab.fileId}`
           const cached = editorPropsCacheRef.current.get(cacheKey)

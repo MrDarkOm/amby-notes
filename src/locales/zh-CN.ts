@@ -2306,6 +2306,7 @@ export const zhCN = {
     tree: {
       moveFailed: "无法移动“{{name}}”",
       moveFailedMany: "无法移动所选的 {{count}} 项",
+      renameFailed: "无法重命名“{{name}}”",
       moveKept: "所有内容都保持在原位。",
       moveNameTaken: "目标位置已有同名项目。所有内容都保持在原位。",
       moveHeld: "未完成的操作占用着它，因此仍在原处。请在归档中重试恢复。",

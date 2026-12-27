@@ -139,6 +139,8 @@ export interface DocumentEditorProps {
   onMergeFile?: (targetId: string) => void
   onShowInExplorer?: () => void
   onDeleteFile?: (mode?: "archive") => void
+  /** An unfinished recovery holds the page or its database. */
+  recoveryHeld?: boolean
   treeItems?: TreeItem[]
   onOpenItem?: (id: string) => void
   onUnlinkLayer?: (layer: LayerKind) => void
@@ -237,6 +239,7 @@ export function DocumentEditor({
   onMergeFile,
   onShowInExplorer,
   onDeleteFile,
+  recoveryHeld,
   treeItems,
   onOpenItem,
   onUnlinkLayer,
@@ -601,6 +604,7 @@ export function DocumentEditor({
       onShowInExplorer={onShowInExplorer}
       onRequestRename={onRenameTitle ? () => setEditingTitle(true) : undefined}
       onDeleteFile={onDeleteFile}
+      recoveryHeld={recoveryHeld}
       moreActionsOpen={moreActionsOpen}
       onMoreActionsOpenChange={setActionsMenuOpen}
     />
@@ -704,6 +708,7 @@ export function DocumentEditor({
     onShowInExplorer,
     onRequestRename: onRenameTitle ? () => setEditingTitle(true) : undefined,
     onDeleteFile,
+    recoveryHeld,
   }
   const publishesChrome = touch && !hideNavigation && editorSurfaceOwner === "document"
 

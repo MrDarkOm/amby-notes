@@ -2436,6 +2436,7 @@ export const ru = {
     tree: {
       moveFailed: "Не удалось переместить «{{name}}»",
       moveFailedMany: "Не удалось переместить выбранное ({{count}})",
+      renameFailed: "Не удалось переименовать «{{name}}»",
       moveKept: "Всё осталось на месте.",
       moveNameTaken: "В новом месте уже есть элемент с таким именем. Всё осталось на месте.",
       moveHeld:
