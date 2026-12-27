@@ -113,6 +113,45 @@ test("the note text size setting changes the note and survives a relaunch", asyn
   await expect.poll(size).toBe("22px")
 })
 
+test("the theme chosen on the phone is applied and survives a relaunch", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" })
+  await seedVault(page, NOTES)
+  const html = page.locator("html")
+  const theme = (mode: string) => page.locator(`[data-mobile-theme="${mode}"]`)
+  const openAppearance = async () => {
+    await action(page, "menu").tap()
+    await action(page, "open-settings").tap()
+    await page.locator('[data-mobile-settings-item="appearance"]').tap()
+  }
+  await openAppearance()
+  await theme("light").tap()
+  await expect(theme("light")).toHaveAttribute("aria-pressed", "true")
+  await expect(html).toHaveClass(/light/)
+  // The stored preference used to put the old theme back at once.
+  await page.waitForTimeout(500)
+  await expect(html).toHaveClass(/light/)
+
+  await page.reload()
+  await expect(action(page, "menu")).toBeVisible()
+  await expect(html).toHaveClass(/light/)
+  await openAppearance()
+  await expect(theme("light")).toHaveAttribute("aria-pressed", "true")
+  await theme("system").tap()
+  await expect(html).toHaveClass(/dark/)
+})
+
+test("the choices of the app icon tone are separate buttons a finger can hit", async ({ page }) => {
+  await seedVault(page, NOTES)
+  await action(page, "menu").tap()
+  await action(page, "open-settings").tap()
+  await page.locator('[data-mobile-settings-item="appearance"]').tap()
+  const group = page.getByRole("group", { name: ru.settings.appearance.appIconToneLabel })
+  await expect(group.getByRole("button")).toHaveCount(3)
+  for (const button of await group.getByRole("button").all()) {
+    expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(40)
+  }
+})
+
 /** Text the phone shell draws itself that is cut off or spills out of its box. */
 const clippedText = (page: Page) =>
   page.evaluate(() => {

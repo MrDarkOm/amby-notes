@@ -57,3 +57,13 @@ test("selected text keeps the gesture for its handles", async ({ page }) => {
   await page.waitForTimeout(300)
   await expect(panel(page)).toHaveCount(0)
 })
+
+// Android draws the handles of selected text above the page, so they stayed on top of the settings.
+test("a screen over the note leaves no text selected behind it", async ({ page }) => {
+  await openWithPicture(page)
+  await editor(page).getByText("First paragraph.").dblclick()
+  expect(await selectionCollapsed(page)).toBe(false)
+  await page.locator('[data-mobile-action="tabs"]').tap()
+  await expect(page.locator("[data-mobile-tabs-overview]")).toBeVisible()
+  expect(await page.evaluate(() => getSelection()?.toString())).toBe("")
+})

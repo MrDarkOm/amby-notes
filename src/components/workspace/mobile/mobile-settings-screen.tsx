@@ -1,6 +1,7 @@
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { useTheme } from "next-themes"
+import { builtinThemeFamilyForId, themeById, type ThemeModePreference } from "@/lib/themes"
 import {
   MOBILE_APP_ICON_APPEARANCE_KEY,
   readMobileAppIconAppearance,
@@ -285,7 +286,7 @@ export function MobileSettingsScreen({
 }: MobileSettingsScreenProps) {
   const { t, i18n } = useTranslation()
   const reducedMotion = useReducedMotion()
-  const { theme, setTheme, resolvedTheme } = useTheme()
+  const { resolvedTheme } = useTheme()
   const prefs = useSettingsStore((s) => s.prefs)
   const setPrefs = useSettingsStore((s) => s.setPrefs)
   const vault = useVaultStore((s) => s.vault)
@@ -298,6 +299,13 @@ export function MobileSettingsScreen({
   const [appIconAppearance, setAppIconAppearance] = React.useState<AppIconAppearance>(
     readMobileAppIconAppearance,
   )
+
+  // The theme is a stored preference: changed anywhere else, the preference puts it back at once.
+  // The palette of the current family is kept; the phone chooses only light, dark or system.
+  const selectThemeMode = (mode: ThemeModePreference) => {
+    const variants = builtinThemeFamilyForId(prefs.theme)?.variants
+    void setPrefs({ theme: variants?.[mode] ?? mode })
+  }
 
   const effectiveIconTone =
     appIconAppearance === "auto"
@@ -354,7 +362,8 @@ export function MobileSettingsScreen({
     }
   }, [section, t])
 
-  const themeMode = theme === "dark" ? "dark" : theme === "light" ? "light" : "system"
+  const themes = useSettingsStore((s) => s.themes)
+  const themeMode = themeById(prefs.theme, themes).mode
   const themeLabel =
     themeMode === "dark"
       ? t("mobile.settings.themeDark")
@@ -656,8 +665,9 @@ export function MobileSettingsScreen({
                     key={mode}
                     type="button"
                     className="amby-mobile-seg-btn"
+                    data-mobile-theme={mode}
                     aria-pressed={themeMode === mode}
-                    onClick={() => setTheme(mode)}
+                    onClick={() => selectThemeMode(mode)}
                   >
                     {t(labelKey)}
                   </Button>
@@ -668,7 +678,7 @@ export function MobileSettingsScreen({
             <section className="amby-mobile-settings-section">
               <p className="amby-mobile-search-heading">{t("mobile.settings.appIconHeading")}</p>
               <div
-                className="amby-mobile-segmented"
+                className="amby-mobile-segment"
                 role="group"
                 aria-label={t("settings.appearance.appIconToneLabel")}
                 style={{ marginBottom: 8 }}
@@ -684,7 +694,7 @@ export function MobileSettingsScreen({
                     variant="custom"
                     key={mode}
                     type="button"
-                    className={`amby-mobile-segmented-item${appIconAppearance === mode ? " is-active" : ""}`}
+                    className="amby-mobile-seg-btn"
                     aria-pressed={appIconAppearance === mode}
                     onClick={() => handleSelectAppIconAppearance(mode)}
                   >

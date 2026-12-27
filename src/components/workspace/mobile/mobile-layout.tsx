@@ -179,6 +179,12 @@ export function WorkspaceMobileLayout({
   const settingsSection = useMobileShellStore((s) => s.settingsSection)
   const tabsOverviewOpen = useMobileShellStore((s) => s.tabsOverviewOpen)
   const newTabOpen = useMobileShellStore((s) => s.newTabOpen)
+  // Android draws the handles of selected text above the page, also above a screen that covers the note.
+  const noteCovered =
+    activeSheet !== null || settingsSection !== null || tabsOverviewOpen || newTabOpen
+  React.useEffect(() => {
+    if (noteCovered) window.getSelection()?.removeAllRanges()
+  }, [noteCovered])
   const openSheet = useMobileShellStore((s) => s.openSheet)
   const closeSheet = useMobileShellStore((s) => s.closeSheet)
   const openTabsOverview = useMobileShellStore((s) => s.openTabsOverview)
