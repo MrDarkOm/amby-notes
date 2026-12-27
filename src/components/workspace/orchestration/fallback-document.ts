@@ -1,6 +1,7 @@
-import { useDocStore, type Document } from "../use-doc-store"
+import { type Document } from "../use-doc-store"
 import { formatModified } from "../workspace-tree-utils"
 
+/** Creates a placeholder document buffer without mutating store state during render. */
 export function createFallbackDocument(
   fileId: string,
   title: string,
@@ -8,7 +9,7 @@ export function createFallbackDocument(
   created?: number | string,
   modified?: number | string,
 ): Document {
-  const doc: Document = {
+  return {
     id: fileId,
     title,
     content: "",
@@ -19,12 +20,4 @@ export function createFallbackDocument(
     revision: "",
     source: "",
   }
-  const state = useDocStore.getState()
-  if (!state.openDocs[fileId]) {
-    state.setDoc(fileId, doc)
-    if (path && path !== fileId && !state.openDocs[path]) {
-      state.setDoc(path, doc)
-    }
-  }
-  return doc
 }

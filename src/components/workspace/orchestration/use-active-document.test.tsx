@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-import { act, cleanup, renderHook } from "@testing-library/react"
-import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { act, cleanup, render, renderHook } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import "@/lib/i18n"
 import { useDocStore, type Document } from "../use-doc-store"
 import type { Tab } from "../use-tabs-store"
@@ -79,5 +79,67 @@ describe("useActiveDocument", () => {
     expect(result.current.currentDoc?.id).toBe("board.canvas")
     expect(result.current.currentDocDefaultLayer).toBe("canvas")
     expect(useDocStore.getState().openDocs["board.canvas"]).toBeDefined()
+  })
+
+  it("does not update a sibling store subscriber during render when opening an uncached canvas tab", () => {
+    useViewStateStore.setState({ activeLayers: {}, primaryLayers: {} })
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {})
+    try {
+      function SiblingSubscriber() {
+        const count = useDocStore((state) => Object.keys(state.openDocs).length)
+        return <span data-testid="doc-count">{count}</span>
+      }
+      function ActiveDocReader({ active }: { active: Tab }) {
+        const { currentDocId } = useActiveDocument(active, tree)
+        return <span data-testid="active-id">{currentDocId}</span>
+      }
+      const tree = new Map([
+        [
+          "board-id",
+          {
+            id: "board-id",
+            name: "Board",
+            type: "file" as const,
+            path: "/vault/Board.canvas",
+          },
+        ],
+      ])
+      const { getByTestId } = render(
+        <>
+          <SiblingSubscriber />
+          <ActiveDocReader active={tab("board-id", "canvas")} />
+        </>,
+      )
+      expect(getByTestId("active-id").textContent).toBe("board-id")
+      expect(getByTestId("doc-count").textContent).toBe("2")
+      expect(useDocStore.getState().openDocs["board-id"]).toBeDefined()
+      expect(useDocStore.getState().openDocs["/vault/Board.canvas"]).toBeDefined()
+      const renderUpdateErrors = errorSpy.mock.calls.filter((call) =>
+        call.some((arg) => typeof arg === "string" && arg.includes("while rendering a different")),
+      )
+      expect(renderUpdateErrors).toEqual([])
+    } finally {
+      errorSpy.mockRestore()
+    }
+  })
+
+  it("preserves an existing document at the layer path when seeding by id", () => {
+    useViewStateStore.setState({ activeLayers: {}, primaryLayers: {} })
+    const existing = doc("existing", "keep me")
+    useDocStore.getState().setDoc("/vault/Board.canvas", existing)
+    const tree = new Map([
+      [
+        "board-id",
+        {
+          id: "board-id",
+          name: "Board",
+          type: "file" as const,
+          path: "/vault/Board.canvas",
+        },
+      ],
+    ])
+    renderHook(() => useActiveDocument(tab("board-id", "canvas"), tree))
+    expect(useDocStore.getState().openDocs["board-id"]).toBeDefined()
+    expect(useDocStore.getState().openDocs["/vault/Board.canvas"]).toBe(existing)
   })
 })
