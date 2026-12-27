@@ -58,11 +58,14 @@ type TreeRowProps = TreeNodeProps & {
   isSelected: boolean
   multiSelectCount: number
   getSelectedIds?: () => string[]
+  /** An unfinished recovery holds it: the core refuses to rename, move, archive or delete it. */
+  held?: boolean
 }
 
 export const TreeNode = React.memo(
   function TreeNode({
     item,
+    held = false,
     level,
     isOpen,
     onToggleOpen,
@@ -503,7 +506,7 @@ export const TreeNode = React.memo(
             {t("tree.clone")}
           </ContextMenuItem>
         )}
-        {!isMultiSelection && !item.bundleMember && (
+        {!isMultiSelection && !item.bundleMember && !held && (
           <ContextMenuItem
             className="flex items-center gap-2 text-ui focus:bg-surface-hover focus:text-fg"
             onSelect={() => setTimeout(() => onStartEdit(item.id), 80)}
@@ -512,7 +515,7 @@ export const TreeNode = React.memo(
             {t("tree.rename")}
           </ContextMenuItem>
         )}
-        {isMultiSelection ? (
+        {held ? null : isMultiSelection ? (
           <ContextMenuItem
             className="flex items-center gap-2 text-ui text-danger focus:bg-danger/10 focus:text-danger"
             onSelect={() => {
@@ -843,6 +846,7 @@ export const TreeNode = React.memo(
     prev.getSelectedIds === next.getSelectedIds &&
     prev.isKeyboardFocused === next.isKeyboardFocused &&
     prev.isOpen === next.isOpen &&
+    prev.held === next.held &&
     prev.isEditing === next.isEditing &&
     prev.renameHint === next.renameHint &&
     prev.onToggleOpen === next.onToggleOpen &&

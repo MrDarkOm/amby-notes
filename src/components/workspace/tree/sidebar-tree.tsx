@@ -24,6 +24,7 @@ import {
 import { useSettingsStore } from "../use-settings-store"
 import { useViewStateStore } from "../use-view-state-store"
 import { TreeNode } from "./tree-row"
+import { useHeldTreeItems } from "../database/recovery-hold"
 import { useTreeKeyboard } from "./use-tree-keyboard"
 import { useTreeDnd } from "./use-tree-dnd"
 import { useStableCallback } from "./use-stable-callback"
@@ -158,6 +159,7 @@ function SidebarTreeView({
 
   // ── Flat visible row list ───────────────────────────────────────────────────
   const flatRows = React.useMemo(() => flattenVisible(items, closedIds), [items, closedIds])
+  const isHeld = useHeldTreeItems(items)
   const rootBranchCount = React.useMemo(
     () => items.filter((item) => item.type === "folder" || treeItemHasChildren(item)).length,
     [items],
@@ -479,6 +481,10 @@ function SidebarTreeView({
             const row = flatRows[virtualRow.index]
             const isRowSelected = selectedIds.has(row.item.id)
             const multiSelectCount = isRowSelected && selectedIds.size > 1 ? selectedIds.size : 0
+            // "Delete selected" acts on all of them, so one held item takes it away.
+            const isRowHeld = multiSelectCount
+              ? flatRows.some((other) => selectedIds.has(other.item.id) && isHeld(other.item))
+              : isHeld(row.item)
             const treeBranchColor =
               rainbowTree && row.branchIndex !== null
                 ? treeBranchGradientColor(row.branchIndex, rootBranchCount)
@@ -508,6 +514,7 @@ function SidebarTreeView({
                 <div>
                   <TreeNode
                     item={row.item}
+                    held={isRowHeld}
                     level={row.level}
                     isOpen={!closedIds.has(row.item.id)}
                     onToggleOpen={handleToggleOpen}

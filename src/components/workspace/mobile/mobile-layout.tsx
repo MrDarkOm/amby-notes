@@ -40,6 +40,7 @@ import { WorkspaceOverlays } from "../orchestration/workspace-overlays"
 import { useOverlaysStore } from "../use-overlays-store"
 import { usePanelSwipe } from "./panel-swipe"
 import { SidePanel } from "./side-panel"
+import { useMobilePanelRequests } from "./use-mobile-panel-requests"
 import { sectionsFor, type MobilePanels } from "./mobile-panels"
 import { BottomIslandsOrKeyboard } from "./bottom-chrome"
 import { useKeyboardViewport } from "./keyboard-viewport"
@@ -332,6 +333,7 @@ export function WorkspaceMobileLayout({
     },
   )
   const { side, open: openSide } = swipe
+  useMobilePanelRequests([...panels.leftButtons, ...panels.rightButtons], openSide)
   useAndroidBack({
     panelOpen: side !== null,
     closePanel: swipe.close,

@@ -565,6 +565,7 @@ export function InfoPanel({
       nonDatabaseFrontmatterProperties={nonDatabaseFrontmatterProperties}
       nonDuplicateCustomProperties={nonDuplicateCustomProperties}
       noteDatabaseContext={noteDatabaseContext}
+      recoveryHold={contextHold}
       propertyError={propertyError}
       hasNoteProperties={hasNoteProperties}
       orderedNoteDatabaseProperties={orderedNoteDatabaseProperties}

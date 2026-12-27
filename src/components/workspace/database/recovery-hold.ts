@@ -8,6 +8,7 @@ import { errorType, logger } from "@/lib/logger"
 import { listRecoveryIssues, type RecoveryIssue } from "@/lib/storage"
 import { onRecoveryRefusal } from "@/lib/storage/database-port"
 import { useVaultStore } from "../use-vault-store"
+import type { DatabaseSummary, TreeItem } from "@/lib/storage"
 import { useDatabaseStore } from "./database-store"
 
 /** Why a database is held: a change that was not finished, or a record of one that cannot be read. */
@@ -61,26 +62,91 @@ onRecoveryRefusal(() => {
   if (vault) void refreshRecoveryHold(vault)
 })
 
-/** The hold on one database, or `null`. Reads the list once for each opening of a vault. */
-export function useRecoveryHold(databaseId: string | null | undefined): RecoveryHold | null {
+/** Reads the list once for each opening of a vault, and again on return to a window that holds. */
+function useRecoveryList(wanted: boolean, held: boolean): void {
   const vault = useVaultStore((state) => state.vault)
   const generation = useDatabaseStore((state) => state.vaultGeneration)
-  const hold = useRecoveryHoldStore((state) =>
-    databaseId && state.vault === vault ? holdIn(state.issues, databaseId) : null,
-  )
   React.useEffect(() => {
-    if (!vault || !databaseId) return
+    if (!vault || !wanted) return
     const key = `${vault}\u0000${generation}`
     if (asked === key) return
     asked = key
     void refreshRecoveryHold(vault)
-  }, [databaseId, generation, vault])
+  }, [generation, vault, wanted])
   // Another window may have recovered it: a held database is looked at again on return.
   React.useEffect(() => {
-    if (!hold || !vault) return
+    if (!held || !vault) return
     const look = () => void refreshRecoveryHold(vault)
     window.addEventListener("focus", look)
     return () => window.removeEventListener("focus", look)
-  }, [hold, vault])
+  }, [held, vault])
+}
+
+/** The hold on one database, or `null`. */
+export function useRecoveryHold(databaseId: string | null | undefined): RecoveryHold | null {
+  const vault = useVaultStore((state) => state.vault)
+  const hold = useRecoveryHoldStore((state) =>
+    databaseId && state.vault === vault ? holdIn(state.issues, databaseId) : null,
+  )
+  useRecoveryList(Boolean(databaseId), hold !== null)
   return hold
+}
+
+/** The folder a tree item moves as: its own, or the bundle of a note that has one. */
+function itemRoot(item: TreeItem): string {
+  const path = item.path.replace(/\\/g, "/").replace(/\/+$/, "")
+  if (item.type !== "file") return path
+  const parts = path.split("/")
+  const name = parts[parts.length - 1]?.replace(/\.[^.]+$/, "")
+  return parts[parts.length - 2] === name ? parts.slice(0, -1).join("/") : path
+}
+
+const within = (path: string, folder: string) => path === folder || path.startsWith(`${folder}/`)
+
+/** The folders of the held databases: the database's own item, or the note it is attached to. */
+function heldFolders(
+  items: TreeItem[],
+  databases: DatabaseSummary[],
+  issues: RecoveryIssue[],
+): string[] {
+  const ids = new Set(
+    databases
+      .filter((database) => holdIn(issues, database.databaseId))
+      .flatMap((database) => [database.databaseId, database.attachedNoteId ?? database.databaseId]),
+  )
+  if (ids.size === 0) return []
+  const folders: string[] = []
+  const visit = (list: TreeItem[]) => {
+    for (const item of list) {
+      if (ids.has(item.id)) folders.push(itemRoot(item))
+      if (item.children) visit(item.children)
+    }
+  }
+  visit(items)
+  return folders
+}
+
+const NO_ISSUES: RecoveryIssue[] = []
+
+/**
+ * Which tree items the core will not rename, move, archive or delete: those of a held database, what
+ * is in it and the folders around it (crates/amby-core database/recovery_scope.rs, `StructuralGuard`).
+ */
+export function useHeldTreeItems(items: TreeItem[]): (item: TreeItem) => boolean {
+  const vault = useVaultStore((state) => state.vault)
+  const databases = useDatabaseStore((state) => state.databases)
+  const issues = useRecoveryHoldStore((state) => (state.vault === vault ? state.issues : NO_ISSUES))
+  const folders = React.useMemo(
+    () => heldFolders(items, databases, issues),
+    [databases, issues, items],
+  )
+  useRecoveryList(databases.length > 0, folders.length > 0)
+  return React.useCallback(
+    (item: TreeItem) => {
+      if (folders.length === 0) return false
+      const root = itemRoot(item)
+      return folders.some((folder) => within(root, folder) || within(folder, root))
+    },
+    [folders],
+  )
 }
