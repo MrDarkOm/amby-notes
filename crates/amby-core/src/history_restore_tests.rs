@@ -76,10 +76,20 @@ fn a_deleted_note_is_restored_and_exact_bytes_and_permissions_stay() {
     let mut permissions = fs::metadata(&note).unwrap().permissions();
     permissions.set_readonly(true);
     fs::set_permissions(&note, permissions).unwrap();
-    restore_snapshot(&vault, &marked_id).unwrap();
-    assert_eq!(fs::read(&note).unwrap(), marked);
-    assert!(fs::metadata(&note).unwrap().permissions().readonly());
-    fs::remove_dir_all(vault).unwrap();
+    let result = restore_snapshot(&vault, &marked_id);
+    if cfg!(windows) {
+        // Windows does not replace a read-only file: the note stays and no temporary file is left.
+        assert_eq!(code(result.unwrap_err()), "PermissionDenied");
+        assert_eq!(fs::read_to_string(&note).unwrap(), "other\n");
+        let files = fs::read_dir(&vault).unwrap().flatten();
+        let names: Vec<_> = files.map(|entry| entry.file_name()).collect();
+        assert_eq!(names.iter().filter(|name| *name != ".amby").count(), 1);
+    } else {
+        result.unwrap();
+        assert_eq!(fs::read(&note).unwrap(), marked);
+        assert!(fs::metadata(&note).unwrap().permissions().readonly());
+    }
+    let _ = fs::remove_dir_all(vault);
 }
 
 #[test]
