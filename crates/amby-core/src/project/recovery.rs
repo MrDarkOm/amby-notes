@@ -347,7 +347,9 @@ pub fn recover_pending_projects(vault: &Path) -> Result<ProjectRecoveryReport, S
             .flatten()
             .map(|entry| entry.path())
             .filter(|path| {
-                path.is_file() && path.extension().and_then(|ext| ext.to_str()) == Some("json")
+                path.is_file()
+                    && path.extension().and_then(|ext| ext.to_str()) == Some("json")
+                    && !crate::vault::scan::is_companion_file(path)
             })
             .collect::<Vec<_>>();
         paths.sort();

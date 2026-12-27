@@ -1087,6 +1087,7 @@ fn diagnose_shards(
                     continue;
                 }
                 if !file_type.is_file()
+                    || crate::vault::scan::is_companion_file(&shard_path)
                     || shard_path
                         .extension()
                         .and_then(|extension| extension.to_str())
@@ -1366,8 +1367,11 @@ fn diagnose_symlink(vault: &Path, path: &Path, diagnostics: &mut Vec<DiscoveryDi
 
 /// Does a walk enter `entry`: every file, and every folder that is neither hidden nor a service one.
 pub(crate) fn should_visit(entry: &DirEntry) -> bool {
-    if entry.depth() == 0 || !entry.file_type().is_dir() {
+    if entry.depth() == 0 {
         return true;
+    }
+    if !entry.file_type().is_dir() {
+        return !crate::vault::scan::is_companion_file(entry.path());
     }
     let name = entry.file_name().to_string_lossy();
     !name.starts_with('.') && !crate::vault::scan::is_service_directory(name.as_ref())

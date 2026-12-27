@@ -193,6 +193,7 @@ pub(super) fn journal_state<J: RecoveryJournal>(path: &Path) -> JournalState {
 
 fn is_json(path: &Path) -> bool {
     path.extension().and_then(|extension| extension.to_str()) == Some("json")
+        && !crate::vault::scan::is_companion_file(path)
 }
 
 /// The databases and files the pending journals hold; anything unreadable holds every database.

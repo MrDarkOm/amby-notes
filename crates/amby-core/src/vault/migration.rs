@@ -190,7 +190,9 @@ pub fn unfinished_id_migrations(vault: &Path) -> Result<Vec<IdMigrationRecovery>
     for entry in fs::read_dir(&directory)? {
         let entry = entry.map_err(|error| error.to_string())?;
         let path = entry.path();
-        if path.extension().and_then(|extension| extension.to_str()) != Some("json") {
+        if path.extension().and_then(|extension| extension.to_str()) != Some("json")
+            || is_companion_file(&path)
+        {
             continue;
         }
         // A finished journal is not read again while its file is unchanged: this runs

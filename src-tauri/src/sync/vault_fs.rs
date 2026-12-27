@@ -317,7 +317,10 @@ pub fn pending_journals(vault: &Path) -> bool {
             entries.flatten().any(|entry| {
                 let path = entry.path();
                 let is_file = entry.file_type().is_ok_and(|kind| kind.is_file());
-                if !is_file || path.extension().is_none_or(|extension| extension != "json") {
+                if !is_file
+                    || path.extension().is_none_or(|extension| extension != "json")
+                    || amby_core::vault::scan::is_companion_file(&path)
+                {
                     return false;
                 }
                 match fs::read(&path)

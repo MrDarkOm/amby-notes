@@ -84,6 +84,7 @@ fn names_in(vault: &Path, relative: &str) -> Vec<String> {
         .into_iter()
         .flatten()
         .flatten()
+        .filter(|entry| !crate::vault::scan::is_companion_file(&entry.path()))
         .filter_map(|entry| entry.file_name().to_str().map(str::to_owned))
         .collect();
     names.sort();

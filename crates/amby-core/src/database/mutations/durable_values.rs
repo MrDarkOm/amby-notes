@@ -140,6 +140,7 @@ pub(super) fn ensure_property_has_no_durable_values(
             let entry = entry?;
             if !entry.file_type()?.is_file()
                 || entry.path().extension().and_then(|value| value.to_str()) != Some("json")
+                || crate::vault::scan::is_companion_file(&entry.path())
             {
                 continue;
             }
@@ -191,6 +192,7 @@ pub(super) fn ensure_property_has_no_durable_values(
             let entry = entry?;
             if !entry.file_type()?.is_file()
                 || entry.path().extension().and_then(|value| value.to_str()) != Some("json")
+                || crate::vault::scan::is_companion_file(&entry.path())
             {
                 continue;
             }

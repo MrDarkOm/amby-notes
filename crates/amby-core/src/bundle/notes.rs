@@ -100,7 +100,8 @@ pub(crate) fn rollback_bundle_promotion(
             path_string(original_note)
         )));
     }
-    let entries = fs::read_dir(bundle_dir)?.collect::<Result<Vec<_>, _>>()?;
+    let mut entries = fs::read_dir(bundle_dir)?.collect::<Result<Vec<_>, _>>()?;
+    entries.retain(|entry| !crate::vault::scan::is_companion_file(&entry.path()));
     if entries.len() != 1 || entries[0].path() != main_note {
         return Err(ItemError::Refused(format!(
             "Cannot roll back a non-empty bundle: {}",

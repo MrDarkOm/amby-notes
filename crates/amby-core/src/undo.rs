@@ -185,6 +185,7 @@ pub fn check_move_target(
             .file_name();
         if Some(name.as_os_str()) != target.file_name()
             && Some(name.as_os_str()) != old_root.file_name()
+            && !crate::vault::scan::is_companion_file(Path::new(&name))
         {
             return Err(moved("The target bundle contains an added item"));
         }

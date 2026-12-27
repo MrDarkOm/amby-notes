@@ -387,6 +387,7 @@ fn scan(vault: &Path) -> Scan {
         .flatten()
         .flatten()
         .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_file()))
+        .filter(|entry| !crate::vault::scan::is_companion_file(&entry.path()))
         .filter_map(|entry| {
             entry
                 .file_name()

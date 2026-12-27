@@ -97,6 +97,7 @@ fn recover_other_value_batches(
         .map(|entry| entry.path())
         .filter(|path| {
             path.extension().and_then(|extension| extension.to_str()) == Some("json")
+                && !crate::vault::scan::is_companion_file(path)
                 && path.file_stem().and_then(|stem| stem.to_str()) != Some(current_operation_id)
         })
         .collect();
@@ -177,7 +178,9 @@ pub fn recover_pending_batches(vault: &Path) -> Result<BatchRecoveryReport, Refu
         // Match `pending_summary`: inspect every `*.json` entry, including symlinks
         // (valid or broken) and `*.json/` directories, so activation never leaves a
         // permanent all-databases lockout behind.
-        if path.extension().and_then(|extension| extension.to_str()) == Some("json") {
+        if path.extension().and_then(|extension| extension.to_str()) == Some("json")
+            && !crate::vault::scan::is_companion_file(&path)
+        {
             paths.push(path);
         }
     }

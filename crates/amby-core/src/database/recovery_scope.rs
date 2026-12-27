@@ -321,8 +321,10 @@ pub(super) fn list_recovery_entries(
     };
     let mut paths = Vec::new();
     for entry in entries {
-        let entry = entry.map_err(|_| ())?;
-        paths.push(entry.path());
+        let path = entry.map_err(|_| ())?.path();
+        if !crate::vault::scan::is_companion_file(&path) {
+            paths.push(path);
+        }
     }
     paths.sort();
     Ok(Some(paths))

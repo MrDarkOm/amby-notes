@@ -244,6 +244,7 @@ fn load_records_with_parallelism(
                 let file_type = entry.file_type().ok()?;
                 let path = entry.path();
                 (file_type.is_file()
+                    && !crate::vault::scan::is_companion_file(&path)
                     && path.extension().and_then(|extension| extension.to_str()) == Some("json"))
                 .then_some(path)
             })

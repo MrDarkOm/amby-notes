@@ -130,10 +130,10 @@ fn read_all_entries(root: &Path) -> Vec<(PathBuf, RecoveryEntry)> {
     entries
         .flatten()
         .filter(|entry| {
-            entry
-                .path()
-                .extension()
+            let path = entry.path();
+            path.extension()
                 .is_some_and(|extension| extension == "json")
+                && !crate::vault::scan::is_companion_file(&path)
         })
         .filter_map(|entry| {
             let path = entry.path();
@@ -364,7 +364,9 @@ pub fn sweep_expired_recovery(vault: &Path) -> Result<usize, RecoveryError> {
     if let Ok(dir_entries) = fs::read_dir(&root) {
         for dir_entry in dir_entries.flatten() {
             let path = dir_entry.path();
-            if path.extension().is_some_and(|ext| ext == "json") {
+            if path.extension().is_some_and(|ext| ext == "json")
+                && !crate::vault::scan::is_companion_file(&path)
+            {
                 match read_entry_file(&path) {
                     Ok(entry) => {
                         if now.saturating_sub(entry.saved_at_ms) > RECOVERY_TTL_MS

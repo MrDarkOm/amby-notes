@@ -160,6 +160,7 @@ pub(crate) fn meta_files(vault: &Path) -> Vec<PathBuf> {
         .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_file()))
         .map(|entry| entry.path())
         .filter(|path| path.extension().is_some_and(|ext| ext == "json"))
+        .filter(|path| !crate::vault::scan::is_companion_file(path))
         .take(MAX_RECORDS)
         .collect()
 }

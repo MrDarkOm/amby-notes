@@ -901,6 +901,7 @@ pub fn recover_operations(conn: &Connection, vault: &Path) -> Result<RecoverRepo
         .flatten()
         .map(|e| e.path())
         .filter(|p| p.extension().is_some_and(|e| e == "json"))
+        .filter(|p| !crate::vault::scan::is_companion_file(p))
         .collect();
     journals.sort();
     for path in journals {

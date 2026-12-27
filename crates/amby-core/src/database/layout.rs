@@ -127,6 +127,9 @@ fn regular_files(root: &Path) -> Result<Vec<PathBuf>, Refusal> {
                 "Legacy database files contain a symbolic link",
             ));
         }
+        if crate::vault::scan::is_companion_file(entry.path()) {
+            continue;
+        }
         if entry.file_type().is_file() {
             files.push(entry.into_path());
         } else if !entry.file_type().is_dir() {

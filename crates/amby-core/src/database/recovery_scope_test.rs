@@ -1921,3 +1921,72 @@ fn both_journal_namespaces_refuse_links() {
         );
     }
 }
+
+const COMPANION: &[u8] = b"\x00\x05\x16\x07\x00\x02\x00\x00Mac OS X        \x00\x02";
+
+/// macOS keeps the attributes of a file in `._<name>` on a disk without them (exFAT, FAT).
+fn add_companions(dir: &Path) {
+    let entries: Vec<_> = fs::read_dir(dir).unwrap().flatten().collect();
+    for entry in entries {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if entry.file_type().unwrap().is_dir() {
+            add_companions(&entry.path());
+        }
+        fs::write(dir.join(format!("._{name}")), COMPANION).unwrap();
+    }
+}
+
+#[test]
+fn companion_files_of_journals_hold_no_database() {
+    for root in [
+        ".amby/recovery/database_relations",
+        ".amby/recovery/database_relation_schemas",
+        ".amby/recovery/database_batches",
+    ] {
+        let vault = TestVault::new();
+        let journals = vault.root.join(root);
+        fs::create_dir_all(&journals).unwrap();
+        fs::write(journals.join("._operation.json"), COMPANION).unwrap();
+        assert_eq!(
+            blocked_scope(&vault.root),
+            BlockedDatabaseScope::Databases(Default::default()),
+            "{root}"
+        );
+        for family in journal_namespaces() {
+            assert!((family.prepare)(&vault.root).1.is_empty(), "{root}");
+        }
+        let report = crate::database::value_batch_recovery::recover_pending_batches(&vault.root);
+        assert!(
+            report.is_ok_and(|report| report.quarantined.is_empty()),
+            "{root}"
+        );
+        assert!(journals.join("._operation.json").is_file(), "{root}");
+    }
+}
+
+#[test]
+fn a_database_with_companion_files_has_no_problems() {
+    let vault = TestVault::new();
+    let _database = vault.create_db("Tasks");
+    fs::write(vault.root.join("Tasks/Row.md"), "# Row\n").unwrap();
+    for shards in ["records", "templates"] {
+        fs::create_dir_all(vault.root.join("Tasks/.ambd").join(shards)).unwrap();
+        fs::write(
+            vault.root.join(format!("Tasks/.ambd/{shards}/._row.json")),
+            COMPANION,
+        )
+        .unwrap();
+    }
+    let clean = crate::database::discovery::discover_vault(&vault.root).unwrap();
+    add_companions(&vault.root);
+
+    let found = crate::database::discovery::discover_vault(&vault.root).unwrap();
+    assert_eq!(found.databases.len(), 1);
+    assert_eq!(found.diagnostics, clean.diagnostics);
+    let companions = |diagnostics: &[crate::database::discovery::DiscoveryDiagnostic]| {
+        diagnostics
+            .iter()
+            .any(|diagnostic| format!("{diagnostic:?}").contains("._"))
+    };
+    assert!(!companions(&found.diagnostics), "{:?}", found.diagnostics);
+}

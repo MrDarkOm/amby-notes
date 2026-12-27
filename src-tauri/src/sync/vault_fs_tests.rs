@@ -750,6 +750,20 @@ fn every_kind_of_multi_file_journal_counts() {
 }
 
 #[test]
+fn a_companion_file_of_a_finished_journal_is_not_a_journal() {
+    // macOS keeps file attributes in `._<name>` on a disk without them (exFAT, FAT).
+    let vault = Vault::new();
+    journal(&vault, "database_relations", "op1", "completed");
+    for folder in ["recovery/database_relations", "migrations"] {
+        vault.put(
+            &format!(".amby/{folder}/._op1.json"),
+            b"\x00\x05\x16\x07\x00\x02\x00\x00Mac OS X        ",
+        );
+    }
+    assert!(!pending_journals(&vault.root));
+}
+
+#[test]
 fn a_journal_that_cannot_be_read_holds_outgoing_changes_back() {
     // Safe side: a half-done operation must not leave the computer
     let vault = Vault::new();

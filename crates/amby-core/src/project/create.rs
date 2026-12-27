@@ -493,7 +493,9 @@ fn folder_has_content(folder: &Path) -> Result<bool, ProjectError> {
     for entry in entries {
         let entry = entry.map_err(|error| io_failure("readDirectory", error.to_string()))?;
         let name = entry.file_name().to_string_lossy().into_owned();
-        if !IGNORABLE_FILES.contains(&name.as_str()) {
+        if !IGNORABLE_FILES.contains(&name.as_str())
+            && !crate::vault::scan::is_companion_file(&entry.path())
+        {
             return Ok(true);
         }
     }

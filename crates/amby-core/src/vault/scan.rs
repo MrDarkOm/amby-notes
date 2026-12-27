@@ -40,6 +40,13 @@ pub fn is_markdown(path: &Path) -> bool {
     path.extension().is_some_and(|ext| ext == "md")
 }
 
+/// `._<name>`, where macOS keeps the attributes of `<name>` on a disk that has none (exFAT, FAT,
+/// many network folders). It belongs to the system: never a note, a journal or a database file.
+pub fn is_companion_file(path: &Path) -> bool {
+    path.file_name()
+        .is_some_and(|name| name.to_string_lossy().starts_with("._"))
+}
+
 pub fn is_canvas(path: &Path) -> bool {
     path.extension().is_some_and(|ext| ext == "canvas")
 }
