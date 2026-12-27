@@ -836,6 +836,43 @@ fn write_staged(
     write_result
 }
 
+/// Copies `source` over `path` through a temporary sibling, so a copy that fails leaves what was
+/// at `path`. Streams the bytes and gives the copy the permissions of the source, as `fs::copy`.
+pub fn atomic_copy_file(source: &Path, path: &Path) -> Result<(), FileError> {
+    let parent = path.parent().ok_or_else(|| {
+        FileError::failed(format!("Path has no parent: {}", path.to_string_lossy()))
+    })?;
+    let mut reader = fs::File::open(source)?;
+    let permissions = reader.metadata()?.permissions();
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    let tmp = temp_sibling(parent, &name);
+
+    let nth_fault = nth_write_fault();
+    let mut writer = retry_windows_io(|| {
+        fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&tmp)
+    })?;
+    let copy_result = (|| -> Result<(), FileError> {
+        std::io::copy(&mut reader, &mut writer)?;
+        if nth_fault == Some(false) {
+            return Err(FileError::failed(
+                "injected atomic-write failure before publish",
+            ));
+        }
+        writer.sync_all()?;
+        drop(writer);
+        fs::set_permissions(&tmp, permissions)?;
+        atomic_rename_with_retry(&tmp, path)?;
+        sync_parent_directory(parent)
+    })();
+    if copy_result.is_err() {
+        let _ = fs::remove_file(&tmp);
+    }
+    copy_result
+}
+
 /// Create a new binary file without ever replacing an existing one. The shared
 /// publish helper prefers an all-or-nothing hard link and falls back to a
 /// create_new reservation plus synced stream copy where hard links are absent.

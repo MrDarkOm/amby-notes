@@ -2,6 +2,8 @@
 
 ## What's new
 
+- **Safer copying and restoring** — “Save a copy” onto the original file no longer empties it, and a copy that fails leaves the older file as it was. Restoring a version now waits, and says so, while the vault still has to finish an earlier operation. Restoring from the trash never replaces a file that has taken the same name, and undoing an unfinished database conversion keeps changes made in the meantime.
+
 - **Clearer notices when something could not be stored** — A picture or file that could not be added now says that the note has not changed and suggests checking the free space and access to the folder. When the note cannot be saved, the warning about the crash safety copy no longer says that the note is saved as usual.
 
 - **Data and devices guide** — A new guide in English and Russian says where notes are kept on a computer and on Android, how to make copies and set up a second device, and what to do about conflicts, read-only databases, plugins and your own sync server. The site and the README link to it, and now say that Excalidraw is a plugin.

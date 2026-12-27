@@ -98,6 +98,9 @@ fn commit_restore(
     vault: &Path,
     snapshot_id: &str,
 ) -> Result<PathBuf, StorageError> {
+    // The same check, under the same lock, as a save of a note.
+    let _text_write = amby_core::paths::hold_text_write(vault)?;
+    amby_core::structural::ensure_clean_for_text_edit(vault)?;
     let prepared_restore = history::prepare_snapshot_restore(vault, snapshot_id)?;
     let prepared_write = watcher_state.self_writes.prepare_write([(
         &prepared_restore.path,

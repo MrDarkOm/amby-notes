@@ -413,7 +413,13 @@ fn move_back(
     let payload_root = preview.payload.clone();
     let destination_root = preview.destination.clone();
     fs::create_dir_all(preview.destination.parent().ok_or(TrashError::NoParent)?)?;
-    fs::rename(&preview.payload, &preview.destination)?;
+    // The name may have been taken since the check: the trash entry then stays as it is.
+    match crate::atomic_fs::rename_no_replace(&preview.payload, &preview.destination) {
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+            return Err(TrashError::Occupied(preview.destination));
+        }
+        renamed => renamed?,
+    }
     let primary_path = if preview.destination.is_dir() {
         preview
             .destination

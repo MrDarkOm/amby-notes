@@ -403,6 +403,10 @@ fn read_optional(path: &Path) -> Result<Option<Vec<u8>>, Refusal> {
 }
 
 fn rollback(vault: &Path, directory: &Path, journal: &mut Journal) -> Result<(), Refusal> {
+    // Held from the first comparison to the last write or removal. The upgrade that failed may
+    // hold it on this thread already.
+    let _text_write = paths::hold_text_write(vault).map_err(Refusal::storage)?;
+    let mut manifest_now = None;
     if journal.version != 1 || journal.files.is_empty() {
         return Err(Refusal::new(
             FailureReason::InvalidConfig,
@@ -449,6 +453,9 @@ fn rollback(vault: &Path, directory: &Path, journal: &mut Journal) -> Result<(),
             ));
         }
         let current = read_optional(&source)?;
+        if index == 0 {
+            manifest_now.clone_from(&current);
+        }
         if current.as_ref().is_some_and(|current| {
             raw_revision(current) != file.revision
                 && !(index == 0
@@ -512,6 +519,17 @@ fn rollback(vault: &Path, directory: &Path, journal: &mut Journal) -> Result<(),
                     Refusal::storage(format!("Could not restore database asset: {error:?}"))
                 })?;
             }
+        } else if index == 0 {
+            let bytes = fs::read(backup).map_err(Refusal::io)?;
+            atomic_fs::write_bytes_over(vault, &source, manifest_now.as_deref(), &bytes).map_err(
+                |error| match error {
+                    ReplaceError::Changed => Refusal::new(
+                        FailureReason::Failed,
+                        "Database changed after an interrupted conversion",
+                    ),
+                    error => Refusal::storage(error),
+                },
+            )?;
         } else {
             let bytes = fs::read(backup).map_err(Refusal::io)?;
             frontmatter::atomic_write_bytes(&source, &bytes).map_err(Refusal::storage)?;

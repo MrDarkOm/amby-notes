@@ -479,6 +479,7 @@ pub fn plain_restore_write(
 ) -> Result<bool, String> {
     // One hold of the lock for the look and the write.
     let _text_write = crate::paths::hold_text_write(vault).map_err(|error| error.to_string())?;
+    amby_core::structural::ensure_clean_for_text_edit(vault).map_err(str::to_owned)?;
     if !file_matches(note, expected_hash) {
         return Ok(false);
     }
@@ -703,7 +704,11 @@ pub fn restore_server_version_with(
     }
     let written = write(note, &bytes).map_err(|error| {
         tracing::warn!(event = "sync_history_restore_failed", error = %error);
-        SyncError::new("storage_error")
+        if error == "recoveryRequired" {
+            SyncError::new("recovery_required")
+        } else {
+            SyncError::new("storage_error")
+        }
     })?;
     outcome(if written {
         RestoreVersionStatus::Restored

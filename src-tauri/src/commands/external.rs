@@ -240,12 +240,34 @@ pub async fn save_attachment_copy(
 }
 
 fn copy_attachment(file: &Path, destination: &Path) -> Result<(), ExternalError> {
-    fs::copy(file, destination)
-        .map(drop)
-        .map_err(|error| ExternalError {
-            code: ExternalErrorCode::SaveFailed,
-            detail: error.to_string(),
-        })
+    // The original chosen as the destination (by any name of it) is its own copy already.
+    if is_same_file(file, destination) {
+        return Ok(());
+    }
+    // A link chosen as the destination stays a link: the file it names takes the copy.
+    let target = fs::canonicalize(destination).unwrap_or_else(|_| destination.to_path_buf());
+    amby_core::atomic_fs::atomic_copy_file(file, &target).map_err(|error| ExternalError {
+        code: ExternalErrorCode::SaveFailed,
+        detail: error.to_string(),
+    })
+}
+
+#[cfg(unix)]
+fn is_same_file(first: &Path, second: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    match (fs::metadata(first), fs::metadata(second)) {
+        (Ok(first), Ok(second)) => first.dev() == second.dev() && first.ino() == second.ino(),
+        _ => false,
+    }
+}
+
+/// A second hard link is not told apart here: copying over it leaves the same bytes under both.
+#[cfg(not(unix))]
+fn is_same_file(first: &Path, second: &Path) -> bool {
+    matches!(
+        (fs::canonicalize(first), fs::canonicalize(second)),
+        (Ok(first), Ok(second)) if first == second
+    )
 }
 
 /// Opens a web address in the system's browser.

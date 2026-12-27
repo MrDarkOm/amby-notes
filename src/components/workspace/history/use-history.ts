@@ -16,6 +16,7 @@ import {
 import { operationErrorCode } from "@/lib/operation-errors"
 import {
   resolveSyncPort,
+  SyncPortError,
   type NoteServerVersions,
   type RestoreVersionStatus,
   type ServerVersionState,
@@ -204,6 +205,10 @@ export function useHistory(path: string | null | undefined, onRestored?: () => P
       try {
         await restoreSnapshot(entry.id)
       } catch (cause) {
+        if (operationErrorCode(cause) === "recoveryRequired") {
+          if (isCurrent()) report(cause, "operationErrors.recoveryRequired")
+          return
+        }
         if (operationErrorCode(cause) !== "revision_conflict") throw cause
         // The file was saved meanwhile and has a new version in the list.
         await refresh()
@@ -351,12 +356,19 @@ export function useHistory(path: string | null | undefined, onRestored?: () => P
       const shown = hadUnsaved && path ? await port.noteVersions(path) : server
       if (!isCurrent()) return
       const expected = shown?.currentHash ?? ""
-      const outcome = await port.restoreServerVersion(
-        path ?? "",
-        version.itemId,
-        version.version,
-        expected,
-      )
+      let outcome
+      try {
+        outcome = await port.restoreServerVersion(
+          path ?? "",
+          version.itemId,
+          version.version,
+          expected,
+        )
+      } catch (cause) {
+        if (!(cause instanceof SyncPortError && cause.code === "recovery_required")) throw cause
+        if (isCurrent()) report(cause, "operationErrors.recoveryRequired")
+        return
+      }
       if (!isCurrent()) return
       if (outcome.status === "restored") {
         await onRestored?.()

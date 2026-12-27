@@ -9,7 +9,7 @@ import { useDocStore } from "../use-doc-store"
 import { useVaultStore } from "../use-vault-store"
 
 /** What happened when "Вернуть" was pressed. */
-export type RestoreOutcome = "restored" | "saveFirst" | "changed" | "failed"
+export type RestoreOutcome = "restored" | "saveFirst" | "changed" | "held" | "failed"
 
 /** Whether an entry can give back the version sync replaced (docs/notices.md, section 10). */
 export function canRestore(entry: JournalEntry): boolean {
@@ -41,7 +41,10 @@ export async function restoreFromJournal(entry: JournalEntry): Promise<RestoreOu
     await restoreSnapshot(snapshotId)
   } catch (error) {
     logger.warn("notices.restore_failed", { errorType: errorType(error) })
-    return operationErrorCode(error) === "revision_conflict" ? "changed" : "failed"
+    const code = operationErrorCode(error)
+    // The vault has to finish an earlier operation first.
+    if (code === "recoveryRequired") return "held"
+    return code === "revision_conflict" ? "changed" : "failed"
   }
   useNoticeJournalStore.getState().amend(entry.kind, entry.subject, { restored: "1" })
   return "restored"
