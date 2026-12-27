@@ -1,3 +1,4 @@
+use crate::atomic_fs::{write_bytes_over, ReplaceError};
 use crate::file_error::FileError;
 use crate::frontmatter;
 use crate::history_error::HistoryError;
@@ -1034,6 +1035,18 @@ fn snapshot_before_write_with_id(
     if current == replacement {
         return Ok(None);
     }
+    keep_version(vault, source, &current, reason, created_at_ms, id)
+}
+
+/// Keeps `current`, the bytes a caller read from `source`, as a version.
+fn keep_version(
+    vault: &Path,
+    source: &Path,
+    current: &[u8],
+    reason: &str,
+    created_at_ms: u64,
+    id: Ulid,
+) -> Result<Option<String>, HistoryError> {
     let source_path = source_relative(vault, source)?;
     let _lock = history_lock(vault)?;
     let root = history_root(vault);
@@ -1059,7 +1072,7 @@ fn snapshot_before_write_with_id(
         }
         return Ok(Some(id));
     }
-    let metadata = new_metadata(id.clone(), source_path, created_at_ms, reason, &current);
+    let metadata = new_metadata(id.clone(), source_path, created_at_ms, reason, current);
 
     let data_path = snapshot_data_path(&root, &id);
     frontmatter::atomic_write_bytes(
@@ -1069,7 +1082,7 @@ fn snapshot_before_write_with_id(
             snapshot: metadata.clone(),
         })?,
     )?;
-    if let Err(error) = frontmatter::atomic_write_bytes(&data_path, &current) {
+    if let Err(error) = frontmatter::atomic_write_bytes(&data_path, current) {
         let cleanup = fs::remove_file(snapshot_journal_path(&root));
         return match cleanup {
             Ok(()) => Err(error.into()),
@@ -1504,13 +1517,36 @@ fn prepare_snapshot_restore_from_manifest(
     })
 }
 
+/// Puts a prepared version back. The bytes it replaces are the bytes kept in the history: a file
+/// that no longer holds them, or one that appeared where there was none, is left alone and
+/// answered with [`HistoryError::Changed`].
 pub fn commit_snapshot_restore(
     vault: &Path,
     prepared: PreparedSnapshotRestore,
 ) -> Result<PathBuf, HistoryError> {
-    let _text_write = crate::paths::lock_text_write(vault)?;
-    snapshot_before_write(vault, &prepared.path, &prepared.bytes, RESTORE_REASON)?;
-    frontmatter::atomic_write_bytes(&prepared.path, &prepared.bytes)?;
+    // A caller that has to look at the file under the lock first holds it already.
+    let _text_write = crate::paths::hold_text_write(vault)?;
+    let current = match fs::read(&prepared.path) {
+        Ok(current) => Some(current),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+        Err(error) => return Err(error.into()),
+    };
+    if let Some(current) = current.as_deref().filter(|now| *now != prepared.bytes) {
+        keep_version(
+            vault,
+            &prepared.path,
+            current,
+            RESTORE_REASON,
+            now_ms()?,
+            Ulid::generate(),
+        )?;
+    }
+    write_bytes_over(vault, &prepared.path, current.as_deref(), &prepared.bytes).map_err(
+        |error| match error {
+            ReplaceError::Changed => HistoryError::Changed,
+            ReplaceError::Failed(error) => error.into(),
+        },
+    )?;
     Ok(prepared.path)
 }
 

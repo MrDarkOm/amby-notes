@@ -354,6 +354,7 @@ function JournalRow({ entry, leave }: { entry: JournalEntry; leave: () => void }
         </div>
         {outcome === "saveFirst" && <NoticeLine text={t("notices.journal.restoreSaveFirst")} />}
         {outcome === "failed" && <NoticeLine text={t("notices.journal.restoreFailed")} />}
+        {outcome === "changed" && <NoticeLine text={t("operationErrors.revision_conflict")} />}
         {undoRefusal && <NoticeLine text={t(undoRefusal.key, undoRefusal.params ?? {})} />}
       </div>
     </li>

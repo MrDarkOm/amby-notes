@@ -13,6 +13,7 @@ import {
   type HistoryStats,
   type SnapshotEntry,
 } from "@/lib/storage"
+import { operationErrorCode } from "@/lib/operation-errors"
 import {
   resolveSyncPort,
   type NoteServerVersions,
@@ -200,7 +201,15 @@ export function useHistory(path: string | null | undefined, onRestored?: () => P
         setError(t("historyPanel.saveFirst"))
         return
       }
-      await restoreSnapshot(entry.id)
+      try {
+        await restoreSnapshot(entry.id)
+      } catch (cause) {
+        if (operationErrorCode(cause) !== "revision_conflict") throw cause
+        // The file was saved meanwhile and has a new version in the list.
+        await refresh()
+        if (isCurrent()) report(cause, "operationErrors.revision_conflict")
+        return
+      }
       if (!isCurrent()) return
       await onRestored?.()
       if (!isCurrent()) return

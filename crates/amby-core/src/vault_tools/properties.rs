@@ -13,7 +13,7 @@ use super::database_values::{self, RowEdit};
 use super::{allowed, relative, Published};
 use crate::frontmatter;
 use crate::index::read_only::visible_note;
-use crate::property_groups::{self as groups, ActiveProperty, Design, PropertyError};
+use crate::property_groups::{self as groups, ActiveProperty, Design, FirstValue, PropertyError};
 use crate::self_write::SelfWriteTracker;
 
 /// The types a note property can have (the property editor offers the same list).
@@ -384,32 +384,39 @@ pub fn set(
     };
     let (value, inferred) = input(&request.value)?;
     let engine = code;
-    let name = match current(conn, root, &id, &request.name)? {
-        Some(property) => {
-            if let Some(kind) = request.property_type.as_deref() {
-                if kind != property.property_type {
-                    groups::change_type(conn, root, &id, &property.name, kind).map_err(engine)?;
-                }
+    let Some(property) = current(conn, root, &id, &request.name)? else {
+        // Created with its value in one write: a refusal leaves the note as it was.
+        let kind = request
+            .property_type
+            .clone()
+            .unwrap_or_else(|| inferred.into());
+        let single: Vec<String>;
+        let first = match &value {
+            Input::List(items) => FirstValue::List(items),
+            Input::Text(text) if kind == "list" => {
+                single = (!text.is_empty())
+                    .then(|| text.clone())
+                    .into_iter()
+                    .collect();
+                FirstValue::List(&single)
             }
-            property.name
-        }
-        None => groups::create_property(
-            conn,
-            root,
-            &id,
-            Design {
-                name: request.name.clone(),
-                icon: String::new(),
-                property_type: request
-                    .property_type
-                    .clone()
-                    .unwrap_or_else(|| inferred.into()),
-                settings: String::new(),
-            },
-            "",
-        )
-        .map_err(engine)?,
+            Input::Text(text) => FirstValue::Text(text),
+        };
+        let design = Design {
+            name: request.name.clone(),
+            icon: String::new(),
+            property_type: kind.clone(),
+            settings: String::new(),
+        };
+        groups::create_property_with_value(conn, root, &id, design, first).map_err(engine)?;
+        return done(conn, root, &target);
     };
+    if let Some(kind) = request.property_type.as_deref() {
+        if kind != property.property_type {
+            groups::change_type(conn, root, &id, &property.name, kind).map_err(engine)?;
+        }
+    }
+    let name = property.name;
     let kind = current(conn, root, &id, &name)?
         .map(|property| property.property_type)
         .unwrap_or_default();

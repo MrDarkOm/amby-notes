@@ -9,6 +9,7 @@ use std::path::Path;
 use serde_json::{json, Value};
 
 use crate::history;
+use crate::history_error::HistoryError;
 use crate::index::read_only::visible_note;
 use crate::vault::scan::normalize_rel_path;
 
@@ -130,7 +131,10 @@ fn restore_prepared(
         return Ok(result);
     }
     crate::structural::ensure_clean_for_text_edit(root)?;
-    history::commit_snapshot_restore(root, prepared).map_err(|_| "unavailable")?;
+    history::commit_snapshot_restore(root, prepared).map_err(|error| match error {
+        HistoryError::Changed => "revisionConflict",
+        _ => "unavailable",
+    })?;
     result["restored"] = json!(true);
     Ok(result)
 }

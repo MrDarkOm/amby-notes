@@ -39,6 +39,8 @@ pub enum StorageErrorCode {
     /// The system trash did not take the item: a network folder has none, the item is too large for
     /// it, or it is switched off. Nothing was deleted.
     TrashUnavailable,
+    /// The file changed after it was read: nothing was written.
+    RevisionConflict,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]

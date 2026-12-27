@@ -477,18 +477,20 @@ pub fn plain_restore_write(
     bytes: &[u8],
     expected_hash: &str,
 ) -> Result<bool, String> {
+    // One hold of the lock for the look and the write.
+    let _text_write = crate::paths::hold_text_write(vault).map_err(|error| error.to_string())?;
     if !file_matches(note, expected_hash) {
         return Ok(false);
     }
-    crate::history::commit_snapshot_restore(
-        vault,
-        crate::history::PreparedSnapshotRestore {
-            path: note.to_path_buf(),
-            bytes: bytes.to_vec(),
-        },
-    )
-    .map_err(String::from)
-    .map(|_| true)
+    let prepared = crate::history::PreparedSnapshotRestore {
+        path: note.to_path_buf(),
+        bytes: bytes.to_vec(),
+    };
+    match crate::history::commit_snapshot_restore(vault, prepared) {
+        Ok(_) => Ok(true),
+        Err(amby_core::history_error::HistoryError::Changed) => Ok(false),
+        Err(error) => Err(error.into()),
+    }
 }
 
 fn plain_create_write(path: &Path, bytes: &[u8]) -> Result<(), AtomicCreateError> {

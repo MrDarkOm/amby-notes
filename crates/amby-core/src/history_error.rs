@@ -18,6 +18,8 @@ pub enum HistoryError {
     Unfinished(String),
     /// The caller asked for what the history does not do.
     Refused(String),
+    /// Another program saved the file while a version was being put back over it.
+    Changed,
 }
 
 impl std::fmt::Display for HistoryError {
@@ -29,6 +31,7 @@ impl std::fmt::Display for HistoryError {
             Self::Damaged(sentence) | Self::Unfinished(sentence) | Self::Refused(sentence) => {
                 formatter.write_str(sentence)
             }
+            Self::Changed => formatter.write_str("The file changed meanwhile; nothing was written"),
         }
     }
 }
@@ -67,6 +70,7 @@ impl From<HistoryError> for StorageError {
             HistoryError::Io(error) => return StorageError::from_io(&error),
             HistoryError::File(error) => return error.into(),
             HistoryError::VersionNotFound(_) => StorageErrorCode::NotFound,
+            HistoryError::Changed => StorageErrorCode::RevisionConflict,
             HistoryError::Damaged(_) | HistoryError::Unfinished(_) | HistoryError::Refused(_) => {
                 StorageErrorCode::Failed
             }

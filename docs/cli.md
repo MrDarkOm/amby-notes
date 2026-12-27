@@ -118,7 +118,8 @@ a terminal shows it as a local `YYYY-MM-DD HH:MM`. `show` prints the version's e
 UTF-8 bytes; `--json` returns `id`, `path` and `content`. Both `show` and
 `restore` verify that `VERSION` belongs to `NOTE` and return `notFound`
 otherwise. `restore` snapshots the current note first so the restore itself can
-be undone, preserves exact snapshot bytes, refuses while a structural operation
+be undone, preserves exact snapshot bytes, returns `revisionConflict` without
+writing when the note is saved while it runs, refuses while a structural operation
 is unfinished, and delegates through local IPC when desktop Amby holds the
 vault lease. An older desktop refusal stays final with `olderDesktop: true` and
 a compatibility hint.

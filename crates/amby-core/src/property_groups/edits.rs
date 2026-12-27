@@ -117,7 +117,7 @@ fn write_note(
     names: &[&str],
     reason: &str,
     edit: impl Fn(&str) -> Result<String, frontmatter::YamlBindingError>,
-) -> Result<(), PropertyError> {
+) -> Result<Option<Written>, PropertyError> {
     let _text_write = hold_text_write(vault)?;
     for _ in 0..EDIT_ATTEMPTS {
         let before = fs::read_to_string(&access.path)?;
@@ -126,16 +126,29 @@ fn write_note(
         }
         let content = edit(&before)?;
         if content == before {
-            return Ok(());
+            return Ok(None);
         }
         let bytes = frontmatter::text_bytes_from_template(&before, &content)?;
         crate::history::snapshot_before_write(vault, &access.path, &bytes, reason)?;
         match replace_bytes(vault, &access.path, before.as_bytes(), &bytes) {
             Err(ReplaceError::Changed) => {}
-            written => return written.map_err(PropertyError::from),
+            written => {
+                written?;
+                return Ok(Some(Written {
+                    before: before.into_bytes(),
+                    after: bytes,
+                }));
+            }
         }
     }
     Err(PropertyError::Changed)
+}
+
+/// What [`write_note`] replaced and what it put there, for a caller that may have to take the
+/// write back.
+struct Written {
+    before: Vec<u8>,
+    after: Vec<u8>,
 }
 
 /// The journal folder, local, not synchronised (З28).
@@ -219,6 +232,36 @@ pub fn create_property(
     design: Design,
     value: &str,
 ) -> Result<String, PropertyError> {
+    create(conn, vault, note_id, design, value, None, false)
+}
+
+/// The value a new property of the CLI or MCP starts with.
+pub enum FirstValue<'a> {
+    Text(&'a str),
+    List(&'a [String]),
+}
+
+/// [`create_property`] with the value in the same write of the note, all or nothing: a value the
+/// type refuses writes nothing, and a record that cannot be written puts the note back.
+pub fn create_property_with_value(
+    conn: &Connection,
+    vault: &Path,
+    note_id: &str,
+    design: Design,
+    value: FirstValue<'_>,
+) -> Result<String, PropertyError> {
+    create(conn, vault, note_id, design, "", Some(value), true)
+}
+
+fn create(
+    conn: &Connection,
+    vault: &Path,
+    note_id: &str,
+    design: Design,
+    value: &str,
+    then: Option<FirstValue<'_>>,
+    all_or_nothing: bool,
+) -> Result<String, PropertyError> {
     let name = design.name.trim().to_string();
     check_name(&name)?;
     let ctx = prepare(conn, vault, note_id)?;
@@ -235,24 +278,32 @@ pub fn create_property(
     if has_record || has_key {
         return Err(PropertyError::NameTaken(name));
     }
+    if matches!(then, Some(FirstValue::Text(text)) if text.trim().is_empty()) {
+        refuse_clearing_status(vault, &ctx.access.path, &name)?;
+    }
     let journal = begin_op(
         vault,
         json!({"version": 1, "op": "create", "noteId": note_id, "name": name}),
     )?;
-    write_note(
+    let written = write_note(
         vault,
         &ctx.access,
         note_id,
         &[&name],
         "property-create",
         |text| {
-            frontmatter::upsert_frontmatter_property(
-                text,
-                note_id,
-                &name,
-                value,
-                &design.property_type,
-            )
+            let kind = &design.property_type;
+            let created =
+                frontmatter::upsert_frontmatter_property(text, note_id, &name, value, kind)?;
+            match then {
+                None => Ok(created),
+                Some(FirstValue::Text(value)) => {
+                    frontmatter::upsert_frontmatter_property(&created, note_id, &name, value, kind)
+                }
+                Some(FirstValue::List(items)) => {
+                    frontmatter::upsert_frontmatter_list(&created, note_id, &name, items)
+                }
+            }
         },
     )?;
     let look = Look {
@@ -263,7 +314,7 @@ pub fn create_property(
     };
     let mut names = ctx.names();
     names.insert(amby_sync_core::engine::props_groups::name_key(&name));
-    update_entry(conn, vault, note_id, |old| {
+    let recorded = update_entry(conn, vault, note_id, |old| {
         let mut entry = old.unwrap_or_default();
         store_look(&mut entry, &name, &look);
         if !entry.order.is_empty() {
@@ -271,7 +322,16 @@ pub fn create_property(
         }
         prune(&mut entry, &names);
         Ok(Some(entry))
-    })?;
+    });
+    if let Err(error) = recorded {
+        // Without this the journal finishes the operation later, as it does for the app.
+        if let Some(written) = written.filter(|_| all_or_nothing) {
+            if replace_bytes(vault, &ctx.access.path, &written.after, &written.before).is_ok() {
+                end_op(&journal);
+            }
+        }
+        return Err(error);
+    }
     end_op(&journal);
     refresh(conn, vault, note_id);
     Ok(name)

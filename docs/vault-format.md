@@ -479,6 +479,11 @@ coordination files stay in place so processes lock the same filesystem entry. A 
 edit, like a property, link or database edit of the desktop, compares the source bytes again
 immediately before publication.
 External editors and older Amby versions can still write without this lock.
+Restoring a version therefore reads the file under the lock, keeps those bytes as a
+`restore` version and replaces the file only while it still holds them; a deleted note
+is published only if no file has appeared in its place. Otherwise nothing is written
+and the restore is refused as a revision conflict. The database layout upgrade writes
+the manifest under the same lock and only over the bytes it planned from.
 
 Autosave work is serialized per file. A completed older write cannot clear the
 unsaved state of a newer in-memory buffer, and a stale queued buffer is skipped.

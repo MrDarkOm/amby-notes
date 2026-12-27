@@ -3378,7 +3378,9 @@ export type StorageErrorCode = "notFound" | "alreadyExists" |
  *  The system trash did not take the item: a network folder has none, the item is too large for
  *  it, or it is switched off. Nothing was deleted.
  */
-"trashUnavailable";
+"trashUnavailable" | 
+/**  The file changed after it was read: nothing was written. */
+"revisionConflict";
 
 /**  One storage (space) of the account. */
 export type StorageView = {

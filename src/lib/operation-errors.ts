@@ -45,7 +45,9 @@ export function operationErrorCode(error: unknown): string {
   if (error instanceof NoteRevisionConflictError || error instanceof FileRevisionConflictError) {
     return "revision_conflict"
   }
-  if (error instanceof StorageOperationError) return error.code
+  if (error instanceof StorageOperationError) {
+    return error.code === "revisionConflict" ? "revision_conflict" : error.code
+  }
   return "unknown"
 }
 
@@ -64,7 +66,7 @@ export function operationErrorText(
     return t("operationErrors.revision_conflict")
   }
   if (error instanceof StorageOperationError && error.code !== "operationFailed") {
-    return t(`operationErrors.${error.code}`)
+    return t(`operationErrors.${operationErrorCode(error)}`)
   }
   return t("operationErrors.general", { code: operationErrorCode(error) })
 }

@@ -965,7 +965,13 @@ pub fn undo(root: &Path, scope: &WriteScope, applied: &Applied) -> Result<(), &'
     }
     match undo_plan(root, applied)? {
         UndoPlan::Restore { snapshot_id } => {
-            crate::note_versions::restore(root, root, &snapshot_id, false).map(|_| ())
+            crate::note_versions::restore(root, root, &snapshot_id, false)
+                .map(|_| ())
+                .map_err(|code| match code {
+                    // Saved between the look of the plan and the write.
+                    "revisionConflict" => "changedSince",
+                    other => other,
+                })
         }
         UndoPlan::Structural(inverse) => match inverse.mutation() {
             Some(mutation) => crate::vault_tools::execute_offline(root, "", &mutation).map(|_| ()),

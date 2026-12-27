@@ -76,6 +76,12 @@
 
 ## Fixes
 
+- **Restoring a version no longer overwrites a save made at the same moment** — If another program saved the note while Amby was putting an earlier version back, that text could be replaced with no copy. Now nothing is written and Amby says the file changed, so you can try again. The same holds for versions from the sync server.
+
+- **Database format upgrade keeps a change made meanwhile** — If a database description is changed while it is being converted to the newer format, the change stays and the conversion can be run again.
+
+- **`amby prop set` that is refused leaves the note alone** — Creating a new property through the command line or an AI agent writes the property and its value in one step, so a refusal no longer leaves an empty property behind.
+
 - **The unsaved-version card says when the file changed since** — If the note was changed after the unsaved version was written, the card now says so, and that restoring keeps the current text in the history. Drafts left by earlier versions of Amby make no such claim.
 
 - **A deletion or move that did not happen is said where you asked for it** — From a note or a database row, the reason now appears in the note or above the database, not only under the file tree, which may be hidden. It names the reason when it is known: an unfinished recovery, no access, or a trash that refused. Nothing is changed by a refused deletion. A failed move follows the same rule, and when the trash refused database rows the message above the database offers to move them to the archive.
