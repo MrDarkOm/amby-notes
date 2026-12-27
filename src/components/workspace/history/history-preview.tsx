@@ -518,13 +518,13 @@ function HistoryPreviewContents({
               {history.busy ? <Spinner className="text-inherit" /> : <RotateCcw />}
               {t(history.busy ? "historyPanel.restoring" : "historyPanel.restoreVersion")}
             </Button>
-            {restoreResult && (
+            {(restoreResult || history.notice) && (
               <p
                 role="status"
                 data-testid="history-restore-result"
                 className="max-w-72 text-right text-xs text-fg-muted"
               >
-                {t(restoreResult)}
+                {restoreResult ? t(restoreResult) : history.notice}
               </p>
             )}
           </div>
