@@ -741,4 +741,40 @@ mod tests {
         assert_eq!(fs::read(&destination).unwrap(), bytes);
         assert_eq!(names_in(&folder), ["copy.pdf"]);
     }
+
+    #[test]
+    fn a_read_only_destination_is_refused_before_anything_is_written() {
+        let (_, file, _) = attachment();
+        let folder = temp_dir("read-only");
+        let destination = folder.join("copy.pdf");
+        fs::write(&destination, b"older").unwrap();
+        let writable = fs::metadata(&destination).unwrap().permissions();
+        let mut read_only = writable.clone();
+        read_only.set_readonly(true);
+        fs::set_permissions(&destination, read_only).unwrap();
+        // Counts the temporary files the copy starts.
+        amby_core::atomic_fs::inject_nth_atomic_write_failure(0, false);
+        let result = copy_attachment(&file, &destination);
+        let started = amby_core::atomic_fs::clear_atomic_write_failure();
+        let kept = fs::read(&destination).unwrap();
+        fs::set_permissions(&destination, writable).unwrap();
+        assert_eq!(result.unwrap_err().code, ExternalErrorCode::SaveFailed);
+        assert_eq!(kept, b"older");
+        assert_eq!(started, 0);
+        assert_eq!(names_in(&folder), ["copy.pdf"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_copy_onto_a_link_to_another_file_fills_that_file_and_keeps_the_link() {
+        let (_, file, bytes) = attachment();
+        let folder = temp_dir("linked");
+        let (other, link) = (folder.join("other.pdf"), folder.join("link.pdf"));
+        fs::write(&other, b"older").unwrap();
+        std::os::unix::fs::symlink(&other, &link).unwrap();
+        copy_attachment(&file, &link).unwrap();
+        assert!(fs::symlink_metadata(&link).unwrap().is_symlink());
+        assert_eq!(fs::read(&other).unwrap(), bytes);
+        assert_eq!(names_in(&folder), ["link.pdf", "other.pdf"]);
+    }
 }
