@@ -45,6 +45,12 @@ async function startPlugin(page: Page) {
       run: ({ text, target }: { text: string; target: { insertText: (t: string) => void } }) =>
         target.insertText(` ${text.toUpperCase()}!`),
     })
+    api.menus.register({
+      place: "selection",
+      id: "long",
+      title: "Another selection action with a longer name",
+      run: () => {},
+    })
     for (const name of ["noteOpened", "noteSaved"]) {
       api.events.on(name, (event: { path: string }) => log.push(`${name} ${event.path}`))
     }
@@ -111,7 +117,12 @@ test("a plugin works with selected text and hears about the note", async ({ page
     .getByText("quiet words", { exact: true })
     .dblclick({ position: { x: 4, y: 8 } })
   await page.getByRole("button", { name: settings.tabs.plugins, exact: true }).click()
-  await page.getByRole("button", { name: "Say it louder" }).click()
+  const action = page.getByRole("button", { name: "Say it louder" })
+  const longer = page.getByRole("button", { name: "Another selection action" })
+  const left = await action.locator("svg").evaluate((icon) => icon.getBoundingClientRect().left)
+  const other = await longer.locator("svg").evaluate((icon) => icon.getBoundingClientRect().left)
+  expect(Math.abs(left - other)).toBeLessThan(1)
+  await action.click()
   await expect(liveEditor(page)).toContainText(/QUIET!|WORDS!/)
   await expect.poll(() => log(page)).toContain("noteSaved Draft.md")
 

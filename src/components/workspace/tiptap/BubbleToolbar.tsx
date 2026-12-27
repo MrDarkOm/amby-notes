@@ -671,12 +671,12 @@ export function BubbleToolbar({
                   size={null}
                   key={item.key}
                   type="button"
-                  className="gap-2 rounded px-2 py-1.5 text-ui text-fg h-auto min-w-0 shrink text-left whitespace-normal font-normal"
+                  className="justify-start gap-2 rounded px-2 py-1.5 text-ui text-fg h-auto min-w-0 shrink text-left whitespace-normal font-normal"
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => runPluginItem(item)}
                 >
-                  <item.icon className="size-3.5 text-fg-muted" />
-                  {item.title}
+                  <item.icon className="size-3.5 shrink-0 text-fg-muted" />
+                  <span className="min-w-0 wrap-anywhere">{item.title}</span>
                 </Button>
               ))}
             </div>
