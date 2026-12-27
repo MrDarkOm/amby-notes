@@ -22,15 +22,20 @@ export function useEmptyRestoreGuard() {
   return { emptyRestoreGuardRef, sessionWriteBlocked }
 }
 
-/** The tabs that come back after a restart: pages of vault files, not the graph or plugin pages. */
+/**
+ * The tabs that come back after a restart: pages of vault files, not the graph or plugin pages.
+ * Panes are not saved, so a file shown in two panes is named once and does not return as two tabs.
+ */
 function sessionTabs(tabs: readonly Tab[], activeTabKey: string) {
   const entries: SessionTab[] = []
+  const named = new Set<string>()
   let activeFileId = ""
   for (const { key, kind, fileId, title } of tabs) {
-    if (kind === "document") entries.push({ fileId, title })
-    else if (kind === "canvas" || kind === "sketch" || kind === "database")
-      entries.push({ fileId, title, kind })
-    else continue
+    if (kind !== "document" && kind !== "canvas" && kind !== "sketch" && kind !== "database")
+      continue
+    if (!named.has(fileId))
+      entries.push(kind === "document" ? { fileId, title } : { fileId, title, kind })
+    named.add(fileId)
     if (key === activeTabKey) activeFileId = fileId
   }
   return { tabs: entries, activeFileId: activeFileId || (entries[0]?.fileId ?? "") }

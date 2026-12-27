@@ -394,6 +394,8 @@
 - **Deleting in a network folder** — when the system trash does not accept a file, the message under the tree says why and offers the archive. Nothing is deleted.
 - **Focus ring on a Mac** — moving through the buttons with Option+Tab shows the focus ring, as Tab does.
 
+- **Tabs after a restart** — a note that was open in two panes comes back as one tab. Before, every restart added another tab with the same note.
+
 - **Version history** — when a note changed meanwhile and the version is restored into a separate note, the window now says so and names that note. Before, nothing appeared to happen.
 
 - **Vaults on exFAT and FAT disks (Mac)** — a vault on such a disk opens again after its first use. macOS keeps a hidden `._` file next to every file there, and Amby took the one beside a finished journal for a damaged journal, refused to open the vault and could make its databases read-only.
