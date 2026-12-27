@@ -56,3 +56,21 @@ test("each settings section opens scrolled to the top", async ({ page }) => {
   await dialog.getByRole("tab", { name: t.settings.tabs.general, exact: true }).click()
   await expect.poll(() => panel.evaluate((el) => el.scrollTop)).toBe(0)
 })
+
+test("the app icon section keeps the side padding of the other settings", async ({ page }) => {
+  const t = (await loadLocale("en")) as typeof import("../../src/locales/en").en
+  await page.addInitScript(() =>
+    localStorage.setItem("amby:g:settings.json", JSON.stringify({ prefs: { language: "en" } })),
+  )
+  await seedVault(page, { Note: "Text\n" })
+  await expect(page.getByRole("tree").getByRole("treeitem").first()).toBeVisible()
+  await page.locator('[data-activity-button="settings"]').first().click()
+  const dialog = page.getByRole("dialog", { name: t.settings.window.title })
+  await dialog.getByRole("tab", { name: t.settings.tabs.appearance, exact: true }).click()
+  const left = async (text: string) =>
+    (await dialog.getByText(text, { exact: true }).last().boundingBox())!.x
+  expect(await left(t.settings.appearance.appIconToneLabel)).toBeCloseTo(
+    await left(t.settings.appearance.glassStyle),
+    0,
+  )
+})
