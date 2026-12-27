@@ -314,7 +314,7 @@
 - **Style scanning:** generated icon data is no longer scanned for Tailwind classes, so icon names stop adding unused utilities to the stylesheet. The style boundary test mirrors the exclusion.
 - **Browser tests on every system:** the suite picks the engine of the desktop webview (WebKit on macOS and Linux, Edge on Windows) and the right keys by itself. System differences live in `tests/e2e/platform.ts`, and a test refuses a hard-coded Cmd or Ctrl in the specs.
 
-- **Windows checks:** Android rename fallback tests and their helper compile only on Unix hosts, and recovery and import tests close database and temporary file handles before checking cleanup.
+- **Windows checks:** Android rename fallback tests and their helper compile only on Unix hosts, and recovery and import tests close database and temporary file handles before checking cleanup. The checks of secure connections and blocked databases no longer depend on path separators, line endings or held lock files.
 - **Android Back:** Separately built Android frontends now register the Back listener. Back dismisses open screens and panels and follows note history before sending Amby to the background.
 - **Mobile controls:** Menu tiles, vaults, settings and tab controls share keyboard focus and disabled styles. The tab overview replaces the unused tab sheet.
 - **Android builds:** The CI workflow locates the SDK manager on hosted runners and requests the same Android 37.0 platform package as local builds.

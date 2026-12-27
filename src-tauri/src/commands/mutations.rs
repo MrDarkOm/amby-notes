@@ -2197,13 +2197,18 @@ mod blocked_database_guard_tests {
         assert!(!Path::new(&renamed_path).exists());
     }
 
-    /// Every file and folder of the vault with its bytes.
+    /// Every file and folder of the vault with its bytes. The lock files are left out: Windows
+    /// refuses to read one while it is held.
     fn snapshot(root: &Path) -> std::collections::BTreeMap<PathBuf, Option<Vec<u8>>> {
         let mut found = std::collections::BTreeMap::new();
         let mut folders = vec![root.to_path_buf()];
         while let Some(folder) = folders.pop() {
             for entry in fs::read_dir(&folder).unwrap() {
                 let path = entry.unwrap().path();
+                if path.ends_with(".amby/operation.lock") || path.ends_with(".amby/text-write.lock")
+                {
+                    continue;
+                }
                 if path.is_dir() {
                     folders.push(path.clone());
                     found.insert(path, None);

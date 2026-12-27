@@ -54,6 +54,8 @@ fn root() -> &'static Path {
 fn text(relative: &str) -> String {
     std::fs::read_to_string(root().join(relative))
         .unwrap_or_else(|error| panic!("{relative}: {error}"))
+        // Windows may check the files out with CRLF.
+        .replace("\r\n", "\n")
 }
 
 #[test]
@@ -94,7 +96,7 @@ const UPSTREAM_SHA256: &str = "251031aec27214398328c4755744cd3274c54e9d51e109527
 
 #[test]
 fn the_kotlin_copy_is_reviewed_against_the_locked_verifier() {
-    let lock = text("../Cargo.lock").replace("\r\n", "\n");
+    let lock = text("../Cargo.lock");
     for (name, version) in REVIEWED_CRATES {
         assert!(
             lock.contains(&format!("\nname = \"{name}\"\nversion = \"{version}\"\n")),
@@ -216,7 +218,11 @@ fn every_http_client_of_the_app_is_built_here() {
     rust_sources(&root().join("src"), &mut sources);
     let mut direct = Vec::new();
     for path in sources {
-        let name = path.strip_prefix(root()).unwrap().to_string_lossy();
+        let name = path
+            .strip_prefix(root())
+            .unwrap()
+            .to_string_lossy()
+            .replace('\\', "/");
         if name.contains("test") || name.ends_with("src/tls.rs") {
             continue;
         }
