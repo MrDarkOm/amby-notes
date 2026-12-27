@@ -44,7 +44,7 @@ Owns frontend boundaries and reusable non-UI logic. Keep workspace state in
 
 **Keyboard and focus**
 
-- [keyboard.ts](keyboard.ts), [focus-modality.ts](focus-modality.ts), [focus-successor.ts](focus-successor.ts), [use-dialog-focus.ts](use-dialog-focus.ts) — Enter without IME, keyboard focus, where the focus goes next
+- [keyboard.ts](keyboard.ts), [focus-modality.ts](focus-modality.ts), [focus-successor.ts](focus-successor.ts), [composition.ts](composition.ts), [use-dialog-focus.ts](use-dialog-focus.ts) — Enter without IME, keyboard focus, where the focus goes next, the end of a composed word
 
 **Small helpers**
 

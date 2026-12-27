@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { createPortal } from "react-dom"
+import { COMPOSITION_SETTLE_MS } from "@/lib/composition"
 import type { EditorFrameProps } from "@/lib/modules/host/editor-types"
 import {
   getManagedEditorFrameRegistry,
@@ -350,7 +351,7 @@ export function StableEditorFrame({ editorFrame, frameProps, editor }: StableEdi
             attachToSlot(slot)
           }
         }
-      }, 0)
+      }, COMPOSITION_SETTLE_MS)
     }
     editorHostElement.addEventListener("compositionstart", onCompositionStart, true)
     editorHostElement.addEventListener("compositionend", onCompositionEnd, true)

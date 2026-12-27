@@ -850,6 +850,61 @@ describe("preserving editor identity and state during plugin changes", () => {
     expect(editor0.getText()).not.toContain("かな")
   })
 
+  it("applies a plugin after the focus left the note in the middle of a word", async () => {
+    const { getByTestId } = render(<TwoPaneWorkspaceHarness />)
+    const pane0 = getByTestId("pane-0")
+    const pm0 = getProseMirror(pane0)!
+    const settings = document.createElement("input")
+    document.body.append(settings)
+    try {
+      act(() => {
+        pm0.focus()
+        pm0.dispatchEvent(new Event("compositionstart", { bubbles: true }))
+      })
+      expect(pm0.editor.view.composing).toBe(true)
+      // WebKit on a Mac keeps the word, but the editor never hears that the composition ended.
+      act(() => settings.focus())
+
+      await act(async () => {
+        moduleHost.registerModule(makeNonSchemaPlugin("1.0.0"))
+        moduleHost.registerModule(makeSchemaPlugin("1.0.0"))
+        expect(await moduleHost.activateModule(TEST_PLUGIN_ID, "/vault")).toBe(true)
+        expect(await moduleHost.activateModule(TEST_SCHEMA_PLUGIN_ID, "/vault")).toBe(true)
+      })
+
+      await waitFor(() => {
+        expect(pane0.querySelector('[data-frame-version="1.0.0"]')).not.toBeNull()
+        expect(pane0.querySelector('[data-plugin-version="1.0.0"]')).not.toBeNull()
+        expect(getProseMirror(pane0)!.editor.schema.nodes.testBadgeBlock).toBeDefined()
+      })
+    } finally {
+      settings.remove()
+    }
+  })
+
+  it("keeps the editor until the key that ended a composition has arrived", async () => {
+    const { getByTestId } = render(<TwoPaneWorkspaceHarness />)
+    const pane0 = getByTestId("pane-0")
+    const pm0 = getProseMirror(pane0)!
+    const editor0 = pm0.editor
+    act(() => {
+      pm0.dispatchEvent(new Event("compositionstart", { bubbles: true }))
+    })
+    await act(async () => {
+      moduleHost.registerModule(makeSchemaPlugin("1.0.0"))
+      expect(await moduleHost.activateModule(TEST_SCHEMA_PLUGIN_ID, "/vault")).toBe(true)
+    })
+    act(() => {
+      pm0.dispatchEvent(new Event("compositionend", { bubbles: true }))
+    })
+    // WebKit sends the Enter that accepted the word after compositionend, in a task of its own.
+    // Only the editor that saw the composition knows that this Enter is not a new line.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 30)))
+    expect(getProseMirror(pane0)!.editor).toBe(editor0)
+
+    await waitFor(() => expect(getProseMirror(pane0)!.editor).not.toBe(editor0))
+  })
+
   it("bridges NoteTrail private context and HeadingHintsContext and preserves exact Markdown across reload, disable, and restart", async () => {
     const trailCtx = React.createContext("none")
     const saved: string[] = []

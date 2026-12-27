@@ -25,6 +25,7 @@ import {
   undo,
 } from "@codemirror/commands"
 import { search, searchKeymap } from "@codemirror/search"
+import { endCompositionOnBlur } from "@/lib/composition"
 import i18n from "@/lib/i18n"
 import { CODE_EDITOR_THEME } from "@/lib/themes"
 import { HighlightStyle, indentUnit, syntaxHighlighting } from "@codemirror/language"
@@ -445,6 +446,7 @@ export function SourceEditor({
       parent,
       state,
     })
+    const stopBlurWatch = endCompositionOnBlur(view.contentDOM)
     viewRef.current = view
     const range = view.state.selection.main
     selectionRef.current = { from: range.from, to: range.to }
@@ -493,6 +495,7 @@ export function SourceEditor({
       unregisterOutline()
       parent.removeEventListener("amby:navigate-markdown-anchor", navigate)
       flushChange()
+      stopBlurWatch()
       view.destroy()
       viewRef.current = null
     }

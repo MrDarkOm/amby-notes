@@ -6,6 +6,7 @@ import { NodeSelection, type Selection, TextSelection } from "@tiptap/pm/state"
 import * as React from "react"
 import { createPortal } from "react-dom"
 import { Link2Off } from "lucide-react"
+import { COMPOSITION_SETTLE_MS, endCompositionOnBlur } from "@/lib/composition"
 import { setFocusSuccessor } from "@/lib/focus-successor"
 import i18n from "@/lib/i18n"
 import { EditorContent, useEditor, type Editor } from "@tiptap/react"
@@ -720,11 +721,13 @@ export function TiptapEditor({
             nextRuntime,
           )
         }
-      }, 0)
+      }, COMPOSITION_SETTLE_MS)
     }
     dom.addEventListener("compositionstart", onCompositionStart)
     dom.addEventListener("compositionend", onCompositionEnd)
+    const stopBlurWatch = endCompositionOnBlur(dom)
     return () => {
+      stopBlurWatch()
       dom.removeEventListener("compositionstart", onCompositionStart)
       dom.removeEventListener("compositionend", onCompositionEnd)
       if (compositionFlushTimerRef.current !== null) {
