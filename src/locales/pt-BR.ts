@@ -2276,6 +2276,7 @@ export const ptBR = {
     noResultsHint: "Tente outra busca.",
   },
   historyPanel: {
+    restoredCopy: "Versão restaurada como “{{name}}”. O original não foi alterado.",
     fromServer: "Versão do servidor",
     onServer: "No servidor",
     currentOnServer: "O texto atual está salvo no servidor",

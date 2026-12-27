@@ -120,7 +120,8 @@ UTF-8 bytes; `--json` returns `id`, `path` and `content`. Both `show` and
 otherwise. `restore` snapshots the current note first so the restore itself can
 be undone, preserves exact snapshot bytes, returns `revisionConflict` without
 writing when the note is saved while it runs, refuses while a structural operation
-is unfinished, and delegates through local IPC when desktop Amby holds the
+is unfinished. On macOS exFAT and FAT disks it writes a separate copy beside the note
+instead of replacing it: `--json` then has `asCopy: true`, and `path` names the copy. It delegates through local IPC when desktop Amby holds the
 vault lease. An older desktop refusal stays final with `olderDesktop: true` and
 a compatibility hint.
 

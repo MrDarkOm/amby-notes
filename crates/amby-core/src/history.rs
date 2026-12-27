@@ -1539,6 +1539,93 @@ fn prepare_snapshot_restore_from_manifest(
     })
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Lets a test take the path of a volume without an atomic exchange.
+    static FORCE_RESTORE_COPY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// exFAT and FAT (`msdos`) on macOS cannot exchange directory entries atomically. A restore
+/// can preserve both documents by creating a sibling instead of replacing one.
+pub(crate) fn restore_needs_copy(path: &Path) -> Result<bool, HistoryError> {
+    #[cfg(test)]
+    if FORCE_RESTORE_COPY.with(std::cell::Cell::get) {
+        return Ok(true);
+    }
+    #[cfg(target_os = "macos")]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        let name = std::ffi::CString::new(path.as_os_str().as_bytes())
+            .map_err(|_| HistoryError::Refused("Invalid restore path".into()))?;
+        let mut info = std::mem::MaybeUninit::<libc::statfs>::uninit();
+        // SAFETY: name is NUL terminated. statfs fills the structure on success.
+        if unsafe { libc::statfs(name.as_ptr(), info.as_mut_ptr()) } != 0 {
+            return Err(std::io::Error::last_os_error().into());
+        }
+        // SAFETY: the successful call initialized the output.
+        let kind = unsafe { info.assume_init() }.f_fstypename;
+        let name: Vec<u8> = kind
+            .into_iter()
+            .map(|c| c as u8)
+            .take_while(|c| *c != 0)
+            .collect();
+        Ok(matches!(name.as_slice(), b"exfat" | b"msdos"))
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = path;
+        Ok(false)
+    }
+}
+
+fn restore_copy(vault: &Path, prepared: &PreparedSnapshotRestore) -> Result<PathBuf, HistoryError> {
+    use crate::atomic_fs::{atomic_write_bytes_new, AtomicCreateError};
+    let path = &prepared.path;
+    let name = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .ok_or_else(|| HistoryError::Refused("Invalid restore filename".into()))?;
+    let mut bytes = std::borrow::Cow::Borrowed(prepared.bytes.as_slice());
+    if path
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("md"))
+    {
+        let text = std::str::from_utf8(&bytes)
+            .map_err(|_| HistoryError::Refused("Invalid Markdown encoding".into()))?;
+        let parsed = frontmatter::parse_markdown(text);
+        if parsed.identity_error.is_some() || parsed.parse_error.is_some() {
+            return Err(HistoryError::Refused(
+                "Unsafe identity in restored copy".into(),
+            ));
+        }
+        if parsed.id.is_some() {
+            let copy = frontmatter::with_replaced_amby_id(text, &Ulid::generate().to_string())
+                .map_err(|_| {
+                    HistoryError::Refused("Cannot give the copy its own identity".into())
+                })?;
+            bytes = std::borrow::Cow::Owned(copy.into_bytes());
+        }
+    }
+    for attempt in 1..=999 {
+        let candidate = path.with_file_name(crate::staging_recovery::copy_name(name, attempt));
+        let relative = crate::durable::relative_string(vault, &candidate, "history copy")?;
+        let destination = crate::durable::guarded_path(vault, &relative, "history copy")?;
+        // Avoid staging a whole version for every occupied name. The
+        // no-replace publication below still handles a concurrent creator.
+        if destination.try_exists()? {
+            continue;
+        }
+        match atomic_write_bytes_new(&destination, &bytes) {
+            Ok(()) => return Ok(destination),
+            Err(AtomicCreateError::AlreadyExists) => continue,
+            Err(AtomicCreateError::Other(error)) => return Err(error.into()),
+        }
+    }
+    Err(HistoryError::Refused(
+        "No free name for the restored copy".into(),
+    ))
+}
+
 /// Puts a prepared version back. The bytes it replaces are the bytes kept in the history: a file
 /// that no longer holds them, or one that appeared where there was none, is left alone and
 /// answered with [`HistoryError::Changed`].
@@ -1553,6 +1640,13 @@ pub fn commit_snapshot_restore(
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
         Err(error) => return Err(error.into()),
     };
+    if current.is_some() && restore_needs_copy(&prepared.path)? {
+        // Nothing to put back, so no copy either.
+        if current.as_deref() == Some(prepared.bytes.as_slice()) {
+            return Ok(prepared.path);
+        }
+        return restore_copy(vault, &prepared);
+    }
     if let Some(current) = current.as_deref().filter(|now| *now != prepared.bytes) {
         keep_version(
             vault,

@@ -13,6 +13,7 @@ import {
   type HistoryStats,
   type SnapshotEntry,
 } from "@/lib/storage"
+import { fileNameOf } from "@/lib/storage/storage-path"
 import { operationErrorCode } from "@/lib/operation-errors"
 import {
   resolveSyncPort,
@@ -203,7 +204,14 @@ export function useHistory(path: string | null | undefined, onRestored?: () => P
         return
       }
       try {
-        await restoreSnapshot(entry.id)
+        const destination = await restoreSnapshot(entry.id)
+        if (!isCurrent()) return
+        // A copy always has another name; the folder may be spelled differently for the same file.
+        const name = fileNameOf(destination)
+        if (path && name !== fileNameOf(path)) {
+          setNotice(t("historyPanel.restoredCopy", { name }))
+          return
+        }
       } catch (cause) {
         if (operationErrorCode(cause) === "recoveryRequired") {
           if (isCurrent()) report(cause, "operationErrors.recoveryRequired")
@@ -370,6 +378,10 @@ export function useHistory(path: string | null | undefined, onRestored?: () => P
         return
       }
       if (!isCurrent()) return
+      if (outcome.copyPath) {
+        setNotice(t("historyPanel.restoredCopy", { name: fileNameOf(outcome.copyPath) }))
+        return
+      }
       if (outcome.status === "restored") {
         await onRestored?.()
         if (!isCurrent()) return

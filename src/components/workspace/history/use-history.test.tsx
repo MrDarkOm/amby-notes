@@ -71,6 +71,29 @@ describe("restoring a version", () => {
     expect(result.current.notice).toContain("сохранено в истории")
   })
 
+  it("reloads the note when the same file comes back under another spelling of its folder", async () => {
+    const reload = vi.fn()
+    storage.restoreSnapshot.mockResolvedValueOnce("/private/v/Note.md")
+    const { result } = renderHook(() => useHistory("/v/Note.md", reload))
+    await waitFor(() => expect(result.current.snapshots).toHaveLength(1))
+    await act(async () => {
+      await result.current.restore(ENTRY)
+    })
+    expect(reload).toHaveBeenCalledOnce()
+  })
+
+  it("names the separate copy without reloading the original", async () => {
+    const reload = vi.fn()
+    storage.restoreSnapshot.mockResolvedValueOnce("/v/Note (recovered).md")
+    const { result } = renderHook(() => useHistory("/v/Note.md", reload))
+    await waitFor(() => expect(result.current.snapshots).toHaveLength(1))
+    await act(async () => {
+      await result.current.restore(ENTRY)
+    })
+    expect(result.current.notice).toContain("Note (recovered).md")
+    expect(reload).not.toHaveBeenCalled()
+  })
+
   it("restores nothing when the open text could not be written first", async () => {
     flush.mockResolvedValue({ flushed: false })
     const { result } = renderHook(() => useHistory("/v/Note.md"))
@@ -110,6 +133,27 @@ describe("a vault that has to finish an operation first", () => {
     })
     expect(result.current.error).toBe(i18n.t("operationErrors.recoveryRequired"))
     expect(result.current.notice).toBe("")
+  })
+
+  it("reports the server copy separately from an in-place restore", async () => {
+    sync.port = {
+      noteVersions: vi.fn(async () => ({
+        available: true,
+        versions: [],
+        currentHash: "h",
+        snapshotsOnServer: [],
+      })),
+      restoreServerVersion: vi.fn(async () => ({ status: "restored", copyPath: "Notes/Copy.md" })),
+    }
+    const reload = vi.fn()
+    const { result } = renderHook(() => useHistory("/v/Note.md", reload))
+    await waitFor(() => expect(result.current.server).not.toBeNull())
+    await act(async () => {
+      await result.current.restoreServer({ itemId: "i", version: 1 } as never)
+    })
+    expect(result.current.notice).toContain("Copy.md")
+    expect(reload).not.toHaveBeenCalled()
+    sync.port = null
   })
 
   it("says so for a version on the server", async () => {

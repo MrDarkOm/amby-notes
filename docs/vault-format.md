@@ -489,6 +489,10 @@ may be the only copy of a concurrent save. If rollback or preservation fails,
 unverified entries stay at the staging path for recovery. Recovery skips stale
 files while a vault writer holds the text lock. Filesystems without exchange
 retain the comparison followed by rename, with a small race between the two.
+On macOS exFAT and FAT volumes, restoring a version over an existing file with other
+text never replaces it: the version is written beside it as `Name (recovered).ext`, a
+Markdown copy with an `amby-id` gets a new one, and an AI edit there cannot be undone
+in place.
 Restoring a version therefore reads the file under the lock, keeps those bytes as a
 `restore` version and replaces the file only while it still holds them; a deleted note
 is published only if no file has appeared in its place. A failed comparison refuses

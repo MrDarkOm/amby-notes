@@ -2254,6 +2254,7 @@ export const ja = {
     noResultsHint: "別の検索キーワードをお試しください。",
   },
   historyPanel: {
+    restoredCopy: "「{{name}}」として復元しました。元のファイルは変更されていません。",
     fromServer: "サーバーのバージョン",
     onServer: "サーバー上",
     currentOnServer: "現在のテキストはサーバーに保存されています",

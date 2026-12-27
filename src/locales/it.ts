@@ -2284,6 +2284,7 @@ export const it = {
     noResultsHint: "Prova con un'altra ricerca.",
   },
   historyPanel: {
+    restoredCopy: "Versione ripristinata come “{{name}}”. L’originale è invariato.",
     fromServer: "Versione dal server",
     onServer: "Sul server",
     currentOnServer: "Il testo corrente è salvato sul server",

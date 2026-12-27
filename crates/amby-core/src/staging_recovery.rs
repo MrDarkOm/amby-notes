@@ -316,7 +316,7 @@ fn target_name(original_leaf: &str) -> Option<String> {
     (!target.is_empty()).then(|| target.to_string())
 }
 
-fn copy_name(target: &str, attempt: u32) -> String {
+pub(crate) fn copy_name(target: &str, attempt: u32) -> String {
     let (stem, extension) = match target.rfind('.') {
         Some(dot) if dot > 0 => (&target[..dot], &target[dot..]),
         _ => (target, ""),

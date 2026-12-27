@@ -146,3 +146,69 @@ fn automatic_retention_preserves_every_displaced_version() {
     assert_eq!(versions, [b"one", b"tri", b"two"]);
     fs::remove_dir_all(vault).unwrap();
 }
+
+#[test]
+fn restore_copy_keeps_original_and_neighbours_and_assigns_a_distinct_id() {
+    let (vault, note, _) = restorable();
+    let occupied = vault.join("Note (recovered).md");
+    fs::write(&occupied, b"other").unwrap();
+    let old = "01JC0000000000000000000009";
+    let text = format!("\u{feff}---\r\namby-id: {old}\r\nunknown: true\r\n---\r\nbody  \r\n");
+    let prepared = PreparedSnapshotRestore {
+        path: note.clone(),
+        bytes: text.as_bytes().to_vec(),
+    };
+    let copy = restore_copy(&vault, &prepared).unwrap();
+    assert_eq!(copy, vault.join("Note (recovered 2).md"));
+    let copied = fs::read_to_string(copy).unwrap();
+    let fresh = frontmatter::parse_markdown(&copied).id.unwrap();
+    assert_ne!(fresh, old);
+    assert_eq!(copied, text.replace(old, &fresh));
+    assert_eq!(fs::read(&note).unwrap(), b"second\n");
+    assert_eq!(fs::read(&occupied).unwrap(), b"other");
+    fs::remove_dir_all(vault).unwrap();
+}
+
+#[test]
+fn restore_copy_refuses_untrusted_identity_and_never_replaces_a_competing_copy() {
+    let (vault, note, _) = restorable();
+    let mut prepared = PreparedSnapshotRestore {
+        path: note.clone(),
+        bytes: b"---\namby-id: invalid\n---\ntext".to_vec(),
+    };
+    assert!(restore_copy(&vault, &prepared).is_err());
+    prepared.bytes = b"raw\r\n".to_vec();
+    crate::atomic_fs::create_target_at_publish(b"other");
+    let copy = restore_copy(&vault, &prepared).unwrap();
+    assert_eq!(fs::read(copy).unwrap(), b"raw\r\n");
+    assert_eq!(
+        fs::read(vault.join("Note (recovered).md")).unwrap(),
+        b"other"
+    );
+    assert_eq!(fs::read(&note).unwrap(), b"second\n");
+    fs::remove_dir_all(vault).unwrap();
+}
+
+#[test]
+fn a_volume_without_exchange_gets_a_copy_only_when_the_text_differs() {
+    let (vault, note, _) = restorable();
+    let copy = vault.join("Note (recovered).md");
+    let restore = |bytes: &[u8]| {
+        FORCE_RESTORE_COPY.with(|force| force.set(true));
+        let result = commit_snapshot_restore(
+            &vault,
+            PreparedSnapshotRestore {
+                path: note.clone(),
+                bytes: bytes.to_vec(),
+            },
+        );
+        FORCE_RESTORE_COPY.with(|force| force.set(false));
+        result.unwrap()
+    };
+    assert_eq!(restore(b"second\n"), note);
+    assert!(!copy.exists());
+    assert_eq!(restore(b"first\n"), copy);
+    assert_eq!(fs::read(&copy).unwrap(), b"first\n");
+    assert_eq!(fs::read(&note).unwrap(), b"second\n");
+    fs::remove_dir_all(vault).unwrap();
+}

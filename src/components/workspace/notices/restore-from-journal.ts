@@ -3,6 +3,7 @@ import type { JournalEntry } from "@/lib/notices/notice-journal"
 import { useNoticeJournalStore } from "@/lib/notices/use-notice-journal-store"
 import { operationErrorCode } from "@/lib/operation-errors"
 import { restoreSnapshot } from "@/lib/storage"
+import { fileNameOf } from "@/lib/storage/storage-path"
 import { flushAutosaveGeneration } from "../autosave/autosave-lifecycle"
 import { relativeToVault } from "../editor/document-breadcrumbs-utils"
 import { useDocStore } from "../use-doc-store"
@@ -37,8 +38,9 @@ export async function restoreFromJournal(entry: JournalEntry): Promise<RestoreOu
   ) {
     return "saveFirst"
   }
+  let destination: string
   try {
-    await restoreSnapshot(snapshotId)
+    destination = await restoreSnapshot(snapshotId)
   } catch (error) {
     logger.warn("notices.restore_failed", { errorType: errorType(error) })
     const code = operationErrorCode(error)
@@ -46,6 +48,10 @@ export async function restoreFromJournal(entry: JournalEntry): Promise<RestoreOu
     if (code === "recoveryRequired") return "held"
     return code === "revision_conflict" ? "changed" : "failed"
   }
-  useNoticeJournalStore.getState().amend(entry.kind, entry.subject, { restored: "1" })
+  const name = fileNameOf(destination)
+  const copy = name === fileNameOf(target) ? undefined : name
+  useNoticeJournalStore
+    .getState()
+    .amend(entry.kind, entry.subject, { restored: "1", ...(copy ? { restoredCopy: copy } : {}) })
   return "restored"
 }

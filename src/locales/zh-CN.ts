@@ -2129,6 +2129,7 @@ export const zhCN = {
     noResultsHint: "请换个搜索词试试。",
   },
   historyPanel: {
+    restoredCopy: "已恢复为“{{name}}”。原文件未更改。",
     fromServer: "来自服务器的版本",
     onServer: "在服务器上",
     currentOnServer: "当前文本已保存在服务器上",

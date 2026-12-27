@@ -106,7 +106,14 @@ fn commit_restore(
         &prepared_restore.path,
         watcher::fingerprint_for_bytes(&prepared_restore.bytes),
     )]);
+    let original = prepared_restore.path.clone();
     let path = match history::commit_snapshot_restore(vault, prepared_restore) {
+        Ok(path) if path != original => {
+            watcher_state
+                .self_writes
+                .cancel_prepared_write(&prepared_write);
+            path
+        }
         Ok(path) => {
             watcher_state
                 .self_writes

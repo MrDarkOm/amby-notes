@@ -350,7 +350,13 @@ function JournalRow({ entry, leave }: { entry: JournalEntry; leave: () => void }
               {t("notices.journal.restore")}
             </Button>
           )}
-          {entry.params.restored && <span>{t("notices.journal.restoredDone")}</span>}
+          {entry.params.restored && (
+            <span>
+              {entry.params.restoredCopy
+                ? t("historyPanel.restoredCopy", { name: entry.params.restoredCopy })
+                : t("notices.journal.restoredDone")}
+            </span>
+          )}
         </div>
         {outcome === "saveFirst" && <NoticeLine text={t("notices.journal.restoreSaveFirst")} />}
         {outcome === "failed" && <NoticeLine text={t("notices.journal.restoreFailed")} />}

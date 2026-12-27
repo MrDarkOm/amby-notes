@@ -965,6 +965,12 @@ pub fn undo(root: &Path, scope: &WriteScope, applied: &Applied) -> Result<(), &'
     }
     match undo_plan(root, applied)? {
         UndoPlan::Restore { snapshot_id } => {
+            // An undo must actually revert the edit. A sibling copy is not an undo.
+            if crate::history::restore_needs_copy(&root.join(&applied.path))
+                .map_err(|_| "unavailable")?
+            {
+                return Err("undoUnavailable");
+            }
             crate::note_versions::restore(root, root, &snapshot_id, false)
                 .map(|_| ())
                 .map_err(|code| match code {

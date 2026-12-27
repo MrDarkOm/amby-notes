@@ -2224,6 +2224,7 @@ export const en = {
     noResultsHint: "Try a different search query.",
   },
   historyPanel: {
+    restoredCopy: "Restored as “{{name}}”. The original is unchanged.",
     fromServer: "Version from the server",
     onServer: "On the server",
     currentOnServer: "The current text is saved on the server",

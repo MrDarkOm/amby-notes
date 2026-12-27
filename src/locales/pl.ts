@@ -2277,6 +2277,7 @@ export const pl = {
     noResultsHint: "Spróbuj innego zapytania.",
   },
   historyPanel: {
+    restoredCopy: "Przywrócono jako „{{name}}”. Oryginał pozostał bez zmian.",
     fromServer: "Wersja z serwera",
     onServer: "Na serwerze",
     currentOnServer: "Bieżący tekst jest zapisany na serwerze",

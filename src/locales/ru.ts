@@ -2244,6 +2244,7 @@ export const ru = {
     noResultsHint: "Попробуйте изменить поисковый запрос.",
   },
   historyPanel: {
+    restoredCopy: "Версия восстановлена в копии «{{name}}». Оригинал не изменён.",
     fromServer: "Версия с сервера",
     onServer: "Есть на сервере",
     currentOnServer: "Текущий текст сохранён на сервере",

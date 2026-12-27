@@ -3052,6 +3052,8 @@ export type RestoreStoryFileRequest = {
 export type RestoreVersionOutcome = {
 	/**  How it went. */
 	status: RestoreVersionStatus,
+	/**  Vault-relative destination when the original was kept intact. */
+	copyPath?: string | null,
 };
 
 /**  How a restore of a version went (И6). The person reads it under the button (И20). */

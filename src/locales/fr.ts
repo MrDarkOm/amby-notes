@@ -2300,6 +2300,7 @@ export const fr = {
     noResultsHint: "Essayez une autre recherche.",
   },
   historyPanel: {
+    restoredCopy: "Version restaurée sous le nom « {{name}} ». L’original reste intact.",
     fromServer: "Version du serveur",
     onServer: "Sur le serveur",
     currentOnServer: "Le texte actuel est enregistré sur le serveur",

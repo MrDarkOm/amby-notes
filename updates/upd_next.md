@@ -80,7 +80,7 @@
 
 ## Fixes
 
-- **Database settings in narrow panes** — Opening Filter or Sort closes the settings panel behind it. Escape returns keyboard focus to the toolbar.
+- **Database settings in narrow panes** — Opening Filter or Sort closes the settings panel behind it. Escape returns keyboard focus to the toolbar. This also works in embedded tables and after the pane changes width. A second click on Filter or Sort closes it.
 
 - **Narrow settings and plugin menus** — Sync sign-in no longer leaves a large gap above the tabs. Vault actions wrap to the next line when space is tight. Plugin labels stay aligned even when a custom icon renders nothing.
 
@@ -88,7 +88,7 @@
 
 - **Pages from templates** — Move through templates with the arrow keys and cancel while a page loads. Amby keeps placeholder text in titles literal and refuses a template if its properties are malformed or it would split a page unexpectedly.
 
-- **Concurrent saves and restores** — Amby checks for another save before restoring a local or synced version. On Mac disks that support atomic file exchange, it can also catch an edit made at the instant a note is replaced. Amby reports the conflict and keeps the other app’s version in history, even when automatic history is off.
+- **Concurrent saves and restores** — Amby checks for another save before restoring a local or synced version. On Mac disks that support atomic file exchange, it can also catch an edit made at the instant a note is replaced. Amby reports the conflict and keeps the other app’s version in history, even when automatic history is off. exFAT and FAT disks cannot do this on a Mac, so restoring a version there creates a separate copy, says its name and leaves the note as it is.
 
 - **Database format upgrade keeps a change made meanwhile** — If a database description is changed while it is being converted to the newer format, the change stays and the conversion can be run again.
 

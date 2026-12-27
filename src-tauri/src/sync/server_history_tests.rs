@@ -1912,7 +1912,7 @@ fn i6_a_save_made_during_the_write_of_a_version_is_not_overwritten() {
         super::server_history::plain_restore_write(vault.path(), &note, b"old", &hash_hex(current))
             .unwrap();
     assert_eq!(std::fs::read(&note).unwrap(), b"saved outside\n");
-    assert!(!written);
+    assert!(written.is_none());
 }
 
 #[test]

@@ -21,6 +21,7 @@ const now = 1_800_000_000_000
 
 beforeEach(() => {
   vi.clearAllMocks()
+  vi.mocked(storage.restoreSnapshot).mockResolvedValue("/v/Notes/A.md")
   useVaultStore.setState({ ...useVaultStore.getInitialState(), vault: "/v", generation: 1 })
   useDocStore.getState().clearDocs()
   useNoticeJournalStore.setState({ vault: null, entries: [] })
@@ -59,6 +60,16 @@ describe("giving back what sync replaced", () => {
     expect(storage.restoreSnapshot).toHaveBeenCalledWith("sync")
     const after = useNoticeJournalStore.getState().entries[0]
     expect(after.params.restored).toBe("1")
+    expect(canRestore(after)).toBe(false)
+  })
+
+  it("records the actual copy name without changing the source target", async () => {
+    const entry = merged({ name: "A", snapshotId: "sync" })
+    vi.mocked(storage.restoreSnapshot).mockResolvedValueOnce("/v/Notes/A (recovered).md")
+    await restoreFromJournal(entry)
+    const after = useNoticeJournalStore.getState().entries[0]
+    expect(after.target).toBe("Notes/A.md")
+    expect(after.params.restoredCopy).toBe("A (recovered).md")
     expect(canRestore(after)).toBe(false)
   })
 

@@ -2221,6 +2221,7 @@ export const ko = {
     noResultsHint: "다른 검색어를 사용해 보세요.",
   },
   historyPanel: {
+    restoredCopy: "“{{name}}”(으)로 복원했습니다. 원본은 변경되지 않았습니다.",
     fromServer: "서버의 버전",
     onServer: "서버에 있음",
     currentOnServer: "현재 텍스트가 서버에 저장되어 있습니다",

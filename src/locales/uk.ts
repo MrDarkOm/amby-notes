@@ -2270,6 +2270,7 @@ export const uk = {
     noResultsHint: "Спробуйте інший запит.",
   },
   historyPanel: {
+    restoredCopy: "Версію відновлено в копії «{{name}}». Оригінал не змінено.",
     fromServer: "Версія із сервера",
     onServer: "На сервері",
     currentOnServer: "Поточний текст збережено на сервері",

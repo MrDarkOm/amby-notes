@@ -2236,6 +2236,7 @@ export const tr = {
     noResultsHint: "Başka bir arama sorgusu deneyin.",
   },
   historyPanel: {
+    restoredCopy: "“{{name}}” olarak geri yüklendi. Özgün dosya değişmedi.",
     fromServer: "Sunucudaki sürüm",
     onServer: "Sunucuda",
     currentOnServer: "Geçerli metin sunucuya kaydedildi",
