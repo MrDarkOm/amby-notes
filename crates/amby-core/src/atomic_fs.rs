@@ -837,40 +837,94 @@ fn write_staged(
 }
 
 /// Copies `source` over `path` through a temporary sibling, so a copy that fails leaves what was
-/// at `path`. Streams the bytes and gives the copy the permissions of the source, as `fs::copy`.
+/// at `path`. The sibling is filled by `fs::copy`: it streams, and takes along the permissions and
+/// what the system keeps with a file (extended attributes, `Zone.Identifier`). A `path` that may
+/// not be written is refused, as `fs::copy` onto it would be.
 pub fn atomic_copy_file(source: &Path, path: &Path) -> Result<(), FileError> {
     let parent = path.parent().ok_or_else(|| {
         FileError::failed(format!("Path has no parent: {}", path.to_string_lossy()))
     })?;
-    let mut reader = fs::File::open(source)?;
-    let permissions = reader.metadata()?.permissions();
+    // The rename would replace a protected file; ask for the access a plain copy needs.
+    match retry_windows_io(|| fs::OpenOptions::new().write(true).open(path)) {
+        Ok(_) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => return Err(error.into()),
+    }
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     let tmp = temp_sibling(parent, &name);
 
     let nth_fault = nth_write_fault();
-    let mut writer = retry_windows_io(|| {
-        fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&tmp)
-    })?;
+    // `fs::copy` must make the sibling itself: filling a reserved file, macOS rewrites the
+    // quarantine record. The name is this process's own, and a leftover under it is not touched.
+    if fs::symlink_metadata(&tmp).is_ok() {
+        return Err(std::io::Error::from(std::io::ErrorKind::AlreadyExists).into());
+    }
     let copy_result = (|| -> Result<(), FileError> {
-        std::io::copy(&mut reader, &mut writer)?;
+        fs::copy(source, &tmp)?;
+        // A file locked in Finder passes its lock on, which would hold the temporary file.
+        clear_file_flags(&tmp)?;
         if nth_fault == Some(false) {
             return Err(FileError::failed(
                 "injected atomic-write failure before publish",
             ));
         }
-        writer.sync_all()?;
-        drop(writer);
-        fs::set_permissions(&tmp, permissions)?;
+        flush_copy(&tmp)?;
         atomic_rename_with_retry(&tmp, path)?;
         sync_parent_directory(parent)
     })();
     if copy_result.is_err() {
-        let _ = fs::remove_file(&tmp);
+        remove_copy(&tmp);
     }
     copy_result
+}
+
+#[cfg(target_os = "macos")]
+fn clear_file_flags(path: &Path) -> std::io::Result<()> {
+    use std::os::macos::fs::MetadataExt;
+    use std::os::unix::ffi::OsStrExt;
+    let locking = libc::UF_IMMUTABLE | libc::UF_APPEND;
+    let flags = fs::metadata(path)?.st_flags();
+    if flags & locking == 0 {
+        return Ok(());
+    }
+    let path = std::ffi::CString::new(path.as_os_str().as_bytes())?;
+    // SAFETY: the path is NUL-terminated.
+    match unsafe { libc::chflags(path.as_ptr(), flags & !locking) } {
+        0 => Ok(()),
+        _ => Err(std::io::Error::last_os_error()),
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn clear_file_flags(_path: &Path) -> std::io::Result<()> {
+    Ok(())
+}
+
+#[cfg(not(windows))]
+fn flush_copy(path: &Path) -> std::io::Result<()> {
+    fs::File::open(path)?.sync_all()
+}
+
+/// Windows flushes only through write access, which a copy of a read-only file does not give.
+#[cfg(windows)]
+fn flush_copy(path: &Path) -> std::io::Result<()> {
+    match fs::OpenOptions::new().write(true).open(path) {
+        Ok(file) => file.sync_all(),
+        Err(error) if error.kind() == std::io::ErrorKind::PermissionDenied => Ok(()),
+        Err(error) => Err(error),
+    }
+}
+
+fn remove_copy(path: &Path) {
+    // Windows does not delete a read-only file.
+    #[cfg(windows)]
+    if let Ok(metadata) = fs::metadata(path) {
+        let mut permissions = metadata.permissions();
+        #[allow(clippy::permissions_set_readonly_false)]
+        permissions.set_readonly(false);
+        let _ = fs::set_permissions(path, permissions);
+    }
+    let _ = fs::remove_file(path);
 }
 
 /// Create a new binary file without ever replacing an existing one. The shared
