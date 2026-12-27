@@ -1,7 +1,15 @@
 // @vitest-environment happy-dom
 // A database that an unfinished recovery holds is read-only on screen too, and says why. The core
 // refuses its writes; here nothing offers them (docs/notices.md, sections 2 and 3).
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import i18n from "@/lib/i18n"
 import type { DatabaseRow, DatabaseSummary, RecoveryIssue } from "@/lib/storage"
@@ -35,7 +43,8 @@ import { useVaultStore } from "../use-vault-store"
 import { useDatabaseStore } from "./database-store"
 import { DatabaseWorkspace } from "./database-workspace"
 import { LinkedDatabase } from "./linked-database"
-import { applyRecoveryIssues, resetRecoveryHold } from "./recovery-hold"
+import { applyRecoveryIssues, resetRecoveryHold, useRecoveryHold } from "./recovery-hold"
+import { useTreeMessageStore } from "../tree/use-tree-message-store"
 
 const DB = "01J00000000000000000000010"
 const VIEW = "01J00000000000000000000011"
@@ -215,5 +224,69 @@ describe("a linked view of a held database inside a note", () => {
     act(() => applyRecoveryIssues("/vault", []))
     expect(notice()).toBeNull()
     expect(newPage()).not.toBeNull()
+  })
+})
+
+describe("a list of holds that could not be read", () => {
+  beforeEach(() => void vi.useFakeTimers())
+  afterEach(() => void vi.useRealTimers())
+  const later = () => act(() => vi.advanceTimersByTimeAsync(10 * 60_000))
+
+  it("is asked again until it answers, and then no more", async () => {
+    storage.listRecoveryIssues.mockRejectedValueOnce(new Error("busy"))
+    const { result } = renderHook(() => useRecoveryHold(DB))
+    await later()
+    expect(result.current).toBe("unfinished")
+    expect(storage.listRecoveryIssues).toHaveBeenCalledTimes(2)
+  })
+
+  it("is given up after a few attempts, and asked by the next view that opens", async () => {
+    storage.listRecoveryIssues.mockRejectedValue(new Error("broken"))
+    renderHook(() => useRecoveryHold(DB))
+    await later()
+    await later()
+    expect(storage.listRecoveryIssues).toHaveBeenCalledTimes(4)
+    storage.listRecoveryIssues.mockResolvedValue([issue()])
+    const { result } = renderHook(() => useRecoveryHold(DB))
+    await later()
+    expect(result.current).toBe("unfinished")
+    expect(storage.listRecoveryIssues).toHaveBeenCalledTimes(5)
+  })
+
+  it("is not asked again for a vault that was left", async () => {
+    storage.listRecoveryIssues.mockRejectedValue(new Error("busy"))
+    renderHook(() => useRecoveryHold(DB))
+    await act(async () => {})
+    act(() => useVaultStore.setState({ vault: null }))
+    await later()
+    expect(storage.listRecoveryIssues).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe("the refusal line under the tree", () => {
+  const say = (lineKey: string) =>
+    useTreeMessageStore
+      .getState()
+      .show({ id: "x", level: "warning", titleKey: "notices.tree.moveFailed", lineKey })
+  const line = () => useTreeMessageStore.getState().message?.lineKey
+  afterEach(() => useTreeMessageStore.getState().dismiss())
+
+  it.each(["moveHeld", "deleteHeld", "layerHeld"])(
+    "goes by itself once nothing is held (%s)",
+    (key) => {
+      applyRecoveryIssues("/vault", [issue()])
+      say(`notices.tree.${key}`)
+      applyRecoveryIssues("/vault", [issue()])
+      expect(line()).toBe(`notices.tree.${key}`)
+      applyRecoveryIssues("/vault", [issue({ kind: "setAside" })])
+      expect(line()).toBeUndefined()
+    },
+  )
+
+  it("stays when it has another reason", () => {
+    applyRecoveryIssues("/vault", [issue()])
+    say("notices.tree.moveNameTaken")
+    applyRecoveryIssues("/vault", [])
+    expect(line()).toBe("notices.tree.moveNameTaken")
   })
 })

@@ -7,6 +7,7 @@ import { create } from "zustand"
 import { errorType, logger } from "@/lib/logger"
 import { listRecoveryIssues, type RecoveryIssue } from "@/lib/storage"
 import { onRecoveryRefusal } from "@/lib/storage/database-port"
+import { useTreeMessageStore } from "../tree/use-tree-message-store"
 import { useVaultStore } from "../use-vault-store"
 import type { DatabaseSummary, TreeItem } from "@/lib/storage"
 import { useDatabaseStore } from "./database-store"
@@ -24,6 +25,16 @@ const useRecoveryHoldStore = create<RecoveryHoldState>(() => ({ vault: null, iss
 /** The vault and opening the list was last asked for, so that many views ask once. */
 let asked = ""
 
+/** The waits before a list that could not be read is asked for again; then it is left alone. */
+const RETRY_DELAYS_MS = [1_000, 5_000, 30_000]
+
+/** The refusal lines under the tree whose reason is a hold. */
+const HOLD_LINES = new Set(
+  ["moveHeld", "deleteHeld", "layerHeld"].map((key) => `notices.tree.${key}`),
+)
+
+const blocks = (issues: RecoveryIssue[]) => issues.some((issue) => issue.kind === "blocking")
+
 function holdIn(issues: RecoveryIssue[], databaseId: string): RecoveryHold | null {
   const holding = issues.filter(
     (issue) =>
@@ -35,17 +46,37 @@ function holdIn(issues: RecoveryIssue[], databaseId: string): RecoveryHold | nul
 
 /** Takes a list the core just returned (a retry, the Archive panel). */
 export function applyRecoveryIssues(vault: string, issues: RecoveryIssue[]): void {
+  const before = useRecoveryHoldStore.getState()
   useRecoveryHoldStore.setState({ vault, issues })
+  // The line does not name its database, so it goes when nothing is held any more.
+  if (before.vault !== vault || !blocks(before.issues) || blocks(issues)) return
+  const { message, dismiss } = useTreeMessageStore.getState()
+  if (message?.lineKey && HOLD_LINES.has(message.lineKey)) dismiss()
 }
 
-async function refreshRecoveryHold(vault: string): Promise<void> {
+/** Whether the core answered. */
+async function refreshRecoveryHold(vault: string): Promise<boolean> {
   try {
     const issues = await listRecoveryIssues(vault)
     if (useVaultStore.getState().vault === vault) applyRecoveryIssues(vault, issues)
+    return true
   } catch (error) {
     // The core still refuses the writes; only the warning beforehand is missing.
     logger.warn("database.recovery_hold_failed", { errorType: errorType(error) })
+    return false
   }
+}
+
+/** The first list of an opening: asked again a few times, unless the vault was left meanwhile. */
+async function askRecoveryList(vault: string, key: string): Promise<void> {
+  for (let attempt = 0; ; attempt += 1) {
+    if (await refreshRecoveryHold(vault)) return
+    if (attempt === RETRY_DELAYS_MS.length) break
+    await new Promise((resolve) => setTimeout(resolve, RETRY_DELAYS_MS[attempt]))
+    if (asked !== key || useVaultStore.getState().vault !== vault) break
+  }
+  // Not answered: the next view that opens asks again.
+  if (asked === key) asked = ""
 }
 
 export function recoveryHoldOf(databaseId: string): RecoveryHold | null {
@@ -71,7 +102,7 @@ function useRecoveryList(wanted: boolean, held: boolean): void {
     const key = `${vault}\u0000${generation}`
     if (asked === key) return
     asked = key
-    void refreshRecoveryHold(vault)
+    void askRecoveryList(vault, key)
   }, [generation, vault, wanted])
   // Another window may have recovered it: a held database is looked at again on return.
   React.useEffect(() => {
