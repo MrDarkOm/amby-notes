@@ -99,6 +99,10 @@
   .sync-vault-heading {
     flex-wrap: wrap;
   }
+  .sync-vault-heading > button {
+    width: 100%;
+    margin: 4px 0 0;
+  }
 }
 
 /* Account zone: identity and devices on the left, account storages on the right. */

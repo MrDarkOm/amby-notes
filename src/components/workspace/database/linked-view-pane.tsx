@@ -130,6 +130,12 @@ export function LinkedViewPane({
   const contentRef = React.useRef<HTMLDivElement>(null)
   const toolbarRef = React.useRef<HTMLDivElement>(null)
   const actionsRef = React.useRef<HTMLDivElement>(null)
+  const settingsButtonRef = React.useRef<HTMLButtonElement>(null)
+  const filterButtonRef = React.useRef<HTMLButtonElement>(null)
+  const sortButtonRef = React.useRef<HTMLButtonElement>(null)
+  const queryPanelReturnTargetRef = React.useRef<"settings" | "filter" | "sort" | null>(null)
+  const settingsEscapedRef = React.useRef(false)
+  const queryEscapedRef = React.useRef(false)
   const expandedActionsWidth = React.useRef(280)
   // The tabs' width when drawn in full; folded tabs have no strip to measure.
   const tabsNaturalWidth = React.useRef(0)
@@ -338,8 +344,32 @@ export function LinkedViewPane({
   // Settings and the filter/sort editor are both popovers: the second opens once
   // the first has closed, or it would be dismissed by the first one's focus change.
   function openQueryPanel(panel: "filter" | "sort") {
+    queryPanelReturnTargetRef.current = "settings"
     onSettingsOpenChange(false)
     window.setTimeout(() => setQueryPanel(panel), 60)
+  }
+  function toggleQueryPanel(panel: "filter" | "sort") {
+    if (queryPanel === panel) {
+      queryPanelReturnTargetRef.current = null
+      setQueryPanel(null)
+      return
+    }
+    queryPanelReturnTargetRef.current = panel
+    onSettingsOpenChange(false)
+    setQueryPanel(panel)
+  }
+  function restoreQueryFocus(restoreFocus: boolean) {
+    const returnTarget = queryPanelReturnTargetRef.current
+    queryPanelReturnTargetRef.current = null
+    if (!restoreFocus || !returnTarget) return
+    const ref =
+      returnTarget === "filter"
+        ? filterButtonRef
+        : returnTarget === "sort"
+          ? sortButtonRef
+          : settingsButtonRef
+    const target = ref.current?.isConnected ? ref.current : settingsButtonRef.current
+    if (target?.isConnected) target.focus()
   }
 
   async function createRecord(laneKey?: string) {
@@ -483,20 +513,20 @@ export function LinkedViewPane({
               {editable && !compact && (
                 <>
                   <QueryPanelButton
+                    buttonRef={filterButtonRef}
                     icon={<Filter className="size-4" />}
                     label={t("databaseWorkspace.filter")}
                     count={filterCount + (ownTied ? 1 : 0)}
                     active={queryPanel === "filter"}
-                    onClick={() =>
-                      setQueryPanel((current) => (current === "filter" ? null : "filter"))
-                    }
+                    onClick={() => toggleQueryPanel("filter")}
                   />
                   <QueryPanelButton
+                    buttonRef={sortButtonRef}
                     icon={<ArrowDownUp className="size-4" />}
                     label={t("databaseWorkspace.sort")}
                     count={settings.sorts.length}
                     active={queryPanel === "sort"}
-                    onClick={() => setQueryPanel((current) => (current === "sort" ? null : "sort"))}
+                    onClick={() => toggleQueryPanel("sort")}
                   />
                 </>
               )}
@@ -530,6 +560,7 @@ export function LinkedViewPane({
                 <Popover open={settingsOpen} onOpenChange={onSettingsOpenChange}>
                   <PopoverTrigger asChild>
                     <Button
+                      ref={settingsButtonRef}
                       variant="ghost"
                       size="icon-sm"
                       className="relative text-fg-muted hover:text-fg"
@@ -548,8 +579,18 @@ export function LinkedViewPane({
                     align="end"
                     sideOffset={6}
                     className="w-auto border-0 bg-transparent p-0 shadow-none"
-                    // The next panel takes focus; the trigger must not take it back.
-                    onCloseAutoFocus={(event) => event.preventDefault()}
+                    onEscapeKeyDown={() => {
+                      settingsEscapedRef.current = true
+                    }}
+                    // The next panel takes focus; the trigger only reclaims it on Escape.
+                    onCloseAutoFocus={(event) => {
+                      const restoreFocus = settingsEscapedRef.current
+                      settingsEscapedRef.current = false
+                      event.preventDefault()
+                      if (restoreFocus && settingsButtonRef.current?.isConnected) {
+                        settingsButtonRef.current.focus()
+                      }
+                    }}
                     onKeyDown={(event) => event.stopPropagation()}
                   >
                     <ViewSettingsPanel
@@ -627,6 +668,25 @@ export function LinkedViewPane({
             align="end"
             className="max-h-(--radix-popover-content-available-height) w-md max-w-[calc(100vw-2rem)] overflow-y-auto p-3"
             aria-label={queryPanel === "sort" ? t("databaseSort.title") : t("databaseFilter.title")}
+            onEscapeKeyDown={() => {
+              queryEscapedRef.current = true
+            }}
+            onInteractOutside={(event) => {
+              const target = event.target
+              if (
+                target instanceof Node &&
+                (filterButtonRef.current?.contains(target) ||
+                  sortButtonRef.current?.contains(target))
+              ) {
+                event.preventDefault()
+              }
+            }}
+            onCloseAutoFocus={(event) => {
+              const restoreFocus = queryEscapedRef.current
+              queryEscapedRef.current = false
+              event.preventDefault()
+              restoreQueryFocus(restoreFocus)
+            }}
             onKeyDown={(event) => event.stopPropagation()}
           >
             {queryPanel === "filter" && (
@@ -768,7 +828,7 @@ export function LinkedViewPane({
               editable
                 ? (key) => {
                     setRequestedFilterField(key)
-                    setQueryPanel("filter")
+                    openQueryPanel("filter")
                   }
                 : undefined
             }

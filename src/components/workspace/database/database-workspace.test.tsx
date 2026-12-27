@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import i18n from "@/lib/i18n"
 import { databaseFailure } from "@/lib/test-utils/errors"
@@ -220,6 +220,94 @@ describe("DatabaseWorkspace", () => {
       expect(screen.queryByRole("dialog", { name: i18n.t("databaseFilter.title") })).toBeNull(),
     )
     await waitFor(() => expect(document.activeElement).toBe(filterToggle))
+  })
+
+  it("toggles an open desktop filter popover closed on repeated pointer clicks and switches to sort", async () => {
+    const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1440)
+    try {
+      renderWorkspace()
+    } finally {
+      width.mockRestore()
+    }
+    await screen.findByText("Write report")
+    const filterToggle = screen.getByRole("button", { name: i18n.t("databaseWorkspace.filter") })
+    const sortToggle = screen.getByRole("button", { name: i18n.t("databaseWorkspace.sort") })
+    const searchToggle = screen.getByRole("button", { name: i18n.t("databaseWorkspace.search") })
+
+    expect(searchToggle.getAttribute("aria-pressed")).toBe("false")
+    fireEvent.click(searchToggle)
+    expect(searchToggle.getAttribute("aria-pressed")).toBe("true")
+    fireEvent.click(searchToggle)
+    expect(searchToggle.getAttribute("aria-pressed")).toBe("false")
+
+    fireEvent.pointerDown(filterToggle)
+    fireEvent.click(filterToggle)
+    await screen.findByRole("dialog", { name: i18n.t("databaseFilter.title") })
+
+    // Simulate a second real click (pointerdown before click) on the active Filter button.
+    fireEvent.pointerDown(filterToggle)
+    await Promise.resolve()
+    fireEvent.click(filterToggle)
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: i18n.t("databaseFilter.title") })).toBeNull(),
+    )
+
+    // Re-open Filter, then switch straight to Sort via pointerdown + click.
+    fireEvent.pointerDown(filterToggle)
+    fireEvent.click(filterToggle)
+    await screen.findByRole("dialog", { name: i18n.t("databaseFilter.title") })
+    fireEvent.pointerDown(sortToggle)
+    await Promise.resolve()
+    fireEvent.click(sortToggle)
+    await screen.findByRole("dialog", { name: i18n.t("databaseSort.title") })
+  })
+
+  it("falls back to the compact Settings button when Escape closes Filter after a narrow resize", async () => {
+    const callbacks = new Set<ResizeObserverCallback>()
+    const OriginalResizeObserver = globalThis.ResizeObserver
+    globalThis.ResizeObserver = class {
+      constructor(callback: ResizeObserverCallback) {
+        callbacks.add(callback)
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    } as typeof ResizeObserver
+    let currentWidth = 1440
+    const width = vi
+      .spyOn(HTMLElement.prototype, "clientWidth", "get")
+      .mockImplementation(() => currentWidth)
+    try {
+      renderWorkspace()
+      await screen.findByText("Write report")
+      const filterToggle = screen.getByRole("button", { name: i18n.t("databaseWorkspace.filter") })
+      fireEvent.click(filterToggle)
+      const filterPopover = await screen.findByRole("dialog", {
+        name: i18n.t("databaseFilter.title"),
+      })
+
+      currentWidth = 300
+      act(() => {
+        for (const callback of callbacks) callback([], {} as ResizeObserver)
+      })
+
+      await waitFor(() =>
+        expect(
+          screen.queryByRole("button", { name: i18n.t("databaseWorkspace.filter") }),
+        ).toBeNull(),
+      )
+      const compactSettings = screen.getAllByRole("button", {
+        name: i18n.t("databaseWorkspace.settings"),
+      })[0]!
+      fireEvent.keyDown(filterPopover, { key: "Escape" })
+      await waitFor(() =>
+        expect(screen.queryByRole("dialog", { name: i18n.t("databaseFilter.title") })).toBeNull(),
+      )
+      await waitFor(() => expect(document.activeElement).toBe(compactSettings))
+    } finally {
+      width.mockRestore()
+      globalThis.ResizeObserver = OriginalResizeObserver
+    }
   })
 
   it("opens and closes the view settings panel from the toolbar", async () => {

@@ -308,7 +308,9 @@ export function DatabaseWorkspace({
   )
   const [queryPanel, setQueryPanel] = React.useState<"filter" | "sort" | null>(null)
   const settingsButtonRef = React.useRef<HTMLButtonElement>(null)
-  const queryPanelReturnTargetRef = React.useRef<HTMLElement | null>(null)
+  const filterButtonRef = React.useRef<HTMLButtonElement>(null)
+  const sortButtonRef = React.useRef<HTMLButtonElement>(null)
+  const queryPanelReturnTargetRef = React.useRef<"settings" | "filter" | "sort" | null>(null)
   const [requestedFilterField, setRequestedFilterField] = React.useState<string | null>(null)
   const queriesEnabled =
     Boolean(runtime?.enabled) && catalogStatus === "ready" && Boolean(database) && savedView.ready
@@ -513,32 +515,40 @@ export function DatabaseWorkspace({
     setSettingsOpen(true)
   }, [setSelectedRowId, settingsOpen])
   const openQueryPanelFromSettings = React.useCallback((panel: "filter" | "sort") => {
-    queryPanelReturnTargetRef.current = settingsButtonRef.current
+    queryPanelReturnTargetRef.current = "settings"
     setSettingsOpen(false)
     setQueryPanel(panel)
   }, [])
   const openQueryPanelFromContent = React.useCallback((panel: "filter" | "sort") => {
-    queryPanelReturnTargetRef.current = null
+    queryPanelReturnTargetRef.current = "settings"
     setSettingsOpen(false)
     setQueryPanel(panel)
   }, [])
   const toggleQueryPanel = React.useCallback(
-    (panel: "filter" | "sort", trigger: HTMLElement | null) => {
+    (panel: "filter" | "sort") => {
       if (queryPanel === panel) {
         queryPanelReturnTargetRef.current = null
         setQueryPanel(null)
         return
       }
-      queryPanelReturnTargetRef.current = trigger
+      queryPanelReturnTargetRef.current = panel
       setSettingsOpen(false)
       setQueryPanel(panel)
     },
     [queryPanel],
   )
   const handleQueryPanelCloseAutoFocus = React.useCallback((restoreFocus: boolean) => {
-    const target = queryPanelReturnTargetRef.current
+    const returnTarget = queryPanelReturnTargetRef.current
     queryPanelReturnTargetRef.current = null
-    if (restoreFocus && target?.isConnected) {
+    if (!restoreFocus || !returnTarget) return
+    const ref =
+      returnTarget === "filter"
+        ? filterButtonRef
+        : returnTarget === "sort"
+          ? sortButtonRef
+          : settingsButtonRef
+    const target = ref.current?.isConnected ? ref.current : settingsButtonRef.current
+    if (target?.isConnected) {
       target.focus()
     }
   }, [])
@@ -909,6 +919,8 @@ export function DatabaseWorkspace({
                   onQueryPanelCloseAutoFocus={handleQueryPanelCloseAutoFocus}
                   actionsRef={actionsRef}
                   settingsButtonRef={settingsButtonRef}
+                  filterButtonRef={filterButtonRef}
+                  sortButtonRef={sortButtonRef}
                   isCompactToolbar={isCompactToolbar}
                   searchOpen={searchOpen}
                   setSearchOpen={setSearchOpen}

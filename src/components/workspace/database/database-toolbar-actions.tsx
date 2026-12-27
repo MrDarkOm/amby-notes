@@ -43,10 +43,12 @@ import { QueryPanelButton } from "./database-view-menu"
 interface DatabaseToolbarActionsProps {
   queryPanel: "filter" | "sort" | null
   setQueryPanel: React.Dispatch<React.SetStateAction<"filter" | "sort" | null>>
-  onToggleQueryPanel: (panel: "filter" | "sort", trigger: HTMLElement | null) => void
+  onToggleQueryPanel: (panel: "filter" | "sort") => void
   onQueryPanelCloseAutoFocus: (restoreFocus: boolean) => void
   actionsRef: React.RefObject<HTMLDivElement | null>
   settingsButtonRef: React.RefObject<HTMLButtonElement | null>
+  filterButtonRef: React.RefObject<HTMLButtonElement | null>
+  sortButtonRef: React.RefObject<HTMLButtonElement | null>
   isCompactToolbar: boolean
   searchOpen: boolean
   setSearchOpen: React.Dispatch<React.SetStateAction<boolean>>
@@ -74,6 +76,8 @@ export function DatabaseToolbarActions({
   onQueryPanelCloseAutoFocus,
   actionsRef,
   settingsButtonRef,
+  filterButtonRef,
+  sortButtonRef,
   isCompactToolbar,
   searchOpen,
   setSearchOpen,
@@ -143,18 +147,20 @@ export function DatabaseToolbarActions({
               {readOnly ? null : (
                 <>
                   <QueryPanelButton
+                    buttonRef={filterButtonRef}
                     icon={<Filter className="size-4" />}
                     label={t("databaseWorkspace.filter")}
                     count={filterCount}
                     active={queryPanel === "filter"}
-                    onClick={(event) => onToggleQueryPanel("filter", event.currentTarget)}
+                    onClick={() => onToggleQueryPanel("filter")}
                   />
                   <QueryPanelButton
+                    buttonRef={sortButtonRef}
                     icon={<ArrowDownUp className="size-4" />}
                     label={t("databaseWorkspace.sort")}
                     count={viewSettings.sorts.length}
                     active={queryPanel === "sort"}
-                    onClick={(event) => onToggleQueryPanel("sort", event.currentTarget)}
+                    onClick={() => onToggleQueryPanel("sort")}
                   />
                 </>
               )}
@@ -164,6 +170,7 @@ export function DatabaseToolbarActions({
                 className="text-fg-muted hover:text-fg"
                 title={t("databaseWorkspace.search")}
                 aria-label={t("databaseWorkspace.search")}
+                aria-pressed={searchOpen}
                 onClick={() => setSearchOpen((open) => !open)}
               >
                 {searchOpen ? <X className="size-4" /> : <Search className="size-4" />}
@@ -252,6 +259,15 @@ export function DatabaseToolbarActions({
         aria-label={queryPanel === "sort" ? t("databaseSort.title") : t("databaseFilter.title")}
         onEscapeKeyDown={() => {
           escapedRef.current = true
+        }}
+        onInteractOutside={(event) => {
+          const target = event.target
+          if (
+            target instanceof Node &&
+            (filterButtonRef.current?.contains(target) || sortButtonRef.current?.contains(target))
+          ) {
+            event.preventDefault()
+          }
         }}
         onCloseAutoFocus={(event) => {
           const restoreFocus = escapedRef.current

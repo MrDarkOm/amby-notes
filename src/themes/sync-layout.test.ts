@@ -17,6 +17,9 @@ describe("sync narrow container layouts", () => {
   it("wraps the vault header based on card width rather than viewport width", () => {
     expect(syncAccount).toMatch(/\.sync-vault-card\s*\{[^}]*container-type:\s*inline-size;/su)
     expect(syncAccount).not.toMatch(/@media\s*\(max-width:\s*520px\)/u)
+    expect(syncAccount).toMatch(
+      /@container \(max-width: 520px\)[\s\S]*?\.sync-vault-heading > button\s*\{[^}]*width: 100%;/u,
+    )
     const containerBlocks = [...syncAccount.matchAll(/@container\s*\(max-width:\s*520px\)\s*\{/gu)]
     expect(containerBlocks.length).toBeGreaterThanOrEqual(1)
     expect(syncAccount).toMatch(
