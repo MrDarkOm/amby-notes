@@ -2799,6 +2799,8 @@ export const zhCN = {
     loadError: "无法加载 AI 设置。",
     oldKeyLeft: "连接已保存，但旧密钥仍留在钥匙串中。",
     catalogError: "无法加载模型。已保留之前的列表。",
+    signInError: "无法登录。请重试。",
+    signOutError: "无法退出登录。请重试。",
     azureHint: "列出 Azure 部署需要订阅管理权限。现有模型会被保留。",
     codexMissing: "未安装 Codex CLI。",
     codexUnsupported: "不支持此版本的 Codex CLI。",

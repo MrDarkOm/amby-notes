@@ -3053,6 +3053,8 @@ export const fr = {
     loadError: "Impossible de charger les réglages de l’IA.",
     oldKeyLeft: "La connexion est enregistrée, mais l’ancienne clé est restée dans le trousseau.",
     catalogError: "Impossible de charger les modèles. La liste précédente a été conservée.",
+    signInError: "Impossible de se connecter. Réessayez.",
+    signOutError: "Impossible de se déconnecter. Réessayez.",
     azureHint:
       "Lister les déploiements Azure nécessite un accès de gestion de l’abonnement. Les modèles existants sont conservés.",
     codexMissing: "Codex CLI n’est pas installé.",

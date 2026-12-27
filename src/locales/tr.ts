@@ -2956,6 +2956,8 @@ export const tr = {
     loadError: "Yapay zekâ ayarları yüklenemedi.",
     oldKeyLeft: "Bağlantı kaydedildi, ancak eski anahtar anahtarlıkta kaldı.",
     catalogError: "Modeller yüklenemedi. Önceki liste korundu.",
+    signInError: "Oturum açılamadı. Yeniden deneyin.",
+    signOutError: "Oturum kapatılamadı. Yeniden deneyin.",
     azureHint:
       "Azure dağıtımlarını listelemek abonelik yönetimi erişimi gerektirir. Mevcut modeller korunur.",
     codexMissing: "Codex CLI yüklü değil.",

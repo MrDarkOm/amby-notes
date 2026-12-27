@@ -3026,6 +3026,8 @@ export const it = {
     loadError: "Impossibile caricare le impostazioni IA.",
     oldKeyLeft: "La connessione è salvata, ma la vecchia chiave è rimasta nel portachiavi.",
     catalogError: "Impossibile caricare i modelli. È stato mantenuto l'elenco precedente.",
+    signInError: "Impossibile accedere. Riprova.",
+    signOutError: "Impossibile uscire. Riprova.",
     azureHint:
       "L'elenco dei deployment di Azure richiede l'accesso alla gestione dell'abbonamento. I modelli esistenti vengono conservati.",
     codexMissing: "Codex CLI non è installato.",

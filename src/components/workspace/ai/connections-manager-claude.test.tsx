@@ -127,6 +127,33 @@ describe("Claude Code connection card", () => {
     )
     renderCard()
     fireEvent.click(await screen.findByRole("button", { name: "Войти через Claude" }))
-    expect(await screen.findByRole("alert")).toBeTruthy()
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Не удалось войти. Попробуйте ещё раз.",
+    )
+  })
+
+  it("says nothing about an error when the person cancels the sign-in", async () => {
+    status(true, true, false)
+    let fail: (error: Error) => void = () => {}
+    vi.mocked(ai.aiClaudeLogin).mockReturnValue(new Promise<void>((_, reject) => (fail = reject)))
+    renderCard()
+    fireEvent.click(await screen.findByRole("button", { name: "Войти через Claude" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Отменить вход" }))
+    fail(new ai.AiRequestError({ code: "providerRejected", provider: "claude-code" }))
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Отменить вход" })).toBeNull())
+    expect(screen.queryByRole("alert")).toBeNull()
+  })
+
+  it("names the sign-out when it fails", async () => {
+    status(true, true, true)
+    vi.mocked(ai.aiClaudeLogout).mockRejectedValue(
+      new ai.AiRequestError({ code: "providerRejected", provider: "claude-code" }),
+    )
+    renderCard()
+    fireEvent.click(await screen.findByRole("button", { name: "Параметры подключения" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Выйти" }))
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Не удалось выйти. Попробуйте ещё раз.",
+    )
   })
 })

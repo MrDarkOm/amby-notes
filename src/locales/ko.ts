@@ -2933,6 +2933,8 @@ export const ko = {
     loadError: "AI 설정을 불러오지 못했습니다.",
     oldKeyLeft: "연결은 저장되었지만 이전 키가 키체인에 남아 있습니다.",
     catalogError: "모델을 불러오지 못했습니다. 이전 목록을 유지했습니다.",
+    signInError: "로그인하지 못했습니다. 다시 시도하세요.",
+    signOutError: "로그아웃하지 못했습니다. 다시 시도하세요.",
     azureHint:
       "Azure 배포 목록을 가져오려면 구독 관리 권한이 필요합니다. 기존 모델은 그대로 유지됩니다.",
     codexMissing: "Codex CLI가 설치되어 있지 않습니다.",

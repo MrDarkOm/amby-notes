@@ -2938,6 +2938,8 @@ export const en = {
     loadError: "Could not load AI settings.",
     oldKeyLeft: "The connection is saved, but the old key stayed in the keychain.",
     catalogError: "Could not load models. The previous list was kept.",
+    signInError: "Could not sign in. Try again.",
+    signOutError: "Could not sign out. Try again.",
     azureHint:
       "Listing Azure deployments requires subscription management access. Existing models are preserved.",
     codexMissing: "Codex CLI is not installed.",

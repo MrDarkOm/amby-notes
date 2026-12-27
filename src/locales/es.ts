@@ -3034,6 +3034,8 @@ export const es = {
     loadError: "No se pudieron cargar los ajustes de IA.",
     oldKeyLeft: "La conexión se guardó, pero la clave antigua se quedó en el llavero.",
     catalogError: "No se pudieron cargar los modelos. Se conservó la lista anterior.",
+    signInError: "No se pudo iniciar sesión. Inténtalo de nuevo.",
+    signOutError: "No se pudo cerrar la sesión. Inténtalo de nuevo.",
     azureHint:
       "Listar las implementaciones de Azure requiere acceso de administración de la suscripción. Los modelos existentes se conservan.",
     codexMissing: "Codex CLI no está instalado.",

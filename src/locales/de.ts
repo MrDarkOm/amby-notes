@@ -3065,6 +3065,8 @@ export const de = {
     oldKeyLeft:
       "Die Verbindung ist gespeichert, doch der alte Schlüssel ist im Schlüsselbund geblieben.",
     catalogError: "Die Modelle konnten nicht geladen werden. Die vorherige Liste bleibt erhalten.",
+    signInError: "Die Anmeldung ist fehlgeschlagen. Versuchen Sie es erneut.",
+    signOutError: "Die Abmeldung ist fehlgeschlagen. Versuchen Sie es erneut.",
     azureHint:
       "Zum Auflisten von Azure-Bereitstellungen ist Zugriff auf die Abonnementverwaltung nötig. Vorhandene Modelle bleiben erhalten.",
     codexMissing: "Die Codex CLI ist nicht installiert.",

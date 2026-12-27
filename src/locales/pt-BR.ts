@@ -3016,6 +3016,8 @@ export const ptBR = {
     loadError: "Não foi possível carregar as configurações de IA.",
     oldKeyLeft: "A conexão foi salva, mas a chave antiga continuou no chaveiro.",
     catalogError: "Não foi possível carregar os modelos. A lista anterior foi mantida.",
+    signInError: "Não foi possível entrar. Tente novamente.",
+    signOutError: "Não foi possível sair. Tente novamente.",
     azureHint:
       "Listar as implantações do Azure exige acesso de gerenciamento da assinatura. Os modelos existentes são preservados.",
     codexMissing: "A CLI do Codex não está instalada.",

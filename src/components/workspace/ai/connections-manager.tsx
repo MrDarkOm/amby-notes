@@ -376,6 +376,8 @@ function ConnectionCard({
   dragOrderRef.current = dragOrder
   const current = React.useRef({ settings, connection })
   const request = React.useRef<AbortController | null>(null)
+  // Stopping a sign-in ends it with an error too; the person who stopped it needs no message.
+  const loginCancelled = React.useRef(false)
   const loginRef = React.useRef(login)
   loginRef.current = login
   const cliRef = React.useRef(cli)
@@ -617,11 +619,14 @@ function ConnectionCard({
   const iconButton = "disabled:opacity-40"
   const signIn = () => {
     if (!cli) return
+    loginCancelled.current = false
     setLogin(true)
     void rotateCliSession()
       .then(() => cli.login())
       .then(check)
-      .catch(() => setError(t("aiConnections.catalogError")))
+      .catch(() => {
+        if (!loginCancelled.current) setError(t("aiConnections.signInError"))
+      })
       .finally(() => setLogin(false))
   }
   const signOut = () => {
@@ -630,7 +635,7 @@ function ConnectionCard({
     void rotateCliSession()
       .then(() => cli.logout())
       .then(check)
-      .catch(() => setError(t("aiConnections.catalogError")))
+      .catch(() => setError(t("aiConnections.signOutError")))
       .finally(() => setLogin(false))
   }
   return (
@@ -796,7 +801,10 @@ function ConnectionCard({
                     button,
                     "h-auto min-w-0 shrink text-left whitespace-normal font-normal",
                   )}
-                  onClick={() => void cli.cancel()}
+                  onClick={() => {
+                    loginCancelled.current = true
+                    void cli.cancel()
+                  }}
                 >
                   {t("aiConnections.cancel")}
                 </Button>

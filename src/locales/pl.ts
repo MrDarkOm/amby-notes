@@ -3014,6 +3014,8 @@ export const pl = {
     loadError: "Nie udało się wczytać ustawień AI.",
     oldKeyLeft: "Połączenie zapisano, ale stary klucz został w pęku kluczy.",
     catalogError: "Nie udało się wczytać modeli. Zachowano poprzednią listę.",
+    signInError: "Nie udało się zalogować. Spróbuj ponownie.",
+    signOutError: "Nie udało się wylogować. Spróbuj ponownie.",
     azureHint:
       "Wylistowanie wdrożeń Azure wymaga dostępu do zarządzania subskrypcją. Istniejące modele są zachowane.",
     codexMissing: "Codex CLI nie jest zainstalowany.",
