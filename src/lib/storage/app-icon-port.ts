@@ -26,7 +26,7 @@ const BROWSER_TONE_KEY = "amby.desktop.appIconTone"
 const BROWSER_CUSTOM_KEY = "amby.desktop.appIconCustom"
 
 function isAppIconId(value: string | null): value is AppIconId {
-  return value === "default" || value === "writer" || value === "minimal" || value === "custom"
+  return value === "default" || value === "writer" || value === "legacy" || value === "custom"
 }
 
 function isAppIconAppearance(value: string | null): value is AppIconAppearance {
@@ -152,11 +152,11 @@ function createNativeAppIconPort(): AppIconPort {
 }
 
 export function resolveAndroidAliasKey(
-  style: "default" | "writer" | "minimal",
+  style: "default" | "writer" | "legacy",
   tone: ResolvedThemeTone,
 ): string {
-  if (style === "default") return tone === "light" ? "default-light" : "default"
-  return tone === "dark" ? `${style}-dark` : style
+  if (style === "writer") return tone === "dark" ? "writer-dark" : "writer"
+  return tone === "light" ? `${style}-light` : style
 }
 
 /** The variant chosen on the phone; until a choice is made, the one its launcher already shows. */
@@ -168,7 +168,10 @@ export function readMobileAppIconAppearance(): AppIconAppearance {
     // ignore storage errors
   }
   const current = window.AmbyAndroid?.appIcon?.()
-  return current === "default-light" || current === "writer" || current === "minimal"
+  return current === "default-light" ||
+    current === "writer" ||
+    current === "legacy-light" ||
+    current === "minimal"
     ? "light"
     : "dark"
 }

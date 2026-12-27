@@ -4825,7 +4825,7 @@ export const ru = {
       appIconHint: "Лаунчеру может понадобиться пара секунд, чтобы обновить иконку.",
       iconDefault: "Основная",
       iconWriter: "С ручкой",
-      iconMinimal: "Минимал",
+      iconLegacy: "Legacy",
       uiScaleLabel: "Масштаб интерфейса",
       textSizeLabel: "Размер шрифта заметок",
       textSizeValue: "{{size}} px",
