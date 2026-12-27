@@ -71,6 +71,15 @@ describe("giving back what sync replaced", () => {
     expect(canRestore(useNoticeJournalStore.getState().entries[0])).toBe(true)
   })
 
+  it("tells a vault that has to finish an operation first from a failure", async () => {
+    const entry = merged({ name: "A", snapshotId: "sync" })
+    vi.mocked(storage.restoreSnapshot).mockRejectedValueOnce(
+      new StorageOperationError("recoveryRequired", "recoveryRequired"),
+    )
+    expect(await restoreFromJournal(entry)).toBe("held")
+    expect(canRestore(useNoticeJournalStore.getState().entries[0])).toBe(true)
+  })
+
   it("does not touch a note with unsaved edits", async () => {
     const entry = merged({ name: "A", snapshotId: "sync" })
     vi.mocked(autosave.flushAutosaveGeneration).mockResolvedValueOnce({ flushed: false } as never)

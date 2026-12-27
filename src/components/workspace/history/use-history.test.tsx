@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import i18n from "@/lib/i18n"
 import { StorageOperationError } from "@/lib/storage/operation-error"
 import { confirm } from "@/lib/confirm"
+import { SyncPortError } from "@/lib/storage/sync-port"
 import { useVaultStore } from "../use-vault-store"
 import { useHistory } from "./use-history"
 
@@ -37,6 +38,12 @@ vi.mock("@tauri-apps/api/event", () => ({
 vi.mock("@/lib/confirm", () => ({ confirm: vi.fn() }))
 const flush = vi.hoisted(() => vi.fn())
 vi.mock("../autosave/autosave-lifecycle", () => ({ flushAutosaveGeneration: flush }))
+
+const sync = vi.hoisted(() => ({ port: null as null | Record<string, unknown> }))
+vi.mock("@/lib/storage/sync-port", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/storage/sync-port")>()),
+  resolveSyncPort: () => sync.port,
+}))
 
 const ENTRY = { id: "s1", createdAtMs: 1, reason: "note-save", sizeBytes: 3 }
 
@@ -88,6 +95,44 @@ describe("restoring a version", () => {
     expect(result.current.error).toBe(i18n.t("operationErrors.revision_conflict"))
     expect(result.current.snapshots).toHaveLength(2)
     expect(result.current.notice).toBe("")
+  })
+})
+
+describe("a vault that has to finish an operation first", () => {
+  it("says so for a version on this device", async () => {
+    storage.restoreSnapshot.mockRejectedValue(
+      new StorageOperationError("recoveryRequired", "recoveryRequired"),
+    )
+    const { result } = renderHook(() => useHistory("/v/Note.md"))
+    await waitFor(() => expect(result.current.snapshots).toHaveLength(1))
+    await act(async () => {
+      await result.current.restore(ENTRY)
+    })
+    expect(result.current.error).toBe(i18n.t("operationErrors.recoveryRequired"))
+    expect(result.current.notice).toBe("")
+  })
+
+  it("says so for a version on the server", async () => {
+    sync.port = {
+      noteVersions: vi.fn(async () => ({
+        available: true,
+        reason: null,
+        versions: [],
+        currentHash: "h",
+        snapshotsOnServer: [],
+        currentOnServer: true,
+      })),
+      restoreServerVersion: vi.fn(async () => {
+        throw new SyncPortError("recovery_required")
+      }),
+    }
+    const { result } = renderHook(() => useHistory("/v/Note.md"))
+    await waitFor(() => expect(result.current.server).not.toBeNull())
+    await act(async () => {
+      await result.current.restoreServer({ itemId: "i", version: 1 } as never)
+    })
+    expect(result.current.error).toBe(i18n.t("operationErrors.recoveryRequired"))
+    sync.port = null
   })
 })
 

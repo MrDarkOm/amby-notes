@@ -263,3 +263,76 @@ fn the_manifest_is_written_under_the_text_lock() {
     upgrade(&fixture.0).unwrap();
     assert_eq!(free.get(), Some(false));
 }
+
+/// A conversion that published the new manifest and stopped: its journal is still in progress.
+fn interrupted(fixture: &Fixture) -> (Plan, PathBuf) {
+    let plan = plan(&fixture.0, &fixture.0.join("Db")).unwrap();
+    let directory = fixture.0.join(JOURNALS).join("test");
+    fs::create_dir_all(&directory).unwrap();
+    for (index, bytes) in plan.originals.iter().enumerate() {
+        let source = bytes.clone().unwrap_or_else(|| {
+            fs::read(fixture.0.join(&plan.journal.files[index].source)).unwrap()
+        });
+        fs::write(directory.join(format!("{index}.backup")), source).unwrap();
+    }
+    save_journal(&directory, &plan.journal).unwrap();
+    fs::write(fixture.0.join("Db/Db.json"), &plan.updated).unwrap();
+    (plan, directory)
+}
+
+type Seen = std::rc::Rc<std::cell::Cell<Option<bool>>>;
+
+/// Records in `seen` whether the text lock was free when `path` was about to be replaced.
+fn watch_lock(vault: PathBuf, path: &Path, seen: Seen) {
+    crate::atomic_fs::before_replacing(path, move || {
+        seen.set(Some(
+            crate::paths::try_lock_text_write(&vault).unwrap().is_some(),
+        ));
+    });
+}
+
+#[test]
+fn an_interrupted_conversion_is_rolled_back_under_the_text_lock() {
+    let fixture = Fixture::new();
+    interrupted(&fixture);
+    let seen = Seen::default();
+    watch_lock(
+        fixture.0.clone(),
+        &fixture.0.join("Db/Db.json"),
+        seen.clone(),
+    );
+    upgrade(&fixture.0).unwrap();
+    assert_eq!(seen.get(), Some(false));
+}
+
+#[test]
+fn a_failed_conversion_is_rolled_back_under_the_text_lock() {
+    let fixture = Fixture::new();
+    let path = fixture.0.join("Db/Db.json");
+    let original = fs::read(&path).unwrap();
+    let template = fixture
+        .0
+        .join("Db/.ambd/templates/01J00000000000000000000001.json");
+    let seen = Seen::default();
+    let (vault, target, rearmed) = (fixture.0.clone(), path.clone(), seen.clone());
+    crate::atomic_fs::before_replacing(&path, move || {
+        // The conversion fails after the manifest, and its rollback writes the manifest again.
+        fs::remove_file(template).unwrap();
+        watch_lock(vault, &target, rearmed);
+    });
+    assert!(upgrade(&fixture.0).is_err());
+    assert_eq!(seen.get(), Some(false));
+    assert_eq!(fs::read(&path).unwrap(), original);
+}
+
+#[test]
+fn a_manifest_changed_during_a_rollback_is_kept() {
+    let fixture = Fixture::new();
+    let (mut plan, directory) = interrupted(&fixture);
+    let path = fixture.0.join("Db/Db.json");
+    let target = path.clone();
+    crate::atomic_fs::before_replacing(&path, move || fs::write(target, b"outside").unwrap());
+    let result = rollback(&fixture.0, &directory, &mut plan.journal);
+    assert_eq!(fs::read(&path).unwrap(), b"outside");
+    assert!(result.is_err());
+}

@@ -618,4 +618,105 @@ mod tests {
             Err(ExternalErrorCode::VaultFolderMissing)
         );
     }
+
+    /// An attachment with its own bytes, in a fresh vault.
+    fn attachment() -> (PathBuf, PathBuf, Vec<u8>) {
+        let (vault, _) = vault_with(&["assets/report.pdf"]);
+        let file = vault.join("assets/report.pdf");
+        let bytes: Vec<u8> = (0..200_000u32).map(|i| (i % 251) as u8).collect();
+        fs::write(&file, &bytes).unwrap();
+        (vault, file, bytes)
+    }
+
+    fn assert_copy_onto_itself(file: &Path, destination: &Path, bytes: &[u8]) {
+        copy_attachment(file, destination).unwrap();
+        assert_eq!(fs::read(file).unwrap(), bytes, "{destination:?}");
+        assert_eq!(fs::read(destination).unwrap(), bytes, "{destination:?}");
+    }
+
+    #[test]
+    fn a_copy_onto_the_original_keeps_its_bytes() {
+        let (vault, file, bytes) = attachment();
+        assert_copy_onto_itself(&file, &file, &bytes);
+        assert_copy_onto_itself(&file, &vault.join("assets/../assets/report.pdf"), &bytes);
+    }
+
+    #[test]
+    fn a_copy_onto_another_case_of_the_original_keeps_its_bytes_and_name() {
+        let (vault, file, bytes) = attachment();
+        let other = vault.join("assets/REPORT.pdf");
+        // A case-sensitive volume has no such file: there it is just another destination.
+        if !other.exists() {
+            return;
+        }
+        assert_copy_onto_itself(&file, &other, &bytes);
+        let names: Vec<_> = fs::read_dir(vault.join("assets"))
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name())
+            .collect();
+        assert_eq!(names, ["report.pdf"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_copy_onto_a_link_to_the_original_keeps_its_bytes_and_the_link() {
+        let (vault, file, bytes) = attachment();
+        let symbolic = vault.join("symbolic.pdf");
+        std::os::unix::fs::symlink(&file, &symbolic).unwrap();
+        assert_copy_onto_itself(&file, &symbolic, &bytes);
+        assert!(fs::symlink_metadata(&symbolic).unwrap().is_symlink());
+        let hard = vault.join("hard.pdf");
+        fs::hard_link(&file, &hard).unwrap();
+        assert_copy_onto_itself(&file, &hard, &bytes);
+    }
+
+    fn names_in(folder: &Path) -> Vec<String> {
+        let mut names: Vec<_> = fs::read_dir(folder)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        names
+    }
+
+    #[test]
+    fn a_copy_that_fails_halfway_leaves_the_older_file_whole_and_nothing_beside_it() {
+        let (_, file, bytes) = attachment();
+        let folder = temp_dir("destination");
+        let destination = folder.join("copy.pdf");
+        fs::write(&destination, b"older").unwrap();
+        amby_core::atomic_fs::inject_nth_atomic_write_failure(1, false);
+        let result = copy_attachment(&file, &destination);
+        amby_core::atomic_fs::clear_atomic_write_failure();
+        assert_eq!(result.unwrap_err().code, ExternalErrorCode::SaveFailed);
+        assert_eq!(fs::read(&destination).unwrap(), b"older");
+        assert_eq!(fs::read(&file).unwrap(), bytes);
+        assert_eq!(names_in(&folder), ["copy.pdf"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_that_takes_no_temporary_file_refuses_the_copy() {
+        use std::os::unix::fs::PermissionsExt;
+        let (_, file, _) = attachment();
+        let folder = temp_dir("closed");
+        let destination = folder.join("copy.pdf");
+        fs::write(&destination, b"older").unwrap();
+        fs::set_permissions(&folder, fs::Permissions::from_mode(0o555)).unwrap();
+        let result = copy_attachment(&file, &destination);
+        fs::set_permissions(&folder, fs::Permissions::from_mode(0o755)).unwrap();
+        assert_eq!(result.unwrap_err().code, ExternalErrorCode::SaveFailed);
+        assert_eq!(fs::read(&destination).unwrap(), b"older");
+    }
+
+    #[test]
+    fn a_copy_replaces_an_older_file_with_the_same_bytes() {
+        let (_, file, bytes) = attachment();
+        let folder = temp_dir("destination");
+        let destination = folder.join("copy.pdf");
+        fs::write(&destination, b"older").unwrap();
+        copy_attachment(&file, &destination).unwrap();
+        assert_eq!(fs::read(&destination).unwrap(), bytes);
+        assert_eq!(names_in(&folder), ["copy.pdf"]);
+    }
 }

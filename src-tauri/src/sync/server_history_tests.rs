@@ -1914,3 +1914,29 @@ fn i6_a_save_made_during_the_write_of_a_version_is_not_overwritten() {
     assert_eq!(std::fs::read(&note).unwrap(), b"saved outside\n");
     assert!(!written);
 }
+
+#[test]
+fn a_server_version_is_not_restored_while_a_structural_operation_is_unfinished() {
+    let current: &[u8] = b"current text\n";
+    let vault = TempVault::new();
+    let note = vault.write("Notes/a.md", current);
+    vault.write(".amby/recovery/cli/structural.json", b"{}");
+    let server = Server::default();
+    server.add_live(1, 1, "Notes/a.md", b"old\n", OTHER_DEVICE);
+    let connect = server.connector();
+    let access = access(
+        &connect,
+        state_of(vec![record(1, "Notes/a.md", false, Some(current))]),
+    );
+    let error = restore_server_version(
+        vault.path(),
+        &note,
+        Some(&access),
+        &item_hex(1),
+        1,
+        &hash_hex(current),
+    )
+    .unwrap_err();
+    assert_eq!(error.code, "recovery_required");
+    assert_eq!(vault.read("Notes/a.md").unwrap(), current);
+}
