@@ -41,7 +41,7 @@ export function DatabaseFloatingToolbar({
 
   return (
     <div className="pointer-events-none absolute bottom-3 right-3 z-10 select-none max-w-[calc(100%-1.5rem)]">
-      <div className="pointer-events-auto flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-xl border border-line/80 bg-surface-raised/90 p-1 shadow-2 backdrop-blur-md">
+      <div className="pointer-events-auto flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-xl border border-line/80 bg-surface-overlay p-1 shadow-2 backdrop-blur-md">
         {/* Statistics: Row count & Property count */}
         <div className="min-w-0 truncate whitespace-nowrap px-1.5 text-2xs text-fg-muted select-none">
           {t("databaseWorkspace.rowsCount", { count: rowCount })}

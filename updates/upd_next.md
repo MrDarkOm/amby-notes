@@ -82,6 +82,8 @@
 
 - **Database settings in narrow panes** — Opening Filter or Sort closes the settings panel behind it. Escape returns keyboard focus to the toolbar. This also works in embedded tables and after the pane changes width. A second click on Filter or Sort closes it.
 
+- **Settings and database details** — On clear glass the header of a table no longer looks like a dark band. The panel with row counts hides the rows under it, and Files properties show their name in the list of types. In sync settings “Switch on again” stands beside the switch and backups are at the bottom of the card. The menu of plugin actions for selected text opens under its button.
+
 - **Narrow settings and plugin menus** — Sync sign-in no longer leaves a large gap above the tabs. Vault actions wrap to the next line when space is tight. Plugin labels stay aligned even when a custom icon renders nothing.
 
 - **Plugin actions in the selection menu** — Short and long commands now line up, including commands without their own icon.

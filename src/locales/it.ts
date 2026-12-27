@@ -528,7 +528,7 @@ export const it = {
       disabledDescription: "Attiva il modulo per aggiungere le sue funzioni all'area di lavoro.",
       readyTitle: "Il modulo è pronto",
       noSettings:
-        "Questo modulo non ha opzioni aggiuntive. Usa l'interruttore qui sopra per gestirlo.",
+        "Questo modulo non ha opzioni aggiuntive. Usa l'interruttore accanto al suo nome nell'elenco per gestirlo.",
       packages: {
         failures: {
           CATALOG_ERROR:
@@ -1442,6 +1442,7 @@ export const it = {
       formula: "Formula",
       relation: "Relazione",
       rollup: "Riepilogo di relazione",
+      files: "File",
     },
     formulaExpression: "Espressione della formula",
     formulaExpressionHint: "Ad esempio: if(empty(01J...), 0, 1)",
@@ -4549,7 +4550,7 @@ export const it = {
       boundHere: "Collegato su questo computer: {{folder}}",
       elsewhere: "Connesso su altri dispositivi o da nessuna parte",
       nameUnavailable: "Nome non disponibile",
-      rowHistory: "e cronologia {{size}}",
+      rowHistory: "Cronologia: {{size}}",
       rowActions: "Azioni dello spazio",
       deleteFromServer: "Elimina dal server…",
       deleteTitle: "Eliminare “{{name}}” dal server?",

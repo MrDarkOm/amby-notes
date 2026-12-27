@@ -493,7 +493,7 @@ export const zhCN = {
       disabledTitle: "模块已停用",
       disabledDescription: "启用该模块，即可将其功能添加到工作区。",
       readyTitle: "模块已就绪",
-      noSettings: "此模块没有其他选项。请使用上方的开关来管理它。",
+      noSettings: "此模块没有其他选项。请使用列表中其名称旁边的开关来管理它。",
       packages: {
         failures: {
           CATALOG_ERROR: "未找到该插件或其先前版本。未做任何更改。",
@@ -1343,6 +1343,7 @@ export const zhCN = {
       formula: "公式",
       relation: "关联",
       rollup: "关联汇总",
+      files: "文件",
     },
     formulaExpression: "公式表达式",
     formulaExpressionHint: "例如：if(empty(01J...), 0, 1)",
@@ -4213,7 +4214,7 @@ export const zhCN = {
       boundHere: "已在这台电脑上关联：{{folder}}",
       elsewhere: "已在其他设备上连接，或尚未连接",
       nameUnavailable: "名称不可用",
-      rowHistory: "另有历史记录 {{size}}",
+      rowHistory: "历史记录：{{size}}",
       rowActions: "存储空间操作",
       deleteFromServer: "从服务器删除…",
       deleteTitle: "从服务器删除“{{name}}”？",

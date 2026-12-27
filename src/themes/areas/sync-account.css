@@ -85,10 +85,6 @@
   flex-wrap: nowrap;
   align-items: flex-start;
 }
-.sync-vault-heading > button {
-  margin-left: auto;
-  flex-shrink: 0;
-}
 .sync-vault-card {
   container-type: inline-size;
 }
@@ -98,10 +94,6 @@
 @container (max-width: 520px) {
   .sync-vault-heading {
     flex-wrap: wrap;
-  }
-  .sync-vault-heading > button {
-    width: 100%;
-    margin: 4px 0 0;
   }
 }
 

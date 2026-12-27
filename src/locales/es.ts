@@ -537,7 +537,7 @@ export const es = {
       disabledDescription: "Activa el módulo para añadir sus funciones al espacio de trabajo.",
       readyTitle: "El módulo está listo",
       noSettings:
-        "Este módulo no tiene opciones adicionales. Usa el interruptor de arriba para gestionarlo.",
+        "Este módulo no tiene opciones adicionales. Usa el interruptor junto a su nombre en la lista para gestionarlo.",
       packages: {
         failures: {
           CATALOG_ERROR: "No se encontró el complemento o su versión anterior. No se cambió nada.",
@@ -1447,6 +1447,7 @@ export const es = {
       formula: "Fórmula",
       relation: "Relación",
       rollup: "Resumen de relación",
+      files: "Archivos",
     },
     formulaExpression: "Expresión de la fórmula",
     formulaExpressionHint: "Por ejemplo: if(empty(01J...), 0, 1)",
@@ -4550,7 +4551,7 @@ export const es = {
       boundHere: "Vinculado en este equipo: {{folder}}",
       elsewhere: "Conectado en otros dispositivos o en ninguno",
       nameUnavailable: "Nombre no disponible",
-      rowHistory: "e historial de {{size}}",
+      rowHistory: "Historial: {{size}}",
       rowActions: "Acciones del almacenamiento",
       deleteFromServer: "Eliminar del servidor…",
       deleteTitle: "¿Eliminar «{{name}}» del servidor?",

@@ -516,7 +516,8 @@ export const en = {
       disabledTitle: "Module is disabled",
       disabledDescription: "Enable the module to add its capabilities to the workspace.",
       readyTitle: "Module is ready",
-      noSettings: "This module has no additional options. Use the switch above to manage it.",
+      noSettings:
+        "This module has no additional options. Use the switch next to its name in the list to manage it.",
       packages: {
         failures: {
           CATALOG_ERROR: "The plugin or its previous version was not found. Nothing changed.",
@@ -1410,6 +1411,7 @@ export const en = {
       formula: "Formula",
       relation: "Relation",
       rollup: "Relation rollup",
+      files: "Files",
     },
     formulaExpression: "Formula expression",
     formulaExpressionHint: "For example: if(empty(01J...), 0, 1)",
@@ -4286,17 +4288,17 @@ export const en = {
         "These versions are not text, so they cannot be combined. Nothing was deleted. Keep one of the versions or save both.",
       request_timeout:
         "The server stopped waiting before all the data arrived. Nothing was deleted. Check your network connection and try again.",
-      vault_locked: "Another copy of the app is already synchronising this vault.",
+      vault_locked: "Another copy of the app is already synchronizing this vault.",
       state_error:
-        "The state of synchronisation in the folder of the vault could not be read or written.",
-      state_newer: "A newer version of Amby wrote the state of synchronisation. Update the app.",
+        "The state of synchronization in the folder of the vault could not be read or written.",
+      state_newer: "A newer version of Amby wrote the state of synchronization. Update the app.",
       backup_failed:
-        "The complete vault backup could not be created before sync started. Synchronisation did not start.",
+        "The complete vault backup could not be created before sync started. Synchronization did not start.",
       backup_unsafe_entry:
         "Copying stopped because the vault contains an item that cannot be copied safely.",
       backup_changed:
-        "The vault changed while it was being copied. Synchronisation did not start; try again.",
-      backup_invalid: "The completed backup could not be verified. Synchronisation did not start.",
+        "The vault changed while it was being copied. Synchronization did not start; try again.",
+      backup_invalid: "The completed backup could not be verified. Synchronization did not start.",
       space_limit:
         "Your plan has no room for another storage. Connect an existing one or ask the owner of the server.",
       subscription_required:
@@ -4331,7 +4333,7 @@ export const en = {
       boundHere: "Linked on this computer: {{folder}}",
       elsewhere: "Connected on other devices or nowhere",
       nameUnavailable: "Name unavailable",
-      rowHistory: "and history {{size}}",
+      rowHistory: "History: {{size}}",
       rowActions: "Storage actions",
       deleteFromServer: "Delete from the server…",
       deleteTitle: "Delete “{{name}}” from the server?",
@@ -4396,7 +4398,7 @@ export const en = {
     vault: {
       cancel: "Cancel",
       backupBeforeEnable:
-        "Before sync is first switched on, Amby will make a complete copy of the vault in its own data folder, not beside your files, and will delete it by itself 14 days after the first successful sync. If the copy cannot be made, synchronisation will not start. The copy is on the system disk and cannot protect against its failure.",
+        "Before sync is first switched on, Amby will make a complete copy of the vault in its own data folder, not beside your files, and will delete it by itself 14 days after the first successful sync. If the copy cannot be made, synchronization will not start. The copy is on the system disk and cannot protect against its failure.",
       spaceLegend: "Space on the server",
       createNew: "Create a new one",
       nameLabel: "Name",
@@ -4419,10 +4421,10 @@ export const en = {
       itemErrors: "Files that could not be processed: {{count}}. We will try again.",
       needsUpdate: "Some files were made by a newer version of Amby. Update the app.",
       status: {
-        idle: "Everything is synchronised",
-        lastSync: "Last synchronisation: {{date}}",
-        never: "Not synchronised yet",
-        running: "Synchronising…",
+        idle: "Everything is synchronized",
+        lastSync: "Last synchronization: {{date}}",
+        never: "Not synchronized yet",
+        running: "Synchronizing…",
         waiting: "No connection to the server. Trying again in {{wait}}",
         stopped: "Stopped",
         unknown: "State unknown",
@@ -4442,7 +4444,7 @@ export const en = {
         checkAgain: "Check again",
         emptyTitle: "The folder of the vault is empty",
         emptyText:
-          "Synchronisation remembers files, and the folder is empty. Nothing was deleted. If you removed everything yourself, confirm.",
+          "Synchronization remembers files, and the folder is empty. Nothing was deleted. If you removed everything yourself, confirm.",
         emptyConfirm: "Yes, the folder is empty",
         serverResetTitle: "The server was reset or replaced",
         serverResetText:
@@ -4500,7 +4502,7 @@ export const en = {
         },
       },
       unsynced: {
-        title: "Not synchronised ({{count}})",
+        title: "Not synchronized ({{count}})",
         localOnlyTitle: "Only on this computer ({{count}})",
         refresh: "Check the files again",
         localOnlyHint:
@@ -4610,7 +4612,7 @@ export const en = {
         server: "Server",
         user: "User",
         code: "Recovery code",
-        keepSafe: "Keep this file apart from the synchronised vault and do not show it to anyone.",
+        keepSafe: "Keep this file apart from the synchronized vault and do not show it to anyone.",
       },
     },
     resetSecure: {

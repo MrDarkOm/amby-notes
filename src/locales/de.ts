@@ -536,7 +536,7 @@ export const de = {
         "Aktivieren Sie das Modul, um dem Arbeitsbereich seine Funktionen hinzuzufügen.",
       readyTitle: "Das Modul ist bereit",
       noSettings:
-        "Dieses Modul hat keine weiteren Optionen. Verwalten Sie es über den Schalter oben.",
+        "Dieses Modul hat keine weiteren Optionen. Verwalten Sie es über den Schalter neben seinem Namen in der Liste.",
       packages: {
         failures: {
           CATALOG_ERROR:
@@ -1461,6 +1461,7 @@ export const de = {
       formula: "Formel",
       relation: "Relation",
       rollup: "Relationsaggregation",
+      files: "Dateien",
     },
     formulaExpression: "Formelausdruck",
     formulaExpressionHint: "Zum Beispiel: if(empty(01J...), 0, 1)",
@@ -4606,7 +4607,7 @@ export const de = {
       boundHere: "Auf diesem Computer verknüpft: {{folder}}",
       elsewhere: "Auf anderen Geräten oder nirgends verbunden",
       nameUnavailable: "Name nicht verfügbar",
-      rowHistory: "und Verlauf {{size}}",
+      rowHistory: "Verlauf: {{size}}",
       rowActions: "Speicheraktionen",
       deleteFromServer: "Vom Server löschen …",
       deleteTitle: "„{{name}}“ vom Server löschen?",

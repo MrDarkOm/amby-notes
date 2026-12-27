@@ -34,6 +34,7 @@ import { wrapSelectionInCallout } from "./block-insert-items"
 import { aiChat, aiErrorMessage } from "@/lib/ai"
 import { activeModel, loadSettings, resolveAiConfig } from "../app-config"
 import { isEnterKey } from "@/lib/keyboard"
+import { cn } from "@/lib/utils"
 import { usePluginSelectionMenu } from "../plugins/plugin-menus"
 import { captureTiptapTarget } from "./insert-target"
 
@@ -497,7 +498,13 @@ export function BubbleToolbar({
       )}
 
       {panel && (
-        <div className="absolute left-0 top-[calc(100%+6px)] rounded-md border border-line bg-surface-overlay p-1 shadow-4">
+        <div
+          className={cn(
+            "absolute top-[calc(100%+6px)] rounded-md border border-line bg-surface-overlay p-1 shadow-4",
+            // Its button is the last one of the toolbar.
+            panel === "plugins" ? "right-0" : "left-0",
+          )}
+        >
           {/* ── Heading picker ─────────────────────────────────────────────── */}
           {panel === "heading" && (
             <div className="grid grid-cols-3 gap-1">

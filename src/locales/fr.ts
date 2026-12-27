@@ -536,7 +536,7 @@ export const fr = {
         "Activez le module pour ajouter ses fonctionnalités à l’espace de travail.",
       readyTitle: "Le module est prêt",
       noSettings:
-        "Ce module n’a pas d’options supplémentaires. Utilisez le commutateur ci-dessus pour le gérer.",
+        "Ce module n’a pas d’options supplémentaires. Utilisez le commutateur à côté de son nom dans la liste pour le gérer.",
       packages: {
         failures: {
           CATALOG_ERROR: "Le plugin ou sa version précédente est introuvable. Rien n’a changé.",
@@ -1455,6 +1455,7 @@ export const fr = {
       formula: "Formule",
       relation: "Relation",
       rollup: "Agrégat de relation",
+      files: "Fichiers",
     },
     formulaExpression: "Expression de la formule",
     formulaExpressionHint: "Par exemple : if(empty(01J...), 0, 1)",
@@ -4580,7 +4581,7 @@ export const fr = {
       boundHere: "Lié sur cet ordinateur : {{folder}}",
       elsewhere: "Connecté sur d'autres appareils ou nulle part",
       nameUnavailable: "Nom indisponible",
-      rowHistory: "et historique {{size}}",
+      rowHistory: "Historique : {{size}}",
       rowActions: "Actions du stockage",
       deleteFromServer: "Supprimer du serveur…",
       deleteTitle: "Supprimer « {{name}} » du serveur ?",

@@ -520,7 +520,8 @@ export const tr = {
       disabledTitle: "Modül devre dışı",
       disabledDescription: "Özelliklerini çalışma alanına eklemek için modülü etkinleştirin.",
       readyTitle: "Modül hazır",
-      noSettings: "Bu modülün ek seçeneği yok. Yönetmek için yukarıdaki anahtarı kullanın.",
+      noSettings:
+        "Bu modülün ek seçeneği yok. Yönetmek için listede adının yanındaki anahtarı kullanın.",
       packages: {
         failures: {
           CATALOG_ERROR: "Eklenti veya önceki sürümü bulunamadı. Hiçbir şey değişmedi.",
@@ -1413,6 +1414,7 @@ export const tr = {
       formula: "Formül",
       relation: "İlişki",
       rollup: "İlişki özeti",
+      files: "Dosyalar",
     },
     formulaExpression: "Formül ifadesi",
     formulaExpressionHint: "Örneğin: if(empty(01J...), 0, 1)",
@@ -4439,7 +4441,7 @@ export const tr = {
       boundHere: "Bu bilgisayarda bağlı: {{folder}}",
       elsewhere: "Başka cihazlarda bağlı veya hiçbir yerde bağlı değil",
       nameUnavailable: "Ad kullanılamıyor",
-      rowHistory: "ve geçmiş {{size}}",
+      rowHistory: "Geçmiş: {{size}}",
       rowActions: "Depolama işlemleri",
       deleteFromServer: "Sunucudan sil…",
       deleteTitle: "“{{name}}” sunucudan silinsin mi?",

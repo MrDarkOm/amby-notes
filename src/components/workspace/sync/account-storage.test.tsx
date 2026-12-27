@@ -237,10 +237,10 @@ describe("the rows (У1)", () => {
 
   it("shows the history of a storage on a second grey line and not when it is empty", async () => {
     await mount(ACCOUNT_STANDARD)
-    expect(within(rows()[0]).getByText("и история 40 МБ")).toBeTruthy()
+    expect(within(rows()[0]).getByText("История: 40 МБ")).toBeTruthy()
     cleanup()
     await mount(ACCOUNT_UNLIMITED)
-    expect(screen.queryByText(/и история/)).toBeNull()
+    expect(screen.queryByText(/История:/)).toBeNull()
   })
 
   it("offers only the row menu: deletion is asked for and decided elsewhere (appendix Л)", async () => {

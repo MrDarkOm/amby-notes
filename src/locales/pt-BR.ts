@@ -529,7 +529,8 @@ export const ptBR = {
       disabledTitle: "O módulo está desativado",
       disabledDescription: "Ative o módulo para adicionar seus recursos ao espaço de trabalho.",
       readyTitle: "O módulo está pronto",
-      noSettings: "Este módulo não tem opções adicionais. Use a chave acima para gerenciá-lo.",
+      noSettings:
+        "Este módulo não tem opções adicionais. Use a chave ao lado do nome dele na lista para gerenciá-lo.",
       packages: {
         failures: {
           CATALOG_ERROR:
@@ -1438,6 +1439,7 @@ export const ptBR = {
       formula: "Fórmula",
       relation: "Relação",
       rollup: "Rollup de relação",
+      files: "Arquivos",
     },
     formulaExpression: "Expressão da fórmula",
     formulaExpressionHint: "Por exemplo: if(empty(01J...), 0, 1)",
@@ -4527,7 +4529,7 @@ export const ptBR = {
       boundHere: "Vinculado neste computador: {{folder}}",
       elsewhere: "Conectado em outros dispositivos ou em nenhum",
       nameUnavailable: "Nome indisponível",
-      rowHistory: "e histórico de {{size}}",
+      rowHistory: "Histórico: {{size}}",
       rowActions: "Ações do armazenamento",
       deleteFromServer: "Excluir do servidor…",
       deleteTitle: "Excluir “{{name}}” do servidor?",

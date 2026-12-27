@@ -236,6 +236,9 @@
   color: var(--color-warning-fg);
 }
 @container (max-width: 480px) {
+  .sync-auth-fields > div:has(> .sync-auth-forgot) {
+    row-gap: 8px;
+  }
   .sync-auth-fields > div:has(> .sync-auth-forgot) > input {
     grid-row: 3;
   }

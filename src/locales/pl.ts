@@ -527,7 +527,8 @@ export const pl = {
       disabledTitle: "Moduł jest wyłączony",
       disabledDescription: "Włącz moduł, aby dodać jego możliwości do obszaru roboczego.",
       readyTitle: "Moduł jest gotowy",
-      noSettings: "Ten moduł nie ma dodatkowych opcji. Zarządzaj nim przełącznikiem powyżej.",
+      noSettings:
+        "Ten moduł nie ma dodatkowych opcji. Zarządzaj nim przełącznikiem obok jego nazwy na liście.",
       packages: {
         failures: {
           CATALOG_ERROR: "Nie znaleziono wtyczki ani jej poprzedniej wersji. Nic się nie zmieniło.",
@@ -1434,6 +1435,7 @@ export const pl = {
       formula: "Formuła",
       relation: "Relacja",
       rollup: "Podsumowanie relacji",
+      files: "Pliki",
     },
     formulaExpression: "Wyrażenie formuły",
     formulaExpressionHint: "Na przykład: if(empty(01J...), 0, 1)",
@@ -4508,7 +4510,7 @@ export const pl = {
       boundHere: "Połączono na tym komputerze: {{folder}}",
       elsewhere: "Połączony na innych urządzeniach lub nigdzie",
       nameUnavailable: "Nazwa niedostępna",
-      rowHistory: "i historia {{size}}",
+      rowHistory: "Historia: {{size}}",
       rowActions: "Działania magazynu",
       deleteFromServer: "Usuń z serwera…",
       deleteTitle: "Usunąć „{{name}}” z serwera?",

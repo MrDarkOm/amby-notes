@@ -524,7 +524,8 @@ export const ja = {
       disabledTitle: "モジュールは無効です",
       disabledDescription: "モジュールを有効にすると、その機能がワークスペースに追加されます。",
       readyTitle: "モジュールは使用できます",
-      noSettings: "このモジュールに追加のオプションはありません。上のスイッチで管理してください。",
+      noSettings:
+        "このモジュールに追加のオプションはありません。一覧で名前の横にあるスイッチで管理してください。",
       packages: {
         failures: {
           CATALOG_ERROR:
@@ -1421,6 +1422,7 @@ export const ja = {
       formula: "数式",
       relation: "リレーション",
       rollup: "リレーションのロールアップ",
+      files: "ファイル",
     },
     formulaExpression: "数式",
     formulaExpressionHint: "例：if(empty(01J...), 0, 1)",
@@ -4479,7 +4481,7 @@ export const ja = {
       boundHere: "このコンピューターでリンク済み：{{folder}}",
       elsewhere: "ほかのデバイスで接続済み、またはどこにも接続されていません",
       nameUnavailable: "名前を取得できません",
-      rowHistory: "履歴 {{size}}",
+      rowHistory: "履歴: {{size}}",
       rowActions: "ストレージの操作",
       deleteFromServer: "サーバーから削除…",
       deleteTitle: "「{{name}}」をサーバーから削除しますか？",

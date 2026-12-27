@@ -512,7 +512,7 @@ export const ko = {
       disabledTitle: "모듈이 꺼져 있습니다",
       disabledDescription: "모듈을 켜면 작업 공간에 해당 기능이 추가됩니다.",
       readyTitle: "모듈이 준비되었습니다",
-      noSettings: "이 모듈에는 추가 옵션이 없습니다. 위의 스위치로 관리하세요.",
+      noSettings: "이 모듈에는 추가 옵션이 없습니다. 목록에서 이름 옆에 있는 스위치로 관리하세요.",
       packages: {
         failures: {
           CATALOG_ERROR: "플러그인 또는 이전 버전을 찾을 수 없습니다. 변경된 내용은 없습니다.",
@@ -1400,6 +1400,7 @@ export const ko = {
       formula: "수식",
       relation: "관계형",
       rollup: "관계형 롤업",
+      files: "파일",
     },
     formulaExpression: "수식 표현식",
     formulaExpressionHint: "예: if(empty(01J...), 0, 1)",
@@ -4404,7 +4405,7 @@ export const ko = {
       boundHere: "이 컴퓨터에서 연결됨: {{folder}}",
       elsewhere: "다른 기기에서 연결되었거나 연결되지 않음",
       nameUnavailable: "이름을 확인할 수 없음",
-      rowHistory: "및 기록 {{size}}",
+      rowHistory: "기록: {{size}}",
       rowActions: "저장소 작업",
       deleteFromServer: "서버에서 삭제…",
       deleteTitle: "서버에서 “{{name}}”을(를) 삭제할까요?",

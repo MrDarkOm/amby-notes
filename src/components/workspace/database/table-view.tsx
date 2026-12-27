@@ -664,14 +664,14 @@ export function TableView({
             <div
               ref={headerRef}
               role="row"
-              className="sticky top-0 z-10 grid border-b border-line bg-editor-bg text-xs font-medium text-fg-muted"
+              className="database-table-header sticky top-0 z-10 grid border-b border-line bg-editor-bg text-xs font-medium text-fg-muted"
               style={{ gridTemplateColumns, ...tableWidthStyle }}
             >
               <div
                 role="columnheader"
                 className={cn(
-                  "relative flex h-full min-w-0 items-center justify-start bg-editor-bg p-0 text-left",
-                  hasFrozenColumns && "sticky left-0 z-20",
+                  "relative flex h-full min-w-0 items-center justify-start p-0 text-left",
+                  hasFrozenColumns && "sticky left-0 z-20 bg-editor-bg",
                   frozenColumnKey === "title" && "database-frozen-edge",
                 )}
               >
@@ -742,8 +742,8 @@ export function TableView({
                     key={property.propertyId}
                     role="columnheader"
                     className={cn(
-                      "relative flex h-full min-w-0 items-center bg-editor-bg p-0",
-                      frozen && "sticky z-20",
+                      "relative flex h-full min-w-0 items-center p-0",
+                      frozen && "sticky z-20 bg-editor-bg",
                       frozenColumnKey === property.propertyId && "database-frozen-edge",
                     )}
                     style={

@@ -27,6 +27,12 @@
 }
 
 /* The last pinned column of a table: a soft edge shows that the columns up to it stay put. */
+/* A see-through header would be a second coat over the panel; blur hides the rows under it instead. */
+html[data-native-glass="true"] .database-table-header {
+  background: color-mix(in oklch, var(--color-editor-bg) 40%, transparent);
+  backdrop-filter: var(--glass-filter);
+}
+
 .database-frozen-edge {
   box-shadow: var(--shadow-database-frozen-edge);
 }

@@ -523,7 +523,7 @@ export const uk = {
       disabledDescription: "Увімкніть модуль, щоб додати його можливості до робочого простору.",
       readyTitle: "Модуль готовий",
       noSettings:
-        "У цього модуля немає додаткових параметрів. Керуйте ним за допомогою перемикача вище.",
+        "У цього модуля немає додаткових параметрів. Керуйте ним за допомогою перемикача біля його назви у списку.",
       packages: {
         failures: {
           CATALOG_ERROR: "Плагін або його попередню версію не знайдено. Нічого не змінено.",
@@ -1428,6 +1428,7 @@ export const uk = {
       formula: "Формула",
       relation: "Зв’язок",
       rollup: "Зведення зв’язку",
+      files: "Файли",
     },
     formulaExpression: "Вираз формули",
     formulaExpressionHint: "Наприклад: if(empty(01J...), 0, 1)",
@@ -4493,7 +4494,7 @@ export const uk = {
       boundHere: "Прив’язано на цьому комп’ютері: {{folder}}",
       elsewhere: "Підключено на інших пристроях або нікуди",
       nameUnavailable: "Назва недоступна",
-      rowHistory: "та історія {{size}}",
+      rowHistory: "Історія: {{size}}",
       rowActions: "Дії зі сховищем",
       deleteFromServer: "Видалити із сервера…",
       deleteTitle: "Видалити «{{name}}» із сервера?",
