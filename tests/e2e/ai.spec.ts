@@ -51,15 +51,15 @@ test("the list of attached notes opens inside the AI panel, not past its edge", 
   await expect(list.getByRole("button", { name: "Убрать заметку из контекста" })).toHaveCount(2)
 })
 
-test("the AI settings icon opens Settings on the AI module, where the models are managed", async ({
+test("the AI settings icon opens Settings on the AI module, where the connections are managed", async ({
   page,
 }) => {
   await seedVault(page, { First: "# First\n\nSome text." })
   await openNote(page, "First")
   await page.locator('[data-activity-button="ai"]').click()
-  await expect(page.getByRole("button", { name: "Добавить модель" })).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "Добавить провайдера" })).toHaveCount(0)
   await page.getByRole("button", { name: "Настройки ИИ" }).click()
-  await expect(page.getByRole("button", { name: "Добавить модель" })).toBeVisible()
+  await expect(page.getByRole("button", { name: "Добавить провайдера" })).toBeVisible()
 })
 
 test("connection cards retain model choices in a narrow browser window", async ({ page }) => {
