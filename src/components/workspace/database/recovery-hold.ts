@@ -38,7 +38,7 @@ export function applyRecoveryIssues(vault: string, issues: RecoveryIssue[]): voi
   useRecoveryHoldStore.setState({ vault, issues })
 }
 
-export async function refreshRecoveryHold(vault: string): Promise<void> {
+async function refreshRecoveryHold(vault: string): Promise<void> {
   try {
     const issues = await listRecoveryIssues(vault)
     if (useVaultStore.getState().vault === vault) applyRecoveryIssues(vault, issues)

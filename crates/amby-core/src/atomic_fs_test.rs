@@ -480,7 +480,6 @@ mod staged_publish {
     }
 }
 
-#[cfg(unix)]
 fn rename_test_dir(label: &str) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!(
         "amby-{label}-{}-{}",
@@ -789,7 +788,8 @@ fn a_read_only_source_is_copied_and_a_failed_copy_of_it_leaves_no_temp() {
     assert_eq!(fs::read(&target).unwrap(), b"payload");
     assert!(fs::metadata(&target).unwrap().permissions().readonly());
     assert_eq!(fs::read_dir(&dir).unwrap().count(), 2);
-    fs::remove_dir_all(dir).unwrap();
+    // Windows may refuse to remove the read-only files.
+    let _ = fs::remove_dir_all(dir);
 }
 
 /// A file locked in Finder still copies: its lock must not hold the temporary file in place.
