@@ -3104,47 +3104,6 @@ export const de = {
     showModel: "Modell {{model}} einblenden",
     hiddenModels: "Ausgeblendete Modelle ({{count}})",
   },
-  models: {
-    empty: "Noch keine Modelle. Fügen Sie unten Ihr erstes hinzu.",
-    add: "Modell hinzufügen",
-    namePlaceholder: "Name",
-    delete: "Modell löschen",
-    makeActive: "Aktiv setzen",
-    active: "In Verwendung",
-    provider: "Anbieter",
-    local: "Lokal",
-    cloud: "Cloud",
-    deploymentName: "Name der Bereitstellung",
-    model: "Modell",
-    modelPlaceholder: "Modell",
-    optional: "optional",
-    supportsTools: "Das Modell unterstützt Tools",
-    apiKey: "API-Schlüssel",
-    apiVersion: "API-Version",
-    keyPlaceholder: "Schlüssel",
-    keyStoredInKeychain: "Im Schlüsselbund des Betriebssystems gespeichert",
-    clearKey: "Schlüssel entfernen",
-    keySaved: "Schlüssel gespeichert",
-    keychainError:
-      "Der Vorgang im Anmeldedatenspeicher des Betriebssystems konnte nicht abgeschlossen werden",
-    privacyNote:
-      "Der Text der aktuellen Notiz wird an den Server des Anbieters gesendet. Der Schlüssel wird lokal gespeichert.",
-    codexModelPlaceholder: "Codex-Standard",
-    codexPrivacyNote:
-      "Codex läuft isoliert: Es sieht nur die Lesewerkzeuge von Amby und sendet die Unterhaltung sowie die gelesenen Notizen an ChatGPT. Sie melden sich für Amby separat im Browser an.",
-    codexStatus: {
-      missing:
-        "Codex wurde nicht gefunden. Installieren Sie die Codex CLI und melden Sie sich mit codex login an.",
-      unsupported:
-        "Diese Version von Codex wird nicht unterstützt. Aktualisieren Sie die Codex CLI.",
-      signedOut: "Sie sind nicht bei Codex angemeldet. Klicken Sie auf „Mit ChatGPT anmelden“.",
-      ready: "Codex ist bereit.",
-    },
-    codexSignIn: "Mit ChatGPT anmelden",
-    codexSignOut: "Abmelden",
-    codexWaiting: "Warten darauf, dass Sie die Anmeldung im Browser bestätigen…",
-    codexCancel: "Abbrechen",
-  },
   editor: {
     untitled: "Ohne Titel",
     heading: "Überschrift",
@@ -3904,7 +3863,6 @@ export const de = {
       "Die Datei ist beschädigt oder nicht verfügbar und wurde daher nicht geöffnet. Die Datei selbst bleibt unverändert.",
     dontAskAgain: "Diese Bestätigung nicht mehr anzeigen",
     graphTab: "Linkgraph",
-    newModel: "Neues Modell",
     identityReadOnly:
       "amby-id konnte nicht ermittelt werden: Beheben Sie das YAML oder den ID-Konflikt.",
     losslessSourceOnly:

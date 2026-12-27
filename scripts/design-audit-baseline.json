@@ -408,11 +408,6 @@
       "zIndexValues": ["z-popover"],
       "sharedButtons": 3
     },
-    "src/components/workspace/models-manager.tsx": {
-      "rawButtons": 1,
-      "styledRawButtonsOutsideUi": 1,
-      "sharedButtons": 5
-    },
     "src/components/workspace/modules/starter-picker.tsx": {
       "sharedButtons": 1
     },

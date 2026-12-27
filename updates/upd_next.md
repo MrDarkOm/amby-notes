@@ -255,6 +255,8 @@
 - **Settings and the note** — after a plugin is turned on or off, closing Settings returns the cursor to the note. With glass in the light theme the top bar of Settings has the colour of the rest of the window.
 - **App icon variants** — the default, writer and legacy icons are kept in `src-tauri/icons/variants` for macOS, Windows, Linux and Android. The desktop app does not offer the choice yet.
 - **Tabs after a restart** — canvases, sketches and database pages come back with the notes, and the page that was in front stays in front.
+
+- **AI on a new installation** — a model added in the settings is kept, and Claude Code and the ChatGPT sign-in are offered. Since 0.1.9 a profile without earlier AI settings showed the old models screen, and everything entered there was lost. That screen is removed.
 - **Menu items of plugins** — in the file tree they stand above the file actions, as in the menu of the open note; an item without an icon gets the puzzle.
 - **Focus and Escape** — the accent border on tabs, buttons, switches and selects appears only while you move with Tab. Escape closes the emoji and icon picker wherever the focus is.
 - **Phone** — databases are read-only, as planned, and a record opens as a page. Actions that did nothing or belong to the desktop are gone (new canvas, sketch or database, layers). The note text size setting now changes the note. Long menu rows wrap instead of being cut, and search has one clear button.

@@ -220,6 +220,35 @@ describe("app-config & settings storage resilience (WP-19)", () => {
     expect(JSON.parse(store.get("amby:g:" + SETTINGS_FILE)!).ai).toEqual(stockLegacy)
   })
 
+  it.each([
+    ["on a first launch", null],
+    ["when settings.json exists without connections", JSON.stringify({ prefs: {} })],
+  ])("saves the first AI connection %s", async (_case, stored) => {
+    if (stored) store.set("amby:g:" + SETTINGS_FILE, stored)
+    const { ai } = await loadSettings()
+    expect(ai.connectionSettings).toMatchObject({ connections: [], models: [] })
+    const next = {
+      ...ai.connectionSettings!,
+      connections: [
+        {
+          id: "c",
+          provider: "anthropic",
+          method: "claude-cli" as const,
+          label: "Claude",
+          baseUrl: "",
+          credentialId: null,
+          apiVersion: "",
+        },
+      ],
+    }
+    await saveSettingsPatch(
+      { ai: projectAiConnections(next) },
+      { expectedAi: ai.connectionSettings },
+    )
+    const saved = (await loadSettings()).ai.connectionSettings
+    expect(saved?.connections).toEqual(next.connections)
+  })
+
   it("keeps unknown settings keys, including nested ones, when another setting is saved", async () => {
     store.set(
       "amby:g:" + SETTINGS_FILE,

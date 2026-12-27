@@ -83,7 +83,7 @@ Where things are. How they work, the rules and the traps: [details](details/MAP.
 
 - [presets.ts](presets.ts), [use-presets.ts](use-presets.ts), [starter-presets.ts](starter-presets.ts), [preset-migration.ts](preset-migration.ts), [preset-name-dialog.tsx](preset-name-dialog.tsx) — Presets of the vault
 - [modules.ts](modules.ts), [module-lifecycle.ts](module-lifecycle.ts), [supernotes-module.ts](supernotes-module.ts), [workspace-config-events.ts](workspace-config-events.ts) — Built-in modules, switching them, changes of the settings file
-- [settings-dialog.tsx](settings-dialog.tsx), [settings-navigation.ts](settings-navigation.ts), [models-manager.tsx](models-manager.tsx) — Settings window, opening a section, AI models
+- [settings-dialog.tsx](settings-dialog.tsx), [settings-navigation.ts](settings-navigation.ts) — Settings window, opening a section
 - [keyboard-shortcuts.ts](keyboard-shortcuts.ts), [theme-application.ts](theme-application.ts), [theme-library-migration.ts](theme-library-migration.ts) — Shortcuts, applying a theme
 
 **Properties, tags and text**

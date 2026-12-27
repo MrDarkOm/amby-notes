@@ -36,7 +36,12 @@ import type { ActivityButton, PanelId, Side } from "./panel-registry"
 import type { Preset } from "./presets"
 import type { AiConfig, AiFamily } from "@/lib/ai"
 import { findProvider, type AiModel, type AiSettings } from "./ai/providers"
-import { projectAiConnections, readAiConnections, serializeAiSettings } from "./ai/connections"
+import {
+  NO_AI_CONNECTIONS,
+  projectAiConnections,
+  readAiConnections,
+  serializeAiSettings,
+} from "./ai/connections"
 export { AI_PROVIDERS, findProvider, type AiModel, type AiSettings } from "./ai/providers"
 import i18n, { isLanguageCode, type LanguageCode } from "@/lib/i18n"
 import { isThemeId, migrateThemeId, type ThemeDefinition } from "@/lib/themes"
@@ -286,21 +291,11 @@ export function modelSupportsTools(model: AiModel): boolean {
   return model.supportsTools !== false
 }
 
-/** No connections until the connections file exists. */
-export const DEFAULT_AI: AiSettings = { models: [], activeModelId: null }
-
-/** A fresh blank model entry (used by the "add model" button). */
-export function blankModel(): AiModel {
-  return {
-    id: crypto.randomUUID(),
-    label: i18n.t("workspace.newModel"),
-    provider: "ollama",
-    model: "llama3.2",
-    baseUrl: "",
-    credentialId: null,
-    apiVersion: "",
-  }
-}
+/**
+ * No connections until the connections file exists. It still carries `connectionSettings`: that is
+ * what the settings screen edits, and only those are saved, so without it nothing could be added.
+ */
+export const DEFAULT_AI: AiSettings = projectAiConnections(NO_AI_CONNECTIONS)
 
 // ── App preferences (the user-facing Settings screen) ───────────────────────
 

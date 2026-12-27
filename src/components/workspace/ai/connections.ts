@@ -41,6 +41,14 @@ export interface AiConnectionsSettings {
   baseModelId?: string | null
 }
 
+/** What the settings hold until the first connection is added and its file is written. */
+export const NO_AI_CONNECTIONS: AiConnectionsSettings = {
+  version: AI_CONNECTIONS_VERSION,
+  connections: [],
+  models: [],
+  activeModelId: null,
+}
+
 /** Only explicitly implemented transports are offered. Local servers use HTTP. */
 export const AI_CONNECTION_PROVIDERS = AI_PROVIDERS.filter(
   (provider) => provider.id !== "codex" && provider.id !== "claude-code",

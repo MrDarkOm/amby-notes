@@ -31,7 +31,6 @@ import {
   updateModuleSettings,
   type AiSettings,
 } from "../app-config"
-import { ModelsManager } from "../models-manager"
 import { ConnectionsManager } from "../ai/connections-manager"
 import { projectAiConnections, type AiConnectionsSettings } from "../ai/connections"
 import { isModuleAvailable, MODULE_REGISTRY, type ModuleDef } from "../modules"
@@ -264,13 +263,6 @@ function AiTab() {
       .catch(() => setLoadError(true))
   }, [])
 
-  const update = (next: AiSettings) => {
-    setAi(next)
-    // The failed save is already reported by the settings window (emitSettingsSaveError); nothing
-    // more to do here.
-    void saveSettingsPatch({ ai: next }).catch(() => {})
-  }
-
   const commitConnections = async (
     next: AiConnectionsSettings,
     expected: AiConnectionsSettings,
@@ -293,8 +285,6 @@ function AiTab() {
             return saved.connectionSettings ?? null
           }}
         />
-      ) : ai ? (
-        <ModelsManager ai={ai} onChange={update} />
       ) : null}
     </div>
   )
