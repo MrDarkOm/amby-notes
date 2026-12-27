@@ -2506,6 +2506,10 @@ export const de = {
       moveKept: "Alles ist an seinem Platz geblieben.",
       moveNameTaken:
         "Am Zielort gibt es bereits ein Element mit diesem Namen. Alles ist an seinem Platz geblieben.",
+      moveHeld:
+        "Ein nicht abgeschlossener Vorgang hält es fest, deshalb blieb es, wo es war. Versuche die Wiederherstellung im Archiv erneut.",
+      moveNoAccess:
+        "Kein Zugriff: Es blieb, wo es war. Prüfe die Berechtigungen und versuche es erneut.",
       movePartial: "Einiges ist bereits verschoben, der Rest ist an seinem Platz geblieben.",
       deleteHeld:
         "Eine unvollendete Aktion hält es fest, daher blieb es, wo es war. Wiederholen Sie die Wiederherstellung im Archiv.",
@@ -2634,6 +2638,7 @@ export const de = {
   noteNotices: {
     deleteFailedTitle: "Die Notiz wurde nicht gelöscht",
     archiveFailedTitle: "Die Notiz wurde nicht ins Archiv verschoben",
+    moveFailedTitle: "Die Notiz wurde nicht verschoben",
     closeNote: "Notiz schließen",
     recovery: {
       writeFailedTitle: "Die Absturzsicherung wurde nicht geschrieben",

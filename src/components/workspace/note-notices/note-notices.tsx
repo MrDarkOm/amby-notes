@@ -75,6 +75,7 @@ function NoteNoticesOf({
   const draftOffer = useNoteNoticesStore((state) => state.draftOffers[document.id])
   const revision = useDocStore((state) => state.openDocs[document.id]?.revision)
   const deleteRefused = useNoteNoticesStore((state) => state.deleteRefused[document.id])
+  const moveRefused = useNoteNoticesStore((state) => state.moveRefused[document.id])
   const restored = useNoteNoticesStore((state) =>
     relative ? state.restored.includes(relative) : false,
   )
@@ -436,6 +437,30 @@ function NoteNoticesOf({
                 {t("common.close")}
               </Button>
             </>
+          }
+        />
+      ),
+    })
+  }
+  if (moveRefused) {
+    notices.push({
+      id: "move-refused",
+      card: (
+        <Card
+          key="move-refused"
+          testId="note-notice-move-refused"
+          level="warning"
+          title={t("noteNotices.moveFailedTitle")}
+          lines={[t(moveRefused.lineKey)]}
+          actions={
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => useNoteNoticesStore.getState().setMoveRefused(document.id, null)}
+            >
+              {t("common.close")}
+            </Button>
           }
         />
       ),

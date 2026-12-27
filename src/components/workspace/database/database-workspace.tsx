@@ -59,6 +59,7 @@ import { useSelectedView } from "./use-selected-view"
 import { useViewDisplayModes } from "./use-view-display-modes"
 import { useToolbarLayout } from "./use-toolbar-layout"
 import { operationErrorText } from "@/lib/operation-errors"
+import { archiveOfferOf } from "../file-actions/delete-refusal"
 import { useRecoveryHold } from "./recovery-hold"
 import { RecoveryHoldNotice } from "./recovery-hold-notice"
 import { useDatabaseHistory } from "./use-database-history"
@@ -192,6 +193,15 @@ export function DatabaseWorkspace({
   })
   const [mutationBusy, setMutationBusy] = React.useState(false)
   const [mutationError, setMutationError] = React.useState<string | null>(null)
+  // The archive offered for rows the trash refused; it goes with its own message only.
+  const [trashOffer, setTrashOffer] = React.useState<{
+    text: string
+    archive: () => Promise<void>
+  } | null>(null)
+  const sayRowError = React.useCallback((message: string, archive?: () => Promise<void>) => {
+    setMutationError(message)
+    setTrashOffer(archive ? { text: message, archive } : null)
+  }, [])
   // A remembered view that no longer exists (deleted elsewhere) falls back to the first one.
   const viewId =
     (selectedViewId && database?.views.some((view) => view.viewId === selectedViewId)
@@ -564,6 +574,19 @@ export function DatabaseWorkspace({
     },
   })
 
+  async function archiveRefused() {
+    const offer = trashOffer
+    if (!offer) return
+    setTrashOffer(null)
+    setMutationError(null)
+    try {
+      await offer.archive()
+    } catch (error) {
+      sayRowError(operationErrorText(error), archiveOfferOf(error))
+    }
+    await retry()
+  }
+
   const {
     cardEdit,
     rowMenu,
@@ -573,6 +596,7 @@ export function DatabaseWorkspace({
     sortPromptOpen,
     setSortPromptOpen,
   } = useRowEditing({
+    onRowError: sayRowError,
     isDatabaseLocked,
     commitCell,
     pendingCells,
@@ -589,7 +613,6 @@ export function DatabaseWorkspace({
     vaultGeneration,
     rowActions,
     openRow,
-    setMutationError,
     displayRows,
     updateViewSettings,
     rowsProjected: propertyIds !== undefined,
@@ -907,7 +930,12 @@ export function DatabaseWorkspace({
               className="my-1 flex items-start gap-1.5 rounded-lg px-3 py-2 text-xs text-fg"
             >
               <NoticeLevelIcon level="warning" className="mt-px size-3.5 shrink-0" />
-              <span className="min-w-0">{mutationError}</span>
+              <span className="min-w-0 flex-1">{mutationError}</span>
+              {trashOffer?.text === mutationError && (
+                <Button size="sm" variant="outline" onClick={() => void archiveRefused()}>
+                  {t("workspace.archive")}
+                </Button>
+              )}
             </NoticeShell>
           )}
           <DatabaseViewContent
@@ -1201,7 +1229,7 @@ export function DatabaseWorkspace({
                                 ? (mode) => {
                                     closePeekAnimated(true)
                                     void Promise.resolve(base.onDeleteFile?.(mode)).catch((error) =>
-                                      setMutationError(operationErrorText(error)),
+                                      sayRowError(operationErrorText(error), archiveOfferOf(error)),
                                     )
                                   }
                                 : undefined,

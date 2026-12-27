@@ -2476,6 +2476,9 @@ export const it = {
       moveKept: "Tutto è rimasto dov'era.",
       moveNameTaken:
         "Nella destinazione c'è già un elemento con questo nome. Tutto è rimasto dov'era.",
+      moveHeld:
+        "Un’operazione non terminata lo trattiene, quindi è rimasto dov’era. Riprova il ripristino nell’archivio.",
+      moveNoAccess: "Accesso negato: è rimasto dov’era. Controlla i permessi e riprova.",
       movePartial: "Alcuni sono già stati spostati, gli altri sono rimasti dove erano.",
       deleteHeld:
         "Un'operazione incompleta lo trattiene, quindi è rimasto dov'era. Riprova il ripristino nell'archivio.",
@@ -2606,6 +2609,7 @@ export const it = {
   noteNotices: {
     deleteFailedTitle: "La nota non è stata eliminata",
     archiveFailedTitle: "La nota non è stata spostata nell'archivio",
+    moveFailedTitle: "La nota non è stata spostata",
     closeNote: "Chiudi nota",
     recovery: {
       writeFailedTitle: "La copia di sicurezza anti-crash non è stata scritta",

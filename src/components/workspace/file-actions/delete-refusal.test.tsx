@@ -140,6 +140,29 @@ describe("where a refused deletion is said", () => {
     expect(tree()).toBeNull()
   })
 
+  it("hands the refusal of the archive offer back to the database too", async () => {
+    useSettingsStore.setState({
+      prefs: { ...DEFAULT_PREFS, files: { ...DEFAULT_PREFS.files, deleteMode: "system" } },
+    })
+    deleteItem.mockRejectedValue(refused("trashUnavailable"))
+    archiveItem.mockRejectedValue(refused("permissionDenied"))
+    const { result } = setup()
+    const deletion = result.current.handleDeleteFile("n1", "delete", "caller")
+    await waitFor(() => expect(result.current.deleteConfirmationDialog).not.toBeNull())
+    let refusal: Awaited<typeof deletion>
+    await act(async () => {
+      result.current.deleteConfirmationDialog?.props.onConfirm(false)
+      refusal = await deletion
+    })
+    let second: unknown
+    await act(async () => {
+      second = await refusal?.retryArchive?.()
+    })
+    expect(second).toMatchObject({ lineKey: "notices.tree.deleteNoAccess" })
+    expect(tree()).toBeNull()
+    expect(card()).toBeUndefined()
+  })
+
   it("shows the card of the note, and lets it be closed", async () => {
     useNoteNoticesStore.getState().setDeleteRefused("n1", {
       titleKey: "workspace.deleteManyFailed",

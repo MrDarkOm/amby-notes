@@ -2412,6 +2412,9 @@ export const en = {
       moveKept: "Everything stayed where it was.",
       moveNameTaken:
         "The destination already has an item with this name. Everything stayed where it was.",
+      moveHeld:
+        "An unfinished operation holds it, so it stayed where it was. Try the recovery again in the archive.",
+      moveNoAccess: "No access: it stayed where it was. Check the permissions and try again.",
       movePartial: "Some are already moved, the rest stayed where they were.",
       deleteHeld:
         "An unfinished operation holds it, so it stayed where it was. Try the recovery again in the archive.",
@@ -2532,6 +2535,7 @@ export const en = {
   noteNotices: {
     deleteFailedTitle: "The note was not deleted",
     archiveFailedTitle: "The note was not moved to the archive",
+    moveFailedTitle: "The note was not moved",
     closeNote: "Close note",
     recovery: {
       writeFailedTitle: "The crash safety copy was not written",

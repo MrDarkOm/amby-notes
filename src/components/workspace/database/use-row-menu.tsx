@@ -7,6 +7,7 @@ import type { RowMenuModel } from "./row-menu"
 import type { RowReorderConfig } from "./table-view"
 import { moveRowInOrder, type RowDropPlacement } from "./row-order"
 import { operationErrorCode, operationErrorText } from "@/lib/operation-errors"
+import { archiveOfferOf } from "../file-actions/delete-refusal"
 
 /** What the workspace lends a database for the pages it holds: favourites, windows, delete, move. */
 export interface DatabaseRowActions {
@@ -34,7 +35,8 @@ interface UseRowMenuOptions {
   onRenameRow?: (rowId: string, name: string) => Promise<RenameOutcome | void> | void
   /** Reloads the rows after a page was added, renamed, moved or removed. */
   refresh: () => void
-  onError?: (message: string) => void
+  /** `archive` is offered when the trash refused and the archive would take the pages. */
+  onError?: (message: string, archive?: () => Promise<void>) => void
   renderProperties?: (row: DatabaseRow) => React.ReactNode
 }
 
@@ -64,7 +66,7 @@ export function useRowMenu({
   const fail = React.useCallback(
     (event: string, error: unknown) => {
       logger.error(event, { databaseId, error })
-      latest.current.onError?.(operationErrorText(error))
+      latest.current.onError?.(operationErrorText(error), archiveOfferOf(error))
     },
     [databaseId],
   )
@@ -219,7 +221,7 @@ export function useDeleteRows({
   actions?: DatabaseRowActions
   locked: boolean
   refresh: () => void
-  onError?: (message: string) => void
+  onError?: (message: string, archive?: () => Promise<void>) => void
 }): ((noteIds: string[]) => Promise<void>) | undefined {
   const onDeleteMany = actions?.onDeleteMany
   return React.useMemo(
@@ -233,7 +235,7 @@ export function useDeleteRows({
               logger.warn("database.delete_rows_failed", {
                 failureCode: operationErrorCode(error),
               })
-              onError?.(operationErrorText(error))
+              onError?.(operationErrorText(error), archiveOfferOf(error))
             }
             // Also after a refusal: a part of the rows may be gone.
             refresh()

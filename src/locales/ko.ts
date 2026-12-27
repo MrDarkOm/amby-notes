@@ -2406,6 +2406,9 @@ export const ko = {
       moveKept: "모든 항목이 원래 위치에 그대로 있습니다.",
       moveNameTaken:
         "대상 위치에 같은 이름의 항목이 이미 있습니다. 모든 항목이 원래 위치에 그대로 있습니다.",
+      moveHeld:
+        "완료되지 않은 작업이 붙잡고 있어 원래 위치에 남았습니다. 보관함에서 복구를 다시 시도하세요.",
+      moveNoAccess: "접근 권한이 없어 원래 위치에 남았습니다. 권한을 확인한 뒤 다시 시도하세요.",
       movePartial: "일부는 이미 이동되었고, 나머지는 원래 위치에 있습니다.",
       deleteHeld:
         "완료되지 않은 작업이 붙잡고 있어 그대로 남았습니다. 보관함에서 복구를 다시 시도하세요.",
@@ -2524,6 +2527,7 @@ export const ko = {
   noteNotices: {
     deleteFailedTitle: "노트가 삭제되지 않았습니다",
     archiveFailedTitle: "노트가 보관함으로 이동되지 않았습니다",
+    moveFailedTitle: "노트가 이동되지 않았습니다",
     closeNote: "노트 닫기",
     recovery: {
       writeFailedTitle: "비정상 종료 대비 복구본을 쓰지 못했습니다",

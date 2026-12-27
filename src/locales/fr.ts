@@ -2494,6 +2494,10 @@ export const fr = {
       moveKept: "Tout est resté à sa place.",
       moveNameTaken:
         "La destination contient déjà un élément portant ce nom. Tout est resté à sa place.",
+      moveHeld:
+        "Une opération inachevée le retient, il est donc resté à sa place. Relancez la récupération dans les archives.",
+      moveNoAccess:
+        "Accès refusé : il est resté à sa place. Vérifiez les autorisations et réessayez.",
       movePartial: "Certains sont déjà déplacés, les autres sont restés à leur place.",
       deleteHeld:
         "Une opération inachevée le retient, il est donc resté à sa place. Relancez la récupération dans l'archive.",
@@ -2625,6 +2629,7 @@ export const fr = {
   noteNotices: {
     deleteFailedTitle: "La note n'a pas été supprimée",
     archiveFailedTitle: "La note n'a pas été archivée",
+    moveFailedTitle: "La note n’a pas été déplacée",
     closeNote: "Fermer la note",
     recovery: {
       writeFailedTitle: "La copie de sécurité en cas de plantage n’a pas été écrite",

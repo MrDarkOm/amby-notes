@@ -2469,6 +2469,9 @@ export const pl = {
       moveKept: "Wszystko zostało na swoim miejscu.",
       moveNameTaken:
         "W miejscu docelowym jest już element o tej nazwie. Wszystko zostało na swoim miejscu.",
+      moveHeld:
+        "Wstrzymuje go niedokończona operacja, więc został na miejscu. Spróbuj ponownie odzyskać go w archiwum.",
+      moveNoAccess: "Brak dostępu: został na miejscu. Sprawdź uprawnienia i spróbuj ponownie.",
       movePartial: "Część została już przeniesiona, reszta została na miejscu.",
       deleteHeld:
         "Wstrzymuje to nieukończona operacja, więc pozostało na miejscu. Ponów odzyskiwanie w archiwum.",
@@ -2604,6 +2607,7 @@ export const pl = {
   noteNotices: {
     deleteFailedTitle: "Notatka nie została usunięta",
     archiveFailedTitle: "Notatka nie została przeniesiona do archiwum",
+    moveFailedTitle: "Notatka nie została przeniesiona",
     closeNote: "Zamknij notatkę",
     recovery: {
       writeFailedTitle: "Nie zapisano kopii awaryjnej",

@@ -1,6 +1,7 @@
 "use client"
 
 import { refusalError } from "./file-actions/delete-refusal"
+import { moveRefusalError, type MoveRefusal } from "./file-actions/move-refusal"
 import { isMobileShell } from "@/lib/platform"
 import { visibleDocumentLayer } from "./layer-documents"
 import { projectBundleFolders } from "./tree/bundle-folders"
@@ -785,7 +786,11 @@ export function WorkspaceOrchestration() {
       },
       // An attached database is the folder of its note; a standalone one is its own folder item.
       onMoveToDatabase: async (noteId, target) => {
-        await handleMoveItem([noteId], target.attachedNoteId ?? target.databaseId)
+        let refusal: MoveRefusal | undefined
+        await handleMoveItem([noteId], target.attachedNoteId ?? target.databaseId, (failed) => {
+          refusal = failed
+        })
+        if (refusal) throw moveRefusalError(refusal)
       },
     }),
     [

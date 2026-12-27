@@ -44,7 +44,8 @@ interface UseRowEditingParams {
   vaultGeneration: number | null
   rowActions: DatabaseRowActions | undefined
   openRow: (row: DatabaseRow) => void
-  setMutationError: React.Dispatch<React.SetStateAction<string | null>>
+  /** A row action that did not happen, with the archive offer of a refused deletion. */
+  onRowError: (message: string, archive?: () => Promise<void>) => void
   displayRows: DatabaseRow[]
   /** The loaded rows carry only some values: peek and the row menu reload one in full. */
   rowsProjected?: boolean
@@ -68,7 +69,7 @@ export function useRowEditing({
   vaultGeneration,
   rowActions,
   openRow,
-  setMutationError,
+  onRowError,
   displayRows,
   updateViewSettings,
   rowsProjected = false,
@@ -147,14 +148,14 @@ export function useRowEditing({
     openRow,
     onRenameRow,
     refresh: retry,
-    onError: setMutationError,
+    onError: onRowError,
     renderProperties: renderRowProperties,
   })
   const deleteRows = useDeleteRows({
     actions: rowActions,
     locked: isDatabaseLocked,
     refresh: retry,
-    onError: setMutationError,
+    onError: onRowError,
   })
   const [sortPromptOpen, setSortPromptOpen] = React.useState(false)
   const sorted = viewSettings.sorts.length > 0

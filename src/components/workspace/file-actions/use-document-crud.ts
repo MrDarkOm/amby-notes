@@ -242,7 +242,12 @@ export function useDocumentCrud({
             params: refusal.params,
             lineKey: refusal.lineKey,
             ...(refusal.retryArchive
-              ? { action: { labelKey: "workspace.archive", run: refusal.retryArchive } }
+              ? {
+                  action: {
+                    labelKey: "workspace.archive",
+                    run: async () => void (await refusal.retryArchive?.()),
+                  },
+                }
               : {}),
           })
         }
@@ -455,9 +460,8 @@ export function useDocumentCrud({
               // The archive is offered only when it helps with everything that is left.
               ...(lineKey === "operationErrors.trashUnavailable"
                 ? {
-                    retryArchive: async () => {
-                      await handleDeleteFilesRef.current?.(failedIds, "archive", from)
-                    },
+                    retryArchive: async () =>
+                      handleDeleteFilesRef.current?.(failedIds, "archive", from),
                   }
                 : {}),
             },

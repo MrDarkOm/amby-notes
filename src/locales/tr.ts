@@ -2424,6 +2424,9 @@ export const tr = {
       moveFailedMany: "Seçilen {{count}} öğe taşınamadı",
       moveKept: "Her şey olduğu yerde kaldı.",
       moveNameTaken: "Hedefte bu ada sahip bir öğe zaten var. Her şey olduğu yerde kaldı.",
+      moveHeld:
+        "Tamamlanmamış bir işlem onu tutuyor, bu yüzden yerinde kaldı. Arşivde kurtarmayı yeniden deneyin.",
+      moveNoAccess: "Erişim yok: yerinde kaldı. İzinleri kontrol edip yeniden deneyin.",
       movePartial: "Bazıları zaten taşındı, geri kalanı olduğu yerde kaldı.",
       deleteHeld:
         "Tamamlanmamış bir işlem onu tutuyor, bu yüzden yerinde kaldı. Kurtarmayı arşivde yeniden deneyin.",
@@ -2547,6 +2550,7 @@ export const tr = {
   noteNotices: {
     deleteFailedTitle: "Not silinmedi",
     archiveFailedTitle: "Not arşive taşınmadı",
+    moveFailedTitle: "Not taşınmadı",
     closeNote: "Notu kapat",
     recovery: {
       writeFailedTitle: "Çökmeye karşı güvenlik kopyası yazılamadı",

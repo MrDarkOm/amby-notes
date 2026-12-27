@@ -2442,6 +2442,10 @@ export const ja = {
       moveFailedMany: "選択した{{count}}件を移動できませんでした",
       moveKept: "すべて元の場所のままです。",
       moveNameTaken: "移動先に同じ名前の項目がすでにあります。すべて元の場所のままです。",
+      moveHeld:
+        "未完了の操作が保持しているため、元の場所に残っています。アーカイブで復旧をもう一度お試しください。",
+      moveNoAccess:
+        "アクセスできないため、元の場所に残っています。権限を確認してもう一度お試しください。",
       movePartial: "一部はすでに移動されており、残りは元の場所のままです。",
       deleteHeld:
         "未完了の操作が保持しているため、そのまま残っています。アーカイブで復元をもう一度お試しください。",
@@ -2559,6 +2563,7 @@ export const ja = {
   noteNotices: {
     deleteFailedTitle: "ノートは削除されませんでした",
     archiveFailedTitle: "ノートはアーカイブに移動されませんでした",
+    moveFailedTitle: "ノートは移動されませんでした",
     closeNote: "ノートを閉じる",
     recovery: {
       writeFailedTitle: "クラッシュ対策のコピーを書き込めませんでした",

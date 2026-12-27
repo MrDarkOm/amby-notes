@@ -1,4 +1,5 @@
 import type { DeleteOrigin } from "../file-actions/delete-refusal"
+import type { MoveFrom } from "../file-actions/move-refusal"
 import { findDocumentDatabaseLayer } from "../database/document-database-layer"
 import type { RenameOutcome } from "../file-actions/rename-outcome"
 import type { DeleteMode } from "../file-actions/use-document-crud"
@@ -114,7 +115,11 @@ interface UsePaneEditorPropsParams {
   handleOpenInNewTab: (fileId: string) => Promise<void>
   nestedNotesPlacements: Record<string, NestedNotesPlacement>
   setNestedNotesPlacement: (id: string, placement: NestedNotesPlacement) => void
-  handleMoveItem: (sourceIds: string[], targetId: string | null) => Promise<MoveOutcome>
+  handleMoveItem: (
+    sourceIds: string[],
+    targetId: string | null,
+    from?: MoveFrom,
+  ) => Promise<MoveOutcome>
   handleNewFolderIn: (parentId: string | null, requestedName?: string) => Promise<void>
   handleMergeFile: (sourceId: string, targetId: string) => Promise<void>
   handleDeleteFile: (id: string, mode?: DeleteMode, from?: DeleteOrigin) => Promise<unknown>
@@ -485,7 +490,7 @@ export function usePaneEditorProps({
       onOpenNestedNoteInNewTab: handleOpenInNewTab,
       onMoveFile:
         doc && !treeItem?.bundleMember
-          ? (targetFolderId: string | null) => handleMoveItem([doc.id], targetFolderId)
+          ? (targetFolderId: string | null) => handleMoveItem([doc.id], targetFolderId, "note")
           : undefined,
       onCreateFolder:
         doc && vault
@@ -690,7 +695,7 @@ export function usePaneEditorProps({
                     onOpenInNewTab: () => handleOpenInNewTab(peekDoc.id),
                     onMoveFile: !peekTreeItem?.bundleMember
                       ? (targetFolderId: string | null) =>
-                          handleMoveItem([peekDoc.id], targetFolderId)
+                          handleMoveItem([peekDoc.id], targetFolderId, "note")
                       : undefined,
                     onCreateFolder: vault
                       ? (parentId: string | null, name: string) => handleNewFolderIn(parentId, name)

@@ -2469,6 +2469,9 @@ export const ptBR = {
       moveFailedMany: "Não foi possível mover os {{count}} itens selecionados",
       moveKept: "Tudo permaneceu onde estava.",
       moveNameTaken: "O destino já tem um item com esse nome. Tudo permaneceu onde estava.",
+      moveHeld:
+        "Uma operação não concluída o retém, por isso ficou onde estava. Tente a recuperação novamente no arquivo.",
+      moveNoAccess: "Sem acesso: ficou onde estava. Verifique as permissões e tente novamente.",
       movePartial: "Alguns já foram movidos e o restante permaneceu onde estava.",
       deleteHeld:
         "Uma operação inacabada está retendo o item, por isso ele continua onde estava. Tente a recuperação novamente no arquivo morto.",
@@ -2597,6 +2600,7 @@ export const ptBR = {
   noteNotices: {
     deleteFailedTitle: "A nota não foi excluída",
     archiveFailedTitle: "A nota não foi movida para o arquivo morto",
+    moveFailedTitle: "A nota não foi movida",
     closeNote: "Fechar nota",
     recovery: {
       writeFailedTitle: "A cópia de segurança contra falhas não foi gravada",

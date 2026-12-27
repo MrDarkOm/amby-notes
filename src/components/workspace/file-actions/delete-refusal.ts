@@ -12,7 +12,7 @@ export interface DeleteRefusal {
   params?: Record<string, unknown>
   lineKey: string
   /** Offered when the system trash took nothing and the archive would. */
-  retryArchive?: () => void | Promise<void>
+  retryArchive?: () => Promise<DeleteRefusal | undefined>
 }
 
 /** Where the person asked: the tree has its line, the note its card, any other caller shows it itself. */
@@ -29,9 +29,24 @@ export function refusalLineKey(codes: string[], total: number): string {
   return codes.length < total ? "notices.tree.deleteLine" : "notices.tree.moveKept"
 }
 
+/** A refusal told as text, which can still offer the archive. */
+class DeleteRefusedError extends ShownError {
+  constructor(readonly refusal: DeleteRefusal) {
+    super(`${i18n.t(refusal.titleKey, refusal.params ?? {})} ${i18n.t(refusal.lineKey)}`)
+  }
+}
+
 /** The refusal as one message, for a caller that shows failures as text. */
 export function refusalError(refusal: DeleteRefusal): ShownError {
-  return new ShownError(
-    `${i18n.t(refusal.titleKey, refusal.params ?? {})} ${i18n.t(refusal.lineKey)}`,
-  )
+  return new DeleteRefusedError(refusal)
+}
+
+/** The archive offer carried by such an error; running it throws again when the archive refuses too. */
+export function archiveOfferOf(error: unknown): (() => Promise<void>) | undefined {
+  const retry = error instanceof DeleteRefusedError ? error.refusal.retryArchive : undefined
+  if (!retry) return undefined
+  return async () => {
+    const refusal = await retry()
+    if (refusal) throw refusalError(refusal)
+  }
 }

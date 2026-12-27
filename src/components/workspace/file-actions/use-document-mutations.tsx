@@ -50,6 +50,8 @@ import { concatTreePatches } from "../tree-patch"
 import { beginLocalTreeMutation, recordLocalTreePaths } from "../watcher-tree-reconciliation"
 import type { MarkdownAutosaveActions, UseFileActionsParams } from "./types"
 import type { RenameOutcome } from "./rename-outcome"
+import { moveRefusalLineKey, type MoveFrom, type MoveRefusal } from "./move-refusal"
+import { useNoteNoticesStore } from "../note-notices/use-note-notices-store"
 import { dispatchArchiveChanged } from "../use-archive-tree-refresh"
 import { announceUndoable, registerUndoApplier, type UndoOutcome } from "./undo-operation"
 
@@ -292,7 +294,11 @@ export function useDocumentMutations({
     [handleApplyMutation, patchDoc, setTabs, treeItems, vault],
   )
   const handleMoveItem = React.useCallback(
-    async (sourceIds: string[], targetId: string | null): Promise<MoveOutcome> => {
+    async (
+      sourceIds: string[],
+      targetId: string | null,
+      from: MoveFrom = "tree",
+    ): Promise<MoveOutcome> => {
       if (!vault) return "skipped"
       const uniqueSourceIds = [...new Set(sourceIds)]
       const selectedSources = uniqueSourceIds
@@ -373,6 +379,9 @@ export function useDocumentMutations({
         else void refreshTree()
       }
 
+      // Said once, until the next attempt.
+      for (const { source } of sourceEntries)
+        useNoteNoticesStore.getState().setMoveRefused(source.id, null)
       const results: FsMutationResult[] = []
       const finishLocalMutation = beginLocalTreeMutation()
       try {
@@ -472,30 +481,27 @@ export function useDocumentMutations({
           restoreTree()
         }
         console.error("Failed to move item:", error)
-        // Said under the tree, where the note was dragged; the cause stays in the log (docs/notices.md, section 10).
-        const moved = results.length > 0
-        const lineKey = moved
-          ? "notices.tree.movePartial"
-          : operationErrorCode(error) === "alreadyExists"
-            ? "notices.tree.moveNameTaken"
-            : "notices.tree.moveKept"
-        useTreeMessageStore.getState().show(
+        // Said where it was asked for; the cause stays in the log (docs/notices.md, section 10).
+        const lineKey = moveRefusalLineKey(operationErrorCode(error), results.length > 0)
+        const refusal: MoveRefusal =
           sourceEntries.length === 1
             ? {
-                id: "move-failed",
-                level: "warning",
                 titleKey: "notices.tree.moveFailed",
                 params: { name: sourceEntries[0].source.name },
                 lineKey,
               }
             : {
-                id: "move-failed",
-                level: "warning",
                 titleKey: "notices.tree.moveFailedMany",
                 params: { count: sourceEntries.length },
                 lineKey,
-              },
-        )
+              }
+        if (typeof from === "function") from(refusal)
+        else if (from === "note") {
+          for (const { source } of sourceEntries)
+            useNoteNoticesStore.getState().setMoveRefused(source.id, refusal)
+        } else {
+          useTreeMessageStore.getState().show({ id: "move-failed", level: "warning", ...refusal })
+        }
         return "failed"
       } finally {
         finishLocalMutation()
