@@ -10,6 +10,8 @@ afterEach(cleanup)
 const args: DocumentMenuArgs = {
   hasDocument: true,
   activeLayer: "database",
+  databasesEnabled: true,
+  linkedLayers: { note: true, canvas: true, sketch: false, database: true },
   docId: "db",
   docPath: "/v/Tasks",
   isLocked: true,
@@ -36,7 +38,7 @@ const ids = (over: Partial<DocumentMenuArgs>) =>
     .result.current.flat()
     .map((item) => item.id)
 
-const REFUSED = ["move", "merge", "rename", "archive", "delete"]
+const REFUSED = ["move", "merge", "rename", "archive", "delete", "add-layer", "remove-layer"]
 const KEPT = ["favorite", "open-in-new-tab", "copy-path", "export", "show-in-explorer"]
 
 describe("the page menu of a held database", () => {

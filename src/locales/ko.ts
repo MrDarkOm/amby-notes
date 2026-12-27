@@ -2404,6 +2404,9 @@ export const ko = {
       moveFailed: "“{{name}}”을(를) 이동할 수 없습니다",
       moveFailedMany: "선택한 {{count}}개를 이동할 수 없습니다",
       renameFailed: "“{{name}}”의 이름을 바꿀 수 없습니다",
+      layerFailed: "“{{name}}”의 레이어를 변경할 수 없습니다",
+      layerHeld:
+        "완료되지 않은 작업이 이 데이터베이스를 붙잡고 있어 아무것도 바뀌지 않았습니다. 보관함에서 복구를 다시 시도하세요.",
       moveKept: "모든 항목이 원래 위치에 그대로 있습니다.",
       moveNameTaken:
         "대상 위치에 같은 이름의 항목이 이미 있습니다. 모든 항목이 원래 위치에 그대로 있습니다.",

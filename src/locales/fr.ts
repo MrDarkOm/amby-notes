@@ -2492,6 +2492,9 @@ export const fr = {
       moveFailed: "Impossible de déplacer « {{name}} »",
       moveFailedMany: "Impossible de déplacer les {{count}} éléments sélectionnés",
       renameFailed: "Impossible de renommer « {{name}} »",
+      layerFailed: "Impossible de modifier les calques de « {{name}} »",
+      layerHeld:
+        "Une opération inachevée retient cette base de données, rien n’a donc été modifié. Relancez la récupération dans les archives.",
       moveKept: "Tout est resté à sa place.",
       moveNameTaken:
         "La destination contient déjà un élément portant ce nom. Tout est resté à sa place.",

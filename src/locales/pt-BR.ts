@@ -2468,6 +2468,9 @@ export const ptBR = {
       moveFailed: "Não foi possível mover “{{name}}”",
       moveFailedMany: "Não foi possível mover os {{count}} itens selecionados",
       renameFailed: "Não foi possível renomear “{{name}}”",
+      layerFailed: "Não foi possível alterar as camadas de “{{name}}”",
+      layerHeld:
+        "Uma operação não concluída retém este banco de dados, por isso nada foi alterado. Tente a recuperação novamente no arquivo.",
       moveKept: "Tudo permaneceu onde estava.",
       moveNameTaken: "O destino já tem um item com esse nome. Tudo permaneceu onde estava.",
       moveHeld:

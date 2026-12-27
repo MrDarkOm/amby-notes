@@ -2423,6 +2423,9 @@ export const tr = {
       moveFailed: "“{{name}}” taşınamadı",
       moveFailedMany: "Seçilen {{count}} öğe taşınamadı",
       renameFailed: "“{{name}}” yeniden adlandırılamadı",
+      layerFailed: "“{{name}}” katmanları değiştirilemedi",
+      layerHeld:
+        "Tamamlanmamış bir işlem bu veritabanını tutuyor, bu yüzden hiçbir şey değişmedi. Arşivde kurtarmayı yeniden deneyin.",
       moveKept: "Her şey olduğu yerde kaldı.",
       moveNameTaken: "Hedefte bu ada sahip bir öğe zaten var. Her şey olduğu yerde kaldı.",
       moveHeld:

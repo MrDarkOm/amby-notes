@@ -2474,6 +2474,9 @@ export const it = {
       moveFailed: "Impossibile spostare “{{name}}”",
       moveFailedMany: "Impossibile spostare i {{count}} elementi selezionati",
       renameFailed: "Impossibile rinominare «{{name}}»",
+      layerFailed: "Impossibile modificare i livelli di «{{name}}»",
+      layerHeld:
+        "Un’operazione non terminata trattiene questo database, quindi non è cambiato nulla. Riprova il ripristino nell’archivio.",
       moveKept: "Tutto è rimasto dov'era.",
       moveNameTaken:
         "Nella destinazione c'è già un elemento con questo nome. Tutto è rimasto dov'era.",

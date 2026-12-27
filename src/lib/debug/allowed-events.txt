@@ -201,6 +201,7 @@ index.load
 index.rebuild
 index.refresh
 index_update_failed
+layer.create_failed
 layer.set_primary
 layer.switch
 main_window_recreated

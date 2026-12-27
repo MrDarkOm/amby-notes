@@ -2467,6 +2467,9 @@ export const pl = {
       moveFailed: "Nie udało się przenieść „{{name}}”",
       moveFailedMany: "Nie udało się przenieść zaznaczonych elementów ({{count}})",
       renameFailed: "Nie udało się zmienić nazwy „{{name}}”",
+      layerFailed: "Nie udało się zmienić warstw „{{name}}”",
+      layerHeld:
+        "Niedokończona operacja wstrzymuje tę bazę danych, więc nic się nie zmieniło. Spróbuj ponownie odzyskać ją w archiwum.",
       moveKept: "Wszystko zostało na swoim miejscu.",
       moveNameTaken:
         "W miejscu docelowym jest już element o tej nazwie. Wszystko zostało na swoim miejscu.",

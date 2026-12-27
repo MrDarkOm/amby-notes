@@ -2482,6 +2482,9 @@ export const es = {
       moveFailed: "No se pudo mover “{{name}}”",
       moveFailedMany: "No se pudieron mover los {{count}} elementos seleccionados",
       renameFailed: "No se pudo cambiar el nombre de «{{name}}»",
+      layerFailed: "No se pudieron cambiar las capas de «{{name}}»",
+      layerHeld:
+        "Una operación sin terminar retiene esta base de datos, así que no se ha cambiado nada. Vuelve a intentar la recuperación en el archivo.",
       moveKept: "Todo se quedó donde estaba.",
       moveNameTaken:
         "En el destino ya hay un elemento con este nombre. Todo se quedó donde estaba.",

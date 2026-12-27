@@ -96,8 +96,19 @@ export interface DocumentMenuArgs {
   recoveryHeld?: boolean
 }
 
-/** Moving, merging (the source is archived), renaming and removing: the core refuses all of these. */
-const REFUSED_WHILE_HELD = new Set(["move", "merge", "rename", "archive", "delete"])
+/**
+ * Moving, merging (the source is archived), renaming, removing and changing layers: the core refuses
+ * all of these.
+ */
+const REFUSED_WHILE_HELD = new Set([
+  "move",
+  "merge",
+  "rename",
+  "archive",
+  "delete",
+  "add-layer",
+  "remove-layer",
+])
 
 /**
  * The note's "⋯" menu as groups of rows for the shared page header: the view modes and width, the

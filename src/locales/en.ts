@@ -2410,6 +2410,9 @@ export const en = {
       moveFailed: "Could not move “{{name}}”",
       moveFailedMany: "Could not move the {{count}} selected",
       renameFailed: "Could not rename “{{name}}”",
+      layerFailed: "Could not change the layers of “{{name}}”",
+      layerHeld:
+        "An unfinished operation holds this database, so nothing was changed. Try the recovery again in the archive.",
       moveKept: "Everything stayed where it was.",
       moveNameTaken:
         "The destination already has an item with this name. Everything stayed where it was.",

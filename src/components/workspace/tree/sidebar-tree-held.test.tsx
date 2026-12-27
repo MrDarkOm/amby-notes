@@ -79,6 +79,7 @@ const tree = () => (
     onRename={async () => ({ status: "renamed" })}
     onOpenInNewTab={() => {}}
     onCloneFile={() => {}}
+    onAttachLayer={() => {}}
   />
 )
 
@@ -106,6 +107,7 @@ describe("the menu of the tree for a held database", () => {
     await waitFor(() => expect(item("tree.rename")).toBeNull())
     expect(item("tree.archive")).toBeNull()
     expect(item("tree.delete")).toBeNull()
+    expect(item("tree.attach")).toBeNull()
     if (id !== "outer") expect(item("tree.openInNewTab")).not.toBeNull()
     if (id === "row") expect(item("tree.clone")).not.toBeNull()
   })
@@ -116,6 +118,7 @@ describe("the menu of the tree for a held database", () => {
     open(container, "free")
     await screen.findByRole("menu")
     expect(item("tree.delete")).not.toBeNull()
+    expect(item("tree.attach")).not.toBeNull()
     fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" })
     applyRecoveryIssues("/v", [])
     open(container, "row")

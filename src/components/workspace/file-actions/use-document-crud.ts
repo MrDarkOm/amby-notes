@@ -25,6 +25,7 @@ import { operationErrorCode } from "@/lib/operation-errors"
 import { useSettingsStore } from "../use-settings-store"
 import { useTreeMessageStore } from "../tree/use-tree-message-store"
 import { useNoteNoticesStore } from "../note-notices/use-note-notices-store"
+import { sayLayerRefusal } from "../layer-refusal"
 import { refusalLineKey, type DeleteOrigin, type DeleteRefusal } from "./delete-refusal"
 import { useDocStore, type Document } from "../use-doc-store"
 import { useTabsStore } from "../use-tabs-store"
@@ -699,7 +700,11 @@ export function useDocumentCrud({
       const canvasPath =
         findTreeItem(treeItems, canvasId)?.path ?? canvasId.replace(/^canvas:/u, "")
       try {
-        const result = await attachCanvasToNote(vault, canvasPath)
+        const result = await attachCanvasToNote(vault, canvasPath).catch((error: unknown) => {
+          const name = wsPathStem(canvasPath)
+          sayLayerRefusal(error, { from: "tree", id: canvasId, name })
+          throw error
+        })
         logger.info("file.attach_canvas", { canvasPath, primaryPath: result.primaryPath })
         if (!handleApplyMutation(result)) await refreshTreePaths(mutationPaths(result))
         setTabs((previous) =>
@@ -784,7 +789,11 @@ export function useDocumentCrud({
       const sketchPath =
         findTreeItem(treeItems, sketchId)?.path ?? sketchId.replace(/^sketch:/u, "")
       try {
-        const result = await attachSketchToNote(vault, sketchPath)
+        const result = await attachSketchToNote(vault, sketchPath).catch((error: unknown) => {
+          const name = wsPathStem(sketchPath)
+          sayLayerRefusal(error, { from: "tree", id: sketchId, name })
+          throw error
+        })
         logger.info("file.attach_sketch", { sketchPath, primaryPath: result.primaryPath })
         if (!handleApplyMutation(result)) await refreshTreePaths(mutationPaths(result))
         setTabs((previous) =>

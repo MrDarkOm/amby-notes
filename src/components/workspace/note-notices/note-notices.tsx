@@ -76,6 +76,7 @@ function NoteNoticesOf({
   const revision = useDocStore((state) => state.openDocs[document.id]?.revision)
   const deleteRefused = useNoteNoticesStore((state) => state.deleteRefused[document.id])
   const moveRefused = useNoteNoticesStore((state) => state.moveRefused[document.id])
+  const layerRefused = useNoteNoticesStore((state) => state.layerRefused[document.id])
   const restored = useNoteNoticesStore((state) =>
     relative ? state.restored.includes(relative) : false,
   )
@@ -458,6 +459,30 @@ function NoteNoticesOf({
               size="sm"
               variant="outline"
               onClick={() => useNoteNoticesStore.getState().setMoveRefused(document.id, null)}
+            >
+              {t("common.close")}
+            </Button>
+          }
+        />
+      ),
+    })
+  }
+  if (layerRefused) {
+    notices.push({
+      id: "layer-refused",
+      card: (
+        <Card
+          key="layer-refused"
+          testId="note-notice-layer-refused"
+          level="warning"
+          title={t(layerRefused.titleKey, layerRefused.params)}
+          lines={[t(layerRefused.lineKey)]}
+          actions={
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => useNoteNoticesStore.getState().setLayerRefused(document.id, null)}
             >
               {t("common.close")}
             </Button>

@@ -2504,6 +2504,9 @@ export const de = {
       moveFailed: "„{{name}}“ konnte nicht verschoben werden",
       moveFailedMany: "Die {{count}} ausgewählten Elemente konnten nicht verschoben werden",
       renameFailed: "„{{name}}“ konnte nicht umbenannt werden",
+      layerFailed: "Die Ebenen von „{{name}}“ konnten nicht geändert werden",
+      layerHeld:
+        "Ein nicht abgeschlossener Vorgang hält diese Datenbank fest, deshalb wurde nichts geändert. Versuche die Wiederherstellung im Archiv erneut.",
       moveKept: "Alles ist an seinem Platz geblieben.",
       moveNameTaken:
         "Am Zielort gibt es bereits ein Element mit diesem Namen. Alles ist an seinem Platz geblieben.",

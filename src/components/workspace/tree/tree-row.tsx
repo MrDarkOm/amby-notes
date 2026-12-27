@@ -277,6 +277,7 @@ export const TreeNode = React.memo(
     const databaseAvailable = canCreateDatabaseLayer && !layers.database
     const sketchAvailable = sketchEnabled && !layers.sketch
     const canAttach =
+      !held &&
       canAddLayers &&
       (Boolean(attachLooseVisual) ||
         (Boolean(onAttachLayer) &&
