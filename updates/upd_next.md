@@ -259,6 +259,8 @@
 - **AI on a new installation** — a model added in the settings is kept, and Claude Code and the ChatGPT sign-in are offered. Since 0.1.9 a profile without earlier AI settings showed the old models screen, and everything entered there was lost. That screen is removed.
 
 - **AI sign-in** — when signing in to or out of Claude Code or Codex fails, the message says so instead of "Could not load models". Cancelling a sign-in shows no error.
+
+- **Formatting toolbar** — its last button (AI) no longer hides under the icon rail on the right when the selected text is near the edge of the note.
 - **Menu items of plugins** — in the file tree they stand above the file actions, as in the menu of the open note; an item without an icon gets the puzzle.
 - **Focus and Escape** — the accent border on tabs, buttons, switches and selects appears only while you move with Tab. Escape closes the emoji and icon picker wherever the focus is.
 - **Phone** — databases are read-only, as planned, and a record opens as a page. Actions that did nothing or belong to the desktop are gone (new canvas, sketch or database, layers). The note text size setting now changes the note. Long menu rows wrap instead of being cut, and search has one clear button.

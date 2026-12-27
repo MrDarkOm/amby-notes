@@ -361,12 +361,15 @@ export function BubbleToolbar({
     if (e.key === "Escape") closePanel()
   }
 
-  // It starts at the left edge of the selection; where that would run it out of the window it
-  // ends at the right edge of the selection instead.
-  const overflows = left + measuredWidth > window.innerWidth - 8
+  // It starts at the left edge of the selection; where that would run it out of the window or
+  // under the icon rail on the right, which lies above it, it ends at the right edge of the
+  // selection instead.
+  const rail = document.querySelector('[data-activity-bar="right"]')?.getBoundingClientRect()
+  const limit = Math.min(window.innerWidth, rail?.width ? rail.left : window.innerWidth) - 8
+  const overflows = left + measuredWidth > limit
   const resolvedLeft = Math.max(
     8,
-    Math.min(overflows ? right - measuredWidth : left, window.innerWidth - measuredWidth - 8),
+    Math.min(overflows ? right - measuredWidth : left, limit - measuredWidth),
   )
 
   return (
