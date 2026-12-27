@@ -396,6 +396,11 @@ export function DatabaseWorkspace({
     setSearchQuery("")
     setSearchOpen(false)
   }, [databaseId])
+  // A closed search must not go on hiding rows: nothing on the page would say why.
+  const toggleSearch = () => {
+    if (searchOpen) setSearchQuery("")
+    setSearchOpen(!searchOpen)
+  }
 
   // Search and sorting are backend query inputs. Never filter or reorder only
   // the currently loaded page: doing so makes page counts and distant rows
@@ -923,7 +928,7 @@ export function DatabaseWorkspace({
                   sortButtonRef={sortButtonRef}
                   isCompactToolbar={isCompactToolbar}
                   searchOpen={searchOpen}
-                  setSearchOpen={setSearchOpen}
+                  onToggleSearch={toggleSearch}
                   settingsOpen={settingsOpen}
                   toggleSettings={toggleSettings}
                   filterCount={filterCount}
@@ -961,7 +966,9 @@ export function DatabaseWorkspace({
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    aria-label={searchQuery ? undefined : t("databaseWorkspace.closeSearch")}
+                    aria-label={
+                      searchQuery ? t("ai.attach.clearSearch") : t("databaseWorkspace.closeSearch")
+                    }
                     onClick={() => {
                       if (searchQuery) {
                         setSearchQuery("")

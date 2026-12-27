@@ -138,7 +138,7 @@ export function DatabasePropertyRow({
           }
         />
       </div>
-      <div className="min-h-8 min-w-0">
+      <div className="grid min-h-8 min-w-0 grid-cols-1 items-center">
         <DatabaseCell
           property={property}
           valuesJson={context.row.valuesJson}

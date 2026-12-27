@@ -84,6 +84,8 @@
 
 - **Settings and database details** — On clear glass the header of a table no longer looks like a dark band. The panel with row counts hides the rows under it, and Files properties show their name in the list of types. In sync settings “Switch on again” stands beside the switch and backups are at the bottom of the card. The menu of plugin actions for selected text opens under its button.
 
+- **Database search** — Closing the search in a database shows every row again. The table used to stay filtered with nothing on the page to say why. The button that empties the search field now has a name for screen readers, and labels and links in a row’s properties line up with their names.
+
 - **Narrow settings and plugin menus** — Sync sign-in no longer leaves a large gap above the tabs. Vault actions wrap to the next line when space is tight. Plugin labels stay aligned even when a custom icon renders nothing.
 
 - **Plugin actions in the selection menu** — Short and long commands now line up, including commands without their own icon.

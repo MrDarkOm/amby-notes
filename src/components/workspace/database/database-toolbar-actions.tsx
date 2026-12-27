@@ -51,7 +51,7 @@ interface DatabaseToolbarActionsProps {
   sortButtonRef: React.RefObject<HTMLButtonElement | null>
   isCompactToolbar: boolean
   searchOpen: boolean
-  setSearchOpen: React.Dispatch<React.SetStateAction<boolean>>
+  onToggleSearch: () => void
   settingsOpen: boolean
   toggleSettings: () => void
   filterCount: number
@@ -80,7 +80,7 @@ export function DatabaseToolbarActions({
   sortButtonRef,
   isCompactToolbar,
   searchOpen,
-  setSearchOpen,
+  onToggleSearch,
   settingsOpen,
   toggleSettings,
   filterCount,
@@ -117,7 +117,7 @@ export function DatabaseToolbarActions({
                 title={t("databaseWorkspace.search")}
                 aria-label={t("databaseWorkspace.search")}
                 aria-pressed={searchOpen}
-                onClick={() => setSearchOpen((open) => !open)}
+                onClick={onToggleSearch}
               >
                 {searchOpen ? <X className="size-4" /> : <Search className="size-4" />}
               </Button>
@@ -171,7 +171,7 @@ export function DatabaseToolbarActions({
                 title={t("databaseWorkspace.search")}
                 aria-label={t("databaseWorkspace.search")}
                 aria-pressed={searchOpen}
-                onClick={() => setSearchOpen((open) => !open)}
+                onClick={onToggleSearch}
               >
                 {searchOpen ? <X className="size-4" /> : <Search className="size-4" />}
               </Button>

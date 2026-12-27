@@ -18,7 +18,7 @@ const storage = vi.hoisted(() => ({
 const query = vi.hoisted(() => ({
   host: null as unknown,
   retry: vi.fn(async () => {}),
-  options: [] as Array<{ propertyIds?: string[] }>,
+  options: [] as Array<{ propertyIds?: string[]; search?: string }>,
 }))
 
 vi.mock("@/lib/storage", async (importOriginal) => ({
@@ -26,7 +26,7 @@ vi.mock("@/lib/storage", async (importOriginal) => ({
   ...storage,
 }))
 vi.mock("./use-database-query", () => ({
-  useDatabaseQuery: (options: { propertyIds?: string[] }) => ({
+  useDatabaseQuery: (options: { propertyIds?: string[]; search?: string }) => ({
     host: (query.options.push(options), query.host),
     loadNextPage: vi.fn(async () => {}),
     retry: query.retry,
@@ -220,6 +220,24 @@ describe("DatabaseWorkspace", () => {
       expect(screen.queryByRole("dialog", { name: i18n.t("databaseFilter.title") })).toBeNull(),
     )
     await waitFor(() => expect(document.activeElement).toBe(filterToggle))
+  })
+
+  it("closing the search shows every row again", async () => {
+    renderWorkspace()
+    await screen.findByText("Write report")
+    const search = i18n.t("databaseWorkspace.search")
+    const lastSearch = () => query.options[query.options.length - 1]?.search
+    const toggle = screen.getByRole("button", { name: search })
+    fireEvent.click(toggle)
+    fireEvent.change(screen.getByRole("textbox", { name: search }), { target: { value: "none" } })
+    expect(lastSearch()).toBe("none")
+
+    fireEvent.click(toggle)
+    expect(lastSearch()).toBe("")
+
+    fireEvent.click(toggle)
+    fireEvent.change(screen.getByRole("textbox", { name: search }), { target: { value: "none" } })
+    expect(screen.getByRole("button", { name: i18n.t("ai.attach.clearSearch") })).toBeTruthy()
   })
 
   it("toggles an open desktop filter popover closed on repeated pointer clicks and switches to sort", async () => {
