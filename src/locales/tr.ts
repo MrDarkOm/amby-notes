@@ -2344,6 +2344,7 @@ export const tr = {
       nothingChanged: "Verileriniz etkilenmedi.",
       pastedPicturesLine:
         "Metnin geri kalanı yapıştırıldı. Eksik görselleri dosyalarından ekleyin.",
+      othersAddedLine: "Diğer dosyalar eklendi. Boş disk alanını ve klasöre erişimi kontrol edin.",
       notAddedLine: "Not değişmedi. Boş disk alanını ve klasöre erişimi kontrol edin.",
       pasteDroppedLine:
         "Görseller kaydedilirken not kapatıldı, değiştirildi veya kilitlendi. Yeniden yapıştırın.",

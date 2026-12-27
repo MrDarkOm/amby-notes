@@ -2401,6 +2401,8 @@ export const es = {
       nothingChanged: "Tus datos no se ven afectados.",
       pastedPicturesLine:
         "El resto del texto se pegó. Añade las imágenes que faltan desde sus archivos.",
+      othersAddedLine:
+        "Los demás archivos se han añadido. Revisa el espacio libre y el acceso a la carpeta.",
       notAddedLine: "La nota no ha cambiado. Revisa el espacio libre y el acceso a la carpeta.",
       pasteDroppedLine:
         "La nota se cerró, cambió o bloqueó mientras se guardaban sus imágenes. Vuelve a pegar.",

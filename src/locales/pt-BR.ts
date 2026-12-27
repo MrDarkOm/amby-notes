@@ -2387,6 +2387,8 @@ export const ptBR = {
       nothingChanged: "Seus dados não foram afetados.",
       pastedPicturesLine:
         "O restante do texto foi colado. Adicione as imagens que faltam a partir dos arquivos.",
+      othersAddedLine:
+        "Os outros arquivos foram adicionados. Verifique o espaço livre e o acesso à pasta.",
       notAddedLine: "A nota não mudou. Verifique o espaço livre e o acesso à pasta.",
       pasteDroppedLine:
         "A nota foi fechada, trocada ou bloqueada enquanto as imagens eram salvas. Cole novamente.",

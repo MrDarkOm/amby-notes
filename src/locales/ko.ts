@@ -2323,6 +2323,7 @@ export const ko = {
       },
       nothingChanged: "데이터에는 영향이 없습니다.",
       pastedPicturesLine: "나머지 텍스트는 붙여넣었습니다. 빠진 이미지는 파일에서 추가하세요.",
+      othersAddedLine: "나머지 파일은 추가되었습니다. 디스크 공간과 폴더 접근 권한을 확인하세요.",
       notAddedLine: "노트는 변경되지 않았습니다. 디스크 공간과 폴더 접근 권한을 확인하세요.",
       pasteDroppedLine:
         "이미지를 저장하는 동안 노트가 닫히거나 바뀌거나 잠겼습니다. 다시 붙여넣으세요.",

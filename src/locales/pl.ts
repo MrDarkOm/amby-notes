@@ -2387,6 +2387,8 @@ export const pl = {
       },
       nothingChanged: "Twoje dane nie zostały naruszone.",
       pastedPicturesLine: "Reszta tekstu została wklejona. Dodaj brakujące obrazy z ich plików.",
+      othersAddedLine:
+        "Pozostałe pliki zostały dodane. Sprawdź wolne miejsce na dysku i dostęp do folderu.",
       notAddedLine: "Notatka się nie zmieniła. Sprawdź wolne miejsce na dysku i dostęp do folderu.",
       pasteDroppedLine:
         "Notatkę zamknięto, zmieniono lub zablokowano podczas zapisywania jej obrazów. Wklej ponownie.",

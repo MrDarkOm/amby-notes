@@ -63,6 +63,8 @@ Choosing the place, in order, the first that fits:
 2. A response to an action, and the person is still where they acted → **under the element**. If the action is long and
    finished after the person left, → the result goes to the **center log** (success) or to **"Требует решения"** (Needs a decision) (failure).
 3. It concerns an open note → **note card**; for `danger` and `decision` also a copy in the center.
+   This includes the answer to an action in the note: a refused deletion or move, or a picture or file that could
+   not be added. The folded card says its title for 6 seconds. The next attempt removes the old answer.
 4. Everything else → **notification center**.
 5. The person has nothing to do, and the data is not affected → not a notice, only `logger` with a code.
 

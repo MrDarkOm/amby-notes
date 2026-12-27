@@ -2421,6 +2421,8 @@ export const de = {
       nothingChanged: "Ihre Daten sind nicht betroffen.",
       pastedPicturesLine:
         "Der übrige Text wurde eingefügt. Fügen Sie die fehlenden Bilder aus ihren Dateien hinzu.",
+      othersAddedLine:
+        "Die anderen Dateien wurden hinzugefügt. Prüfen Sie den Speicherplatz und den Zugriff auf den Ordner.",
       notAddedLine:
         "Die Notiz wurde nicht geändert. Prüfen Sie den Speicherplatz und den Zugriff auf den Ordner.",
       pasteDroppedLine:
@@ -2696,7 +2698,7 @@ export const de = {
     panelTitle: "Hinweise zur Notiz · {{count}}",
     saveFailedTitle: "Die Notiz konnte nicht gespeichert werden",
     saveFailedDescription:
-      "Der Text bleibt im Editor. Prüfen Sie den freien Speicherplatz und den Zugriff auf den Ordner und speichern Sie dann erneut. Wenn der Text verloren gehen könnte, fragt Amby vor dem Schließen des Fensters nach.",
+      "Der Text bleibt im Editor. Prüfen Sie den Speicherplatz und den Zugriff auf den Ordner und speichern Sie dann erneut. Wenn der Text verloren gehen könnte, fragt Amby vor dem Schließen des Fensters nach.",
     saveNow: "Jetzt speichern",
     mergedTitle: "Die Änderungen zweier Computer wurden zusammengeführt",
     mergedLine: "Die frühere Version ist im Verlauf",

@@ -77,6 +77,7 @@ function NoteNoticesOf({
   const deleteRefused = useNoteNoticesStore((state) => state.deleteRefused[document.id])
   const moveRefused = useNoteNoticesStore((state) => state.moveRefused[document.id])
   const layerRefused = useNoteNoticesStore((state) => state.layerRefused[document.id])
+  const mediaRefused = useNoteNoticesStore((state) => state.mediaRefused[document.id])
   const restored = useNoteNoticesStore((state) =>
     relative ? state.restored.includes(relative) : false,
   )
@@ -483,6 +484,30 @@ function NoteNoticesOf({
               size="sm"
               variant="outline"
               onClick={() => useNoteNoticesStore.getState().setLayerRefused(document.id, null)}
+            >
+              {t("common.close")}
+            </Button>
+          }
+        />
+      ),
+    })
+  }
+  if (mediaRefused) {
+    notices.push({
+      id: `media-refused:${mediaRefused.serial}`,
+      card: (
+        <Card
+          key="media-refused"
+          testId="note-notice-media-refused"
+          level="warning"
+          title={t(mediaRefused.titleKey)}
+          lines={[t(mediaRefused.lineKey)]}
+          actions={
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => useNoteNoticesStore.getState().setMediaRefused(document.id, null)}
             >
               {t("common.close")}
             </Button>

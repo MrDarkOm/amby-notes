@@ -2230,6 +2230,7 @@ export const zhCN = {
       },
       nothingChanged: "你的数据不受影响。",
       pastedPicturesLine: "其余文本已粘贴。请从文件添加缺少的图片。",
+      othersAddedLine: "其他文件已添加。请检查磁盘可用空间和文件夹的访问权限。",
       notAddedLine: "笔记未发生更改。请检查磁盘可用空间和文件夹的访问权限。",
       pasteDroppedLine: "在保存图片时，笔记已被关闭、切换或锁定。请重新粘贴。",
       vaultOpenFailed: {

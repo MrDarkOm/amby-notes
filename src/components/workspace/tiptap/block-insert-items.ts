@@ -37,7 +37,8 @@ import { insertFootnote } from "./footnote-nodes"
 import { insertMathBlock } from "./math-block"
 import { importImageFromClipboard } from "./media-drop"
 import { attachmentKind } from "./attachment-kind"
-import { reportFileFailure, reportImageAddFailure } from "./image-failure"
+import { getAssetContext } from "./asset-resolver"
+import { clearMediaFailure, reportFileFailure, reportImageAddFailure } from "./image-failure"
 import { importAsset, pickAssetFile } from "@/lib/storage"
 import type { DatabaseViewChoice } from "@/components/workspace/database/database-view-picker-model"
 import { useDatabaseStore } from "@/components/workspace/database/database-store"
@@ -118,32 +119,38 @@ export function wrapSelectionInCallout(editor: Editor) {
   editor.chain().focus().insertContentAt({ from: start, to: end }, callout).run()
 }
 
-async function pickAndImportImage(ctx?: BlockMediaContext): Promise<string | null> {
+async function pickAndImportImage(
+  ctx?: BlockMediaContext,
+  noteId?: string,
+): Promise<string | null> {
   if (!ctx?.vaultPath || !ctx.notePath) return null
   try {
     const src = await pickAssetFile(true)
     if (!src) return null
+    clearMediaFailure(noteId)
     const result = await importAsset(ctx.vaultPath, ctx.notePath, src)
     if (!result) throw new Error("The picture was not imported")
     return result.relPath
   } catch {
-    reportImageAddFailure()
+    reportImageAddFailure(noteId)
     return null
   }
 }
 
 async function pickAndImportFile(
   ctx?: BlockMediaContext,
+  noteId?: string,
 ): Promise<{ relPath: string; fileName: string } | null> {
   if (!ctx?.vaultPath || !ctx.notePath) return null
   try {
     const src = await pickAssetFile(false)
     if (!src) return null
+    clearMediaFailure(noteId)
     const result = await importAsset(ctx.vaultPath, ctx.notePath, src)
     if (!result) throw new Error("The file was not imported")
     return { relPath: result.relPath, fileName: result.fileName }
   } catch {
-    reportFileFailure()
+    reportFileFailure(noteId)
     return null
   }
 }
@@ -372,7 +379,7 @@ export const INLINE_INSERT_ITEMS: BlockInsertItem[] = [
     category: "media",
     availableIn: PLUS_SLASH,
     inline: async (e, ctx) => {
-      const rel = await pickAndImportImage(ctx)
+      const rel = await pickAndImportImage(ctx, getAssetContext(e)?.noteId)
       if (!rel) return
       e.chain()
         .focus()
@@ -389,7 +396,7 @@ export const INLINE_INSERT_ITEMS: BlockInsertItem[] = [
     category: "media",
     availableIn: PLUS_SLASH,
     inline: async (e, ctx) => {
-      const rel = await importImageFromClipboard(ctx)
+      const rel = await importImageFromClipboard(ctx, getAssetContext(e)?.noteId)
       if (!rel) return
       e.chain()
         .focus()
@@ -415,7 +422,7 @@ export const INLINE_INSERT_ITEMS: BlockInsertItem[] = [
     category: "media",
     availableIn: PLUS_SLASH,
     inline: async (e, ctx) => {
-      const picked = await pickAndImportFile(ctx)
+      const picked = await pickAndImportFile(ctx, getAssetContext(e)?.noteId)
       if (!picked) return
       e.chain()
         .focus()

@@ -2410,6 +2410,8 @@ export const fr = {
       nothingChanged: "Vos données ne sont pas affectées.",
       pastedPicturesLine:
         "Le reste du texte a été collé. Ajoutez les images manquantes à partir de leurs fichiers.",
+      othersAddedLine:
+        "Les autres fichiers ont été ajoutés. Vérifiez l’espace disque et l’accès au dossier.",
       notAddedLine: "La note n’a pas changé. Vérifiez l’espace disque et l’accès au dossier.",
       pasteDroppedLine:
         "La note a été fermée, changée ou verrouillée pendant l’enregistrement de ses images. Collez à nouveau.",

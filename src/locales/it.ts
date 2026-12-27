@@ -2393,6 +2393,8 @@ export const it = {
       nothingChanged: "I tuoi dati non sono interessati.",
       pastedPicturesLine:
         "Il resto del testo è stato incollato. Aggiungi le immagini mancanti dai rispettivi file.",
+      othersAddedLine:
+        "Gli altri file sono stati aggiunti. Controlla lo spazio libero e l'accesso alla cartella.",
       notAddedLine: "La nota non è cambiata. Controlla lo spazio libero e l'accesso alla cartella.",
       pasteDroppedLine:
         "La nota è stata chiusa, cambiata o bloccata durante il salvataggio delle immagini. Incolla di nuovo.",

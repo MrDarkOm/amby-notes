@@ -2331,6 +2331,7 @@ export const en = {
       nothingChanged: "Your data is not affected.",
       pastedPicturesLine:
         "The rest of the text was pasted. Add the missing pictures from their files.",
+      othersAddedLine: "The other files were added. Check the free space and access to the folder.",
       notAddedLine: "The note has not changed. Check the free space and access to the folder.",
       pasteDroppedLine:
         "The note was closed, switched or locked while its pictures were being stored. Paste again.",

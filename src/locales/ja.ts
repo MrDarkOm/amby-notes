@@ -2360,6 +2360,8 @@ export const ja = {
       nothingChanged: "データには影響ありません。",
       pastedPicturesLine:
         "残りのテキストは貼り付けました。足りない画像はファイルから追加してください。",
+      othersAddedLine:
+        "ほかのファイルは追加されました。ディスクの空き容量とフォルダーへのアクセスを確認してください。",
       notAddedLine:
         "ノートは変更されていません。ディスクの空き容量とフォルダーへのアクセスを確認してください。",
       pasteDroppedLine:

@@ -3,6 +3,7 @@ import { subscribeRecoveryProblems } from "@/lib/recovery-drafts"
 import type { DeleteRefusal } from "../file-actions/delete-refusal"
 import type { MoveRefusal } from "../file-actions/move-refusal"
 import type { LayerRefusal } from "../layer-refusal"
+import type { MediaRefusal } from "../tiptap/image-failure"
 
 /** The two answers to an unsaved draft that was found when a note was opened. */
 interface DraftOffer {
@@ -45,6 +46,9 @@ interface NoteNoticesState {
   /** Notes (by document id) whose layer action, asked in the note, failed. Closed by the person. */
   layerRefused: Record<string, LayerRefusal>
   setLayerRefused: (fileId: string, refusal: LayerRefusal | null) => void
+  /** Notes (by document id) where a picture or a file could not be added. Ends with the next attempt. */
+  mediaRefused: Record<string, MediaRefusal>
+  setMediaRefused: (fileId: string, refusal: MediaRefusal | null) => void
   /** Unsaved drafts waiting for an answer, by document id. The note is read only until it comes. */
   draftOffers: Record<string, DraftOffer>
   /** Paths (in the vault) of open notes that came back after a deletion made here. */
@@ -116,6 +120,13 @@ export const useNoteNoticesStore = create<NoteNoticesState>((set) => ({
       if (!refusal && !state.layerRefused[fileId]) return state
       const { [fileId]: _gone, ...rest } = state.layerRefused
       return { layerRefused: refusal ? { ...rest, [fileId]: refusal } : rest }
+    }),
+  mediaRefused: {},
+  setMediaRefused: (fileId, refusal) =>
+    set((state) => {
+      if (!refusal && !state.mediaRefused[fileId]) return state
+      const { [fileId]: _gone, ...rest } = state.mediaRefused
+      return { mediaRefused: refusal ? { ...rest, [fileId]: refusal } : rest }
     }),
   draftOffers: {},
   restored: [],

@@ -31,6 +31,6 @@ export async function saveNoteImage(editor: Editor, src: string, shownSrc: strin
     const format = imageSaveFormat(src)
     saveBlobAs(await imageSourceBlob(shownSrc, format), imageSaveName(src, format))
   } catch {
-    reportImageFailure()
+    reportImageFailure(context?.noteId)
   }
 }
