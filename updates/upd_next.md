@@ -80,6 +80,8 @@
 
 ## Fixes
 
+- **Database settings in narrow panes** — Opening Filter or Sort closes the settings panel behind it. Escape returns keyboard focus to the toolbar.
+
 - **Narrow settings and plugin menus** — Sync sign-in no longer leaves a large gap above the tabs. Vault actions wrap to the next line when space is tight. Plugin labels stay aligned even when a custom icon renders nothing.
 
 - **Plugin actions in the selection menu** — Short and long commands now line up, including commands without their own icon.

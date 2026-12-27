@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import i18n from "@/lib/i18n"
 import { databaseFailure } from "@/lib/test-utils/errors"
@@ -140,6 +140,86 @@ describe("DatabaseWorkspace", () => {
       }),
     )
     await waitFor(() => expect(onRenameTitle).toHaveBeenCalledWith("Chores"))
+  })
+
+  it("closes view settings when opening filter or sort from it and returns focus on Escape", async () => {
+    renderWorkspace()
+    await screen.findByText("Write report")
+    const settingsToggle = screen.getAllByRole("button", {
+      name: i18n.t("databaseWorkspace.settings"),
+    })[0]!
+    fireEvent.click(settingsToggle)
+    const panel = await screen.findByRole("complementary", {
+      name: i18n.t("databaseSettings.title"),
+    })
+    fireEvent.click(within(panel).getByRole("button", { name: i18n.t("databaseWorkspace.filter") }))
+    const filterPopover = await screen.findByRole("dialog", {
+      name: i18n.t("databaseFilter.title"),
+    })
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("complementary", { name: i18n.t("databaseSettings.title") }),
+      ).toBeNull(),
+    )
+    expect(settingsToggle.getAttribute("aria-pressed")).toBe("false")
+    fireEvent.keyDown(filterPopover, { key: "Escape" })
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: i18n.t("databaseFilter.title") })).toBeNull(),
+    )
+    await waitFor(() => expect(document.activeElement).toBe(settingsToggle))
+
+    // Sort closes settings too, and clicking Settings while Sort is open closes Sort.
+    fireEvent.click(settingsToggle)
+    const sortPanel = await screen.findByRole("complementary", {
+      name: i18n.t("databaseSettings.title"),
+    })
+    fireEvent.click(
+      within(sortPanel).getByRole("button", { name: i18n.t("databaseWorkspace.sort") }),
+    )
+    await screen.findByRole("dialog", { name: i18n.t("databaseSort.title") })
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("complementary", { name: i18n.t("databaseSettings.title") }),
+      ).toBeNull(),
+    )
+    fireEvent.click(settingsToggle)
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: i18n.t("databaseSort.title") })).toBeNull(),
+    )
+    expect(
+      await screen.findByRole("complementary", { name: i18n.t("databaseSettings.title") }),
+    ).toBeTruthy()
+  })
+
+  it("closes view settings when opening filter from the desktop toolbar and restores focus to Filter on Escape", async () => {
+    // happy-dom has no layout. Give the toolbar room to render its direct actions.
+    const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1440)
+    try {
+      renderWorkspace()
+    } finally {
+      width.mockRestore()
+    }
+    await screen.findByText("Write report")
+    const filterToggle = screen.getByRole("button", { name: i18n.t("databaseWorkspace.filter") })
+    const settingsToggle = screen.getAllByRole("button", {
+      name: i18n.t("databaseWorkspace.settings"),
+    })[0]!
+    fireEvent.click(settingsToggle)
+    await screen.findByRole("complementary", { name: i18n.t("databaseSettings.title") })
+    fireEvent.click(filterToggle)
+    const filterPopover = await screen.findByRole("dialog", {
+      name: i18n.t("databaseFilter.title"),
+    })
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("complementary", { name: i18n.t("databaseSettings.title") }),
+      ).toBeNull(),
+    )
+    fireEvent.keyDown(filterPopover, { key: "Escape" })
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: i18n.t("databaseFilter.title") })).toBeNull(),
+    )
+    await waitFor(() => expect(document.activeElement).toBe(filterToggle))
   })
 
   it("opens and closes the view settings panel from the toolbar", async () => {

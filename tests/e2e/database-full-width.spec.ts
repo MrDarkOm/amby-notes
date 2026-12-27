@@ -635,3 +635,30 @@ for (const held of [true, false]) {
     await expectNoUnmockedCommands(page)
   })
 }
+
+test("compact database filters and sorts replace settings and return focus on Escape", async ({
+  page,
+}) => {
+  await openWideDatabase(page, { width: 760, height: 800 })
+  await expect(page.getByRole("grid").locator("[data-reorder-id]").first()).toBeVisible()
+  await setSidebar(page, true)
+  const settings = page
+    .locator("[data-pane-id]")
+    .getByRole("button", { name: dbLabels.settings, exact: true })
+    .first()
+  const panel = page.getByRole("complementary", { name: t.databaseSettings.title })
+  for (const [label, title] of [
+    [dbLabels.filter, t.databaseFilter.title],
+    [dbLabels.sort, t.databaseSort.title],
+  ] as const) {
+    await settings.click()
+    await panel.getByRole("button", { name: label }).click()
+    const editor = page.getByRole("dialog", { name: title, exact: true })
+    await expect(editor).toBeVisible()
+    await expect(panel).toBeHidden()
+    await page.keyboard.press("Escape")
+    await expect(editor).toBeHidden()
+    await expect(settings).toBeFocused()
+  }
+  await expectNoUnmockedCommands(page)
+})

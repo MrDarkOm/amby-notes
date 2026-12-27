@@ -15,7 +15,7 @@ export function QueryPanelButton({
   label: string
   count: number
   active: boolean
-  onClick: () => void
+  onClick: React.MouseEventHandler<HTMLButtonElement>
 }) {
   return (
     <Button

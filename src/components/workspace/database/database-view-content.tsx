@@ -92,7 +92,7 @@ interface DatabaseViewContentProps {
   onRenameRow: ((rowId: string, name: string) => Promise<RenameOutcome | void> | void) | undefined
   filteredFieldKeys: Set<string>
   setRequestedFilterField: React.Dispatch<React.SetStateAction<string | null>>
-  setQueryPanel: React.Dispatch<React.SetStateAction<"sort" | "filter" | null>>
+  onOpenQueryPanel: (panel: "sort" | "filter") => void
   sortValue: { key: string; direction: "asc" | "desc" } | null
   setSortValue: React.Dispatch<
     React.SetStateAction<{ key: string; direction: "asc" | "desc" } | null>
@@ -170,7 +170,7 @@ export function DatabaseViewContent({
   onRenameRow,
   filteredFieldKeys,
   setRequestedFilterField,
-  setQueryPanel,
+  onOpenQueryPanel,
   sortValue,
   setSortValue,
   pendingCells,
@@ -375,7 +375,7 @@ export function DatabaseViewContent({
               filteredFieldKeys={filteredFieldKeys}
               onFilterColumn={(key) => {
                 setRequestedFilterField(key)
-                setQueryPanel("filter")
+                onOpenQueryPanel("filter")
               }}
               sortValue={sortValue}
               onSortValueChange={setSortValue}

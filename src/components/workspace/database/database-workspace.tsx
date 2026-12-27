@@ -307,6 +307,8 @@ export function DatabaseWorkspace({
     ],
   )
   const [queryPanel, setQueryPanel] = React.useState<"filter" | "sort" | null>(null)
+  const settingsButtonRef = React.useRef<HTMLButtonElement>(null)
+  const queryPanelReturnTargetRef = React.useRef<HTMLElement | null>(null)
   const [requestedFilterField, setRequestedFilterField] = React.useState<string | null>(null)
   const queriesEnabled =
     Boolean(runtime?.enabled) && catalogStatus === "ready" && Boolean(database) && savedView.ready
@@ -493,17 +495,53 @@ export function DatabaseWorkspace({
     (targetViewId: string, focusName: boolean) => {
       setSelectedViewId(targetViewId)
       setSelectedRowId(null)
+      queryPanelReturnTargetRef.current = null
+      setQueryPanel(null)
       setSettingsOpen(true)
       if (focusName) setSettingsFocusSignal((signal) => signal + 1)
     },
     [setSelectedViewId, setSelectedRowId],
   )
   const toggleSettings = React.useCallback(() => {
-    setSettingsOpen((open) => {
-      if (!open) setSelectedRowId(null)
-      return !open
-    })
-  }, [setSelectedRowId])
+    if (settingsOpen) {
+      setSettingsOpen(false)
+      return
+    }
+    setSelectedRowId(null)
+    queryPanelReturnTargetRef.current = null
+    setQueryPanel(null)
+    setSettingsOpen(true)
+  }, [setSelectedRowId, settingsOpen])
+  const openQueryPanelFromSettings = React.useCallback((panel: "filter" | "sort") => {
+    queryPanelReturnTargetRef.current = settingsButtonRef.current
+    setSettingsOpen(false)
+    setQueryPanel(panel)
+  }, [])
+  const openQueryPanelFromContent = React.useCallback((panel: "filter" | "sort") => {
+    queryPanelReturnTargetRef.current = null
+    setSettingsOpen(false)
+    setQueryPanel(panel)
+  }, [])
+  const toggleQueryPanel = React.useCallback(
+    (panel: "filter" | "sort", trigger: HTMLElement | null) => {
+      if (queryPanel === panel) {
+        queryPanelReturnTargetRef.current = null
+        setQueryPanel(null)
+        return
+      }
+      queryPanelReturnTargetRef.current = trigger
+      setSettingsOpen(false)
+      setQueryPanel(panel)
+    },
+    [queryPanel],
+  )
+  const handleQueryPanelCloseAutoFocus = React.useCallback((restoreFocus: boolean) => {
+    const target = queryPanelReturnTargetRef.current
+    queryPanelReturnTargetRef.current = null
+    if (restoreFocus && target?.isConnected) {
+      target.focus()
+    }
+  }, [])
   const {
     optionActions,
     persistPropertyName,
@@ -824,7 +862,9 @@ export function DatabaseWorkspace({
                 toolbarHost={toolbarHost}
                 queryPanel={queryPanel}
                 setQueryPanel={setQueryPanel}
+                onQueryPanelCloseAutoFocus={handleQueryPanelCloseAutoFocus}
                 actionsRef={actionsRef}
+                settingsButtonRef={settingsButtonRef}
                 settingsOpen={settingsOpen}
                 toggleSettings={toggleSettings}
                 filterCount={filterCount}
@@ -865,7 +905,10 @@ export function DatabaseWorkspace({
                   readOnly={readOnly}
                   queryPanel={queryPanel}
                   setQueryPanel={setQueryPanel}
+                  onToggleQueryPanel={toggleQueryPanel}
+                  onQueryPanelCloseAutoFocus={handleQueryPanelCloseAutoFocus}
                   actionsRef={actionsRef}
+                  settingsButtonRef={settingsButtonRef}
                   isCompactToolbar={isCompactToolbar}
                   searchOpen={searchOpen}
                   setSearchOpen={setSearchOpen}
@@ -985,7 +1028,7 @@ export function DatabaseWorkspace({
             onRenameRow={onRenameRow}
             filteredFieldKeys={filteredFieldKeys}
             setRequestedFilterField={setRequestedFilterField}
-            setQueryPanel={setQueryPanel}
+            onOpenQueryPanel={openQueryPanelFromContent}
             sortValue={sortValue}
             setSortValue={setSortValue}
             pendingCells={pendingCells}
@@ -1089,7 +1132,7 @@ export function DatabaseWorkspace({
           activeHiddenPropertyIds={activeHiddenPropertyIds}
           filterCount={filterCount}
           viewSettings={viewSettings}
-          setQueryPanel={setQueryPanel}
+          onOpenQueryPanel={openQueryPanelFromSettings}
           openRowDialog={openRowDialog}
           setSearchOpen={setSearchOpen}
           setSettingsOpen={setSettingsOpen}

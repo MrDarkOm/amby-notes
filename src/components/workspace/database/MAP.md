@@ -34,7 +34,7 @@ work continues through [storage](../../../lib/storage/MAP.md) to
 
 - [database-view-content.tsx](database-view-content.tsx) — The layout shown for the chosen view
 - [database-title-header.tsx](database-title-header.tsx), [use-database-title.ts](use-database-title.ts) — Title and its renaming
-- [database-toolbar-actions.tsx](database-toolbar-actions.tsx), [database-floating-toolbar.tsx](database-floating-toolbar.tsx), [use-toolbar-layout.ts](use-toolbar-layout.ts) — Toolbars and what fits in them
+- [database-toolbar-actions.tsx](database-toolbar-actions.tsx), [database-floating-toolbar.tsx](database-floating-toolbar.tsx), [use-toolbar-layout.ts](use-toolbar-layout.ts) — Toolbars and what fits in them. [database-workspace.tsx](database-workspace.tsx) coordinates settings, filtering and sorting and returns keyboard focus on Escape
 - [database-view-tabs.tsx](database-view-tabs.tsx), [view-tab-item.tsx](view-tab-item.tsx), [use-selected-view.ts](use-selected-view.ts) — Tabs of the views, the chosen view
 - [database-settings-overlay.tsx](database-settings-overlay.tsx), [database-settings-toggle.tsx](database-settings-toggle.tsx), [view-settings-rows.tsx](view-settings-rows.tsx), [group-settings-page.tsx](group-settings-page.tsx) — Settings of a view and its groups
 - [use-database-row-actions.ts](use-database-row-actions.ts), [use-database-property-actions.tsx](use-database-property-actions.tsx), [use-database-view-actions.ts](use-database-view-actions.ts) — Actions with rows, properties and views

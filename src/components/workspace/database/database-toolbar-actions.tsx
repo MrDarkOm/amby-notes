@@ -43,7 +43,10 @@ import { QueryPanelButton } from "./database-view-menu"
 interface DatabaseToolbarActionsProps {
   queryPanel: "filter" | "sort" | null
   setQueryPanel: React.Dispatch<React.SetStateAction<"filter" | "sort" | null>>
+  onToggleQueryPanel: (panel: "filter" | "sort", trigger: HTMLElement | null) => void
+  onQueryPanelCloseAutoFocus: (restoreFocus: boolean) => void
   actionsRef: React.RefObject<HTMLDivElement | null>
+  settingsButtonRef: React.RefObject<HTMLButtonElement | null>
   isCompactToolbar: boolean
   searchOpen: boolean
   setSearchOpen: React.Dispatch<React.SetStateAction<boolean>>
@@ -67,7 +70,10 @@ interface DatabaseToolbarActionsProps {
 export function DatabaseToolbarActions({
   queryPanel,
   setQueryPanel,
+  onToggleQueryPanel,
+  onQueryPanelCloseAutoFocus,
   actionsRef,
+  settingsButtonRef,
   isCompactToolbar,
   searchOpen,
   setSearchOpen,
@@ -87,6 +93,7 @@ export function DatabaseToolbarActions({
   readOnly = false,
 }: DatabaseToolbarActionsProps) {
   const { t } = useTranslation()
+  const escapedRef = React.useRef(false)
   return (
     <Popover
       open={queryPanel !== null}
@@ -98,7 +105,7 @@ export function DatabaseToolbarActions({
         <div ref={actionsRef} className="ml-auto flex shrink-0 items-center gap-1">
           {isCompactToolbar ? (
             // Folded: search and settings as two icons; the rest is in the panel.
-            <>
+            <React.Fragment key="compact">
               <Button
                 variant="ghost"
                 size="icon-sm"
@@ -112,6 +119,7 @@ export function DatabaseToolbarActions({
               </Button>
               {readOnly ? null : (
                 <Button
+                  ref={settingsButtonRef}
                   variant="ghost"
                   size="icon-sm"
                   className={cn(
@@ -129,9 +137,9 @@ export function DatabaseToolbarActions({
                   )}
                 </Button>
               )}
-            </>
+            </React.Fragment>
           ) : (
-            <>
+            <React.Fragment key="expanded">
               {readOnly ? null : (
                 <>
                   <QueryPanelButton
@@ -139,16 +147,14 @@ export function DatabaseToolbarActions({
                     label={t("databaseWorkspace.filter")}
                     count={filterCount}
                     active={queryPanel === "filter"}
-                    onClick={() =>
-                      setQueryPanel((current) => (current === "filter" ? null : "filter"))
-                    }
+                    onClick={(event) => onToggleQueryPanel("filter", event.currentTarget)}
                   />
                   <QueryPanelButton
                     icon={<ArrowDownUp className="size-4" />}
                     label={t("databaseWorkspace.sort")}
                     count={viewSettings.sorts.length}
                     active={queryPanel === "sort"}
-                    onClick={() => setQueryPanel((current) => (current === "sort" ? null : "sort"))}
+                    onClick={(event) => onToggleQueryPanel("sort", event.currentTarget)}
                   />
                 </>
               )}
@@ -165,6 +171,7 @@ export function DatabaseToolbarActions({
               {readOnly ? null : (
                 <>
                   <Button
+                    ref={settingsButtonRef}
                     variant="ghost"
                     size="sm"
                     className={cn(
@@ -235,7 +242,7 @@ export function DatabaseToolbarActions({
                   </div>
                 </>
               )}
-            </>
+            </React.Fragment>
           )}
         </div>
       </PopoverAnchor>
@@ -243,6 +250,15 @@ export function DatabaseToolbarActions({
         align="end"
         className="max-h-(--radix-popover-content-available-height) w-md max-w-[calc(100vw-2rem)] overflow-y-auto p-3"
         aria-label={queryPanel === "sort" ? t("databaseSort.title") : t("databaseFilter.title")}
+        onEscapeKeyDown={() => {
+          escapedRef.current = true
+        }}
+        onCloseAutoFocus={(event) => {
+          const restoreFocus = escapedRef.current
+          escapedRef.current = false
+          event.preventDefault()
+          onQueryPanelCloseAutoFocus(restoreFocus)
+        }}
       >
         {queryPanel === "filter" && (
           <ViewFilterEditor
