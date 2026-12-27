@@ -602,6 +602,25 @@ pub const SYNC_OVERWRITE_REASON: &str = "sync-overwrite";
 /// text becomes a version first.
 pub const RESTORE_REASON: &str = "restore";
 
+/// The version a different writer published between comparison and replacement.
+const EXTERNAL_SAVE_REASON: &str = "external-save";
+
+/// Use the actual displaced bytes, even if the vault has ordinary history disabled.
+/// The path may already hold a third version by the time the exchange is inspected.
+#[cfg(target_os = "macos")]
+pub(crate) fn keep_displaced(vault: &Path, path: &Path, bytes: &[u8]) -> Result<(), HistoryError> {
+    keep_version(
+        vault,
+        path,
+        bytes,
+        EXTERNAL_SAVE_REASON,
+        now_ms()?,
+        Ulid::generate(),
+    )?
+    .ok_or_else(|| HistoryError::Refused("Missing external save snapshot".into()))?;
+    Ok(())
+}
+
 /// The links of a note were rewritten because a note or a folder it links to was renamed or moved.
 /// Kept even when the history is switched off: the undo of the rename or the move puts these exact
 /// bytes back (docs/notices.md, section 9).
@@ -638,8 +657,10 @@ pub fn snapshot_before_delete(vault: &Path, source: &Path) -> Option<String> {
 }
 
 /// The reasons whose snapshot is the only copy an undo or a promise relies on: taken even when
-/// the history is switched off, and the newest of each kind per note is never cleaned up.
-const KEPT_REASONS: [&str; 6] = [
+/// history is switched off. Automatic cleanup keeps the latest per kind and note,
+/// and every external save because any one of them may be the only copy.
+const KEPT_REASONS: [&str; 7] = [
+    EXTERNAL_SAVE_REASON,
     SOURCE_REWRITE_REASON,
     SYNC_OVERWRITE_REASON,
     RESTORE_REASON,
@@ -958,7 +979,8 @@ fn auto_prune(vault: &Path, root: &Path, manifest: &HistoryManifest, taken: &[Sn
         group.sort_by_key(|s| std::cmp::Reverse(s.created_at_ms));
         let mut retained = 0;
         for snapshot in group {
-            if protected.contains(snapshot.id.as_str()) {
+            // Each displaced save may be the only copy of an independent external edit.
+            if snapshot.reason == EXTERNAL_SAVE_REASON || protected.contains(snapshot.id.as_str()) {
                 continue;
             }
             if should_remove_snapshot(snapshot, retained, &retention, now) {

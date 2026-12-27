@@ -2308,6 +2308,7 @@ export const pl = {
     beforeBlockRewrite: "Przed przepisaniem bloku",
     beforeCliEdit: "Przed edycją z wiersza poleceń",
     beforeAiEdit: "Przed edycją przez AI",
+    externalSave: "Wersja zapisana przez inną aplikację",
     beforeSyncOverwrite: "Przed zastąpieniem wersją z serwera",
     metadataUpdated: "Metadane zaktualizowane",
     savedVersion: "Zapisana wersja",

@@ -2160,6 +2160,7 @@ export const zhCN = {
     beforeBlockRewrite: "区块被改写之前",
     beforeCliEdit: "命令行编辑之前",
     beforeAiEdit: "AI 编辑之前",
+    externalSave: "其他应用保存的版本",
     beforeSyncOverwrite: "被服务器版本替换之前",
     metadataUpdated: "元数据已更新",
     savedVersion: "已保存的版本",

@@ -479,10 +479,20 @@ coordination files stay in place so processes lock the same filesystem entry. A 
 edit, like a property, link or database edit of the desktop, compares the source bytes again
 immediately before publication.
 External editors and older Amby versions can still write without this lock.
+On macOS, where the filesystem supports atomic exchange, checked replacements
+of existing regular files exchange the staged and live entries and verify the
+displaced bytes. If another save landed after comparison, Amby attempts to
+exchange back and reports a conflict. For a visible Markdown note with a known
+vault, the external bytes are also recorded as an `external-save` history version
+even with history disabled. Automatic pruning skips these versions because each
+may be the only copy of a concurrent save. If rollback or preservation fails,
+unverified entries stay at the staging path for recovery. Recovery skips stale
+files while a vault writer holds the text lock. Filesystems without exchange
+retain the comparison followed by rename, with a small race between the two.
 Restoring a version therefore reads the file under the lock, keeps those bytes as a
 `restore` version and replaces the file only while it still holds them; a deleted note
-is published only if no file has appeared in its place. Otherwise nothing is written
-and the restore is refused as a revision conflict. The database layout upgrade writes
+is published only if no file has appeared in its place. A failed comparison refuses
+the restore as a revision conflict. The database layout upgrade writes
 the manifest under the same lock and only over the bytes it planned from.
 
 Autosave work is serialized per file. A completed older write cannot clear the

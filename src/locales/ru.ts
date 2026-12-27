@@ -2275,6 +2275,7 @@ export const ru = {
     beforeBlockRewrite: "Перед изменением записи блока",
     beforeCliEdit: "Перед правкой через командную строку",
     beforeAiEdit: "Перед правкой ИИ",
+    externalSave: "Версия из другой программы",
     beforeSyncOverwrite: "Перед заменой версией с сервера",
     metadataUpdated: "Обновление метаданных",
     savedVersion: "Сохранённая версия",

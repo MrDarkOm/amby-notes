@@ -2307,6 +2307,7 @@ export const ptBR = {
     beforeBlockRewrite: "Antes de um bloco ser reescrito",
     beforeCliEdit: "Antes de uma edição pela linha de comando",
     beforeAiEdit: "Antes de uma edição da IA",
+    externalSave: "Versão salva por outro aplicativo",
     beforeSyncOverwrite: "Antes de ser substituída pela versão do servidor",
     metadataUpdated: "Metadados atualizados",
     savedVersion: "Versão salva",

@@ -2322,6 +2322,7 @@ export const es = {
     beforeBlockRewrite: "Antes de reescribir un bloque",
     beforeCliEdit: "Antes de una edición por línea de comandos",
     beforeAiEdit: "Antes de una edición de la IA",
+    externalSave: "Versión guardada por otra aplicación",
     beforeSyncOverwrite: "Antes de ser reemplazada por la versión del servidor",
     metadataUpdated: "Metadatos actualizados",
     savedVersion: "Versión guardada",

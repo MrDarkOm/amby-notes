@@ -2252,6 +2252,7 @@ export const ko = {
     beforeBlockRewrite: "블록을 다시 쓰기 전",
     beforeCliEdit: "명령줄 편집 전",
     beforeAiEdit: "AI 편집 전",
+    externalSave: "다른 앱에서 저장한 버전",
     beforeSyncOverwrite: "서버 버전으로 교체되기 전",
     metadataUpdated: "메타데이터 업데이트됨",
     savedVersion: "저장된 버전",

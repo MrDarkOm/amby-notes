@@ -815,3 +815,7 @@ fn a_locked_source_is_copied_and_leaves_no_temp() {
     assert_eq!(names, 2);
     fs::remove_dir_all(dir).unwrap();
 }
+
+#[cfg(target_os = "macos")]
+#[path = "atomic_swap_test.rs"]
+mod macos_checked_replace;

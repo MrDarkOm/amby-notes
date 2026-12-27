@@ -2331,6 +2331,7 @@ export const fr = {
     beforeBlockRewrite: "Avant la réécriture d’un bloc",
     beforeCliEdit: "Avant une modification en ligne de commande",
     beforeAiEdit: "Avant une modification par l’IA",
+    externalSave: "Version enregistrée par une autre application",
     beforeSyncOverwrite: "Avant son remplacement par la version du serveur",
     metadataUpdated: "Métadonnées mises à jour",
     savedVersion: "Version enregistrée",

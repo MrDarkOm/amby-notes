@@ -2301,6 +2301,7 @@ export const uk = {
     beforeBlockRewrite: "Перед перезаписом блока",
     beforeCliEdit: "Перед редагуванням із командного рядка",
     beforeAiEdit: "Перед редагуванням ШІ",
+    externalSave: "Версія, збережена іншою програмою",
     beforeSyncOverwrite: "Перед заміною версією із сервера",
     metadataUpdated: "Метадані оновлено",
     savedVersion: "Збережена версія",

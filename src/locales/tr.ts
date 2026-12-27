@@ -2267,6 +2267,7 @@ export const tr = {
     beforeBlockRewrite: "Bir blok yeniden yazılmadan önce",
     beforeCliEdit: "Komut satırı düzenlemesinden önce",
     beforeAiEdit: "Yapay zekâ düzenlemesinden önce",
+    externalSave: "Başka bir uygulamanın kaydettiği sürüm",
     beforeSyncOverwrite: "Sunucudaki sürümle değiştirilmeden önce",
     metadataUpdated: "Üst veri güncellendi",
     savedVersion: "Kaydedilen sürüm",

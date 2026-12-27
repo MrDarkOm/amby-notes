@@ -2343,6 +2343,7 @@ export const de = {
     beforeBlockRewrite: "Bevor ein Block neu geschrieben wurde",
     beforeCliEdit: "Vor einer Änderung über die Befehlszeile",
     beforeAiEdit: "Vor einer Änderung durch die KI",
+    externalSave: "Von einer anderen App gespeicherte Version",
     beforeSyncOverwrite: "Bevor sie durch die Version vom Server ersetzt wurde",
     metadataUpdated: "Metadaten aktualisiert",
     savedVersion: "Gespeicherte Version",

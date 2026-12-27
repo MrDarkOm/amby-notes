@@ -101,3 +101,48 @@ fn the_command_line_and_agents_hear_a_revision_conflict() {
     assert_eq!(fs::read_to_string(&note).unwrap(), EXTERNAL);
     fs::remove_dir_all(vault).unwrap();
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+fn displaced_text_is_kept_verbatim_with_ordinary_history_disabled() {
+    let (vault, note, _) = restorable();
+    fs::write(
+        vault.join(".amby/workspace.json"),
+        r#"{"profile":{"id":"minimal"}}"#,
+    )
+    .unwrap();
+    assert!(!is_history_enabled(&vault));
+    let bytes = b"\xEF\xBB\xBF---\r\nother: unknown\r\n---\r\nexternal\r\n";
+    keep_displaced(&vault, &note, bytes).unwrap();
+    let snapshot = list_snapshots(&vault, &note)
+        .unwrap()
+        .into_iter()
+        .find(|entry| entry.reason == EXTERNAL_SAVE_REASON)
+        .unwrap();
+    assert_eq!(read_snapshot_bytes(&vault, &snapshot.id).unwrap(), bytes);
+    assert_eq!(fs::read(&note).unwrap(), b"second\n");
+    fs::remove_dir_all(vault).unwrap();
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn automatic_retention_preserves_every_displaced_version() {
+    let (vault, note, _) = restorable();
+    fs::write(
+        vault.join(".amby/workspace.json"),
+        r#"{"moduleSettings":{"history":{"autoPrune":true,"maxCopies":1}}}"#,
+    )
+    .unwrap();
+    for version in [b"one", b"two", b"tri"] {
+        keep_displaced(&vault, &note, version).unwrap();
+    }
+    let mut versions = list_snapshots(&vault, &note)
+        .unwrap()
+        .into_iter()
+        .filter(|s| s.reason == EXTERNAL_SAVE_REASON)
+        .map(|s| read_snapshot_bytes(&vault, &s.id).unwrap())
+        .collect::<Vec<_>>();
+    versions.sort();
+    assert_eq!(versions, [b"one", b"tri", b"two"]);
+    fs::remove_dir_all(vault).unwrap();
+}

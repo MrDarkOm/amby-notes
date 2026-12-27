@@ -2285,6 +2285,7 @@ export const ja = {
     beforeBlockRewrite: "ブロックの書き換え前",
     beforeCliEdit: "コマンドラインでの編集前",
     beforeAiEdit: "AI による編集前",
+    externalSave: "別のアプリで保存されたバージョン",
     beforeSyncOverwrite: "サーバーのバージョンに置き換えられる前",
     metadataUpdated: "メタデータを更新",
     savedVersion: "保存されたバージョン",

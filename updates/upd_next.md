@@ -86,7 +86,7 @@
 
 - **Pages from templates** — Move through templates with the arrow keys and cancel while a page loads. Amby keeps placeholder text in titles literal and refuses a template if its properties are malformed or it would split a page unexpectedly.
 
-- **Restoring a version no longer overwrites a save made at the same moment** — If another program saved the note while Amby was putting an earlier version back, that text could be replaced with no copy. Now nothing is written and Amby says the file changed, so you can try again. The same holds for versions from the sync server.
+- **Concurrent saves and restores** — Amby checks for another save before restoring a local or synced version. On Mac disks that support atomic file exchange, it can also catch an edit made at the instant a note is replaced. Amby reports the conflict and keeps the other app’s version in history, even when automatic history is off.
 
 - **Database format upgrade keeps a change made meanwhile** — If a database description is changed while it is being converted to the newer format, the change stays and the conversion can be run again.
 

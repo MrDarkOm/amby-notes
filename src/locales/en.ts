@@ -2255,6 +2255,7 @@ export const en = {
     beforeBlockRewrite: "Before a block was rewritten",
     beforeCliEdit: "Before a command-line edit",
     beforeAiEdit: "Before an AI edit",
+    externalSave: "Version saved by another app",
     beforeSyncOverwrite: "Before it was replaced by the version from the server",
     metadataUpdated: "Metadata updated",
     savedVersion: "Saved version",

@@ -119,6 +119,31 @@ pub fn before_replacing(path: &Path, hook: impl FnOnce() + 'static) {
     BEFORE_REPLACE.with(|slot| *slot.borrow_mut() = Some((path.to_path_buf(), Box::new(hook))));
 }
 
+#[cfg(all(test, target_os = "macos"))]
+thread_local! {
+    static BEFORE_SWAP: std::cell::RefCell<Option<BeforeReplaceHook>> = const { std::cell::RefCell::new(None) };
+    static BEFORE_ROLLBACK_SWAP: std::cell::RefCell<Option<BeforeReplaceHook>> = const { std::cell::RefCell::new(None) };
+    static FORCE_SWAP_UNSUPPORTED: std::cell::Cell<Option<libc::c_int>> = const { std::cell::Cell::new(None) };
+    static FORCE_ROLLBACK_SWAP_ERROR: std::cell::Cell<Option<libc::c_int>> = const { std::cell::Cell::new(None) };
+}
+
+#[cfg(all(test, target_os = "macos"))]
+fn run_before_swap_hook(path: &Path) {
+    let hook = BEFORE_SWAP.with(|slot| slot.borrow_mut().take_if(|(target, _)| target == path));
+    if let Some((_, hook)) = hook {
+        hook();
+    }
+}
+
+#[cfg(all(test, target_os = "macos"))]
+fn run_before_rollback_swap_hook(path: &Path) {
+    let hook =
+        BEFORE_ROLLBACK_SWAP.with(|slot| slot.borrow_mut().take_if(|(target, _)| target == path));
+    if let Some((_, hook)) = hook {
+        hook();
+    }
+}
+
 #[cfg(any(test, feature = "test-support"))]
 fn run_before_replace_hook(path: &Path) {
     let hook = BEFORE_REPLACE.with(|slot| slot.borrow_mut().take_if(|(target, _)| target == path));
@@ -526,7 +551,7 @@ fn rename_no_replace_os(from: &Path, to: &Path) -> std::io::Result<()> {
 }
 
 #[cfg(target_os = "macos")]
-fn rename_no_replace_os(from: &Path, to: &Path) -> std::io::Result<()> {
+fn renamex_np_os(from: &Path, to: &Path, flags: libc::c_uint) -> std::io::Result<()> {
     extern "C" {
         fn renamex_np(
             from: *const libc::c_char,
@@ -536,13 +561,22 @@ fn rename_no_replace_os(from: &Path, to: &Path) -> std::io::Result<()> {
     }
     let (from, to) = (c_path(from)?, c_path(to)?);
     // SAFETY: both pointers are valid NUL-terminated strings for the whole call.
-    let result = unsafe { renamex_np(from.as_ptr(), to.as_ptr(), libc::RENAME_EXCL) };
+    let result = unsafe { renamex_np(from.as_ptr(), to.as_ptr(), flags) };
     if result == 0 {
         Ok(())
     } else {
         Err(std::io::Error::last_os_error())
     }
 }
+
+#[cfg(target_os = "macos")]
+fn rename_no_replace_os(from: &Path, to: &Path) -> std::io::Result<()> {
+    renamex_np_os(from, to, libc::RENAME_EXCL)
+}
+
+#[cfg(target_os = "macos")]
+#[path = "atomic_swap.rs"]
+mod atomic_swap;
 
 /// A path for a direct Windows call. The standard library makes long paths verbatim by itself; a
 /// direct call has to do it, or it fails from 260 characters on.
@@ -720,7 +754,7 @@ pub(crate) fn write_bytes_over(
     content: &[u8],
 ) -> Result<(), ReplaceError> {
     let mut lock = None;
-    let written = replace_checked(path, expected, content, || {
+    let written = replace_checked(Some(vault), path, expected, content, || {
         lock = crate::paths::hold_text_write(vault)?;
         Ok(())
     });
@@ -735,21 +769,37 @@ pub(crate) fn replace_unchanged(
     expected: &[u8],
     content: &[u8],
 ) -> Result<(), ReplaceError> {
-    replace_checked(path, Some(expected), content, || Ok(()))
+    replace_checked(None, path, Some(expected), content, || Ok(()))
 }
 
-fn replace_checked(
+/// Caller must hold the text lock or acquire it in the final check.
+pub(crate) fn replace_checked(
+    vault: Option<&Path>,
     path: &Path,
     expected: Option<&[u8]>,
     content: &[u8],
     before_compare: impl FnOnce() -> Result<(), FileError>,
 ) -> Result<(), ReplaceError> {
     let mut changed = false;
-    write_staged(path, content, |tmp| {
+    write_staged_with_cleanup(path, content, |tmp, keep_tmp| {
         before_compare()?;
         if let Some(expected) = expected {
-            if fs::read(path).is_ok_and(|current| current == expected) {
-                return atomic_rename_with_retry(tmp, path).map_err(Into::into);
+            #[cfg(target_os = "macos")]
+            return atomic_swap::replace_expected_macos(
+                vault,
+                tmp,
+                path,
+                expected,
+                content,
+                &mut changed,
+                keep_tmp,
+            );
+            #[cfg(not(target_os = "macos"))]
+            {
+                let _ = (vault, keep_tmp);
+                if fs::read(path).is_ok_and(|current| current == expected) {
+                    return atomic_rename_with_retry(tmp, path).map_err(Into::into);
+                }
             }
         } else {
             // Absence must hold at publication, even for writers outside the text lock.
@@ -776,17 +826,17 @@ pub(crate) fn atomic_write_bytes_checked(
     content: &[u8],
     before_publish: impl FnOnce() -> Result<(), FileError>,
 ) -> Result<(), FileError> {
-    write_staged(path, content, |tmp| {
+    write_staged_with_cleanup(path, content, |tmp, _keep_tmp| {
         before_publish()?;
         atomic_rename_with_retry(tmp, path)?;
         Ok(())
     })
 }
 
-fn write_staged(
+fn write_staged_with_cleanup(
     path: &Path,
     content: &[u8],
-    publish: impl FnOnce(&Path) -> Result<(), FileError>,
+    publish: impl FnOnce(&Path, &mut bool) -> Result<(), FileError>,
 ) -> Result<(), FileError> {
     let parent = path.parent().ok_or_else(|| {
         FileError::failed(format!("Path has no parent: {}", path.to_string_lossy()))
@@ -796,13 +846,16 @@ fn write_staged(
     let tmp = temp_sibling(parent, &name);
 
     let nth_fault = nth_write_fault();
+    // A previous process may have left the only copy of a displaced
+    // save here. Cleanup starts only after we create our own sibling.
+    let mut file = retry_windows_io(|| {
+        fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&tmp)
+    })?;
+    let mut keep_tmp = false;
     let write_result = (|| -> Result<(), FileError> {
-        let mut file = retry_windows_io(|| {
-            fs::OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(&tmp)
-        })?;
         if nth_fault == Some(false) {
             return Err(FileError::failed(
                 "injected atomic-write failure before publish",
@@ -818,7 +871,7 @@ fn write_staged(
         fail_if_requested(4)?;
         #[cfg(any(test, feature = "test-support"))]
         run_before_replace_hook(path);
-        publish(&tmp)?;
+        publish(&tmp, &mut keep_tmp)?;
         if nth_fault == Some(true) {
             #[cfg(any(test, feature = "test-support"))]
             if ABORT_AT_FAULT.with(|abort| abort.get()) {
@@ -830,7 +883,12 @@ fn write_staged(
         }
         sync_parent_directory(parent)
     })();
-    if write_result.is_err() {
+    if let Err(error) = &write_result {
+        if keep_tmp && tmp.exists() {
+            tracing::warn!(event = "atomic_swap_staging_retained", path = %tmp.display(), %error);
+        }
+    }
+    if write_result.is_err() && !keep_tmp {
         let _ = fs::remove_file(&tmp);
     }
     write_result
