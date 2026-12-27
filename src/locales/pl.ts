@@ -888,6 +888,29 @@ export const pl = {
       restoreSession: "Przywróć karty i sesję",
     },
     updates: {
+      android: {
+        heading: "Aktualizacje",
+        autoCheck: "Sprawdzaj aktualizacje przy uruchomieniu",
+        autoCheckHint:
+          "Szukaj nowej wersji przy starcie Amby. Nic nie zostanie pobrane, dopóki nie naciśniesz „Zaktualizuj”.",
+        mobileData: "Pobieraj przez sieć komórkową",
+        mobileDataHint: "Aktualizacje można pobierać w sieci z limitem danych",
+        updateTo: "Zaktualizuj do {{version}}",
+        confirming:
+          "Potwierdź instalację w oknie systemu Android. Podczas aktualizacji Amby się zamknie; potem otwórz ją ponownie.",
+        installed: "Aktualizacja została zainstalowana. Otwórz Amby ponownie.",
+        needsWifi:
+          "Ta sieć ma limit danych. Połącz się z Wi-Fi albo włącz powyżej „Pobieraj przez sieć komórkową”.",
+        permission:
+          "Android potrzebuje Twojej zgody na instalowanie aplikacji z Amby. Zezwól na to w ustawieniach systemu i ponownie naciśnij „Zaktualizuj”.",
+        openSettings: "Otwórz ustawienia",
+        conflict:
+          "Android odrzucił {{version}}: jej podpis różni się od podpisu zainstalowanej aplikacji. Twoje notatki są nienaruszone.",
+        storage: "Brakuje wolnego miejsca na {{version}}. Zwolnij miejsce i spróbuj ponownie.",
+        blocked:
+          "Urządzenie zablokowało instalację {{version}}. Sprawdź jego ustawienia zabezpieczeń.",
+        installedOnly: "Dostępne w zainstalowanej aplikacji",
+      },
       autoUpdate: "Automatyczne aktualizacje",
       autoUpdateHint: "Zainstaluj nową wersję przy uruchomieniu i uruchom ponownie bez powiadomień",
       channel: "Kanał aktualizacji",
@@ -1359,6 +1382,12 @@ export const pl = {
     open: "Otwórz bazę danych",
   },
   databaseWorkspace: {
+    recoveryHold: {
+      unfinished:
+        "Ta baza jest tylko do odczytu: wcześniejsza zmiana nie została ukończona. Dane są zachowane; ponów odzyskiwanie w archiwum.",
+      unreadable:
+        "Bazy są tylko do odczytu: nie można odczytać zapisu nieukończonej zmiany. Twoje dane są zachowane; otwórz archiwum, aby go zobaczyć.",
+    },
     notFound: "Nie znaleziono bazy danych",
     changeIcon: "Zmień ikonę",
     renameTitle: "Zmień nazwę bazy danych",
@@ -2347,8 +2376,14 @@ export const pl = {
       line: "Wtyczka nie mogła go dokończyć. Spróbuj ponownie; jeśli to nie pomoże, wyłącz i włącz wtyczkę w Ustawienia → Wtyczki.",
     },
     app: {
+      updateAvailable: {
+        title: "Dostępna jest wersja {{version}}",
+        line: "Otwórz, aby zaktualizować. Android poprosi o potwierdzenie instalacji.",
+        open: "Otwórz",
+      },
       nothingChanged: "Twoje dane nie zostały naruszone.",
       pastedPicturesLine: "Reszta tekstu została wklejona. Dodaj brakujące obrazy z ich plików.",
+      notAddedLine: "Notatka się nie zmieniła. Sprawdź wolne miejsce na dysku i dostęp do folderu.",
       pasteDroppedLine:
         "Notatkę zamknięto, zmieniono lub zablokowano podczas zapisywania jej obrazów. Wklej ponownie.",
       vaultOpenFailed: {
@@ -2431,10 +2466,21 @@ export const pl = {
     tree: {
       moveFailed: "Nie udało się przenieść „{{name}}”",
       moveFailedMany: "Nie udało się przenieść zaznaczonych elementów ({{count}})",
+      renameFailed: "Nie udało się zmienić nazwy „{{name}}”",
+      layerFailed: "Nie udało się zmienić warstw „{{name}}”",
+      layerHeld:
+        "Niedokończona operacja wstrzymuje tę bazę danych, więc nic się nie zmieniło. Spróbuj ponownie odzyskać ją w archiwum.",
       moveKept: "Wszystko zostało na swoim miejscu.",
       moveNameTaken:
         "W miejscu docelowym jest już element o tej nazwie. Wszystko zostało na swoim miejscu.",
+      moveHeld:
+        "Wstrzymuje go niedokończona operacja, więc został na miejscu. Spróbuj ponownie odzyskać go w archiwum.",
+      moveNoAccess: "Brak dostępu: został na miejscu. Sprawdź uprawnienia i spróbuj ponownie.",
       movePartial: "Część została już przeniesiona, reszta została na miejscu.",
+      deleteHeld:
+        "Wstrzymuje to nieukończona operacja, więc pozostało na miejscu. Ponów odzyskiwanie w archiwum.",
+      deleteNoAccess:
+        "Brak dostępu: to, czego nie usunięto, pozostało bez zmian. Sprawdź uprawnienia i spróbuj ponownie.",
       deleteLine: "Resztę obsłużono. Szczegóły są w logu debugowania.",
       importSkipped: "Nie wszystko udało się skopiować do sejfu:\n{{list}}",
       nothingChanged: "Nic się nie zmieniło.",
@@ -2563,11 +2609,16 @@ export const pl = {
     },
   },
   noteNotices: {
+    deleteFailedTitle: "Notatka nie została usunięta",
+    archiveFailedTitle: "Notatka nie została przeniesiona do archiwum",
+    moveFailedTitle: "Notatka nie została przeniesiona",
     closeNote: "Zamknij notatkę",
     recovery: {
       writeFailedTitle: "Nie zapisano kopii awaryjnej",
       writeFailedLine:
         "Notatka jest zapisana jak zwykle, ale jeśli aplikacja nieoczekiwanie się zamknie, ostatnie zmiany mogą zostać utracone. Sprawdź wolne miejsce na dysku i dostęp do folderu.",
+      writeFailedUnsavedLine:
+        "Jeśli aplikacja teraz się zamknie, ostatnie zmiany mogą zostać utracone.",
       readFailedTitle: "Nie udało się odczytać kopii awaryjnej",
       readFailedLine:
         "Dla tej notatki może istnieć niezapisana wersja robocza. Nie została usunięta ani utracona; otwórz notatkę ponownie później.",
@@ -2615,6 +2666,8 @@ export const pl = {
     draftTitle: "Znaleziono niezapisaną wersję",
     draftDescription:
       "Pozostała po awarii lub w zamkniętym oknie. Do czasu Twojej odpowiedzi notatka jest otwarta tylko do odczytu.",
+    draftChangedDescription:
+      "Została po awarii lub zamkniętym oknie, a plik od tego czasu się zmienił. Jeśli ją przywrócisz, obecny tekst pliku zostanie w historii. Do czasu odpowiedzi notatka jest tylko do odczytu.",
     draftRestore: "Przywróć",
     draftDiscard: "Odrzuć",
   },
@@ -3115,6 +3168,7 @@ export const pl = {
     imageResetSize: "Rozmiar oryginalny",
     imageDelete: "Usuń obraz",
     imageFailed: "Nie udało się odczytać obrazu.",
+    imageAddFailed: "Nie udało się dodać obrazu.",
     fileFailed: "Nie udało się dodać pliku.",
     pastedPicturesFailed: "Nie wszystkie obrazy zostały wklejone",
     pasteDropped: "Nic nie wklejono",

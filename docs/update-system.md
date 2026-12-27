@@ -107,6 +107,122 @@ serves only final releases. A valid feed with no eligible update ends the check.
 For example, an MSI installation on Dev waits for an eligible beta or final
 release to appear on that feed.
 
+## Android
+
+The Android app updates itself from an APK attached to the GitHub release. Android always asks the
+person to confirm the installation, so no text may promise a silent update.
+
+### Identity and version code
+
+The application ID is `io.github.mrdarkom.amby` and never changes. The Gradle namespace, the Kotlin
+packages, the JNI names and the Android Tauri identifier stay `local.amby.spike`: they are not
+visible identity, and `--config '{"identifier":"local.amby.spike"}'` must match the namespace. Earlier
+spike builds used that name as their ID too, so they are a different app and do not update.
+
+The version name is the full release version (`0.1.11-beta.1`). The version code is
+`(major*1000000 + minor*1000 + patch)*1000 + n`: beta k gives `n = k` (1–399), Dev k gives
+`n = 400 + k` (k 1–598), a final release gives 999. This is the SemVer order above. Minor and patch
+above 999 and codes above 2100000000 are refused. The rule lives in
+[android-version.mjs](../scripts/android-version.mjs) with a Rust twin in
+[android_update.rs](../src-tauri/src/android_update.rs); both are tested against one table.
+
+### Feeds
+
+`android-stable.json`, `android-beta.json` and `android-dev.json` live on the `update-feed` branch
+beside the desktop feeds. They are separate because CI publishes the desktop feeds before the APK is
+signed. The CI job checks the existing branch out and adds only its own three files, so these stay.
+
+Each file holds `version`, `release_tag`, `version_code`, `url`, `sha256`, `size`, `min_sdk` and
+`notes`. These are checked strictly; a field the app does not know is ignored, so a later release
+can add one without stopping the updates of installed apps. The URL must be
+`https://github.com/MrDarkOm/amby-notes/releases/download/<release_tag>/<name>.apk`. Limits: 64 KiB
+per feed, 16 KiB of notes, 300 MiB per APK.
+
+Channel rules and fallback order are those of the desktop (Dev, then Beta, then Stable). There is no
+`latest.json` fallback: that manifest describes desktop packages.
+
+### In the app
+
+- With "Check for updates at startup" on, the app checks in the background after its settings load.
+  A newer version gives one warning-level card in the notification centre. Nothing is downloaded.
+- Settings → About → Updates has the channel, the startup check, "Download over mobile data" (off by
+  default), the check and the update button. The Dev choice appears only as described under
+  "Revealing the Dev channel"; the phone has no launch flag.
+- "Update to X" downloads into the private cache, checking size and SHA-256. With the switch off,
+  Android's `NET_CAPABILITY_NOT_METERED` is asked before the download and about once a second during
+  it; a metered or unknown network stops it. A finished download is kept and reused.
+- The text is saved (the same flush as the desktop) before the file is handed to Android, and once
+  more before the confirmation window opens. A failed save abandons the installation.
+- [AppUpdatePlugin.kt](../src-tauri/gen/android/app/src/main/java/local/amby/spike/AppUpdatePlugin.kt)
+  accepts only a file from that cache folder with the installed package name, a higher version code
+  and the same signing certificates, then uses a `PackageInstaller` session. A single rotated key is
+  also accepted when its signing history (Android 9+) holds the installed certificate; the installer
+  verifies that proof. Its receiver is not exported. If installs from Amby are not allowed, the app
+  explains it and opens the system screen.
+- A confirmation that can no longer be shown (the process died) or that the person left without an
+  answer (about ten seconds back in the app) ends as cancelled. "Update to X" starts a new session
+  from the downloaded file; the abandoned one is removed then.
+
+### Testing updates on a device
+
+A build made with `--features android-test-feed` and `AMBY_ANDROID_TEST_FEED` set reads `<base>/android-<channel>.json` and accepts
+APKs only under `<base>/<release_tag>/`. The base must be HTTPS with a certificate the phone trusts,
+or HTTP on the loopback interface (`http://127.0.0.1:8000` with
+`adb reverse tcp:8000 tcp:8000`). The value is fixed at build time and such a build logs a warning at
+start. `release:android` refuses to run while the variable is set. Never hand such a build out.
+
+### The signing key
+
+The key exists only on the owner's Mac: never in the repository, in CI, in logs or in command
+arguments. Create it once, outside the repository (`keytool` asks for the password):
+
+```bash
+keytool -genkeypair -keystore "$HOME/Keys/amby-android.p12" -storetype PKCS12 \
+  -alias amby -keyalg RSA -keysize 4096 -validity 10950 -dname "CN=Amby"
+keytool -list -v -keystore "$HOME/Keys/amby-android.p12" -alias amby | grep SHA256
+```
+
+Put the `SHA256` value (public) into
+[android-signing-certificate.sha256](../src-tauri/android-signing-certificate.sha256) and commit it.
+Back up the keystore file and its password in two places, one of them off this Mac.
+
+A rotated key (an `apksigner` lineage) is accepted by installed apps, but the release command does
+not sign with a lineage yet.
+
+**Losing the key or its password cannot be repaired.** Android refuses an update signed by another
+key. People would have to uninstall Amby and install it again, and uninstalling deletes the notes
+kept inside the app. Unless they are synced or exported first, those notes are lost.
+
+Point the release command at the key with `AMBY_ANDROID_KEYSTORE` (and `AMBY_ANDROID_KEY_ALIAS` if
+not `amby`), or with a git-ignored `.release-android.json`:
+
+```json
+{
+  "keystore": "/Users/you/Keys/amby-android.p12",
+  "alias": "amby",
+  "keychainService": "amby-android"
+}
+```
+
+Without `keychainService`, `apksigner` asks for the password. With it, the password is read from the
+Keychain and passed to `apksigner` on standard input. Store it with
+`security add-generic-password -a "$USER" -s amby-android -w` (it prompts).
+
+### Releasing the APK
+
+1. Check out the release tag with a clean tree, with `JAVA_HOME`, `ANDROID_HOME` and `NDK_HOME` set.
+2. `npm run release:android -- --tag vX` builds, aligns, signs and verifies (certificate, package,
+   version code), then writes `Amby_<version>_android_arm64.apk` and the changed feed files to
+   `build/android-release/<version>/`. It publishes nothing and prints the steps.
+3. After the desktop release of that tag is published, `--publish` (on the owner's request) uploads
+   the APK and pushes the feeds. It can be run again after a failure: an existing output folder is
+   reused if its APK still passes the signer, package and hash checks, an uploaded asset is accepted
+   only if its size and digest equal the local file, and a rejected feed push is retried once on a
+   fresh fetch. A published file or feed entry of the same release is never replaced.
+
+The website shows its Android card only when the latest stable release has an
+`_android_arm64.apk` asset.
+
 ## Testing the bundled CLI before beta
 
 Run the [desktop CLI bundle checks](../.github/workflows/check-cli-bundles.yml)

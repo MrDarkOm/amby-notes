@@ -79,6 +79,11 @@ A super note uses its own `assets/`; an ordinary note uses the vault's
   label after a confirmation and is the only deletion. Commands accept only the listed ULID.
 - `recovery/` — versioned crash-recovery journal for editor and canvas drafts
   that have not reached the filesystem yet, keyed by stable note ID or canvas path.
+  A note's entry may carry `baseRevision`, the revision (SHA-256 of the file bytes) of the file the
+  draft was written over. The field is optional: entries without it open as before and nothing is
+  claimed about them, and earlier versions of Amby ignore it. When it differs from the file's
+  revision, the card of the found draft says that the file changed since. Taking a draft always
+  keeps the file it replaces in history (`note-rewrite`).
 - `recovery/database_relations/` — durable version-1 Relation journals and raw
   backups for cross-database writes. Completed outcomes remain available for
   operation-ID replay. Pending operations are fully validated and conditionally
@@ -474,6 +479,11 @@ coordination files stay in place so processes lock the same filesystem entry. A 
 edit, like a property, link or database edit of the desktop, compares the source bytes again
 immediately before publication.
 External editors and older Amby versions can still write without this lock.
+Restoring a version therefore reads the file under the lock, keeps those bytes as a
+`restore` version and replaces the file only while it still holds them; a deleted note
+is published only if no file has appeared in its place. Otherwise nothing is written
+and the restore is refused as a revision conflict. The database layout upgrade writes
+the manifest under the same lock and only over the bytes it planned from.
 
 Autosave work is serialized per file. A completed older write cannot clear the
 unsaved state of a newer in-memory buffer, and a stale queued buffer is skipped.

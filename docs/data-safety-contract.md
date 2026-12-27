@@ -95,10 +95,14 @@ The same staging handle can complete an interrupted first install. After
 completion, the existing rollback operation selects the retained previous
 version. This journal does not yet coordinate the separate frontend registry.
 
-Community code must not be imported into the privileged renderer as a way to
-make installation work. A Worker alone is not proof of a security boundary.
-Verify the actual runtime under packaged CSP, including attempts to bypass
-permission-checked RPC. Do not expand scopes or disable CSP to pass tests.
+Community plugins follow the Obsidian model (owner decision, 2026-12-07). Their
+code runs in the main renderer with the same access as the app, and there is no
+sandbox. The protection is consent: a warning at installation and a global
+permission that is off by default and is checked in both Rust and TypeScript.
+Safe mode stops official and community plugins. Do not describe any of this as
+isolation. Community code must never run without that consent.
+Verify the actual runtime under packaged CSP. Do not expand Tauri scopes or
+disable CSP to pass tests.
 
 Use isolated synthetic fixtures and controlled failure injection for write,
 snapshot, publication, cache, rollback, and restart boundaries. Test-only

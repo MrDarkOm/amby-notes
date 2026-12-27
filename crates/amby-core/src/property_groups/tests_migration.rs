@@ -894,3 +894,20 @@ fn a_group_that_appears_right_before_the_migration_creates_it_keeps_its_line() {
     assert!(fx.line(&ours).is_some(), "the line of the migration");
     assert_eq!(fx.props(&other)["place"]["icon"], "7");
 }
+
+#[test]
+fn migration_refuses_a_competing_row_even_on_resume() {
+    let fx = old_vault();
+    let ours = id(N_DIFF);
+    let path = super::files::group_path(&fx.vault, &ours);
+    let line = super::files::canonical_line(&entry_of(&ours, &[("place", "7")]));
+    let bytes = format!("{{\"version\":1}}\n{line}\n");
+    let other = bytes.clone();
+    crate::atomic_fs::before_replacing(&path, move || {
+        crate::atomic_fs::create_target_at_publish(other.as_bytes());
+    });
+    assert!(run(&fx.conn, &fx.vault, &plain_context()).is_err());
+    assert_eq!(std::fs::read(&path).unwrap(), bytes.as_bytes());
+    assert!(resume(&fx.conn, &fx.vault).is_err());
+    assert_eq!(std::fs::read(&path).unwrap(), bytes.as_bytes());
+}

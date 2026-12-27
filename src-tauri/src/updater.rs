@@ -25,7 +25,7 @@ fn release_channel(version: &Version) -> Option<UpdateChannel> {
     }
 }
 
-fn allowed_update_for_bundle(
+pub(crate) fn allowed_update_for_bundle(
     current: &Version,
     remote: &Version,
     channel: UpdateChannel,
@@ -67,7 +67,7 @@ pub(crate) fn is_update_window(label: &str) -> bool {
     label == crate::state::MAIN_WINDOW_LABEL
 }
 
-fn current_release() -> Result<Version, String> {
+pub(crate) fn current_release() -> Result<Version, String> {
     installed_version(env!("CARGO_PKG_VERSION"), option_env!("AMBY_RELEASE_TAG"))
 }
 

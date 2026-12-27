@@ -1,4 +1,5 @@
 mod ai;
+mod android_update;
 mod app_data;
 mod app_icon;
 mod cli_open;
@@ -27,6 +28,7 @@ mod state;
 pub mod sync;
 mod system_open;
 mod terminate_gate;
+mod tls;
 mod updater;
 mod watcher;
 
@@ -153,6 +155,13 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             cli_open::dev_updates_launch_enabled,
             updater::check_app_update,
             cli_open::take_cli_open,
+            android_update::commands::check_android_update,
+            android_update::commands::download_android_update,
+            android_update::commands::cancel_android_update,
+            android_update::commands::install_android_update,
+            android_update::commands::android_update_install_status,
+            android_update::commands::abandon_android_update_install,
+            android_update::commands::open_android_install_settings,
             commands::vault::load_vault,
             commands::vault::load_active_vault,
             commands::vault::refresh_vault_paths,
@@ -456,6 +465,7 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::plugin_host::set_plugin_secret,
             commands::plugin_host::remove_plugin_secret,
             commands::plugin_notes::plugin_list_notes,
+            commands::plugin_notes::plugin_read_note,
             commands::plugin_notes::plugin_create_note,
             commands::plugin_notes::plugin_read_attachment,
             commands::plugin_notes::plugin_add_attachment,
@@ -476,6 +486,8 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
 pub fn run() {
     init_logging();
     tracing::info!(event = "app_starting");
+    // Before the builder: sync resumes by itself and sends as soon as the app is set up.
+    tls::init();
     let builder = specta_builder();
     #[cfg(debug_assertions)]
     builder
@@ -498,6 +510,8 @@ pub fn run() {
                 commands::vault::resume_vault(window.app_handle());
             }
         });
+    android_update::warn_if_test_build();
+    let result = android_update::commands::plugin_if_android(result);
     #[cfg(desktop)]
     let result = result
         .plugin(tauri_plugin_process::init())
@@ -519,6 +533,7 @@ pub fn run() {
         .manage(cli_open::PendingCliOpens::default())
         .manage(cli_open::DevUpdatesLaunch::default())
         .manage(ai::AiStreamState::default())
+        .manage(android_update::commands::AndroidUpdates::default())
         .manage(ai::proposals::ProposalStore::default())
         .manage(ai::codex::launch::LoginSlot::default())
         .manage(ai::claude_code::launch::ClaudeLoginSlot::default())

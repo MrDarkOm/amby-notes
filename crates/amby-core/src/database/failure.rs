@@ -443,6 +443,7 @@ impl From<StorageError> for Refusal {
         let reason = match error.code {
             StorageErrorCode::RecoveryRequired => FailureReason::RecoveryRequired,
             StorageErrorCode::AlreadyExists => FailureReason::NameTaken,
+            StorageErrorCode::RevisionConflict => FailureReason::RevisionConflict,
             StorageErrorCode::NotFound
             | StorageErrorCode::PermissionDenied
             | StorageErrorCode::InvalidPath => FailureReason::Io,

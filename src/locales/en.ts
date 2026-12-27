@@ -874,6 +874,28 @@ export const en = {
       restoreSession: "Restore tabs and session",
     },
     updates: {
+      android: {
+        heading: "Updates",
+        autoCheck: "Check for updates at startup",
+        autoCheckHint:
+          "Look for a new version when Amby starts. Nothing is downloaded until you press Update.",
+        mobileData: "Download over mobile data",
+        mobileDataHint: "Updates may be downloaded on a metered network",
+        updateTo: "Update to {{version}}",
+        confirming:
+          "Confirm the installation in the Android window. Amby closes during the update; open it again afterwards.",
+        installed: "The update is installed. Open Amby again.",
+        needsWifi:
+          "This network is metered. Connect to Wi-Fi, or turn on “Download over mobile data” above.",
+        permission:
+          "Android needs your permission to install apps from Amby. Allow it in the system settings, then press Update again.",
+        openSettings: "Open settings",
+        conflict:
+          "Android refused {{version}}: it is signed differently from the installed app. Your notes are not affected.",
+        storage: "There is not enough free space for {{version}}. Free some space and try again.",
+        blocked: "The device blocked the installation of {{version}}. Check its security settings.",
+        installedOnly: "Available in the installed app",
+      },
       autoUpdate: "Automatic updates",
       autoUpdateHint: "Install a new version at startup and restart without notifications",
       channel: "Update channel",
@@ -1336,6 +1358,12 @@ export const en = {
     open: "Open database",
   },
   databaseWorkspace: {
+    recoveryHold: {
+      unfinished:
+        "This database is read-only: an earlier change to it was not finished. Its data is kept; try the recovery again in the archive.",
+      unreadable:
+        "Databases are read-only: the record of an unfinished change cannot be read. Your data is kept; open the archive to see it.",
+    },
     notFound: "Database not found",
     changeIcon: "Change icon",
     renameTitle: "Rename database",
@@ -2291,9 +2319,15 @@ export const en = {
       line: "The plugin could not finish it. Try again; if it fails again, turn the plugin off and on in Settings → Plugins.",
     },
     app: {
+      updateAvailable: {
+        title: "Version {{version}} is available",
+        line: "Open it to update. Android will ask you to confirm the installation.",
+        open: "Open",
+      },
       nothingChanged: "Your data is not affected.",
       pastedPicturesLine:
         "The rest of the text was pasted. Add the missing pictures from their files.",
+      notAddedLine: "The note has not changed. Check the free space and access to the folder.",
       pasteDroppedLine:
         "The note was closed, switched or locked while its pictures were being stored. Paste again.",
       vaultOpenFailed: {
@@ -2375,10 +2409,21 @@ export const en = {
     tree: {
       moveFailed: "Could not move “{{name}}”",
       moveFailedMany: "Could not move the {{count}} selected",
+      renameFailed: "Could not rename “{{name}}”",
+      layerFailed: "Could not change the layers of “{{name}}”",
+      layerHeld:
+        "An unfinished operation holds this database, so nothing was changed. Try the recovery again in the archive.",
       moveKept: "Everything stayed where it was.",
       moveNameTaken:
         "The destination already has an item with this name. Everything stayed where it was.",
+      moveHeld:
+        "An unfinished operation holds it, so it stayed where it was. Try the recovery again in the archive.",
+      moveNoAccess: "No access: it stayed where it was. Check the permissions and try again.",
       movePartial: "Some are already moved, the rest stayed where they were.",
+      deleteHeld:
+        "An unfinished operation holds it, so it stayed where it was. Try the recovery again in the archive.",
+      deleteNoAccess:
+        "No access: what was not deleted is unchanged. Check the permissions and try again.",
       deleteLine: "The rest was handled. Details are in the debug log.",
       importSkipped: "Not everything could be copied into the vault:\n{{list}}",
       nothingChanged: "Nothing has changed.",
@@ -2492,11 +2537,15 @@ export const en = {
     },
   },
   noteNotices: {
+    deleteFailedTitle: "The note was not deleted",
+    archiveFailedTitle: "The note was not moved to the archive",
+    moveFailedTitle: "The note was not moved",
     closeNote: "Close note",
     recovery: {
       writeFailedTitle: "The crash safety copy was not written",
       writeFailedLine:
         "The note is saved as usual, but if the app closes unexpectedly, the latest edits could be lost. Check the disk space and access to the folder.",
+      writeFailedUnsavedLine: "If the app closes now, the latest edits could be lost.",
       readFailedTitle: "The crash safety copy could not be read",
       readFailedLine:
         "An unsaved draft may exist for this note. It was not deleted or lost; open the note again later.",
@@ -2543,6 +2592,8 @@ export const en = {
     draftTitle: "An unsaved version was found",
     draftDescription:
       "It was left by a crash or a closed window. Until you answer, the note is open for reading only.",
+    draftChangedDescription:
+      "It was left by a crash or a closed window, and the file has changed since. If you restore it, the text in the file now stays in the history. Until you answer, the note is open for reading only.",
     draftRestore: "Restore",
     draftDiscard: "Discard",
   },
@@ -3041,6 +3092,7 @@ export const en = {
     imageResetSize: "Original size",
     imageDelete: "Delete image",
     imageFailed: "The image could not be read.",
+    imageAddFailed: "The image could not be added.",
     fileFailed: "The file could not be added.",
     pastedPicturesFailed: "Not all pictures were pasted",
     pasteDropped: "Nothing was pasted",

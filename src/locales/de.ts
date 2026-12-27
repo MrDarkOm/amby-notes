@@ -902,6 +902,30 @@ export const de = {
       restoreSession: "Tabs und Sitzung wiederherstellen",
     },
     updates: {
+      android: {
+        heading: "Updates",
+        autoCheck: "Beim Start nach Updates suchen",
+        autoCheckHint:
+          "Beim Start von Amby nach einer neuen Version suchen. Heruntergeladen wird erst, wenn du auf „Aktualisieren“ tippst.",
+        mobileData: "Über mobile Daten herunterladen",
+        mobileDataHint: "Updates dürfen in getakteten Netzwerken heruntergeladen werden",
+        updateTo: "Auf {{version}} aktualisieren",
+        confirming:
+          "Bestätige die Installation im Android-Fenster. Amby wird dabei geschlossen; öffne es danach erneut.",
+        installed: "Das Update ist installiert. Öffne Amby erneut.",
+        needsWifi:
+          "Dieses Netzwerk ist getaktet. Verbinde dich mit WLAN (Wi-Fi) oder aktiviere oben „Über mobile Daten herunterladen“.",
+        permission:
+          "Android braucht deine Erlaubnis, um Apps aus Amby zu installieren. Erlaube es in den Systemeinstellungen und tippe dann erneut auf „Aktualisieren“.",
+        openSettings: "Einstellungen öffnen",
+        conflict:
+          "Android hat {{version}} abgelehnt: Die Signatur weicht von der installierten App ab. Deine Notizen sind nicht betroffen.",
+        storage:
+          "Für {{version}} ist nicht genug Speicherplatz frei. Gib Speicher frei und versuche es erneut.",
+        blocked:
+          "Das Gerät hat die Installation von {{version}} blockiert. Prüfe seine Sicherheitseinstellungen.",
+        installedOnly: "In der installierten App verfügbar",
+      },
       autoUpdate: "Automatische Updates",
       autoUpdateHint: "Neue Version beim Start installieren und ohne Benachrichtigung neu starten",
       channel: "Update-Kanal",
@@ -1384,6 +1408,12 @@ export const de = {
     open: "Datenbank öffnen",
   },
   databaseWorkspace: {
+    recoveryHold: {
+      unfinished:
+        "Diese Datenbank ist schreibgeschützt: Eine frühere Änderung wurde nicht abgeschlossen. Die Daten bleiben erhalten; wiederholen Sie die Wiederherstellung im Archiv.",
+      unreadable:
+        "Datenbanken sind schreibgeschützt: Der Eintrag zu einer unvollendeten Änderung ist nicht lesbar. Ihre Daten bleiben erhalten; öffnen Sie das Archiv, um ihn zu sehen.",
+    },
     notFound: "Datenbank nicht gefunden",
     changeIcon: "Symbol ändern",
     renameTitle: "Datenbank umbenennen",
@@ -2380,9 +2410,16 @@ export const de = {
       line: "Das Plugin konnte ihn nicht abschließen. Versuchen Sie es erneut; hilft das nicht, schalten Sie das Plugin unter Einstellungen → Plugins aus und wieder ein.",
     },
     app: {
+      updateAvailable: {
+        title: "Version {{version}} ist verfügbar",
+        line: "Öffne sie zum Aktualisieren. Android bittet dich, die Installation zu bestätigen.",
+        open: "Öffnen",
+      },
       nothingChanged: "Ihre Daten sind nicht betroffen.",
       pastedPicturesLine:
         "Der übrige Text wurde eingefügt. Fügen Sie die fehlenden Bilder aus ihren Dateien hinzu.",
+      notAddedLine:
+        "Die Notiz wurde nicht geändert. Prüfen Sie den Speicherplatz und den Zugriff auf den Ordner.",
       pasteDroppedLine:
         "Die Notiz wurde geschlossen, gewechselt oder gesperrt, während ihre Bilder gespeichert wurden. Fügen Sie erneut ein.",
       vaultOpenFailed: {
@@ -2466,10 +2503,22 @@ export const de = {
     tree: {
       moveFailed: "„{{name}}“ konnte nicht verschoben werden",
       moveFailedMany: "Die {{count}} ausgewählten Elemente konnten nicht verschoben werden",
+      renameFailed: "„{{name}}“ konnte nicht umbenannt werden",
+      layerFailed: "Die Ebenen von „{{name}}“ konnten nicht geändert werden",
+      layerHeld:
+        "Ein nicht abgeschlossener Vorgang hält diese Datenbank fest, deshalb wurde nichts geändert. Versuche die Wiederherstellung im Archiv erneut.",
       moveKept: "Alles ist an seinem Platz geblieben.",
       moveNameTaken:
         "Am Zielort gibt es bereits ein Element mit diesem Namen. Alles ist an seinem Platz geblieben.",
+      moveHeld:
+        "Ein nicht abgeschlossener Vorgang hält es fest, deshalb blieb es, wo es war. Versuche die Wiederherstellung im Archiv erneut.",
+      moveNoAccess:
+        "Kein Zugriff: Es blieb, wo es war. Prüfe die Berechtigungen und versuche es erneut.",
       movePartial: "Einiges ist bereits verschoben, der Rest ist an seinem Platz geblieben.",
+      deleteHeld:
+        "Eine unvollendete Aktion hält es fest, daher blieb es, wo es war. Wiederholen Sie die Wiederherstellung im Archiv.",
+      deleteNoAccess:
+        "Kein Zugriff: Was nicht gelöscht wurde, ist unverändert. Prüfen Sie die Berechtigungen und versuchen Sie es erneut.",
       deleteLine: "Der Rest wurde verarbeitet. Details stehen im Debug-Protokoll.",
       importSkipped: "Nicht alles konnte in den Vault kopiert werden:\n{{list}}",
       nothingChanged: "Es hat sich nichts geändert.",
@@ -2591,11 +2640,16 @@ export const de = {
     },
   },
   noteNotices: {
+    deleteFailedTitle: "Die Notiz wurde nicht gelöscht",
+    archiveFailedTitle: "Die Notiz wurde nicht ins Archiv verschoben",
+    moveFailedTitle: "Die Notiz wurde nicht verschoben",
     closeNote: "Notiz schließen",
     recovery: {
       writeFailedTitle: "Die Absturzsicherung wurde nicht geschrieben",
       writeFailedLine:
         "Die Notiz wird wie gewohnt gespeichert, doch wenn die App unerwartet schließt, könnten die letzten Änderungen verloren gehen. Prüfen Sie den Speicherplatz und den Zugriff auf den Ordner.",
+      writeFailedUnsavedLine:
+        "Wenn die App jetzt schließt, könnten die letzten Änderungen verloren gehen.",
       readFailedTitle: "Die Absturzsicherung konnte nicht gelesen werden",
       readFailedLine:
         "Für diese Notiz gibt es möglicherweise einen ungespeicherten Entwurf. Er wurde weder gelöscht noch ist er verloren; öffnen Sie die Notiz später erneut.",
@@ -2646,6 +2700,8 @@ export const de = {
     draftTitle: "Eine ungespeicherte Version wurde gefunden",
     draftDescription:
       "Sie ist nach einem Absturz oder in einem geschlossenen Fenster übrig geblieben. Bis Sie antworten, ist die Notiz nur zum Lesen geöffnet.",
+    draftChangedDescription:
+      "Sie blieb nach einem Absturz oder einem geschlossenen Fenster zurück, und die Datei wurde seitdem geändert. Wenn Sie sie wiederherstellen, bleibt der jetzige Text der Datei im Verlauf. Bis Sie antworten, ist die Notiz nur lesbar.",
     draftRestore: "Wiederherstellen",
     draftDiscard: "Verwerfen",
   },
@@ -3167,6 +3223,7 @@ export const de = {
     imageResetSize: "Originalgröße",
     imageDelete: "Bild löschen",
     imageFailed: "Das Bild konnte nicht gelesen werden.",
+    imageAddFailed: "Das Bild konnte nicht hinzugefügt werden.",
     fileFailed: "Die Datei konnte nicht hinzugefügt werden.",
     pastedPicturesFailed: "Nicht alle Bilder wurden eingefügt",
     pasteDropped: "Nichts wurde eingefügt",

@@ -73,6 +73,8 @@ export const removePluginSecret = (...args: Parameters<typeof commands.removePlu
   commands.removePluginSecret(...args)
 export const pluginListNotes = (...args: Parameters<typeof commands.pluginListNotes>) =>
   commands.pluginListNotes(...args)
+export const pluginReadNote = (...args: Parameters<typeof commands.pluginReadNote>) =>
+  commands.pluginReadNote(...args)
 export const pluginCreateNote = (...args: Parameters<typeof commands.pluginCreateNote>) =>
   commands.pluginCreateNote(...args)
 export const pluginReadAttachment = (...args: Parameters<typeof commands.pluginReadAttachment>) =>

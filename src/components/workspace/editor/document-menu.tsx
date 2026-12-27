@@ -92,7 +92,23 @@ export interface DocumentMenuArgs {
   onShowInExplorer?: () => void
   onRequestRename?: () => void
   onDeleteFile?: (mode?: "archive") => void
+  /** An unfinished recovery holds the page: what the core would only refuse is left out. */
+  recoveryHeld?: boolean
 }
+
+/**
+ * Moving, merging (the source is archived), renaming, removing and changing layers: the core refuses
+ * all of these.
+ */
+const REFUSED_WHILE_HELD = new Set([
+  "move",
+  "merge",
+  "rename",
+  "archive",
+  "delete",
+  "add-layer",
+  "remove-layer",
+])
 
 /**
  * The note's "⋯" menu as groups of rows for the shared page header: the view modes and width, the
@@ -141,6 +157,7 @@ export function useDocumentMenuGroups({
   onShowInExplorer,
   onRequestRename,
   onDeleteFile,
+  recoveryHeld = false,
 }: DocumentMenuArgs): PageMenuGroup[] {
   const { t } = useTranslation()
   const vault = useVaultStore((s) => s.vault)
@@ -568,5 +585,8 @@ export function useDocumentMenuGroups({
     onSelect: run,
   }))
 
-  return [viewGroup, nestedGroup, layerGroup, tabGroup, fileGroup, pluginGroup, removeGroup]
+  const groups = [viewGroup, nestedGroup, layerGroup, tabGroup, fileGroup, pluginGroup, removeGroup]
+  return recoveryHeld
+    ? groups.map((group) => group.filter((item) => !REFUSED_WHILE_HELD.has(item.id)))
+    : groups
 }

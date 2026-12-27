@@ -247,8 +247,17 @@ fn recover_one(root: &Path, relative: &str, bytes: &[u8]) -> String {
     fs::create_dir_all(staged.parent().unwrap()).unwrap();
     fs::write(&staged, bytes).unwrap();
     age(&staged, 2 * DAY);
-    recover_stale_staging(root);
-    list_recovered_staging(root).unwrap()[0].id.clone()
+    // By the moved file, not by the first entry of the list: two files recovered in the same
+    // millisecond are listed in a random order.
+    let recovered = recover_stale_staging(root);
+    assert_eq!(recovered.len(), 1);
+    let name = recovered[0]
+        .recovered
+        .file_name()
+        .unwrap()
+        .to_str()
+        .unwrap();
+    split_recovered_name(name).unwrap().0
 }
 
 #[test]

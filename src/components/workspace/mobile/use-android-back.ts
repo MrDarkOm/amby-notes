@@ -7,7 +7,8 @@ import { useMobileKeyboardStore } from "./keyboard-store"
 import { KEYBOARD_MIN_SHRINK_PX } from "./keyboard-viewport"
 import { useMobileShellStore } from "./use-mobile-shell-store"
 
-const OVERLAY_SELECTOR = '[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"]'
+const OVERLAY_SELECTOR =
+  '[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"],[data-mobile-panel] [data-section-list]'
 const OWN_LAYER_SELECTOR =
   ".amby-mobile-sheet,[data-mobile-panel],[data-mobile-tabs-overview],[data-mobile-new-tab]"
 interface NativeBridge {
@@ -44,7 +45,7 @@ function isSoftKeyboardOpen(): boolean {
   )
 }
 
-/** True while a Radix dialog, menu or popup other than the shell's own sheet and panel is open. */
+/** The section chooser and Radix popups handle Escape before their parent panel closes. */
 function hasOpenOverlay(): boolean {
   return [...document.querySelectorAll(OVERLAY_SELECTOR)].some(
     (el) => !el.matches(OWN_LAYER_SELECTOR) && el.getAttribute("data-state") !== "closed",

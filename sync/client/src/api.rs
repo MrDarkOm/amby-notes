@@ -397,7 +397,15 @@ impl SyncClient {
     /// A client of `base`: no redirects, 10 s to connect, 30 s for a request, a user agent that
     /// names the program (no secrets).
     pub fn new(base: &ServerUrl) -> Result<Self, ClientError> {
-        let http = reqwest::Client::builder()
+        Self::with_builder(base, reqwest::Client::builder())
+    }
+
+    /// [`Self::new`] on a builder of the caller, which owns the TLS trust of its platform.
+    pub fn with_builder(
+        base: &ServerUrl,
+        builder: reqwest::ClientBuilder,
+    ) -> Result<Self, ClientError> {
+        let http = builder
             .redirect(reqwest::redirect::Policy::none())
             .connect_timeout(CONNECT_TIMEOUT)
             .read_timeout(READ_TIMEOUT)

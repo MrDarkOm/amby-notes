@@ -9,6 +9,8 @@ import {
 } from "@/lib/storage"
 import type { DocumentProperties } from "../panel-registry"
 import { NoticeLine } from "../notices/notice-line"
+import { RecoveryHoldNotice } from "../database/recovery-hold-notice"
+import type { RecoveryHold } from "../database/recovery-hold"
 import type { FrontmatterProperty } from "@/lib/storage/types"
 import { type PropertyMutation, cellKey } from "../database/use-property-mutation"
 import { PropertyRow } from "./info-note-property-rows"
@@ -42,6 +44,8 @@ interface InfoPanelBodyProps {
   nonDatabaseFrontmatterProperties: FrontmatterProperty[]
   nonDuplicateCustomProperties: CustomProperty[]
   noteDatabaseContext: DatabaseNoteContext | null
+  /** Why the database of this page takes no changes, or `null`. */
+  recoveryHold: RecoveryHold | null
   propertyError: string | null | undefined
   hasNoteProperties: boolean
   orderedNoteDatabaseProperties: DatabasePropertySummary[]
@@ -110,6 +114,7 @@ export function InfoPanelBody({
   nonDatabaseFrontmatterProperties,
   nonDuplicateCustomProperties,
   noteDatabaseContext,
+  recoveryHold,
   propertyError,
   hasNoteProperties,
   orderedNoteDatabaseProperties,
@@ -293,6 +298,7 @@ export function InfoPanelBody({
       />
       <ScrollArea className="flex-1">
         <div className="space-y-5 px-4 pb-4">
+          {recoveryHold && <RecoveryHoldNotice hold={recoveryHold} />}
           {(propertyError || noteDbSchemaError) && (
             <NoticeLine text={propertyError || noteDbSchemaError || ""} />
           )}

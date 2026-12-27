@@ -58,6 +58,10 @@ import { ViewIcon } from "./view-icon"
 import { useSelectedView } from "./use-selected-view"
 import { useViewDisplayModes } from "./use-view-display-modes"
 import { useToolbarLayout } from "./use-toolbar-layout"
+import { operationErrorText } from "@/lib/operation-errors"
+import { archiveOfferOf } from "../file-actions/delete-refusal"
+import { useRecoveryHold } from "./recovery-hold"
+import { RecoveryHoldNotice } from "./recovery-hold-notice"
 import { useDatabaseHistory } from "./use-database-history"
 import { useDatabaseTitle } from "./use-database-title"
 import { useDatabaseViewActions } from "./use-database-view-actions"
@@ -189,6 +193,15 @@ export function DatabaseWorkspace({
   })
   const [mutationBusy, setMutationBusy] = React.useState(false)
   const [mutationError, setMutationError] = React.useState<string | null>(null)
+  // The archive offered for rows the trash refused; it goes with its own message only.
+  const [trashOffer, setTrashOffer] = React.useState<{
+    text: string
+    archive: () => Promise<void>
+  } | null>(null)
+  const sayRowError = React.useCallback((message: string, archive?: () => Promise<void>) => {
+    setMutationError(message)
+    setTrashOffer(archive ? { text: message, archive } : null)
+  }, [])
   // A remembered view that no longer exists (deleted elsewhere) falls back to the first one.
   const viewId =
     (selectedViewId && database?.views.some((view) => view.viewId === selectedViewId)
@@ -202,7 +215,10 @@ export function DatabaseWorkspace({
   const setIcon = useViewStateStore((state) => state.setIcon)
   const [isLockedStub, setIsLockedStub] = React.useState(false)
   // Phone databases are read-only lists and cards (docs/road/android-screen-inventory.md).
-  const readOnly = useEditorSurfaceProfile() === "touch"
+  const phone = useEditorSurfaceProfile() === "touch"
+  // A database held by an unfinished recovery is read the same way, on any screen.
+  const recoveryHold = useRecoveryHold(database?.databaseId ?? databaseId)
+  const readOnly = phone || recoveryHold !== null
   const isDatabaseLocked =
     readOnly ||
     Boolean(propIsLocked !== undefined ? propIsLocked : database?.locked || isLockedStub)
@@ -558,6 +574,19 @@ export function DatabaseWorkspace({
     },
   })
 
+  async function archiveRefused() {
+    const offer = trashOffer
+    if (!offer) return
+    setTrashOffer(null)
+    setMutationError(null)
+    try {
+      await offer.archive()
+    } catch (error) {
+      sayRowError(operationErrorText(error), archiveOfferOf(error))
+    }
+    await retry()
+  }
+
   const {
     cardEdit,
     rowMenu,
@@ -567,6 +596,7 @@ export function DatabaseWorkspace({
     sortPromptOpen,
     setSortPromptOpen,
   } = useRowEditing({
+    onRowError: sayRowError,
     isDatabaseLocked,
     commitCell,
     pendingCells,
@@ -583,7 +613,6 @@ export function DatabaseWorkspace({
     vaultGeneration,
     rowActions,
     openRow,
-    setMutationError,
     displayRows,
     updateViewSettings,
     rowsProjected: propertyIds !== undefined,
@@ -790,7 +819,7 @@ export function DatabaseWorkspace({
                 title={title}
               />
             )}
-            {hideHeader ? (
+            {hideHeader && recoveryHold ? null : hideHeader ? (
               <DatabaseSettingsToggle
                 toolbarHost={toolbarHost}
                 queryPanel={queryPanel}
@@ -892,6 +921,7 @@ export function DatabaseWorkspace({
               </div>
             )}
           </div>
+          {recoveryHold && <RecoveryHoldNotice hold={recoveryHold} />}
           {mutationError && !dialogOpen && (
             <NoticeShell
               level="warning"
@@ -900,7 +930,12 @@ export function DatabaseWorkspace({
               className="my-1 flex items-start gap-1.5 rounded-lg px-3 py-2 text-xs text-fg"
             >
               <NoticeLevelIcon level="warning" className="mt-px size-3.5 shrink-0" />
-              <span className="min-w-0">{mutationError}</span>
+              <span className="min-w-0 flex-1">{mutationError}</span>
+              {trashOffer?.text === mutationError && (
+                <Button size="sm" variant="outline" onClick={() => void archiveRefused()}>
+                  {t("workspace.archive")}
+                </Button>
+              )}
             </NoticeShell>
           )}
           <DatabaseViewContent
@@ -923,7 +958,7 @@ export function DatabaseWorkspace({
             retry={retry}
             // On the phone a record opens as a page: the peek has no room and no way out,
             // and Back returns to the database.
-            openRow={readOnly && onOpenNote ? (row) => onOpenNote(row.noteId) : handleRowSelect}
+            openRow={phone && onOpenNote ? (row) => onOpenNote(row.noteId) : handleRowSelect}
             rowMenu={rowMenu}
             rowReorder={rowReorder}
             isDatabaseLocked={isDatabaseLocked}
@@ -942,7 +977,7 @@ export function DatabaseWorkspace({
             handleOpenNote={handleOpenNote}
             handleCreateRelationRow={handleCreateRelationRow}
             titleColumnName={titleColumnName}
-            onTitleColumnNameChange={onTitleColumnNameChange}
+            onTitleColumnNameChange={readOnly ? undefined : onTitleColumnNameChange}
             persistPropertyName={persistPropertyName}
             persistPropertyType={persistPropertyType}
             computedErrors={computedErrors}
@@ -1039,7 +1074,7 @@ export function DatabaseWorkspace({
           onCreate={() => void createProperty()}
         />
         <DatabaseSettingsOverlay
-          settingsOpen={settingsOpen}
+          settingsOpen={settingsOpen && !readOnly}
           settingsPanelTop={settingsPanelTop}
           settingsFocusSignal={settingsFocusSignal}
           hideHeader={hideHeader}
@@ -1082,8 +1117,9 @@ export function DatabaseWorkspace({
         />
 
         {/* Nothing in it works read-only, and the phone islands cover it. */}
-        {readOnly ? null : (
+        {phone ? null : (
           <DatabaseFloatingToolbar
+            lockDisabled={recoveryHold !== null}
             rowCount={activeHost?.totalCount ?? displayRows.length}
             propertyCount={database?.properties.length ?? 0}
             isDatabaseLocked={isDatabaseLocked}
@@ -1192,7 +1228,9 @@ export function DatabaseWorkspace({
                               onDeleteFile: base.onDeleteFile
                                 ? (mode) => {
                                     closePeekAnimated(true)
-                                    base.onDeleteFile?.(mode)
+                                    void Promise.resolve(base.onDeleteFile?.(mode)).catch((error) =>
+                                      sayRowError(operationErrorText(error), archiveOfferOf(error)),
+                                    )
                                   }
                                 : undefined,
                             }

@@ -880,6 +880,28 @@ export const tr = {
       restoreSession: "Sekmeleri ve oturumu geri yükle",
     },
     updates: {
+      android: {
+        heading: "Güncellemeler",
+        autoCheck: "Açılışta güncellemeleri denetle",
+        autoCheckHint:
+          "Amby açılırken yeni sürüm ara. “Güncelle”ye basana kadar hiçbir şey indirilmez.",
+        mobileData: "Mobil veriyle indir",
+        mobileDataHint: "Güncellemeler sayaçlı ağda indirilebilir",
+        updateTo: "{{version}} sürümüne güncelle",
+        confirming:
+          "Kurulumu Android penceresinde onaylayın. Güncelleme sırasında Amby kapanır; ardından yeniden açın.",
+        installed: "Güncelleme kuruldu. Amby’yi yeniden açın.",
+        needsWifi:
+          "Bu ağ sayaçlı. Wi-Fi’ye bağlanın veya yukarıdaki “Mobil veriyle indir” seçeneğini açın.",
+        permission:
+          "Android, Amby’den uygulama kurmak için izninize ihtiyaç duyuyor. Sistem ayarlarından izin verin, sonra yeniden “Güncelle”ye basın.",
+        openSettings: "Ayarları aç",
+        conflict:
+          "Android {{version}} sürümünü reddetti: imzası kurulu uygulamanınkinden farklı. Notlarınız etkilenmedi.",
+        storage: "{{version}} için yeterli boş alan yok. Yer açıp yeniden deneyin.",
+        blocked: "Cihaz {{version}} kurulumunu engelledi. Güvenlik ayarlarını kontrol edin.",
+        installedOnly: "Kurulu uygulamada kullanılabilir",
+      },
       autoUpdate: "Otomatik güncellemeler",
       autoUpdateHint: "Yeni sürümü başlangıçta yükle ve bildirim göstermeden yeniden başlat",
       channel: "Güncelleme kanalı",
@@ -1339,6 +1361,12 @@ export const tr = {
     open: "Veritabanını aç",
   },
   databaseWorkspace: {
+    recoveryHold: {
+      unfinished:
+        "Bu veritabanı salt okunur: önceki bir değişiklik tamamlanmadı. Verileri korunuyor; kurtarmayı arşivde yeniden deneyin.",
+      unreadable:
+        "Veritabanları salt okunur: tamamlanmamış bir değişikliğin kaydı okunamıyor. Verileriniz korunuyor; görmek için arşivi açın.",
+    },
     notFound: "Veritabanı bulunamadı",
     changeIcon: "Simgeyi değiştir",
     renameTitle: "Veritabanını yeniden adlandır",
@@ -2304,9 +2332,15 @@ export const tr = {
       line: "Eklenti komutu tamamlayamadı. Yeniden deneyin; yine olmazsa Ayarlar → Eklentiler bölümünde eklentiyi kapatıp açın.",
     },
     app: {
+      updateAvailable: {
+        title: "{{version}} sürümü kullanıma hazır",
+        line: "Güncellemek için açın. Android kurulumu onaylamanızı isteyecek.",
+        open: "Aç",
+      },
       nothingChanged: "Verileriniz etkilenmedi.",
       pastedPicturesLine:
         "Metnin geri kalanı yapıştırıldı. Eksik görselleri dosyalarından ekleyin.",
+      notAddedLine: "Not değişmedi. Boş disk alanını ve klasöre erişimi kontrol edin.",
       pasteDroppedLine:
         "Görseller kaydedilirken not kapatıldı, değiştirildi veya kilitlendi. Yeniden yapıştırın.",
       vaultOpenFailed: {
@@ -2388,9 +2422,19 @@ export const tr = {
     tree: {
       moveFailed: "“{{name}}” taşınamadı",
       moveFailedMany: "Seçilen {{count}} öğe taşınamadı",
+      renameFailed: "“{{name}}” yeniden adlandırılamadı",
+      layerFailed: "“{{name}}” katmanları değiştirilemedi",
+      layerHeld:
+        "Tamamlanmamış bir işlem bu veritabanını tutuyor, bu yüzden hiçbir şey değişmedi. Arşivde kurtarmayı yeniden deneyin.",
       moveKept: "Her şey olduğu yerde kaldı.",
       moveNameTaken: "Hedefte bu ada sahip bir öğe zaten var. Her şey olduğu yerde kaldı.",
+      moveHeld:
+        "Tamamlanmamış bir işlem onu tutuyor, bu yüzden yerinde kaldı. Arşivde kurtarmayı yeniden deneyin.",
+      moveNoAccess: "Erişim yok: yerinde kaldı. İzinleri kontrol edip yeniden deneyin.",
       movePartial: "Bazıları zaten taşındı, geri kalanı olduğu yerde kaldı.",
+      deleteHeld:
+        "Tamamlanmamış bir işlem onu tutuyor, bu yüzden yerinde kaldı. Kurtarmayı arşivde yeniden deneyin.",
+      deleteNoAccess: "Erişim yok: silinmeyenler değişmedi. İzinleri kontrol edip yeniden deneyin.",
       deleteLine: "Geri kalanı işlendi. Ayrıntılar hata ayıklama günlüğünde.",
       importSkipped: "Her şey kasaya kopyalanamadı:\n{{list}}",
       nothingChanged: "Hiçbir şey değişmedi.",
@@ -2508,11 +2552,15 @@ export const tr = {
     },
   },
   noteNotices: {
+    deleteFailedTitle: "Not silinmedi",
+    archiveFailedTitle: "Not arşive taşınmadı",
+    moveFailedTitle: "Not taşınmadı",
     closeNote: "Notu kapat",
     recovery: {
       writeFailedTitle: "Çökmeye karşı güvenlik kopyası yazılamadı",
       writeFailedLine:
         "Not her zamanki gibi kaydedildi, ancak uygulama beklenmedik şekilde kapanırsa son düzenlemeler kaybolabilir. Disk alanını ve klasöre erişimi kontrol edin.",
+      writeFailedUnsavedLine: "Uygulama şimdi kapanırsa son düzenlemeler kaybolabilir.",
       readFailedTitle: "Çökmeye karşı güvenlik kopyası okunamadı",
       readFailedLine:
         "Bu not için kaydedilmemiş bir taslak olabilir. Silinmedi veya kaybolmadı; notu daha sonra yeniden açın.",
@@ -2559,6 +2607,8 @@ export const tr = {
     draftTitle: "Kaydedilmemiş bir sürüm bulundu",
     draftDescription:
       "Bir çökmeden sonra veya kapatılan bir pencerede kalmış. Siz yanıt verene kadar not yalnızca okumaya açık.",
+    draftChangedDescription:
+      "Bir çökmeden veya kapanan bir pencereden kaldı ve dosya o zamandan beri değişti. Geri yüklerseniz dosyadaki şimdiki metin geçmişte kalır. Yanıt verene kadar not salt okunur.",
     draftRestore: "Geri yükle",
     draftDiscard: "At",
   },
@@ -3060,6 +3110,7 @@ export const tr = {
     imageResetSize: "Özgün boyut",
     imageDelete: "Görseli sil",
     imageFailed: "Görsel okunamadı.",
+    imageAddFailed: "Görsel eklenemedi.",
     fileFailed: "Dosya eklenemedi.",
     pastedPicturesFailed: "Görsellerin tümü yapıştırılamadı",
     pasteDropped: "Hiçbir şey yapıştırılmadı",

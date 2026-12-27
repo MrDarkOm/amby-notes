@@ -2,6 +2,7 @@ import { listTrash, readNote, restoreTrash, type FsMutationResult } from "@/lib/
 import { dispatchArchiveChanged } from "../use-archive-tree-refresh"
 import { mutationPaths } from "../workspace-mutations"
 import { relativeToVault } from "../editor/document-breadcrumbs-utils"
+import { flushNoteText } from "../tiptap/editor-serialization-lifecycle"
 import { useDocStore } from "../use-doc-store"
 import { useSyncNoticesStore } from "./use-sync-notices-store"
 
@@ -39,6 +40,7 @@ async function reconcileOpenDocument(vaultPath: string, relative: string): Promi
   if (!open) return
   try {
     const note = await readNote(vaultPath, open.noteId ?? open.id)
+    const written = flushNoteText(open.id)
     const latest = useDocStore.getState().openDocs[open.id]
     if (!latest) return
     const { patchDoc, markSaved, clearExternalConflict, setExternalConflict } =
@@ -46,7 +48,7 @@ async function reconcileOpenDocument(vaultPath: string, relative: string): Promi
     patchDoc(open.id, { externallyDeleted: false })
     if (note.content === latest.content) {
       patchDoc(open.id, { revision: note.revision, source: note.source })
-      markSaved(open.id)
+      if (written) markSaved(open.id)
       clearExternalConflict(open.id)
     } else {
       setExternalConflict({

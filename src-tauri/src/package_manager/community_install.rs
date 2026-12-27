@@ -341,7 +341,7 @@ pub async fn install_community_plugin_from_github(
     let main_url = validate_community_release_asset_url(&canonical_repo, &version, "main.js")?;
     let styles_url = validate_community_release_asset_url(&canonical_repo, &version, "styles.css")?;
 
-    let client = reqwest::Client::builder()
+    let client = crate::tls::client_builder()
         .timeout(std::time::Duration::from_secs(60))
         .connect_timeout(std::time::Duration::from_secs(
             METADATA_CONNECT_TIMEOUT_SECS,

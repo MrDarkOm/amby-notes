@@ -899,6 +899,30 @@ export const es = {
       restoreSession: "Restaurar pestañas y sesión",
     },
     updates: {
+      android: {
+        heading: "Actualizaciones",
+        autoCheck: "Buscar actualizaciones al iniciar",
+        autoCheckHint:
+          "Buscar una versión nueva al abrir Amby. No se descarga nada hasta que pulses «Actualizar».",
+        mobileData: "Descargar con datos móviles",
+        mobileDataHint: "Las actualizaciones pueden descargarse en una red de uso medido",
+        updateTo: "Actualizar a {{version}}",
+        confirming:
+          "Confirma la instalación en la ventana de Android. Amby se cerrará durante la actualización; vuelve a abrirlo después.",
+        installed: "La actualización está instalada. Vuelve a abrir Amby.",
+        needsWifi:
+          "Esta red es de uso medido. Conéctate a una red Wi-Fi o activa arriba «Descargar con datos móviles».",
+        permission:
+          "Android necesita tu permiso para instalar aplicaciones desde Amby. Permítelo en los ajustes del sistema y vuelve a pulsar «Actualizar».",
+        openSettings: "Abrir ajustes",
+        conflict:
+          "Android rechazó {{version}}: su firma no coincide con la de la aplicación instalada. Tus notas no se han visto afectadas.",
+        storage:
+          "No hay espacio libre suficiente para {{version}}. Libera espacio y vuelve a intentarlo.",
+        blocked:
+          "El dispositivo bloqueó la instalación de {{version}}. Revisa sus ajustes de seguridad.",
+        installedOnly: "Disponible en la aplicación instalada",
+      },
       autoUpdate: "Actualizaciones automáticas",
       autoUpdateHint: "Instala una nueva versión al iniciar y reinicia sin avisos",
       channel: "Canal de actualizaciones",
@@ -1370,6 +1394,12 @@ export const es = {
     open: "Abrir base de datos",
   },
   databaseWorkspace: {
+    recoveryHold: {
+      unfinished:
+        "Esta base de datos es de solo lectura: un cambio anterior no se terminó. Sus datos se conservan; repita la recuperación en el archivo.",
+      unreadable:
+        "Las bases de datos son de solo lectura: no se puede leer el registro de un cambio sin terminar. Sus datos se conservan; abra el archivo para verlo.",
+    },
     notFound: "No se encontró la base de datos",
     changeIcon: "Cambiar icono",
     renameTitle: "Renombrar base de datos",
@@ -2360,9 +2390,15 @@ export const es = {
       line: "El complemento no pudo completarlo. Inténtalo de nuevo; si vuelve a fallar, desactiva y activa el complemento en Ajustes → Complementos.",
     },
     app: {
+      updateAvailable: {
+        title: "La versión {{version}} está disponible",
+        line: "Ábrela para actualizar. Android te pedirá que confirmes la instalación.",
+        open: "Abrir",
+      },
       nothingChanged: "Tus datos no se ven afectados.",
       pastedPicturesLine:
         "El resto del texto se pegó. Añade las imágenes que faltan desde sus archivos.",
+      notAddedLine: "La nota no ha cambiado. Revisa el espacio libre y el acceso a la carpeta.",
       pasteDroppedLine:
         "La nota se cerró, cambió o bloqueó mientras se guardaban sus imágenes. Vuelve a pegar.",
       vaultOpenFailed: {
@@ -2445,10 +2481,22 @@ export const es = {
     tree: {
       moveFailed: "No se pudo mover “{{name}}”",
       moveFailedMany: "No se pudieron mover los {{count}} elementos seleccionados",
+      renameFailed: "No se pudo cambiar el nombre de «{{name}}»",
+      layerFailed: "No se pudieron cambiar las capas de «{{name}}»",
+      layerHeld:
+        "Una operación sin terminar retiene esta base de datos, así que no se ha cambiado nada. Vuelve a intentar la recuperación en el archivo.",
       moveKept: "Todo se quedó donde estaba.",
       moveNameTaken:
         "En el destino ya hay un elemento con este nombre. Todo se quedó donde estaba.",
+      moveHeld:
+        "Una operación sin terminar lo retiene, así que se quedó donde estaba. Vuelve a intentar la recuperación en el archivo.",
+      moveNoAccess:
+        "Sin acceso: se quedó donde estaba. Comprueba los permisos e inténtalo de nuevo.",
       movePartial: "Algunos ya se movieron; el resto se quedó donde estaba.",
+      deleteHeld:
+        "Una operación sin terminar lo retiene, por eso sigue donde estaba. Repita la recuperación en el archivo.",
+      deleteNoAccess:
+        "Sin acceso: lo que no se eliminó no ha cambiado. Compruebe los permisos e inténtelo de nuevo.",
       deleteLine: "El resto se procesó. Los detalles están en el registro de depuración.",
       importSkipped: "No se pudo copiar todo en la bóveda:\n{{list}}",
       nothingChanged: "No ha cambiado nada.",
@@ -2569,11 +2617,16 @@ export const es = {
     },
   },
   noteNotices: {
+    deleteFailedTitle: "La nota no se eliminó",
+    archiveFailedTitle: "La nota no se movió al archivo",
+    moveFailedTitle: "La nota no se ha movido",
     closeNote: "Cerrar nota",
     recovery: {
       writeFailedTitle: "No se escribió la copia de seguridad ante fallos",
       writeFailedLine:
         "La nota se guarda como siempre, pero si la aplicación se cierra de forma inesperada, las últimas ediciones podrían perderse. Revisa el espacio en disco y el acceso a la carpeta.",
+      writeFailedUnsavedLine:
+        "Si la aplicación se cierra ahora, las últimas ediciones podrían perderse.",
       readFailedTitle: "No se pudo leer la copia de seguridad ante fallos",
       readFailedLine:
         "Puede que exista un borrador sin guardar de esta nota. No se eliminó ni se perdió; vuelve a abrir la nota más tarde.",
@@ -2624,6 +2677,8 @@ export const es = {
     draftTitle: "Se encontró una versión sin guardar",
     draftDescription:
       "Quedó tras un cierre inesperado o en una ventana cerrada. Hasta que respondas, la nota está abierta solo para lectura.",
+    draftChangedDescription:
+      "Quedó tras un fallo o una ventana cerrada, y el archivo ha cambiado desde entonces. Si la restaura, el texto actual del archivo queda en el historial. Hasta que responda, la nota es de solo lectura.",
     draftRestore: "Restaurar",
     draftDiscard: "Descartar",
   },
@@ -3134,6 +3189,7 @@ export const es = {
     imageResetSize: "Tamaño original",
     imageDelete: "Eliminar imagen",
     imageFailed: "No se pudo leer la imagen.",
+    imageAddFailed: "No se pudo añadir la imagen.",
     fileFailed: "No se pudo añadir el archivo.",
     pastedPicturesFailed: "No se pegaron todas las imágenes",
     pasteDropped: "No se pegó nada",

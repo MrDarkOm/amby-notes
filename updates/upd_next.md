@@ -2,11 +2,19 @@
 
 ## What's new
 
+- **Safer copying and restoring** — “Save a copy” onto the original file no longer empties it, and a copy that fails leaves the older file as it was. Restoring a version now waits, and says so, while the vault still has to finish an earlier operation. Restoring from the trash never replaces a file that has taken the same name, and undoing an unfinished database conversion keeps changes made in the meantime.
+
+- **Clearer notices when something could not be stored** — A picture or file that could not be added now says that the note has not changed and suggests checking the free space and access to the folder. When the note cannot be saved, the warning about the crash safety copy no longer says that the note is saved as usual.
+
+- **Data and devices guide** — A new guide in English and Russian says where notes are kept on a computer and on Android, how to make copies and set up a second device, and what to do about conflicts, read-only databases, plugins and your own sync server. The site and the README link to it, and now say that Excalidraw is a plugin.
+
+- **Updates on Android** — Amby finds new versions by itself and shows them in Settings → Updates, with an Update button and download progress. Android asks you to confirm the installation. Downloads wait for Wi-Fi unless you allow mobile data. Amby now has its permanent app ID, so an earlier test build stays a separate app and its notes do not move by themselves.
+
 - **Settings window on macOS** — Settings has its own close and maximize buttons in the top left corner, like a Mac window. The search field now sits below them, above the list of sections. Windows, Linux and phones keep their layout.
 
 - **New app icon** — Amby has a new main icon: an axolotl in profile with rose gills, white on the dark version and grey on the light one. Each platform has its own drawing: macOS, Windows and Linux tiles with separate artwork at 16, 32 and 64 pixels, full squares for iPhone and iPad, and Android layers that fit round masks, with a single-colour layer for themed icons. The previous main icon stays available as "Legacy" in the icon picker. The Minimal icon is gone; anyone who had chosen it now gets the new one.
 
-- **App icon switching (Desktop & Android, Light & Dark pairs)** — Fixed the Android default launcher icon (replaced the leftover Tauri placeholder with Amby's icon), added full Android 8+ adaptive icons (`mipmap-anydpi-v26`) and `roundIcon` entries for all 3 styles (`default`, `writer`, `minimal`) in both light and dark variants (6 aliases total), and deferred alias switching to `onStop` so OEM launchers do not kill Settings mid-tap. Added desktop App Icon switching under Settings → Appearance with Dark (the default) / Light / Auto (follows the theme, only once chosen) mode for the 3 built-in presets plus custom image upload (PNG/JPEG/WebP/SVG), applying immediately at runtime (macOS Dock, Windows/Linux windows) and persisting to macOS `.app` bundles (`NSWorkspace.setIcon`), Windows Desktop/Start Menu shortcuts, and Linux/Wayland `.desktop` overrides.
+- **App icon switching (Desktop & Android, Light & Dark pairs)** — Fixed the Android default launcher icon (replaced the leftover Tauri placeholder with Amby's icon), added full Android 8+ adaptive icons (`mipmap-anydpi-v26`) and `roundIcon` entries for all 3 styles (`default`, `writer`, `legacy`) in both light and dark variants (6 aliases total), and deferred alias switching to `onStop` so OEM launchers do not kill Settings mid-tap. Added desktop App Icon switching under Settings → Appearance with Dark (the default) / Light / Auto (follows the theme, only once chosen) mode for the 3 built-in presets plus custom image upload (PNG/JPEG/WebP/SVG), applying immediately at runtime (macOS Dock, Windows/Linux windows) and persisting to macOS `.app` bundles (`NSWorkspace.setIcon`), Windows Desktop/Start Menu shortcuts, and Linux/Wayland `.desktop` overrides.
 
 - **Canvas templates and Mermaid** — the canvas toolbar has Templates (process, topic map, project overview) and Insert Mermaid. Mermaid import reads chains and quoted labels, names the line it cannot read, and explains when a diagram is not a flowchart. Inserted objects appear in the centre of the visible canvas, and one undo removes them.
 - **Note pages from templates** — In a note with pages, “+” → “Page from template” adds a page after the last one, filled from the chosen template. Existing pages stay as they are, and one undo removes the new page.
@@ -17,7 +25,7 @@
 
 - **SQLite export with similar property names** — A property called "Title", or two properties that differ only in letter case, no longer produce a file that SQLite refuses to load.
 
-- **Android app icon picker** — Added 3 alternate axolotl launcher icons (Writer, Minimal, Reading) alongside the main icon, cleaned for full-bleed Android launcher masks, with `<activity-alias>` switching via `MainActivity` and an icon picker under Mobile Settings → Appearance.
+- **Android app icon picker** — Added alternate axolotl launcher icons (Writer, Legacy) alongside the main icon, cleaned for full-bleed Android launcher masks, with `<activity-alias>` switching via `MainActivity` and an icon picker under Mobile Settings → Appearance.
 
 - **Mobile header, menu, help, vaults and settings** — Combined the bottom navigation into one compact 48px icon-only floating island (Undo · Redo · Search · + · Tabs `[N]` · Menu) with always-visible disabled Undo/Redo and Back buttons, slimmed the header islands to 44px (with a bell for notifications or a cloud when sync is configured), removed visible title/close headers from bottom sheets, added a full-screen 2-column Tab Overview grid and New Tab screen, merged the side-panel section switcher popup into its bottom pill, reworked the bottom Menu with 2-column panel tiles, a Reading mode lock switch (removing Source mode on phones), and Help / Refresh / Settings tiles, pinned Sync status to the bottom of the Notifications sheet, replaced the native vault dropdown with a custom Vaults sheet, added a mobile Help sheet linking to Android docs with an offline gesture cheat-sheet, and mirrored desktop Settings sections on phones with UI/note font-size sliders and a drag-to-reorder (`⋮⋮`) keyboard toolbar configurator.
 
@@ -72,6 +80,48 @@
 
 ## Fixes
 
+- **Restoring a version no longer overwrites a save made at the same moment** — If another program saved the note while Amby was putting an earlier version back, that text could be replaced with no copy. Now nothing is written and Amby says the file changed, so you can try again. The same holds for versions from the sync server.
+
+- **Database format upgrade keeps a change made meanwhile** — If a database description is changed while it is being converted to the newer format, the change stays and the conversion can be run again.
+
+- **`amby prop set` that is refused leaves the note alone** — Creating a new property through the command line or an AI agent writes the property and its value in one step, so a refusal no longer leaves an empty property behind.
+
+- **The unsaved-version card says when the file changed since** — If the note was changed after the unsaved version was written, the card now says so, and that restoring keeps the current text in the history. Drafts left by earlier versions of Amby make no such claim.
+
+- **A deletion or move that did not happen is said where you asked for it** — From a note or a database row, the reason now appears in the note or above the database, not only under the file tree, which may be hidden. It names the reason when it is known: an unfinished recovery, no access, or a trash that refused. Nothing is changed by a refused deletion. A failed move follows the same rule, and when the trash refused database rows the message above the database offers to move them to the archive.
+
+- **A database that is being recovered no longer looks editable** — When an unfinished change keeps a database read-only, its page and its linked views inside notes now say so, lead to the archive, and offer nothing that would change it; the lock button cannot override this. As soon as "Try again" in the archive succeeds, the database can be edited again without restarting. The file tree and the page menu no longer offer to rename, move, archive or delete the database, its pages or a folder around it (F2, Delete and dragging in the tree say why instead), or to add, detach or delete their layers; the app now refuses those layer changes before any file is touched, and says why when a layer action fails, and a page of such a database says in the info panel why its fields are inactive. In a narrow panel the button stands below that text instead of squeezing it. "Open archive" now also works in focus mode and on Android.
+
+- **Faster databases with renamed properties** — When a Select or Multi-select property had been renamed, Amby counted every value of it as a conflict in the background. No value was changed, but large databases opened and searched much more slowly. These false conflicts are gone, and existing vaults need no action.
+
+- **Secure connections on Android** — sync with a server, AI, the plugin store and page titles never got an answer over HTTPS on Android. They now use the certificate store of the phone.
+
+- **Note open in two panes** — When text in both panes could not be saved, saving one of them could mark the whole note as saved, and the text in the other pane could be lost. Each pane now keeps its own text and stays unsaved until that text is written.
+
+- **Plugin edits next to a note that cannot be saved** — A problem in one note no longer stops a plugin from editing another one.
+
+- **App icon on Linux** — Going back to the default icon now restores the icon your launcher had before, including one you set yourself. Your other launcher edits and the icons of its actions stay as they are.
+
+- **Markdown files from plugins** — A plugin can no longer add a Markdown file as an attachment that it then cannot read. It gets a clear refusal, nothing is created, and it can make a note instead. Adding Markdown files yourself works as before.
+
+- **Workshop installation checks** — The browser test now verifies that the Workshop tree button appears on installation and disappears on removal.
+
+- **Android crash recovery** — Amby starts saving a recovery draft as soon as the editor sends the Markdown. Discarding a draft also waits for a pending replacement so it does not reappear after restart.
+
+- **Recovery drafts and plugins** — Plugins can no longer edit a note while you decide whether to restore or discard its recovery draft.
+
+- **Launch measurements** — Separate cached index rebuilds from first launch and show how long each stage took in two recorded launches with 100,000 notes.
+
+- **Keep unsaved text during conflicts** — If Live Preview cannot convert edits to Markdown, Amby keeps them available for retry when files change or you try to merge, archive or delete notes. Choosing the disk version explicitly discards the pending edits.
+
+- **Android editing and Back** — Compact editing keeps the first line below the status bar after rotation. Search leaves room for system navigation. Back closes the section chooser before closing its drawer.
+
+- **Plugin access to notes** — Switching vaults cancels pending plugin reads, even if the new vault has a note with the same ID. Stale requests to create notes or add attachments are refused before they can write into another vault.
+
+- **Live Preview** — If Amby cannot turn an edit into Markdown, closing a tab or changing views keeps the text available for another save attempt. Other panes cannot overwrite the unsaved text.
+
+- **Note properties** — When another program creates a property file at the same time as Amby, Amby keeps unrelated entries and stops if both programs changed the same entry. This also protects properties during migration.
+
 - **Try again in a database:** when a database or view is not found, "Try again" rebuilds the database index in every interface language. It did so only in English; in the others it just repeated the query.
 - **A folder without access:** one folder that Amby cannot read no longer keeps the whole vault from opening. The rest opens, the bell names the folder, and its notes stay in the file tree and are not treated as deleted. Databases can be viewed; changes in them, workshops and sync wait until the folder can be read.
 - **Android build:** importing files and pictures compiles again after the change of error types.
@@ -88,6 +138,7 @@
 - **Database map split:** `crates/amby-core/src/database/MAP.md` is an overview; writes with recovery and the projection with queries have maps of their own. The core map uses lists, because formatting pads tables past the size limit.
 - **Interface maps split:** the maps of storage, modules, the workspace, the editor, Tiptap, databases, notices, note notices, the phone and the workshop backend say where each file is. Their explanations moved unchanged into `details/MAP.md` beside them. The AI panel, panels, orchestration, vault session, file tree and database layouts have maps of their own.
 - **Remaining maps split:** shared services, themes, scripts, tests, saving and the sync interface have an overview and `details/MAP.md`. The sync workspace has a map for each crate, and `npm run docs:check` now checks the links and the size of its maps too.
+- **Recovery test made stable:** the test helper takes the ID of the file it has just recovered. It used to take the first entry of the list, which could be another file recovered in the same millisecond.
 - **Typed errors in the backend, paths and files:** the path guards, the text lock, atomic writes and the journal helpers fail with `FileError`, whose kind (the operating system, an unsafe path, a taken place) decides the code. A path through a symbolic link is now an invalid path and no longer a general failure.
 - **Typed errors in the backend, version history:** keeping, listing, reading, restoring and deleting versions fail with `HistoryError`, and the history commands send a code: a missing version, a damaged list, a denied file.
 - **Typed errors in the backend, properties of notes:** the property engine fails with `PropertyError`. The commands send codes, and the CLI, MCP and the AI take theirs from the kind of the failure instead of words in its sentence. A damaged properties file is now `propertyRejected` for them and no longer `invalidArguments`, as if the request were wrong; a reserved property name is `invalidArguments`.
@@ -188,7 +239,7 @@
 - **Narrow windows** — a settings row with wide buttons moves them below its text, plugin details fit the window, and long plugin and module names wrap instead of being cut.
 - **Mermaid in the canvas** — arrows and quotes that macOS changes while you type are read correctly, and two cards with an unknown arrow between them are reported instead of becoming one card. Statements divided by semicolons on one line, as in `graph TD; A --> B; B --> C`, are read too. Cmd+Z works right after the insertion.
 - **Settings and the note** — after a plugin is turned on or off, closing Settings returns the cursor to the note. With glass in the light theme the top bar of Settings has the colour of the rest of the window.
-- **App icon variants** — the default, writer, minimal and reading icons are kept in `src-tauri/icons/variants` for macOS, Windows, Linux and Android. The desktop app does not offer the choice yet.
+- **App icon variants** — the default, writer and legacy icons are kept in `src-tauri/icons/variants` for macOS, Windows, Linux and Android. The desktop app does not offer the choice yet.
 - **Tabs after a restart** — canvases, sketches and database pages come back with the notes, and the page that was in front stays in front.
 - **Menu items of plugins** — in the file tree they stand above the file actions, as in the menu of the open note; an item without an icon gets the puzzle.
 - **Focus and Escape** — the accent border on tabs, buttons, switches and selects appears only while you move with Tab. Escape closes the emoji and icon picker wherever the focus is.
@@ -197,6 +248,11 @@
 - **Note outline** — the information panel lists the headings of the note and goes to the one you choose. Links to headings and blocks now work in Source mode too.
 
 ## For developers
+
+- **Database benchmark fixture** — it now writes the current database layout with values in the note headers. Older benchmark figures are not comparable; see `docs/performance-baseline.md`.
+- **Plugin trust documents** — The data-safety contract, the web access rules and the plugin guide now describe the model Amby uses: community plugins run without a sandbox after a warning and a one-time permission. They also separate the window policy from `api.network.fetch`, which Safe mode and disabling a plugin cancel.
+
+- **Plugin network access** — Documented the network and font permissions shared by the whole window, including in Safe mode. Added WebKit and native checks for blocked remote content.
 
 - **Smaller modules (no change in behaviour):** the header tabs, vault data hook, browser storage adapter, storage facade and workspace orchestration are split by responsibility. Canvas and sketch commands, delete and archive, and the two relation recovery journals share their common parts, with new tests for refused removals and unreadable journals.
 - **Code cleanup (no visible change):** about 4,700 lines fewer. Unused Rust code (with the test-only writers of the old `properties.json`), UI modules, exports, props, phone styles, 83 texts in each language, the old log parser and the finished token codemod are gone. Repeated helpers and the two copies of Canvas/sketch creation are merged; YAML value conversion and the delete/archive commands have their own files.

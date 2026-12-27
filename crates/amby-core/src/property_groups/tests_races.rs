@@ -244,3 +244,28 @@ fn a_rename_does_not_make_a_second_key_of_a_name_that_appeared_meanwhile() {
     assert!(rename_property(&fx.conn, &fx.vault, &note, "mood", "feeling").is_err());
     assert_eq!(fx.read("N.md"), saved);
 }
+
+#[test]
+fn competing_group_at_publication_is_preserved() {
+    let (a, b) = ids_in_one_group();
+    for other in [&a, &b] {
+        let fx = fx();
+        let line = files::canonical_line(&entry_of(other, &[("place", "7")]));
+        let bytes = format!("{{\"version\":1}}\n{line}\n");
+        crate::atomic_fs::create_target_at_publish(bytes.as_bytes());
+        let result = put_entry(
+            &fx.conn,
+            &fx.vault,
+            &a,
+            Some(entry_of(&a, &[("mood", "2")])),
+        );
+        if other == &a {
+            assert!(matches!(result, Err(PropertyError::Changed)));
+            assert_eq!(fx.group_bytes(&a).unwrap(), bytes.as_bytes());
+        } else {
+            result.unwrap();
+            assert!(fx.read(&fx.group_rel(&a)).lines().any(|row| row == line));
+            assert_eq!(fx.props(&a)["mood"]["icon"], "2");
+        }
+    }
+}

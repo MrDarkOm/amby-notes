@@ -23,6 +23,8 @@ tauri-build = { version = "2", features = [] }
 [features]
 # Explicit opt-in harness; no bridge or test startup in normal release builds.
 native-contract = []
+# Reads Android updates from AMBY_ANDROID_TEST_FEED (docs/update-system.md). Never in a published build.
+android-test-feed = []
 
 [dependencies]
 amby-core = { path = "../crates/amby-core" }
@@ -78,6 +80,9 @@ android-native-keyring-store = "2.0.0"
 # Same versions as inside the store crate: only to remove a half-lost store it cannot see.
 jni = "0.21"
 ndk-context = "0.1"
+# reqwest's certificate verifier, set up in tls.rs; its Kotlin half is our copy under gen/android,
+# reviewed against the locked version (gen/android/app/rustls-platform-verifier/README.md).
+rustls-platform-verifier = "0.6"
 tauri-plugin-fs = "2"
 tempfile = "3"
 percent-encoding = "2"

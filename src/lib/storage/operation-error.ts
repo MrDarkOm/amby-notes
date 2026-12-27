@@ -15,6 +15,8 @@ export type StorageOperationErrorCode =
   | "undoNoteChanged"
   | "undoUnavailable"
   | "trashUnavailable"
+  /** The file changed after it was read: nothing was written. */
+  | "revisionConflict"
 
 /** Stable adapter-boundary category; the original diagnostic stays available. */
 export class StorageOperationError extends Error {
@@ -44,6 +46,7 @@ export function typedOperationError(error: {
     | "vaultNeedsIds"
     | "vaultRecoveryRequired"
     | "trashUnavailable"
+    | "revisionConflict"
   detail: string
 }): StorageOperationError {
   return new StorageOperationError(

@@ -25,7 +25,7 @@ Feature UI lives under [workspace](../../components/workspace/MAP.md).
 
 - [plugin-commands.ts](host/plugin-commands.ts), [plugin-menus.ts](host/plugin-menus.ts) — Commands with shortcuts; items of the note and selection menus
 - [plugin-settings.ts](host/plugin-settings.ts), [plugin-secrets.ts](host/plugin-secrets.ts) — Settings of a plugin; secrets in the system's key store
-- [plugin-notes.ts](host/plugin-notes.ts), [plugin-events.ts](host/plugin-events.ts) — Reading and changing notes; events about notes
+- [plugin-notes.ts](host/plugin-notes.ts), [plugin-events.ts](host/plugin-events.ts) — Note operations and events. The [workspace service](../../components/workspace/plugins/plugin-notes-service.ts) checks plugin lifetime and vault activation across asynchronous calls. A pending recovery decision blocks `notes.edit` with `conflict`.
 - [plugin-network.ts](host/plugin-network.ts) — Requests of a plugin
 - [plugin-package.ts](host/plugin-package.ts) — Files of the plugin's own package
 - [plugin-surfaces.ts](host/plugin-surfaces.ts) — Panels and tabs of a plugin

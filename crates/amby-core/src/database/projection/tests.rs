@@ -852,7 +852,9 @@ fn measure_compute_phases(
             )
             .unwrap();
             insert_record_values(&tx, input, record, &owner_by_note_id, &note_by_id).unwrap();
-            insert_yaml_conflicts(&tx, input, record, note).unwrap();
+            if input.shard_note_ids.contains(&record.value.note_id) {
+                insert_yaml_conflicts(&tx, input, record, note).unwrap();
+            }
         }
     }
     let inserts_ms = ms(inserts_start);

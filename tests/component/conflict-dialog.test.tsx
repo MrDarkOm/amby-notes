@@ -6,7 +6,9 @@ import { ExternalConflictDialog } from "@/components/workspace/external-conflict
 import { useDocStore } from "@/components/workspace/use-doc-store"
 import { useVaultStore } from "@/components/workspace/use-vault-store"
 import * as storage from "@/lib/storage"
+import { hasUnwrittenEditorText } from "@/components/workspace/tiptap/editor-serialization-lifecycle"
 import { AUTOSAVE_CONFLICT_RESOLVED_EVENT } from "@/components/workspace/autosave/conflict-events"
+import { mountUnwrittenEditor } from "@/components/workspace/tiptap/unwritten-editor.test-support"
 
 describe("ExternalConflictDialog component", () => {
   beforeEach(() => {
@@ -144,6 +146,93 @@ describe("ExternalConflictDialog component", () => {
     } finally {
       window.removeEventListener(AUTOSAVE_CONFLICT_RESOLVED_EVENT, resolved)
     }
+  })
+
+  describe("text the editor cannot write (D14)", () => {
+    let editor: ReturnType<typeof mountUnwrittenEditor>
+    beforeEach(() => {
+      useVaultStore.setState({ vault: "/vault", backendGeneration: 1 })
+      editor = mountUnwrittenEditor("note-1", "Text only in the editor")
+    })
+    afterEach(() => act(() => editor.dispose()))
+
+    const click = (name: string) =>
+      act(async () => void fireEvent.click(screen.getByText(name, { selector: "button" })))
+    const saved = { revision: "written" } as Awaited<ReturnType<typeof storage.writeNote>>
+
+    it.each(["Сохранить текст из Amby", "Объединить вручную", "Сохранить правки отдельным файлом"])(
+      "«%s» publishes nothing and leaves the conflict open",
+      async (name) => {
+        const writeNote = vi.spyOn(storage, "writeNote").mockResolvedValue(saved)
+        const saveCopy = vi.spyOn(storage, "saveConflictCopy").mockResolvedValue("copy.md")
+        const resolved = vi.fn()
+        window.addEventListener(AUTOSAVE_CONFLICT_RESOLVED_EVENT, resolved)
+        showConflict()
+        await click(name)
+        window.removeEventListener(AUTOSAVE_CONFLICT_RESOLVED_EVENT, resolved)
+
+        expect(writeNote).not.toHaveBeenCalled()
+        expect(saveCopy).not.toHaveBeenCalled()
+        expect(resolved).not.toHaveBeenCalled()
+        expect(editor.discard).not.toHaveBeenCalled()
+        expect(screen.getByRole("alert")).toBeTruthy()
+        const state = useDocStore.getState()
+        expect(state.externalConflicts["note-1"]).toBeDefined()
+        expect(state.openDocs["note-1"].content).toBe("Local draft content")
+        expect(state.openDocs["note-1"].revision).toBe("saved-revision")
+        expect(state.unsavedFileIds.has("note-1")).toBe(true)
+      },
+    )
+
+    it("saves the text of the editor when a retry can write it", async () => {
+      const writeNote = vi.spyOn(storage, "writeNote").mockResolvedValue(saved)
+      showConflict()
+      await click("Сохранить текст из Amby")
+      editor.broken = false
+      await click("Сохранить текст из Amby")
+      expect(writeNote).toHaveBeenCalledOnce()
+      expect(writeNote.mock.calls[0][2]).toBe("Text only in the editor")
+      expect(useDocStore.getState().unsavedFileIds.has("note-1")).toBe(false)
+      expect(useDocStore.getState().externalConflicts["note-1"]).toBeUndefined()
+    })
+
+    it("merges the text of the editor when a retry can write it", async () => {
+      showConflict()
+      await click("Объединить вручную")
+      editor.broken = false
+      await click("Объединить вручную")
+      const { content } = useDocStore.getState().openDocs["note-1"]
+      expect(content).toContain("Text only in the editor")
+      expect(content).not.toContain("Local draft content")
+    })
+
+    it("does not call the note saved when newer text became unwritable during the save", async () => {
+      editor.broken = false
+      vi.spyOn(storage, "writeNote").mockImplementation(async () => {
+        editor.broken = true
+        editor.type()
+        return saved
+      })
+      showConflict()
+      await click("Сохранить текст из Amby")
+      expect(useDocStore.getState().openDocs["note-1"].revision).toBe("written")
+      expect(useDocStore.getState().unsavedFileIds.has("note-1")).toBe(true)
+    })
+
+    it("discards the text only when the disk version is chosen, also when it equals the buffer", async () => {
+      showConflict()
+      act(() =>
+        useDocStore.getState().setExternalConflict({
+          ...useDocStore.getState().externalConflicts["note-1"],
+          externalContent: "Local draft content",
+        }),
+      )
+      await click("Загрузить текст с диска")
+      expect(editor.discard).toHaveBeenCalledExactlyOnceWith("note-1")
+      expect(hasUnwrittenEditorText("note-1")).toBe(false)
+      expect(useDocStore.getState().unsavedFileIds.has("note-1")).toBe(false)
+      expect(useDocStore.getState().openDocs["note-1"].revision).toBe("external-revision")
+    })
   })
 
   it("does not render when there are no external conflicts", () => {

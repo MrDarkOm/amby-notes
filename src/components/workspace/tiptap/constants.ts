@@ -17,7 +17,8 @@ export interface EditorHandle {
   appendMissingHeadings: (titles: readonly string[]) => AppendHeadingsResult
   undo: () => void
   redo: () => void
-  flush: () => void
+  /** `false`: the editor holds text that cannot be written as Markdown. */
+  flush: () => boolean | void
   getMarkdownSelection: () => { from: number; to: number } | null
   focus?: (position?: "start" | "end") => void
   /** Put the cursor on the line nearest to a click in the empty page (viewport coordinates). */

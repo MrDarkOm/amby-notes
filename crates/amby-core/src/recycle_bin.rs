@@ -400,11 +400,26 @@ pub fn restore(vault: &Path, id: &str) -> Result<FsMutationResult, TrashError> {
         return Ok(done);
     }
     let preview = preview_restore(vault, id)?;
+    move_back(vault, id, preview)
+}
+
+/// Moves a checked trash payload back to where it was.
+fn move_back(
+    vault: &Path,
+    id: &str,
+    preview: TrashRestorePreview,
+) -> Result<FsMutationResult, TrashError> {
     let trash_root = root(vault);
     let payload_root = preview.payload.clone();
     let destination_root = preview.destination.clone();
     fs::create_dir_all(preview.destination.parent().ok_or(TrashError::NoParent)?)?;
-    fs::rename(&preview.payload, &preview.destination)?;
+    // The name may have been taken since the check: the trash entry then stays as it is.
+    match crate::atomic_fs::rename_no_replace(&preview.payload, &preview.destination) {
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+            return Err(TrashError::Occupied(preview.destination));
+        }
+        renamed => renamed?,
+    }
     let primary_path = if preview.destination.is_dir() {
         preview
             .destination
@@ -764,6 +779,45 @@ mod tests {
             "original bytes"
         );
         assert_eq!(list(&vault).len(), 1);
+        fs::remove_dir_all(vault).unwrap();
+    }
+
+    /// A vault with one file in the trash, the check of its restore already passed.
+    fn checked_restore() -> (PathBuf, String, TrashRestorePreview) {
+        let vault = std::env::temp_dir().join(format!("amby-restore-taken-{}", Ulid::generate()));
+        fs::create_dir_all(&vault).unwrap();
+        let vault = vault.canonicalize().unwrap();
+        let id = Ulid::generate().to_string();
+        let container = root(&vault).join(&id);
+        fs::create_dir_all(&container).unwrap();
+        fs::write(container.join("Note.md"), "trashed").unwrap();
+        let entry = TrashEntry {
+            id: id.clone(),
+            original_path: "Note.md".to_owned(),
+            deleted_at_ms: 1,
+            name: "Note.md".to_owned(),
+        };
+        fs::write(
+            manifest_path(&root(&vault), &id),
+            serde_json::to_vec(&entry).unwrap(),
+        )
+        .unwrap();
+        let preview = preview_restore(&vault, &id).unwrap();
+        (vault, id, preview)
+    }
+
+    #[test]
+    fn a_name_taken_after_the_check_is_not_replaced_and_the_entry_stays() {
+        let (vault, id, preview) = checked_restore();
+        let note = vault.join("Note.md");
+        fs::write(&note, "new").unwrap();
+        let result = move_back(&vault, &id, preview);
+        assert_eq!(fs::read_to_string(&note).unwrap(), "new");
+        assert!(matches!(result, Err(TrashError::Occupied(_))));
+        assert_eq!(list(&vault).len(), 1);
+        fs::remove_file(&note).unwrap();
+        restore(&vault, &id).unwrap();
+        assert_eq!(fs::read_to_string(&note).unwrap(), "trashed");
         fs::remove_dir_all(vault).unwrap();
     }
 }

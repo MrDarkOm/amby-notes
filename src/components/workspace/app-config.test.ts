@@ -469,10 +469,12 @@ describe("app-config & settings storage resilience (WP-19)", () => {
     expect((await loadSettings()).prefs.updates).toEqual({
       autoUpdate: false,
       channel: "stable",
+      mobileData: false,
     })
     expect(normalizeAppPreferences({ updates: { autoUpdate: true } }).updates).toEqual({
       autoUpdate: true,
       channel: "stable",
+      mobileData: false,
     })
   })
 
@@ -480,7 +482,16 @@ describe("app-config & settings storage resilience (WP-19)", () => {
     expect(normalizeAppPreferences({ updates: { autoUpdate: false, channel } }).updates).toEqual({
       autoUpdate: false,
       channel,
+      mobileData: false,
     })
+  })
+
+  it("allows mobile data only when the file says true, and reads old files without it", () => {
+    const read = (updates: object) => normalizeAppPreferences({ updates }).updates.mobileData
+    expect(read({ autoUpdate: true, channel: "beta" })).toBe(false)
+    expect(read({ mobileData: "true" })).toBe(false)
+    expect(read({ mobileData: 1 })).toBe(false)
+    expect(read({ mobileData: true })).toBe(true)
   })
 
   it("normalizes persisted window and panel dimensions", () => {

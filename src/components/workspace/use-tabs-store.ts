@@ -2,6 +2,8 @@ import { create } from "zustand"
 import { newTabKey } from "./workspace-tree-utils"
 import { logger } from "@/lib/logger"
 import { useVaultStore } from "./use-vault-store"
+import { tabsLosingEditor } from "./mounted-editors"
+import { flushEditorsOfTab } from "./tiptap/editor-serialization-lifecycle"
 import {
   createInitialPaneLeaf,
   DEFAULT_PANE_ID,
@@ -68,6 +70,8 @@ interface TabsStore {
   recentlyClosed: ClosedTab[]
   setTabs: (updater: Updater<Tab[]>) => void
   setActiveTabKey: (updater: Updater<string>) => void
+  /** Shows another entry of a tab's own history. False when the tab has to stay (see `change`). */
+  stepTab: (tabKey: string, target: TabTarget, historyIndex: number) => boolean
   openOrActivateSingletonTab: (tab: Tab) => string
   /** Ordinary navigation reuses an open tab in the active pane or replaces the active one. */
   openItem: (target: TabTarget, inNewTab?: boolean, options?: OpenItemOptions) => void
@@ -140,12 +144,57 @@ function rememberClosedTabs(state: TabsStore, closingKeys: ReadonlySet<string>):
   return stack.slice(-MAX_CLOSED_TABS)
 }
 
+type TabsChange = (state: TabsStore) => Partial<TabsStore>
+
+/** The first tab that would lose an editor holding text that cannot be written. */
+function tabKeepingUnwrittenText(state: TabsStore, patch: Partial<TabsStore>): string | null {
+  const losing = tabsLosingEditor(state, { ...state, ...patch })
+  return losing.find((tabKey) => !flushEditorsOfTab(tabKey)) ?? null
+}
+
+function activateTab(state: TabsStore, tabKey: string): Partial<TabsStore> {
+  const currentLeaf = findPaneLeaf(state.rootPane, state.activePaneId)
+  const leaf = currentLeaf?.tabKeys.includes(tabKey)
+    ? currentLeaf
+    : findPaneLeafByTabKey(state.rootPane, tabKey)
+  if (!leaf) return { activeTabKey: tabKey }
+  return {
+    activeTabKey: tabKey,
+    activePaneId: leaf.id,
+    rootPane: updatePaneLeaf(state.rootPane, leaf.id, (l) => ({ ...l, activeTabKey: tabKey })),
+  }
+}
+
+type SetTabs = (patch: Partial<TabsStore> | TabsChange) => void
+/** Makes a change and says whether it was made; `instead` is tried when it cannot be. */
+type ChangeTabs = (compute: TabsChange, instead?: TabsChange) => boolean
+
 /**
- * Holds the open tabs, the active tab, and the recursive split-pane layout tree.
- * Setters accept a value or an updater fn, mirroring React's setState so existing
- * call sites work unchanged while the state lives outside the Workspace component.
+ * What the person does with tabs goes through `change`. An editor whose text cannot be written as
+ * Markdown is the only copy of that text, so a change that would unmount it is not made: its tab
+ * is shown instead, with the notice that says why. `setTabs` is for what cannot be refused (a
+ * deleted note, another vault).
  */
-export const useTabsStore = create<TabsStore>((set) => ({
+function keepingUnwrittenText(create: (set: SetTabs, change: ChangeTabs) => TabsStore) {
+  return (set: SetTabs, get: () => TabsStore): TabsStore => {
+    const change: ChangeTabs = (compute, instead) => {
+      const state = get()
+      const patch = compute(state)
+      const keeping = tabKeepingUnwrittenText(state, patch)
+      if (keeping === null) {
+        set(patch)
+        return true
+      }
+      if (instead) return change(instead)
+      const shown = activateTab(state, keeping)
+      if (tabKeepingUnwrittenText(state, shown) === null) set(shown)
+      return false
+    }
+    return create(set, change)
+  }
+}
+
+const createTabs = (set: SetTabs, change: ChangeTabs): TabsStore => ({
   tabs: [],
   activeTabKey: "",
   rootPane: createInitialPaneLeaf([], "", DEFAULT_PANE_ID),
@@ -168,7 +217,7 @@ export const useTabsStore = create<TabsStore>((set) => ({
     }),
 
   setActiveTabKey: (updater) =>
-    set((s) => {
+    void change((s) => {
       const nextKey = resolve(updater, s.activeTabKey)
       if (nextKey !== s.activeTabKey) {
         const nextTab = s.tabs.find((t) => t.key === nextKey)
@@ -180,27 +229,15 @@ export const useTabsStore = create<TabsStore>((set) => ({
           kind: nextTab?.kind,
         })
       }
-      if (!nextKey) {
-        return { activeTabKey: "" }
-      }
-      const currentLeaf = findPaneLeaf(s.rootPane, s.activePaneId)
-      const targetLeaf =
-        currentLeaf && currentLeaf.tabKeys.includes(nextKey)
-          ? currentLeaf
-          : findPaneLeafByTabKey(s.rootPane, nextKey)
-      if (!targetLeaf) {
-        return { activeTabKey: nextKey }
-      }
-      const rootPane = updatePaneLeaf(s.rootPane, targetLeaf.id, (leaf) => ({
-        ...leaf,
-        activeTabKey: nextKey,
-      }))
-      return {
-        activeTabKey: nextKey,
-        activePaneId: targetLeaf.id,
-        rootPane,
-      }
+      return nextKey ? activateTab(s, nextKey) : { activeTabKey: "" }
     }),
+
+  stepTab: (tabKey, target, historyIndex) =>
+    change((state) => ({
+      tabs: state.tabs.map((tab) =>
+        tab.key === tabKey ? { ...tab, ...target, historyIndex } : tab,
+      ),
+    })),
 
   focusPane: (paneId) =>
     set((s) => {
@@ -215,7 +252,7 @@ export const useTabsStore = create<TabsStore>((set) => ({
     }),
 
   selectTabInPane: (paneId, tabKey) =>
-    set((s) => {
+    void change((s) => {
       const leaf = findPaneLeaf(s.rootPane, paneId)
       if (!leaf || !leaf.tabKeys.includes(tabKey)) return {}
       if (tabKey !== s.activeTabKey) {
@@ -246,7 +283,7 @@ export const useTabsStore = create<TabsStore>((set) => ({
       title: target.title,
       inNewTab,
     })
-    return set((state) => {
+    const open = (state: TabsStore, inNewTab: boolean): Partial<TabsStore> => {
       const leaves = listPaneLeaves(state.rootPane)
       const activeLeaf =
         findPaneLeaf(state.rootPane, state.activePaneId) ??
@@ -339,7 +376,12 @@ export const useTabsStore = create<TabsStore>((set) => ({
         activePaneId: targetLeafId,
         rootPane,
       }
-    })
+    }
+    // The tab in the way keeps its text and the item opens beside it.
+    change(
+      (state) => open(state, inNewTab),
+      (state) => open(state, true),
+    )
   },
 
   openOrActivateSingletonTab: (tab) => {
@@ -349,7 +391,7 @@ export const useTabsStore = create<TabsStore>((set) => ({
       title: tab.title,
     })
     let activeKey = tab.key
-    set((state) => {
+    change((state) => {
       const existing = state.tabs.find(
         (candidate) => candidate.kind === tab.kind && candidate.fileId === tab.fileId,
       )
@@ -391,7 +433,7 @@ export const useTabsStore = create<TabsStore>((set) => ({
 
   splitPane: (direction, options) => {
     let createdPaneId: string | null = null
-    set((state) => {
+    const split = change((state) => {
       const leaves = listPaneLeaves(state.rootPane)
       const targetLeaf =
         (options?.paneId ? findPaneLeaf(state.rootPane, options.paneId) : null) ??
@@ -492,11 +534,11 @@ export const useTabsStore = create<TabsStore>((set) => ({
         rootPane,
       }
     })
-    return createdPaneId
+    return split ? createdPaneId : null
   },
 
   moveTabToPane: (tabKey, targetPaneId, targetIndex) =>
-    set((state) => {
+    void change((state) => {
       const tab = state.tabs.find((t) => t.key === tabKey)
       const targetLeaf = findPaneLeaf(state.rootPane, targetPaneId)
       const originLeaf = findPaneLeafByTabKey(state.rootPane, tabKey)
@@ -574,7 +616,7 @@ export const useTabsStore = create<TabsStore>((set) => ({
     }),
 
   closeTab: (tabKey) =>
-    set((state) => {
+    void change((state) => {
       if (!state.tabs.some((tab) => tab.key === tabKey)) return state
       const tabs = state.tabs.filter((tab) => tab.key !== tabKey)
       const pane = findPaneLeafByTabKey(state.rootPane, tabKey)
@@ -596,7 +638,7 @@ export const useTabsStore = create<TabsStore>((set) => ({
     }),
 
   closeAllTabs: () =>
-    set((state) => {
+    void change((state) => {
       if (state.tabs.length === 0) return state
       return {
         tabs: [],
@@ -606,7 +648,7 @@ export const useTabsStore = create<TabsStore>((set) => ({
     }),
 
   closeOtherTabsInPane: (paneId, keepTabKey) =>
-    set((state) => {
+    void change((state) => {
       const leaf = findPaneLeaf(state.rootPane, paneId)
       if (!leaf || !leaf.tabKeys.includes(keepTabKey)) return {}
       const toRemove = new Set(leaf.tabKeys.filter((k) => k !== keepTabKey))
@@ -627,7 +669,7 @@ export const useTabsStore = create<TabsStore>((set) => ({
     }),
 
   closePane: (paneId) =>
-    set((state) => {
+    void change((state) => {
       const leaves = listPaneLeaves(state.rootPane)
       const leaf = findPaneLeaf(state.rootPane, paneId)
       if (!leaf) return {}
@@ -658,7 +700,7 @@ export const useTabsStore = create<TabsStore>((set) => ({
 
   reopenClosedTab: (canRestore) => {
     let restored = false
-    set((state) => {
+    const reopened = change((state) => {
       if (state.recentlyClosed.length === 0) return state
       const recentlyClosed = [...state.recentlyClosed]
       while (
@@ -704,7 +746,7 @@ export const useTabsStore = create<TabsStore>((set) => ({
         })),
       }
     })
-    return restored
+    return reopened && restored
   },
 
   setSplitRatio: (splitId, ratio) =>
@@ -713,7 +755,7 @@ export const useTabsStore = create<TabsStore>((set) => ({
     })),
 
   unsplitAll: () =>
-    set((state) => {
+    void change((state) => {
       const allKeys = state.tabs.map((t) => t.key)
       const rootPane = createInitialPaneLeaf(allKeys, state.activeTabKey, DEFAULT_PANE_ID)
       return {
@@ -721,7 +763,14 @@ export const useTabsStore = create<TabsStore>((set) => ({
         activePaneId: DEFAULT_PANE_ID,
       }
     }),
-}))
+})
+
+/**
+ * Holds the open tabs, the active tab, and the recursive split-pane layout tree.
+ * Setters accept a value or an updater fn, mirroring React's setState so existing
+ * call sites work unchanged while the state lives outside the Workspace component.
+ */
+export const useTabsStore = create<TabsStore>(keepingUnwrittenText(createTabs))
 
 useVaultStore.subscribe((state, previous) => {
   if (state.vault !== previous.vault && useTabsStore.getState().recentlyClosed.length > 0) {

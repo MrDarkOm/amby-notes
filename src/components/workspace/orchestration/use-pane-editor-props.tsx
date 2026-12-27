@@ -1,3 +1,6 @@
+import type { DeleteOrigin } from "../file-actions/delete-refusal"
+import type { MoveFrom } from "../file-actions/move-refusal"
+import { useHeldTreeItems } from "../database/recovery-hold"
 import { findDocumentDatabaseLayer } from "../database/document-database-layer"
 import type { RenameOutcome } from "../file-actions/rename-outcome"
 import type { DeleteMode } from "../file-actions/use-document-crud"
@@ -25,6 +28,7 @@ import { CANONICAL_EMPTY_CANVAS } from "@/lib/canvas-format"
 import { defaultSketchJson, isSketchPath } from "@/lib/sketch-format"
 import { useDocStore, type Document } from "../use-doc-store"
 import { hasUnsavedAutosave } from "../autosave/autosave-lifecycle"
+import { hasUnwrittenEditorText } from "../tiptap/editor-serialization-lifecycle"
 import { useVaultStore } from "../use-vault-store"
 import type { DocumentViewMode } from "../document-editor"
 import {
@@ -112,10 +116,14 @@ interface UsePaneEditorPropsParams {
   handleOpenInNewTab: (fileId: string) => Promise<void>
   nestedNotesPlacements: Record<string, NestedNotesPlacement>
   setNestedNotesPlacement: (id: string, placement: NestedNotesPlacement) => void
-  handleMoveItem: (sourceIds: string[], targetId: string | null) => Promise<MoveOutcome>
+  handleMoveItem: (
+    sourceIds: string[],
+    targetId: string | null,
+    from?: MoveFrom,
+  ) => Promise<MoveOutcome>
   handleNewFolderIn: (parentId: string | null, requestedName?: string) => Promise<void>
   handleMergeFile: (sourceId: string, targetId: string) => Promise<void>
-  handleDeleteFile: (id: string, mode?: DeleteMode) => Promise<void>
+  handleDeleteFile: (id: string, mode?: DeleteMode, from?: DeleteOrigin) => Promise<unknown>
   handleSelect: (fileId: string, displayTitle?: string) => Promise<void>
   handleUnlinkLayer: (layer: LayerKind) => Promise<void>
   handleDeleteLayer: (layer: LayerKind) => Promise<void>
@@ -250,6 +258,8 @@ export function usePaneEditorProps({
   // Build editor props for a given tab. The primary pane (active tab) keeps full
   // functionality; split panes also get independent navigation, editing, view-mode,
   // and autosave.
+  const isHeld = useHeldTreeItems(treeItems)
+
   function paneEditorProps(tab: Tab | null, preserveLayer = false, paneId?: string) {
     const rawDoc = tab ? (useDocStore.getState().openDocs[tab.fileId] ?? null) : null
     const isCanvasOrSketch = isLayerDocument(tab, rawDoc?.path)
@@ -362,9 +372,11 @@ export function usePaneEditorProps({
       onContentClean: (sourceDocumentId?: string) => {
         const targetId = sourceDocumentId || tab?.fileId
         // The text is back to what the editor last published, but a save of an earlier edit may
-        // still be queued: the note stays unsaved until it finishes (SAVE-03).
+        // still be queued: the note stays unsaved until it finishes (SAVE-03). So it does while
+        // another editor of the note holds text it could not write.
         if (
           targetId &&
+          !hasUnwrittenEditorText(targetId) &&
           !hasUnsavedAutosave({
             generation: useVaultStore.getState().generation,
             kind: "markdown",
@@ -481,7 +493,7 @@ export function usePaneEditorProps({
       onOpenNestedNoteInNewTab: handleOpenInNewTab,
       onMoveFile:
         doc && !treeItem?.bundleMember
-          ? (targetFolderId: string | null) => handleMoveItem([doc.id], targetFolderId)
+          ? (targetFolderId: string | null) => handleMoveItem([doc.id], targetFolderId, "note")
           : undefined,
       onCreateFolder:
         doc && vault
@@ -492,7 +504,8 @@ export function usePaneEditorProps({
           ? (targetId: string) => handleMergeFile(doc.id, targetId)
           : undefined,
       onShowInExplorer: doc ? () => void showInFileManager(doc.path) : undefined,
-      onDeleteFile: doc ? (mode?: "archive") => handleDeleteFile(doc.id, mode) : undefined,
+      onDeleteFile: doc ? (mode?: "archive") => handleDeleteFile(doc.id, mode, "note") : undefined,
+      recoveryHeld: treeItem ? isHeld(treeItem) : false,
       treeItems: displayTreeItems,
       onOpenItem: handleSelect,
       onUnlinkLayer: handleUnlinkLayer,
@@ -686,7 +699,7 @@ export function usePaneEditorProps({
                     onOpenInNewTab: () => handleOpenInNewTab(peekDoc.id),
                     onMoveFile: !peekTreeItem?.bundleMember
                       ? (targetFolderId: string | null) =>
-                          handleMoveItem([peekDoc.id], targetFolderId)
+                          handleMoveItem([peekDoc.id], targetFolderId, "note")
                       : undefined,
                     onCreateFolder: vault
                       ? (parentId: string | null, name: string) => handleNewFolderIn(parentId, name)
@@ -695,7 +708,10 @@ export function usePaneEditorProps({
                       ? (targetId: string) => handleMergeFile(peekDoc.id, targetId)
                       : undefined,
                     onShowInExplorer: () => void showInFileManager(peekDoc.path),
-                    onDeleteFile: (mode?: "archive") => handleDeleteFile(peekDoc.id, mode),
+                    recoveryHeld: peekTreeItem ? isHeld(peekTreeItem) : false,
+                    // The peek closes first, so the database says a refusal.
+                    onDeleteFile: (mode?: "archive") =>
+                      databaseRowActions.onDelete?.(peekDoc.id, mode),
                     onTagClick: showTagInPanel,
                     onWikiLinkClick: handleWikiLinkClick,
                     resolveWikiLinkTarget: (target: string): string | null => {

@@ -596,3 +596,42 @@ test("row titles are whole and a chart with many groups stays usable at 720px", 
   expect(await clippedBy(last)).toEqual([])
   await shot("d12-chart-end-dark")
 })
+
+test("a database held by an unfinished recovery says so and offers no edit at 640px", async ({
+  page,
+}) => {
+  await openWideDatabase(page, { width: 640, height: 800, heldByRecovery: true })
+  const notice = page.getByTestId("database-recovery-hold")
+  await expect(notice).toContainText(t.databaseWorkspace.recoveryHold.unfinished)
+  await expect(
+    notice.getByRole("button", { name: t.notices.app.recoveryBlockedDatabases.openArchive }),
+  ).toBeVisible()
+  await expect(page.getByRole("button", { name: t.databaseWorkspace.newPage })).toHaveCount(0)
+  await expect(page.getByRole("button", { name: t.docEditor.editMode }).first()).toBeDisabled()
+  // As narrow as the info panel, the button goes below the text instead of squeezing it.
+  const [text, button] = await notice.evaluate((element) => {
+    element.style.width = "258px"
+    return [element.querySelector("span")!, element.querySelector("button")!].map((child) => {
+      const { top, bottom, width } = child.getBoundingClientRect()
+      return { top, bottom, width }
+    })
+  })
+  expect(text.width).toBeGreaterThan(180)
+  expect(button.top).toBeGreaterThanOrEqual(text.bottom)
+  await expectNoUnmockedCommands(page)
+})
+
+for (const held of [true, false]) {
+  test(`the page menu of a ${held ? "held" : "free"} database`, async ({ page }) => {
+    await openWideDatabase(page, { heldByRecovery: held })
+    if (held) await expect(page.getByTestId("database-recovery-hold")).toBeVisible()
+    await page.getByRole("button", { name: t.docEditor.moreActions }).first().click()
+    const menu = page.getByRole("menu")
+    await expect(menu.getByRole("menuitem", { name: t.tree.openInNewTab })).toBeVisible()
+    await expect(menu.getByRole("menuitem", { name: t.docEditor.copyPath })).toBeVisible()
+    for (const name of [t.tree.rename, t.workspace.archive, t.docEditor.moveFile]) {
+      await expect(menu.getByRole("menuitem", { name, exact: true })).toHaveCount(held ? 0 : 1)
+    }
+    await expectNoUnmockedCommands(page)
+  })
+}

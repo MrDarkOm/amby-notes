@@ -58,21 +58,46 @@ export interface PluginAttachmentsApi {
 
 /** What the workspace does for plugins. It refuses with `PluginApiError`. */
 export interface PluginNotesService {
-  list: () => Promise<PluginNote[]>
-  read: (noteId: string) => Promise<string>
-  create: (note: Required<PluginNewNote>) => Promise<PluginNote>
-  /** `isCancelled` is asked right before the write. */
+  list: (isCancelled?: () => boolean) => Promise<PluginNote[]>
+  read: (noteId: string, isCancelled?: () => boolean) => Promise<string>
+  create: (note: Required<PluginNewNote>, isCancelled?: () => boolean) => Promise<PluginNote>
+  /** `isCancelled` is asked before IO and right before the write. */
   edit: (
     noteId: string,
     change: (markdown: string) => string,
     isCancelled: () => boolean,
   ) => Promise<PluginNoteEditResult>
-  readAttachment: (path: string) => Promise<Uint8Array<ArrayBuffer>>
-  addAttachment: (noteId: string, name: string, bytes: Uint8Array) => Promise<PluginAttachment>
+  readAttachment: (path: string, isCancelled?: () => boolean) => Promise<Uint8Array<ArrayBuffer>>
+  addAttachment: (
+    noteId: string,
+    name: string,
+    bytes: Uint8Array,
+    isCancelled?: () => boolean,
+  ) => Promise<PluginAttachment>
 }
 
 const MAX_NOTE_LENGTH = 10_000_000
 const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024
+
+/** The same rule as `names_note` in `plugin_notes.rs`: a note is never added as an attachment. */
+function namesNote(name: string): boolean {
+  // The whole name too: outside Windows `10:30.md` is one name, and a note.
+  return hasNoteExtension(name.split(":", 1)[0]) || hasNoteExtension(name)
+}
+
+/** Unicode White_Space and the byte order mark, as in Rust. */
+const SPACE = /^[\p{White_Space}\uFEFF]$/u
+
+function hasNoteExtension(name: string): boolean {
+  let end = name.length
+  while (end > 0 && (name[end - 1] === "." || SPACE.test(name[end - 1]))) end--
+  const dot = name.lastIndexOf(".", end - 1)
+  if (dot < 0) return false
+  let start = dot + 1
+  while (start < end && SPACE.test(name[start])) start++
+  // Without the `u` flag only ASCII letters match, not the Kelvin sign for `k`.
+  return /^(md|markdown)$/i.test(name.slice(start, end))
+}
 
 interface PluginNotesGate {
   moduleId: string
@@ -104,6 +129,7 @@ export function createPluginNotesApis(gate: PluginNotesGate): {
   attachments: PluginAttachmentsApi
 } {
   const { lifetime } = gate
+  const isCancelled = () => lifetime.aborted
   const requireActive = () => {
     if (lifetime.aborted) throw new PluginApiError("cancelled", "The plugin was turned off")
   }
@@ -112,8 +138,11 @@ export function createPluginNotesApis(gate: PluginNotesGate): {
     const service = gate.hasVault ? gate.getService() : null
     if (!service) throw new PluginApiError("unavailable", "No vault is open")
     try {
-      return await operation(service)
+      const result = await operation(service)
+      requireActive()
+      return result
     } catch (error) {
+      if (lifetime.aborted) throw new PluginApiError("cancelled", "The plugin was turned off")
       if (error instanceof PluginApiError) throw error
       logger.warn("module_host.plugin_notes_failed", {
         moduleId: gate.moduleId,
@@ -125,10 +154,10 @@ export function createPluginNotesApis(gate: PluginNotesGate): {
 
   return {
     notes: {
-      list: () => run((service) => service.list()),
+      list: () => run((service) => service.list(isCancelled)),
       read: async (noteId) => {
         const id = requireText(noteId, "The ID of a note")
-        return run((service) => service.read(id))
+        return run((service) => service.read(id, isCancelled))
       },
       create: async (note) => {
         const title = requireText(note?.title, "The title of a note")
@@ -137,7 +166,7 @@ export function createPluginNotesApis(gate: PluginNotesGate): {
         if (typeof folder !== "string") {
           throw new PluginApiError("invalidArgument", "The folder must be a string")
         }
-        return run((service) => service.create({ title, markdown, folder }))
+        return run((service) => service.create({ title, markdown, folder }, isCancelled))
       },
       edit: async (noteId, change) => {
         const id = requireText(noteId, "The ID of a note")
@@ -154,7 +183,7 @@ export function createPluginNotesApis(gate: PluginNotesGate): {
           }
         }
         try {
-          return await run((service) => service.edit(id, checked, () => lifetime.aborted))
+          return await run((service) => service.edit(id, checked, isCancelled))
         } catch (error) {
           // What the plugin's own function threw is its business, not a failure of the host.
           throw own ? (own as { error: unknown }).error : error
@@ -164,11 +193,14 @@ export function createPluginNotesApis(gate: PluginNotesGate): {
     attachments: {
       read: async (path) => {
         const file = requireText(path, "The path of a file")
-        return run((service) => service.readAttachment(file))
+        return run((service) => service.readAttachment(file, isCancelled))
       },
       add: async (noteId, attachment) => {
         const id = requireText(noteId, "The ID of a note")
         const name = requireText(attachment?.name, "The name of a file")
+        if (namesNote(name)) {
+          throw new PluginApiError("invalidArgument", "Create a note with api.notes.create")
+        }
         const { bytes } = attachment
         if (!(bytes instanceof Uint8Array) && !(bytes instanceof ArrayBuffer)) {
           throw new PluginApiError(
@@ -179,7 +211,7 @@ export function createPluginNotesApis(gate: PluginNotesGate): {
         if (bytes.byteLength > MAX_ATTACHMENT_BYTES) {
           throw new PluginApiError("tooLarge", "A file is limited to 25 MB")
         }
-        return run((service) => service.addAttachment(id, name, new Uint8Array(bytes)))
+        return run((service) => service.addAttachment(id, name, new Uint8Array(bytes), isCancelled))
       },
     },
   }

@@ -47,6 +47,8 @@ pub struct RecoveryIssue {
     pub unreadable: bool,
     /// Names of the databases it holds; empty with `all_databases`.
     pub databases: Vec<String>,
+    /// Their IDs, the ones the interface matches by; empty with `all_databases`.
+    pub database_ids: Vec<String>,
     pub all_databases: bool,
     /// The vault-relative path of the journal (or of its backups when only they are left).
     pub location: String,
@@ -124,6 +126,7 @@ pub fn list(vault: &Path) -> Vec<RecoveryIssue> {
                 operation,
                 unreadable: false,
                 databases: Vec::new(),
+                database_ids: Vec::new(),
                 all_databases: false,
                 saved_at_ms: saved_at(vault, &location),
                 location,
@@ -195,6 +198,7 @@ fn blocking(vault: &Path) -> Vec<RecoveryIssue> {
                     operation,
                     unreadable: ids.is_none(),
                     databases,
+                    database_ids: ids.iter().flatten().cloned().collect(),
                     all_databases: ids.is_none(),
                     saved_at_ms: saved_at(vault, &location),
                     location,

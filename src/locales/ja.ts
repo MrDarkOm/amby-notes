@@ -886,6 +886,29 @@ export const ja = {
       restoreSession: "タブとセッションを復元",
     },
     updates: {
+      android: {
+        heading: "アップデート",
+        autoCheck: "起動時にアップデートを確認",
+        autoCheckHint:
+          "Amby の起動時に新しいバージョンを確認します。「更新」を押すまで何もダウンロードしません。",
+        mobileData: "モバイルデータでダウンロード",
+        mobileDataHint: "従量制ネットワークでもアップデートをダウンロードできます",
+        updateTo: "{{version}} に更新",
+        confirming:
+          "Android の画面でインストールを確認してください。更新中に Amby は終了します。完了後にもう一度開いてください。",
+        installed: "アップデートをインストールしました。Amby をもう一度開いてください。",
+        needsWifi:
+          "このネットワークは従量制です。Wi-Fi に接続するか、上の「モバイルデータでダウンロード」をオンにしてください。",
+        permission:
+          "Amby からアプリをインストールするには、Android の許可が必要です。システム設定で許可してから、もう一度「更新」を押してください。",
+        openSettings: "設定を開く",
+        conflict:
+          "Android が {{version}} を拒否しました。署名がインストール済みのアプリと異なります。ノートに影響はありません。",
+        storage: "{{version}} に必要な空き容量がありません。容量を空けて、もう一度お試しください。",
+        blocked:
+          "端末が {{version}} のインストールをブロックしました。セキュリティ設定を確認してください。",
+        installedOnly: "インストール版アプリで利用できます",
+      },
       autoUpdate: "自動アップデート",
       autoUpdateHint: "起動時に新しいバージョンをインストールし、通知なしで再起動します",
       channel: "アップデートチャンネル",
@@ -1346,6 +1369,12 @@ export const ja = {
     open: "データベースを開く",
   },
   databaseWorkspace: {
+    recoveryHold: {
+      unfinished:
+        "このデータベースは読み取り専用です。以前の変更が完了していません。データは保持されています。アーカイブで復元をもう一度お試しください。",
+      unreadable:
+        "データベースは読み取り専用です。未完了の変更の記録を読み取れません。データは保持されています。アーカイブを開いて確認してください。",
+    },
     notFound: "データベースが見つかりません",
     changeIcon: "アイコンを変更",
     renameTitle: "データベースの名前を変更",
@@ -2319,9 +2348,16 @@ export const ja = {
       line: "プラグインが処理を完了できませんでした。もう一度お試しください。解決しない場合は、設定 → プラグインでプラグインをオフにしてから再度オンにしてください。",
     },
     app: {
+      updateAvailable: {
+        title: "バージョン {{version}} を利用できます",
+        line: "開いて更新してください。Android がインストールの確認を求めます。",
+        open: "開く",
+      },
       nothingChanged: "データには影響ありません。",
       pastedPicturesLine:
         "残りのテキストは貼り付けました。足りない画像はファイルから追加してください。",
+      notAddedLine:
+        "ノートは変更されていません。ディスクの空き容量とフォルダーへのアクセスを確認してください。",
       pasteDroppedLine:
         "画像の保存中にノートが閉じられたか、切り替えられたか、ロックされました。もう一度貼り付けてください。",
       vaultOpenFailed: {
@@ -2404,9 +2440,21 @@ export const ja = {
     tree: {
       moveFailed: "「{{name}}」を移動できませんでした",
       moveFailedMany: "選択した{{count}}件を移動できませんでした",
+      renameFailed: "「{{name}}」の名前を変更できませんでした",
+      layerFailed: "「{{name}}」のレイヤーを変更できませんでした",
+      layerHeld:
+        "未完了の操作がこのデータベースを保持しているため、何も変更されていません。アーカイブで復旧をもう一度お試しください。",
       moveKept: "すべて元の場所のままです。",
       moveNameTaken: "移動先に同じ名前の項目がすでにあります。すべて元の場所のままです。",
+      moveHeld:
+        "未完了の操作が保持しているため、元の場所に残っています。アーカイブで復旧をもう一度お試しください。",
+      moveNoAccess:
+        "アクセスできないため、元の場所に残っています。権限を確認してもう一度お試しください。",
       movePartial: "一部はすでに移動されており、残りは元の場所のままです。",
+      deleteHeld:
+        "未完了の操作が保持しているため、そのまま残っています。アーカイブで復元をもう一度お試しください。",
+      deleteNoAccess:
+        "アクセスできません。削除されなかったものは変更されていません。権限を確認してもう一度お試しください。",
       deleteLine: "残りは処理されました。詳細はデバッグログにあります。",
       importSkipped: "すべてをボールトにコピーできたわけではありません：\n{{list}}",
       nothingChanged: "何も変更されていません。",
@@ -2517,11 +2565,15 @@ export const ja = {
     },
   },
   noteNotices: {
+    deleteFailedTitle: "ノートは削除されませんでした",
+    archiveFailedTitle: "ノートはアーカイブに移動されませんでした",
+    moveFailedTitle: "ノートは移動されませんでした",
     closeNote: "ノートを閉じる",
     recovery: {
       writeFailedTitle: "クラッシュ対策のコピーを書き込めませんでした",
       writeFailedLine:
         "ノートは通常どおり保存されますが、アプリが予期せず終了した場合、最新の編集内容が失われる可能性があります。ディスクの空き容量とフォルダーへのアクセスを確認してください。",
+      writeFailedUnsavedLine: "今アプリが終了すると、最新の編集内容が失われる可能性があります。",
       readFailedTitle: "クラッシュ対策のコピーを読み取れませんでした",
       readFailedLine:
         "このノートには未保存の下書きがある可能性があります。削除も消失もされていません。後でもう一度ノートを開いてください。",
@@ -2568,6 +2620,8 @@ export const ja = {
     draftTitle: "未保存のバージョンが見つかりました",
     draftDescription:
       "クラッシュ後、または閉じたウィンドウに残されたものです。回答するまで、ノートは読み取り専用で開かれます。",
+    draftChangedDescription:
+      "クラッシュまたはウィンドウを閉じた後に残ったもので、その後ファイルは変更されています。復元しても、現在のファイルの内容は履歴に残ります。回答するまでノートは読み取り専用です。",
     draftRestore: "復元",
     draftDiscard: "破棄",
   },
@@ -3077,6 +3131,7 @@ export const ja = {
     imageResetSize: "元のサイズ",
     imageDelete: "画像を削除",
     imageFailed: "画像を読み取れませんでした。",
+    imageAddFailed: "画像を追加できませんでした。",
     fileFailed: "ファイルを追加できませんでした。",
     pastedPicturesFailed: "貼り付けられなかった画像があります",
     pasteDropped: "何も貼り付けられませんでした",

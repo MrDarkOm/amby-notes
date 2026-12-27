@@ -23,18 +23,54 @@ type UpdateUiState =
   | { phase: "current" }
   | { phase: "available"; version: string }
   | { phase: "downloading"; percent: number | null }
-  | { phase: "installing" | "restarting" }
+  | { phase: "installing" | "confirming" | "restarting" }
   | { phase: "error" }
   | { phase: "installError"; version: string }
   // Open edits could not be saved, so nothing was installed; the update stays for a retry (SAVE-04).
   | { phase: "flushError"; version: string }
 
+/** The channel choice, the same on desktop and Android. */
+export function UpdateChannelRow({
+  channel,
+  onChange,
+  disabled,
+}: {
+  channel: UpdateChannelPref
+  onChange: (channel: UpdateChannelPref) => void
+  disabled?: boolean
+}) {
+  const { t } = useTranslation()
+  const devChannel = useSettingsStore((state) => state.devChannel)
+  const launchEnabled = useDevUpdatesLaunch()
+  const channelHints = {
+    stable: t("settings.updates.stableChannelHint"),
+    beta: t("settings.updates.betaChannelHint"),
+    dev: t("settings.updates.devChannelHint"),
+  } satisfies Record<UpdateChannelPref, string>
+  return (
+    <Row label={t("settings.updates.channel")} hint={channelHints[channel]}>
+      <AmbySelect
+        aria-label={t("settings.updates.channel")}
+        value={channel}
+        disabled={disabled}
+        className="w-44"
+        onValueChange={(value) => onChange(value as UpdateChannelPref)}
+        options={[
+          { value: "stable", label: t("settings.updates.channelStable") },
+          { value: "beta", label: t("settings.updates.channelBeta") },
+          ...(devChannel || launchEnabled || channel === "dev"
+            ? [{ value: "dev", label: t("settings.updates.channelDev") }]
+            : []),
+        ]}
+      />
+    </Row>
+  )
+}
+
 export function UpdateSettings() {
   const { t } = useTranslation()
   const prefs = useSettingsStore((state) => state.prefs)
   const setPrefs = useSettingsStore((state) => state.setPrefs)
-  const devChannel = useSettingsStore((state) => state.devChannel)
-  const launchEnabled = useDevUpdatesLaunch()
   const supported = isAppUpdaterAvailable()
   const [update, setUpdate] = React.useState<AvailableAppUpdate | null>(null)
   const [state, setState] = React.useState<UpdateUiState>({ phase: "idle" })
@@ -209,12 +245,6 @@ export function UpdateSettings() {
   )
   const busy = ["checking", "downloading", "installing", "restarting"].includes(state.phase)
 
-  const channelHints = {
-    stable: t("settings.updates.stableChannelHint"),
-    beta: t("settings.updates.betaChannelHint"),
-    dev: t("settings.updates.devChannelHint"),
-  } satisfies Record<UpdateChannelPref, string>
-
   return (
     <>
       <Row label={t("settings.updates.autoUpdate")} hint={t("settings.updates.autoUpdateHint")}>
@@ -223,21 +253,7 @@ export function UpdateSettings() {
           onCheckedChange={(autoUpdate) => setPrefs({ updates: { ...prefs.updates, autoUpdate } })}
         />
       </Row>
-      <Row label={t("settings.updates.channel")} hint={channelHints[channel]}>
-        <AmbySelect
-          aria-label={t("settings.updates.channel")}
-          value={channel}
-          className="w-44"
-          onValueChange={(value) => changeChannel(value as UpdateChannelPref)}
-          options={[
-            { value: "stable", label: t("settings.updates.channelStable") },
-            { value: "beta", label: t("settings.updates.channelBeta") },
-            ...(devChannel || launchEnabled || channel === "dev"
-              ? [{ value: "dev", label: t("settings.updates.channelDev") }]
-              : []),
-          ]}
-        />
-      </Row>
+      <UpdateChannelRow channel={channel} onChange={changeChannel} />
       <Row label={t("settings.updates.check")} hint={status}>
         <Button
           type="button"

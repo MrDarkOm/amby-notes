@@ -107,6 +107,33 @@ The benchmark also verifies the complete count (10,000) and a search checksum
 NOT RUN; repeat the same command for those sizes before calling EX-02/EX-43
 complete.
 
+## Database fixture in the current layout — 2026-12-26
+
+Since this date `scripts/generate-database-fixture.mjs` writes what the app creates: one
+`Characters/Characters.json` (formatVersion 2) and the property values in the note headers,
+instead of `ambd.json`, view files and one record shard per row. **Older `db:benchmark` figures
+in this file and in the audit notes were taken with the old fixture and are not comparable.**
+
+Commands: `npm run db:benchmark -- --size 10000` and the same with `--properties 60`. macOS arm64,
+Rust debug test profile, one run each, on the same checkout: first without and then with the fix
+that stops reporting a `yamlConflict` for a row that has no legacy record shard.
+
+| Fix    | Properties | Vault index sync | Database rebuild | First page (100) | Next page | Page size | Three searches |
+| ------ | ---------- | ---------------- | ---------------- | ---------------- | --------- | --------- | -------------- |
+| before | 20         | 0.551 s          | 6.879 s          | 163.3 ms         | 160.6 ms  | 13.3 MB   | 592 ms         |
+| after  | 20         | 0.488 s          | 3.456 s          | 10.6 ms          | 7.7 ms    | 0.27 MB   | 120 ms         |
+| before | 60         | 0.762 s          | 22.707 s         | 383.9 ms         | 380.8 ms  | 30.8 MB   | 1.365 s        |
+| after  | 60         | 0.779 s          | 13.851 s         | 28.1 ms          | 25.2 ms   | 0.63 MB   | 282 ms         |
+
+The row count (10,000) and the search checksum (10590) are the same before and after. The
+projection checksum differs, as it covers the conflict and diagnostic tables. The page and search
+figures "before" were mostly diagnostics: each page result carried every `yamlConflict` of the
+database.
+
+Against the old fixture, the values the current one projects were compared directly (`db_values`:
+note, property, canonical value) on 2026-12-26 and are identical, except that the 72,000 empty
+texts of the old shards are now absent keys, as the app writes an empty value.
+
 ## Relation picker search — 2026-10-02
 
 Command: `cargo test --manifest-path src-tauri/Cargo.toml --lib relation_search_p95 -- --ignored --nocapture`.
@@ -208,6 +235,25 @@ What still grows with the vault, and why:
 - **Full reload still used** after a property migration that follows a move, after a creative-workshop write, after
   a restore with no path, for watcher bursts above 200 events or a rescan request, and on opening or re-indexing.
 
+## 0.1.11 launches at 69f9d0b9 — 2026-12-27
+
+The same Mac, on power. `37ec254d` (the last commit measured on 2026-12-23) against `69f9d0b9`, one harness and the
+release profile for both: a local build with the measuring feature, not an installed copy. From process start until the
+restored note can be edited. Blocks in the order new, old, old, new. "First" is a fresh clone of a vault whose notes
+have IDs but no index, files probably in the system's cache, median of three. "Next" is a warm launch, median of six
+without the first launch of each block.
+
+| Notes   | First, old | First, new | Next, old | Next, new (range)     | Host memory after a next launch, old / new |
+| ------- | ---------- | ---------- | --------- | --------------------- | ------------------------------------------ |
+| 10,000  | 1.88 s     | 1.83 s     | 1.06 s    | 1.02 s (0.95 to 1.06) | 182 / 183 MB                               |
+| 50,000  | 6.04 s     | 5.70 s     | 1.90 s    | 1.61 s (1.57 to 1.62) | 458 / 451 MB                               |
+| 100,000 | 11.47 s    | 10.96 s    | 2.95 s    | 2.63 s (2.39 to 2.69) | 806 / 796 MB                               |
+
+Nothing became slower. The load average was between 2 and 6 at 100,000 notes, so compare the two versions with each
+other, not with the figures of 2026-12-23, which had another build profile or a trace. Not measured: a start after a
+reboot, the first ID migration, an installed copy, the memory of WebKit's own processes, Windows. Raw data and the
+script: `.release-evidence/launch-1227/` on the measuring Mac (not in git).
+
 ## 0.1.11 reference values — 2026-12-23
 
 MacBook with 10 cores and 16 GB, macOS arm64. `8c1c7955` against `be64cec4` (2026-12-20), alternating. Generated vaults of
@@ -225,13 +271,35 @@ be edited. Memory is the host process only, without WebKit's processes.
 | 50,000  | 18.8 s                        | 4.7 s         | 3.4 s           | 382 MB |
 | 100,000 | 36.5 s                        | 8.3 s         | 6.4 s           | 643 MB |
 
-After card 38 (2026-12-23, `37ec254d` with the change of `1a76257e`, same Mac and script; first launches with the files in the system
-cache, two runs; 10,000 notes were not measured again). These rows replace the ones above:
+Card 38 used a separate tracing harness on the same Mac, with thin LTO and 16 codegen units.
+The generated notes already had IDs. Rebuilding the index after deleting only the index files
+with the notes in the OS cache measures neither first ID migration nor startup on a fresh clone.
+Keep the first table for the earlier launch conditions. The following measurements are historical
+and predate the scan and discovery changes in `16f49e53` and `51eb3feb`.
 
-| Notes   | First launch | Next launches | Tree is visible | Memory |
-| ------- | ------------ | ------------- | --------------- | ------ |
-| 50,000  | 5.7 s        | 1.4 s         | 1.2 s           | 454 MB |
-| 100,000 | 11.0 s       | 2.3 s         | 1.9 s           | 793 MB |
+| Trace  | Notes   | Index rebuild, cached files | Next launches | Tree visible | Host memory |
+| ------ | ------- | --------------------------- | ------------- | ------------ | ----------- |
+| Step 8 | 10,000  | —                           | 0.84 s        | 0.66 s       | 187 MB      |
+| Step 8 | 50,000  | 5.7 s                       | —             | —            | —           |
+| Step 9 | 50,000  | —                           | 1.43 s        | 1.19 s       | 454 MB      |
+| Step 9 | 100,000 | 11.0 s                      | 2.25 s        | 1.86 s       | 793 MB      |
+
+Step 9 includes the parallel tree build (`37ec254d` with the change of `1a76257e`).
+Step 8 predates it. Each rebuild figure uses two runs. Warm columns use medians excluding
+run 0 (three launches at 10k and 50k, five at 100k). Dashes indicate no value reported here.
+
+**Two individual warm launches at 100,000 notes**, in milliseconds from process start.
+The intervals are consecutive. The original trace includes 2,312 ms of preflight and 2,749 ms
+of loading, including 2,621 ms inside the native load command. Step 9 records command entry
+and receipt of the reply, so its backend and IPC times can only be reported together.
+
+| Trace in `.release-evidence/card38/` | Startup until first vault command | Vault work and IPC | Reply to visible tree | Tree to editable note | Total |
+| ------------------------------------ | --------------------------------: | -----------------: | --------------------: | --------------------: | ----: |
+| `trace/next-100000-run1.json`        |                               426 |              5,061 |                   932 |                 1,848 | 8,267 |
+| `trace-step9/next-100000-run5.json`  |                               423 |              1,327 |                   109 |                   393 | 2,252 |
+
+For the candidate, repeat all three sizes under one build profile and harness. Separate fresh
+clones, cached index rebuilds, warm launches and the first migration of notes without IDs.
 
 Memory is 19% and 23% higher than in the first table, but Amby does not hold more data (100,000 notes, `be64cec4` against `d37df0d7`,
 macOS 27, three runs each). About 13 MB of the allocator's memory is in use in both. The rest was freed after the opening: macOS keeps

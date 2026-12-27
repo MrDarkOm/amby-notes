@@ -19,6 +19,7 @@
     "design:audit": "node scripts/design-audit.mjs",
     "docs:check": "node scripts/check-project-map.mjs",
     "promote": "node scripts/promote.mjs",
+    "release:android": "node scripts/release-android.mjs",
     "release:dev": "node scripts/release-dev.mjs",
     "modules:new-key": "node scripts/rotate-module-key.mjs",
     "preview": "vite preview",

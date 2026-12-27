@@ -13,8 +13,8 @@ use ulid::Ulid;
 
 use super::error::PropertyError;
 use super::files::{
-    blake3_hex, canonical_line, layout_path, layout_text, legacy_path, properties_dir,
-    storage_mode, write_line,
+    blake3_hex, canonical_line, insert_planned_line, layout_path, layout_text, legacy_path,
+    properties_dir, storage_mode,
 };
 use super::header::resolve;
 use super::legacy::{
@@ -609,7 +609,7 @@ fn put_planned(
         Err(error) => return Err(error.into()),
     }
     for (id, line) in entries {
-        write_line(vault, kind, path, id, Some(line.clone()))?;
+        insert_planned_line(vault, kind, path, id, line)?;
     }
     Ok(true)
 }

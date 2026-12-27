@@ -151,6 +151,17 @@ pub(crate) fn import_asset_bytes_inner(
     suggested_ext: &str,
 ) -> Result<ImportedAsset, StorageError> {
     let _mutation_guard = context.mutation_gate.lock_or_recover();
+    import_asset_bytes_locked(context, watcher_state, note_path, bytes, suggested_ext)
+}
+
+/// Caller holds the vault mutation gate.
+pub(crate) fn import_asset_bytes_locked(
+    context: &VaultContext,
+    watcher_state: &WatcherState,
+    note_path: &str,
+    bytes: &[u8],
+    suggested_ext: &str,
+) -> Result<ImportedAsset, StorageError> {
     if bytes.len() > MAX_PASTED_BYTES {
         return Err(format!(
             "Pasted payload ({} MB) exceeds maximum allowed limit ({} MB)",

@@ -368,10 +368,15 @@ interface StartupPrefs {
 type MobileStartView = "last-note" | "file-list"
 
 interface UpdatePrefs {
-  /** Check the selected release channel at launch and install a newer signed update. */
+  /**
+   * Check the selected release channel at launch. The desktop app installs what it finds; the Android
+   * app only says that it is there.
+   */
   autoUpdate: boolean
   /** Release channel used for manual and automatic update checks. */
   channel: UpdateChannelPref
+  /** Android only: an update may be downloaded over a metered network. */
+  mobileData: boolean
 }
 
 export type LogLevelPref = DebugConfig["logLevel"]
@@ -493,7 +498,7 @@ export const DEFAULT_PREFS: AppPreferences = {
   // A new installation has nothing to be told about; saved settings without it are an older build's.
   whatsNew: { seenVersion: null, previousVersion: null },
   files: { deleteMode: "system", folderClickToggles: false },
-  updates: { autoUpdate: true, channel: "stable" },
+  updates: { autoUpdate: true, channel: "stable", mobileData: false },
   debug: { ...DEFAULT_DEBUG_PREFS },
   docks: { leftPinned: true, rightPinned: true, rightEnabled: true },
   window: {
@@ -642,6 +647,7 @@ export function normalizeAppPreferences(
         typeof fi.folderClickToggles === "boolean" ? fi.folderClickToggles : false,
     },
     updates: {
+      mobileData: up.mobileData === true,
       autoUpdate: typeof up.autoUpdate === "boolean" ? up.autoUpdate : true,
       channel: oneOf<UpdateChannelPref>(up.channel, ["stable", "beta", "dev"], "stable"),
     },

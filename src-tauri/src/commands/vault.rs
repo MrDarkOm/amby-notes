@@ -351,10 +351,18 @@ pub fn apply_note_id_migration(
     note_id: String,
 ) -> Result<(), StorageError> {
     let _mutation_guard = context.mutation_gate.lock_or_recover();
+    migrate_note_id_locked(&context, &note_id)
+}
+
+/// Caller holds the vault mutation gate across identity assignment and the subsequent read.
+pub(super) fn migrate_note_id_locked(
+    context: &vault_context::VaultContext,
+    note_id: &str,
+) -> Result<(), StorageError> {
     let (root, rel_path) = {
         let conn_guard = context.conn.lock_or_recover();
         let conn = conn_guard.as_ref().ok_or("No vault open")?;
-        let note = vault_index::note_by_id(conn, &conn.root, &note_id)?;
+        let note = vault_index::note_by_id(conn, &conn.root, note_id)?;
         let rel = Path::new(&note.path)
             .strip_prefix(&conn.root)
             .map(vault_index::normalize_rel_path)

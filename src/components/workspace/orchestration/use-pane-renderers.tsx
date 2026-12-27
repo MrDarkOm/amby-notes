@@ -1,3 +1,4 @@
+import type { DeleteOrigin } from "../file-actions/delete-refusal"
 import { MissingTabTarget } from "../missing-tab-target"
 import { findDocumentDatabaseLayer } from "../database/document-database-layer"
 import type { RenameOutcome } from "../file-actions/rename-outcome"
@@ -41,7 +42,9 @@ import type { DatabaseSummary } from "@/lib/storage/database-types"
 import { type DatabaseRow } from "@/lib/storage"
 import { showInFileManager } from "../show-in-file-manager"
 import { flushEditorSerializations } from "../tiptap/editor-serialization-lifecycle"
+import { documentEditorTabs } from "../mounted-editors"
 import { usePaneEditorProps } from "./use-pane-editor-props"
+import { useHeldTreeItems } from "../database/recovery-hold"
 import { useOverlaysStore } from "../use-overlays-store"
 import { useDocumentEditorRetention } from "./use-document-editor-retention"
 
@@ -109,7 +112,7 @@ interface UsePaneRenderersParams {
   handleNewFolderIn: (parentId: string | null, requestedName?: string) => Promise<void>
   handleConvertFolderToNote?: (folderId: string) => Promise<void>
   handleMergeFile: (sourceId: string, targetId: string) => Promise<void>
-  handleDeleteFile: (id: string, mode?: DeleteMode) => Promise<void>
+  handleDeleteFile: (id: string, mode?: DeleteMode, from?: DeleteOrigin) => Promise<unknown>
   handleSelect: (fileId: string, displayTitle?: string) => Promise<void>
   handleUnlinkLayer: (layer: LayerKind) => Promise<void>
   handleDeleteLayer: (layer: LayerKind) => Promise<void>
@@ -268,6 +271,8 @@ export function usePaneRenderers({
   const { t } = useTranslation()
   const { retention, generation } = useDocumentEditorRetention()
   useTabKindsVersion()
+  // Part of what makes cached editor props stale: the list of held databases arrives later.
+  const isHeld = useHeldTreeItems(treeItems)
   const creativeFailed = useIsModuleFailed("amby.creative")
   const { paneEditorProps } = usePaneEditorProps({
     treeItemById,
@@ -355,29 +360,10 @@ export function usePaneRenderers({
   const activeFolder =
     activeTab?.kind === "folder" ? (treeItemById.get(activeTab.fileId) ?? null) : null
   const activeFolderMissing = activeTab?.kind === "folder" && !activeFolder && treeItemById.size > 0
-  const documentTabs = React.useMemo(() => {
-    const openDocumentTabs = tabs.filter(
-      (tab) =>
-        tab.kind === "document" ||
-        tab.kind === "canvas" ||
-        tab.kind === "sketch" ||
-        tab.kind === "database",
-    )
-    if (isMultiPane) {
-      return openDocumentTabs
-    }
-    const representativeByFileId = new Map<string, Tab>()
-    for (const tab of openDocumentTabs) {
-      const current = representativeByFileId.get(tab.fileId)
-      if (!current || tab.key === activeTabKey) {
-        representativeByFileId.set(tab.fileId, tab)
-      }
-    }
-    // Preserve the header tab order. Moving the active editor wrapper to the
-    // front on every selection also moves its (potentially huge) DOM subtree,
-    // which forces style/layout work before the newly selected tab can paint.
-    return openDocumentTabs.filter((tab) => representativeByFileId.get(tab.fileId) === tab)
-  }, [activeTabKey, isMultiPane, tabs])
+  const documentTabs = React.useMemo(
+    () => documentEditorTabs(tabs, activeTabKey, isMultiPane),
+    [activeTabKey, isMultiPane, tabs],
+  )
 
   interface EditorPropsCacheEntry {
     props: DocumentEditorProps
@@ -534,6 +520,7 @@ export function usePaneRenderers({
             defaultDatabaseContentWidth,
             isMultiPane,
             leaf?.id,
+            treeItem ? isHeld(treeItem) : false,
           ] as const
           const cacheKey = `${tab.key}:${tab.fileId}`
           const cached = editorPropsCacheRef.current.get(cacheKey)
@@ -570,6 +557,7 @@ export function usePaneRenderers({
                   generation={generation}
                   markdownTab={tab.kind === "document" && !isCanvasOrSketch}
                   documentId={tab.fileId}
+                  tabKey={tab.key}
                   isFocusMode={isFocusMode}
                   hideNavigation={!showNav}
                   focusTabs={primary && visible ? headerTabs : []}

@@ -235,7 +235,7 @@ pub(super) fn readme_image_data_url(content_type: Option<&str>, bytes: &[u8]) ->
 /// app's CSP stays closed to remote images.
 pub async fn fetch_plugin_readme_image(url: String) -> Result<String, String> {
     let url = validate_readme_image_url(&url)?;
-    let client = reqwest::Client::builder()
+    let client = crate::tls::client_builder()
         .timeout(std::time::Duration::from_secs(METADATA_FETCH_TIMEOUT_SECS))
         .connect_timeout(std::time::Duration::from_secs(
             METADATA_CONNECT_TIMEOUT_SECS,
@@ -526,7 +526,7 @@ async fn fetch_allowed_bytes_with(
     allow_not_found: bool,
     accept: &str,
 ) -> Result<Option<Vec<u8>>, PackageError> {
-    let client = reqwest::Client::builder()
+    let client = crate::tls::client_builder()
         .timeout(std::time::Duration::from_secs(METADATA_FETCH_TIMEOUT_SECS))
         .connect_timeout(std::time::Duration::from_secs(
             METADATA_CONNECT_TIMEOUT_SECS,
@@ -627,7 +627,7 @@ pub async fn download_remote_package(
 ) -> Result<StagedPackageInfo, PackageError> {
     let validated = validate_release_download_url(&url)?;
 
-    let client = reqwest::Client::builder()
+    let client = crate::tls::client_builder()
         .timeout(std::time::Duration::from_secs(60))
         .connect_timeout(std::time::Duration::from_secs(
             METADATA_CONNECT_TIMEOUT_SECS,

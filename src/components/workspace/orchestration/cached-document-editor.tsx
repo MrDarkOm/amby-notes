@@ -5,6 +5,7 @@ import { useDocStore } from "../use-doc-store"
 import type { DocumentEditorProps } from "../document-editor"
 import type { HeaderTab } from "../header-tabs"
 import type { EditorViewSession } from "../editor/editor-view-session"
+import { EditorTabKeyContext } from "../tiptap/editor-serialization-lifecycle"
 // Eager on purpose: see the module's comment (the editor chunk below is lazy).
 import "../editor/register-host-editor-contexts"
 import {
@@ -172,12 +173,14 @@ export const ConnectedCachedDocumentEditor = React.memo(function ConnectedCached
   generation,
   markdownTab,
   documentId,
+  tabKey,
   ...props
 }: CachedDocumentEditorProps & {
   retention: DocumentEditorRetention
   generation: number
   markdownTab: boolean
   documentId: string
+  tabKey: string
 }) {
   const [retained, setRetained] = React.useState(false)
   const [session] = React.useState<EditorViewSession>(() => ({}))
@@ -215,5 +218,9 @@ export const ConnectedCachedDocumentEditor = React.memo(function ConnectedCached
     [document, editorProps, session],
   )
   if (markdownTab && !visible && !retained) return null
-  return <CachedDocumentEditor editorProps={connectedProps} {...props} />
+  return (
+    <EditorTabKeyContext.Provider value={tabKey}>
+      <CachedDocumentEditor editorProps={connectedProps} {...props} />
+    </EditorTabKeyContext.Provider>
+  )
 })

@@ -18,6 +18,8 @@ export interface DatabaseFloatingToolbarProps {
   onUndo: () => void
   onRedo: () => void
   onToggleLock: () => void
+  /** The database is read-only for a reason the lock does not decide. */
+  lockDisabled?: boolean
   contentWidth?: "normal" | "wide" | "full"
   onContentWidthChange?: (width: "normal" | "wide" | "full") => void
 }
@@ -31,6 +33,7 @@ export function DatabaseFloatingToolbar({
   onUndo,
   onRedo,
   onToggleLock,
+  lockDisabled = false,
   contentWidth,
   onContentWidthChange,
 }: DatabaseFloatingToolbarProps) {
@@ -75,6 +78,7 @@ export function DatabaseFloatingToolbar({
         <ToolbarButton
           title={isDatabaseLocked ? t("docEditor.editMode") : t("docEditor.viewMode")}
           active={isDatabaseLocked}
+          disabled={lockDisabled}
           onMouseDown={(e) => e.preventDefault()}
           onClick={onToggleLock}
         >

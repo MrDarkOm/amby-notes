@@ -76,7 +76,7 @@ Database layout upgrade: [database-layout-repository.ts](../database-layout-repo
 
 Forwarding budget (IPC-10): [forwarding-budget.test.ts](../forwarding-budget.test.ts) counts one-line `this.port().x()` forwarders in `*-repository.ts` and repository calls in `facade-*.ts`, and fails when either grows (and when it shrinks, asking to lower the base). A new capability is a port in the style of [database-port.ts](../database-port.ts) / [project-port.ts](../project-port.ts), not another forwarder through a repository and `index.ts`.
 
-[Recovery drafts](../recovery-drafts.ts) retain localStorage fallback, per-vault generations and SAVE-08 reporting.
+[Recovery drafts](../recovery-drafts.ts) retain localStorage fallback, per-vault generations and SAVE-08 reporting. On phones, published Markdown goes straight to the journal. Edits arriving during a write share one pending replacement. Discard waits for its hash unless a newer edit supersedes the request.
 [Property groups](../property-groups-port.ts) return null in the browser. [Sync](../sync-port.ts)
 and [AI](../ai-port.ts) own their command adapters. Existing domain imports re-export these ports.
 [Plugins](../plugin-port.ts), [updates](../updater-port.ts), [app icon](../app-icon-port.ts) expose named commands.

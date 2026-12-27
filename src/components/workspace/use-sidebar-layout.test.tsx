@@ -203,3 +203,17 @@ describe("useSidebarLayout compact layout", () => {
     }
   })
 })
+
+describe("useSidebarLayout focus mode", () => {
+  afterEach(cleanup)
+
+  it("shows the edge panel that was asked for", async () => {
+    const { result } = renderLayout({
+      activityButtons: [{ defId: "archive", side: "left", order: 0 }],
+    })
+    await act(() => result.current.handleEnterFocusMode())
+    act(() => result.current.activatePanelAnywhere("archive"))
+    expect(result.current.focusShowLeft).toBe(true)
+    expect(result.current.focusShowRight).toBe(false)
+  })
+})

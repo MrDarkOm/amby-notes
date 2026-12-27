@@ -529,6 +529,8 @@ export function useSidebarLayout({
     closeOtherSidebarIfCompact(button.side)
     if (button.side === "left") setIsLeftSidebarOpen(true)
     else setIsRightSidebarOpen(true)
+    // Focus mode shows its panels from the edges and does not look at the open state above.
+    if (isFocusMode) (button.side === "left" ? setFocusShowLeft : setFocusShowRight)(true)
     if (!dockPrefs[button.side === "left" ? "leftPinned" : "rightPinned"])
       setSidebarHover(button.side, true)
     setActiveBySide((prev) => ({ ...prev, [button.side]: panelId }))

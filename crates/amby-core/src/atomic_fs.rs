@@ -104,22 +104,22 @@ fn nth_write_fault() -> Option<bool> {
     None
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 type BeforeReplaceHook = (std::path::PathBuf, Box<dyn FnOnce()>);
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 thread_local! {
     static BEFORE_REPLACE: std::cell::RefCell<Option<BeforeReplaceHook>> = const { std::cell::RefCell::new(None) };
 }
 
 /// Runs `hook` once, when the replacement of `path` on this thread is ready and only its last
 /// check is left: the instant in which a program that does not know the text lock can save.
-#[cfg(test)]
-pub(crate) fn before_replacing(path: &Path, hook: impl FnOnce() + 'static) {
+#[cfg(any(test, feature = "test-support"))]
+pub fn before_replacing(path: &Path, hook: impl FnOnce() + 'static) {
     BEFORE_REPLACE.with(|slot| *slot.borrow_mut() = Some((path.to_path_buf(), Box::new(hook))));
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 fn run_before_replace_hook(path: &Path) {
     let hook = BEFORE_REPLACE.with(|slot| slot.borrow_mut().take_if(|(target, _)| target == path));
     if let Some((_, hook)) = hook {
@@ -745,15 +745,22 @@ fn replace_checked(
     before_compare: impl FnOnce() -> Result<(), FileError>,
 ) -> Result<(), ReplaceError> {
     let mut changed = false;
-    atomic_write_bytes_checked(path, content, || {
+    write_staged(path, content, |tmp| {
         before_compare()?;
-        let unchanged = match expected {
-            Some(expected) => fs::read(path).is_ok_and(|current| current == expected),
-            None => fs::symlink_metadata(path)
-                .is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound),
-        };
-        if unchanged {
-            return Ok(());
+        if let Some(expected) = expected {
+            if fs::read(path).is_ok_and(|current| current == expected) {
+                return atomic_rename_with_retry(tmp, path).map_err(Into::into);
+            }
+        } else {
+            // Absence must hold at publication, even for writers outside the text lock.
+            match publish_prepared_no_replace(tmp, path) {
+                Ok(()) => {
+                    let _ = fs::remove_file(tmp);
+                    return Ok(());
+                }
+                Err(AtomicCreateError::AlreadyExists) => {}
+                Err(AtomicCreateError::Other(error)) => return Err(error),
+            }
         }
         changed = true;
         Err(FileError::failed(ReplaceError::Changed.to_string()))
@@ -768,6 +775,18 @@ pub(crate) fn atomic_write_bytes_checked(
     path: &Path,
     content: &[u8],
     before_publish: impl FnOnce() -> Result<(), FileError>,
+) -> Result<(), FileError> {
+    write_staged(path, content, |tmp| {
+        before_publish()?;
+        atomic_rename_with_retry(tmp, path)?;
+        Ok(())
+    })
+}
+
+fn write_staged(
+    path: &Path,
+    content: &[u8],
+    publish: impl FnOnce(&Path) -> Result<(), FileError>,
 ) -> Result<(), FileError> {
     let parent = path.parent().ok_or_else(|| {
         FileError::failed(format!("Path has no parent: {}", path.to_string_lossy()))
@@ -797,10 +816,9 @@ pub(crate) fn atomic_write_bytes_checked(
         drop(file);
         copy_existing_permissions(path, &tmp);
         fail_if_requested(4)?;
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-support"))]
         run_before_replace_hook(path);
-        before_publish()?;
-        atomic_rename_with_retry(&tmp, path)?;
+        publish(&tmp)?;
         if nth_fault == Some(true) {
             #[cfg(any(test, feature = "test-support"))]
             if ABORT_AT_FAULT.with(|abort| abort.get()) {
@@ -816,6 +834,97 @@ pub(crate) fn atomic_write_bytes_checked(
         let _ = fs::remove_file(&tmp);
     }
     write_result
+}
+
+/// Copies `source` over `path` through a temporary sibling, so a copy that fails leaves what was
+/// at `path`. The sibling is filled by `fs::copy`: it streams, and takes along the permissions and
+/// what the system keeps with a file (extended attributes, `Zone.Identifier`). A `path` that may
+/// not be written is refused, as `fs::copy` onto it would be.
+pub fn atomic_copy_file(source: &Path, path: &Path) -> Result<(), FileError> {
+    let parent = path.parent().ok_or_else(|| {
+        FileError::failed(format!("Path has no parent: {}", path.to_string_lossy()))
+    })?;
+    // The rename would replace a protected file; ask for the access a plain copy needs.
+    match retry_windows_io(|| fs::OpenOptions::new().write(true).open(path)) {
+        Ok(_) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => return Err(error.into()),
+    }
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    let tmp = temp_sibling(parent, &name);
+
+    let nth_fault = nth_write_fault();
+    // `fs::copy` must make the sibling itself: filling a reserved file, macOS rewrites the
+    // quarantine record. The name is this process's own, and a leftover under it is not touched.
+    if fs::symlink_metadata(&tmp).is_ok() {
+        return Err(std::io::Error::from(std::io::ErrorKind::AlreadyExists).into());
+    }
+    let copy_result = (|| -> Result<(), FileError> {
+        fs::copy(source, &tmp)?;
+        // A file locked in Finder passes its lock on, which would hold the temporary file.
+        clear_file_flags(&tmp)?;
+        if nth_fault == Some(false) {
+            return Err(FileError::failed(
+                "injected atomic-write failure before publish",
+            ));
+        }
+        flush_copy(&tmp)?;
+        atomic_rename_with_retry(&tmp, path)?;
+        sync_parent_directory(parent)
+    })();
+    if copy_result.is_err() {
+        remove_copy(&tmp);
+    }
+    copy_result
+}
+
+#[cfg(target_os = "macos")]
+fn clear_file_flags(path: &Path) -> std::io::Result<()> {
+    use std::os::macos::fs::MetadataExt;
+    use std::os::unix::ffi::OsStrExt;
+    let locking = libc::UF_IMMUTABLE | libc::UF_APPEND;
+    let flags = fs::metadata(path)?.st_flags();
+    if flags & locking == 0 {
+        return Ok(());
+    }
+    let path = std::ffi::CString::new(path.as_os_str().as_bytes())?;
+    // SAFETY: the path is NUL-terminated.
+    match unsafe { libc::chflags(path.as_ptr(), flags & !locking) } {
+        0 => Ok(()),
+        _ => Err(std::io::Error::last_os_error()),
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn clear_file_flags(_path: &Path) -> std::io::Result<()> {
+    Ok(())
+}
+
+#[cfg(not(windows))]
+fn flush_copy(path: &Path) -> std::io::Result<()> {
+    fs::File::open(path)?.sync_all()
+}
+
+/// Windows flushes only through write access, which a copy of a read-only file does not give.
+#[cfg(windows)]
+fn flush_copy(path: &Path) -> std::io::Result<()> {
+    match fs::OpenOptions::new().write(true).open(path) {
+        Ok(file) => file.sync_all(),
+        Err(error) if error.kind() == std::io::ErrorKind::PermissionDenied => Ok(()),
+        Err(error) => Err(error),
+    }
+}
+
+fn remove_copy(path: &Path) {
+    // Windows does not delete a read-only file.
+    #[cfg(windows)]
+    if let Ok(metadata) = fs::metadata(path) {
+        let mut permissions = metadata.permissions();
+        #[allow(clippy::permissions_set_readonly_false)]
+        permissions.set_readonly(false);
+        let _ = fs::set_permissions(path, permissions);
+    }
+    let _ = fs::remove_file(path);
 }
 
 /// Create a new binary file without ever replacing an existing one. The shared

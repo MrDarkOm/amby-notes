@@ -712,6 +712,17 @@ pub(crate) fn create_note_with_body(
     body: Option<&str>,
 ) -> Result<MutationOutcome, StorageError> {
     let _mutation_guard = db.mutation_gate.lock_or_recover();
+    create_note_with_body_locked(db, watcher_state, parent_path, name, body)
+}
+
+/// Caller holds the vault mutation gate.
+pub(crate) fn create_note_with_body_locked(
+    db: &VaultContext,
+    watcher_state: &WatcherState,
+    parent_path: String,
+    name: String,
+    body: Option<&str>,
+) -> Result<MutationOutcome, StorageError> {
     let parent_path = paths::guard(db, &parent_path)?;
     if parent_path.is_file() {
         Modules::require(&db.root()?, Module::Supernotes)?;
@@ -771,6 +782,7 @@ pub(crate) fn create_layer_inner(
     let vault = db.root()?;
     let note_path = paths::confine(&vault, note_path)?;
     Modules::require(&vault, Module::Supernotes)?;
+    reject_blocked_layer_paths(&vault, &note_path)?;
     let result = create_layer_impl(&note_path, kind)?;
     let mut paths = vec![PathBuf::from(&result.layer_path)];
     for change in &result.path_changes {
@@ -852,19 +864,32 @@ fn attach_drawing_to_note(
     attach: impl FnOnce(&Path) -> Result<FsMutationResult, ItemError>,
 ) -> Result<MutationOutcome, StorageError> {
     let _mutation_guard = db.mutation_gate.lock_or_recover();
+    let outcome = attach_drawing_locked(db, watcher_state, drawing_path, title, attach)?;
+    notify_structural_mutation(app, db, &outcome);
+    Ok(outcome)
+}
+
+/// `attach_drawing_to_note` for a caller that holds the mutation gate.
+fn attach_drawing_locked(
+    db: &VaultContext,
+    watcher_state: &WatcherState,
+    drawing_path: &str,
+    title: &str,
+    attach: impl FnOnce(&Path) -> Result<FsMutationResult, ItemError>,
+) -> Result<MutationOutcome, StorageError> {
     let drawing_path = paths::guard(db, drawing_path)?;
     let vault = db.root()?;
     Modules::require(&vault, Module::Supernotes)?;
     if resolve_item_root(&vault, &drawing_path) != drawing_path {
         return Err(format!("{title} already belongs to a bundle").into());
     }
+    reject_blocked_database_paths(&vault, [drawing_path.as_path()])?;
     let result = attach(&drawing_path)?;
     watcher_state
         .self_writes
         .mark_write(mutation_paths(&result));
     let mut outcome = sync_mutation_result(db, &vault, result);
     outcome.rewritten_notes = Some((db.generation()?, Vec::new()));
-    notify_structural_mutation(app, db, &outcome);
     Ok(outcome)
 }
 
@@ -952,16 +977,28 @@ pub fn unlink_layer(
     kind: String,
 ) -> Result<MutationOutcome, StorageError> {
     let _mutation_guard = db.mutation_gate.lock_or_recover();
-    let note_path = paths::guard(&db, &note_path)?;
+    let outcome = unlink_layer_locked(&db, &watcher_state, &note_path, &kind)?;
+    notify_structural_mutation(&app, &db, &outcome);
+    Ok(outcome)
+}
+
+/// The body of `unlink_layer`, for a caller that holds the mutation gate.
+fn unlink_layer_locked(
+    db: &VaultContext,
+    watcher_state: &WatcherState,
+    note_path: &str,
+    kind: &str,
+) -> Result<MutationOutcome, StorageError> {
+    let note_path = paths::guard(db, note_path)?;
     Modules::require(&db.root()?, Module::Supernotes)?;
-    let result = unlink_layer_impl(&note_path, &kind)?;
+    reject_blocked_layer_paths(&db.root()?, &note_path)?;
+    let result = unlink_layer_impl(&note_path, kind)?;
     watcher_state
         .self_writes
         .mark_write(mutation_paths(&result));
     let vault = db.root()?;
-    let mut outcome = sync_mutation_result(&db, &vault, result);
+    let mut outcome = sync_mutation_result(db, &vault, result);
     outcome.rewritten_notes = Some((db.generation()?, Vec::new()));
-    notify_structural_mutation(&app, &db, &outcome);
     Ok(outcome)
 }
 
@@ -975,17 +1012,31 @@ pub fn delete_layer(
     kind: String,
 ) -> Result<MutationOutcome, StorageError> {
     let _mutation_guard = db.mutation_gate.lock_or_recover();
-    let note_path = paths::guard(&db, &note_path)?;
+    let outcome = delete_layer_locked(&db, &watcher_state, &note_path, &kind, delete_layer_impl)?;
+    notify_structural_mutation(&app, &db, &outcome);
+    Ok(outcome)
+}
+
+/// The body of `delete_layer`, for a caller that holds the mutation gate. `delete` moves the file to
+/// the system trash; tests give their own.
+fn delete_layer_locked(
+    db: &VaultContext,
+    watcher_state: &WatcherState,
+    note_path: &str,
+    kind: &str,
+    delete: impl FnOnce(&Path, &Path, &str) -> Result<FsMutationResult, ItemError>,
+) -> Result<MutationOutcome, StorageError> {
+    let note_path = paths::guard(db, note_path)?;
     let vault = db.root()?;
     Modules::require(&vault, Module::Supernotes)?;
-    let result = delete_layer_impl(&vault, &note_path, &kind)?;
+    reject_blocked_layer_paths(&vault, &note_path)?;
+    let result = delete(&vault, &note_path, kind)?;
     watcher_state
         .self_writes
         .mark_write(mutation_paths(&result));
     let vault = db.root()?;
-    let mut outcome = sync_mutation_result(&db, &vault, result);
+    let mut outcome = sync_mutation_result(db, &vault, result);
     outcome.rewritten_notes = Some((db.generation()?, Vec::new()));
-    notify_structural_mutation(&app, &db, &outcome);
     Ok(outcome)
 }
 
@@ -1173,6 +1224,12 @@ fn reject_blocked_database_paths<'a>(
         return Err("recoveryRequired".into());
     }
     Ok(())
+}
+
+/// A layer command changes the note and the folder that moves with it, like a rename does.
+fn reject_blocked_layer_paths(vault: &Path, note_path: &Path) -> Result<(), StorageError> {
+    let item_root = resolve_item_root(vault, note_path);
+    reject_blocked_database_paths(vault, [note_path, item_root.as_path()])
 }
 
 /// The body of `move_item` without the Tauri state wrappers (see `rename_item_inner`).
@@ -2020,6 +2077,16 @@ mod blocked_database_guard_tests {
             fs::write(&outside_path, "---\namby-id: outside-note\n---\nOutside\n").unwrap();
             let dest_dir = root.join("Dest");
             fs::create_dir_all(&dest_dir).unwrap();
+            // Layers and loose drawings, inside the database and outside every database.
+            for base in [row_path.parent().unwrap(), dest_dir.as_path()] {
+                let bundle = base.join("Bundle");
+                fs::create_dir_all(&bundle).unwrap();
+                fs::write(bundle.join("Bundle.md"), "---\namby-id: b\n---\nText\n").unwrap();
+                fs::write(bundle.join("Bundle.canvas"), "{}").unwrap();
+                fs::write(base.join("Plain.md"), "---\namby-id: p\n---\nPlain\n").unwrap();
+                fs::write(base.join("Loose.canvas"), "{}").unwrap();
+                fs::write(base.join("Loose.excalidraw"), "{}").unwrap();
+            }
             let recovery_dir = root.join(".amby/recovery/database_relations");
             fs::create_dir_all(&recovery_dir).unwrap();
             fs::write(recovery_dir.join("broken.json"), b"{ not json").unwrap();
@@ -2128,5 +2195,145 @@ mod blocked_database_guard_tests {
         )
         .unwrap();
         assert!(!Path::new(&renamed_path).exists());
+    }
+
+    /// Every file and folder of the vault with its bytes.
+    fn snapshot(root: &Path) -> std::collections::BTreeMap<PathBuf, Option<Vec<u8>>> {
+        let mut found = std::collections::BTreeMap::new();
+        let mut folders = vec![root.to_path_buf()];
+        while let Some(folder) = folders.pop() {
+            for entry in fs::read_dir(&folder).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    folders.push(path.clone());
+                    found.insert(path, None);
+                } else {
+                    let bytes = fs::read(&path).unwrap();
+                    found.insert(path, Some(bytes));
+                }
+            }
+        }
+        found
+    }
+
+    fn fake_trash(
+        _vault: &Path,
+        note_path: &Path,
+        _kind: &str,
+    ) -> Result<FsMutationResult, ItemError> {
+        // Gone already when an earlier command of the test was not refused.
+        let _ = fs::remove_file(note_path.with_extension("canvas"));
+        Ok(FsMutationResult {
+            tree_patch: None,
+            also_touched: Vec::new(),
+            undo: None,
+            primary_id: None,
+            primary_path: Some(path_string(note_path)),
+            path_changes: Vec::new(),
+            deleted_paths: Vec::new(),
+            deleted_ids: Vec::new(),
+        })
+    }
+
+    #[test]
+    fn layer_commands_refuse_a_held_database_and_change_nothing() {
+        let vault = GuardVault::new();
+        let runtime = DatabaseRuntimeState::default();
+        let watcher = WatcherState::new();
+        let held = vault.row_path.parent().unwrap().to_path_buf();
+        let text = |path: PathBuf| path.to_string_lossy().into_owned();
+        let before = snapshot(&vault.root);
+
+        let bundle = held.join("Bundle/Bundle.md");
+        let refused = [
+            (
+                "create on a plain note",
+                create_layer_inner(
+                    &vault.context,
+                    &watcher,
+                    &runtime,
+                    &held.join("Plain.md"),
+                    "canvas",
+                )
+                .err(),
+            ),
+            (
+                "create on a bundle",
+                create_layer_inner(&vault.context, &watcher, &runtime, &bundle, "sketch").err(),
+            ),
+            (
+                "unlink",
+                unlink_layer_locked(&vault.context, &watcher, &text(bundle.clone()), "canvas")
+                    .err(),
+            ),
+            (
+                "delete",
+                delete_layer_locked(
+                    &vault.context,
+                    &watcher,
+                    &text(bundle),
+                    "canvas",
+                    fake_trash,
+                )
+                .err(),
+            ),
+            (
+                "attach canvas",
+                attach_drawing_locked(
+                    &vault.context,
+                    &watcher,
+                    &text(held.join("Loose.canvas")),
+                    "Canvas",
+                    attach_canvas_impl,
+                )
+                .err(),
+            ),
+            (
+                "attach sketch",
+                attach_drawing_locked(
+                    &vault.context,
+                    &watcher,
+                    &text(held.join("Loose.excalidraw")),
+                    "Sketch",
+                    attach_sketch_impl,
+                )
+                .err(),
+            ),
+        ];
+        for (what, refusal) in refused {
+            let refusal = refusal.unwrap_or_else(|| panic!("{what} was not refused"));
+            assert_eq!(refusal.code, StorageErrorCode::RecoveryRequired, "{what}");
+            assert_eq!(refusal.detail, "recoveryRequired", "{what}");
+        }
+        assert_eq!(snapshot(&vault.root), before);
+    }
+
+    #[test]
+    fn layer_commands_work_outside_a_held_database() {
+        let vault = GuardVault::new();
+        let runtime = DatabaseRuntimeState::default();
+        let watcher = WatcherState::new();
+        let free = vault.dest_dir.clone();
+        let text = |path: PathBuf| path.to_string_lossy().into_owned();
+        let bundle = free.join("Bundle/Bundle.md");
+
+        create_layer_inner(&vault.context, &watcher, &runtime, &bundle, "sketch").unwrap();
+        unlink_layer_locked(&vault.context, &watcher, &text(bundle.clone()), "sketch").unwrap();
+        delete_layer_locked(
+            &vault.context,
+            &watcher,
+            &text(bundle),
+            "canvas",
+            fake_trash,
+        )
+        .unwrap();
+        attach_drawing_locked(
+            &vault.context,
+            &watcher,
+            &text(free.join("Loose.canvas")),
+            "Canvas",
+            attach_canvas_impl,
+        )
+        .unwrap();
     }
 }

@@ -902,6 +902,29 @@ export const fr = {
       restoreSession: "Restaurer les onglets et la session",
     },
     updates: {
+      android: {
+        heading: "Mises à jour",
+        autoCheck: "Rechercher des mises à jour au démarrage",
+        autoCheckHint:
+          "Chercher une nouvelle version au lancement d’Amby. Rien n’est téléchargé tant que vous n’appuyez pas sur « Mettre à jour ».",
+        mobileData: "Télécharger avec les données mobiles",
+        mobileDataHint: "Les mises à jour peuvent être téléchargées sur un réseau limité",
+        updateTo: "Mettre à jour vers {{version}}",
+        confirming:
+          "Confirmez l’installation dans la fenêtre Android. Amby se ferme pendant la mise à jour ; rouvrez-le ensuite.",
+        installed: "La mise à jour est installée. Rouvrez Amby.",
+        needsWifi:
+          "Ce réseau est limité. Connectez-vous en Wi-Fi ou activez ci-dessus « Télécharger avec les données mobiles ».",
+        permission:
+          "Android a besoin de votre autorisation pour installer des applications depuis Amby. Autorisez-le dans les paramètres système, puis appuyez de nouveau sur « Mettre à jour ».",
+        openSettings: "Ouvrir les paramètres",
+        conflict:
+          "Android a refusé {{version}} : sa signature diffère de celle de l’application installée. Vos notes ne sont pas touchées.",
+        storage: "L’espace libre ne suffit pas pour {{version}}. Libérez de l’espace et réessayez.",
+        blocked:
+          "L’appareil a bloqué l’installation de {{version}}. Vérifiez ses paramètres de sécurité.",
+        installedOnly: "Disponible dans l’application installée",
+      },
       autoUpdate: "Mises à jour automatiques",
       autoUpdateHint: "Installe une nouvelle version au démarrage et redémarre sans notification",
       channel: "Canal de mise à jour",
@@ -1379,6 +1402,12 @@ export const fr = {
     open: "Ouvrir la base de données",
   },
   databaseWorkspace: {
+    recoveryHold: {
+      unfinished:
+        "Cette base est en lecture seule : une modification précédente n'a pas été terminée. Ses données sont conservées ; relancez la récupération dans l'archive.",
+      unreadable:
+        "Les bases sont en lecture seule : l'enregistrement d'une modification inachevée est illisible. Vos données sont conservées ; ouvrez l'archive pour le voir.",
+    },
     notFound: "Base de données introuvable",
     changeIcon: "Changer l’icône",
     renameTitle: "Renommer la base de données",
@@ -2370,9 +2399,15 @@ export const fr = {
       line: "Le plugin n’a pas pu la terminer. Réessayez ; si l’échec se répète, désactivez puis réactivez le plugin dans Réglages → Plugins.",
     },
     app: {
+      updateAvailable: {
+        title: "La version {{version}} est disponible",
+        line: "Ouvrez-la pour mettre à jour. Android vous demandera de confirmer l’installation.",
+        open: "Ouvrir",
+      },
       nothingChanged: "Vos données ne sont pas affectées.",
       pastedPicturesLine:
         "Le reste du texte a été collé. Ajoutez les images manquantes à partir de leurs fichiers.",
+      notAddedLine: "La note n’a pas changé. Vérifiez l’espace disque et l’accès au dossier.",
       pasteDroppedLine:
         "La note a été fermée, changée ou verrouillée pendant l’enregistrement de ses images. Collez à nouveau.",
       vaultOpenFailed: {
@@ -2456,10 +2491,22 @@ export const fr = {
     tree: {
       moveFailed: "Impossible de déplacer « {{name}} »",
       moveFailedMany: "Impossible de déplacer les {{count}} éléments sélectionnés",
+      renameFailed: "Impossible de renommer « {{name}} »",
+      layerFailed: "Impossible de modifier les calques de « {{name}} »",
+      layerHeld:
+        "Une opération inachevée retient cette base de données, rien n’a donc été modifié. Relancez la récupération dans les archives.",
       moveKept: "Tout est resté à sa place.",
       moveNameTaken:
         "La destination contient déjà un élément portant ce nom. Tout est resté à sa place.",
+      moveHeld:
+        "Une opération inachevée le retient, il est donc resté à sa place. Relancez la récupération dans les archives.",
+      moveNoAccess:
+        "Accès refusé : il est resté à sa place. Vérifiez les autorisations et réessayez.",
       movePartial: "Certains sont déjà déplacés, les autres sont restés à leur place.",
+      deleteHeld:
+        "Une opération inachevée le retient, il est donc resté à sa place. Relancez la récupération dans l'archive.",
+      deleteNoAccess:
+        "Accès refusé : ce qui n'a pas été supprimé est inchangé. Vérifiez les autorisations et réessayez.",
       deleteLine: "Le reste a été traité. Les détails sont dans le journal de débogage.",
       importSkipped: "Tout n’a pas pu être copié dans le coffre :\n{{list}}",
       nothingChanged: "Rien n’a changé.",
@@ -2584,11 +2631,16 @@ export const fr = {
     },
   },
   noteNotices: {
+    deleteFailedTitle: "La note n'a pas été supprimée",
+    archiveFailedTitle: "La note n'a pas été archivée",
+    moveFailedTitle: "La note n’a pas été déplacée",
     closeNote: "Fermer la note",
     recovery: {
       writeFailedTitle: "La copie de sécurité en cas de plantage n’a pas été écrite",
       writeFailedLine:
         "La note est enregistrée comme d’habitude, mais si l’app se ferme de façon inattendue, les dernières modifications pourraient être perdues. Vérifiez l’espace disque et l’accès au dossier.",
+      writeFailedUnsavedLine:
+        "Si l’app se ferme maintenant, les dernières modifications pourraient être perdues.",
       readFailedTitle: "La copie de sécurité en cas de plantage n’a pas pu être lue",
       readFailedLine:
         "Un brouillon non enregistré existe peut-être pour cette note. Il n’a été ni supprimé ni perdu ; rouvrez la note plus tard.",
@@ -2641,6 +2693,8 @@ export const fr = {
     draftTitle: "Une version non enregistrée a été trouvée",
     draftDescription:
       "Elle a été laissée par un plantage ou une fenêtre fermée. Tant que vous ne répondez pas, la note est ouverte en lecture seule.",
+    draftChangedDescription:
+      "Elle est restée après un plantage ou une fenêtre fermée, et le fichier a changé depuis. Si vous la restaurez, le texte actuel du fichier reste dans l'historique. La note est en lecture seule tant que vous n'avez pas répondu.",
     draftRestore: "Restaurer",
     draftDiscard: "Abandonner",
   },
@@ -3155,6 +3209,7 @@ export const fr = {
     imageResetSize: "Taille d’origine",
     imageDelete: "Supprimer l’image",
     imageFailed: "L’image n’a pas pu être lue.",
+    imageAddFailed: "L’image n’a pas pu être ajoutée.",
     fileFailed: "Le fichier n’a pas pu être ajouté.",
     pastedPicturesFailed: "Toutes les images n’ont pas été collées",
     pasteDropped: "Rien n’a été collé",

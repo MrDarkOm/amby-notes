@@ -6,7 +6,8 @@ import { logger } from "@/lib/logger"
 import type { RowMenuModel } from "./row-menu"
 import type { RowReorderConfig } from "./table-view"
 import { moveRowInOrder, type RowDropPlacement } from "./row-order"
-import { operationErrorText } from "@/lib/operation-errors"
+import { operationErrorCode, operationErrorText } from "@/lib/operation-errors"
+import { archiveOfferOf } from "../file-actions/delete-refusal"
 
 /** What the workspace lends a database for the pages it holds: favourites, windows, delete, move. */
 export interface DatabaseRowActions {
@@ -15,7 +16,7 @@ export interface DatabaseRowActions {
   onOpenInNewTab?: (noteId: string) => void
   onOpenInNewWindow?: (noteId: string) => void
   /** Deletes the page the way the file tree does (confirmation, trash, open tabs). */
-  onDelete?: (noteId: string) => Promise<void> | void
+  onDelete?: (noteId: string, mode?: "archive") => Promise<void> | void
   /** Deletes several pages at once, with one confirmation. */
   onDeleteMany?: (noteIds: string[]) => Promise<void> | void
   /** Moves the page into another database's folder. */
@@ -34,7 +35,8 @@ interface UseRowMenuOptions {
   onRenameRow?: (rowId: string, name: string) => Promise<RenameOutcome | void> | void
   /** Reloads the rows after a page was added, renamed, moved or removed. */
   refresh: () => void
-  onError?: (message: string) => void
+  /** `archive` is offered when the trash refused and the archive would take the pages. */
+  onError?: (message: string, archive?: () => Promise<void>) => void
   renderProperties?: (row: DatabaseRow) => React.ReactNode
 }
 
@@ -64,7 +66,7 @@ export function useRowMenu({
   const fail = React.useCallback(
     (event: string, error: unknown) => {
       logger.error(event, { databaseId, error })
-      latest.current.onError?.(operationErrorText(error))
+      latest.current.onError?.(operationErrorText(error), archiveOfferOf(error))
     },
     [databaseId],
   )
@@ -214,10 +216,12 @@ export function useDeleteRows({
   actions,
   locked,
   refresh,
+  onError,
 }: {
   actions?: DatabaseRowActions
   locked: boolean
   refresh: () => void
+  onError?: (message: string, archive?: () => Promise<void>) => void
 }): ((noteIds: string[]) => Promise<void>) | undefined {
   const onDeleteMany = actions?.onDeleteMany
   return React.useMemo(
@@ -225,9 +229,17 @@ export function useDeleteRows({
       locked || !onDeleteMany
         ? undefined
         : async (noteIds: string[]) => {
-            await onDeleteMany(noteIds)
+            try {
+              await onDeleteMany(noteIds)
+            } catch (error) {
+              logger.warn("database.delete_rows_failed", {
+                failureCode: operationErrorCode(error),
+              })
+              onError?.(operationErrorText(error), archiveOfferOf(error))
+            }
+            // Also after a refusal: a part of the rows may be gone.
             refresh()
           },
-    [locked, onDeleteMany, refresh],
+    [locked, onDeleteMany, onError, refresh],
   )
 }

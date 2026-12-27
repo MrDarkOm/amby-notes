@@ -480,7 +480,6 @@ mod staged_publish {
     }
 }
 
-#[cfg(unix)]
 fn rename_test_dir(label: &str) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!(
         "amby-{label}-{}-{}",
@@ -703,5 +702,116 @@ fn old_android_publish_refuses_a_competing_target_and_cleans_staging() {
     assert_eq!(result, Err(AtomicCreateError::AlreadyExists));
     assert_eq!(fs::read_to_string(&target).unwrap(), "late");
     assert_eq!(fs::read_dir(&dir).unwrap().count(), 2);
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[cfg(target_os = "macos")]
+fn set_attribute(path: &Path, name: &std::ffi::CStr, value: &[u8]) {
+    let path = std::ffi::CString::new(path.as_os_str().as_encoded_bytes()).unwrap();
+    // SAFETY: both strings are NUL-terminated and `value` is `value.len()` bytes.
+    let set = unsafe {
+        libc::setxattr(
+            path.as_ptr(),
+            name.as_ptr(),
+            value.as_ptr().cast(),
+            value.len(),
+            0,
+            0,
+        )
+    };
+    assert_eq!(set, 0, "{}", std::io::Error::last_os_error());
+}
+
+#[cfg(target_os = "macos")]
+fn attribute(path: &Path, name: &std::ffi::CStr) -> Option<Vec<u8>> {
+    let path = std::ffi::CString::new(path.as_os_str().as_encoded_bytes()).unwrap();
+    let mut value = vec![0u8; 256];
+    // SAFETY: both strings are NUL-terminated and `value` has room for `value.len()` bytes.
+    let length = unsafe {
+        libc::getxattr(
+            path.as_ptr(),
+            name.as_ptr(),
+            value.as_mut_ptr().cast(),
+            value.len(),
+            0,
+            0,
+        )
+    };
+    let length = usize::try_from(length).ok()?;
+    value.truncate(length);
+    Some(value)
+}
+
+/// What marks a downloaded file (Gatekeeper) and what the person put on it go with a copy.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_copy_of_a_file_keeps_its_extended_attributes() {
+    let dir = rename_test_dir("copy-attributes");
+    let (source, target) = (dir.join("download.pdf"), dir.join("copy.pdf"));
+    fs::write(&source, "payload").unwrap();
+    let attributes = [
+        (c"com.apple.quarantine", &b"0081;00000000;Safari;"[..]),
+        (c"com.amby.test", &b"kept"[..]),
+    ];
+    for (name, value) in attributes {
+        set_attribute(&source, name, value);
+    }
+    for older in [false, true] {
+        if older {
+            fs::write(&target, "older").unwrap();
+        }
+        atomic_copy_file(&source, &target).unwrap();
+        assert_eq!(fs::read(&target).unwrap(), b"payload");
+        for (name, value) in attributes {
+            assert_eq!(attribute(&target, name).as_deref(), Some(value), "{name:?}");
+        }
+        fs::remove_file(&target).unwrap();
+    }
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn a_read_only_source_is_copied_and_a_failed_copy_of_it_leaves_no_temp() {
+    let dir = rename_test_dir("copy-read-only-source");
+    let (source, target) = (dir.join("source"), dir.join("target"));
+    fs::write(&source, "payload").unwrap();
+    let mut permissions = fs::metadata(&source).unwrap().permissions();
+    permissions.set_readonly(true);
+    fs::set_permissions(&source, permissions).unwrap();
+
+    inject_nth_atomic_write_failure(1, false);
+    atomic_copy_file(&source, &target).unwrap_err();
+    clear_atomic_write_failure();
+    assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
+
+    atomic_copy_file(&source, &target).unwrap();
+    assert_eq!(fs::read(&target).unwrap(), b"payload");
+    assert!(fs::metadata(&target).unwrap().permissions().readonly());
+    assert_eq!(fs::read_dir(&dir).unwrap().count(), 2);
+    // Windows may refuse to remove the read-only files.
+    let _ = fs::remove_dir_all(dir);
+}
+
+/// A file locked in Finder still copies: its lock must not hold the temporary file in place.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_locked_source_is_copied_and_leaves_no_temp() {
+    let dir = rename_test_dir("copy-locked-source");
+    let (source, target) = (dir.join("source"), dir.join("target"));
+    fs::write(&source, "payload").unwrap();
+    let lock = |path: &Path, flags| {
+        let path = std::ffi::CString::new(path.as_os_str().as_encoded_bytes()).unwrap();
+        // SAFETY: the path is NUL-terminated.
+        unsafe { libc::chflags(path.as_ptr(), flags) }
+    };
+    assert_eq!(lock(&source, libc::UF_IMMUTABLE), 0);
+    let result = atomic_copy_file(&source, &target);
+    let names = fs::read_dir(&dir).unwrap().count();
+    for entry in fs::read_dir(&dir).unwrap() {
+        lock(&entry.unwrap().path(), 0);
+    }
+    result.unwrap();
+    assert_eq!(fs::read(&target).unwrap(), b"payload");
+    assert_eq!(names, 2);
     fs::remove_dir_all(dir).unwrap();
 }

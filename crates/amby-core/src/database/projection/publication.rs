@@ -119,7 +119,9 @@ pub(super) fn replace_projection(
                 ],
             )?;
             insert_record_values(tx, input, record, &owner_by_note_id, &note_by_id)?;
-            insert_yaml_conflicts(tx, input, record, note)?;
+            if input.shard_note_ids.contains(&record.value.note_id) {
+                insert_yaml_conflicts(tx, input, record, note)?;
+            }
         }
     }
     if kept.is_empty() {

@@ -168,3 +168,168 @@ fn only_visible_files_that_are_not_notes_are_read() {
         TOO_LARGE
     );
 }
+
+#[test]
+fn plugin_read_is_bound_to_the_original_activation_even_after_returning() {
+    use crate::commands::plugin_notes::read_inner;
+    let vault = Vault::new();
+    let db = &vault.context;
+    let first = db.generation().unwrap();
+    let original = read_inner(db, NOTE_ID, first).unwrap();
+    assert!(original.content.contains("Text"));
+    assert_eq!(
+        PathBuf::from(original.path),
+        vault.root.join("Projects/Plan.md")
+    );
+    let other = vault.root.with_extension("other");
+    fs::create_dir(&other).unwrap();
+    let path = other.join("Other.md");
+    let bytes = format!("---\namby-id: {NOTE_ID}\n---\nOther body\n");
+    fs::write(&path, &bytes).unwrap();
+    db.activate(other.to_str().unwrap(), |_| Ok(()), |_, _| ())
+        .unwrap();
+    let second = db.generation().unwrap();
+    assert_eq!(
+        read_inner(db, NOTE_ID, first).err().unwrap().detail,
+        "vaultChanged"
+    );
+    assert_eq!(fs::read_to_string(&path).unwrap(), bytes);
+    assert!(read_inner(db, NOTE_ID, second)
+        .unwrap()
+        .content
+        .contains("Other body"));
+    db.activate(vault.root.to_str().unwrap(), |_| Ok(()), |_, _| ())
+        .unwrap();
+    assert_eq!(
+        read_inner(db, NOTE_ID, first).err().unwrap().detail,
+        "vaultChanged"
+    );
+    fs::remove_dir_all(other).unwrap();
+}
+
+/// Names `add` refuses and accepts, shared with the plugin host's test.
+#[derive(serde::Deserialize)]
+struct AttachmentNames {
+    refused: Vec<String>,
+    accepted: Vec<String>,
+}
+
+fn attachment_names() -> AttachmentNames {
+    serde_json::from_str(include_str!(
+        "../../tests/fixtures/plugin-attachment-names.json"
+    ))
+    .unwrap()
+}
+
+/// Every file and folder of the vault, the hidden ones included.
+fn entries(folder: &std::path::Path) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    for entry in fs::read_dir(folder).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            found.extend(entries(&path));
+        }
+        found.push(path);
+    }
+    found.sort();
+    found
+}
+
+#[test]
+fn a_markdown_attachment_is_refused_before_anything_is_created() {
+    let vault = Vault::new();
+    let before = entries(&vault.root);
+    for name in &attachment_names().refused {
+        // The bytes do not matter: the name alone decides, also for bytes of an image.
+        for bytes in [&b"# Report\n"[..], &b"\x89PNG\r\n\x1a\n"[..]] {
+            let result = add_attachment_inner(
+                &vault.context,
+                &vault.watcher,
+                NOTE_ID,
+                name,
+                &BASE64.encode(bytes),
+            );
+            let error = result.expect_err(name);
+            assert_eq!(error.code, StorageErrorCode::InvalidPath, "{name:?}");
+            assert_eq!(error.detail, "notAnAttachment", "{name:?}");
+        }
+    }
+    assert_eq!(entries(&vault.root), before);
+}
+
+#[test]
+fn a_supported_attachment_is_read_back_byte_for_byte() {
+    let vault = Vault::new();
+    let text = b"\xEF\xBB\xBFone\r\ntwo\n";
+    let image = b"\x89PNG\r\n\x1a\n\x00\xFF";
+    let cases = attachment_names().accepted;
+    for (name, bytes) in cases
+        .iter()
+        .flat_map(|name| [(name, &text[..]), (name, &image[..])])
+    {
+        let added = add_attachment_inner(
+            &vault.context,
+            &vault.watcher,
+            NOTE_ID,
+            name,
+            &BASE64.encode(bytes),
+        )
+        .expect(name);
+        assert_eq!(fs::read(vault.root.join(&added.path)).unwrap(), bytes);
+        assert_eq!(
+            read_attachment_inner(&vault.root, &added.path).expect(name),
+            BASE64.encode(bytes),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn no_spelling_of_a_note_name_is_read_as_an_attachment() {
+    let vault = Vault::new();
+    for name in ["Upper.MD", "Long.markdown", "Dotted.md."] {
+        fs::write(vault.root.join(name), "note").unwrap();
+        let error = read_attachment_inner(&vault.root, name).expect_err(name);
+        assert_eq!(error.code, StorageErrorCode::InvalidPath, "{name}");
+    }
+    // Other spellings of an existing note. Whether they name the file depends on the file system.
+    for path in [
+        "Projects/Plan.MD",
+        "Projects/PLAN.Md",
+        "Projects/Plan.md.",
+        "Projects/Plan.md ",
+        "Projects/Plan.md/",
+        "Projects\\Plan.md",
+        "Projects/Plan.md::$DATA",
+    ] {
+        assert!(read_attachment_inner(&vault.root, path).is_err(), "{path}");
+    }
+}
+
+/// A colon is part of the name outside Windows, so such a file is a note of its own.
+#[cfg(unix)]
+#[test]
+fn a_note_with_a_colon_in_its_name_is_not_read_as_an_attachment() {
+    let vault = Vault::new();
+    for name in ["10:30.md", ":report.md", "Plan:.markdown"] {
+        fs::write(vault.root.join(name), "note").unwrap();
+        let error = read_attachment_inner(&vault.root, name).expect_err(name);
+        assert_eq!(error.detail, "notAnAttachment", "{name}");
+    }
+}
+
+#[test]
+fn the_person_may_still_attach_a_markdown_file() {
+    let vault = Vault::new();
+    let note = vault.root.join("Projects/Plan.md");
+    let asset = crate::commands::assets::import_asset_bytes_inner(
+        &vault.context,
+        &vault.watcher,
+        note.to_str().unwrap(),
+        b"# Mine\n",
+        "md",
+    )
+    .unwrap();
+    assert!(asset.abs_path.ends_with(".md"), "{}", asset.abs_path);
+    assert_eq!(fs::read(asset.abs_path).unwrap(), b"# Mine\n");
+}

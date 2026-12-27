@@ -91,24 +91,22 @@ pub fn preview_history_cleanup(
     )?)
 }
 
-#[tauri::command]
-#[specta::specta]
-pub fn restore_snapshot(
-    app: tauri::AppHandle,
-    scope: tauri::State<paths::VaultScope>,
-    db: tauri::State<'_, VaultContext>,
-    watcher_state: tauri::State<'_, WatcherState>,
-    snapshot_id: String,
-) -> Result<String, StorageError> {
-    let _mutation_guard = db.mutation_gate.lock_or_recover();
-    let vault = scope.get()?;
-    let generation = db.generation()?;
-    let prepared_restore = history::prepare_snapshot_restore(&vault, &snapshot_id)?;
+/// Puts a version back into its note and tells the watcher about the write. The caller holds the
+/// `mutation_gate`.
+fn commit_restore(
+    watcher_state: &WatcherState,
+    vault: &Path,
+    snapshot_id: &str,
+) -> Result<PathBuf, StorageError> {
+    // The same check, under the same lock, as a save of a note.
+    let _text_write = amby_core::paths::hold_text_write(vault)?;
+    amby_core::structural::ensure_clean_for_text_edit(vault)?;
+    let prepared_restore = history::prepare_snapshot_restore(vault, snapshot_id)?;
     let prepared_write = watcher_state.self_writes.prepare_write([(
         &prepared_restore.path,
         watcher::fingerprint_for_bytes(&prepared_restore.bytes),
     )]);
-    let path = match history::commit_snapshot_restore(&vault, prepared_restore) {
+    let path = match history::commit_snapshot_restore(vault, prepared_restore) {
         Ok(path) => {
             watcher_state
                 .self_writes
@@ -122,6 +120,22 @@ pub fn restore_snapshot(
             return Err(error.into());
         }
     };
+    Ok(path)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn restore_snapshot(
+    app: tauri::AppHandle,
+    scope: tauri::State<paths::VaultScope>,
+    db: tauri::State<'_, VaultContext>,
+    watcher_state: tauri::State<'_, WatcherState>,
+    snapshot_id: String,
+) -> Result<String, StorageError> {
+    let _mutation_guard = db.mutation_gate.lock_or_recover();
+    let vault = scope.get()?;
+    let generation = db.generation()?;
+    let path = commit_restore(&watcher_state, &vault, &snapshot_id)?;
     watcher::notify_published_files(&app, &vault, generation, std::slice::from_ref(&path), None);
     let conn_guard = db.conn.lock_or_recover();
     let conn = conn_guard.as_ref().ok_or("No vault open")?;
@@ -166,11 +180,12 @@ pub fn save_recovery(
     replaces: Option<String>,
     expected_generation: Option<u64>,
     expected_vault: Option<String>,
+    base_revision: Option<String>,
 ) -> Result<RecoveryEntry, StorageError> {
     let _mutation_guard = context.mutation_gate.lock_or_recover();
     let (vault, generation) =
         scoped_recovery_root(&context, expected_generation, expected_vault.as_deref())?;
-    Ok(crate::recovery::save_recovery(
+    Ok(crate::recovery::save_recovery_from(
         &vault,
         generation,
         &id,
@@ -178,6 +193,7 @@ pub fn save_recovery(
         &path_hint,
         &content,
         replaces.as_deref(),
+        base_revision.as_deref(),
     )?)
 }
 
@@ -507,3 +523,7 @@ pub fn purge_archive(
         &crate::system_recycle_bin::OsTrash,
     )?)
 }
+
+#[cfg(test)]
+#[path = "history_tests.rs"]
+mod tests;

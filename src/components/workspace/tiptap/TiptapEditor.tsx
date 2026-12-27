@@ -983,12 +983,18 @@ export function TiptapEditor({
   // (history navigation, cross-pane edits) or a parent-driven content reset arrives.
   // Replace only the changed top-level blocks outside undo history so another pane's
   // edit never clobbers this pane's undo stack or cursor in untouched blocks.
+  const showText = React.useCallback(
+    (markdown: string) => {
+      if (!editor || editor.isDestroyed) return
+      setInlineUnlink(null)
+      applyExternalDoc(editor, editor.schema.nodeFromJSON(markdownToDoc(markdown)))
+    },
+    [editor],
+  )
   React.useEffect(() => {
     if (!editor || editor.isDestroyed) return
-    if (!serialization.acceptExternalValue(value)) return
-    setInlineUnlink(null)
-    applyExternalDoc(editor, editor.schema.nodeFromJSON(markdownToDoc(value)))
-  }, [value, editor, serialization])
+    if (serialization.acceptExternalValue(value)) showText(value)
+  }, [value, editor, serialization, showText])
 
   // A Source <-> Live transition remounts the editor. Restore the source
   // offset once, after parsing, without feeding a selection transaction back
@@ -1022,7 +1028,7 @@ export function TiptapEditor({
     editor.commands.setTextSelection(mapped)
   }, [editor, savedView, selection, value, viewSession])
 
-  useEditorSerializationLifecycle(editor, serialization)
+  useEditorSerializationLifecycle(editor, serialization, showText)
 
   React.useEffect(() => {
     if (!viewSession || !editor || editor.isDestroyed) return

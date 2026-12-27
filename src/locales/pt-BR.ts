@@ -892,6 +892,30 @@ export const ptBR = {
       restoreSession: "Restaurar abas e sessão",
     },
     updates: {
+      android: {
+        heading: "Atualizações",
+        autoCheck: "Procurar atualizações ao iniciar",
+        autoCheckHint:
+          "Procurar uma nova versão quando o Amby abrir. Nada é baixado até você tocar em “Atualizar”.",
+        mobileData: "Baixar usando dados móveis",
+        mobileDataHint: "As atualizações podem ser baixadas em uma rede limitada",
+        updateTo: "Atualizar para {{version}}",
+        confirming:
+          "Confirme a instalação na janela do Android. O Amby será fechado durante a atualização; abra-o novamente depois.",
+        installed: "A atualização foi instalada. Abra o Amby novamente.",
+        needsWifi:
+          "Esta rede é limitada. Conecte-se ao Wi-Fi ou ative acima “Baixar usando dados móveis”.",
+        permission:
+          "O Android precisa da sua permissão para instalar apps a partir do Amby. Permita nas configurações do sistema e toque em “Atualizar” novamente.",
+        openSettings: "Abrir configurações",
+        conflict:
+          "O Android recusou a {{version}}: a assinatura é diferente da do app instalado. Suas notas não foram afetadas.",
+        storage:
+          "Não há espaço livre suficiente para a {{version}}. Libere espaço e tente novamente.",
+        blocked:
+          "O dispositivo bloqueou a instalação da {{version}}. Verifique as configurações de segurança.",
+        installedOnly: "Disponível no app instalado",
+      },
       autoUpdate: "Atualizações automáticas",
       autoUpdateHint: "Instalar uma nova versão ao iniciar e reiniciar sem notificações",
       channel: "Canal de atualização",
@@ -1362,6 +1386,12 @@ export const ptBR = {
     open: "Abrir banco de dados",
   },
   databaseWorkspace: {
+    recoveryHold: {
+      unfinished:
+        "Este banco de dados é somente leitura: uma alteração anterior não foi concluída. Os dados foram mantidos; tente a recuperação novamente no arquivo morto.",
+      unreadable:
+        "Os bancos de dados são somente leitura: não é possível ler o registro de uma alteração inacabada. Seus dados foram mantidos; abra o arquivo morto para vê-lo.",
+    },
     notFound: "Banco de dados não encontrado",
     changeIcon: "Alterar ícone",
     renameTitle: "Renomear banco de dados",
@@ -2345,9 +2375,15 @@ export const ptBR = {
       line: "O plugin não conseguiu concluí-lo. Tente novamente; se falhar de novo, desative e ative o plugin em Configurações → Plugins.",
     },
     app: {
+      updateAvailable: {
+        title: "A versão {{version}} está disponível",
+        line: "Abra para atualizar. O Android pedirá que você confirme a instalação.",
+        open: "Abrir",
+      },
       nothingChanged: "Seus dados não foram afetados.",
       pastedPicturesLine:
         "O restante do texto foi colado. Adicione as imagens que faltam a partir dos arquivos.",
+      notAddedLine: "A nota não mudou. Verifique o espaço livre e o acesso à pasta.",
       pasteDroppedLine:
         "A nota foi fechada, trocada ou bloqueada enquanto as imagens eram salvas. Cole novamente.",
       vaultOpenFailed: {
@@ -2431,9 +2467,20 @@ export const ptBR = {
     tree: {
       moveFailed: "Não foi possível mover “{{name}}”",
       moveFailedMany: "Não foi possível mover os {{count}} itens selecionados",
+      renameFailed: "Não foi possível renomear “{{name}}”",
+      layerFailed: "Não foi possível alterar as camadas de “{{name}}”",
+      layerHeld:
+        "Uma operação não concluída retém este banco de dados, por isso nada foi alterado. Tente a recuperação novamente no arquivo.",
       moveKept: "Tudo permaneceu onde estava.",
       moveNameTaken: "O destino já tem um item com esse nome. Tudo permaneceu onde estava.",
+      moveHeld:
+        "Uma operação não concluída o retém, por isso ficou onde estava. Tente a recuperação novamente no arquivo.",
+      moveNoAccess: "Sem acesso: ficou onde estava. Verifique as permissões e tente novamente.",
       movePartial: "Alguns já foram movidos e o restante permaneceu onde estava.",
+      deleteHeld:
+        "Uma operação inacabada está retendo o item, por isso ele continua onde estava. Tente a recuperação novamente no arquivo morto.",
+      deleteNoAccess:
+        "Sem acesso: o que não foi excluído não mudou. Verifique as permissões e tente novamente.",
       deleteLine: "O restante foi processado. Os detalhes estão no log de depuração.",
       importSkipped: "Nem tudo pôde ser copiado para o cofre:\n{{list}}",
       nothingChanged: "Nada foi alterado.",
@@ -2555,11 +2602,15 @@ export const ptBR = {
     },
   },
   noteNotices: {
+    deleteFailedTitle: "A nota não foi excluída",
+    archiveFailedTitle: "A nota não foi movida para o arquivo morto",
+    moveFailedTitle: "A nota não foi movida",
     closeNote: "Fechar nota",
     recovery: {
       writeFailedTitle: "A cópia de segurança contra falhas não foi gravada",
       writeFailedLine:
         "A nota é salva normalmente, mas, se o app fechar de repente, as últimas edições podem ser perdidas. Verifique o espaço em disco e o acesso à pasta.",
+      writeFailedUnsavedLine: "Se o app fechar agora, as últimas edições podem ser perdidas.",
       readFailedTitle: "Não foi possível ler a cópia de segurança contra falhas",
       readFailedLine:
         "Pode existir um rascunho não salvo desta nota. Ele não foi excluído nem perdido; abra a nota novamente mais tarde.",
@@ -2609,6 +2660,8 @@ export const ptBR = {
     draftTitle: "Foi encontrada uma versão não salva",
     draftDescription:
       "Ela ficou após uma falha ou em uma janela fechada. Até você responder, a nota fica aberta somente para leitura.",
+    draftChangedDescription:
+      "Ela ficou após uma falha ou uma janela fechada, e o arquivo mudou desde então. Se você a restaurar, o texto atual do arquivo fica no histórico. Até você responder, a nota é somente leitura.",
     draftRestore: "Restaurar",
     draftDiscard: "Descartar",
   },
@@ -3118,6 +3171,7 @@ export const ptBR = {
     imageResetSize: "Tamanho original",
     imageDelete: "Excluir imagem",
     imageFailed: "Não foi possível ler a imagem.",
+    imageAddFailed: "Não foi possível adicionar a imagem.",
     fileFailed: "Não foi possível adicionar o arquivo.",
     pastedPicturesFailed: "Nem todas as imagens foram coladas",
     pasteDropped: "Nada foi colado",

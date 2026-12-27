@@ -33,8 +33,8 @@ pub fn update_relation_values_incremental(
 
 /// The reading rules the cached projection was derived under. Bump it when a rule changes how a
 /// stored value is read, so an older cache is rebuilt once. 2: a Status without a value reads as
-/// its default option.
-pub(super) const PROJECTION_RULES: &str = "2";
+/// its default option. 3: only a row with a legacy record shard can report a YAML conflict.
+pub(super) const PROJECTION_RULES: &str = "3";
 
 /// Return a previously published projection without touching the vault.
 ///

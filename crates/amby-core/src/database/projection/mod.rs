@@ -112,3 +112,6 @@ mod tests;
 
 #[cfg(test)]
 mod scope_tests;
+
+#[cfg(test)]
+mod yaml_conflict_tests;

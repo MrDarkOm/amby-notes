@@ -24,6 +24,19 @@ not asked about in a dialog: `resolveMarkdownRecoveryLoad` returns it as an `off
 draft offer (accept: draft into the buffer, history snapshot, queued save; reject: drop it from the journal) and the note stays read
 only until the answer. The journal keeps the draft meanwhile. A closing window names the notes whose draft it leaves (`amby:recovery-draft-left`); [found-draft.ts](../../file-actions/found-draft.ts) registers the offers and shows such a draft in a note that is already open. A window drops only its own draft (`discardRecoveryDraft`), or a found one the person decided about. Canvas and sketch ask in the window of the application (`confirmations.restoreDraft`, [layer-draft.ts](../../orchestration/layer-draft.ts)): only the button "Do not restore" drops the draft; Escape or a click away keeps it and holds the layer ([held-drafts-store.ts](../../held-drafts-store.ts)): the disk is shown read only and the question comes again when the layer is shown. A sketch or canvas that Amby itself deleted (to the trash) drops every later save of its closing editor: [deleted-paths.ts](../deleted-paths.ts), used by `discardDeleted` of [use-layer-workspace.ts](../../orchestration/use-layer-workspace.ts) (shared by [use-sketch-workspace.ts](../../orchestration/use-sketch-workspace.ts) and [use-canvas-workspace.ts](../../orchestration/use-canvas-workspace.ts)); the compare-and-swap write on the missing file would otherwise ask the question below, and "Overwrite" would bring the deleted file back (opening the path again lifts the guard). The question about overwriting a file changed elsewhere ([file-revision-tracker.ts](../file-revision-tracker.ts)) and the questions of the vault switch and of the migration of ids ([load-vault.ts](../../vault/load-vault.ts)) are asked the same way.
 
+Text that Live cannot write as Markdown (`composeMarkdown` throws) exists only in its editor: it has no file and no
+draft. [editor-serialization-lifecycle.ts](../../tiptap/editor-serialization-lifecycle.ts) marks the note, by vault generation and tab.
+Until a retry succeeds: `flushBeforeLeaving` is not safe; `change` in [use-tabs-store.ts](../../use-tabs-store.ts) refuses a
+tab action that would unmount that editor and shows its tab (an opened item goes to a new tab), other tabs are free; Source is
+not shown; other editors of the note are read only. `setTabs` is not refused (deletion, vault switch). An editor that goes away
+anyway (focus mode, a changed plugin) leaves its text held: each flush retries it, the next Live editor of the note takes it over,
+and it is dropped when the note's content is replaced or the vault is left.
+
+Before using local text for conflict resolution, restoration, merging or deletion, call `flushNoteText`
+and read the buffer again. If it fails, leave the editor available for retry. A watcher event, sync refresh
+or an older save finishing cannot make that text clean. Explicitly choosing the disk version calls
+`discardEditorText` even if the buffer already matches the disk. Deleting without saving also gives up the text.
+
 The save that may first rewrite a block's source asks for a history snapshot through
 [source-rewrite.ts](../source-rewrite.ts) (`rewritesSource` on the write).
 

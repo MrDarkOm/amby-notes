@@ -1,3 +1,4 @@
+import type { DeleteOrigin } from "../file-actions/delete-refusal"
 import { Button } from "@/components/ui/button"
 import type { RenameOutcome } from "../file-actions/rename-outcome"
 import { isTauri } from "@/lib/storage"
@@ -27,8 +28,8 @@ interface UsePanelRenderPropsParams {
   handleTreeSelect: (id: string) => void
   handleOpenVault: () => Promise<void>
   handleRenameFile: (id: string, newName: string) => Promise<RenameOutcome>
-  handleDeleteFile: (id: string, mode?: DeleteMode) => Promise<void>
-  handleDeleteFiles: (ids: string[], mode?: DeleteMode) => Promise<void>
+  handleDeleteFile: (id: string, mode?: DeleteMode, from?: DeleteOrigin) => Promise<unknown>
+  handleDeleteFiles: (ids: string[], mode?: DeleteMode) => Promise<unknown>
   handleNewFileIn: (
     parentId: string | null,
     inNewTab?: boolean,

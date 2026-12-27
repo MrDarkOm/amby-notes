@@ -11,12 +11,9 @@ import {
 } from "../package-manager/validator"
 
 /**
- * Installed (package-manager) third-party modules are untrusted JavaScript. Until they
- * run in a real isolation boundary (a Worker prototype does not prove one) they must not
- * be imported into the privileged renderer.
- *
- * Flip this only together with a verified isolation runtime and packaged-CSP checks; it
- * is intentionally a code constant, not a user setting.
+ * The fallback for an installed module that is neither an allow-listed official package nor a
+ * community plugin the person has allowed: it does not run. Those two have their own checks below
+ * and run in the main renderer without isolation. A code constant, not a user setting.
  */
 export const INSTALLED_MODULE_EXECUTION_ENABLED = false
 

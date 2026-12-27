@@ -681,7 +681,8 @@ export interface PluginNewNote {
 }
 
 /**
- * `conflict`: the note changed meanwhile or has text that is not saved; nothing was written.
+ * `conflict`: the note changed, has unsaved text, or awaits a recovery decision.
+ * The plugin edit was not written. Retry with the current text after the conflict is resolved.
  * `readOnly`: the person locked the note.
  */
 export type PluginNoteEditResult = "saved" | "conflict" | "readOnly"

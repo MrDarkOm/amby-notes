@@ -23,6 +23,10 @@ a note's record keeps only the differences from it, by property name.
 | IPC                                                                                                                            | [commands/properties.rs](../../../../src-tauri/src/commands/properties.rs)             |
 | Tests (frozen: do not change them to make the code pass)                                                                       | `tests_*.rs`, `testkit.rs`; the measurement `tests_scale.rs` is `#[ignore]`            |
 
+New group and legacy files use [exclusive publication](../atomic_fs.rs). If another
+writer creates the file first, edits reread the group and preserve unrelated lines.
+Migration and resume accept identical planned lines and refuse conflicting ones.
+
 Rules that tests hold: a write replaces only its own line; a line that cannot be read blocks the
 writes of its file and hides nothing; a header that cannot be trusted (З25) shows no sleeping
 records and accepts no edits; every deletion first leaves a copy in `.amby/property-backups/`;

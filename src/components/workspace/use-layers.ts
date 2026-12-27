@@ -1,6 +1,8 @@
 import { findDocumentDatabaseLayer } from "./database/document-database-layer"
 import * as React from "react"
 import i18n from "@/lib/i18n"
+import { logger } from "@/lib/logger"
+import { operationErrorCode } from "@/lib/operation-errors"
 import { confirm } from "@/lib/confirm"
 import { confirmations } from "@/lib/confirmations"
 import { useViewStateStore, type EditorLayer } from "./use-view-state-store"
@@ -14,6 +16,7 @@ import type {
   NoteProperties,
 } from "@/lib/storage"
 import { kindLabels } from "./database-kinds"
+import { clearLayerRefusal, sayLayerRefusal } from "./layer-refusal"
 import {
   createDatabase,
   createDatabaseOfKind,
@@ -233,6 +236,18 @@ export function useLayers({
     ],
   )
 
+  /** The command of the note's own menu: a refusal is said in the note, and gives nothing back. */
+  const createFromNote = async (doc: Document, layer: LayerKind) => {
+    clearLayerRefusal(doc.id)
+    try {
+      return await createLayer(doc.path, layer)
+    } catch (error) {
+      sayLayerRefusal(error, { from: "note", id: doc.id, name: doc.title })
+      logger.error("layer.create_failed", { code: operationErrorCode(error) })
+      return null
+    }
+  }
+
   const handleLayerChange = async (layer: EditorLayer) => {
     flushEditorSerializations()
     const doc = currentDoc
@@ -267,7 +282,8 @@ export function useLayers({
       if (linkedLayersByDoc[doc.id] && !linkedLayersByDoc[doc.id]?.note) {
         if (!supernotesEnabled) return
         try {
-          const result = await createLayer(doc.path, "note")
+          const result = await createFromNote(doc, "note")
+          if (!result) return
           recordLocalTreePaths([
             result.notePath,
             result.layerPath,
@@ -337,7 +353,8 @@ export function useLayers({
         return
       }
       if (!supernotesEnabled) return
-      const result = await createLayer(doc.path, layer)
+      const result = await createFromNote(doc, layer)
+      if (!result) return
       recordLocalTreePaths([
         result.notePath,
         result.layerPath,
@@ -388,7 +405,10 @@ export function useLayers({
           return
         }
         const filePath = item.path
-        const result = await createLayer(filePath, layer)
+        const result = await createLayer(filePath, layer).catch((error: unknown) => {
+          sayLayerRefusal(error, { from: "tree", id: fileId, name: item.name })
+          throw error
+        })
         recordLocalTreePaths([
           result.notePath,
           result.layerPath,
@@ -485,7 +505,12 @@ export function useLayers({
     if (!currentDoc || !vault || !supernotesEnabled) return
     if (layer === "database") return
     try {
-      const result = await unlinkLayer(vault, currentDoc.path, layer)
+      clearLayerRefusal(currentDoc.id)
+      const result = await unlinkLayer(vault, currentDoc.path, layer).catch((error: unknown) => {
+        const from = { from: "note" as const, id: currentDoc.id, name: currentDoc.title }
+        sayLayerRefusal(error, from)
+        throw error
+      })
       if (!applyMutationResult(result)) await refreshTreePaths(mutationPaths(result))
       await refreshLinkedLayers(currentDoc.id, result.primaryPath ?? currentDoc.path)
       // If the unlinked layer was active, fall back to a remaining layer.
@@ -512,7 +537,12 @@ export function useLayers({
     )
       return
     try {
-      const result = await deleteLayer(vault, currentDoc.path, layer)
+      clearLayerRefusal(currentDoc.id)
+      const result = await deleteLayer(vault, currentDoc.path, layer).catch((error: unknown) => {
+        const from = { from: "note" as const, id: currentDoc.id, name: currentDoc.title }
+        sayLayerRefusal(error, from)
+        throw error
+      })
       if (!applyMutationResult(result)) await refreshTreePaths(mutationPaths(result))
       await refreshLinkedLayers(currentDoc.id, result.primaryPath ?? currentDoc.path)
       if (activeLayers[currentDoc.id] === (layer === "note" ? "editor" : layer)) {

@@ -331,8 +331,12 @@ Use these for notes instead of `api.readFile` and `api.writeFile`: they know abo
   meanwhile. The function must return a string at once: do the slow work (the AI, the web) before
   `edit`, and look for your place in the text you are given, not in an older copy.
 - `"saved"`: the text is on the disk and in the open editor, and the text before it is a version in
-  History. An unchanged text writes nothing. `"conflict"`: another program saved the note, or the
-  person is typing in it; nothing was written, try later. `"readOnly"`: the person locked the note.
+  History. An unchanged text writes nothing.
+- `"conflict"` means the plugin edit was not written. The note may have changed, have unsaved
+  edits, or be waiting for a decision on a recovery draft. If a draft is already awaiting a
+  decision, Amby skips your callback. Wait for the person to restore or discard the draft,
+  then call `edit` again using the fresh text passed to your callback.
+- `"readOnly"` means the person locked the note.
 - `read` and `edit` first save what the person has just typed. When it cannot be saved, `read` gives
   the text of the file.
 - The text comes without the YAML properties at the top, and `edit` leaves them alone. Do not
@@ -362,6 +366,9 @@ const bytes = await api.attachments.read(file.path) // Uint8Array
 
 - `add` stores the file where Amby keeps the attachments of this note and gives it a free name; `name` is
   what people see in the link. The note itself is not changed: write `markdown` into it.
+- A Markdown file is a note, not an attachment: `add` refuses a name ending in `.md` or `.markdown`
+  (in any case, also with trailing dots or spaces) with `invalidArgument`, and creates nothing. Make
+  it with `api.notes.create({ title: "Report", markdown: "# Report\n" })`.
 - `read` takes a path from the root of the vault. Notes are refused (use `api.notes.read`), and so
   are hidden folders such as `.amby/`.
 - Up to 25 MB each way. The whole file is in memory, so work with large files one at a time.
@@ -583,7 +590,7 @@ puts the stored one back.
 
 ## Building a Community Plugin
 
-Amby follows the Obsidian distribution and trust model for third-party plugins: community plugins are unsigned, run in the main renderer on `@amby/plugin-api` after an explicit user confirmation, and are controlled by the global **Third-party plugins** switch in **Settings → Plugins** (off by default). The network CSP stays closed (`connect-src 'self'`).
+Community plugins are unsigned and run in the main renderer. Amby asks for confirmation before installing one and requires one-time consent (**Allow third-party plugins?**, off by default). **Safe mode** in **Settings → Plugins** stops all plugins, including official ones, without uninstalling them. Use `deactivate` to cancel requests, clear timers and close sockets. Otherwise they may remain active until Amby restarts. See [Web requests](#web-requests-apinetworkfetch).
 
 See the minimal working starter under [`example/`](example/) (`node packages/plugin-api/example/build.mjs`).
 
@@ -604,8 +611,8 @@ The CLI emits a single ESM `dist/index.js`, `dist/manifest.json` with `kind: "co
 API with the host. Run `npx amby-plugin build` for a one-off build.
 
 In **Settings → Plugins**, turn on **Developer mode**, choose **Load plugin folder…**, select
-`dist/`, and confirm the third-party security prompt. Turn on **Third-party plugins** to run
-the plugin. The app reloads the connected plugin after successful builds. Use **Reload** to retry
+`dist/`, and confirm the third-party security prompt. The first time, Amby also asks whether to
+allow third-party plugins; choose **Allow** to run the plugin. The app reloads the connected plugin after successful builds. Use **Reload** to retry
 manually and **Disconnect** to forget the folder and restore any installed copy.
 If you change the plugin ID, disconnect the folder and connect it again.
 

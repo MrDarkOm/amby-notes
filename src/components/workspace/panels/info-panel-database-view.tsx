@@ -17,6 +17,7 @@ import { Reorder } from "motion/react"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { PropertyEditor } from "./property-editor"
 import { databasePropertyIconKey } from "../database/property-icon"
+import { useRecoveryHold } from "../database/recovery-hold"
 import { useDatabasePropertyActions } from "../database/use-database-property-actions"
 import { NoticeLine } from "../notices/notice-line"
 import { Button } from "@/components/ui/button"
@@ -82,7 +83,8 @@ export function InfoPanelDatabaseView({
   const { t } = useTranslation()
   // Databases are read-only on the phone.
   const phone = isMobileShell()
-  const schemaLocked = Boolean(databaseProperties.locked) || phone
+  const recoveryHold = useRecoveryHold(databaseProperties.id)
+  const schemaLocked = Boolean(databaseProperties.locked) || phone || recoveryHold !== null
   const panelRef = React.useRef<HTMLDivElement>(null)
   const menuWidth = usePanelMenuWidth(panelRef)
   const [schemaError, setSchemaError] = React.useState<string | null>(null)

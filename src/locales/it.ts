@@ -894,6 +894,29 @@ export const it = {
       restoreSession: "Ripristina schede e sessione",
     },
     updates: {
+      android: {
+        heading: "Aggiornamenti",
+        autoCheck: "Cerca aggiornamenti all’avvio",
+        autoCheckHint:
+          "Cerca una nuova versione all’avvio di Amby. Non viene scaricato nulla finché non tocchi «Aggiorna».",
+        mobileData: "Scarica con i dati mobili",
+        mobileDataHint: "Gli aggiornamenti possono essere scaricati su una rete a consumo",
+        updateTo: "Aggiorna a {{version}}",
+        confirming:
+          "Conferma l’installazione nella finestra di Android. Amby si chiude durante l’aggiornamento; riaprilo al termine.",
+        installed: "L’aggiornamento è installato. Riapri Amby.",
+        needsWifi:
+          "Questa rete è a consumo. Collegati a una rete Wi-Fi o attiva qui sopra «Scarica con i dati mobili».",
+        permission:
+          "Android ha bisogno del tuo permesso per installare app da Amby. Consentilo nelle impostazioni di sistema, poi tocca di nuovo «Aggiorna».",
+        openSettings: "Apri impostazioni",
+        conflict:
+          "Android ha rifiutato {{version}}: è firmata in modo diverso dall’app installata. Le tue note non sono state toccate.",
+        storage: "Non c’è abbastanza spazio libero per {{version}}. Libera spazio e riprova.",
+        blocked:
+          "Il dispositivo ha bloccato l’installazione di {{version}}. Controlla le impostazioni di sicurezza.",
+        installedOnly: "Disponibile nell’app installata",
+      },
       autoUpdate: "Aggiornamenti automatici",
       autoUpdateHint: "Installa una nuova versione all'avvio e riavvia senza notifiche",
       channel: "Canale di aggiornamento",
@@ -1367,6 +1390,12 @@ export const it = {
     open: "Apri database",
   },
   databaseWorkspace: {
+    recoveryHold: {
+      unfinished:
+        "Questo database è di sola lettura: una modifica precedente non è stata completata. I dati sono conservati; riprova il ripristino nell'archivio.",
+      unreadable:
+        "I database sono di sola lettura: la registrazione di una modifica incompleta non è leggibile. I tuoi dati sono conservati; apri l'archivio per vederla.",
+    },
     notFound: "Database non trovato",
     changeIcon: "Cambia icona",
     renameTitle: "Rinomina database",
@@ -2353,9 +2382,15 @@ export const it = {
       line: "Il plugin non è riuscito a completarlo. Riprova; se non funziona, disattiva e riattiva il plugin in Impostazioni → Plugin.",
     },
     app: {
+      updateAvailable: {
+        title: "La versione {{version}} è disponibile",
+        line: "Aprila per aggiornare. Android ti chiederà di confermare l’installazione.",
+        open: "Apri",
+      },
       nothingChanged: "I tuoi dati non sono interessati.",
       pastedPicturesLine:
         "Il resto del testo è stato incollato. Aggiungi le immagini mancanti dai rispettivi file.",
+      notAddedLine: "La nota non è cambiata. Controlla lo spazio libero e l'accesso alla cartella.",
       pasteDroppedLine:
         "La nota è stata chiusa, cambiata o bloccata durante il salvataggio delle immagini. Incolla di nuovo.",
       vaultOpenFailed: {
@@ -2438,10 +2473,21 @@ export const it = {
     tree: {
       moveFailed: "Impossibile spostare “{{name}}”",
       moveFailedMany: "Impossibile spostare i {{count}} elementi selezionati",
+      renameFailed: "Impossibile rinominare «{{name}}»",
+      layerFailed: "Impossibile modificare i livelli di «{{name}}»",
+      layerHeld:
+        "Un’operazione non terminata trattiene questo database, quindi non è cambiato nulla. Riprova il ripristino nell’archivio.",
       moveKept: "Tutto è rimasto dov'era.",
       moveNameTaken:
         "Nella destinazione c'è già un elemento con questo nome. Tutto è rimasto dov'era.",
+      moveHeld:
+        "Un’operazione non terminata lo trattiene, quindi è rimasto dov’era. Riprova il ripristino nell’archivio.",
+      moveNoAccess: "Accesso negato: è rimasto dov’era. Controlla i permessi e riprova.",
       movePartial: "Alcuni sono già stati spostati, gli altri sono rimasti dove erano.",
+      deleteHeld:
+        "Un'operazione incompleta lo trattiene, quindi è rimasto dov'era. Riprova il ripristino nell'archivio.",
+      deleteNoAccess:
+        "Accesso negato: ciò che non è stato eliminato è invariato. Controlla i permessi e riprova.",
       deleteLine: "Il resto è stato gestito. I dettagli sono nel log di debug.",
       importSkipped: "Non è stato possibile copiare tutto nel vault:\n{{list}}",
       nothingChanged: "Non è cambiato nulla.",
@@ -2565,11 +2611,16 @@ export const it = {
     },
   },
   noteNotices: {
+    deleteFailedTitle: "La nota non è stata eliminata",
+    archiveFailedTitle: "La nota non è stata spostata nell'archivio",
+    moveFailedTitle: "La nota non è stata spostata",
     closeNote: "Chiudi nota",
     recovery: {
       writeFailedTitle: "La copia di sicurezza anti-crash non è stata scritta",
       writeFailedLine:
         "La nota viene salvata come al solito, ma se l'app si chiude all'improvviso le ultime modifiche potrebbero andare perse. Controlla lo spazio su disco e l'accesso alla cartella.",
+      writeFailedUnsavedLine:
+        "Se l'app si chiude ora, le ultime modifiche potrebbero andare perse.",
       readFailedTitle: "Impossibile leggere la copia di sicurezza anti-crash",
       readFailedLine:
         "Per questa nota potrebbe esistere una bozza non salvata. Non è stata eliminata né persa; riapri la nota più tardi.",
@@ -2619,6 +2670,8 @@ export const it = {
     draftTitle: "È stata trovata una versione non salvata",
     draftDescription:
       "È rimasta dopo un arresto anomalo o in una finestra chiusa. Finché non rispondi, la nota è aperta in sola lettura.",
+    draftChangedDescription:
+      "È rimasta dopo un arresto anomalo o una finestra chiusa, e da allora il file è cambiato. Se la ripristini, il testo attuale del file resta nella cronologia. Finché non rispondi, la nota è di sola lettura.",
     draftRestore: "Ripristina",
     draftDiscard: "Scarta",
   },
@@ -3129,6 +3182,7 @@ export const it = {
     imageResetSize: "Dimensione originale",
     imageDelete: "Elimina immagine",
     imageFailed: "Impossibile leggere l'immagine.",
+    imageAddFailed: "Impossibile aggiungere l'immagine.",
     fileFailed: "Impossibile aggiungere il file.",
     pastedPicturesFailed: "Non tutte le immagini sono state incollate",
     pasteDropped: "Non è stato incollato nulla",

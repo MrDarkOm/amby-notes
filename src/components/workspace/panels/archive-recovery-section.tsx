@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { logger, errorType } from "@/lib/logger"
 import { listRecoveryIssues, retryRecovery, type RecoveryIssue } from "@/lib/storage"
 
+import { applyRecoveryIssues } from "../database/recovery-hold"
 import { NoticeLine } from "../notices/notice-line"
 import { useAppNoticesStore } from "../notices/use-app-notices-store"
 import { showInFileManager } from "../show-in-file-manager"
@@ -29,6 +30,7 @@ export function ArchiveRecoverySection({ vault, query }: { vault: string; query:
     mounted.current = true
     listRecoveryIssues(vault).then(
       (next) => {
+        applyRecoveryIssues(vault, next)
         if (mounted.current) setIssues(next)
       },
       (cause: unknown) => {
@@ -48,6 +50,7 @@ export function ArchiveRecoverySection({ vault, query }: { vault: string; query:
     setMessage(null)
     try {
       const next = await retryRecovery(vault)
+      applyRecoveryIssues(vault, next)
       const blocked = next.some((issue) => issue.kind === "blocking")
       if (!blocked) useAppNoticesStore.getState().dismiss("recovery-blocked-databases")
       if (!mounted.current) return

@@ -10,6 +10,7 @@ use walkdir::WalkDir;
 use super::discovery::{discover_databases, discover_vault, manifest_path_for_container};
 use super::failure::{FailureReason, Refusal};
 use super::format::{parse_manifest, parse_template, parse_view, raw_revision, MAX_JSON_BYTES};
+use crate::atomic_fs::{self, ReplaceError};
 use crate::{frontmatter, paths};
 
 const JOURNALS: &str = ".amby/migrations/database-layout-v2";
@@ -402,6 +403,10 @@ fn read_optional(path: &Path) -> Result<Option<Vec<u8>>, Refusal> {
 }
 
 fn rollback(vault: &Path, directory: &Path, journal: &mut Journal) -> Result<(), Refusal> {
+    // Held from the first comparison to the last write or removal. The upgrade that failed may
+    // hold it on this thread already.
+    let _text_write = paths::hold_text_write(vault).map_err(Refusal::storage)?;
+    let mut manifest_now = None;
     if journal.version != 1 || journal.files.is_empty() {
         return Err(Refusal::new(
             FailureReason::InvalidConfig,
@@ -448,6 +453,9 @@ fn rollback(vault: &Path, directory: &Path, journal: &mut Journal) -> Result<(),
             ));
         }
         let current = read_optional(&source)?;
+        if index == 0 {
+            manifest_now.clone_from(&current);
+        }
         if current.as_ref().is_some_and(|current| {
             raw_revision(current) != file.revision
                 && !(index == 0
@@ -511,6 +519,17 @@ fn rollback(vault: &Path, directory: &Path, journal: &mut Journal) -> Result<(),
                     Refusal::storage(format!("Could not restore database asset: {error:?}"))
                 })?;
             }
+        } else if index == 0 {
+            let bytes = fs::read(backup).map_err(Refusal::io)?;
+            atomic_fs::write_bytes_over(vault, &source, manifest_now.as_deref(), &bytes).map_err(
+                |error| match error {
+                    ReplaceError::Changed => Refusal::new(
+                        FailureReason::Failed,
+                        "Database changed after an interrupted conversion",
+                    ),
+                    error => Refusal::storage(error),
+                },
+            )?;
         } else {
             let bytes = fs::read(backup).map_err(Refusal::io)?;
             frontmatter::atomic_write_bytes(&source, &bytes).map_err(Refusal::storage)?;
@@ -522,6 +541,24 @@ fn rollback(vault: &Path, directory: &Path, journal: &mut Journal) -> Result<(),
                     fs::remove_file(destination).map_err(Refusal::io)?;
                 }
             }
+        }
+    }
+    journal.status = "rolledBack".to_owned();
+    save_journal(directory, journal)
+}
+
+/// Takes back a conversion that stopped before the manifest was written, when somebody else wrote
+/// it meanwhile: only the asset copies are ours, and their writer's manifest stays as it is.
+fn withdraw(vault: &Path, directory: &Path, journal: &mut Journal) -> Result<(), Refusal> {
+    for file in journal.files.iter().skip(1) {
+        let Some(destination) = &file.destination else {
+            continue;
+        };
+        let destination = checked(vault, destination)?;
+        if !file.destination_existed
+            && read_optional(&destination)?.is_some_and(|now| raw_revision(&now) == file.revision)
+        {
+            fs::remove_file(destination).map_err(Refusal::io)?;
         }
     }
     journal.status = "rolledBack".to_owned();
@@ -610,6 +647,7 @@ pub fn upgrade(vault: &Path) -> Result<LayoutStatus, Refusal> {
             }
         }
         save_journal(&directory, &plan.journal)?;
+        let mut manifest_changed = false;
         let result = (|| {
             for file in &plan.journal.files {
                 let bytes = fs::read(checked(vault, &file.source)?).map_err(Refusal::io)?;
@@ -648,9 +686,26 @@ pub fn upgrade(vault: &Path) -> Result<LayoutStatus, Refusal> {
                     Refusal::new(FailureReason::Failed, "Manifest destination is missing")
                 })?,
             )?;
+            // Held until the old sources are gone: the CLI, an agent or sync must not save
+            // between the look at a file and its replacement or removal.
+            let _text_write = paths::hold_text_write(vault).map_err(Refusal::storage)?;
             if file.destination_existed {
-                frontmatter::atomic_write_bytes(&destination, &plan.updated)
-                    .map_err(Refusal::storage)?;
+                let original = plan.originals[0].as_deref().ok_or_else(|| {
+                    Refusal::new(FailureReason::Failed, "Manifest backup is missing")
+                })?;
+                atomic_fs::replace_bytes(vault, &destination, original, &plan.updated).map_err(
+                    |error| {
+                        manifest_changed = error == ReplaceError::Changed;
+                        if manifest_changed {
+                            Refusal::new(
+                                FailureReason::Failed,
+                                "Database changed during conversion preflight",
+                            )
+                        } else {
+                            Refusal::storage(error)
+                        }
+                    },
+                )?;
             } else {
                 frontmatter::atomic_write_bytes_new(&destination, &plan.updated).map_err(
                     |error| {
@@ -680,7 +735,12 @@ pub fn upgrade(vault: &Path) -> Result<LayoutStatus, Refusal> {
         })();
         if let Err(error) = result {
             plan.journal.status = "inProgress".to_owned();
-            rollback(vault, &directory, &mut plan.journal).map_err(|rollback_error| {
+            let undone = if manifest_changed {
+                withdraw(vault, &directory, &mut plan.journal)
+            } else {
+                rollback(vault, &directory, &mut plan.journal)
+            };
+            undone.map_err(|rollback_error| {
                 Refusal::new(
                     error.reason.combine(rollback_error.reason),
                     format!("{error}; rollback retained for review: {rollback_error}"),

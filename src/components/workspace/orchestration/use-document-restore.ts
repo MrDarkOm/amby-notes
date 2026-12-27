@@ -3,6 +3,7 @@ import { errorType, logger } from "@/lib/logger"
 import { readNote, restoreDeletedNote } from "@/lib/storage"
 import { isSketchPath } from "@/lib/sketch-format"
 import { emitAutosaveConflictResolution } from "../autosave/conflict-events"
+import { flushNoteText } from "../tiptap/editor-serialization-lifecycle"
 import { noteLayerPath } from "../workspace-tree-utils"
 import { useDocStore } from "../use-doc-store"
 import { useVaultStore } from "../use-vault-store"
@@ -27,6 +28,7 @@ export function useRestoreDeletedNote({
   const handleRestoreDeleted = React.useCallback(
     async (fileId: string) => {
       if (!vault) return
+      const written = flushNoteText(fileId)
       const document = useDocStore.getState().openDocs[fileId]
       if (!document?.externallyDeleted) return
       if (fileId.endsWith(".canvas") || isSketchPath(fileId) || isSketchPath(document.path)) return
@@ -36,6 +38,8 @@ export function useRestoreDeletedNote({
       const noteId = isDatabase ? (document.noteId ?? fileId) : fileId
       const notePath = isDatabase ? noteLayerPath(document.path) : document.path
       try {
+        // The buffer is older than the text on the screen: the card stays and says it failed.
+        if (!written) throw new Error("unwritten_editor_text")
         const conflict = useDocStore.getState().externalConflicts[fileId]
         const outcome = await restoreDeletedNote(
           vault,
@@ -52,8 +56,9 @@ export function useRestoreDeletedNote({
           externallyDeleted: false,
         })
         // Text typed while the file was being written is still unsaved: autosave takes it up.
+        const stillWritten = flushNoteText(fileId)
         const hasNewerEdits = useDocStore.getState().openDocs[fileId]?.content !== document.content
-        if (!hasNewerEdits) markSaved(fileId)
+        if (stillWritten && !hasNewerEdits) markSaved(fileId)
         clearExternalConflict(fileId)
         emitAutosaveConflictResolution(fileId, hasNewerEdits ? "resume" : "discard")
         await refreshTreePaths([notePath], vault)

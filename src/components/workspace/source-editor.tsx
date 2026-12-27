@@ -514,7 +514,10 @@ export function SourceEditor({
     }
   }, [noteId])
 
-  React.useEffect(() => registerEditorSerialization({ flush: flushChange }), [flushChange])
+  React.useEffect(
+    () => registerEditorSerialization({ flush: flushChange, noteId: () => noteId }),
+    [flushChange, noteId],
+  )
 
   // A lock change keeps the editor, its history and its scroll position. The surface is
   // locked for an instant while a note is opened; building a second editor for that

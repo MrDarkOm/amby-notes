@@ -5,7 +5,7 @@ import { importAsset, isTauri, pickAssetFile } from "@/lib/storage"
 import { getAssetContext } from "./asset-resolver"
 import { copyImageToClipboard } from "./image-actions"
 import { updateImageNode } from "./image-edit"
-import { reportImageFailure } from "./image-failure"
+import { reportImageAddFailure, reportImageFailure } from "./image-failure"
 import { saveNoteImage } from "./image-save"
 import type { CropRequest } from "./ImageCropDialog"
 
@@ -76,6 +76,6 @@ export async function replaceImageAt(editor: Editor, pos: number, src: string): 
     if (!asset) throw new Error("The picture was not imported")
     updateImageNode(editor, pos, src, { src: asset.relPath, height: null })
   } catch {
-    reportImageFailure()
+    reportImageAddFailure()
   }
 }

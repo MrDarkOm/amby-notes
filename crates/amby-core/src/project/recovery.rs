@@ -99,9 +99,12 @@ pub fn rollback(vault: &Path, journal: &Journal) -> Result<Rollback, ProjectErro
         match fs::read(&manifest_path) {
             Ok(bytes) if bytes == mw.pre_text.as_bytes() => {}
             Ok(bytes) if bytes == mw.post_text.as_bytes() => {
-                if let Err(error) =
-                    crate::frontmatter::atomic_write_bytes(&manifest_path, mw.pre_text.as_bytes())
-                {
+                if let Err(error) = crate::atomic_fs::replace_bytes(
+                    vault,
+                    &manifest_path,
+                    &bytes,
+                    mw.pre_text.as_bytes(),
+                ) {
                     leftovers.push(format!("{}: {error}", mw.manifest_path));
                 }
             }

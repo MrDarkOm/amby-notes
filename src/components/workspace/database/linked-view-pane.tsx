@@ -44,6 +44,8 @@ import { newRecordLane } from "./new-record-lane"
 import { TableView } from "./table-view"
 import { applyManualOrder } from "./row-order"
 import { useLocalView } from "./use-local-view"
+import { useRecoveryHold } from "./recovery-hold"
+import { RecoveryHoldNotice } from "./recovery-hold-notice"
 import { createDatabaseOperationId, usePropertyMutation } from "./use-property-mutation"
 import { referenceTitles, relationTargetIds, useRecordReferences } from "./use-record-references"
 import { useDatabaseQuery } from "./use-database-query"
@@ -275,9 +277,13 @@ export function LinkedViewPane({
     onSettled: () => retry(),
   })
 
+  // The block's own view settings stay editable; the database's records do not.
+  const recoveryHold = useRecoveryHold(view.databaseId)
+  const writable = editable && recoveryHold === null
+
   const cardEdit = React.useMemo<CardCellEdit | undefined>(
     () =>
-      editable && !database?.locked
+      writable && !database?.locked
         ? {
             onCommit: mutation.commit,
             pendingCells: mutation.pendingCells,
@@ -285,7 +291,7 @@ export function LinkedViewPane({
             onOpenNote: openNoteFromDatabase,
           }
         : undefined,
-    [database?.locked, editable, mutation.cellErrors, mutation.commit, mutation.pendingCells],
+    [database?.locked, mutation.cellErrors, mutation.commit, mutation.pendingCells, writable],
   )
 
   const pageRelations = React.useMemo(
@@ -337,7 +343,7 @@ export function LinkedViewPane({
   }
 
   async function createRecord(laneKey?: string) {
-    if (vaultGeneration === null || creating) return
+    if (vaultGeneration === null || creating || recoveryHold) return
     setCreating(true)
     setNotice(null)
     try {
@@ -440,7 +446,7 @@ export function LinkedViewPane({
     onRetry: retry,
   }
   const open = (row: DatabaseRow) => openNoteFromDatabase(row.noteId)
-  const canCreate = editable && !database.locked && vaultGeneration !== null
+  const canCreate = writable && !database.locked && vaultGeneration !== null
   const title = viewLabel(view, database.title)
 
   // The panel's own idea of "the database's views" is this shortcut's tabs.
@@ -674,6 +680,7 @@ export function LinkedViewPane({
           />
         </div>
       )}
+      {recoveryHold && <RecoveryHoldNotice hold={recoveryHold} />}
       {notice && (
         <p
           role="status"
@@ -705,7 +712,7 @@ export function LinkedViewPane({
             contextPageId={noteId}
             enabled={enabled}
             onRowSelect={open}
-            onMoveRow={touch ? undefined : moveRowToGroup}
+            onMoveRow={touch || recoveryHold ? undefined : moveRowToGroup}
             colorColumns={settings.colorColumns}
             groupDisplay={groupDisplay}
             onCreateCard={canCreate ? (laneKey) => createRecord(laneKey) : undefined}
@@ -754,7 +761,7 @@ export function LinkedViewPane({
             pendingCells={mutation.pendingCells}
             cellErrors={mutation.cellErrors}
             onCellCommit={
-              editable ? (row, property, value) => mutation.commit(row, property, value) : undefined
+              writable ? (row, property, value) => mutation.commit(row, property, value) : undefined
             }
             filteredFieldKeys={filteredFieldKeys}
             onFilterColumn={

@@ -34,6 +34,7 @@ import {
 } from "@/lib/storage"
 import { flushAutosaveGeneration, holdLayerAutosavesInside } from "../autosave/autosave-lifecycle"
 import { useVaultStore } from "../use-vault-store"
+import { flushNoteText } from "../tiptap/editor-serialization-lifecycle"
 import { useDocStore } from "../use-doc-store"
 import { useTabsStore } from "../use-tabs-store"
 import { useTreeMessageStore } from "../tree/use-tree-message-store"
@@ -49,6 +50,8 @@ import { concatTreePatches } from "../tree-patch"
 import { beginLocalTreeMutation, recordLocalTreePaths } from "../watcher-tree-reconciliation"
 import type { MarkdownAutosaveActions, UseFileActionsParams } from "./types"
 import type { RenameOutcome } from "./rename-outcome"
+import { moveRefusalLineKey, type MoveFrom, type MoveRefusal } from "./move-refusal"
+import { useNoteNoticesStore } from "../note-notices/use-note-notices-store"
 import { dispatchArchiveChanged } from "../use-archive-tree-refresh"
 import { announceUndoable, registerUndoApplier, type UndoOutcome } from "./undo-operation"
 
@@ -291,7 +294,11 @@ export function useDocumentMutations({
     [handleApplyMutation, patchDoc, setTabs, treeItems, vault],
   )
   const handleMoveItem = React.useCallback(
-    async (sourceIds: string[], targetId: string | null): Promise<MoveOutcome> => {
+    async (
+      sourceIds: string[],
+      targetId: string | null,
+      from: MoveFrom = "tree",
+    ): Promise<MoveOutcome> => {
       if (!vault) return "skipped"
       const uniqueSourceIds = [...new Set(sourceIds)]
       const selectedSources = uniqueSourceIds
@@ -372,6 +379,9 @@ export function useDocumentMutations({
         else void refreshTree()
       }
 
+      // Said once, until the next attempt.
+      for (const { source } of sourceEntries)
+        useNoteNoticesStore.getState().setMoveRefused(source.id, null)
       const results: FsMutationResult[] = []
       const finishLocalMutation = beginLocalTreeMutation()
       try {
@@ -471,30 +481,27 @@ export function useDocumentMutations({
           restoreTree()
         }
         console.error("Failed to move item:", error)
-        // Said under the tree, where the note was dragged; the cause stays in the log (docs/notices.md, section 10).
-        const moved = results.length > 0
-        const lineKey = moved
-          ? "notices.tree.movePartial"
-          : operationErrorCode(error) === "alreadyExists"
-            ? "notices.tree.moveNameTaken"
-            : "notices.tree.moveKept"
-        useTreeMessageStore.getState().show(
+        // Said where it was asked for; the cause stays in the log (docs/notices.md, section 10).
+        const lineKey = moveRefusalLineKey(operationErrorCode(error), results.length > 0)
+        const refusal: MoveRefusal =
           sourceEntries.length === 1
             ? {
-                id: "move-failed",
-                level: "warning",
                 titleKey: "notices.tree.moveFailed",
                 params: { name: sourceEntries[0].source.name },
                 lineKey,
               }
             : {
-                id: "move-failed",
-                level: "warning",
                 titleKey: "notices.tree.moveFailedMany",
                 params: { count: sourceEntries.length },
                 lineKey,
-              },
-        )
+              }
+        if (typeof from === "function") from(refusal)
+        else if (from === "note") {
+          for (const { source } of sourceEntries)
+            useNoteNoticesStore.getState().setMoveRefused(source.id, refusal)
+        } else {
+          useTreeMessageStore.getState().show({ id: "move-failed", level: "warning", ...refusal })
+        }
         return "failed"
       } finally {
         finishLocalMutation()
@@ -514,6 +521,11 @@ export function useDocumentMutations({
         target?.type !== "file"
       )
         return
+      // The merge would keep older text and remove the note, or replace the text, of that editor.
+      if (!flushNoteText(sourceId) || !flushNoteText(targetId)) {
+        logger.warn("file.merge_unwritten_text", { sourceId, targetId })
+        return
+      }
       try {
         await Promise.all([
           autosave.flush(autosaveKey(sourceId)),
@@ -532,6 +544,13 @@ export function useDocumentMutations({
         // The target's text is kept as a version first, so the merge is undone exactly and is not asked
         // about (docs/notices.md, section 9). `null` where it cannot be kept (the browser).
         const snapshotId = await beginMerge(path)
+        // Reading the notes and taking the snapshot can yield to another edit.
+        const stillCurrent = (id: string, original: string) => {
+          if (!flushNoteText(id)) return false
+          const current = useDocStore.getState().openDocs[id]
+          return !current || current.content === original
+        }
+        if (!stillCurrent(sourceId, sourceContent) || !stillCurrent(targetId, targetContent)) return
         if (targetDocument) {
           patchDoc(targetId, {
             content,
@@ -539,7 +558,14 @@ export function useDocumentMutations({
           })
           markUnsaved(targetId)
         }
-        void saveRecoveryDraft(targetId, content, "markdown", path, recoveryScope)
+        void saveRecoveryDraft(
+          targetId,
+          content,
+          "markdown",
+          path,
+          recoveryScope,
+          targetDocument?.revision || targetRead?.revision,
+        )
         autosave.enqueueImmediate(autosaveKey(targetId), {
           fileId: targetId,
           path,
@@ -549,7 +575,11 @@ export function useDocumentMutations({
         })
         await autosave.flush(autosaveKey(targetId))
         // The merged text did not reach the disk: the source stays where it is.
-        if (useDocStore.getState().unsavedFileIds.has(targetId)) {
+        if (
+          !stillCurrent(sourceId, sourceContent) ||
+          !stillCurrent(targetId, content) ||
+          useDocStore.getState().unsavedFileIds.has(targetId)
+        ) {
           logger.warn("file.merge_kept_source", { sourceId, targetId })
           return
         }

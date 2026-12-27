@@ -78,7 +78,7 @@
 }
 
 .amby-mobile-content[data-keyboard="compact"] {
-  --amby-mobile-chrome-top: 0px;
+  --amby-mobile-chrome-top: var(--amby-safe-top);
 }
 
 /* ── Shared island & touch controls ──────────────────────────────────────── */
@@ -770,6 +770,23 @@ body[data-mobile-root] .settings-row [data-slot="select-trigger"] {
   white-space: normal;
 }
 
+/* Android updates: the buttons and rows keep the touch size of the phone settings. */
+body[data-mobile-root] [data-android-updates] .settings-row {
+  min-height: var(--amby-mobile-touch-target);
+  padding-block: 8px;
+}
+body[data-mobile-root] [data-android-updates] button:not([role="switch"]) {
+  min-height: var(--amby-mobile-touch-target);
+}
+body[data-mobile-root] [data-android-updates] [role="switch"] {
+  position: relative;
+}
+body[data-mobile-root] [data-android-updates] [role="switch"]::after {
+  content: "";
+  position: absolute;
+  inset: -12px -8px;
+}
+
 /* Keyboard formatting toolbar: replaces the bottom islands while the keyboard is up. */
 .amby-mobile-kb-toolbar {
   position: absolute;
@@ -830,7 +847,9 @@ body[data-mobile-root] .settings-row [data-slot="select-trigger"] {
   flex-direction: column;
   background: var(--color-editor-bg);
   padding-top: var(--amby-safe-top);
-  padding-bottom: calc(var(--amby-mobile-bottom-height) + var(--amby-mobile-island-gap) * 2);
+  padding-bottom: calc(
+    var(--amby-safe-bottom) + var(--amby-mobile-bottom-height) + var(--amby-mobile-island-gap) * 2
+  );
 }
 
 .amby-mobile-search-bar {

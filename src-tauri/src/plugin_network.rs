@@ -99,7 +99,7 @@ fn client() -> Result<&'static reqwest::Client, PluginHttpError> {
     static CLIENT: OnceLock<Option<reqwest::Client>> = OnceLock::new();
     CLIENT
         .get_or_init(|| {
-            reqwest::Client::builder()
+            crate::tls::client_builder()
                 .connect_timeout(CONNECT_TIMEOUT)
                 .user_agent("Amby-Notes-Plugin")
                 .redirect(reqwest::redirect::Policy::custom(|attempt| {

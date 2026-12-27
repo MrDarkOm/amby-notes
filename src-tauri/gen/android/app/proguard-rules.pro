@@ -22,3 +22,7 @@
 # Loaded by name from Rust (register_android_plugin); its @Command methods are found by reflection.
 -keep class local.amby.spike.DisplayInfoPlugin { *; }
 -keep class local.amby.spike.DisplayInfoArgs { *; }
+-keep class local.amby.spike.AppUpdatePlugin { *; }
+-keep class local.amby.spike.AppUpdateInstallArgs { *; }
+# The certificate verifier (org/rustls/platformverifier); only Rust calls it, through JNI.
+-keep, includedescriptorclasses class org.rustls.platformverifier.** { *; }
