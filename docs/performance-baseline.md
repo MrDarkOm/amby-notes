@@ -235,6 +235,25 @@ What still grows with the vault, and why:
 - **Full reload still used** after a property migration that follows a move, after a creative-workshop write, after
   a restore with no path, for watcher bursts above 200 events or a rescan request, and on opening or re-indexing.
 
+## 0.1.11 launches at 69f9d0b9 — 2026-12-27
+
+The same Mac, on power. `37ec254d` (the last commit measured on 2026-12-23) against `69f9d0b9`, one harness and the
+release profile for both: a local build with the measuring feature, not an installed copy. From process start until the
+restored note can be edited. Blocks in the order new, old, old, new. "First" is a fresh clone of a vault whose notes
+have IDs but no index, files probably in the system's cache, median of three. "Next" is a warm launch, median of six
+without the first launch of each block.
+
+| Notes   | First, old | First, new | Next, old | Next, new (range)     | Host memory after a next launch, old / new |
+| ------- | ---------- | ---------- | --------- | --------------------- | ------------------------------------------ |
+| 10,000  | 1.88 s     | 1.83 s     | 1.06 s    | 1.02 s (0.95 to 1.06) | 182 / 183 MB                               |
+| 50,000  | 6.04 s     | 5.70 s     | 1.90 s    | 1.61 s (1.57 to 1.62) | 458 / 451 MB                               |
+| 100,000 | 11.47 s    | 10.96 s    | 2.95 s    | 2.63 s (2.39 to 2.69) | 806 / 796 MB                               |
+
+Nothing became slower. The load average was between 2 and 6 at 100,000 notes, so compare the two versions with each
+other, not with the figures of 2026-12-23, which had another build profile or a trace. Not measured: a start after a
+reboot, the first ID migration, an installed copy, the memory of WebKit's own processes, Windows. Raw data and the
+script: `.release-evidence/launch-1227/` on the measuring Mac (not in git).
+
 ## 0.1.11 reference values — 2026-12-23
 
 MacBook with 10 cores and 16 GB, macOS arm64. `8c1c7955` against `be64cec4` (2026-12-20), alternating. Generated vaults of
