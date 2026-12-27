@@ -15,8 +15,10 @@ const DEEPEST_HEADING = 6
  * write the template back as it reads it.
  */
 function templatePageContent(markdown: string, name: string, level: number): Fragment | null {
-  const text = markdown.replace(/\r\n?/gu, "\n").replace(/^\n+|\s+$/gu, "")
-  if (!text) return Fragment.empty
+  const normalized = markdown.replace(/^\uFEFF/u, "").replace(/\r\n?/gu, "\n")
+  if (!normalized.trim()) return Fragment.empty
+  // Drop only blank lines at the edges so trailing significant spaces (e.g. a hard break) stay.
+  const text = normalized.replace(/^\n+/u, "").replace(/(?:\n[ \t]*)+$/u, "")
   if (!roundTripCheck(text).ok) return null
   const blocks: PMNode[] = []
   parseMarkdown(text).forEach((block) => blocks.push(block))
@@ -27,6 +29,7 @@ function templatePageContent(markdown: string, name: string, level: number): Fra
       .filter((block) => block.type.name === "heading")
       .map((block) => Number(block.attrs.level)),
   )
+  if (level === DEEPEST_HEADING && top <= level) return null
   const shift = top <= level ? level + 1 - top : 0
   const content = blocks.map((block) => {
     if (shift === 0 || block.type.name !== "heading") return block
@@ -60,8 +63,23 @@ export function addNotePageFromTemplate(editor: Editor, title: string, markdown:
   // The parser has a schema of its own; an editor only takes nodes of its own schema.
   const body = Fragment.fromJSON(schema, parsed.toJSON())
   const heading = schema.nodes.heading.create({ level }, schema.text(name))
-  const before = docToMarkdown(doc).trimEnd()
-  const after = docToMarkdown(doc.copy(doc.content.addToEnd(heading).append(body)))
+  const last = doc.lastChild
+  // Match `addNotePage`: replace a trailing empty paragraph instead of keeping it.
+  const prefix =
+    last && last.type.name === "paragraph" && last.content.size === 0
+      ? doc.content.cut(0, doc.content.size - last.nodeSize)
+      : doc.content
+  const expected = doc.copy(prefix.append(Fragment.from(heading)).append(body))
+  const before = docToMarkdown(doc).replace(/\n+$/u, "")
+  const after = docToMarkdown(expected)
   if (!after.startsWith(before)) return false
+  const reread = parseMarkdown(after)
+  const addedCount = 1 + body.childCount
+  if (reread.childCount < addedCount) return false
+  const offset = reread.childCount - addedCount
+  if (!sameDocument(reread.child(offset), heading)) return false
+  for (let index = 0; index < body.childCount; index += 1) {
+    if (!sameDocument(reread.child(offset + 1 + index), body.child(index))) return false
+  }
   return addNotePage(editor, name, body)
 }

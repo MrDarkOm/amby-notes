@@ -88,8 +88,9 @@ pub(crate) fn read_template_inner(
 ) -> Result<String, StorageError> {
     let root = db.root()?;
     let settings = settings(&root, Module::Templates)?;
-    let text = rendered(&root, &settings, template, title.trim(), moment)?;
-    Ok(amby_core::frontmatter::parse_markdown(&text).body)
+    let text = note_templates::template_text(&root, &settings.templates_folder, template)
+        .map_err(refused)?;
+    note_templates::render_page(&text, title.trim(), moment).map_err(refused)
 }
 
 #[tauri::command]

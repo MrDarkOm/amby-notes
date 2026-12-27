@@ -863,7 +863,9 @@ note made through the regular creation path: the template's own `amby-id` is dro
 and a fresh one assigned, `{{title}}` (the new name), `{{date}}` (`YYYY-MM-DD`) and
 `{{time}}` (`HH:MM`, local time) are replaced everywhere, header included, and every
 other byte, other apps' metadata included, is copied as written. The template is never
-written. A new template made from the app goes into the templates folder (made when
+written. Placeholder tokens inside a supplied title stay literal. When adding a page,
+Amby extracts the body before substitution and refuses malformed or unterminated
+frontmatter. A new template made from the app goes into the templates folder (made when
 missing), starts with `# {{title}}` and `{{date}}`, and never replaces an existing note. The note for a day is `<daily folder>/YYYY-MM-DD.md`, made once from the daily
 template when it is missing (its `{{title}}` is the date); an existing note is only
 opened. The rules live in `crates/amby-core/src/note_templates.rs`.

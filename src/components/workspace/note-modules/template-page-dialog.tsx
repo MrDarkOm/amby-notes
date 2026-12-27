@@ -86,6 +86,7 @@ export function TemplatePageDialog({
             </label>
             <Input
               id="template-page-name"
+              disabled={busy}
               autoFocus
               onFocus={(event) => event.currentTarget.select()}
               value={name}
@@ -110,6 +111,7 @@ export function TemplatePageDialog({
                 labelledBy="template-page-list"
                 items={items}
                 selected={template}
+                disabled={busy}
                 onSelect={(next) => {
                   setTemplate(next)
                   setFailed(false)

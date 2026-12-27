@@ -54,6 +54,11 @@ it("cancels without reading, and adds nothing when closed while the template is 
   fireEvent.click(create())
   fireEvent.click(create())
   expect(read).toHaveBeenCalledOnce()
+  expect(screen.getByLabelText<HTMLInputElement>("Page name").disabled).toBe(true)
+  const radio = screen.getByRole<HTMLButtonElement>("radio", { name: "Meeting" })
+  expect(radio.disabled).toBe(true)
+  fireEvent.keyDown(document, { key: "Escape" })
+  expect(onClose).toHaveBeenCalledTimes(2)
   unmount()
   finish("late")
   await Promise.resolve()
@@ -84,4 +89,63 @@ it("needs a name and a template", async () => {
   show()
   expect(await screen.findByText(/No templates yet/u)).toBeTruthy()
   expect(create().disabled).toBe(true)
+})
+
+it("moves template selection with arrow, Home and End keys and uses roving tabIndex", async () => {
+  list.mockResolvedValue([
+    { name: "Day", path: "Templates/Day.md" },
+    { name: "Meeting", path: "Templates/Meeting.md" },
+    { name: "Review", path: "Templates/Review.md" },
+  ])
+  show()
+  const day = await screen.findByRole("radio", { name: "Day" })
+  const meeting = screen.getByRole("radio", { name: "Meeting" })
+  const review = screen.getByRole("radio", { name: "Review" })
+  expect(day.tabIndex).toBe(0)
+  expect(meeting.tabIndex).toBe(-1)
+  expect(review.tabIndex).toBe(-1)
+
+  fireEvent.keyDown(day, { key: "ArrowDown" })
+  expect(meeting.getAttribute("aria-checked")).toBe("true")
+  expect(meeting.tabIndex).toBe(0)
+  expect(day.tabIndex).toBe(-1)
+  expect(document.activeElement).toBe(meeting)
+
+  fireEvent.keyDown(meeting, { key: "End" })
+  expect(review.getAttribute("aria-checked")).toBe("true")
+  expect(document.activeElement).toBe(review)
+
+  fireEvent.keyDown(review, { key: "ArrowDown" })
+  expect(day.getAttribute("aria-checked")).toBe("true")
+  expect(document.activeElement).toBe(day)
+
+  fireEvent.keyDown(day, { key: "ArrowUp" })
+  expect(review.getAttribute("aria-checked")).toBe("true")
+
+  fireEvent.keyDown(review, { key: "Home" })
+  expect(day.getAttribute("aria-checked")).toBe("true")
+})
+
+it("closes on Escape without reading, and shows a failure when listing templates fails", async () => {
+  show()
+  const day = await screen.findByRole("radio", { name: "Day" })
+  fireEvent.keyDown(day, { key: "Escape" })
+  expect(onClose).toHaveBeenCalledOnce()
+  expect(read).not.toHaveBeenCalled()
+  cleanup()
+
+  list.mockRejectedValue(new Error("boom"))
+  show()
+  expect(await screen.findByRole("alert")).toBeTruthy()
+  expect(create().disabled).toBe(true)
+})
+
+it("clears the refusal alert when switching to another template", async () => {
+  onCreate.mockReturnValue(false)
+  show()
+  await screen.findByRole("radio", { name: "Day" })
+  fireEvent.click(create())
+  expect(await screen.findByRole("alert")).toBeTruthy()
+  fireEvent.click(screen.getByRole("radio", { name: "Meeting" }))
+  expect(screen.queryByRole("alert")).toBeNull()
 })

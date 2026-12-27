@@ -76,3 +76,36 @@ it("offers no templates when their module is off, and cancelling saves nothing",
   await screen.findByRole("menuitem", { name: "Add page" })
   expect(screen.queryByRole("menuitem", { name: "Page from template" })).toBeNull()
 })
+
+it("closes an open dialog when Templates is disabled and does not reopen it later", async () => {
+  const onChange = vi.fn()
+  render(<TiptapEditor {...props} value={NOTE} onChange={onChange} />)
+  await screen.findByRole("tab", { name: "Log" })
+  openMenu()
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Page from template" }))
+  await screen.findByRole("radio", { name: "Day" })
+
+  act(() => useNoteModulesStore.setState({ templatesEnabled: false }))
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+
+  act(() => useNoteModulesStore.setState({ templatesEnabled: true }))
+  expect(screen.queryByRole("dialog")).toBeNull()
+  act(() => flushEditorSerializations())
+  expect(onChange).not.toHaveBeenCalled()
+})
+
+it("closes on Escape without saving and returns focus to the Add button", async () => {
+  const onChange = vi.fn()
+  render(<TiptapEditor {...props} value={NOTE} onChange={onChange} />)
+  await screen.findByRole("tab", { name: "Log" })
+  const add = screen.getByRole("button", { name: "Add" })
+  add.focus()
+  openMenu()
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Page from template" }))
+  const radio = await screen.findByRole("radio", { name: "Day" })
+  fireEvent.keyDown(radio, { key: "Escape" })
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+  await waitFor(() => expect(document.activeElement).toBe(add))
+  act(() => flushEditorSerializations())
+  expect(onChange).not.toHaveBeenCalled()
+})

@@ -98,6 +98,16 @@ fn a_template_for_a_page_is_filled_in_without_its_properties_and_writes_nothing(
         "# Plan\n\n2026-11-20\n\n%% unknown %%\n"
     );
     assert_eq!(fs::read_to_string(&template).unwrap(), source);
+    fs::write(&template, "{{title}}\nkind: literal\n---\nbody").unwrap();
+    assert_eq!(
+        read_template_inner(&context, "Page", "---", &moment).unwrap(),
+        "---\nkind: literal\n---\nbody"
+    );
+    for malformed in ["---\nkind: [\n---\nbody", "---\nkind: page\nbody"] {
+        fs::write(&template, malformed).unwrap();
+        assert_eq!(read("Page").unwrap_err().detail, "invalidFrontmatter");
+        assert_eq!(fs::read_to_string(&template).unwrap(), malformed);
+    }
     assert!(read("Missing").is_err());
     assert!(read("../../outside").is_err());
 

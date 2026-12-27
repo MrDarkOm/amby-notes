@@ -43,7 +43,7 @@ Read [Markdown compatibility](../../../../docs/markdown-compatibility.md) and
 **Pages, sections and headings**
 
 - [note-pages.ts](note-pages.ts), [note-page-controls.tsx](note-page-controls.tsx) — Pages of a note and their tabs
-- [note-page-dialogs.tsx](note-page-dialogs.tsx), [note-page-template.ts](note-page-template.ts), [use-note-page-drag.ts](use-note-page-drag.ts) — Page dialogs, page from a template, drag of the tabs
+- [note-page-dialogs.tsx](note-page-dialogs.tsx), [note-page-template.ts](note-page-template.ts), [use-note-page-drag.ts](use-note-page-drag.ts) — Page dialogs, page from a template with a Markdown round-trip check, drag of the tabs
 - [section-fold.ts](section-fold.ts), [section-range.ts](section-range.ts) — Folding of sections and `<details>`, what a fold hides
 - [heading-hints.ts](heading-hints.ts), [missing-headings.ts](missing-headings.ts) — Hints after headings, adding missing headings
 

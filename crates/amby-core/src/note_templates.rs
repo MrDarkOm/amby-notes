@@ -186,10 +186,23 @@ pub fn render(text: &str, title: &str, moment: &Moment) -> Result<String, &'stat
     } else {
         text.to_owned()
     };
-    Ok(text
+    Ok(fill(&text, title, moment))
+}
+
+/// Extract the body before expansion so a title cannot introduce a header.
+pub fn render_page(text: &str, title: &str, moment: &Moment) -> Result<String, &'static str> {
+    let parsed = frontmatter::parse_markdown(text);
+    if parsed.parse_error.is_some() {
+        return Err("invalidFrontmatter");
+    }
+    Ok(fill(&parsed.body, title, moment))
+}
+
+fn fill(text: &str, title: &str, moment: &Moment) -> String {
+    // The title is user text and may itself contain literal placeholders.
+    text.replace("{{date}}", &moment.date)
+        .replace("{{time}}", &moment.time)
         .replace("{{title}}", title)
-        .replace("{{date}}", &moment.date)
-        .replace("{{time}}", &moment.time))
 }
 
 /// The vault-relative path of the note for `date` in `folder` (empty for the root).

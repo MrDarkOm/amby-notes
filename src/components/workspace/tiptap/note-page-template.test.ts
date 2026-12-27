@@ -46,6 +46,15 @@ describe("a page from a template", () => {
     expect(text()).toContain("# Week\n\n## Goals\n\na\n\n### Detail\n\n## Results\n\nb")
   })
 
+  it("refuses a second page when a dossier already uses the deepest heading", () => {
+    open("###### First\n\nBody\n", "top")
+    const before = text()
+    expect(addNotePageFromTemplate(editor, "Next", "# Detail\n")).toBe(false)
+    expect(text()).toBe(before)
+    expect(addNotePageFromTemplate(editor, "Next", "# Next\n\nText")).toBe(true)
+    expect(titles()).toEqual(["First", "Next"])
+  })
+
   it("does not change the level that makes the pages of a dossier", () => {
     open("## Basics\n\nA\n\n## Traits\n\nB\n", "top")
     expect(addNotePageFromTemplate(editor, "Past", "# Past\n\n# Youth\n\nc\n")).toBe(true)
@@ -81,5 +90,55 @@ describe("a page from a template", () => {
     editor.setEditable(false)
     expect(addNotePageFromTemplate(editor, "Page", "text")).toBe(false)
     expect(text()).toBe(before)
+  })
+
+  it("replaces a trailing empty paragraph and verifies the saved combined document", () => {
+    open("# First\n\nBody\n")
+    // Simulate a spare trailing empty paragraph like Live Preview creates.
+    editor.view.dispatch(
+      editor.state.tr.insert(editor.state.doc.content.size, editor.schema.nodes.paragraph.create()),
+    )
+    const before = text()
+    expect(addNotePageFromTemplate(editor, "Second", "Line one  \nLine two  ")).toBe(true)
+    expect(titles()).toEqual(["First", "Second"])
+    expect(text()).toContain("# Second\n\nLine one  \nLine two  ")
+    expect(text().startsWith(before.trimEnd())).toBe(true)
+    editor.commands.undo()
+    expect(text()).toBe(before)
+  })
+
+  it("strips a leading BOM and preserves trailing significant spaces", () => {
+    open(NOTE)
+    expect(addNotePageFromTemplate(editor, "Bom", "\uFEFF# Bom\n\nLine  \n\n")).toBe(true)
+    expect(text().replace(/\n+$/u, "").endsWith("# Bom\n\nLine  ")).toBe(true)
+  })
+
+  it("refuses templates that cannot round-trip without changing the note", () => {
+    open(NOTE)
+    const before = text()
+    expect(addNotePageFromTemplate(editor, "Bad", "[a][ref]\n\n[ref]: https://example.com\n")).toBe(
+      false,
+    )
+    expect(text()).toBe(before)
+    expect(titles()).toEqual([null, "Plan", "Plan"])
+  })
+
+  it("clamps shifted deep headings to h6 inside a dossier page", () => {
+    open("## Basics\n\nA\n\n## Traits\n\nB\n", "top")
+    expect(addNotePageFromTemplate(editor, "Deep", "# Top\n\n##### Five\n\n###### Six\n")).toBe(
+      true,
+    )
+    expect(titles()).toEqual(["Basics", "Traits", "Deep"])
+    expect(text()).toContain("## Deep\n\n### Top\n\n###### Five\n\n###### Six")
+  })
+
+  it("places a valid selection when a template begins with an opaque block", () => {
+    open(NOTE)
+    expect(addNotePageFromTemplate(editor, "Opaque", "%% secret %%\n\nAfter")).toBe(true)
+    expect(titles()).toEqual([null, "Plan", "Plan", "Opaque"])
+    const state = notePagesKey.getState(editor.state)!
+    const page = state.pages[state.active!]
+    expect(editor.state.selection.from).toBeGreaterThanOrEqual(page.body)
+    expect(editor.state.selection.to).toBeLessThanOrEqual(page.to)
   })
 })

@@ -304,6 +304,9 @@ export function NotePageControls({
   const [pickingView, setPickingView] = React.useState(false)
   const templatesEnabled = useNoteModulesStore((state) => state.templatesEnabled)
   const [pickingTemplate, setPickingTemplate] = React.useState(false)
+  React.useEffect(() => {
+    if (!canAdd || !templatesEnabled) setPickingTemplate(false)
+  }, [canAdd, templatesEnabled])
   const [pickingPage, setPickingPage] = React.useState(false)
   const [extracting, setExtracting] = React.useState<ReturnType<typeof notePageExtraction>>(null)
   const fits = useTabsFit(stripRef, measureRef, active === null ? 0 : pages.length)
@@ -488,7 +491,7 @@ export function NotePageControls({
           }}
         />
       )}
-      {pickingTemplate && canAdd && (
+      {pickingTemplate && canAdd && templatesEnabled && (
         <TemplatePageDialog
           initialName={t("docEditor.notePages.untitled", { number: pages.length + 1 })}
           onClose={() => setPickingTemplate(false)}
