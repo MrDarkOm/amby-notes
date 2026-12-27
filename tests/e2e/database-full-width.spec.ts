@@ -608,6 +608,16 @@ test("a database held by an unfinished recovery says so and offers no edit at 64
   ).toBeVisible()
   await expect(page.getByRole("button", { name: t.databaseWorkspace.newPage })).toHaveCount(0)
   await expect(page.getByRole("button", { name: t.docEditor.editMode }).first()).toBeDisabled()
+  // As narrow as the info panel, the button goes below the text instead of squeezing it.
+  const [text, button] = await notice.evaluate((element) => {
+    element.style.width = "258px"
+    return [element.querySelector("span")!, element.querySelector("button")!].map((child) => {
+      const { top, bottom, width } = child.getBoundingClientRect()
+      return { top, bottom, width }
+    })
+  })
+  expect(text.width).toBeGreaterThan(180)
+  expect(button.top).toBeGreaterThanOrEqual(text.bottom)
   await expectNoUnmockedCommands(page)
 })
 
