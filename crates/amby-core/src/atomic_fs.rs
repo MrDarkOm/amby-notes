@@ -791,6 +791,77 @@ pub(crate) fn replace_unchanged(
     replace_checked(None, path, Some(expected), content, || Ok(()))
 }
 
+/// Publishes `temp`, a complete and synced sibling of `path`, only while `path` holds `expected`
+/// (`None`: while nothing is there). The caller holds the text lock. `temp` is gone afterwards; it
+/// stays only when it holds the last copy of what another program saved, so nobody else removes it.
+pub fn publish_prepared_over(
+    vault: &Path,
+    temp: &Path,
+    path: &Path,
+    expected: Option<&[u8]>,
+) -> Result<(), ReplaceError> {
+    #[cfg(any(test, feature = "test-support"))]
+    run_before_replace_hook(path);
+    let (mut changed, mut keep_temp) = (false, false);
+    let published = match expected {
+        Some(expected) => replace_expected(
+            Some(vault),
+            temp,
+            path,
+            expected,
+            || Ok(fs::read(temp)?.into()),
+            &mut changed,
+            &mut keep_temp,
+        ),
+        None => rename_no_replace(temp, path).map_err(|error| {
+            changed = error.kind() == std::io::ErrorKind::AlreadyExists;
+            error.into()
+        }),
+    };
+    if let Err(error) = &published {
+        if !keep_temp {
+            let _ = fs::remove_file(temp);
+        } else if temp.exists() {
+            tracing::warn!(event = "atomic_swap_staging_retained", path = %temp.display(), %error);
+        }
+    }
+    published.map_err(|error| match changed {
+        true => ReplaceError::Changed,
+        false => ReplaceError::Failed(error),
+    })
+}
+
+/// Moves `tmp` over `path` while it holds `expected`; `content` gives the bytes of `tmp`.
+fn replace_expected<'a>(
+    vault: Option<&Path>,
+    tmp: &Path,
+    path: &Path,
+    expected: &[u8],
+    content: impl FnOnce() -> Result<std::borrow::Cow<'a, [u8]>, FileError>,
+    changed: &mut bool,
+    keep_tmp: &mut bool,
+) -> Result<(), FileError> {
+    #[cfg(target_os = "macos")]
+    return atomic_swap::replace_expected_macos(
+        vault,
+        tmp,
+        path,
+        expected,
+        &content()?,
+        changed,
+        keep_tmp,
+    );
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (vault, content, keep_tmp);
+        if fs::read(path).is_ok_and(|current| current == expected) {
+            return atomic_rename_with_retry(tmp, path).map_err(Into::into);
+        }
+        *changed = true;
+        Err(FileError::failed(ReplaceError::Changed.to_string()))
+    }
+}
+
 /// Caller must hold the text lock or acquire it in the final check.
 pub(crate) fn replace_checked(
     vault: Option<&Path>,
@@ -803,23 +874,15 @@ pub(crate) fn replace_checked(
     write_staged_with_cleanup(path, content, |tmp, keep_tmp| {
         before_compare()?;
         if let Some(expected) = expected {
-            #[cfg(target_os = "macos")]
-            return atomic_swap::replace_expected_macos(
+            return replace_expected(
                 vault,
                 tmp,
                 path,
                 expected,
-                content,
+                || Ok(content.into()),
                 &mut changed,
                 keep_tmp,
             );
-            #[cfg(not(target_os = "macos"))]
-            {
-                let _ = (vault, keep_tmp);
-                if fs::read(path).is_ok_and(|current| current == expected) {
-                    return atomic_rename_with_retry(tmp, path).map_err(Into::into);
-                }
-            }
         } else {
             // Absence must hold at publication, even for writers outside the text lock.
             match publish_prepared_no_replace(tmp, path) {

@@ -26,6 +26,9 @@ use amby_sync_core::engine::{
     RootState, SnapshotReason, StagedWrite, TrashReason,
 };
 
+use amby_core::atomic_fs::ReplaceError;
+use amby_core::file_error::FileErrorKind;
+
 use crate::sync::hints::RenameHints;
 use crate::system_recycle_bin::SystemTrash;
 use crate::{frontmatter, history, recycle_bin};
@@ -435,11 +438,40 @@ impl VaultStaged {
         if let Some(parent) = self.target.parent() {
             fs::create_dir_all(parent).map_err(io)?;
         }
-        // Last look right before the replace: the snapshot above may have taken a while.
-        if !self.target_matches(&expected, existing) {
-            return Err(FsError::Changed(rel));
-        }
-        frontmatter::atomic_rename_with_retry(&self.temp, &self.target).map_err(io)?;
+        // Last look right before the replace: the snapshot above may have taken a while. The
+        // replacement compares once more, so a program that saves at that instant keeps its text.
+        let current = match &expected {
+            ExpectedLocal::Any => {
+                frontmatter::atomic_rename_with_retry(&self.temp, &self.target).map_err(io)?;
+                return self.published();
+            }
+            ExpectedLocal::Absent if self.target_matches(&expected, existing) => None,
+            ExpectedLocal::Hash(hash) => match fs::read(&self.target) {
+                Ok(bytes) if blake3_hash(&bytes) == *hash => Some(bytes),
+                _ => return Err(FsError::Changed(rel)),
+            },
+            ExpectedLocal::Absent => return Err(FsError::Changed(rel)),
+        };
+        // From here the temporary file is not ours to remove: it may hold the last copy of what
+        // another program saved.
+        let temp = std::mem::take(&mut self.temp);
+        amby_core::atomic_fs::publish_prepared_over(
+            &self.vault,
+            &temp,
+            &self.target,
+            current.as_deref(),
+        )
+        .map_err(|error| match error {
+            ReplaceError::Changed => FsError::Changed(rel.clone()),
+            ReplaceError::Failed(error) => match error.kind {
+                FileErrorKind::Io(kind) => map_io(&rel, &std::io::Error::new(kind, error.message)),
+                _ => FsError::Io(format!("{rel}: {}", error.message)),
+            },
+        })?;
+        self.published()
+    }
+
+    fn published(&self) -> Result<(), FsError> {
         if let Some(parent) = self.target.parent() {
             let _ = frontmatter::sync_parent_directory(parent);
         }

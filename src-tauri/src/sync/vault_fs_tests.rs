@@ -973,6 +973,45 @@ fn a_publish_of_a_new_file_is_refused_when_one_appeared() {
 }
 
 #[test]
+fn a_save_of_another_program_at_the_replacement_stays_and_sync_is_refused() {
+    let vault = Vault::new();
+    let note = vault.put("a.md", b"as the decision saw it");
+    let mut fs = vault.fs();
+    let mut staged = fs.begin_write("a.md").unwrap();
+    staged.write(b"from the server").unwrap();
+    let outside = note.clone();
+    amby_core::atomic_fs::before_replacing(&note, move || {
+        fs::write(outside, b"saved by another program").unwrap();
+    });
+    let result = staged.publish(
+        Some(SnapshotReason::SyncOverwrite),
+        ExpectedLocal::Hash(amby_sync_core::crypto::primitives::blake3_hash(
+            b"as the decision saw it",
+        )),
+    );
+    assert!(matches!(result, Err(FsError::Changed(_))), "{result:?}");
+    assert_eq!(vault.read("a.md").unwrap(), b"saved by another program");
+    assert!(vault.temp_files().is_empty());
+}
+
+#[test]
+fn a_file_another_program_makes_at_the_publication_stays_and_sync_is_refused() {
+    let vault = Vault::new();
+    let mut fs = vault.fs();
+    let mut staged = fs.begin_write("n.md").unwrap();
+    staged.write(b"from the server").unwrap();
+    let note = vault.root.join("n.md");
+    let outside = note.clone();
+    amby_core::atomic_fs::before_replacing(&note, move || {
+        fs::write(outside, b"made by another program").unwrap();
+    });
+    let result = staged.publish(None, ExpectedLocal::Absent);
+    assert!(matches!(result, Err(FsError::Changed(_))), "{result:?}");
+    assert_eq!(vault.read("n.md").unwrap(), b"made by another program");
+    assert!(vault.temp_files().is_empty());
+}
+
+#[test]
 fn a_publish_over_the_expected_file_goes_through() {
     let vault = Vault::new();
     vault.put("a.md", b"old");

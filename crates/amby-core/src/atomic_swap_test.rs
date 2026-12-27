@@ -942,3 +942,59 @@ fn fallback_waits_for_an_outside_writer_that_has_only_emptied_the_file() {
     assert!(temp_entries(&vault).is_empty());
     fs::remove_dir_all(vault).unwrap();
 }
+
+/// Publishes `ours` over a note as sync does, with another program saving at the last instant.
+fn publish_with_outside_save(label: &str, no_exchange: bool) {
+    let vault = make_vault(label, false);
+    let note = vault.join("Note.md");
+    let temp = vault.join(".Note.md.amby-tmp-1-1");
+    fs::write(&note, b"expected").unwrap();
+    fs::write(&temp, b"ours").unwrap();
+    let target = note.clone();
+    let save = move || fs::write(target, b"external").unwrap();
+    if no_exchange {
+        FORCE_NO_EXCHANGE.with(|slot| slot.set(true));
+        set_before_plain_rename(&note, save);
+    } else {
+        set_before_swap(&note, save);
+    }
+    let result = publish_prepared_over(&vault, &temp, &note, Some(b"expected"));
+    clear_hooks();
+
+    assert_eq!(result, Err(ReplaceError::Changed));
+    assert_eq!(fs::read(&note).unwrap(), b"external");
+    assert_eq!(
+        external_snapshots(&vault, &note),
+        vec![b"external".to_vec()]
+    );
+    assert!(temp_entries(&vault).is_empty());
+    fs::remove_dir_all(vault).unwrap();
+}
+
+#[test]
+fn a_prepared_file_never_replaces_a_save_made_at_the_exchange() {
+    publish_with_outside_save("prepared-swap", false);
+}
+
+#[test]
+fn a_prepared_file_never_replaces_a_save_without_exchange() {
+    publish_with_outside_save("prepared-plain", true);
+}
+
+#[test]
+fn a_prepared_file_that_holds_another_programs_text_stays_when_putting_it_back_fails() {
+    let vault = make_vault("prepared-keep", false);
+    let note = vault.join("Note.md");
+    let temp = vault.join(".Note.md.amby-tmp-1-1");
+    fs::write(&note, b"expected").unwrap();
+    fs::write(&temp, b"ours").unwrap();
+    let target = note.clone();
+    set_before_swap(&note, move || fs::write(target, b"external").unwrap());
+    FORCE_ROLLBACK_SWAP_ERROR.with(|slot| slot.set(Some(libc::EIO)));
+    let result = publish_prepared_over(&vault, &temp, &note, Some(b"expected"));
+    clear_hooks();
+
+    assert!(matches!(result, Err(ReplaceError::Failed(_))));
+    assert_eq!(fs::read(&temp).unwrap(), b"external");
+    fs::remove_dir_all(vault).unwrap();
+}

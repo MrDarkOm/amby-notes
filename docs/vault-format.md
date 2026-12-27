@@ -203,7 +203,9 @@ test holds the two together.
 
 Files written by synchronisation itself follow the rules of the vault: a file that arrives from another
 device replaces the local one only after a history snapshot with the reason `sync-overwrite` (taken
-even when the history is switched off), and a file deleted on another device goes to the system
+even when the history is switched off). A file that another program saves or creates at the instant
+of the replacement stays: the write is refused and the next pass decides again. Writing a copy of a
+conflict or resolving one replaces whatever is there. A file deleted on another device goes to the system
 trash of this computer, or to `.amby/trash/` when the system trash refuses it or the path is inside
 `.amby/` (sync plan, К3, К11 (б); never destroyed). The writes of synchronisation are not registered as
 writes of the application, so the watcher reports them like changes made by another program.
