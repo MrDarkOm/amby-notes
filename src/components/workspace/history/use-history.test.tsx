@@ -5,6 +5,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import i18n from "@/lib/i18n"
+import { StorageOperationError } from "@/lib/storage/operation-error"
 import { confirm } from "@/lib/confirm"
 import { useVaultStore } from "../use-vault-store"
 import { useHistory } from "./use-history"
@@ -72,6 +73,21 @@ describe("restoring a version", () => {
     })
     expect(storage.restoreSnapshot).not.toHaveBeenCalled()
     expect(result.current.error).not.toBe("")
+  })
+
+  it("says the file changed meanwhile and rereads the list", async () => {
+    storage.restoreSnapshot.mockRejectedValue(
+      new StorageOperationError("revisionConflict", "changed"),
+    )
+    const { result } = renderHook(() => useHistory("/v/Note.md"))
+    await waitFor(() => expect(result.current.snapshots).toHaveLength(1))
+    storage.listSnapshots.mockResolvedValue([ENTRY, { ...ENTRY, id: "s2", createdAtMs: 2 }])
+    await act(async () => {
+      await result.current.restore(ENTRY)
+    })
+    expect(result.current.error).toBe(i18n.t("operationErrors.revision_conflict"))
+    expect(result.current.snapshots).toHaveLength(2)
+    expect(result.current.notice).toBe("")
   })
 })
 

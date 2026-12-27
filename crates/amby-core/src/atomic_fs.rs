@@ -104,22 +104,22 @@ fn nth_write_fault() -> Option<bool> {
     None
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 type BeforeReplaceHook = (std::path::PathBuf, Box<dyn FnOnce()>);
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 thread_local! {
     static BEFORE_REPLACE: std::cell::RefCell<Option<BeforeReplaceHook>> = const { std::cell::RefCell::new(None) };
 }
 
 /// Runs `hook` once, when the replacement of `path` on this thread is ready and only its last
 /// check is left: the instant in which a program that does not know the text lock can save.
-#[cfg(test)]
-pub(crate) fn before_replacing(path: &Path, hook: impl FnOnce() + 'static) {
+#[cfg(any(test, feature = "test-support"))]
+pub fn before_replacing(path: &Path, hook: impl FnOnce() + 'static) {
     BEFORE_REPLACE.with(|slot| *slot.borrow_mut() = Some((path.to_path_buf(), Box::new(hook))));
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 fn run_before_replace_hook(path: &Path) {
     let hook = BEFORE_REPLACE.with(|slot| slot.borrow_mut().take_if(|(target, _)| target == path));
     if let Some((_, hook)) = hook {
@@ -816,7 +816,7 @@ fn write_staged(
         drop(file);
         copy_existing_permissions(path, &tmp);
         fail_if_requested(4)?;
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-support"))]
         run_before_replace_hook(path);
         publish(&tmp)?;
         if nth_fault == Some(true) {

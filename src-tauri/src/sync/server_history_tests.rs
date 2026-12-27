@@ -1898,3 +1898,19 @@ fn i10v_restoring_the_row_brings_all_its_files_back_each_without_replacing() {
         "the next free name"
     );
 }
+
+#[test]
+fn i6_a_save_made_during_the_write_of_a_version_is_not_overwritten() {
+    let current: &[u8] = b"current text\n";
+    let vault = TempVault::new();
+    let note = vault.write("Notes/a.md", current);
+    let other = note.clone();
+    amby_core::atomic_fs::before_replacing(&note, move || {
+        std::fs::write(other, b"saved outside\n").unwrap();
+    });
+    let written =
+        super::server_history::plain_restore_write(vault.path(), &note, b"old", &hash_hex(current))
+            .unwrap();
+    assert_eq!(std::fs::read(&note).unwrap(), b"saved outside\n");
+    assert!(!written);
+}

@@ -1551,6 +1551,10 @@ pub fn read_snapshot_text(vault: &Path, id: &str) -> Result<SnapshotText, Histor
 }
 
 #[cfg(test)]
+#[path = "history_restore_tests.rs"]
+mod restore_tests;
+
+#[cfg(test)]
 #[path = "history_batch_tests.rs"]
 mod batch_tests;
 

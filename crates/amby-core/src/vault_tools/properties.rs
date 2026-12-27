@@ -556,6 +556,49 @@ pub fn reorder(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::atomic_fs::{clear_atomic_write_failure, inject_nth_atomic_write_failure};
+    use crate::property_groups::testkit::{fx, id};
+
+    /// Whatever write fails, a refused `prop set` of a new property leaves the note as it was.
+    #[test]
+    fn a_refused_set_of_a_new_property_does_not_change_the_note() {
+        for value in [
+            serde_json::json!("3"),
+            serde_json::json!("done"),
+            serde_json::json!(["a", "b"]),
+        ] {
+            let mut refused = 0;
+            for nth in 1..=10 {
+                let fx = fx();
+                let note = id(1);
+                fx.note(&note, "N.md", "title: N\n");
+                let before = fx.read("N.md");
+                let request = SetProperty {
+                    path: "N.md".into(),
+                    name: "pp".into(),
+                    value: value.clone(),
+                    property_type: None,
+                };
+                inject_nth_atomic_write_failure(nth, false);
+                let result = set(
+                    &fx.conn,
+                    &fx.vault,
+                    &fx.vault,
+                    &SelfWriteTracker::default(),
+                    &request,
+                );
+                clear_atomic_write_failure();
+                match result {
+                    Ok(_) => assert!(!fx.read("N.md").contains("pp: ''")),
+                    Err(error) => {
+                        refused += 1;
+                        assert_eq!(fx.read("N.md"), before, "write {nth}, {value}: {error}");
+                    }
+                }
+            }
+            assert!(refused > 0);
+        }
+    }
 
     #[test]
     fn the_kind_of_a_refusal_decides_the_code_and_not_the_name_in_it() {

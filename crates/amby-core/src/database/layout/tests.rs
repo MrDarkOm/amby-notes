@@ -227,3 +227,39 @@ fn the_benchmark_fixture_has_the_current_layout_and_its_values_are_read() {
         assert_eq!(values, expected_values, "{properties} properties");
     }
 }
+
+#[test]
+fn a_manifest_changed_at_the_write_is_kept_and_the_upgrade_can_run_again() {
+    let fixture = Fixture::new();
+    let vault = fixture.0.clone();
+    let path = vault.join("Db/Db.json");
+    let mut changed: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    changed["name"] = json!("Renamed meanwhile");
+    let changed = serde_json::to_vec(&changed).unwrap();
+    let (target, bytes) = (path.clone(), changed.clone());
+    crate::atomic_fs::before_replacing(&path, move || fs::write(target, bytes).unwrap());
+    let result = upgrade(&vault);
+    assert_eq!(fs::read(&path).unwrap(), changed);
+    assert!(result.is_err());
+    assert!(!vault
+        .join("Db/assets/01J00000000000000000000002/a.png")
+        .exists());
+    assert_eq!(upgrade(&vault).unwrap().pending_databases, 0);
+    let manifest = parse_manifest(&fs::read(&path).unwrap()).unwrap().value;
+    assert_eq!(manifest.name, "Renamed meanwhile");
+}
+
+#[test]
+fn the_manifest_is_written_under_the_text_lock() {
+    let fixture = Fixture::new();
+    let path = fixture.0.join("Db/Db.json");
+    let free = std::rc::Rc::new(std::cell::Cell::new(None));
+    let (seen, vault) = (free.clone(), fixture.0.clone());
+    crate::atomic_fs::before_replacing(&path, move || {
+        seen.set(Some(
+            crate::paths::try_lock_text_write(&vault).unwrap().is_some(),
+        ));
+    });
+    upgrade(&fixture.0).unwrap();
+    assert_eq!(free.get(), Some(false));
+}
