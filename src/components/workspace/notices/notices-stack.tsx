@@ -23,7 +23,7 @@ import { useNoteNoticesStore } from "../note-notices/use-note-notices-store"
 import { useSyncNoticesStore } from "../sync/use-sync-notices-store"
 import type { CentreEntry } from "./centre-entries"
 import { NoticeLevelIcon, NoticeShell } from "./notice-level"
-import { noticeCalmClass } from "./notice-look"
+import { NOTICE_CALM_CLASS } from "./notice-look"
 import { requestOpenNote } from "./note-open-request"
 import { canRestore, restoreFromJournal, type RestoreOutcome } from "./restore-from-journal"
 import { canUndo, undoFromJournal } from "../file-actions/undo-operation"
@@ -294,10 +294,7 @@ function JournalRow({ entry, leave }: { entry: JournalEntry; leave: () => void }
     <li
       data-testid="notices-journal-entry"
       data-level={entry.level}
-      className={cn(
-        noticeCalmClass(entry.level),
-        "flex items-start gap-2 rounded-md px-2.5 py-1.5",
-      )}
+      className={cn(NOTICE_CALM_CLASS, "flex items-start gap-2 rounded-md px-2.5 py-1.5")}
     >
       <NoticeLevelIcon level={entry.level} className="mt-0.5 size-3.5 shrink-0" />
       <div className="min-w-0 flex-1">

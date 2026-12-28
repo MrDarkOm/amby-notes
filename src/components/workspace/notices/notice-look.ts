@@ -16,7 +16,6 @@ export const NOTICE_LOOK: Record<
     icon: string
     frame: string
     dot: string
-    stripe: string
   }
 > = {
   danger: {
@@ -24,35 +23,30 @@ export const NOTICE_LOOK: Record<
     icon: "text-danger-fg",
     frame: "bg-danger-soft border-danger-line",
     dot: "bg-danger-fg",
-    stripe: "border-l-danger-fg",
   },
   decision: {
     Icon: TriangleAlert,
     icon: "text-decision-fg",
     frame: "bg-decision-soft border-decision-line",
     dot: "bg-decision-fg",
-    stripe: "border-l-decision-fg",
   },
   warning: {
     Icon: CircleAlert,
     icon: "text-warning-fg",
     frame: "bg-warning-soft border-warning-line",
     dot: "bg-warning-fg",
-    stripe: "border-l-warning-fg",
   },
   info: {
     Icon: Info,
     icon: "text-info-fg",
     frame: "bg-info-soft border-info-line",
     dot: "bg-info-fg",
-    stripe: "border-l-info-fg",
   },
   success: {
     Icon: CircleCheck,
     icon: "text-success-fg",
     frame: "bg-success-soft border-success-line",
     dot: "bg-success-fg",
-    stripe: "border-l-success-fg",
   },
 }
 
@@ -70,13 +64,10 @@ export function noticeFrameClass(level: NoticeLevel): string {
 }
 
 /**
- * The calm look of a card (docs/notices.md, section 11): an ordinary surface with a thin neutral frame and a stripe
- * of the colour of the level on the left. No fill and no coloured frame; the level is said by the stripe and
- * the icon. The one place that says it, for the cards of the stack, the toasts and the lines of the journal.
+ * The calm look of a card (docs/notices.md, section 11): an ordinary surface with a thin neutral frame. No
+ * fill, no coloured frame and no stripe on a side; the level is said by the icon alone. The one place that says it, for the cards of the stack, the toasts and the lines of the journal.
  */
-export function noticeCalmClass(level: NoticeLevel): string {
-  return `border border-line/70 bg-surface-raised border-l-[3px] ${NOTICE_LOOK[level].stripe}`
-}
+export const NOTICE_CALM_CLASS = "border border-line/70 bg-surface-raised"
 
 /**
  * Whether a notice of this level opens the stack of a note by itself: only a danger and a decision do

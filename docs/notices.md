@@ -248,7 +248,7 @@ confirmLabel, destructive })` from [confirm.ts](../src/lib/confirm.ts) returns `
   comes with a triangle.
 - One shared component draws the level (color, icon, role) for the card, the centre entry, the toast, and the line
   under an element.
-- **A calm look** for stack cards, toasts, and journal rows: a plain surface, a thin neutral border, a colored strip on the left, and a colored level icon. No color fill and no colored borders (note cards still keep a colored border for now). One primary button per card.
+- **A calm look** for stack cards, toasts, and journal rows: a plain surface, a thin neutral border, and a colored level icon. No color fill, no colored borders and no colored strip on a side (owner's decision, 2026-12-28) (note cards still keep a colored border for now). One primary button per card.
 - **A note name next to a verb** with gender or number goes with the word "note": «Заметка «Дневник» не сохранилась» (The note "Дневник" was not saved), not ««Дневник» не сохранилась»; a test enforces this.
 - For screen readers: `danger` — `role="alert"`, everything else — `role="status"`.
 - Only the confirmation window takes focus. Animations respect `prefers-reduced-motion`.

@@ -3,7 +3,7 @@
 Where things are. How they work, the rules and the traps: [details](details/MAP.md).
 
 The notices of the application outside the strip of a note (docs/notices.md, sections 2–6 and 12). The look of a
-level (icon, role, colours) is shared by every place: [notice-level.tsx](notice-level.tsx), [notice-look.ts](notice-look.ts). The cards of the stack, the toasts and the lines of the journal are calm (`variant="calm"`, `noticeCalmClass`): an ordinary surface, a neutral frame, a stripe and an icon of the colour of the level; the cards of a note keep the tinted frame.
+level (icon, role, colours) is shared by every place: [notice-level.tsx](notice-level.tsx), [notice-look.ts](notice-look.ts). The cards of the stack, the toasts and the lines of the journal are calm (`variant="calm"`, `NOTICE_CALM_CLASS`): an ordinary surface, a neutral frame and an icon of the colour of the level, never a coloured stripe; the cards of a note keep the tinted frame.
 The strip of a note: [note-notices map](../note-notices/MAP.md). The sync side that feeds the centre: [sync map](../sync/MAP.md).
 
 - **The stack of cards beside the bell: "Needs a decision", "Attention", "Earlier" (the journal); a card leads to where it is decided** — [notices-stack.tsx](notices-stack.tsx); open or closed: [use-notices-stack-store.ts](../../../lib/notices/use-notices-stack-store.ts) (the bell is the action `notices` of [panel-definitions.tsx](../panel-definitions.tsx); a click away and Escape close it, the focus goes back to the bell); the place beside the bell: [use-bell-anchor.ts](use-bell-anchor.ts)

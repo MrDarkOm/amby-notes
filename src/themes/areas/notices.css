@@ -5,5 +5,5 @@
   border-radius: 0.5rem;
 }
 
-/* The stripe and the tint of a card come from its level (notices/notice-level.tsx), not from whether it
-   opens the stack by itself. */
+/* The tint of a card comes from its level (notices/notice-level.tsx), not from whether it opens the
+   stack by itself. */
