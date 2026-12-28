@@ -652,6 +652,7 @@ Restart the dev server to change the checkout list, entry paths, or manifest dec
 ```
 
 - **Required fields:** `id`, `name`, `version` (strict SemVer, e.g. `1.0.0`), `minAppVersion` (strict SemVer), `apiVersion` (must be `1`), `author`, `description`.
+- **Beta and Dev builds of Amby** count as the version they lead to: `0.1.11-dev.1` accepts `minAppVersion` `0.1.11`. A limit that names a prerelease, such as `0.1.11-beta.2`, is compared exactly.
 - **Optional fields:** `maxAppVersion` (strict SemVer), `authorUrl` (`http://` or `https://`), and the `tokens` map described below.
 - **Reserved IDs:** built-in module IDs and the `amby.` prefix are reserved and refused for third-party plugins.
 - **API compatibility:** Obsidian plugins are not compatible with Amby; manifests missing `apiVersion` are refused with a clear message.

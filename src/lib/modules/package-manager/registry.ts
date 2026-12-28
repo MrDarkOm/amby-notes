@@ -17,6 +17,7 @@ import type {
 } from "./types"
 import {
   PLUGIN_API_VERSION,
+  compareAppVersion,
   compareSemver,
   isStrictSemver,
   isValidPackageModuleId,
@@ -197,10 +198,10 @@ export function selectCompatiblePluginVersion(
         typeof manifest.apiVersion === "number" &&
         Number.isInteger(manifest.apiVersion) &&
         manifest.apiVersion === supportedApiVersion
-      const minOk = compareSemver(appVersion, manifest.minAppVersion) >= 0
+      const minOk = compareAppVersion(appVersion, manifest.minAppVersion) >= 0
       const maxOk =
         manifest.maxAppVersion === undefined ||
-        compareSemver(appVersion, manifest.maxAppVersion) <= 0
+        compareAppVersion(appVersion, manifest.maxAppVersion) <= 0
 
       if (apiOk && minOk && maxOk) {
         return {
@@ -228,7 +229,7 @@ export function selectCompatiblePluginVersion(
     ) {
       continue
     }
-    if (compareSemver(appVersion, minAppVersion) >= 0) {
+    if (compareAppVersion(appVersion, minAppVersion) >= 0) {
       compatible.push({ version: pluginVersion, minAppVersion })
     }
   }
