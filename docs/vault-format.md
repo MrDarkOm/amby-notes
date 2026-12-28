@@ -530,9 +530,14 @@ the CLI request under its mutation gate. Structural publication uses
 publication. A pending structural journal also defers sync passes and text
 saves for that vault. Amby records planned moves and rewrites in
 `.amby/recovery/cli/structural.json` with a version. A small sidecar tracks the current step. Recovery
-recognizes a published step by its expected bytes or tree fingerprint and
-continues from the cursor. If actual contents match neither recorded state,
-recovery keeps the journal and the current files for inspection.
+recognizes a published step by its expected bytes or its new place and
+continues from the cursor. A rewrite step also names its rule (`rule`: old and new link
+texts, the title, the database name; optional, versions 1 and 2 without it stay valid).
+A note saved by another program since the plan gets the same change in the text it holds
+now, and a note deleted meanwhile is skipped. If the first move cannot run and the item is
+still only in its old place, nothing has happened: Amby drops the journal and refuses the
+operation. In other cases where the contents match no recorded state, such as a journal
+without a rule, recovery keeps the journal and the current files for inspection.
 
 ## External changes
 

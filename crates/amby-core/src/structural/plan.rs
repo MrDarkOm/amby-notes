@@ -2,10 +2,11 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 
 use super::journal::{self, Step};
+use super::rewrite_rule::RewriteRule;
 use super::{Operation, Outcome};
 use crate::index::read_only::ReadVault;
 use crate::model::{FsMutationResult, PathChange};
-use crate::{archive, bundle, durable, frontmatter, paths};
+use crate::{archive, bundle, durable, paths};
 
 pub(super) fn prepare(
     root: &Path,
@@ -160,13 +161,13 @@ fn relocate(
                 let before = journal::read_text(&manifest)
                     .map_err(|_| "unavailable")?
                     .ok_or("mutationConflict")?;
-                if let Some(after) = bundle::render_manifest_name(before.as_bytes(), destination)
-                    .map_err(|_| "unavailable")?
-                {
+                let rule = RewriteRule::for_manifest(destination);
+                if let Some(after) = rule.render(&manifest, &before) {
                     steps.push(Step::Rewrite {
                         path: relative(root, Path::new(&change.new_path))?,
                         before,
                         after,
+                        rule: Some(rule),
                         snapshot: ulid::Ulid::generate().to_string(),
                     });
                 }
@@ -237,44 +238,32 @@ fn append_rewrites(
         let before = journal::read_text(&source)
             .map_err(|_| "unavailable")?
             .ok_or("mutationConflict")?;
-        let Some(after) = crate::index::refactor::render_rewrite(&rewrite, &before) else {
-            continue;
-        };
-        if before != after {
-            writes.insert(rewrite.source_path, (before, after));
-        }
+        let path = rewrite.source_path.clone();
+        writes.insert(path, (before, RewriteRule::for_links(rewrite)));
     }
     // Update the explicit Amby title of a renamed page without reserializing YAML.
     if let (Some(name), Some(old)) = (new_name, old_paths.get(primary)) {
         if crate::vault::scan::is_markdown(primary) {
-            let (before, after) = if let Some(pair) = writes.remove(primary) {
+            let (before, rule) = if let Some(pair) = writes.remove(primary) {
                 pair
             } else {
                 let text = journal::read_text(old)
                     .map_err(|_| "unavailable")?
                     .ok_or("mutationConflict")?;
-                (text.clone(), text)
+                (text, RewriteRule::default())
             };
-            let next = if frontmatter::parse_markdown(&after).display_title.is_some() {
-                frontmatter::replace_yaml_binding_lossless(
-                    &after,
-                    frontmatter::AMBY_TITLE_FIELD,
-                    &name.into(),
-                )
-                .unwrap_or(after)
-            } else {
-                after
-            };
-            if before != next {
-                writes.insert(primary.to_owned(), (before, next));
-            }
+            writes.insert(primary.to_owned(), (before, rule.with_title(name)));
         }
     }
-    for (path, (before, after)) in writes {
+    for (path, (before, rule)) in writes {
+        let Some(after) = rule.render(&path, &before) else {
+            continue;
+        };
         steps.push(Step::Rewrite {
             path: relative(root, &path)?,
             before,
             after,
+            rule: Some(rule),
             snapshot: ulid::Ulid::generate().to_string(),
         });
     }

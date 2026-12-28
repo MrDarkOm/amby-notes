@@ -10,12 +10,13 @@ use sha2::{Digest, Sha256};
 use unicode_normalization::UnicodeNormalization;
 use walkdir::WalkDir;
 
-use crate::file_error::FileError;
 use crate::{atomic_fs, durable, history};
 
 #[path = "journal_error.rs"]
 mod error;
 pub(super) use error::JournalError;
+
+use super::rewrite_rule::RewriteRule;
 
 const RELATIVE: &str = ".amby/recovery/cli/structural.json";
 const CURSOR: &str = ".amby/recovery/cli/cursor";
@@ -35,6 +36,10 @@ pub(super) enum Step {
         before: String,
         after: String,
         snapshot: String,
+        /// Makes the same change in a text saved since the plan. Journals of older versions have
+        /// none.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        rule: Option<RewriteRule>,
     },
     ArchiveRecord {
         path: String,
@@ -125,7 +130,13 @@ pub(super) fn start(root: &Path, steps: Vec<Step>) -> Result<(), &'static str> {
     remove_if_present(&cursor).map_err(|_| "unavailable")?;
     durable::create_new(&destination, &bytes, "structural journal").map_err(|_| "unavailable")?;
     sync_path_parents(root, &destination).map_err(|_| "recoveryRequired")?;
-    complete(root, &destination, journal).map_err(|_| "recoveryRequired")
+    complete(root, &destination, journal).map_err(|error| match error {
+        JournalError::Cancelled(cause) if matches!(*cause, JournalError::MovePathsChanged) => {
+            "mutationConflict"
+        }
+        JournalError::Cancelled(_) => "unavailable",
+        _ => "recoveryRequired",
+    })
 }
 
 pub(super) fn recover(root: &Path) -> Result<bool, JournalError> {
@@ -146,8 +157,11 @@ pub(super) fn recover(root: &Path) -> Result<bool, JournalError> {
     }
     let journal: Journal = serde_json::from_slice(&bytes).map_err(|_| JournalError::Invalid)?;
     validate(&journal)?;
-    complete(root, &journal_path, journal)?;
-    Ok(true)
+    match complete(root, &journal_path, journal) {
+        // The operation is gone as if it never began: there is nothing left to recover.
+        Ok(()) | Err(JournalError::Cancelled(_)) => Ok(true),
+        Err(error) => Err(error),
+    }
 }
 
 fn cursor_path(root: &Path) -> Result<PathBuf, JournalError> {
@@ -185,16 +199,35 @@ fn complete(root: &Path, journal_path: &Path, journal: Journal) -> Result<(), Jo
     let cursor_path = cursor_path(root)?;
     let next = read_cursor(&cursor_path, journal.steps.len())?;
     for (index, step) in journal.steps.iter().enumerate().skip(next) {
-        apply(root, step)?;
+        if let Err(error) = apply(root, step, index == 0) {
+            if index == 0 && is_untouched(root, step) {
+                close(journal_path, &cursor_path)?;
+                return Err(JournalError::Cancelled(Box::new(error)));
+            }
+            return Err(error);
+        }
         atomic_fs::atomic_write_bytes(&cursor_path, (index + 1).to_string().as_bytes())?;
     }
+    close(journal_path, &cursor_path)
+}
+
+/// The item is still in its old place only, so nothing of the operation has happened.
+fn is_untouched(root: &Path, first: &Step) -> bool {
+    let Step::Move { from, to, .. } = first else {
+        return false;
+    };
+    let exists = |relative: &str| guarded(root, relative).and_then(|path| exact_exists(&path));
+    matches!((exists(from), exists(to)), (Ok(true), Ok(false)))
+}
+
+fn close(journal_path: &Path, cursor_path: &Path) -> Result<(), JournalError> {
     fs::remove_file(journal_path)?;
     durable::sync_directory(
         journal_path
             .parent()
             .ok_or(JournalError::MissingJournalParent)?,
     )?;
-    remove_if_present(&cursor_path)
+    remove_if_present(cursor_path)
 }
 
 pub(super) fn visible(relative: &str) -> bool {
@@ -243,6 +276,7 @@ fn validate(journal: &Journal) -> Result<(), JournalError> {
                 before,
                 after,
                 snapshot,
+                ..
             } => {
                 refactor_path(path)
                     && snapshot.parse::<ulid::Ulid>().is_ok()
@@ -299,18 +333,21 @@ fn sync_path_parents(root: &Path, path: &Path) -> Result<(), JournalError> {
     Ok(())
 }
 
-fn apply(root: &Path, step: &Step) -> Result<(), JournalError> {
+/// `first`: nothing has happened yet, so an item that is not as planned can still be left alone.
+/// Later the operation only goes forward and an item is moved with the text it holds now.
+fn apply(root: &Path, step: &Step, first: bool) -> Result<(), JournalError> {
     match step {
         Step::Move { from, to, digest } => {
             let from = guarded(root, from)?;
             let to = guarded(root, to)?;
             match (exact_exists(&from)?, exact_exists(&to)?) {
-                (true, false) if fingerprint(&from)? == *digest => {
+                (true, false) if !first || fingerprint(&from)? == *digest => {
                     let parent = to.parent().ok_or(JournalError::MissingDestinationParent)?;
                     fs::create_dir_all(parent)?;
-                    atomic_fs::rename_no_replace_strict(&from, &to)?;
+                    atomic_fs::rename_no_replace(&from, &to)?;
                 }
-                (false, true) if fingerprint(&to)? == *digest => {}
+                // Moved before a stop; it may have been edited in its new place since.
+                (false, true) => {}
                 _ => return Err(JournalError::MovePathsChanged),
             }
             sync_path_parents(root, &to)?;
@@ -323,36 +360,12 @@ fn apply(root: &Path, step: &Step) -> Result<(), JournalError> {
             before,
             after,
             snapshot,
+            rule,
         } => {
             let path = guarded(root, path)?;
-            let current = read_text(&path)?;
-            if current.as_deref() == Some(after) {
-                return Ok(durable::sync_directory(
-                    path.parent().ok_or(JournalError::MissingRewriteParent)?,
-                )?);
-            }
-            if current.as_deref() != Some(before) {
-                return Err(JournalError::RewriteSourceChanged);
-            }
-            let snapshot = snapshot.parse::<ulid::Ulid>()?;
-            history::snapshot_before_structural_write(root, &path, after.as_bytes(), snapshot)?;
-            let unchanged = || {
-                if read_text(&path)
-                    .map_err(|error| FileError::failed(error.to_string()))?
-                    .as_deref()
-                    == Some(before)
-                {
-                    Ok(())
-                } else {
-                    Err(FileError::failed(
-                        JournalError::ChangedBeforePublication.to_string(),
-                    ))
-                }
-            };
-            Ok(atomic_fs::atomic_write_bytes_checked(
-                &path,
-                after.as_bytes(),
-                unchanged,
+            rewrite(root, &path, before, after, snapshot, rule.as_ref())?;
+            Ok(durable::sync_directory(
+                path.parent().ok_or(JournalError::MissingRewriteParent)?,
             )?)
         }
         Step::ArchiveRecord {
@@ -410,6 +423,62 @@ fn apply(root: &Path, step: &Step) -> Result<(), JournalError> {
             Ok(())
         }
     }
+}
+
+/// How often a note is rewritten again when a program that does not know the text lock saves it
+/// meanwhile.
+const REWRITE_ATTEMPTS: usize = 8;
+
+/// Publishes the planned text over the one it was made from. A note that holds another text by now
+/// gets the same change in that text, so what came in stays. The caller holds the text lock.
+fn rewrite(
+    root: &Path,
+    path: &Path,
+    before: &str,
+    after: &str,
+    snapshot: &str,
+    rule: Option<&RewriteRule>,
+) -> Result<(), JournalError> {
+    let planned = snapshot.parse::<ulid::Ulid>()?;
+    for _ in 0..REWRITE_ATTEMPTS {
+        let current = match (read_text(path), rule) {
+            // Deleted meanwhile, or no longer text: no links to change.
+            (Ok(None), Some(_)) => return Ok(()),
+            (Err(JournalError::Io(error)), Some(_))
+                if error.kind() == std::io::ErrorKind::InvalidData =>
+            {
+                return Ok(());
+            }
+            (Ok(Some(current)), _) => current,
+            (Ok(None), None) => return Err(JournalError::RewriteSourceChanged),
+            (Err(error), _) => return Err(error),
+        };
+        if current == after {
+            return Ok(());
+        }
+        let (next, version) = if current == before {
+            (after.to_owned(), planned)
+        } else {
+            let rule = rule.ok_or(JournalError::RewriteSourceChanged)?;
+            match rule.render_again(path, &current) {
+                Some(next) => (next, ulid::Ulid::generate()),
+                None => return Ok(()),
+            }
+        };
+        history::snapshot_before_structural_write(root, path, next.as_bytes(), version)?;
+        match atomic_fs::replace_checked(
+            Some(root),
+            path,
+            Some(current.as_bytes()),
+            next.as_bytes(),
+            || Ok(()),
+        ) {
+            Ok(()) => return Ok(()),
+            Err(atomic_fs::ReplaceError::Changed) => {}
+            Err(atomic_fs::ReplaceError::Failed(error)) => return Err(error.into()),
+        }
+    }
+    Err(JournalError::ChangedBeforePublication)
 }
 
 pub(super) fn read_text(path: &Path) -> Result<Option<String>, JournalError> {
@@ -562,6 +631,7 @@ mod tests {
             before: "Body\r\n".into(),
             after: "Updated\r\n".into(),
             snapshot: ulid::Ulid::generate().to_string(),
+            rule: None,
         });
         let record = Journal { version: 1, steps };
         durable::create_new(
@@ -570,7 +640,7 @@ mod tests {
             "test journal",
         )
         .unwrap();
-        apply(root, &record.steps[0]).unwrap();
+        apply(root, &record.steps[0], true).unwrap();
         record
     }
 
@@ -651,6 +721,7 @@ mod tests {
             before: "External".into(),
             after: "Overwritten".into(),
             snapshot: ulid::Ulid::generate().to_string(),
+            rule: None,
         });
         atomic_fs::atomic_write_bytes(&path(&vault.0).unwrap(), &packed(&record).unwrap()).unwrap();
         assert!(recover(&vault.0)

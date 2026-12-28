@@ -93,6 +93,7 @@ fn a_changed_vault_is_refused_with_the_same_sentences() {
             before: "old".into(),
             after: "new".into(),
             snapshot: ulid::Ulid::generate().to_string(),
+            rule: None,
         }],
     );
     vault.write("A.md", "someone else's");

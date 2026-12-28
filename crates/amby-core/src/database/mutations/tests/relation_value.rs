@@ -841,3 +841,49 @@ fn a_relation_that_cannot_take_the_text_lock_leaves_no_journal() {
     update_database_relation_value(&fixture.vault, &fixture.watcher, &request, None).unwrap();
     let _ = fs::remove_dir_all(fixture.vault);
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+fn a_note_saved_at_the_instant_of_a_relation_write_is_not_lost() {
+    for which in ["source", "target"] {
+        let fixture = relation_fixture();
+        let (path, original) = match which {
+            "source" => (&fixture.source_note_path, fixture.source_bytes.clone()),
+            _ => (
+                &fixture.target_note_path,
+                fs::read(&fixture.target_note_path).unwrap(),
+            ),
+        };
+        let mut outside = original;
+        outside.extend_from_slice(b"Outside\n");
+        let (file, bytes) = (path.clone(), outside.clone());
+        crate::atomic_fs::before_swapping(&path.canonicalize().unwrap(), move || {
+            fs::write(file, bytes).unwrap()
+        });
+        let refusal = update_database_relation_value(
+            &fixture.vault,
+            &fixture.watcher,
+            &relation_request(
+                &fixture,
+                raw_revision(&fixture.source_bytes),
+                vec![fixture.target_note_id.clone()],
+            ),
+            None,
+        )
+        .unwrap_err();
+        assert_eq!(
+            refusal.reason,
+            crate::database::failure::FailureReason::RolledBack
+                .combine(crate::database::failure::FailureReason::RevisionConflict),
+            "{which}"
+        );
+        assert_eq!(fs::read(path).unwrap(), outside, "{which}");
+        if which == "target" {
+            assert_eq!(
+                fs::read(&fixture.source_note_path).unwrap(),
+                fixture.source_bytes
+            );
+        }
+        let _ = fs::remove_dir_all(&fixture.vault);
+    }
+}

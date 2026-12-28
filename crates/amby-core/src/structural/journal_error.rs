@@ -37,6 +37,8 @@ pub(in crate::structural) enum JournalError {
     SnapshotId(ulid::DecodeError),
     /// The path guards, the atomic writes, history and the sidecar files still report a sentence.
     Helper(String),
+    /// The first step could not run and nothing was changed, so the journal was dropped.
+    Cancelled(Box<JournalError>),
 }
 
 impl fmt::Display for JournalError {
@@ -71,6 +73,7 @@ impl fmt::Display for JournalError {
             Self::OutsideTree(error) => return error.fmt(f),
             Self::SnapshotId(error) => return error.fmt(f),
             Self::Helper(sentence) => sentence,
+            Self::Cancelled(cause) => return cause.fmt(f),
         };
         f.write_str(sentence)
     }

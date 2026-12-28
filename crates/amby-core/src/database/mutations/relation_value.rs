@@ -554,8 +554,10 @@ fn run_relation_value(
         written.push(planned);
         // The write helper reports a sentence; the refusal of the last check keeps its reason.
         let mut refused = None;
-        let published = crate::atomic_fs::atomic_write_bytes_checked(
+        let published = crate::atomic_fs::replace_checked(
+            Some(vault),
             &planned.path,
+            Some(&planned.pre_bytes),
             &planned.post_bytes,
             || {
                 journal
@@ -577,11 +579,19 @@ fn run_relation_value(
             },
         );
         if let Err(error) = published {
-            if refused.is_some() {
-                // The last check refused, so nothing was written and nothing is to be rolled back.
+            let changed = error == crate::atomic_fs::ReplaceError::Changed;
+            if refused.is_some() || changed {
+                // The note was refused or holds another program's save again, so nothing of ours is
+                // there and nothing is to be rolled back.
                 written.pop();
             }
-            write_err = Some(refused.unwrap_or_else(|| Refusal::storage(error)));
+            write_err = Some(refused.unwrap_or_else(|| match error {
+                crate::atomic_fs::ReplaceError::Changed => Refusal::new(
+                    FailureReason::RevisionConflict,
+                    "Relation record revision conflict",
+                ),
+                crate::atomic_fs::ReplaceError::Failed(error) => Refusal::storage(error),
+            }));
             break;
         }
         if let Err(error) = journal.applied(written.len() - 1) {

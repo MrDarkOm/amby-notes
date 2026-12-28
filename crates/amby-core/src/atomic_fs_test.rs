@@ -337,7 +337,7 @@ fn strict_rename_preserves_the_losing_source_when_publishers_race() {
             let (start, target) = (&start, &target);
             scope.spawn(move || {
                 start.wait();
-                rename_no_replace_strict(&from, target)
+                rename_no_replace(&from, target)
             })
         });
         writers.map(|writer| writer.join().unwrap())
@@ -514,11 +514,11 @@ fn old_android_api_never_reaches_the_syscall_but_still_refuses_to_replace() {
         a.exists() && !c.exists(),
         "the gate must not touch the files"
     );
-    let refused = rename_no_replace_strict(&a, &b).unwrap_err();
+    let refused = rename_no_replace(&a, &b).unwrap_err();
     assert_eq!(refused.kind(), std::io::ErrorKind::AlreadyExists);
     assert_eq!(fs::read_to_string(&a).unwrap(), "a");
     assert_eq!(fs::read_to_string(&b).unwrap(), "b");
-    rename_no_replace_strict(&a, &c).unwrap();
+    rename_no_replace(&a, &c).unwrap();
     assert!(!a.exists());
     assert_eq!(fs::read_to_string(&c).unwrap(), "a");
     FORCE_API_LEVEL.with(|level| level.set(None));
@@ -535,11 +535,7 @@ fn unsupported_exclusive_rename_falls_back_without_replacing_or_losing_bytes() {
     let folder = dir.join("folder");
     fs::create_dir(&folder).unwrap();
     FORCE_RENAME_UNSUPPORTED.with(|forced| forced.set(true));
-    for result in [
-        rename_no_replace_strict(&a, &b),
-        rename_no_replace(&a, &b),
-        rename_no_replace(&a, &folder),
-    ] {
+    for result in [rename_no_replace(&a, &b), rename_no_replace(&a, &folder)] {
         assert_eq!(
             result.unwrap_err().kind(),
             std::io::ErrorKind::AlreadyExists
@@ -548,7 +544,7 @@ fn unsupported_exclusive_rename_falls_back_without_replacing_or_losing_bytes() {
     assert_eq!(fs::read_to_string(&a).unwrap(), "a");
     assert_eq!(fs::read_to_string(&b).unwrap(), "b");
     assert!(folder.is_dir());
-    rename_no_replace_strict(&a, &c).unwrap();
+    rename_no_replace(&a, &c).unwrap();
     assert!(!a.exists());
     assert_eq!(fs::read_to_string(&c).unwrap(), "a");
     FORCE_RENAME_UNSUPPORTED.with(|forced| forced.set(false));
@@ -564,7 +560,7 @@ fn unsupported_exclusive_rename_keeps_the_inode_of_a_moved_file() {
     fs::write(&a, "payload").unwrap();
     let inode = fs::metadata(&a).unwrap().ino();
     FORCE_RENAME_UNSUPPORTED.with(|forced| forced.set(true));
-    rename_no_replace_strict(&a, &c).unwrap();
+    rename_no_replace(&a, &c).unwrap();
     FORCE_RENAME_UNSUPPORTED.with(|forced| forced.set(false));
     assert_eq!(fs::metadata(&c).unwrap().ino(), inode);
     fs::remove_dir_all(dir).unwrap();

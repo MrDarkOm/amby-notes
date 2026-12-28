@@ -119,6 +119,12 @@ pub fn before_replacing(path: &Path, hook: impl FnOnce() + 'static) {
     BEFORE_REPLACE.with(|slot| *slot.borrow_mut() = Some((path.to_path_buf(), Box::new(hook))));
 }
 
+/// Like [`before_replacing`], but after the last check, right before the exchange itself.
+#[cfg(all(test, target_os = "macos"))]
+pub(crate) fn before_swapping(path: &Path, hook: impl FnOnce() + 'static) {
+    BEFORE_SWAP.with(|slot| *slot.borrow_mut() = Some((path.to_path_buf(), Box::new(hook))));
+}
+
 #[cfg(all(test, target_os = "macos"))]
 thread_local! {
     static BEFORE_SWAP: std::cell::RefCell<Option<BeforeReplaceHook>> = const { std::cell::RefCell::new(None) };
@@ -435,30 +441,6 @@ pub fn rename_no_replace(from: &Path, to: &Path) -> std::io::Result<()> {
         Err(error) if rename_flag_is_unsupported(&error) => rename_check_then_move(from, to),
         other => other,
     }
-}
-
-/// A journaled mutation wants the kernel's exclusive rename. Where the
-/// platform cannot offer it (Android below API 30, or a filesystem answering
-/// ENOSYS/EINVAL/ENOTSUP) Android alone degrades to "look, then rename":
-/// callers hold the vault publish/structural lock, so the remaining window is
-/// only a writer outside Amby. Other platforms still refuse.
-pub(crate) fn rename_no_replace_strict(from: &Path, to: &Path) -> std::io::Result<()> {
-    match rename_no_replace_kernel(from, to) {
-        Err(error) if rename_flag_is_unsupported(&error) && degrade_strict_rename() => {
-            rename_check_then_move(from, to)
-        }
-        other => other,
-    }
-}
-
-fn degrade_strict_rename() -> bool {
-    #[cfg(test)]
-    if FORCE_RENAME_UNSUPPORTED.with(|forced| forced.get())
-        || FORCE_API_LEVEL.with(|level| level.get()).is_some()
-    {
-        return true;
-    }
-    cfg!(target_os = "android")
 }
 
 /// Best available no-replace move without the kernel flag: refuse anything

@@ -3,6 +3,7 @@
 
 mod journal;
 mod plan;
+mod rewrite_rule;
 
 use std::fs::{File, TryLockError};
 use std::path::Path;
@@ -204,6 +205,9 @@ fn execute_with_scope(
     }
     Ok(outcome)
 }
+
+#[cfg(test)]
+mod outside_saves_tests;
 
 #[cfg(test)]
 mod tests {

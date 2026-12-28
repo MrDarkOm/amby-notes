@@ -51,10 +51,6 @@ fn set_before_plain_rollback(path: &Path, hook: impl FnOnce() + 'static) {
         .with(|slot| *slot.borrow_mut() = Some((path.to_path_buf(), Box::new(hook))));
 }
 
-fn set_before_swap(path: &Path, hook: impl FnOnce() + 'static) {
-    BEFORE_SWAP.with(|slot| *slot.borrow_mut() = Some((path.to_path_buf(), Box::new(hook))));
-}
-
 fn set_before_rollback_swap(path: &Path, hook: impl FnOnce() + 'static) {
     BEFORE_ROLLBACK_SWAP
         .with(|slot| *slot.borrow_mut() = Some((path.to_path_buf(), Box::new(hook))));
@@ -96,7 +92,7 @@ fn cli_edit_reports_a_conflict_after_the_final_comparison() {
     fs::write(&note, b"expected").unwrap();
     let edit = Edit::prepare(&vault, "Note.md", None, EditKind::Append, "ours").unwrap();
     let target = note.clone();
-    set_before_swap(&note, move || atomic_external_replace(&target, b"external"));
+    before_swapping(&note, move || atomic_external_replace(&target, b"external"));
     assert_eq!(edit.commit(&vault, None, false), Err("revisionConflict"));
     assert_eq!(fs::read(&note).unwrap(), b"external");
     assert_eq!(
@@ -113,7 +109,7 @@ fn replace_bytes_preserves_external_save_between_check_and_swap_and_conflicts() 
     fs::write(&note, b"expected").unwrap();
 
     let target = note.clone();
-    set_before_swap(&note, move || atomic_external_replace(&target, b"external"));
+    before_swapping(&note, move || atomic_external_replace(&target, b"external"));
     let result = replace_bytes(&vault, &note, b"expected", b"ours");
     clear_hooks();
 
@@ -134,7 +130,7 @@ fn replace_bytes_refuses_in_place_external_edit_between_check_and_swap() {
     fs::write(&note, b"expected").unwrap();
 
     let target = note.clone();
-    set_before_swap(&note, move || fs::write(&target, b"in-place-ext").unwrap());
+    before_swapping(&note, move || fs::write(&target, b"in-place-ext").unwrap());
     let result = replace_bytes(&vault, &note, b"expected", b"ours");
     clear_hooks();
 
@@ -155,7 +151,7 @@ fn replace_bytes_same_length_and_empty_races_are_caught() {
     fs::write(&note, b"aaaa").unwrap();
 
     let target = note.clone();
-    set_before_swap(&note, move || atomic_external_replace(&target, b"bbbb"));
+    before_swapping(&note, move || atomic_external_replace(&target, b"bbbb"));
     let result = replace_bytes(&vault, &note, b"aaaa", b"ours");
     clear_hooks();
     assert_eq!(result, Err(ReplaceError::Changed));
@@ -165,7 +161,7 @@ fn replace_bytes_same_length_and_empty_races_are_caught() {
     let empty = vault.join("Empty.md");
     fs::write(&empty, b"").unwrap();
     let target = empty.clone();
-    set_before_swap(&empty, move || atomic_external_replace(&target, b"x"));
+    before_swapping(&empty, move || atomic_external_replace(&target, b"x"));
     let result = replace_bytes(&vault, &empty, b"", b"ours");
     clear_hooks();
     assert_eq!(result, Err(ReplaceError::Changed));
@@ -182,7 +178,7 @@ fn replace_bytes_handles_delete_between_check_and_swap_without_recreating() {
     fs::write(&note, b"expected").unwrap();
 
     let target = note.clone();
-    set_before_swap(&note, move || fs::remove_file(&target).unwrap());
+    before_swapping(&note, move || fs::remove_file(&target).unwrap());
     let result = replace_bytes(&vault, &note, b"expected", b"ours");
     clear_hooks();
 
@@ -201,7 +197,7 @@ fn replace_bytes_double_race_keeps_second_external_save_in_history_and_fails() {
 
     let target1 = note.clone();
     let target2 = note.clone();
-    set_before_swap(&note, move || atomic_external_replace(&target1, b"ext-1"));
+    before_swapping(&note, move || atomic_external_replace(&target1, b"ext-1"));
     set_before_rollback_swap(&note, move || {
         assert_eq!(fs::read(&target2).unwrap(), b"ours");
         atomic_external_replace(&target2, b"ext-2");
@@ -223,7 +219,7 @@ fn rollback_keeps_a_second_external_save_equal_to_our_staged_bytes() {
     fs::write(&note, b"expected").unwrap();
     let first = note.clone();
     let second = note.clone();
-    set_before_swap(&note, move || atomic_external_replace(&first, b"outside"));
+    before_swapping(&note, move || atomic_external_replace(&first, b"outside"));
     set_before_rollback_swap(&note, move || atomic_external_replace(&second, b"ours"));
     assert!(replace_bytes(&vault, &note, b"expected", b"ours").is_err());
     assert_eq!(fs::read(&note).unwrap(), b"outside");
@@ -241,7 +237,7 @@ fn replace_bytes_double_race_keeps_temp_when_history_fails() {
 
     let target1 = note.clone();
     let target2 = note.clone();
-    set_before_swap(&note, move || atomic_external_replace(&target1, b"ext-1"));
+    before_swapping(&note, move || atomic_external_replace(&target1, b"ext-1"));
     set_before_rollback_swap(&note, move || atomic_external_replace(&target2, b"ext-2"));
     let result = replace_bytes(&vault, &note, b"expected", b"ours");
     clear_hooks();
@@ -261,7 +257,7 @@ fn replace_bytes_rollback_failure_never_deletes_displaced_temp() {
     fs::write(&note, b"expected").unwrap();
 
     let target = note.clone();
-    set_before_swap(&note, move || atomic_external_replace(&target, b"ext-1"));
+    before_swapping(&note, move || atomic_external_replace(&target, b"ext-1"));
     FORCE_ROLLBACK_SWAP_ERROR.with(|slot| slot.set(Some(libc::EIO)));
     let result = replace_bytes(&vault, &note, b"expected", b"ours");
     clear_hooks();
@@ -282,7 +278,7 @@ fn replace_bytes_rollback_non_regular_temp_is_never_deleted() {
 
     let target1 = note.clone();
     let target2 = note.clone();
-    set_before_swap(&note, move || atomic_external_replace(&target1, b"ext-1"));
+    before_swapping(&note, move || atomic_external_replace(&target1, b"ext-1"));
     set_before_rollback_swap(&note, move || {
         fs::remove_file(&target2).unwrap();
         fs::create_dir(&target2).unwrap();
@@ -318,7 +314,7 @@ fn replace_bytes_never_snapshots_service_hidden_non_md_or_special_files() {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(&path, b"expected").unwrap();
         let target = path.clone();
-        set_before_swap(&path, move || atomic_external_replace(&target, b"ext"));
+        before_swapping(&path, move || atomic_external_replace(&target, b"ext"));
         let result = replace_bytes(&vault, &path, b"expected", b"ours");
         clear_hooks();
         assert_eq!(result, Err(ReplaceError::Changed), "{rel}");
@@ -330,7 +326,7 @@ fn replace_bytes_never_snapshots_service_hidden_non_md_or_special_files() {
     let dir_note = vault.join("DirRace.md");
     fs::write(&dir_note, b"expected").unwrap();
     let target = dir_note.clone();
-    set_before_swap(&dir_note, move || {
+    before_swapping(&dir_note, move || {
         fs::remove_file(&target).unwrap();
         fs::create_dir(&target).unwrap();
         fs::write(target.join("child.txt"), b"dir-data").unwrap();
@@ -348,7 +344,7 @@ fn replace_bytes_never_snapshots_service_hidden_non_md_or_special_files() {
     fs::write(&sym_note, b"expected").unwrap();
     let target = sym_note.clone();
     let link_dest = outside.clone();
-    set_before_swap(&sym_note, move || {
+    before_swapping(&sym_note, move || {
         fs::remove_file(&target).unwrap();
         std::os::unix::fs::symlink(link_dest, &target).unwrap();
     });
@@ -365,7 +361,7 @@ fn replace_bytes_never_snapshots_service_hidden_non_md_or_special_files() {
     let fifo_note = vault.join("FifoRace.md");
     fs::write(&fifo_note, b"expected").unwrap();
     let target = fifo_note.clone();
-    set_before_swap(&fifo_note, move || {
+    before_swapping(&fifo_note, move || {
         fs::remove_file(&target).unwrap();
         let c = c_path(&target).unwrap();
         // SAFETY: c is a valid NUL-terminated path.
@@ -443,7 +439,7 @@ fn replace_unchanged_protects_external_save_and_keeps_double_race_temp() {
     fs::write(&note, b"expected").unwrap();
 
     let target = note.clone();
-    set_before_swap(&note, move || atomic_external_replace(&target, b"ext-1"));
+    before_swapping(&note, move || atomic_external_replace(&target, b"ext-1"));
     let result = replace_unchanged(&note, b"expected", b"ours");
     clear_hooks();
     assert_eq!(result, Err(ReplaceError::Changed));
@@ -453,7 +449,7 @@ fn replace_unchanged_protects_external_save_and_keeps_double_race_temp() {
     fs::write(&note, b"expected").unwrap();
     let target1 = note.clone();
     let target2 = note.clone();
-    set_before_swap(&note, move || atomic_external_replace(&target1, b"ext-1"));
+    before_swapping(&note, move || atomic_external_replace(&target1, b"ext-1"));
     set_before_rollback_swap(&note, move || atomic_external_replace(&target2, b"ext-2"));
     let result = replace_unchanged(&note, b"expected", b"ours");
     clear_hooks();
@@ -531,7 +527,7 @@ fn recovery_does_not_move_an_old_external_file_during_rollback() {
     let note = vault.join("Note.md");
     fs::write(&note, b"expected").unwrap();
     let target = note.clone();
-    set_before_swap(&note, move || {
+    before_swapping(&note, move || {
         atomic_external_replace(&target, b"external");
         fs::File::open(&target)
             .unwrap()
@@ -956,7 +952,7 @@ fn publish_with_outside_save(label: &str, no_exchange: bool) {
         FORCE_NO_EXCHANGE.with(|slot| slot.set(true));
         set_before_plain_rename(&note, save);
     } else {
-        set_before_swap(&note, save);
+        before_swapping(&note, save);
     }
     let result = publish_prepared_over(&vault, &temp, &note, Some(b"expected"));
     clear_hooks();
@@ -989,7 +985,7 @@ fn a_prepared_file_that_holds_another_programs_text_stays_when_putting_it_back_f
     fs::write(&note, b"expected").unwrap();
     fs::write(&temp, b"ours").unwrap();
     let target = note.clone();
-    set_before_swap(&note, move || fs::write(target, b"external").unwrap());
+    before_swapping(&note, move || fs::write(target, b"external").unwrap());
     FORCE_ROLLBACK_SWAP_ERROR.with(|slot| slot.set(Some(libc::EIO)));
     let result = publish_prepared_over(&vault, &temp, &note, Some(b"expected"));
     clear_hooks();

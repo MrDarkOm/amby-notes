@@ -3,15 +3,16 @@
 The `crates/amby-core/src/structural/` folder and the services that keep a change whole: the lock between the app
 and the CLI, journals, recovery, archive, trash and versions. Everything else of the core: [core map](../MAP.md).
 
-| File                                                                                                                                                                 | What is there                                                                     |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| [mod.rs](mod.rs), [plan.rs](plan.rs)                                                                                                                                 | Structural operations of the CLI: entry and lease; paths and link rewrites        |
-| [journal.rs](journal.rs), [journal_error.rs](journal_error.rs)                                                                                                       | Their journal and why it was not applied                                          |
-| [mod.rs](../cli_ipc/mod.rs), [desktop_launch.rs](../desktop_launch.rs)                                                                                               | Messages between the CLI and the app; launch arguments                            |
-| [durable.rs](../durable.rs), [atomic_fs.rs](../atomic_fs.rs), [self_write.rs](../self_write.rs)                                                                      | Parts of a journal; writing and renaming files; own writes told from foreign ones |
-| [staging_recovery.rs](../staging_recovery.rs), [recovery_issues.rs](../recovery_issues.rs), [recovery_quarantine.rs](../recovery_quarantine.rs)                      | Left staging files; unfinished journals; moving stuck ones aside                  |
-| [history.rs](../history.rs), [recovery.rs](../recovery.rs), [undo.rs](../undo.rs)                                                                                    | Versions of notes; drafts after a crash; exact undo                               |
-| [archive.rs](../archive.rs), [archive_migration.rs](../archive_migration.rs), [recycle_bin.rs](../recycle_bin.rs), [system_recycle_bin.rs](../system_recycle_bin.rs) | Archive, move of the old trash into it, service trash, system trash               |
+| File                                                                                                                                                                 | What is there                                                                       |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| [mod.rs](mod.rs), [plan.rs](plan.rs)                                                                                                                                 | Structural operations of the CLI: entry and lease; paths and link rewrites          |
+| [rewrite_rule.rs](rewrite_rule.rs)                                                                                                                                   | The change of links, title or name a journal step repeats in a text saved meanwhile |
+| [journal.rs](journal.rs), [journal_error.rs](journal_error.rs)                                                                                                       | Their journal and why it was not applied                                            |
+| [mod.rs](../cli_ipc/mod.rs), [desktop_launch.rs](../desktop_launch.rs)                                                                                               | Messages between the CLI and the app; launch arguments                              |
+| [durable.rs](../durable.rs), [atomic_fs.rs](../atomic_fs.rs), [self_write.rs](../self_write.rs)                                                                      | Parts of a journal; writing and renaming files; own writes told from foreign ones   |
+| [staging_recovery.rs](../staging_recovery.rs), [recovery_issues.rs](../recovery_issues.rs), [recovery_quarantine.rs](../recovery_quarantine.rs)                      | Left staging files; unfinished journals; moving stuck ones aside                    |
+| [history.rs](../history.rs), [recovery.rs](../recovery.rs), [undo.rs](../undo.rs)                                                                                    | Versions of notes; drafts after a crash; exact undo                                 |
+| [archive.rs](../archive.rs), [archive_migration.rs](../archive_migration.rs), [recycle_bin.rs](../recycle_bin.rs), [system_recycle_bin.rs](../system_recycle_bin.rs) | Archive, move of the old trash into it, service trash, system trash                 |
 
 ## Details
 

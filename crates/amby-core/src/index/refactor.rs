@@ -556,6 +556,28 @@ fn replace_outside_protected(text: &str, from: &str, to: &str) -> String {
 }
 
 pub(crate) fn render_rewrite(rewrite: &PlannedWikiRewrite, original: &str) -> Option<String> {
+    render_with(rewrite, original, |text, from, to| text.replace(from, to))
+}
+
+/// [`render_rewrite`] for a text that may be rewritten already. A new path can contain the old one
+/// (`A.md`, `Box/A.md`), so the new ones that are there stay as they are.
+pub(crate) fn render_rewrite_again(rewrite: &PlannedWikiRewrite, original: &str) -> Option<String> {
+    render_with(rewrite, original, |text, from, to| {
+        if !to.contains(from) {
+            return text.replace(from, to);
+        }
+        text.split(to)
+            .map(|part| part.replace(from, to))
+            .collect::<Vec<_>>()
+            .join(to)
+    })
+}
+
+fn render_with(
+    rewrite: &PlannedWikiRewrite,
+    original: &str,
+    replace_literal: impl Fn(&str, &str, &str) -> String,
+) -> Option<String> {
     let malformed = is_markdown(&rewrite.source_path)
         && frontmatter::parse_markdown(original)
             .frontmatter_status
@@ -574,7 +596,7 @@ pub(crate) fn render_rewrite(rewrite: &PlannedWikiRewrite, original: &str) -> Op
             replace_outside_protected(&next, &format!("[[{raw}]]"), &format!("[[{replacement}]]"));
     }
     for (raw, replacement) in &rewrite.literal_replacements {
-        next = next.replace(raw, replacement);
+        next = replace_literal(&next, raw, replacement);
     }
     Some(format!("{envelope}{next}"))
 }

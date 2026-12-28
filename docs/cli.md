@@ -768,8 +768,10 @@ the system trash cannot take the item, nothing is removed and the command return
 destination and rewritten paths. An interrupted operation resumes before the
 next structural write, through `amby recover`, or when the desktop opens the
 vault. When delegated to the desktop, `amby recover` resumes the structural
-journal. If a path changed during an interruption, recovery keeps the current
-files and the journal and returns `recoveryRequired`. If the desktop connection
+journal. A note edited meanwhile keeps its text and gets the new links in it. If the
+operation had not moved anything yet and cannot run, it is cancelled. If the recorded and
+the current places of a file contradict each other, recovery keeps the files and the
+journal and returns `recoveryRequired`. If the desktop connection
 is lost after dispatch, the CLI returns `desktopRequestInterrupted`. Check the
 vault before repeating the command.
 
