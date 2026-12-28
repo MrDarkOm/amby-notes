@@ -346,9 +346,9 @@ Production releases must still satisfy the macOS and Windows signing gates.
    create the annotated tag and push only that tag.
 3. The same full release gate and signing workflow validate the Dev tag on
    `origin/dev`, build all six updater targets, and publish a GitHub prerelease.
-   Windows x64 ships NSIS for Dev builds. The release body starts with a Dev
-   testing banner and downloads, followed by the pending notes in
-   `updates/upd_next.md`. A heading-only notes file is valid.
+   Windows x64 ships NSIS for Dev builds. The release body has a Dev testing banner, the downloads and a link to
+   the pending notes in `updates/upd_next.md` at that tag: the list of a whole cycle does
+   not fit into an environment variable on Windows. A heading-only notes file is valid.
 
 The workflow validates each tag against its channel's rule and the synchronized
 application version sources. Draft and prerelease GitHub releases are not used by the

@@ -289,6 +289,9 @@
 
 ## For developers
 
+- **Dependencies (Linux)** — `zbus` 5.19.1 fixes RUSTSEC-2026-0724. The unused half of keyring 3 is replaced by an empty crate, so the old `zbus` 4 is out of `Cargo.lock`.
+- **Dev builds** — the release page links to the list of changes instead of repeating it: the text of a whole cycle is too long for the Windows build.
+
 - **Database benchmark fixture** — it now writes the current database layout with values in the note headers. Older benchmark figures are not comparable; see `docs/performance-baseline.md`.
 - **Plugin trust documents** — The data-safety contract, the web access rules and the plugin guide now describe the model Amby uses: community plugins run without a sandbox after a warning and a one-time permission. They also separate the window policy from `api.network.fetch`, which Safe mode and disabling a plugin cancel.
 

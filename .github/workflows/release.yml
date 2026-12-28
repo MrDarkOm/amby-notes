@@ -280,7 +280,13 @@ jobs:
               -e "s|{{REPO}}|${GITHUB_REPOSITORY}|g" -e "s|{{TAG}}|${GITHUB_REF_NAME}|g" \
               -e "s|{{VERSION}}|${version}|g" updates/release-download.md
             echo
-            tail -n +2 "$notes"
+            if [[ "$GITHUB_REF_NAME" == *-dev.* ]]; then
+              # The pending list of a whole cycle is too long for an environment variable on
+              # Windows (32,767 characters), which is how the action below receives it.
+              echo "Everything changed since the last release: [full list](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_REF_NAME}/$notes)."
+            else
+              tail -n +2 "$notes"
+            fi
             echo "AMBY_RELEASE_NOTES"
           } >> "$GITHUB_OUTPUT"
 
