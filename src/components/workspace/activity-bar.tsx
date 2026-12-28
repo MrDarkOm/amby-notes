@@ -437,7 +437,7 @@ export function ActivityBar({
               // A button dropped below the last visible one goes before the first hidden one.
               data-activity-more={ids[0]}
               // Pressed by CSS: Motion turns Enter into a pointer press, which would close the menu.
-              className="amby-activity-button relative flex size-(--amby-dock-button-size) items-center justify-center rounded-md border border-transparent text-fg-muted transition-transform active:scale-88 hover:bg-surface-hover hover:text-fg data-[state=open]:bg-surface-hover data-[state=open]:text-fg"
+              className="amby-activity-button relative flex size-(--amby-dock-button-size) items-center justify-center rounded-md border border-transparent text-fg-muted active:scale-88 hover:bg-surface-hover hover:text-fg data-[state=open]:bg-surface-hover data-[state=open]:text-fg"
             >
               <Ellipsis className="size-4" />
             </IconButton>
