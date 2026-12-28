@@ -8,16 +8,22 @@ const localServer = () =>
 // Use a loopback address on a port outside the browser’s restricted list.
 const REMOTE = "https://127.0.0.1:49197"
 const REPORT_WAIT_MS = 500
+// A busy machine can report the refusal of a media address later than that.
+const EXPECTED_REPORT_WAIT_MS = 10_000
 
-/** The addresses the policy refused while `action` ran, with the directive that refused each. */
-async function refusals(action: () => unknown): Promise<Map<string, string>> {
+/** The addresses the policy refused while `action` ran, with the directive that refused each.
+ * With `expected`, waits until that address is refused, up to the longer limit. */
+async function refusals(action: () => unknown, expected?: string): Promise<Map<string, string>> {
   const found = new Map<string, string>()
   const listen = (event: SecurityPolicyViolationEvent) =>
     found.set(event.blockedURI, event.effectiveDirective)
   document.addEventListener("securitypolicyviolation", listen)
   try {
     await action()
-    await new Promise((resolve) => setTimeout(resolve, REPORT_WAIT_MS))
+    const end = performance.now() + (expected ? EXPECTED_REPORT_WAIT_MS : REPORT_WAIT_MS)
+    while (performance.now() < end && !(expected && refusedAt(found, expected))) {
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    }
   } finally {
     document.removeEventListener("securitypolicyviolation", listen)
   }
@@ -53,7 +59,7 @@ export const nativeCspCases: Array<{ name: string; run: () => Promise<void> }> =
       const plain = "http://127.0.0.2:49197/data"
       const refused = await refusals(() => {
         void fetch(plain, { signal: AbortSignal.timeout(2000) }).catch(() => undefined)
-      })
+      }, plain)
       if (!refusedAt(refused, plain)) throw new Error("Plain HTTP was not refused")
     },
   },
@@ -68,18 +74,21 @@ export const nativeCspCases: Array<{ name: string; run: () => Promise<void> }> =
           const found = await refusals(() => {
             holder.innerHTML = html(address)
             holder.querySelector<HTMLMediaElement>("video,audio")?.load()
-          })
+          }, address)
           if (!refusedAt(found, address)) throw new Error(`${kind} was not refused`)
         }
         // A server that does answer: open to `fetch`, still closed to a picture.
         const picture = localServer()
-        const found = await refusals(() => (holder.innerHTML = REMOTE_ELEMENTS.image(picture)))
+        const found = await refusals(
+          () => (holder.innerHTML = REMOTE_ELEMENTS.image(picture)),
+          picture,
+        )
         if (!refusedAt(found, picture)) throw new Error("A local picture was not refused")
 
         const address = `${REMOTE}/script.js`
         const script = document.createElement("script")
         script.src = address
-        const scripts = await refusals(() => holder.append(script))
+        const scripts = await refusals(() => holder.append(script), address)
         if (!refusedAt(scripts, address)) throw new Error("A script was not refused")
       } finally {
         holder.remove()
