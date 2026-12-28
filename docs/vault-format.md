@@ -502,8 +502,11 @@ history when the file is visible Markdown of a known vault, and puts them back
 only while the path still holds Amby's staged inode and bytes. If a second outside
 save is already there, it stays, and the displaced text is in history. When history or putting
 back fails, the staging copy stays on disk for recovery. Two honest limits remain on exFAT and FAT32 because the kernel
-provides no atomic exchange: an outside rename landing in the microseconds
-between `open` and `rename` is not captured by the held descriptor, and a
+provides no atomic exchange: an outside rename that overlaps Amby's own
+`open` and `rename` is not captured by the held descriptor, so that save is lost without
+a notice (the window is as long as the outside rename itself, 1 to 2 ms in tests of
+2026-12-28; these volumes also refuse `RENAME_EXCL`, so moving the old file aside first
+would not close it safely), and a
 process stop or disk unplug between `rename` and syncing the displaced bytes
 to the staging sibling can lose them. Other volumes without exchange, such as network
 folders, keep the comparison followed by a plain rename.
