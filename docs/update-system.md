@@ -248,7 +248,8 @@ The HTTPS check also checks connectivity; its total budget across fallback
 endpoints is five seconds. Manual checks have a thirty-second budget.
 There is no separate network probe, confirmation dialog, or update notification.
 If a newer signed update is available, Amby downloads and installs it, then
-restarts. The old workspace stays unopened during installation and restart.
+restarts. The old workspace stays unopened during installation and restart; the window
+shows the download progress and the installation step instead.
 
 No update, an unreachable endpoint, or a failed download/signature check allows
 the current version to open. Failures are recorded in diagnostics without a

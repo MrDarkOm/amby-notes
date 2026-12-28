@@ -186,16 +186,20 @@ let automaticUpdateTask: Promise<StartupUpdateResult> | null = null
  */
 export function runAutomaticAppUpdate(
   channel: UpdateChannelPref = "stable",
+  onProgress?: (progress: UpdateInstallProgress) => void,
 ): Promise<StartupUpdateResult> {
   // Mobile shells have no desktop updater (the plugin is desktop-only there): nothing to check or journal.
   if (import.meta.env.DEV || isMobileShell() || !isAppUpdaterAvailable()) {
     return Promise.resolve("ready")
   }
-  automaticUpdateTask ??= installStartupUpdate(channel)
+  automaticUpdateTask ??= installStartupUpdate(channel, onProgress)
   return automaticUpdateTask
 }
 
-async function installStartupUpdate(channel: UpdateChannelPref): Promise<StartupUpdateResult> {
+async function installStartupUpdate(
+  channel: UpdateChannelPref,
+  onProgress?: (progress: UpdateInstallProgress) => void,
+): Promise<StartupUpdateResult> {
   let update: AvailableAppUpdate | null = null
   // Set once a found update starts to install: the journal then names it and offers it for download.
   let installing: string | null = null
@@ -210,7 +214,7 @@ async function installStartupUpdate(channel: UpdateChannelPref): Promise<Startup
     if (!update) return "ready"
 
     installing = update.version
-    await update.install()
+    await update.install(onProgress)
     // Keep the old workspace unopened while the process is being replaced.
     return "restarting"
   } catch (error) {

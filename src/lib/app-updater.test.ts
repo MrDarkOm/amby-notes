@@ -123,6 +123,26 @@ describe("silent startup updates", () => {
     },
   )
 
+  it("reports the progress of the startup update, so that the window is not silent", async () => {
+    native.getBundleType.mockResolvedValue("app")
+    const update = availableUpdate()
+    update.download.mockImplementation(async (report: (event: DownloadEvent) => void) => {
+      report({ event: "Started", data: { contentLength: 200 } })
+      report({ event: "Progress", data: { chunkLength: 50 } })
+      report({ event: "Finished" })
+    })
+    native.check.mockResolvedValue(update)
+    const { runAutomaticAppUpdate } = await import("./app-updater")
+    const seen: unknown[] = []
+    await runAutomaticAppUpdate("stable", (progress) => seen.push(progress))
+    expect(seen).toEqual([
+      { phase: "downloading", percent: 0 },
+      { phase: "downloading", percent: 25 },
+      { phase: "installing" },
+      { phase: "restarting" },
+    ])
+  })
+
   it.each(["deb", "rpm"])("never invokes package-manager password dialogs for %s", async (type) => {
     native.getBundleType.mockResolvedValue(type)
     const { runAutomaticAppUpdate } = await import("./app-updater")

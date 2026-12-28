@@ -86,6 +86,12 @@
 
 ## Fixes
 
+- **Plugins in beta and Dev builds** — A plugin that needs Amby 0.1.11, such as Excalidraw, now installs in the beta and Dev builds of 0.1.11. Before, they refused it as made for a newer version.
+
+- **Update at startup** — While Amby downloads and installs a new version, the window shows the progress. Before, it stayed empty, for up to a minute on a slow network.
+
+- **Calmer notices** — Notices, the notification centre and the event log no longer have a coloured bar on the left. The icon shows how serious a notice is.
+
 - **Tabs menu from the keyboard** — Enter on the tabs menu button opens the menu; before, it closed again at once.
 
 - **Database settings in narrow panes** — Opening Filter or Sort closes the settings panel behind it. Escape returns keyboard focus to the toolbar. This also works in embedded tables and after the pane changes width. A second click on Filter or Sort closes it.
