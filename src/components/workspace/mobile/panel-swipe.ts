@@ -12,7 +12,7 @@ export function swipeSide(dx: number, dy: number): Side | null {
  * Selected text keeps the gesture: its handles are dragged sideways. A selected picture or block has no
  * handles, and a photo stays selected after it is added, so it must not take the panels away.
  */
-export function textIsSelected(): boolean {
+function textIsSelected(): boolean {
   const selection = window.getSelection()
   if (!selection || selection.isCollapsed) return false
   const block = document.querySelector(".ProseMirror-selectednode")
