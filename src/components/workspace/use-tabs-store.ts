@@ -80,9 +80,12 @@ interface TabsStore {
   splitPane: (direction: SplitDirection, options?: SplitPaneOptions) => string | null
   moveTabToPane: (tabKey: string, targetPaneId: string, targetIndex?: number) => void
   closeTab: (tabKey: string) => void
+  /** Closes every tab that is not pinned. */
   closeAllTabs: () => void
+  /** Closes the pane's tabs except this one and the pinned ones. */
   closeOtherTabsInPane: (paneId: string, keepTabKey: string) => void
   closePane: (paneId: string) => void
+  setTabPinned: (tabKey: string, pinned: boolean) => void
   reopenClosedTab: (canRestore: (target: TabTarget) => boolean) => boolean
   setSplitRatio: (splitId: string, ratio: number) => void
   unsplitAll: () => void
@@ -133,15 +136,51 @@ function rememberClosedTabs(state: TabsStore, closingKeys: ReadonlySet<string>):
       if (!closingKeys.has(key)) continue
       const tab = tabsByKey.get(key)
       if (!tab) continue
-      const { kind, fileId, title, history, historyIndex } = tab
+      const { kind, fileId, title, history, historyIndex, pinned } = tab
       stack.push({
-        tab: { kind, fileId, title, history: [...history], historyIndex },
+        tab: {
+          kind,
+          fileId,
+          title,
+          history: [...history],
+          historyIndex,
+          ...(pinned ? { pinned } : {}),
+        },
         paneId: pane.id,
         index,
       })
     }
   }
   return stack.slice(-MAX_CLOSED_TABS)
+}
+
+/**
+ * Pinned tabs stand first, in the list and in every pane, whatever a change did with the order.
+ * What is in order already is returned as it is, so nothing re-renders for it.
+ */
+function pinnedFirst(state: TabsStore, patch: Partial<TabsStore>): Partial<TabsStore> {
+  if (!patch.tabs && !patch.rootPane) return patch
+  const tabs = patch.tabs ?? state.tabs
+  const pinned = new Set(tabs.filter((tab) => tab.pinned).map((tab) => tab.key))
+  if (pinned.size === 0) return patch
+  const inOrder = (keys: readonly string[]) =>
+    keys.every((key, i) => i === 0 || !pinned.has(key) || pinned.has(keys[i - 1]))
+  const sorted = <T>(items: readonly T[], keyOf: (item: T) => string): T[] => [
+    ...items.filter((item) => pinned.has(keyOf(item))),
+    ...items.filter((item) => !pinned.has(keyOf(item))),
+  ]
+  const next = { ...patch }
+  if (!inOrder(tabs.map((tab) => tab.key))) next.tabs = sorted(tabs, (tab) => tab.key)
+  let rootPane = patch.rootPane ?? state.rootPane
+  for (const leaf of listPaneLeaves(rootPane)) {
+    if (inOrder(leaf.tabKeys)) continue
+    rootPane = updatePaneLeaf(rootPane, leaf.id, (l) => ({
+      ...l,
+      tabKeys: sorted(l.tabKeys, (key) => key),
+    }))
+  }
+  if (rootPane !== state.rootPane) next.rootPane = rootPane
+  return next
 }
 
 type TabsChange = (state: TabsStore) => Partial<TabsStore>
@@ -176,7 +215,9 @@ type ChangeTabs = (compute: TabsChange, instead?: TabsChange) => boolean
  * deleted note, another vault).
  */
 function keepingUnwrittenText(create: (set: SetTabs, change: ChangeTabs) => TabsStore) {
-  return (set: SetTabs, get: () => TabsStore): TabsStore => {
+  return (write: SetTabs, get: () => TabsStore): TabsStore => {
+    const set: SetTabs = (patch) =>
+      write((state) => pinnedFirst(state, typeof patch === "function" ? patch(state) : patch))
     const change: ChangeTabs = (compute, instead) => {
       const state = get()
       const patch = compute(state)
@@ -339,7 +380,11 @@ const createTabs = (set: SetTabs, change: ChangeTabs): TabsStore => ({
             rootPane,
           }
         }
-        if (active) {
+        // A pinned tab keeps its page; another one opens beside it.
+        if (active?.pinned) {
+          const open = options?.inPlace && activePaneTabs.find((t) => matchesTarget(t, target))
+          if (open) return activateTab(state, open.key)
+        } else if (active) {
           const history = active.history.length
             ? active.history.slice(0, active.historyIndex + 1)
             : active.kind === "database" || active.kind === "canvas" || active.kind === "sketch"
@@ -523,6 +568,7 @@ const createTabs = (set: SetTabs, change: ChangeTabs): TabsStore => ({
         key: newTabKey(),
         history: [...sourceTab.history],
       }
+      delete clonedTab.pinned
       const newLeafId = newPaneId("pane")
       createdPaneId = newLeafId
       const newLeaf = createInitialPaneLeaf([clonedTab.key], clonedTab.key, newLeafId)
@@ -639,11 +685,42 @@ const createTabs = (set: SetTabs, change: ChangeTabs): TabsStore => ({
 
   closeAllTabs: () =>
     void change((state) => {
-      if (state.tabs.length === 0) return state
+      const closing = state.tabs.filter((tab) => !tab.pinned).map((tab) => tab.key)
+      if (closing.length === 0) return state
+      const tabs = state.tabs.filter((tab) => tab.pinned)
       return {
-        tabs: [],
-        recentlyClosed: rememberClosedTabs(state, new Set(state.tabs.map((tab) => tab.key))),
-        ...reconcilePaneTree(state.rootPane, [], state.activePaneId),
+        tabs,
+        recentlyClosed: rememberClosedTabs(state, new Set(closing)),
+        ...reconcilePaneTree(
+          state.rootPane,
+          tabs.map((tab) => tab.key),
+          state.activePaneId,
+          state.activeTabKey,
+        ),
+      }
+    }),
+
+  setTabPinned: (tabKey, pinned) =>
+    set((state) => {
+      const tab = state.tabs.find((candidate) => candidate.key === tabKey)
+      if (!tab || Boolean(tab.pinned) === pinned) return {}
+      const changed: Tab = { ...tab, pinned: true }
+      if (!pinned) delete changed.pinned
+      // It goes to the border between the pinned tabs and the others, from either side.
+      const others = state.tabs.filter((candidate) => candidate.key !== tabKey)
+      const at = others.filter((candidate) => candidate.pinned).length
+      const tabs = [...others.slice(0, at), changed, ...others.slice(at)]
+      const order = new Map(tabs.map((candidate, index) => [candidate.key, index]))
+      const leaf = findPaneLeafByTabKey(state.rootPane, tabKey)
+      if (!leaf) return { tabs }
+      return {
+        tabs,
+        rootPane: updatePaneLeaf(state.rootPane, leaf.id, (l) => {
+          const keys = l.tabKeys.filter((key) => key !== tabKey)
+          const isPinned = (key: string) => tabs[order.get(key) ?? -1]?.pinned
+          keys.splice(keys.filter(isPinned).length, 0, tabKey)
+          return { ...l, tabKeys: keys }
+        }),
       }
     }),
 
@@ -651,12 +728,13 @@ const createTabs = (set: SetTabs, change: ChangeTabs): TabsStore => ({
     void change((state) => {
       const leaf = findPaneLeaf(state.rootPane, paneId)
       if (!leaf || !leaf.tabKeys.includes(keepTabKey)) return {}
-      const toRemove = new Set(leaf.tabKeys.filter((k) => k !== keepTabKey))
+      const pinned = new Set(state.tabs.filter((t) => t.pinned).map((t) => t.key))
+      const toRemove = new Set(leaf.tabKeys.filter((k) => k !== keepTabKey && !pinned.has(k)))
       if (toRemove.size === 0) return {}
       const tabs = state.tabs.filter((t) => !toRemove.has(t.key))
       const rootPane = updatePaneLeaf(state.rootPane, paneId, (l) => ({
         ...l,
-        tabKeys: [keepTabKey],
+        tabKeys: l.tabKeys.filter((k) => !toRemove.has(k)),
         activeTabKey: keepTabKey,
       }))
       return {

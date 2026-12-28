@@ -5,16 +5,16 @@ import { Button } from "@/components/ui/button"
 import { IS_SITE_DEMO } from "@/lib/site-demo"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
-import { AnimatePresence, motion, type MotionStyle, type MotionValue } from "motion/react"
+import { motion, type MotionStyle, type MotionValue } from "motion/react"
 import {
   Calendar,
+  ChevronDown,
   Database,
   FileText,
   Files,
   FolderPlus,
   LayoutGrid,
   PenLine,
-  ChevronDown,
   SquarePen,
   FolderOpen,
   Maximize2,
@@ -64,9 +64,9 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu"
-import { TabItem } from "./tabs/tab-item"
-import { TabList } from "./tabs/tab-list"
+import { PaneTabs } from "./tabs/pane-tabs"
 import { TabsMenu } from "./tabs/tabs-menu"
+import { TabsMenuButton } from "./tabs/tabs-menu-button"
 
 import type { HeaderTab } from "@/lib/modules/host/editor-types"
 export type { HeaderTab } from "@/lib/modules/host/editor-types"
@@ -192,12 +192,12 @@ export function HeaderTabs({
   const canCreateDatabase = createMenuCapabilities?.canCreateDatabase ?? false
   const controlsSide = windowControlsSide ?? detectWindowControlsSide()
   const hideCenterStrip = isSplit && hideCenterTabsWhenSplit
-  const hasSelectedTab = tabs.some((tab) => tab.key === activeTabKey)
   // The left header dock ends on the same divider as the left body panel.
   // When native window controls sit on the left (macOS Tauri), account for the
   // traffic-light region and keep enough clearance for the shifted toggle even
   // while the left panel is closed or animating.
   const rightDockWidth = rightPanelEnabled && isRightDockPinned ? ACTIVITY_BAR_WIDTH : "0px"
+  const [tabsOverflow, setTabsOverflow] = React.useState(false)
   const rightPinned = rightPanelEnabled && isRightDockPinned
   // In compact/overlay layout the layout passes width 0 so floating panels do not
   // push the header columns; checking > 0 prevents the global CSS panel-width
@@ -376,22 +376,13 @@ export function HeaderTabs({
       style={{ right: rightHeaderInset }}
     >
       <TabsMenu
-        trigger={
-          <MotionIconButton
-            size="icon-sm"
-            label={t("tabs.tabMenu")}
-
-            whileTap={{ scale: 0.92 }}
-            transition={motionTransitions.fast}
-          >
-            <ChevronDown className="size-4" />
-          </MotionIconButton>
-        }
+        trigger={<TabsMenuButton count={tabsOverflow ? tabs.length : undefined} />}
         tabs={tabs}
         activeTabKey={activeTabKey}
         activeFileId={activeFileId}
         favorites={favorites}
         onTabChange={onTabChange}
+        onTabClose={onTabClose}
         onToggleFavorite={onToggleFavorite}
         onCloseAllTabs={onCloseAllTabs}
         onCloseOtherTabs={
@@ -585,35 +576,19 @@ export function HeaderTabs({
           data-pane-edge-aligned={isLeftDockPinned && leftTreeWidth > 0 ? true : undefined}
           className="pointer-events-auto flex min-w-0 flex-1 items-center gap-1 pl-0 pr-1"
         >
-          <TabList className="flex h-full min-w-0 max-w-full shrink items-center gap-1 px-2 -mx-2">
-            <AnimatePresence initial={false}>
-              {tabs.map((tab, index) => {
-                const isSelected = activeTabKey === tab.key
-                const nextTab = tabs[index + 1]
-                const isNextSelected = nextTab && activeTabKey === nextTab.key
-                const showDivider = !isSelected && index < tabs.length - 1 && !isNextSelected
-
-                return (
-                  <TabItem
-                    key={tab.key}
-                    tab={tab}
-                    paneId={paneId}
-                    isSelected={isSelected}
-                    isTabStop={isSelected || (index === 0 && !hasSelectedTab)}
-                    isUnsaved={unsavedFileIds?.has(tab.fileId)}
-                    showDivider={showDivider}
-                    totalTabsInPane={tabs.length}
-                    onTabChange={onTabChange}
-                    onTabClose={onTabClose}
-                    onCloseOtherTabs={onCloseOtherTabs}
-                    onCloseAllTabs={onCloseAllTabs}
-                    onSplitRight={onSplitRight}
-                    onSplitDown={onSplitDown}
-                  />
-                )
-              })}
-            </AnimatePresence>
-          </TabList>
+          <PaneTabs
+            tabs={tabs}
+            activeTabKey={activeTabKey}
+            paneId={paneId}
+            unsavedFileIds={unsavedFileIds}
+            onOverflowChange={setTabsOverflow}
+            onTabChange={onTabChange}
+            onTabClose={onTabClose}
+            onCloseOtherTabs={onCloseOtherTabs}
+            onCloseAllTabs={onCloseAllTabs}
+            onSplitRight={onSplitRight}
+            onSplitDown={onSplitDown}
+          />
 
           <MotionIconButton
             // The full strip must not squeeze it.
@@ -631,7 +606,7 @@ export function HeaderTabs({
 
           {/* Never narrower than the tab list button, which is drawn over this end. */}
           <div
-            className="h-full min-w-8 flex-1 cursor-default"
+            className={cn("h-full flex-1 cursor-default", tabsOverflow ? "min-w-14" : "min-w-8")}
             onMouseDown={handleEmptySpaceMouseDown}
           />
         </motion.div>

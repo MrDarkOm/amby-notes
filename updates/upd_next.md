@@ -78,7 +78,15 @@
 
 - **Plugins can use the internet** — A plugin can now talk to web services, for example to translate or import, and keep its keys in the password store of your system. The warning before you install a community plugin says that it can read your notes and send them anywhere.
 
+- **Pinned tabs** — Right-click a tab → “Pin tab”. Pinned tabs stand first as icons, stay in place while the others scroll, and are left out of “Close other tabs” and “Close all tabs”. A middle click or the Delete key does not close them, another page opens in a tab of its own, and they are still pinned after a restart.
+
+- **Many open tabs** — When tabs no longer fit, the menu button shows how many are open and the edges of the strip fade where more are hidden. The menu now starts with a list of tabs with a search: type a part of the name and press Enter. Tabs can be closed right in the list; the commands are below it.
+
+- **Low windows** — When the section buttons of a side dock do not fit, the last ones move into “More sections”. The open section and all the action buttons at the bottom always stay in view.
+
 ## Fixes
+
+- **Tabs menu from the keyboard** — Enter on the tabs menu button opens the menu; before, it closed again at once.
 
 - **Database settings in narrow panes** — Opening Filter or Sort closes the settings panel behind it. Escape returns keyboard focus to the toolbar. This also works in embedded tables and after the pane changes width. A second click on Filter or Sort closes it.
 

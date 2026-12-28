@@ -23,6 +23,7 @@ export function useHeaderTabs(tabs: Tab[], treeItemById: ReadonlyMap<string, Tre
                 ? tabKindIcon.icon
                 : item?.icon,
           Icon: tabKindIcon?.Icon,
+          pinned: tab.pinned,
         }
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- tabKindsVersion tracks contributed tab icon changes

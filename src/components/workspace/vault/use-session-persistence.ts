@@ -25,16 +25,22 @@ export function useEmptyRestoreGuard() {
 /**
  * The tabs that come back after a restart: pages of vault files, not the graph or plugin pages.
  * Panes are not saved, so a file shown in two panes is named once and does not return as two tabs.
+ * Pinned tabs come first in the list, so the pinned one of the two is the one that is named.
  */
 function sessionTabs(tabs: readonly Tab[], activeTabKey: string) {
   const entries: SessionTab[] = []
   const named = new Set<string>()
   let activeFileId = ""
-  for (const { key, kind, fileId, title } of tabs) {
+  for (const { key, kind, fileId, title, pinned } of tabs) {
     if (kind !== "document" && kind !== "canvas" && kind !== "sketch" && kind !== "database")
       continue
     if (!named.has(fileId))
-      entries.push(kind === "document" ? { fileId, title } : { fileId, title, kind })
+      entries.push({
+        fileId,
+        title,
+        ...(kind === "document" ? {} : { kind }),
+        ...(pinned ? { pinned } : {}),
+      })
     named.add(fileId)
     if (key === activeTabKey) activeFileId = fileId
   }

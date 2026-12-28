@@ -171,6 +171,27 @@ html[data-native-glass="true"] #root [data-slot="switch-thumb"] {
   display: none;
 }
 
+/* Tabs hidden past an edge show as a fade there. */
+[data-pane-tab-bar] > [role="tablist"]:is([data-fade-start], [data-fade-end]) {
+  --amby-tabs-fade-start: 0px;
+  --amby-tabs-fade-end: 0px;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    var(--palette-black) var(--amby-tabs-fade-start),
+    var(--palette-black) calc(100% - var(--amby-tabs-fade-end)),
+    transparent
+  );
+}
+
+[data-pane-tab-bar] > [role="tablist"][data-fade-start] {
+  --amby-tabs-fade-start: 1.25rem;
+}
+
+[data-pane-tab-bar] > [role="tablist"][data-fade-end] {
+  --amby-tabs-fade-end: 1.25rem;
+}
+
 [data-pane-tab-bar] {
   z-index: 2;
 }
@@ -229,14 +250,20 @@ html[data-keyboard-nav="true"] .amby-tab-item:focus-visible {
   );
 }
 
-header [data-pane-edge-aligned] [data-tab-item-key]:first-child .amby-active-tab-surface::before {
+/* Only the first tab of the row reaches the edge: not the first one after the pinned tabs. */
+header
+  [data-pane-edge-aligned]
+  > :not([data-after-pinned])
+  > [data-tab-item-key]:first-child
+  .amby-active-tab-surface::before {
   opacity: calc(1 - var(--amby-edge-join, 1));
   transform: scaleX(calc(1 - var(--amby-edge-join, 1)));
 }
 
 [data-pane-id]
   [data-pane-edge-aligned]
-  [data-tab-item-key]:first-child
+  > :not([data-after-pinned])
+  > [data-tab-item-key]:first-child
   .amby-active-tab-surface::before {
   opacity: 0;
 }

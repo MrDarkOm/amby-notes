@@ -1209,6 +1209,7 @@ export interface SessionTab {
   fileId: string
   title: string
   kind?: SessionTabKind
+  pinned?: true
 }
 
 /** A kind this build does not know is left out: the tree then tells what the file is. */

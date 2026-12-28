@@ -1,6 +1,6 @@
 "use client"
 
-import { MotionIconButton } from "@/components/ui/icon-button"
+import { IconButton, MotionIconButton } from "@/components/ui/icon-button"
 import { IS_SITE_DEMO } from "@/lib/site-demo"
 import * as React from "react"
 import {
@@ -9,6 +9,7 @@ import {
   ArrowRight,
   Check,
   Download,
+  Ellipsis,
   EyeOff,
   FolderSync,
   LayoutTemplate,
@@ -52,6 +53,7 @@ import {
 import { type ActivityButton, type ButtonDef, type PanelId, type Side } from "./panel-registry"
 import { buttonLabel, findButtonDef, buttonsForSide } from "./panel-definitions"
 import { canHideButton } from "./activity-buttons"
+import { sectionsThatFit, splitSections } from "./dock-overflow"
 import { moduleHost, usePanelContributionsVersion } from "@/lib/modules/host"
 import {
   settingsLabelKeyForActivityButton,
@@ -106,6 +108,59 @@ interface ActivityBarProps {
 }
 
 type ActivityZone = "view" | "action"
+
+const px = (value: string) => Number.parseFloat(value) || 0
+
+/**
+ * How many section buttons fit above the action buttons, which are never hidden. Everything is
+ * read from the rendered dock, so the density and the theme need no numbers here.
+ */
+function useSectionSlots(barRef: React.RefObject<HTMLDivElement | null>): number | null {
+  const [slots, setSlots] = React.useState<number | null>(null)
+  const measure = React.useCallback(() => {
+    const bar = barRef.current
+    const strip = bar?.querySelector<HTMLElement>("[data-activity-zone-items]")
+    const actions = bar?.querySelector<HTMLElement>("div[data-activity-zone='action']")
+    // The dragged button is out of the flow, so the first one with a height is measured.
+    const item = Array.from(strip?.children ?? [])
+      .map((child) => (child as HTMLElement).offsetHeight)
+      .find((height) => height > 0)
+    if (!bar || !strip || !actions || !item) return
+    const barStyle = getComputedStyle(bar)
+    const zoneStyle = getComputedStyle(strip.parentElement ?? strip)
+    const stripStyle = getComputedStyle(strip)
+    const actionStyle = getComputedStyle(actions)
+    const heights = Array.from(actions.children).map((child) => (child as HTMLElement).offsetHeight)
+    const actionsHeight =
+      heights.reduce((sum, height) => sum + height, 0) +
+      Math.max(0, heights.filter((height) => height > 0).length - 1) * px(actionStyle.rowGap) +
+      px(actionStyle.paddingTop) +
+      px(actionStyle.paddingBottom)
+    setSlots(
+      sectionsThatFit({
+        available:
+          bar.clientHeight -
+          px(barStyle.paddingTop) -
+          px(barStyle.paddingBottom) -
+          px(zoneStyle.paddingTop) -
+          px(zoneStyle.paddingBottom) -
+          actionsHeight,
+        item,
+        gap: px(stripStyle.rowGap),
+        padding: px(stripStyle.paddingTop) + px(stripStyle.paddingBottom),
+      }),
+    )
+  }, [barRef])
+  // Buttons, density and theme change with a render; the height of the window does not.
+  React.useLayoutEffect(measure)
+  React.useLayoutEffect(() => {
+    if (!barRef.current) return
+    const sizes = new ResizeObserver(measure)
+    sizes.observe(barRef.current)
+    return () => sizes.disconnect()
+  }, [barRef, measure])
+  return slots
+}
 
 /** Lets the tab fade out when it goes; under reduced motion it is removed at once. */
 function TabPresence({ animated, children }: { animated: boolean; children: React.ReactNode }) {
@@ -163,6 +218,13 @@ export function ActivityBar({
   const zoneButtons = (zone: ActivityZone) =>
     sideButtons.filter((button) => findDef(button.defId)?.kind === zone)
   const viewButtons = zoneButtons("view").filter((button) => !button.hidden)
+  const barRef = React.useRef<HTMLDivElement>(null)
+  const slots = useSectionSlots(barRef)
+  const sections = splitSections(
+    viewButtons.map((button) => button.defId),
+    slots,
+    activeView,
+  )
   const actionButtons = zoneButtons("action").filter((button) => !button.hidden)
 
   function presetMenu() {
@@ -358,6 +420,52 @@ export function ActivityBar({
       <ContextMenuContent className="min-w-64 w-auto border-line bg-surface-overlay p-1 text-fg">
         {dockMenuItems()}
       </ContextMenuContent>
+    )
+  }
+
+  /** The sections there is no room for. Action buttons never go here. */
+  function moreSections(ids: string[]) {
+    return (
+      <div className="relative flex">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <IconButton
+              variant={null}
+              size="icon-sm"
+              label={t("activityBar.moreSections")}
+              data-tooltip-side={side === "left" ? "right" : "left"}
+              // A button dropped below the last visible one goes before the first hidden one.
+              data-activity-more={ids[0]}
+              // Pressed by CSS: Motion turns Enter into a pointer press, which would close the menu.
+              className="amby-activity-button relative flex size-(--amby-dock-button-size) items-center justify-center rounded-md border border-transparent text-fg-muted transition-transform active:scale-88 hover:bg-surface-hover hover:text-fg data-[state=open]:bg-surface-hover data-[state=open]:text-fg"
+            >
+              <Ellipsis className="size-4" />
+            </IconButton>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            side={side === "left" ? "right" : "left"}
+            align="start"
+            className="min-w-48 border-line bg-surface-overlay text-fg"
+          >
+            {ids.map((id) => {
+              const def = findDef(id)
+              if (!def) return null
+              const Icon = def.icon
+              return (
+                <DropdownMenuItem
+                  key={id}
+                  data-more-section={id}
+                  onSelect={() => onActivate(id)}
+                  className="flex items-center gap-2 text-ui focus:bg-surface-hover focus:text-fg"
+                >
+                  <Icon className="size-4 text-fg-muted" />
+                  {buttonLabel(def, t)}
+                </DropdownMenuItem>
+              )
+            })}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
     )
   }
 
@@ -604,6 +712,7 @@ export function ActivityBar({
           }}
         >
           <motion.div
+            ref={barRef}
             data-activity-bar={side}
             data-glass-frame=""
             className={cn(
@@ -630,7 +739,11 @@ export function ActivityBar({
                     data-dock-strip-joined={isPanelOpen || undefined}
                     className="amby-dock-strip flex flex-col items-center gap-1.5 py-2"
                   >
-                    {viewButtons.map((button) => renderButton(button, "view"))}
+                    {sections.shown.map((id) => {
+                      const button = viewButtons.find((candidate) => candidate.defId === id)
+                      return button && renderButton(button, "view")
+                    })}
+                    {sections.more.length > 0 && moreSections(sections.more)}
                   </div>
                 </div>
               </ContextMenuTrigger>

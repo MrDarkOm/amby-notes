@@ -1,7 +1,6 @@
 import type * as React from "react"
 import { useTranslation } from "react-i18next"
 import { Columns2, Rows2, Star, X } from "lucide-react"
-import { cn } from "@/lib/utils"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -10,8 +9,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import type { HeaderTab } from "@/lib/modules/host/editor-types"
-import { hasTabIcon } from "./has-tab-icon"
-import { TabIcon } from "./tab-icon"
+import { TabsMenuList } from "./tabs-menu-list"
 
 export interface TabsMenuProps {
   trigger: React.ReactNode
@@ -20,6 +18,7 @@ export interface TabsMenuProps {
   activeFileId?: string
   favorites?: Set<string>
   onTabChange: (key: string) => void
+  onTabClose?: (key: string) => void
   onToggleFavorite?: (id: string) => void
   onCloseAllTabs?: () => void
   onCloseOtherTabs?: () => void
@@ -30,7 +29,7 @@ export interface TabsMenuProps {
   align?: "start" | "center" | "end"
 }
 
-/** Shared tabs menu used by both the normal header, split panes, and focus mode. */
+/** The open tabs with a search, then what can be done with them. Used by both the normal header, split panes, and focus mode. */
 export function TabsMenu({
   trigger,
   tabs,
@@ -38,6 +37,7 @@ export function TabsMenu({
   activeFileId,
   favorites,
   onTabChange,
+  onTabClose,
   onToggleFavorite,
   onCloseAllTabs,
   onCloseOtherTabs,
@@ -51,7 +51,18 @@ export function TabsMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
-      <DropdownMenuContent align={align} className="w-56 border-line bg-surface-overlay text-fg">
+      <DropdownMenuContent align={align} className="w-64 border-line bg-surface-overlay text-fg">
+        {tabs.length > 0 && (
+          <>
+            <TabsMenuList
+              tabs={tabs}
+              activeTabKey={activeTabKey}
+              onTabChange={onTabChange}
+              onTabClose={onTabClose}
+            />
+            <DropdownMenuSeparator className="bg-surface-hover" />
+          </>
+        )}
         <DropdownMenuItem
           disabled={!activeFileId}
           className="flex items-center gap-2 text-ui focus:bg-surface-hover focus:text-fg"
@@ -127,28 +138,6 @@ export function TabsMenu({
           <X className="size-3.5 text-fg-muted" />
           {t("tabs.closeAll")}
         </DropdownMenuItem>
-        {tabs.length > 0 && (
-          <>
-            <DropdownMenuSeparator className="bg-surface-hover" />
-            {tabs.map((tab) => (
-              <DropdownMenuItem
-                key={tab.key}
-                className={cn(
-                  "flex items-center gap-2 text-ui focus:bg-surface-hover focus:text-fg",
-                  activeTabKey === tab.key && "bg-surface-hover text-fg",
-                )}
-                onSelect={() => onTabChange(tab.key)}
-              >
-                {hasTabIcon(tab) && (
-                  <span className="flex size-4 items-center justify-center" aria-hidden="true">
-                    <TabIcon tab={tab} />
-                  </span>
-                )}
-                <span className="truncate">{tab.title}</span>
-              </DropdownMenuItem>
-            ))}
-          </>
-        )}
       </DropdownMenuContent>
     </DropdownMenu>
   )

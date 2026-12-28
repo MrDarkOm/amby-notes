@@ -35,7 +35,7 @@ Where things are. How they work, the rules and the traps: [details](details/MAP.
 - [tree/](tree/), [file-actions/](file-actions/) — File tree and what is done with files → [Tree and file actions](tree/MAP.md)
 - [panels/](panels/) — Files, info, links, tags, favorites, history, archive → [Panels](panels/MAP.md)
 - [ai/](ai/) — AI panel → [AI panel](ai/MAP.md)
-- [tabs/](tabs/) — One tab, its icon, the strip and the tabs menu
+- [tabs/](tabs/) — One tab, its icon, the pinned tabs and the scrolling strip of a pane, the tabs menu with its search
 - [common/](common/) — Snapshot reader of the archive and the history, note picker, toolbar button, Markdown of a card
 - [graph/](graph/) — Graph: module, settings, saved layout
 - [history/](history/) — History: model, preview, module
@@ -50,7 +50,7 @@ Where things are. How they work, the rules and the traps: [details](details/MAP.
 
 **Layout and panels**
 
-- [activity-bar.tsx](activity-bar.tsx), [activity-buttons.ts](activity-buttons.ts), [use-activity-dnd.ts](use-activity-dnd.ts) — Rails with buttons and their order
+- [activity-bar.tsx](activity-bar.tsx), [activity-buttons.ts](activity-buttons.ts), [use-activity-dnd.ts](use-activity-dnd.ts), [dock-overflow.ts](dock-overflow.ts) — Rails with buttons, their order, and the sections kept under “More” in a low window
 - [panel-definitions.tsx](panel-definitions.tsx), [panel-navigation.ts](panel-navigation.ts) — List of panels and actions, opening a panel from elsewhere
 - [use-sidebar-layout.ts](use-sidebar-layout.ts), [resize-handle.tsx](resize-handle.tsx) — Width of the sidebars
 - [use-overlays-store.ts](use-overlays-store.ts), [use-link-graph-store.ts](use-link-graph-store.ts) — Open dialogs, link graph

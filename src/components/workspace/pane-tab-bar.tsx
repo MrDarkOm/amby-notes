@@ -3,13 +3,16 @@
 import { MotionIconButton } from "@/components/ui/icon-button"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
-import { AnimatePresence, motion } from "motion/react"
-import { ChevronDown, Plus } from "lucide-react"
+import { motion } from "motion/react"
+import { Plus } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { motionTransitions } from "@/lib/motion-config"
 import { getCurrentWindow } from "@tauri-apps/api/window"
 import { isTauri } from "@/lib/storage"
-import { TabItem, TabList, TabsMenu, type HeaderTab } from "./header-tabs"
+import type { HeaderTab } from "@/lib/modules/host/editor-types"
+import { PaneTabs } from "./tabs/pane-tabs"
+import { TabsMenu } from "./tabs/tabs-menu"
+import { TabsMenuButton } from "./tabs/tabs-menu-button"
 import type { ActivePaneHoverTarget, ActiveTabDragState } from "./pane-dnd"
 import type { LayoutLeafItem, LayoutSplitDivider, PaneEdgeFlags } from "./split-tree"
 
@@ -70,6 +73,7 @@ export function PaneTabBar({
 }: PaneTabBarProps) {
   const { t } = useTranslation()
   const lastClickTimeRef = React.useRef(0)
+  const [tabsOverflow, setTabsOverflow] = React.useState(false)
 
   function handleEmptySpaceMouseDown(e: React.MouseEvent) {
     onFocusPane()
@@ -119,8 +123,6 @@ export function PaneTabBar({
           : ""
       : ""
 
-  const hasSelectedTab = tabs.some((tab) => tab.key === activeTabKey)
-
   return (
     <div
       data-pane-tab-bar={paneId}
@@ -132,37 +134,21 @@ export function PaneTabBar({
         rightInsetClass,
       )}
     >
-      <TabList className="flex h-full min-w-0 max-w-full shrink items-center gap-1 px-2 -mx-2">
-        <AnimatePresence initial={false}>
-          {tabs.map((tab, index) => {
-            const isSelected = activeTabKey === tab.key
-            const nextTab = tabs[index + 1]
-            const isNextSelected = nextTab && activeTabKey === nextTab.key
-            const showDivider = !isSelected && index < tabs.length - 1 && !isNextSelected
-
-            return (
-              <TabItem
-                key={tab.key}
-                tab={tab}
-                paneId={paneId}
-                isSelected={isSelected}
-                isTabStop={isSelected || (index === 0 && !hasSelectedTab)}
-                isPaneFocused={isPaneFocused}
-                isUnsaved={unsavedFileIds?.has(tab.fileId)}
-                showDivider={showDivider}
-                totalTabsInPane={tabs.length}
-                onTabChange={onTabChange}
-                onTabClose={onTabClose}
-                onCloseOtherTabs={onCloseOtherTabs}
-                onCloseAllTabs={onCloseAllTabs}
-                onClosePane={onClosePane}
-                onSplitRight={onSplitRight}
-                onSplitDown={onSplitDown}
-              />
-            )
-          })}
-        </AnimatePresence>
-      </TabList>
+      <PaneTabs
+        tabs={tabs}
+        activeTabKey={activeTabKey}
+        paneId={paneId}
+        isPaneFocused={isPaneFocused}
+        unsavedFileIds={unsavedFileIds}
+        onOverflowChange={setTabsOverflow}
+        onTabChange={onTabChange}
+        onTabClose={onTabClose}
+        onCloseOtherTabs={onCloseOtherTabs}
+        onCloseAllTabs={onCloseAllTabs}
+        onClosePane={onClosePane}
+        onSplitRight={onSplitRight}
+        onSplitDown={onSplitDown}
+      />
 
       <MotionIconButton
         // The full strip must not squeeze it.
@@ -186,22 +172,13 @@ export function PaneTabBar({
 
       <div className="flex shrink-0 items-center gap-0.5">
         <TabsMenu
-          trigger={
-            <MotionIconButton
-              size="icon-sm"
-              label={t("tabs.tabMenu")}
-
-              whileTap={{ scale: 0.92 }}
-              transition={motionTransitions.fast}
-            >
-              <ChevronDown className="size-4" />
-            </MotionIconButton>
-          }
+          trigger={<TabsMenuButton count={tabsOverflow ? tabs.length : undefined} />}
           tabs={tabs}
           activeTabKey={activeTabKey}
           activeFileId={activeFileId}
           favorites={favorites}
           onTabChange={onTabChange}
+          onTabClose={onTabClose}
           onToggleFavorite={onToggleFavorite}
           onCloseOtherTabs={activeTabKey ? () => onCloseOtherTabs(activeTabKey) : undefined}
           onClosePane={onClosePane}
@@ -332,7 +309,9 @@ function tabSlotLine(
   const before = tabEls[slot]?.getBoundingClientRect()
   const last = tabEls[tabEls.length - 1].getBoundingClientRect()
   // A slot beside a tab that is scrolled out of the strip is marked at the strip's edge.
-  const strip = bar.querySelector('[role="tablist"]')?.getBoundingClientRect()
+  const strip = (tabEls[slot] ?? tabEls[tabEls.length - 1])
+    .closest('[role="tablist"]')
+    ?.getBoundingClientRect()
   const gap = before ? before.left - 3 : last.right + 1
   const left = strip ? Math.min(Math.max(gap, strip.left), strip.right) : gap
   const rect = before ?? last

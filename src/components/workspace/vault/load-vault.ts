@@ -308,6 +308,7 @@ export async function loadVaultInto(
           title: entry.title,
           history: [entry.fileId],
           historyIndex: 0,
+          ...(entry.pinned === true ? { pinned: true as const } : {}),
         }
       })
       setTabs(newTabs)
