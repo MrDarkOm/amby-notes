@@ -42,7 +42,11 @@ async function open(page: Page, height: number, density = "comfortable") {
       if (localStorage.getItem("amby:g:settings.json")) return
       localStorage.setItem("amby:g:settings.json", JSON.stringify({ prefs }))
     },
-    { density, language: "ru", dock: { rightEnabled: false } },
+    {
+      density,
+      language: "ru",
+      docks: { leftPinned: true, rightPinned: true, rightEnabled: false },
+    },
   )
   await seedVault(page, { Note: "Text\n" })
   // The sections of the modules join the dock a moment after the built-in ones.

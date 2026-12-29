@@ -418,6 +418,10 @@ describe("usePresets", () => {
       expect(place("files")).toMatchObject({ side: "left", order: 0 })
       expect(place("tags")).toMatchObject({ side: "left" })
       expect(place("ai")).toMatchObject({ side: "right" })
+      // Help and the notices stand at the bottom of the right dock, the other actions on the left.
+      expect(place("help")).toMatchObject({ side: "right" })
+      expect(place("notices")).toMatchObject({ side: "right" })
+      expect(place("settings")).toMatchObject({ side: "left" })
       expect(result.current.modified).toBe(false)
     })
 
@@ -433,6 +437,28 @@ describe("usePresets", () => {
       // They are hidden, not lost: the dock menu can show them again.
       expect(result.current.activityButtons.find((b) => b.defId === "tags")?.hidden).toBe(true)
       expect(result.current.activeBySide).toEqual({ left: "files", right: "info" })
+    })
+
+    it("never hides the button of a plugin that is on, and shows that of a module switched on", async () => {
+      const result = await openMine()
+      const ctx = { vault: "/vault" }
+      await act(async () => {
+        await result.current.setModuleEnabled("creative", true, ctx)
+      })
+      for (const set of ["standard", "minimal"] as const) {
+        await act(async () => {
+          await result.current.resetPresetTo(set, "layout", ctx)
+        })
+        expect(shown(result)).toContain("creative")
+      }
+      expect(shown(result)).not.toContain("tags")
+      await act(async () => {
+        await result.current.setModuleEnabled("tags", false, ctx)
+      })
+      await act(async () => {
+        await result.current.setModuleEnabled("tags", true, ctx)
+      })
+      expect(shown(result)).toContain("tags")
     })
 
     it("takes the modules of the set too, and saves only the running preset", async () => {

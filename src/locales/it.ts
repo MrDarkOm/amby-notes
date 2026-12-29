@@ -4072,8 +4072,9 @@ export const it = {
     resetScope: "Cosa ripristinare",
     resetLayout: "Solo la disposizione",
     resetAll: "Disposizione e moduli",
-    resetLayoutHint:
-      "I moduli non cambiano. I pulsanti che non fanno parte dell'insieme vengono nascosti; fai clic destro sul dock per mostrarli di nuovo.",
+    resetLayoutHint: "I moduli restano attivi e i pulsanti tornano al loro posto standard.",
+    resetMinimalHint:
+      "I moduli restano attivi, ma i pulsanti dei moduli integrati vengono nascosti. Fai clic destro sul dock per mostrarli di nuovo.",
     resetAllHint:
       "I moduli dell'insieme vengono attivati, tutti gli altri disattivati. Le note e i dati dei moduli restano.",
     resetConfirm: "Ripristina",

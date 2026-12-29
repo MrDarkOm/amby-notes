@@ -3883,8 +3883,9 @@ export const en = {
     resetScope: "What to reset",
     resetLayout: "Layout only",
     resetAll: "Layout and modules",
-    resetLayoutHint:
-      "Modules stay as they are. Buttons the set does not have are hidden; right-click the dock to show them again.",
+    resetLayoutHint: "Modules stay on, and the buttons return to their standard places.",
+    resetMinimalHint:
+      "Modules stay on, but the buttons of built-in modules are hidden. Right-click the dock to show them again.",
     resetAllHint:
       "The modules of the set are turned on and all others off. Your notes and module data are kept.",
     resetConfirm: "Reset",

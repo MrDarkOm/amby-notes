@@ -3989,8 +3989,9 @@ export const tr = {
     resetScope: "Ne sıfırlansın",
     resetLayout: "Yalnızca düzen",
     resetAll: "Düzen ve modüller",
-    resetLayoutHint:
-      "Modüller değişmez. Kümede olmayan düğmeler gizlenir; yeniden göstermek için dock'a sağ tıklayın.",
+    resetLayoutHint: "Modüller açık kalır, düğmeler standart yerlerine döner.",
+    resetMinimalHint:
+      "Modüller açık kalır, ancak yerleşik modüllerin düğmeleri gizlenir. Yeniden göstermek için dock'a sağ tıklayın.",
     resetAllHint:
       "Kümedeki modüller açılır, diğerleri kapatılır. Notlarınız ve modül verileri korunur.",
     resetConfirm: "Sıfırla",

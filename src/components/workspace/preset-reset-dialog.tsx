@@ -97,7 +97,13 @@ export function PresetResetDialog({
             ))}
           </div>
           <p className="text-xs leading-relaxed text-fg-muted">
-            {t(scope === "layout" ? "presets.resetLayoutHint" : "presets.resetAllHint")}
+            {t(
+              scope === "all"
+                ? "presets.resetAllHint"
+                : starterId === "minimal"
+                  ? "presets.resetMinimalHint"
+                  : "presets.resetLayoutHint",
+            )}
           </p>
         </div>
         {failed && <NoticeLine role="alert" text={t("presets.resetFailed")} />}

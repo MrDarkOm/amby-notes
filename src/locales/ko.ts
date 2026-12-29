@@ -3959,8 +3959,9 @@ export const ko = {
     resetScope: "재설정할 항목",
     resetLayout: "레이아웃만",
     resetAll: "레이아웃 및 모듈",
-    resetLayoutHint:
-      "모듈은 그대로 유지됩니다. 세트에 없는 버튼은 숨겨지며, 독을 마우스 오른쪽 버튼으로 클릭하면 다시 표시할 수 있습니다.",
+    resetLayoutHint: "모듈은 켜진 상태로 유지되고 버튼은 기본 위치로 돌아갑니다.",
+    resetMinimalHint:
+      "모듈은 켜진 상태로 유지되지만 내장 모듈의 버튼은 숨겨집니다. 독을 마우스 오른쪽 버튼으로 클릭하면 다시 표시할 수 있습니다.",
     resetAllHint: "세트의 모듈은 켜지고 나머지는 꺼집니다. 노트와 모듈 데이터는 유지됩니다.",
     resetConfirm: "재설정",
     resetFailed: "모듈 중 하나를 끌 수 없습니다. 프리셋은 변경되지 않았습니다.",

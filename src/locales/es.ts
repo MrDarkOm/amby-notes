@@ -4076,8 +4076,9 @@ export const es = {
     resetScope: "Qué restablecer",
     resetLayout: "Solo la disposición",
     resetAll: "Disposición y módulos",
-    resetLayoutHint:
-      "Los módulos no cambian. Los botones que no están en el conjunto se ocultan; haz clic derecho en el dock para volver a mostrarlos.",
+    resetLayoutHint: "Los módulos siguen activos y los botones vuelven a su lugar estándar.",
+    resetMinimalHint:
+      "Los módulos siguen activos, pero los botones de los módulos integrados se ocultan. Haz clic derecho en el dock para volver a mostrarlos.",
     resetAllHint:
       "Se activan los módulos del conjunto y se desactivan los demás. Tus notas y los datos de los módulos se conservan.",
     resetConfirm: "Restablecer",

@@ -4100,8 +4100,9 @@ export const fr = {
     resetScope: "Que réinitialiser",
     resetLayout: "Disposition seule",
     resetAll: "Disposition et modules",
-    resetLayoutHint:
-      "Les modules ne changent pas. Les boutons absents de l'ensemble sont masqués ; un clic droit sur le dock permet de les réafficher.",
+    resetLayoutHint: "Les modules restent activés et les boutons reprennent leur place standard.",
+    resetMinimalHint:
+      "Les modules restent activés, mais les boutons des modules intégrés sont masqués. Un clic droit sur le dock permet de les réafficher.",
     resetAllHint:
       "Les modules de l'ensemble sont activés, tous les autres désactivés. Vos notes et les données des modules sont conservées.",
     resetConfirm: "Réinitialiser",

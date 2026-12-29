@@ -4050,8 +4050,9 @@ export const pl = {
     resetScope: "Co zresetować",
     resetLayout: "Tylko układ",
     resetAll: "Układ i moduły",
-    resetLayoutHint:
-      "Moduły się nie zmienią. Przyciski spoza zestawu zostaną ukryte; aby je przywrócić, kliknij dok prawym przyciskiem.",
+    resetLayoutHint: "Moduły pozostaną włączone, a przyciski wrócą na standardowe miejsca.",
+    resetMinimalHint:
+      "Moduły pozostaną włączone, ale przyciski modułów wbudowanych zostaną ukryte. Aby je przywrócić, kliknij dok prawym przyciskiem.",
     resetAllHint:
       "Moduły z zestawu zostaną włączone, a pozostałe wyłączone. Notatki i dane modułów zostaną zachowane.",
     resetConfirm: "Zresetuj",

@@ -4113,7 +4113,9 @@ export const de = {
     resetLayout: "Nur Anordnung",
     resetAll: "Anordnung und Module",
     resetLayoutHint:
-      "Die Module bleiben, wie sie sind. Schaltflächen, die der Satz nicht enthält, werden ausgeblendet; per Rechtsklick auf das Dock lassen sie sich wieder einblenden.",
+      "Die Module bleiben eingeschaltet, die Schaltflächen kehren an ihre Standardplätze zurück.",
+    resetMinimalHint:
+      "Die Module bleiben eingeschaltet, aber die Schaltflächen der integrierten Module werden ausgeblendet. Per Rechtsklick auf das Dock lassen sie sich wieder einblenden.",
     resetAllHint:
       "Die Module des Satzes werden eingeschaltet, alle anderen ausgeschaltet. Notizen und Moduldaten bleiben erhalten.",
     resetConfirm: "Zurücksetzen",

@@ -4055,8 +4055,9 @@ export const ptBR = {
     resetScope: "O que redefinir",
     resetLayout: "Só o layout",
     resetAll: "Layout e módulos",
-    resetLayoutHint:
-      "Os módulos não mudam. Os botões que não fazem parte do conjunto ficam ocultos; clique com o botão direito no dock para mostrá-los de novo.",
+    resetLayoutHint: "Os módulos continuam ativos e os botões voltam aos lugares padrão.",
+    resetMinimalHint:
+      "Os módulos continuam ativos, mas os botões dos módulos integrados ficam ocultos. Clique com o botão direito no dock para mostrá-los de novo.",
     resetAllHint:
       "Os módulos do conjunto são ativados e os demais, desativados. Suas notas e os dados dos módulos são mantidos.",
     resetConfirm: "Redefinir",

@@ -727,7 +727,13 @@ export function usePresets(
       await moduleHost.syncWithWorkspace(nextModules, ctx.vault)
       setActivityButtons((current) =>
         enabled
-          ? mergeMissingButtons(current, nextPreset, nextModules)
+          ? // A module switched on shows its button, even where the preset keeps it hidden. Favorites
+            // has a setting of its own for that.
+            mergeMissingButtons(current, nextPreset, nextModules).map((button) =>
+              button.hidden && button.defId !== "favorites" && moduleDefIds.has(button.defId)
+                ? { ...button, hidden: undefined }
+                : button,
+            )
           : current.filter((button) => !moduleDefIds.has(button.defId)),
       )
       const allowed = contributedDefIds(nextModules)
@@ -896,11 +902,7 @@ export function usePresets(
       const next: Preset = {
         ...resolve(id),
         activeModules,
-        layout: starterLayout(
-          starterId,
-          activeModules,
-          scope === "layout" ? buttonsRef.current : [],
-        ),
+        layout: starterLayout(starterId, activeModules),
         activeBySide: { ...STANDARD_PRESET.activeBySide },
       }
       if (!(await applyPreset(next, ctx, true))) return false

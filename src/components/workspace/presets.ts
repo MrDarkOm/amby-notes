@@ -9,7 +9,7 @@ import {
   contributedDefIds,
 } from "./modules"
 import i18n from "@/lib/i18n"
-import { findStarter, toShortModuleId, type StarterId } from "@/lib/modules"
+import { toShortModuleId, type StarterId } from "@/lib/modules"
 
 /**
  * A preset is a declarative description of which modules are active and how the
@@ -270,27 +270,18 @@ export function parsePresetFile(text: string): Preset | null {
 export type PresetResetScope = "layout" | "all"
 
 /**
- * The standard dock as a starting set has it, for the given running modules. A running module the
- * set does not have keeps its button in the dock, hidden, so the dock menu can show it again.
- * `current` gives the buttons plugins added themselves.
+ * The standard dock for the given running modules. Minimal shows only the core buttons: those of
+ * the built-in modules that are still on stay in the dock, hidden, so the dock menu can show them
+ * again. The button of a plugin that is on is never hidden.
  */
-export function starterLayout(
-  starterId: StarterId,
-  modules: string[],
-  current: ActivityButton[] = [],
-): ActivityButton[] {
-  const inSet = new Set(findStarter(starterId).modules.map(toShortModuleId))
-  const outside = new Set(
-    MODULE_REGISTRY.filter((module) => !inSet.has(module.id)).flatMap((module) => [
+export function starterLayout(starterId: StarterId, modules: string[]): ActivityButton[] {
+  const buttons = mergeMissingButtons(DEFAULT_BUTTONS, STANDARD_PRESET, modules)
+  if (starterId !== "minimal") return buttons
+  const builtin = new Set(
+    MODULE_REGISTRY.filter((module) => !module.plugin).flatMap((module) => [
       ...(module.panels ?? []),
       ...(module.actions ?? []),
     ]),
   )
-  const buttons = mergeMissingButtons(DEFAULT_BUTTONS, STANDARD_PRESET, modules).map((button) =>
-    outside.has(button.defId) ? { ...button, hidden: true } : button,
-  )
-  const ofPlugins = current
-    .filter((button) => isPluginScopedId(button.defId))
-    .map((button) => ({ ...button, hidden: true }))
-  return [...buttons, ...ofPlugins]
+  return buttons.map((button) => (builtin.has(button.defId) ? { ...button, hidden: true } : button))
 }
