@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils"
 import type { PanelDef, PanelId, PanelRenderProps, Side } from "./panel-registry"
 import { findPanelDef } from "./panel-definitions"
 import { PanelSideContext, useFilesWorkspaceShown } from "./panels/files-workspace-row"
-import { PanelFootLine } from "./panels/panel-foot-line"
+import { PanelFoot } from "./panels/panel-foot"
 import { SurfaceErrorBoundary } from "./surface-error-boundary"
 import { useSettingsStore } from "./use-settings-store"
 
@@ -136,8 +136,7 @@ export function PanelHost({
         </div>
         {foot && (
           <div className={cn("shrink-0", hidden && "invisible")} data-workspace-switcher="">
-            <PanelFootLine />
-            {foot}
+            <PanelFoot>{foot}</PanelFoot>
           </div>
         )}
       </div>

@@ -25,7 +25,7 @@ import { AnimatePresence, motion } from "motion/react"
 import { motionTransitions } from "@/lib/motion-config"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
-import { PanelFootLine } from "./panel-foot-line"
+import { PanelFoot, PanelFootLine, panelFootButtonClassName } from "./panel-foot"
 import { InfoPanelBody } from "./info-panel-body"
 import { InfoPanelDatabaseView } from "./info-panel-database-view"
 
@@ -100,21 +100,22 @@ function MetadataSection({
           </motion.div>
         )}
       </AnimatePresence>
-      <PanelFootLine />
-      {/* The same row as the pinned workspace at the foot of the left panel. */}
-      <Button
-        variant="ghost"
-        size={null}
-        type="button"
-        aria-expanded={open}
-        aria-controls={open ? contentId : undefined}
-        onClick={() => setOpen((value) => !value)}
-        className="h-auto w-full min-w-0 shrink justify-start rounded-none px-6 pt-3 pb-4.5 text-left text-sm font-medium text-fg"
-      >
-        <Info className="size-4 shrink-0 text-fg-muted" />
-        <span className="min-w-0 flex-1 truncate">{t("infoPanel.metadata")}</span>
-        <ChevronDown className={cn("size-4 shrink-0 text-fg-muted", !open && "rotate-180")} />
-      </Button>
+      <PanelFoot>
+        {/* The same row as the pinned workspace at the foot of the left panel. */}
+        <Button
+          variant="ghost"
+          size={null}
+          type="button"
+          aria-expanded={open}
+          aria-controls={open ? contentId : undefined}
+          onClick={() => setOpen((value) => !value)}
+          className={panelFootButtonClassName}
+        >
+          <Info className="size-4 shrink-0 text-fg-muted" />
+          <span className="min-w-0 flex-1 truncate">{t("infoPanel.metadata")}</span>
+          <ChevronDown className={cn("size-4 shrink-0 text-fg-muted", !open && "rotate-180")} />
+        </Button>
+      </PanelFoot>
     </div>
   )
 }

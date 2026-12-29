@@ -8,6 +8,7 @@ import { type DatabaseSummary, readFile, readNote } from "@/lib/storage"
 import { showInFileManager } from "../show-in-file-manager"
 import type { MoveOutcome } from "../file-actions/use-document-mutations"
 import type { Tab, TabTarget } from "../use-tabs-store"
+import { panelFootButtonClassName } from "../panels/panel-foot"
 import { type VaultRecord, WorkspacePicker } from "../workspace-picker"
 import type { DeleteMode } from "../file-actions/use-document-crud"
 import type { Document } from "../use-doc-store"
@@ -18,7 +19,6 @@ import { useTranslation } from "react-i18next"
 import type { SettingsNavigationTarget } from "../settings-navigation"
 import type { TreeItem } from "../sidebar-tree"
 import { useOverlaysStore } from "../use-overlays-store"
-import { cn } from "@/lib/utils"
 import { useSettingsStore } from "../use-settings-store"
 
 interface UsePanelRenderPropsParams {
@@ -283,12 +283,11 @@ export function usePanelRenderProps({
             size={null}
             type="button"
             aria-label={`${t("vaultPicker.workspaceLabel")}: ${vaultName ?? t("workspace.name")}`}
-            className={cn(
-              "h-auto w-full min-w-0 shrink justify-start text-left whitespace-normal shadow-none",
+            className={
               workspacePinned
-                ? "rounded-none border-0 bg-transparent px-6 pt-3 pb-4.5 dark:bg-transparent dark:hover:bg-surface-hover"
-                : "rounded-lg border-line bg-surface/70 px-3 py-2.5 dark:border-line dark:bg-surface/70 dark:hover:bg-surface-hover",
-            )}
+                ? panelFootButtonClassName
+                : "h-auto w-full min-w-0 shrink justify-start text-left whitespace-normal shadow-none rounded-lg border-line bg-surface/70 px-3 py-2.5 dark:border-line dark:bg-surface/70 dark:hover:bg-surface-hover"
+            }
           >
             <FolderOpen className="size-4 shrink-0 text-fg-muted" />
             <span className="min-w-0 flex-1 truncate text-sm font-medium text-fg">

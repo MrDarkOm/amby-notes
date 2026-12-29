@@ -29,7 +29,17 @@ test("the pinned workspace is a flat row across the foot of the panel", async ({
   expect(line.width).toBeCloseTo(framed.width, 0)
   await expect(button).toHaveCSS("border-top-width", "0px")
   const flat = (await button.boundingBox())!
-  expect(flat.width).toBeGreaterThan(framed.width + 16)
+  // Highlighted as a row of the file tree: the same edges and corners, a little taller.
+  const file = page.getByRole("treeitem", { name: "Plan" })
+  const fileBox = (await file.boundingBox())!
+  expect(flat.x).toBeCloseTo(fileBox.x, 0)
+  expect(flat.width).toBeCloseTo(fileBox.width, 0)
+  expect(flat.height).toBeGreaterThan(fileBox.height)
+  await expect(button).toHaveCSS(
+    "border-top-left-radius",
+    await file.evaluate((element) => getComputedStyle(element).borderTopLeftRadius),
+  )
+  await button.hover()
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/pin-on.png` })
   // Its label is as far from the bottom of the panel as the title is from the top.
   const panel = (await page.locator('[data-panel-side="left"]').boundingBox())!

@@ -94,7 +94,7 @@
 
 - **Quieter vault switcher** — The button at the bottom of the file tree shows only the name of the vault, without the “Workspace” caption.
 
-- **Pinned workspace** — a switch in Settings → Interface keeps the workspace at the bottom left in every section, on the panel itself under a dividing line instead of in a frame. A file panel docked on the right has its own switch, "Show the workspace", in the panel's settings. The list of workspaces opens at the pointer, as the context menus do. The Create button at the foot of the file panel is off until it is turned on in the panel's settings; Create stays in the window header. The metadata of a note is the same kind of row at the foot of the right panel, and opens upwards.
+- **Pinned workspace** — a switch in Settings → Interface keeps the workspace at the bottom left in every section, on the panel itself under a dividing line instead of in a frame. A file panel docked on the right has its own switch, "Show the workspace", in the panel's settings. The list of workspaces opens at the pointer, as the context menus do. The Create button at the foot of the file panel is off until it is turned on in the panel's settings; Create stays in the window header. The metadata of a note is the same kind of row at the foot of the right panel, and opens upwards. Both rows are highlighted as the rows of the file tree are.
 
 - **Create menu** — “Create” in the file panel and in the window header opens a short menu instead of a window full of tiles. Templates are in a submenu, and so is what each plugin adds. The Workshop is always there: with its panel closed it offers a new story and a new universe, and from its next version everything it can create.
 
