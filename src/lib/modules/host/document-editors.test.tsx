@@ -128,4 +128,41 @@ describe("document editor contributions", () => {
     expect(host.isModuleActive("amby.canvas")).toBe(true)
     expect(host.documentEditors.getComponent("canvas")).not.toBeNull()
   })
+
+  it("loads the code ahead once, and the first render uses it", async () => {
+    const host = createHost()
+    const load = vi.fn(async () => ({ default: () => <p>ready</p> }))
+    host.registerModule(definition("amby.canvas", { layer: "canvas", load }))
+    await host.syncWithWorkspace(["amby.canvas"], "/vault")
+
+    await host.documentEditors.preload("canvas")
+    await host.documentEditors.preload("canvas")
+    const Editor = host.documentEditors.getComponent("canvas")!
+    await act(async () => {
+      render(
+        <React.Suspense fallback="loading">
+          <Editor {...props} />
+        </React.Suspense>,
+      )
+    })
+
+    expect(await screen.findByText("ready")).toBeTruthy()
+    expect(load).toHaveBeenCalledTimes(1)
+  })
+
+  it("tries again after code loaded ahead failed, and ignores a layer with no editor", async () => {
+    const host = createHost()
+    const load = vi
+      .fn<DocumentEditorContribution["load"]>()
+      .mockRejectedValueOnce(new Error("broken"))
+      .mockResolvedValue({ default: () => null })
+    host.registerModule(definition("amby.canvas", { layer: "canvas", load }))
+    await host.syncWithWorkspace(["amby.canvas"], "/vault")
+
+    await expect(host.documentEditors.preload("canvas")).rejects.toThrow("broken")
+    await host.documentEditors.preload("canvas")
+    await host.documentEditors.preload("sketch")
+
+    expect(load).toHaveBeenCalledTimes(2)
+  })
 })

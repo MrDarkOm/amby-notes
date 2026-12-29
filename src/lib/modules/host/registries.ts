@@ -698,6 +698,7 @@ export const DOCUMENT_EDITOR_OWNERS: Readonly<Record<DocumentEditorLayer, string
 interface DocumentEditorEntry {
   moduleId: string
   Component: React.ComponentType<DocumentEditorProps>
+  load: DocumentEditorContribution["load"]
 }
 
 export class DocumentEditorRegistry extends ObservableRegistry {
@@ -708,17 +709,24 @@ export class DocumentEditorRegistry extends ObservableRegistry {
     if (DOCUMENT_EDITOR_OWNERS[layer] !== moduleId) {
       throw new Error(`Module "${moduleId}" cannot supply the editor of the "${layer}" layer.`)
     }
+    let loading: ReturnType<DocumentEditorContribution["load"]> | null = null
+    // Shared by the warmup and the first render. A failure is not kept.
+    const load = () =>
+      (loading ??= contribution.load().catch((error: unknown) => {
+        loading = null
+        throw error
+      }))
     const createComponent = (): React.ComponentType<DocumentEditorProps> =>
       React.lazy(async () => {
         try {
-          return await contribution.load()
+          return await load()
         } catch (error) {
           // React keeps a rejected lazy component for good; a retry needs a new one.
           entry.Component = createComponent()
           throw error
         }
       })
-    const entry: DocumentEditorEntry = { moduleId, Component: createComponent() }
+    const entry: DocumentEditorEntry = { moduleId, Component: createComponent(), load }
     this.editors.set(layer, entry)
     this.notify()
     return () => {
@@ -730,6 +738,11 @@ export class DocumentEditorRegistry extends ObservableRegistry {
 
   getComponent(layer: DocumentEditorLayer): React.ComponentType<DocumentEditorProps> | null {
     return this.editors.get(layer)?.Component ?? null
+  }
+
+  /** Loads the editor's code before a document of its layer is opened. */
+  async preload(layer: DocumentEditorLayer): Promise<void> {
+    await this.editors.get(layer)?.load()
   }
 
   unregisterAllForModule(moduleId: string): void {

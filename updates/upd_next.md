@@ -493,3 +493,5 @@
 - **French interface** — plugins are called "plugins" everywhere; some texts said "extensions".
 
 - **Design canvas export (tooling)** — `npm run design:canvas` copies the app's screens and dialogs into editable artboards for a design canvas and compares each copy with the app. See `scripts/design-canvas/README.md`.
+
+- **First drawing, board or database** — their code is now loaded in the background, in a pause of your work, when the vault holds such documents. In a test vault the first drawing appeared after 0.13 s instead of 0.44 s.

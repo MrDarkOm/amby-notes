@@ -80,6 +80,7 @@ import { usePaneRenderers } from "./orchestration/use-pane-renderers"
 import { WorkspaceNormalLayout } from "./orchestration/workspace-normal-layout"
 import { WorkspaceFocusLayout } from "./orchestration/workspace-focus-layout"
 import { LazyEditorFallback, WorkspaceMobileLayout } from "./orchestration/lazy-surfaces"
+import { EditorWarmup } from "./editor-warmup"
 import { usePanelRenderProps } from "./orchestration/use-panel-render-props"
 import { useWorkspaceSplits } from "./orchestration/use-workspace-splits"
 import { moduleFlags } from "./orchestration/module-flags"
@@ -710,6 +711,7 @@ export function WorkspaceOrchestration() {
   const fileDialogs = (
     <>
       {deleteConfirmationDialog}
+      <EditorWarmup items={treeItems} />
       {templatesEnabled && (
         <TemplateNoteDialog onCreate={handleNewFromTemplate} onCreateTemplate={handleNewTemplate} />
       )}
