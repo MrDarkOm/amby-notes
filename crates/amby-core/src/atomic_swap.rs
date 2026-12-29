@@ -747,6 +747,17 @@ pub(super) fn replace_expected_macos(
                 Err(changed_error())
             }
             Displaced::Differs(second_bytes) => {
+                // The first save is back in place, but a program that read ours in between may
+                // save over it, so it gets a copy in history too.
+                if let (Some(vault), Some(bytes)) = (vault, &displaced_bytes) {
+                    if let Err(error) = keep_displaced_history(Some(vault), path, bytes) {
+                        tracing::warn!(
+                            event = "atomic_swap_history_failed",
+                            path = %path.display(),
+                            %error
+                        );
+                    }
+                }
                 if let (Some(vault), Some(bytes)) = (vault, second_bytes) {
                     if is_visible_markdown(vault, path) {
                         match crate::history::keep_displaced(vault, path, &bytes) {

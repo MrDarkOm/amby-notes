@@ -12,6 +12,7 @@ Where things are. How they work, the rules and the traps: [details](details/MAP.
 - **Database boundary** — [database-port.ts](database-port.ts), [database-types.ts](database-types.ts) — `propertyIds` omitted = all, [] = metadata. Browser lacks `supportsDatabaseKinds` and `supportsAgentGuide`.
 - **Templates and daily notes boundary** — [note-modules-port.ts](note-modules-port.ts) (Rust `src-tauri/src/commands/note_templates.rs`; the browser adapter refuses)
 - **Exact undo of rename / move / merge** — [undo-port.ts](undo-port.ts) (Rust `src-tauri/src/commands/undo.rs`; the browser adapter keeps no versions and offers no undo)
+- **Note opening** — [note-open-port.ts](note-open-port.ts): text, metadata and properties in one command.
 - **Creative workshop boundary** — [project-port.ts](project-port.ts), [project-types.ts](project-types.ts) (generated types, `ProjectOperationError`)
 - **Errors, IPC results, path representation** — [operation-error.ts](operation-error.ts), [ipc-result.ts](ipc-result.ts), [storage-path.ts](storage-path.ts), [web-storage-error.ts](web-storage-error.ts)
 - **Debug operations** — [debug-repository.ts](debug-repository.ts)

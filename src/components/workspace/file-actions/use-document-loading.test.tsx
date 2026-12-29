@@ -17,6 +17,11 @@ vi.mock("@/lib/storage", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/storage")>()),
   readFile: (...args: unknown[]) => readFile(...args),
   readNote: (...args: unknown[]) => readNote(...args),
+  openNote: async (vault: string, id: string) => ({
+    note: await readNote(vault, id),
+    metadata: { word_count: 1 },
+    properties: { hasFrontmatter: false, properties: [], customProperties: [] },
+  }),
 }))
 
 // The text of the layer as the person wrote it: a body line that looks like an ID.

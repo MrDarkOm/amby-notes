@@ -2,6 +2,7 @@
 
 import { IconButton } from "@/components/ui/icon-button"
 import * as React from "react"
+import { errorType, logger } from "@/lib/logger"
 import { useTranslation } from "react-i18next"
 import { Pencil, Plus, RotateCcw, Trash2 } from "lucide-react"
 import { Switch } from "@/components/ui/switch"
@@ -438,7 +439,10 @@ export function ModulesTab({
       .then((cfg) => {
         if (mounted) setCustomPresets((cfg?.customPresets ?? []).map(dropUnknownPresetModules))
       })
-      .catch(() => {})
+      // The list read before stays on screen; opening the section again reads it anew.
+      .catch((error: unknown) => {
+        logger.warn("settings.presets_reread_failed", { errorType: errorType(error) })
+      })
     return () => {
       mounted = false
     }

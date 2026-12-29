@@ -505,3 +505,5 @@
 - **First opening of Settings** — its code is loaded in the background, in a pause of your work.
 - **Safer failed save on drives without hard links** — a file that another program saved under the same name in that instant is no longer deleted.
 - **Opening notes and databases during a reindex** — the property panel, the database row header and the view settings are read away from the window thread.
+- **Before dev.2** — three diagnostic events and the note-opening event were missing from the journal list; the search highlight no longer fades.
+- **Two outside saves during one of ours** — both now get a copy in history.

@@ -207,7 +207,9 @@ fn replace_bytes_double_race_keeps_second_external_save_in_history_and_fails() {
 
     assert!(matches!(result, Err(ReplaceError::Failed(_))));
     assert_eq!(fs::read(&note).unwrap(), b"ext-1");
-    assert_eq!(external_snapshots(&vault, &note), vec![b"ext-2".to_vec()]);
+    let mut kept = external_snapshots(&vault, &note);
+    kept.sort();
+    assert_eq!(kept, vec![b"ext-1".to_vec(), b"ext-2".to_vec()]);
     assert!(temp_entries(&vault).is_empty());
     fs::remove_dir_all(vault).unwrap();
 }
@@ -223,7 +225,9 @@ fn rollback_keeps_a_second_external_save_equal_to_our_staged_bytes() {
     set_before_rollback_swap(&note, move || atomic_external_replace(&second, b"ours"));
     assert!(replace_bytes(&vault, &note, b"expected", b"ours").is_err());
     assert_eq!(fs::read(&note).unwrap(), b"outside");
-    assert_eq!(external_snapshots(&vault, &note), vec![b"ours".to_vec()]);
+    let mut kept = external_snapshots(&vault, &note);
+    kept.sort();
+    assert_eq!(kept, vec![b"ours".to_vec(), b"outside".to_vec()]);
     fs::remove_dir_all(vault).unwrap();
 }
 
@@ -459,6 +463,32 @@ fn replace_unchanged_protects_external_save_and_keeps_double_race_temp() {
     assert_eq!(temps.len(), 1);
     assert_eq!(fs::read(&temps[0]).unwrap(), b"ext-2");
     assert!(!vault.join(".amby/history").exists());
+    fs::remove_dir_all(vault).unwrap();
+}
+
+#[test]
+fn two_saves_around_one_swap_are_both_kept_in_history() {
+    let vault = make_vault("double-history", false);
+    let note = vault.join("Note.md");
+    fs::write(&note, b"expected").unwrap();
+    let first = note.clone();
+    let second = note.clone();
+    before_swapping(&note, move || atomic_external_replace(&first, b"ext-1"));
+    set_before_rollback_swap(&note, move || atomic_external_replace(&second, b"ext-2"));
+    let result = replace_bytes(&vault, &note, b"expected", b"ours");
+    clear_hooks();
+    assert!(result.is_err());
+    assert_eq!(fs::read(&note).unwrap(), b"ext-1");
+    // The first save is back in place, and a program that read "ours" in between may save over it.
+    let kept = external_snapshots(&vault, &note);
+    assert!(
+        kept.contains(&b"ext-1".to_vec()),
+        "the first save has no copy"
+    );
+    assert!(
+        kept.contains(&b"ext-2".to_vec()),
+        "the second save has no copy"
+    );
     fs::remove_dir_all(vault).unwrap();
 }
 

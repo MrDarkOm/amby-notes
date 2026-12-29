@@ -125,6 +125,7 @@ editor.note_page_link_copy_failed
 editor.serialize_failed
 editor.toggle_lock
 editor.view_mode
+editor.warmup_failed
 emoji.picker_load_failed
 emoji.picker_warmup_failed
 external_conflict.keep_local_failed
@@ -260,6 +261,7 @@ notices.journal_write_failed
 notices.restore_failed
 notices.snapshot_lookup_failed
 open_main_settings_failed
+open_note
 operation.failed
 plugin_notes.flush_failed
 plugin_notes.reload_failed
@@ -318,7 +320,9 @@ search.notes
 session.document_load_failed
 settings.credential_migration_failed
 settings.open_request_failed
+settings.plugin_fields_failed
 settings.preferences_broadcast_failed
+settings.presets_reread_failed
 settings.save_failed
 settings.start_over_flush_failed
 settings.start_over_relaunch_failed
@@ -413,6 +417,7 @@ tab.split_right
 tab.switch
 templates.create_failed
 templates.list_failed
+templates.menu_list_skipped
 templates.page_failed
 templates.page_refused
 terminate_cancelled_for_flush

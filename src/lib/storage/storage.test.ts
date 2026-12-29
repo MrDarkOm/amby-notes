@@ -1,3 +1,4 @@
+import { openNote } from "./note-open-port"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { WebAdapter, WebStorageError } from "./web-adapter"
 import { DesktopAdapter } from "./desktop-adapter"
@@ -305,10 +306,10 @@ describe("Storage Modular Architecture & Contract Tests (WP-23)", () => {
           },
         }
       })
-      const result = await notesRepository.openNote("/vault", "note-ulid-2")
+      const result = await openNote("/vault", "note-ulid-2")
       expect(order).toEqual(["migrate", "open"])
       expect(single).toHaveBeenCalledWith("note-ulid-2")
-      expect(openSpy).toHaveBeenCalledWith("note-ulid-2", null)
+      expect(openSpy).toHaveBeenCalledWith("note-ulid-2", expect.anything())
       expect(result.note.revision).toBe("rev-1")
     })
 

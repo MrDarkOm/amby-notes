@@ -29,6 +29,7 @@ export function useVaultTree(vault: string | null, switchRef: VaultSwitchRef) {
   const treeQueueRef = React.useRef<Promise<unknown>>(Promise.resolve())
   const enqueueTreeOp = React.useCallback(<T>(task: () => Promise<T>): Promise<T> => {
     const run = treeQueueRef.current.then(task, task)
+    // The caller gets `run` and its failure; the queue only must not stop at it.
     treeQueueRef.current = run.catch(() => undefined)
     return run
   }, [])

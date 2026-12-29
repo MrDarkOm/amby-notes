@@ -235,10 +235,3 @@ html:not(.dark) button[data-amby-icon-color="#38bdf8"] {
   background-color: color-mix(in oklab, var(--color-accent) 18%, transparent);
   box-shadow: inset 0 0 0 2px var(--color-accent);
 }
-
-.settings-row,
-[data-settings-found] {
-  transition:
-    background-color 400ms ease,
-    box-shadow 400ms ease;
-}

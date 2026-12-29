@@ -939,6 +939,7 @@ export function usePresets(
     (starterId: StarterId, scope: PresetResetScope, ctx: ModuleContext): Promise<boolean> => {
       const run = () => resetPresetToNow(starterId, scope, ctx)
       const next = toggleChainRef.current.then(run, run)
+      // The caller gets `next` and its failure; the chain only must not stop at it.
       toggleChainRef.current = next.catch(() => {})
       return next
     },
