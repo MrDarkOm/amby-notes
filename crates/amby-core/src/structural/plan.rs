@@ -69,6 +69,7 @@ fn relocate(
     // The existing preview walks a whole tree, so reject symlinks and non-files
     // before invoking it. The journal uses these same byte checks on recovery.
     let from_digest = journal::fingerprint(&from).map_err(|_| "accessDenied")?;
+    let from_identity = journal::identity_of(&from);
     let target_folder;
     let mut preview: FsMutationResult;
     if rename {
@@ -106,9 +107,15 @@ fn relocate(
     }
     let target = relative(root, &to)?;
     paths::confine_rel_no_symlinks(root, &target).map_err(|_| "accessDenied")?;
-    let mut steps =
-        journal::movement_with_digest(root, &from, &to, rename && to.exists(), from_digest)
-            .map_err(|_| "accessDenied")?;
+    let mut steps = journal::movement_with_digest(
+        root,
+        &from,
+        &to,
+        rename && to.exists(),
+        from_digest,
+        from_identity,
+    )
+    .map_err(|_| "accessDenied")?;
     if rename && from.is_dir() {
         // The bundle's files named for the directory follow the root. Folder
         // databases also keep their old named manifests when moving as a unit.

@@ -7,11 +7,9 @@
 //! is MOVED, without replacing anything, into `.amby/recovery/staging/`, with a
 //! `<id>.origin.txt` file naming its original vault-relative path.
 //!
-//! Only exact Amby staging names qualify (see [`is_staging_name`]), only regular
-//! files (never symlinks), only outside `.amby/` and `.git/`, and only when the
-//! modification time is older than [`STALE_AFTER`], so a concurrent writer (another
-//! window or the CLI) is never disturbed. Files named by a pending structural
-//! journal are left to that journal.
+//! A locked publication record distinguishes an interrupted no-replace copy from
+//! ordinary staging. Once its writer exits we can offer that copy immediately.
+//! Other staging files wait for STALE_AFTER and pending structural journals.
 
 use crate::recovery_error::RecoveryError;
 use crate::{atomic_fs, durable};
@@ -26,6 +24,26 @@ pub const STALE_AFTER: Duration = Duration::from_secs(24 * 60 * 60);
 const DESTINATION: &str = ".amby/recovery/staging";
 const CLI_PREFIX: &str = ".amby-tmp-cli-";
 const MARKER: &str = ".amby-tmp-";
+use crate::atomic_fs::MAX_PUBLICATION_RECORD_BYTES;
+
+#[cfg(test)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum RecoveryAbortPoint {
+    BeforeMove,
+    AfterMove,
+}
+
+#[cfg(test)]
+thread_local! {
+    static RECOVERY_ABORT_AT: std::cell::Cell<Option<RecoveryAbortPoint>> = const { std::cell::Cell::new(None) };
+}
+
+#[cfg(test)]
+fn maybe_abort_recovery(point: RecoveryAbortPoint) {
+    if RECOVERY_ABORT_AT.with(|slot| slot.get()) == Some(point) {
+        std::process::abort();
+    }
+}
 
 /// One staging file that was moved into the recovery area.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -36,7 +54,7 @@ pub struct RecoveredStaging {
 
 /// Exact names Amby creates: `.<target>.amby-tmp-<pid>-<counter>` (atomic writes
 /// and sync) and `.amby-tmp-cli-<ULID>` (CLI structural journal).
-fn is_staging_name(name: &str) -> bool {
+pub(crate) fn is_staging_name(name: &str) -> bool {
     if let Some(suffix) = name.strip_prefix(CLI_PREFIX) {
         return suffix.parse::<ulid::Ulid>().is_ok();
     }
@@ -54,6 +72,215 @@ fn is_staging_name(name: &str) -> bool {
             .is_some_and(|(pid, counter)| digits(pid) && digits(counter))
 }
 
+fn is_plain_filename(name: &str) -> bool {
+    !name.is_empty()
+        && !name.contains(['/', '\\'])
+        && !name.starts_with("._")
+        && matches!(
+            Path::new(name).components().collect::<Vec<_>>().as_slice(),
+            [std::path::Component::Normal(_)]
+        )
+}
+
+fn should_enter_for_publications(root: &Path, entry: &walkdir::DirEntry) -> bool {
+    if entry.depth() == 0 || !entry.file_type().is_dir() {
+        return true;
+    }
+    if entry.file_name() == ".git" {
+        return false;
+    }
+    let Ok(relative) = entry.path().strip_prefix(root) else {
+        return false;
+    };
+    let mut parts = relative.components();
+    let Some(first) = parts.next() else {
+        return true;
+    };
+    if first.as_os_str() != ".amby" {
+        return true;
+    }
+    let Some(second) = parts.next() else {
+        return true;
+    };
+    if second.as_os_str() != "archive" {
+        return false;
+    }
+    parts.all(|part| !part.as_os_str().to_string_lossy().starts_with('.'))
+}
+
+#[cfg(unix)]
+fn open_record_for_lock(path: &Path) -> std::io::Result<fs::File> {
+    use std::os::unix::fs::OpenOptionsExt;
+    fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+        .open(path)
+}
+
+#[cfg(not(unix))]
+fn open_record_for_lock(path: &Path) -> std::io::Result<fs::File> {
+    fs::OpenOptions::new().read(true).write(true).open(path)
+}
+
+fn reconcile_one_publication(
+    root: &Path,
+    record_path: &Path,
+    record_name: &str,
+    now: SystemTime,
+    stale_after: Duration,
+) -> Option<RecoveredStaging> {
+    use std::io::Read;
+
+    let metadata = fs::symlink_metadata(record_path).ok()?;
+    if !metadata.is_file() || metadata.len() > MAX_PUBLICATION_RECORD_BYTES {
+        return None;
+    }
+    let record_file = open_record_for_lock(record_path).ok()?;
+    match record_file.try_lock() {
+        Ok(()) => {}
+        Err(fs::TryLockError::WouldBlock) => return None,
+        Err(fs::TryLockError::Error(error)) if atomic_fs::flock_unsupported(&error) => {
+            let stale = metadata
+                .modified()
+                .ok()
+                .and_then(|modified| now.duration_since(modified).ok())
+                .is_some_and(|age| age >= stale_after);
+            if !stale {
+                return None;
+            }
+        }
+        Err(fs::TryLockError::Error(_)) => return None,
+    }
+    let locked_meta = record_file.metadata().ok()?;
+    if !locked_meta.is_file() {
+        return None;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let current_meta = fs::symlink_metadata(record_path).ok()?;
+        if !current_meta.is_file()
+            || current_meta.dev() != locked_meta.dev()
+            || current_meta.ino() != locked_meta.ino()
+        {
+            return None;
+        }
+    }
+
+    let mut bytes = Vec::new();
+    (&record_file)
+        .take(MAX_PUBLICATION_RECORD_BYTES + 1)
+        .read_to_end(&mut bytes)
+        .ok()?;
+    if bytes.len() as u64 > MAX_PUBLICATION_RECORD_BYTES {
+        return None;
+    }
+    let Ok(record) = serde_json::from_slice::<atomic_fs::CreatePublicationRecord>(&bytes) else {
+        tracing::warn!(
+            "Left unreadable publication record in place: {}",
+            record_path.display()
+        );
+        return None;
+    };
+    if record.version != 1
+        || !is_staging_name(&record.staging)
+        || record.staging.starts_with(CLI_PREFIX)
+        || record.target == record.staging
+        || record.staging.starts_with(CLI_PREFIX)
+        || record_name != format!("{}{}", record.staging, atomic_fs::PUBLICATION_RECORD_SUFFIX)
+        || !is_plain_filename(&record.target)
+        || !durable::valid_revision(&record.sha256)
+    {
+        tracing::warn!(
+            "Left invalid publication record in place: {}",
+            record_path.display()
+        );
+        return None;
+    }
+
+    let parent = record_path.parent()?;
+    if parent != root {
+        let parent_rel = durable::relative_string(root, parent, "publication recovery").ok()?;
+        durable::guarded_path(root, &parent_rel, "publication recovery").ok()?;
+    }
+    let staging_path = parent.join(&record.staging);
+    let target_path = parent.join(&record.target);
+    let staging_rel = durable::relative_string(root, &staging_path, "publication recovery").ok()?;
+    if crate::structural::journal_mentions(root, &staging_rel) {
+        return None;
+    }
+
+    if crate::structural::journal_mentions(root, &staging_rel) {
+        return None;
+    }
+    let drop_and_remove_record = |file: fs::File| {
+        #[cfg(not(unix))]
+        drop(file);
+        let _ = fs::remove_file(record_path);
+        let _ = atomic_fs::sync_parent_directory(parent);
+        #[cfg(unix)]
+        drop(file);
+    };
+
+    match fs::symlink_metadata(&staging_path) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            drop_and_remove_record(record_file);
+            return None;
+        }
+        Ok(meta) if !meta.is_file() => {
+            tracing::warn!(
+                "Left non-regular staging path for publication record in place: {staging_rel}"
+            );
+            return None;
+        }
+        Ok(_) => {}
+        Err(error) => {
+            tracing::warn!("Could not inspect publication staging {staging_rel}: {error}");
+            return None;
+        }
+    }
+
+    let staging_intact = atomic_fs::file_matches_digest(&staging_path, record.size, &record.sha256);
+    let target_complete =
+        staging_intact && atomic_fs::file_matches_digest(&target_path, record.size, &record.sha256);
+    if target_complete {
+        let staging_gone = match fs::remove_file(&staging_path) {
+            Ok(()) => true,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => true,
+            Err(error) => {
+                tracing::warn!(
+                    "Could not remove completed publication staging {staging_rel}: {error}"
+                );
+                false
+            }
+        };
+        if staging_gone {
+            drop_and_remove_record(record_file);
+        }
+        return None;
+    }
+
+    // Target is missing, empty, partial, modified, or non-regular (or staging itself is damaged):
+    // never touch the target. Expose the staging file immediately in recovery for a decision.
+    match move_into_recovery(root, &staging_path, &staging_rel, &record.staging) {
+        Ok(destination) => {
+            drop_and_remove_record(record_file);
+            tracing::warn!(
+                "Recovered interrupted create staging file {staging_rel} into {}",
+                destination.display()
+            );
+            Some(RecoveredStaging {
+                original: staging_rel,
+                recovered: destination,
+            })
+        }
+        Err(error) => {
+            tracing::warn!("Left interrupted create staging file {staging_rel} in place: {error}");
+            None
+        }
+    }
+}
+
 /// Move stale staging files into the recovery area. Best effort: a problem with one
 /// file is logged and skipped. Returns what was moved.
 pub fn recover_stale_staging(root: &Path) -> Vec<RecoveredStaging> {
@@ -65,24 +292,32 @@ pub(crate) fn recover_stale_staging_at(
     now: SystemTime,
     stale_after: Duration,
 ) -> Vec<RecoveredStaging> {
+    // One traversal on vault activation and at the start of each sync pass.
     let mut recovered = Vec::new();
     let walk = WalkDir::new(root)
         .follow_links(false)
         .follow_root_links(false)
         .into_iter()
-        .filter_entry(|entry| {
-            entry.depth() == 0
-                || !(entry.file_type().is_dir()
-                    && matches!(entry.file_name().to_str(), Some(".amby" | ".git")))
-        });
+        .filter_entry(|entry| should_enter_for_publications(root, entry));
     for entry in walk.flatten() {
-        if !entry.file_type().is_file() || entry.path_is_symlink() {
+        if !entry.file_type().is_file()
+            || entry.path_is_symlink()
+            || crate::vault::scan::is_companion_file(entry.path())
+        {
             continue;
         }
         let Some(name) = entry.file_name().to_str() else {
             continue;
         };
-        if !is_staging_name(name) {
+        if atomic_fs::is_publication_record_name(name) {
+            if let Some(item) =
+                reconcile_one_publication(root, entry.path(), name, now, stale_after)
+            {
+                recovered.push(item);
+            }
+            continue;
+        }
+        if !is_staging_name(name) || entry.path().starts_with(root.join(".amby")) {
             continue;
         }
         let Ok(metadata) = fs::symlink_metadata(entry.path()) else {
@@ -107,6 +342,10 @@ pub(crate) fn recover_stale_staging_at(
         };
         let relative = relative.to_string_lossy().replace('\\', "/");
         if crate::structural::journal_mentions(root, &relative) {
+            continue;
+        }
+        // Leave staging files owned by a publication record to the record handler.
+        if fs::symlink_metadata(atomic_fs::publication_record_path(entry.path())).is_ok() {
             continue;
         }
         match move_into_recovery(root, entry.path(), &relative, name) {
@@ -146,8 +385,14 @@ fn move_into_recovery(
             Ok(()) => {}
             Err(_) => continue,
         }
+        #[cfg(test)]
+        maybe_abort_recovery(RecoveryAbortPoint::BeforeMove);
         return match atomic_fs::rename_no_replace(source, &destination) {
-            Ok(()) => Ok(destination),
+            Ok(()) => {
+                #[cfg(test)]
+                maybe_abort_recovery(RecoveryAbortPoint::AfterMove);
+                Ok(destination)
+            }
             Err(error) => {
                 // Nothing moved; drop only the label we just created.
                 let _ = fs::remove_file(&origin);

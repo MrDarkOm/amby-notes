@@ -5,15 +5,141 @@
 
 use std::fs;
 use std::io::{Read, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use sha2::{Digest, Sha256};
+
 use crate::file_error::FileError;
+
+pub(crate) const PUBLICATION_RECORD_SUFFIX: &str = ".pub";
+pub(crate) const MAX_PUBLICATION_RECORD_BYTES: u64 = 8 * 1024;
+
+/// Recoverable publication record written beside a staging file and target before the
+/// `create_new` copy fallback reserves the destination.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct CreatePublicationRecord {
+    pub version: u32,
+    pub target: String,
+    pub staging: String,
+    pub size: u64,
+    pub sha256: String,
+}
+
+pub(crate) fn publication_record_path(staging: &Path) -> PathBuf {
+    let mut name = staging.file_name().unwrap_or_default().to_os_string();
+    name.push(PUBLICATION_RECORD_SUFFIX);
+    match staging.parent() {
+        Some(parent) => parent.join(name),
+        None => PathBuf::from(name),
+    }
+}
+
+pub(crate) fn is_publication_record_name(name: &str) -> bool {
+    name.strip_suffix(PUBLICATION_RECORD_SUFFIX)
+        .is_some_and(crate::staging_recovery::is_staging_name)
+}
+
+pub(crate) fn flock_unsupported(error: &std::io::Error) -> bool {
+    if error.kind() == std::io::ErrorKind::Unsupported {
+        return true;
+    }
+    #[cfg(unix)]
+    if matches!(
+        error.raw_os_error(),
+        Some(code) if code == libc::ENOSYS || code == libc::ENOTSUP || code == libc::EOPNOTSUPP
+    ) {
+        return true;
+    }
+    false
+}
+
+#[cfg(unix)]
+fn open_regular_read_nofollow(path: &Path) -> std::io::Result<fs::File> {
+    use std::os::unix::fs::OpenOptionsExt;
+    let file = fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+        .open(path)?;
+    if !file.metadata()?.is_file() {
+        return Err(std::io::Error::other("not a regular file"));
+    }
+    Ok(file)
+}
+
+#[cfg(not(unix))]
+fn open_regular_read_nofollow(path: &Path) -> std::io::Result<fs::File> {
+    let file = fs::File::open(path)?;
+    if !file.metadata()?.is_file() {
+        return Err(std::io::Error::other("not a regular file"));
+    }
+    Ok(file)
+}
+
+fn copy_and_hash(
+    mut reader: impl Read,
+    mut writer: Option<&mut fs::File>,
+    _abort_during_copy: bool,
+) -> std::io::Result<(u64, String)> {
+    let mut hasher = Sha256::new();
+    let mut total = 0u64;
+    let mut buffer = [0u8; 64 * 1024];
+    loop {
+        let read = match reader.read(&mut buffer) {
+            Ok(0) => break,
+            Ok(n) => n,
+            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(error) => return Err(error),
+        };
+        if let Some(writer) = writer.as_mut() {
+            writer.write_all(&buffer[..read])?;
+            #[cfg(test)]
+            if _abort_during_copy && total == 0 {
+                let _ = writer.flush();
+                maybe_abort_fallback(FallbackFault::DuringCopy);
+            }
+        }
+        hasher.update(&buffer[..read]);
+        total += read as u64;
+    }
+    Ok((total, format!("{:x}", hasher.finalize())))
+}
+
+/// Returns `true` only when `path` is a regular file (never a symlink) whose exact byte length
+/// and SHA-256 match the given values.
+pub(crate) fn file_matches_digest(path: &Path, expected_size: u64, expected_sha256: &str) -> bool {
+    let Ok(file) = open_regular_read_nofollow(path) else {
+        return false;
+    };
+    if file.metadata().map(|meta| meta.len()).ok() != Some(expected_size) {
+        return false;
+    }
+    matches!(
+        copy_and_hash(file, None, false),
+        Ok((size, sha256)) if size == expected_size && sha256 == expected_sha256
+    )
+}
 
 pub(crate) static TEMP_FILE_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 #[cfg(all(test, unix))]
 type FallbackPublishHook = Box<dyn FnMut(&Path) -> Result<(), String>>;
+
+#[cfg(test)]
+#[cfg_attr(target_os = "android", allow(dead_code))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum FallbackFault {
+    BeforeRecord,
+    BeforeReserve,
+    AfterReserve,
+    DuringCopy,
+    AfterSync,
+}
+
+#[cfg(test)]
+#[cfg_attr(target_os = "android", allow(dead_code))]
+type FallbackReserveHook = Box<dyn FnOnce(&Path)>;
 
 #[cfg(test)]
 thread_local! {
@@ -26,6 +152,37 @@ thread_local! {
     #[cfg(unix)]
     static BEFORE_FALLBACK_PUBLISH: std::cell::RefCell<Option<FallbackPublishHook>> = const { std::cell::RefCell::new(None) };
     static FORCE_API_LEVEL: std::cell::Cell<Option<u32>> = const { std::cell::Cell::new(None) };
+    #[cfg_attr(target_os = "android", allow(dead_code))]
+    static FALLBACK_ABORT_AT: std::cell::Cell<Option<FallbackFault>> = const { std::cell::Cell::new(None) };
+    #[cfg_attr(target_os = "android", allow(dead_code))]
+    static BEFORE_FALLBACK_RESERVE: std::cell::RefCell<Option<FallbackReserveHook>> = const { std::cell::RefCell::new(None) };
+}
+
+#[cfg(test)]
+#[cfg_attr(target_os = "android", allow(dead_code))]
+pub(crate) fn set_fallback_abort_at(point: Option<FallbackFault>) {
+    FALLBACK_ABORT_AT.with(|slot| slot.set(point));
+}
+
+#[cfg(test)]
+#[cfg_attr(target_os = "android", allow(dead_code))]
+pub(crate) fn set_fallback_force_unsupported(forced: bool) {
+    FORCE_RENAME_UNSUPPORTED.with(|slot| slot.set(forced));
+    FORCE_HARD_LINK_UNSUPPORTED.with(|slot| slot.set(forced));
+}
+
+#[cfg(test)]
+#[cfg_attr(target_os = "android", allow(dead_code))]
+pub(crate) fn set_before_fallback_reserve(hook: impl FnOnce(&Path) + 'static) {
+    BEFORE_FALLBACK_RESERVE.with(|slot| *slot.borrow_mut() = Some(Box::new(hook)));
+}
+
+#[cfg(test)]
+#[cfg_attr(target_os = "android", allow(dead_code))]
+fn maybe_abort_fallback(point: FallbackFault) {
+    if FALLBACK_ABORT_AT.with(|slot| slot.get()) == Some(point) {
+        std::process::abort();
+    }
 }
 
 /// Flush the containing directory after publishing a rename. On Unix this
@@ -273,10 +430,164 @@ fn create_hard_link(source: &Path, target: &Path) -> std::io::Result<()> {
 }
 
 #[cfg_attr(target_os = "android", allow(dead_code))]
-fn fallback_copy_temp_new(source: &Path, target: &Path) -> Result<(), AtomicCreateError> {
-    let mut reader = fs::File::open(source).map_err(atomic_create_error)?;
+fn fallback_copy_temp_new(
+    source: &Path,
+    target: &Path,
+    keep_source: Option<&mut bool>,
+) -> Result<(), AtomicCreateError> {
+    let parent = target.parent().ok_or_else(|| {
+        AtomicCreateError::Other(FileError::failed(format!(
+            "Path has no parent: {}",
+            target.display()
+        )))
+    })?;
+    let target_name = target
+        .file_name()
+        .and_then(|name| name.to_str())
+        .filter(|name| !name.is_empty())
+        .ok_or_else(|| {
+            AtomicCreateError::Other(FileError::failed(format!(
+                "Target filename is not valid UTF-8: {}",
+                target.display()
+            )))
+        })?;
+
+    // Reuse the caller's complete staging sibling only when it already has a valid staging name
+    // and the caller lets us retain it on an unclean failure.
+    let source_is_owned_sibling = keep_source.is_some()
+        && source.parent() == Some(parent)
+        && source
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(crate::staging_recovery::is_staging_name);
+
+    let (staging, size, sha256) = if source_is_owned_sibling {
+        let reader = open_regular_read_nofollow(source).map_err(atomic_create_error)?;
+        let (size, sha256) = copy_and_hash(reader, None, false).map_err(atomic_create_error)?;
+        flush_copy(source).map_err(atomic_create_error)?;
+        sync_parent_directory(parent).map_err(AtomicCreateError::Other)?;
+        (source.to_path_buf(), size, sha256)
+    } else {
+        let staging = temp_sibling(parent, target_name);
+        let mut created = false;
+        let staged = (|| -> Result<(u64, String), AtomicCreateError> {
+            let reader = open_regular_read_nofollow(source).map_err(atomic_create_error)?;
+            let mut staging_file = retry_windows_io(|| {
+                fs::OpenOptions::new()
+                    .write(true)
+                    .create_new(true)
+                    .open(&staging)
+            })
+            .map_err(atomic_create_error)?;
+            created = true;
+            let digest = copy_and_hash(reader, Some(&mut staging_file), false)
+                .map_err(atomic_create_error)?;
+            staging_file.sync_all().map_err(atomic_create_error)?;
+            drop(staging_file);
+            sync_parent_directory(parent).map_err(AtomicCreateError::Other)?;
+            Ok(digest)
+        })();
+        match staged {
+            Ok((size, sha256)) => (staging, size, sha256),
+            Err(error) => {
+                if created {
+                    let _ = fs::remove_file(&staging);
+                }
+                return Err(error);
+            }
+        }
+    };
+
+    let staging_name = match staging.file_name().and_then(|name| name.to_str()) {
+        Some(name) => name.to_owned(),
+        None => {
+            if !source_is_owned_sibling {
+                let _ = fs::remove_file(&staging);
+            }
+            return Err(AtomicCreateError::Other(FileError::failed(format!(
+                "Staging filename is not valid UTF-8: {}",
+                staging.display()
+            ))));
+        }
+    };
+
+    #[cfg(test)]
+    maybe_abort_fallback(FallbackFault::BeforeRecord);
+
+    let record_path = publication_record_path(&staging);
+    let mut record_tmp_name = record_path.file_name().unwrap_or_default().to_os_string();
+    record_tmp_name.push(".tmp");
+    let record_tmp = parent.join(record_tmp_name);
+    let record_bytes = serde_json::to_vec(&CreatePublicationRecord {
+        version: 1,
+        target: target_name.to_owned(),
+        staging: staging_name,
+        size,
+        sha256,
+    })
+    .map_err(|error| AtomicCreateError::Other(FileError::failed(error.to_string())))?;
+    if record_bytes.len() as u64 > MAX_PUBLICATION_RECORD_BYTES {
+        if !source_is_owned_sibling {
+            let _ = fs::remove_file(&staging);
+        }
+        return Err(AtomicCreateError::Other(FileError::failed(
+            "Create publication record exceeds its size limit",
+        )));
+    }
+
+    let mut record_file = match retry_windows_io(|| {
+        fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&record_tmp)
+    }) {
+        Ok(file) => file,
+        Err(error) => {
+            if !source_is_owned_sibling {
+                let _ = fs::remove_file(&staging);
+            }
+            return Err(atomic_create_error(error));
+        }
+    };
+    match record_file.lock() {
+        Ok(()) => {}
+        Err(error) if flock_unsupported(&error) => {}
+        Err(error) => {
+            drop(record_file);
+            let _ = fs::remove_file(&record_tmp);
+            if !source_is_owned_sibling {
+                let _ = fs::remove_file(&staging);
+            }
+            return Err(atomic_create_error(error));
+        }
+    }
+    let publish_record = (|| -> Result<(), AtomicCreateError> {
+        record_file
+            .write_all(&record_bytes)
+            .map_err(atomic_create_error)?;
+        record_file.sync_all().map_err(atomic_create_error)?;
+        rename_no_replace(&record_tmp, &record_path).map_err(atomic_create_error)?;
+        sync_parent_directory(parent).map_err(AtomicCreateError::Other)
+    })();
+    if let Err(error) = publish_record {
+        #[cfg(not(unix))]
+        drop(record_file);
+        let _ = fs::remove_file(&record_tmp);
+        if !source_is_owned_sibling {
+            let _ = fs::remove_file(&staging);
+        }
+        return Err(error);
+    }
+
+    #[cfg(test)]
+    maybe_abort_fallback(FallbackFault::BeforeReserve);
+    #[cfg(test)]
+    if let Some(hook) = BEFORE_FALLBACK_RESERVE.with(|slot| slot.borrow_mut().take()) {
+        hook(target);
+    }
+
     let mut created_target = false;
-    let result = (|| -> Result<(), AtomicCreateError> {
+    let copy_result = (|| -> Result<(), AtomicCreateError> {
         let mut writer = retry_windows_io(|| {
             fs::OpenOptions::new()
                 .write(true)
@@ -286,18 +597,49 @@ fn fallback_copy_temp_new(source: &Path, target: &Path) -> Result<(), AtomicCrea
         .map_err(atomic_create_error)?;
         created_target = true;
         #[cfg(test)]
+        maybe_abort_fallback(FallbackFault::AfterReserve);
+        #[cfg(test)]
         if FAIL_NO_REPLACE_FALLBACK_COPY.with(|fail| fail.get()) {
             return Err(AtomicCreateError::Other(FileError::failed(
                 "injected no-replace fallback copy failure",
             )));
         }
-        std::io::copy(&mut reader, &mut writer).map_err(atomic_create_error)?;
-        writer.sync_all().map_err(atomic_create_error)
+        let reader = open_regular_read_nofollow(&staging).map_err(atomic_create_error)?;
+        copy_and_hash(reader, Some(&mut writer), true).map_err(atomic_create_error)?;
+        writer.sync_all().map_err(atomic_create_error)?;
+        drop(writer);
+        #[cfg(test)]
+        maybe_abort_fallback(FallbackFault::AfterSync);
+        Ok(())
     })();
-    if result.is_err() && created_target {
-        let _ = fs::remove_file(target);
+
+    let can_cleanup = match (&copy_result, created_target) {
+        (Ok(()), _) | (Err(_), false) => true,
+        (Err(_), true) => fs::remove_file(target).is_ok(),
+    };
+    if can_cleanup {
+        let staging_gone = match fs::remove_file(&staging) {
+            Ok(()) => true,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => true,
+            Err(_) => false,
+        };
+        #[cfg(not(unix))]
+        drop(record_file);
+        if staging_gone {
+            let _ = fs::remove_file(&record_path);
+        }
+        let _ = sync_parent_directory(parent);
+        #[cfg(unix)]
+        drop(record_file);
+    } else {
+        if let Some(keep) = keep_source {
+            if source_is_owned_sibling {
+                *keep = true;
+            }
+        }
+        drop(record_file);
     }
-    result
+    copy_result
 }
 
 /// Whole-or-nothing no-replace publish for filesystems that refuse hard links
@@ -395,9 +737,18 @@ fn publish_staging_check_then_rename(staging: &Path, target: &Path) -> std::io::
 /// Publish a fully prepared sibling file without replacing an existing target.
 /// The target gets `temp` itself or a copy of it; callers remove `temp` afterwards if it is left.
 /// macOS and Windows rename exclusively; elsewhere hard links give an all-or-nothing publish where supported. Filesystems that
-/// reject them use a create_new reservation plus streamed, synced copy; the
-/// reservation preserves the no-overwrite guarantee even under a collision.
+/// reject them use a durable staging copy plus a locked publication record before reserving the
+/// destination with `create_new` and copying into it; the reservation preserves the no-overwrite
+/// guarantee, and reconciliation exposes the intact copy without overwriting an uncertain target.
 pub fn publish_prepared_no_replace(temp: &Path, target: &Path) -> Result<(), AtomicCreateError> {
+    publish_prepared_no_replace_owned(temp, target, None)
+}
+
+fn publish_prepared_no_replace_owned(
+    temp: &Path,
+    target: &Path,
+    keep_temp: Option<&mut bool>,
+) -> Result<(), AtomicCreateError> {
     #[cfg(test)]
     if let Some(content) = CREATE_TARGET_AT_PUBLISH.with(|pending| pending.borrow_mut().take()) {
         fs::write(target, content).map_err(atomic_create_error)?;
@@ -419,11 +770,17 @@ pub fn publish_prepared_no_replace(temp: &Path, target: &Path) -> Result<(), Ato
             Err(AtomicCreateError::AlreadyExists)
         }
         // Android: stage then exclusive-rename, so a kill never leaves a
-        // truncated file at the final name. Desktop keeps the reservation copy.
+        // truncated file at the final name. Desktop keeps a recoverable
+        // publication record alongside the complete staging copy.
         #[cfg(target_os = "android")]
-        Err(error) if hard_link_is_unsupported(&error) => publish_via_staged_rename(temp, target),
+        Err(error) if hard_link_is_unsupported(&error) => {
+            let _ = keep_temp;
+            publish_via_staged_rename(temp, target)
+        }
         #[cfg(not(target_os = "android"))]
-        Err(error) if hard_link_is_unsupported(&error) => fallback_copy_temp_new(temp, target),
+        Err(error) if hard_link_is_unsupported(&error) => {
+            fallback_copy_temp_new(temp, target, keep_temp)
+        }
         Err(error) => Err(atomic_create_error(error)),
     }
 }
@@ -517,8 +874,8 @@ fn rename_flag_is_unsupported(error: &std::io::Error) -> bool {
 }
 
 #[cfg(not(unix))]
-fn rename_flag_is_unsupported(_error: &std::io::Error) -> bool {
-    false
+fn rename_flag_is_unsupported(error: &std::io::Error) -> bool {
+    error.kind() == std::io::ErrorKind::Unsupported
 }
 
 #[cfg(unix)]
@@ -795,10 +1152,17 @@ pub fn publish_prepared_over(
             &mut changed,
             &mut keep_temp,
         ),
-        None => rename_no_replace(temp, path).map_err(|error| {
-            changed = error.kind() == std::io::ErrorKind::AlreadyExists;
-            error.into()
-        }),
+        None => match publish_prepared_no_replace_owned(temp, path, Some(&mut keep_temp)) {
+            Ok(()) => {
+                let _ = fs::remove_file(temp);
+                Ok(())
+            }
+            Err(AtomicCreateError::AlreadyExists) => {
+                changed = true;
+                Err(FileError::failed(ReplaceError::Changed.to_string()))
+            }
+            Err(AtomicCreateError::Other(error)) => Err(error),
+        },
     };
     if let Err(error) = &published {
         if !keep_temp {
@@ -867,7 +1231,7 @@ pub(crate) fn replace_checked(
             );
         } else {
             // Absence must hold at publication, even for writers outside the text lock.
-            match publish_prepared_no_replace(tmp, path) {
+            match publish_prepared_no_replace_owned(tmp, path, Some(keep_tmp)) {
                 Ok(()) => {
                     let _ = fs::remove_file(tmp);
                     return Ok(());
@@ -1063,6 +1427,7 @@ pub fn atomic_write_bytes_new(path: &Path, content: &[u8]) -> Result<(), AtomicC
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     let tmp = temp_sibling(parent, &name);
 
+    let mut keep_tmp = true;
     let write_result = (|| -> Result<(), AtomicCreateError> {
         let mut file = retry_windows_io(|| {
             fs::OpenOptions::new()
@@ -1071,19 +1436,20 @@ pub fn atomic_write_bytes_new(path: &Path, content: &[u8]) -> Result<(), AtomicC
                 .open(&tmp)
         })
         .map_err(|error| AtomicCreateError::Other(error.into()))?;
+        keep_tmp = false;
         file.write_all(content)
             .map_err(|error| AtomicCreateError::Other(error.into()))?;
         file.sync_all()
             .map_err(|error| AtomicCreateError::Other(error.into()))?;
         drop(file);
-        publish_prepared_no_replace(&tmp, path)?;
+        publish_prepared_no_replace_owned(&tmp, path, Some(&mut keep_tmp))?;
         // The target is now safely published. A stale temp link is harmless,
         // but remove it eagerly so it cannot clutter the user vault.
         let _ = fs::remove_file(&tmp);
         sync_parent_directory(parent).map_err(AtomicCreateError::Other)?;
         Ok(())
     })();
-    if write_result.is_err() {
+    if write_result.is_err() && !keep_tmp {
         let _ = fs::remove_file(&tmp);
     }
     write_result
@@ -1124,6 +1490,7 @@ pub fn atomic_copy_reader_new(
         .create_new(true)
         .open(&tmp)
         .map_err(|error| AtomicCreateError::Other(error.into()))?;
+    let mut keep_tmp = false;
     let copy_result = (|| -> Result<u64, AtomicCreateError> {
         let mut total_copied: u64 = 0;
         let mut buffer = [0u8; 64 * 1024];
@@ -1151,14 +1518,14 @@ pub fn atomic_copy_reader_new(
         drop(writer);
 
         before_publish(&tmp);
-        publish_prepared_no_replace(&tmp, path)?;
+        publish_prepared_no_replace_owned(&tmp, path, Some(&mut keep_tmp))?;
 
         let _ = fs::remove_file(&tmp);
         sync_parent_directory(parent).map_err(AtomicCreateError::Other)?;
         Ok(total_copied)
     })();
 
-    if copy_result.is_err() {
+    if copy_result.is_err() && !keep_tmp {
         let _ = fs::remove_file(&tmp);
     }
     copy_result

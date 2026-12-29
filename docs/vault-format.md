@@ -70,9 +70,14 @@ A super note uses its own `assets/`; an ordinary note uses the vault's
 - `recovery/staging/` — stale atomic-write staging files (`.<name>.amby-tmp-<pid>-<n>`,
   `.amby-tmp-cli-<ULID>`) older than 24 hours, found outside `.amby/` and `.git/` when the vault
   opens or sync checks for interrupted writes. They are moved here with a no-replace rename, never deleted; `<id>.origin.txt` names the
-  original relative path. Files named by a pending structural journal stay for that journal.
-  Sync never uploads or deletes staging files, including `.amby-tmp-cli-<ULID>`; only this
-  recovery moves them.
+  original relative path. Interrupted `create_new` copy fallback publications leave a locked sibling
+  `.<name>.amby-tmp-<pid>-<n>.pub` record (recording target name, staging name, byte length, and
+  SHA-256). Once the writer's process lock is released, reconciliation runs immediately before
+  indexing or sync: if target matches the recorded complete digest, staging and record are cleaned
+  up; otherwise target is never overwritten and the intact staging file is moved here immediately
+  for an explicit decision. Files named by a pending structural journal stay for that journal.
+  Sync never uploads or deletes staging files or `.pub` records, including `.amby-tmp-cli-<ULID>`;
+  only this recovery moves them.
   The archive panel lists these entries (original path, recovery time from the ULID, size, a text
   preview). "Restore as a copy" writes the bytes next to the original path as `Name (recovered).ext`
   (`(recovered 2)`, …) with a no-replace write and keeps the entry; "Delete" removes one entry and its
@@ -467,10 +472,15 @@ cannot replace a path that appeared after Amby checked whether a name was free.
 macOS and Windows rename a fully synced sibling temporary file exclusively, which fails when
 the name is taken. Linux links it, and so does macOS where the exclusive rename is unavailable. On
 filesystems that do not support hard links (including common FAT/exFAT and some
-network configurations), Amby instead reserves the final path with `create_new`,
-streams the synced temporary bytes into that reservation, and removes both
-temporary and failed reservation on error. No path uses an overwriting
-rename. Attachment imports enforce product limits (100MB disk files, 25MB
+network configurations), Amby first makes a complete, synced staging sibling durable, writes and
+locks a sibling `<staging>.pub` publication record (target name, staging name, byte length, and
+SHA-256) atomically before reserving the final path with `create_new`, streams the staged bytes into
+that reservation and syncs it, and removes staging, record, or a failed reservation only when safe.
+Before indexing or sync, reconciliation handles any unlocked `.pub` record immediately (without the
+24-hour staging wait): if the target matches the complete recorded digest it removes the duplicate
+staging and record; otherwise it leaves the target untouched (never overwriting a file based on
+name, length, or prefix) and moves the intact staging copy into `.amby/recovery/staging/` for an
+explicit decision. No path uses an overwriting rename. Attachment imports enforce product limits (100MB disk files, 25MB
 clipboard payloads), sanitize stems and extensions (ASCII alphanumeric only,
 preventing directory traversal), and classify SVGs as non-inline file attachments.
 
@@ -530,11 +540,16 @@ the CLI request under its mutation gate. Structural publication uses
 publication. A pending structural journal also defers sync passes and text
 saves for that vault. Amby records planned moves and rewrites in
 `.amby/recovery/cli/structural.json` with a version. A small sidecar tracks the current step. Recovery
-recognizes a published step by its expected bytes or its new place and
-continues from the cursor. A rewrite step also names its rule (`rule`: old and new link
-texts, the title, the database name; optional, versions 1 and 2 without it stay valid).
-A note saved by another program since the plan gets the same change in the text it holds
-now, and a note deleted meanwhile is skipped. If the first move cannot run and the item is
+recognizes a published step by its expected bytes or its new place with verified identity (optional
+`Move.identity` recorded on new journals; older journals fall back to a matching rewrite step's
+`before` header or exact `digest`) and verifies completed moves before replaying dependent rewrites
+or history updates, including after cursor advancement. A rewrite step also names its rule (`rule`:
+old and new link texts, the title, the database name; optional, versions 1 and 2 without it stay
+valid). A note saved by another program since the plan gets the same change in the text it holds
+now only when its identity matches unambiguously (and title updates require a matching `amby-id`),
+and a note deleted meanwhile is skipped for link-only rewrites. If a replacement has a different ID,
+missing or ambiguous identity (such as a duplicate `amby-id` in the vault), recovery stops with a
+conflict and leaves the journal and files untouched. If the first move cannot run and the item is
 still only in its old place, nothing has happened: Amby drops the journal and refuses the
 operation. In other cases where the contents match no recorded state, such as a journal
 without a rule, recovery keeps the journal and the current files for inspection.

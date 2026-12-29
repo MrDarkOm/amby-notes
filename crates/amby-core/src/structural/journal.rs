@@ -21,7 +21,34 @@ use super::rewrite_rule::RewriteRule;
 const RELATIVE: &str = ".amby/recovery/cli/structural.json";
 const CURSOR: &str = ".amby/recovery/cli/cursor";
 const MAX_BYTES: u64 = 64 * 1024 * 1024;
+#[path = "move_identity.rs"]
+mod move_identity;
+pub(super) use move_identity::identity_of;
+use move_identity::{
+    manifest_id_from_text, unique_manifest_id, unique_note_id, verify_completed_moves,
+    verify_move_path,
+};
+
 const STAGING_PREFIX: &str = ".amby-tmp-cli-";
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub(super) enum MoveIdentity {
+    /// A single Markdown note carrying a trusted `amby-id`.
+    Note { id: String },
+    /// A database manifest JSON carrying a non-empty string `id`.
+    Manifest { id: String },
+    /// Markdown notes and database manifests inside a moved directory, keyed by path relative
+    /// to the moved root (`/`-separated).
+    Directory {
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        notes: Vec<(String, String)>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        manifests: Vec<(String, String)>,
+        #[serde(default)]
+        has_unidentified_notes: bool,
+    },
+}
 
 #[derive(Deserialize, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
@@ -30,6 +57,10 @@ pub(super) enum Step {
         from: String,
         to: String,
         digest: String,
+        /// Identity evidence captured before the move. Older journals omit this field and fall
+        /// back to a matching rewrite step's `before` header or exact `digest`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        identity: Option<MoveIdentity>,
     },
     Rewrite {
         path: String,
@@ -198,8 +229,20 @@ fn read_cursor(path: &Path, total: usize) -> Result<usize, JournalError> {
 fn complete(root: &Path, journal_path: &Path, journal: Journal) -> Result<(), JournalError> {
     let cursor_path = cursor_path(root)?;
     let next = read_cursor(&cursor_path, journal.steps.len())?;
+    if next > 0 && next < journal.steps.len() {
+        verify_completed_moves(root, &journal.steps, next)?;
+    }
     for (index, step) in journal.steps.iter().enumerate().skip(next) {
-        if let Err(error) = apply(root, step, index == 0) {
+        // Check the moved tree once per rewrite batch and again before moving history.
+        // On resume the cursor check above already verified the first pending step.
+        if index > next
+            && (matches!(step, Step::History { .. })
+                || matches!(step, Step::Rewrite { .. })
+                    && !matches!(journal.steps[index - 1], Step::Rewrite { .. }))
+        {
+            verify_completed_moves(root, &journal.steps, index)?;
+        }
+        if let Err(error) = apply(root, &journal.steps, index, step, index == 0) {
             if index == 0 && is_untouched(root, step) {
                 close(journal_path, &cursor_path)?;
                 return Err(JournalError::Cancelled(Box::new(error)));
@@ -262,14 +305,40 @@ fn record_path(path: &str) -> bool {
         .is_some_and(durable::valid_operation_id)
 }
 
+fn valid_move_identity(identity: &MoveIdentity) -> bool {
+    match identity {
+        MoveIdentity::Note { id } => crate::frontmatter::is_amby_id(id),
+        MoveIdentity::Manifest { id } => !id.trim().is_empty(),
+        MoveIdentity::Directory {
+            notes, manifests, ..
+        } => {
+            notes.iter().all(|(rel, id)| {
+                durable::relative_components(rel, "moved note").is_ok()
+                    && crate::frontmatter::is_amby_id(id)
+            }) && manifests.iter().all(|(rel, id)| {
+                durable::relative_components(rel, "moved manifest").is_ok() && !id.trim().is_empty()
+            })
+        }
+    }
+}
+
 fn validate(journal: &Journal) -> Result<(), JournalError> {
     if !matches!(journal.version, 1 | 2) {
         return Err(JournalError::Unsupported);
     }
     for step in &journal.steps {
         let valid = match step {
-            Step::Move { from, to, digest } => {
-                from != to && data_path(from) && data_path(to) && durable::valid_revision(digest)
+            Step::Move {
+                from,
+                to,
+                digest,
+                identity,
+            } => {
+                from != to
+                    && data_path(from)
+                    && data_path(to)
+                    && durable::valid_revision(digest)
+                    && identity.as_ref().is_none_or(valid_move_identity)
             }
             Step::Rewrite {
                 path,
@@ -334,20 +403,49 @@ fn sync_path_parents(root: &Path, path: &Path) -> Result<(), JournalError> {
 }
 
 /// `first`: nothing has happened yet, so an item that is not as planned can still be left alone.
-/// Later the operation only goes forward and an item is moved with the text it holds now.
-fn apply(root: &Path, step: &Step, first: bool) -> Result<(), JournalError> {
+/// Later the operation only goes forward, verifying identity before accepting a destination or
+/// applying dependent rewrites and history moves.
+fn apply(
+    root: &Path,
+    steps: &[Step],
+    index: usize,
+    step: &Step,
+    first: bool,
+) -> Result<(), JournalError> {
     match step {
-        Step::Move { from, to, digest } => {
-            let from = guarded(root, from)?;
-            let to = guarded(root, to)?;
+        Step::Move {
+            from: from_rel,
+            to: to_rel,
+            digest,
+            identity,
+        } => {
+            let from = guarded(root, from_rel)?;
+            let to = guarded(root, to_rel)?;
             match (exact_exists(&from)?, exact_exists(&to)?) {
-                (true, false) if !first || fingerprint(&from)? == *digest => {
+                (true, false) => {
+                    if first {
+                        if fingerprint(&from)? != *digest {
+                            return Err(JournalError::MovePathsChanged);
+                        }
+                    } else {
+                        verify_move_path(
+                            root,
+                            steps,
+                            index,
+                            from_rel,
+                            digest,
+                            identity.as_ref(),
+                            index,
+                        )?;
+                    }
                     let parent = to.parent().ok_or(JournalError::MissingDestinationParent)?;
                     fs::create_dir_all(parent)?;
                     atomic_fs::rename_no_replace(&from, &to)?;
                 }
-                // Moved before a stop; it may have been edited in its new place since.
-                (false, true) => {}
+                // Moved before a stop; verify identity before accepting the destination.
+                (false, true) => {
+                    verify_move_path(root, steps, index, to_rel, digest, identity.as_ref(), index)?;
+                }
                 _ => return Err(JournalError::MovePathsChanged),
             }
             sync_path_parents(root, &to)?;
@@ -356,14 +454,22 @@ fn apply(root: &Path, step: &Step, first: bool) -> Result<(), JournalError> {
             )?)
         }
         Step::Rewrite {
-            path,
+            path: relative,
             before,
             after,
             snapshot,
             rule,
         } => {
-            let path = guarded(root, path)?;
-            rewrite(root, &path, before, after, snapshot, rule.as_ref())?;
+            let path = guarded(root, relative)?;
+            rewrite(
+                root,
+                &path,
+                relative,
+                before,
+                after,
+                snapshot,
+                rule.as_ref(),
+            )?;
             Ok(durable::sync_directory(
                 path.parent().ok_or(JournalError::MissingRewriteParent)?,
             )?)
@@ -430,27 +536,42 @@ fn apply(root: &Path, step: &Step, first: bool) -> Result<(), JournalError> {
 const REWRITE_ATTEMPTS: usize = 8;
 
 /// Publishes the planned text over the one it was made from. A note that holds another text by now
-/// gets the same change in that text, so what came in stays. The caller holds the text lock.
+/// gets the same change in that text only when its identity matches and is unambiguous.
+/// The caller holds the text lock.
 fn rewrite(
     root: &Path,
     path: &Path,
+    relative: &str,
     before: &str,
     after: &str,
     snapshot: &str,
     rule: Option<&RewriteRule>,
 ) -> Result<(), JournalError> {
     let planned = snapshot.parse::<ulid::Ulid>()?;
+    let is_markdown = crate::vault::scan::is_markdown(path);
+    let expected_note_id = is_markdown
+        .then(|| {
+            crate::frontmatter::parse_markdown(before)
+                .note_id()
+                .map(str::to_owned)
+        })
+        .flatten();
+    let is_manifest = rule.is_some_and(RewriteRule::is_manifest);
+    let expected_manifest_id = is_manifest.then(|| manifest_id_from_text(before)).flatten();
     for _ in 0..REWRITE_ATTEMPTS {
         let current = match (read_text(path), rule) {
-            // Deleted meanwhile, or no longer text: no links to change.
-            (Ok(None), Some(_)) => return Ok(()),
-            (Err(JournalError::Io(error)), Some(_))
-                if error.kind() == std::io::ErrorKind::InvalidData =>
+            // Deleted meanwhile, or no longer text: no links to change (never skip a title or
+            // manifest rewrite on a moved item).
+            (Ok(None), Some(rule)) if !rule.has_title() && !rule.is_manifest() => return Ok(()),
+            (Err(JournalError::Io(error)), Some(rule))
+                if !rule.has_title()
+                    && !rule.is_manifest()
+                    && error.kind() == std::io::ErrorKind::InvalidData =>
             {
                 return Ok(());
             }
             (Ok(Some(current)), _) => current,
-            (Ok(None), None) => return Err(JournalError::RewriteSourceChanged),
+            (Ok(None), _) => return Err(JournalError::RewriteSourceChanged),
             (Err(error), _) => return Err(error),
         };
         if current == after {
@@ -460,7 +581,29 @@ fn rewrite(
             (after.to_owned(), planned)
         } else {
             let rule = rule.ok_or(JournalError::RewriteSourceChanged)?;
-            match rule.render_again(path, &current) {
+            if let Some(expected) = expected_note_id.as_deref() {
+                if crate::frontmatter::parse_markdown(&current).note_id() != Some(expected)
+                    || !unique_note_id(root, relative, expected)?
+                {
+                    return Err(JournalError::RewriteSourceChanged);
+                }
+            } else if rule.has_title() {
+                // Without an `amby-id`, changed text cannot prove this is the renamed note.
+                return Err(JournalError::RewriteSourceChanged);
+            } else if is_manifest {
+                match expected_manifest_id.as_deref() {
+                    Some(expected)
+                        if manifest_id_from_text(&current).as_deref() == Some(expected)
+                            && unique_manifest_id(root, relative, expected)? => {}
+                    _ => return Err(JournalError::RewriteSourceChanged),
+                }
+            } else if is_markdown {
+                let parsed = crate::frontmatter::parse_markdown(&current);
+                if parsed.id.is_some() || parsed.identity_error.is_some() {
+                    return Err(JournalError::RewriteSourceChanged);
+                }
+            }
+            match rule.render_again(path, &current, expected_note_id.as_deref()) {
                 Some(next) => (next, ulid::Ulid::generate()),
                 None => return Ok(()),
             }
@@ -519,7 +662,14 @@ pub(super) fn movement(
     to: &Path,
     case_only: bool,
 ) -> Result<Vec<Step>, JournalError> {
-    movement_with_digest(root, from, to, case_only, fingerprint(observed)?)
+    movement_with_digest(
+        root,
+        from,
+        to,
+        case_only,
+        fingerprint(observed)?,
+        identity_of(observed),
+    )
 }
 
 pub(super) fn movement_with_digest(
@@ -528,6 +678,7 @@ pub(super) fn movement_with_digest(
     to: &Path,
     case_only: bool,
     digest: String,
+    identity: Option<MoveIdentity>,
 ) -> Result<Vec<Step>, JournalError> {
     if from == to {
         return Ok(Vec::new());
@@ -537,6 +688,7 @@ pub(super) fn movement_with_digest(
             from: durable::relative_string(root, from, "source")?,
             to: durable::relative_string(root, to, "target")?,
             digest: digest.clone(),
+            identity: identity.clone(),
         })
     };
     if case_only {
@@ -640,7 +792,7 @@ mod tests {
             "test journal",
         )
         .unwrap();
-        apply(root, &record.steps[0], true).unwrap();
+        apply(root, &record.steps, 0, &record.steps[0], true).unwrap();
         record
     }
 

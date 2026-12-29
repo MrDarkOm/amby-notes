@@ -46,6 +46,7 @@ fn a_move() -> Step {
         from: "A.md".into(),
         to: "B.md".into(),
         digest: "0".repeat(64),
+        identity: None,
     }
 }
 
