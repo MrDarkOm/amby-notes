@@ -1949,6 +1949,7 @@ export const tr = {
     presetSaveChanges: '"{{name}}" ön ayarına kaydet',
     presetSaveAs: "Ön ayar olarak kaydet…",
     presetReset: "Değişiklikleri at",
+    presetResetTo: "Ön ayarı sıfırla…",
     presetManage: "Ön ayarları yönet…",
     presetTransfer: "Dışa ve içe aktar",
     layoutHint:
@@ -3983,6 +3984,17 @@ export const tr = {
     nameTitle: "Ön ayar adı",
     nameDescription: "Geçerli modüller ve panel düzeni bu adla kaydedilir.",
     nameConfirm: "Kaydet",
+    resetTitle: "Ön ayarı sıfırla",
+    resetDescription: "“{{name}}” ön ayarı seçilen kümeye döner.",
+    resetScope: "Ne sıfırlansın",
+    resetLayout: "Yalnızca düzen",
+    resetAll: "Düzen ve modüller",
+    resetLayoutHint:
+      "Modüller değişmez. Kümede olmayan düğmeler gizlenir; yeniden göstermek için dock'a sağ tıklayın.",
+    resetAllHint:
+      "Kümedeki modüller açılır, diğerleri kapatılır. Notlarınız ve modül verileri korunur.",
+    resetConfirm: "Sıfırla",
+    resetFailed: "Modüllerden biri kapatılamadı. Ön ayar değişmedi.",
     simple: "Basit",
     standard: "Standart",
     parseError: "Ön ayar dosyası ayrıştırılamadı",

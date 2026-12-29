@@ -26,11 +26,13 @@ import {
   parsePresetFile,
   presetFingerprint,
   serializePreset,
+  starterLayout,
   mergeMissingButtons,
   withPluginPanelButtons,
   uniqueButtons,
   visibleLayout,
   type Preset,
+  type PresetResetScope,
 } from "./presets"
 import {
   loadLayout,
@@ -52,11 +54,12 @@ import {
   getInstalledModuleIds,
   getPluginIdsNeedingDownload,
   isModuleInstalled,
+  STANDARD_CATALOG_REVISION,
   STANDARD_MODULES,
 } from "@/lib/modules"
 import { isValidPackageModuleId } from "@/lib/modules/package-manager/validator"
 import { useSettingsStore } from "./use-settings-store"
-import { ensureOwnPreset } from "./starter-presets"
+import { ensureOwnPreset, findStarter, type StarterId } from "./starter-presets"
 import { migrateWorkspacePresetOnOpen } from "./preset-migration"
 import { onPresetMigrationRequested, onWorkspaceConfigChanged } from "./workspace-config-events"
 import { useVaultStore } from "./use-vault-store"
@@ -112,6 +115,15 @@ export interface UsePresets {
   saveActivePreset: () => void
   /** Return the modules and dock to what the active preset stores. */
   resetActivePreset: (ctx: ModuleContext) => Promise<boolean>
+  /**
+   * Put the running preset back to a starting set: its dock only, or its modules as well. Returns
+   * false, with nothing changed, when a module could not be switched off.
+   */
+  resetPresetTo: (
+    starterId: StarterId,
+    scope: PresetResetScope,
+    ctx: ModuleContext,
+  ) => Promise<boolean>
 }
 
 const CORE_PANEL_IDS = new Set<string>(["files", "archive", "info", "attachments"])
@@ -869,9 +881,72 @@ export function usePresets(
     [applyPreset, resolve],
   )
 
+  const resetPresetToNow = React.useCallback(
+    async (starterId: StarterId, scope: PresetResetScope, ctx: ModuleContext) => {
+      const starter = findStarter(starterId)
+      const id = presetIdRef.current
+      const activeModules = Array.from(
+        new Set(
+          (scope === "all"
+            ? starter.modules
+            : [...activeModulesRef.current, ...heldBackPluginsRef.current]
+          ).map(toShortModuleId),
+        ),
+      )
+      const next: Preset = {
+        ...resolve(id),
+        activeModules,
+        layout: starterLayout(
+          starterId,
+          activeModules,
+          scope === "layout" ? buttonsRef.current : [],
+        ),
+        activeBySide: { ...STANDARD_PRESET.activeBySide },
+      }
+      if (!(await applyPreset(next, ctx, true))) return false
+      if (!hasVault) return true
+      const own = presetsRef.current
+        .filter((preset) => !preset.builtin)
+        .map((preset) => (preset.id === id ? next : preset))
+      presetsRef.current = [...BUILTIN_PRESETS, ...own]
+      setUserPresets(own)
+      await saveWorkspaceConfigPatch({
+        customPresets: own,
+        ...(scope === "all"
+          ? {
+              enabledModules: activeModules.map(toCanonicalModuleId),
+              profile: { id: starter.profile, catalogRevision: STANDARD_CATALOG_REVISION },
+            }
+          : {}),
+      })
+      if (scope === "all" && isPackagedPluginInstall()) {
+        for (const pluginId of heldBackPluginsRef.current) {
+          maybeNotifyPluginNeedsDownload(pluginId, {
+            onInstalled: () => {
+              void setModuleEnabledRef.current?.(toShortModuleId(pluginId), true, ctx)
+            },
+          })
+        }
+      }
+      return true
+    },
+    [applyPreset, hasVault, resolve],
+  )
+  // Waits for the module switches before it, as they wait for each other.
+  const resetPresetTo = React.useCallback(
+    (starterId: StarterId, scope: PresetResetScope, ctx: ModuleContext): Promise<boolean> => {
+      const run = () => resetPresetToNow(starterId, scope, ctx)
+      const next = toggleChainRef.current.then(run, run)
+      toggleChainRef.current = next.catch(() => {})
+      return next
+    },
+    [resetPresetToNow],
+  )
+
   return {
     modified,
     canSaveActive,
+    resetPresetTo,
     savePresetAs,
     saveActivePreset,
     resetActivePreset,

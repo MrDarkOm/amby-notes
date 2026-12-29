@@ -1995,6 +1995,7 @@ export const es = {
     presetSaveChanges: 'Guardar en "{{name}}"',
     presetSaveAs: "Guardar como preajuste…",
     presetReset: "Descartar cambios",
+    presetResetTo: "Restablecer preajuste…",
     presetManage: "Gestionar preajustes…",
     presetTransfer: "Exportar e importar",
     layoutHint:
@@ -4070,6 +4071,17 @@ export const es = {
     nameTitle: "Nombre del preajuste",
     nameDescription: "Los módulos actuales y la disposición de paneles se guardan con este nombre.",
     nameConfirm: "Guardar",
+    resetTitle: "Restablecer preajuste",
+    resetDescription: "El preajuste «{{name}}» volverá al conjunto elegido.",
+    resetScope: "Qué restablecer",
+    resetLayout: "Solo la disposición",
+    resetAll: "Disposición y módulos",
+    resetLayoutHint:
+      "Los módulos no cambian. Los botones que no están en el conjunto se ocultan; haz clic derecho en el dock para volver a mostrarlos.",
+    resetAllHint:
+      "Se activan los módulos del conjunto y se desactivan los demás. Tus notas y los datos de los módulos se conservan.",
+    resetConfirm: "Restablecer",
+    resetFailed: "No se pudo desactivar uno de los módulos. El preajuste no ha cambiado.",
     simple: "Sencillo",
     standard: "Estándar",
     parseError: "No se pudo leer el archivo de preajuste",

@@ -19,6 +19,7 @@ import {
   RotateCcw,
   Save,
   Settings2,
+  Undo2,
   Upload,
   Zap,
 } from "lucide-react"
@@ -92,6 +93,8 @@ interface ActivityBarProps {
   onSaveActivePreset?: () => void
   onSavePresetAs?: () => void
   onResetActivePreset?: () => void
+  /** Opens the choice of a starting set to put the preset back to. */
+  onResetPresetTo?: () => void
   activePresetId?: string
   onSwitchPreset?: (id: string) => void
   onImportPreset?: () => void
@@ -188,6 +191,7 @@ export function ActivityBar({
   onSaveActivePreset,
   onSavePresetAs,
   onResetActivePreset,
+  onResetPresetTo,
   activePresetId,
   onSwitchPreset,
   onImportPreset,
@@ -281,8 +285,14 @@ export function ActivityBar({
         )}
         {presetModified && onResetActivePreset && (
           <DropdownMenuItem onSelect={onResetActivePreset} className={itemClass}>
-            <RotateCcw className="size-3.5 text-fg-muted" />
+            <Undo2 className="size-3.5 text-fg-muted" />
             {t("activityBar.presetReset")}
+          </DropdownMenuItem>
+        )}
+        {onResetPresetTo && (
+          <DropdownMenuItem onSelect={onResetPresetTo} className={itemClass}>
+            <RotateCcw className="size-3.5 text-fg-muted" />
+            {t("activityBar.presetResetTo")}
           </DropdownMenuItem>
         )}
         <DropdownMenuSeparator className="bg-line" />

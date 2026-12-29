@@ -75,6 +75,7 @@ export function useWorkspaceDock({
     onSaveActivePreset: saveActivePreset,
     onSavePresetAs: () => useOverlaysStore.getState().setPresetNameOpen(true),
     onResetActivePreset: () => void resetActivePreset({ vault }),
+    onResetPresetTo: () => useOverlaysStore.getState().setPresetResetOpen(true),
     panelScope,
     onSetPanelScope: setPanelScope,
     onOpenSettings: openSettings,

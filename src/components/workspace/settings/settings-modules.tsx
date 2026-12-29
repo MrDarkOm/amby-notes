@@ -3,7 +3,7 @@
 import { IconButton } from "@/components/ui/icon-button"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
-import { Pencil, Plus, Trash2 } from "lucide-react"
+import { Pencil, Plus, RotateCcw, Trash2 } from "lucide-react"
 import { Switch } from "@/components/ui/switch"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/primitives"
@@ -35,6 +35,7 @@ import { ConnectionsManager } from "../ai/connections-manager"
 import { projectAiConnections, type AiConnectionsSettings } from "../ai/connections"
 import { isModuleAvailable, MODULE_REGISTRY, type ModuleDef } from "../modules"
 import { onWorkspaceConfigChanged } from "../workspace-config-events"
+import { useOverlaysStore } from "../use-overlays-store"
 import { useSettingsStore } from "../use-settings-store"
 import { DailyModuleSettings, TemplatesModuleSettings } from "../note-modules/note-modules-settings"
 import { Row } from "./settings-common"
@@ -424,6 +425,25 @@ export function ModulesTab({
     }
   }, [])
 
+  // The reset dialog changes the running preset from outside this section: read it again, or the next
+  // switch here would save the old one back.
+  const resetOpen = useOverlaysStore((state) => state.presetResetOpen)
+  const resetWasOpen = React.useRef(false)
+  React.useEffect(() => {
+    const closed = resetWasOpen.current && !resetOpen
+    resetWasOpen.current = resetOpen
+    if (!closed) return
+    let mounted = true
+    loadWorkspaceConfig()
+      .then((cfg) => {
+        if (mounted) setCustomPresets((cfg?.customPresets ?? []).map(dropUnknownPresetModules))
+      })
+      .catch(() => {})
+    return () => {
+      mounted = false
+    }
+  }, [resetOpen])
+
   const applyPreset = async (presetId: string, list: Preset[] = customPresets) => {
     const custom = list.find((p) => p.id === presetId)
     if (!custom) return
@@ -675,6 +695,15 @@ export function ModulesTab({
                     label={t("settings.modules.renamePreset")}
                   >
                     <Pencil className="size-3.5" />
+                  </IconButton>
+                  <IconButton
+                    size="icon-xs"
+                    type="button"
+                    onClick={() => useOverlaysStore.getState().setPresetResetOpen(true)}
+                    className="size-6.5 rounded"
+                    label={t("activityBar.presetResetTo")}
+                  >
+                    <RotateCcw className="size-3.5" />
                   </IconButton>
                   {customPresets.length > 1 && (
                     <IconButton

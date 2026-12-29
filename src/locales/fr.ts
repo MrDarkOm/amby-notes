@@ -2004,6 +2004,7 @@ export const fr = {
     presetSaveChanges: "Enregistrer dans « {{name}} »",
     presetSaveAs: "Enregistrer comme préréglage…",
     presetReset: "Annuler les modifications",
+    presetResetTo: "Réinitialiser le préréglage…",
     presetManage: "Gérer les préréglages…",
     presetTransfer: "Exporter et importer",
     layoutHint:
@@ -4094,6 +4095,17 @@ export const fr = {
     nameDescription:
       "Les modules et la disposition des panneaux actuels sont enregistrés sous ce nom.",
     nameConfirm: "Enregistrer",
+    resetTitle: "Réinitialiser le préréglage",
+    resetDescription: "Le préréglage « {{name}} » revient à l'ensemble choisi.",
+    resetScope: "Que réinitialiser",
+    resetLayout: "Disposition seule",
+    resetAll: "Disposition et modules",
+    resetLayoutHint:
+      "Les modules ne changent pas. Les boutons absents de l'ensemble sont masqués ; un clic droit sur le dock permet de les réafficher.",
+    resetAllHint:
+      "Les modules de l'ensemble sont activés, tous les autres désactivés. Vos notes et les données des modules sont conservées.",
+    resetConfirm: "Réinitialiser",
+    resetFailed: "Un des modules n'a pas pu être désactivé. Le préréglage n'a pas changé.",
     simple: "Simple",
     standard: "Standard",
     parseError: "Impossible de lire le fichier de préréglage",

@@ -1973,6 +1973,7 @@ export const uk = {
     presetSaveChanges: "Зберегти в «{{name}}»",
     presetSaveAs: "Зберегти як пресет…",
     presetReset: "Відхилити зміни",
+    presetResetTo: "Скинути пресет…",
     presetManage: "Керувати пресетами…",
     presetTransfer: "Експорт та імпорт",
     layoutHint:
@@ -4029,6 +4030,17 @@ export const uk = {
     nameTitle: "Назва пресета",
     nameDescription: "Поточні модулі та розкладка панелей буде збережено під цією назвою.",
     nameConfirm: "Зберегти",
+    resetTitle: "Скинути пресет",
+    resetDescription: "Пресет «{{name}}» повернеться до вибраного набору.",
+    resetScope: "Що скинути",
+    resetLayout: "Лише розкладка",
+    resetAll: "Розкладка й модулі",
+    resetLayoutHint:
+      "Модулі не зміняться. Кнопки, яких немає в наборі, сховаються; повернути їх можна правим кліком по доку.",
+    resetAllHint:
+      "Модулі набору ввімкнуться, решта вимкнуться. Нотатки й дані модулів збережуться.",
+    resetConfirm: "Скинути",
+    resetFailed: "Не вдалося вимкнути один із модулів. Пресет не змінився.",
     simple: "Простий",
     standard: "Стандартний",
     parseError: "Не вдалося розібрати файл пресета",

@@ -1989,6 +1989,7 @@ export const it = {
     presetSaveChanges: 'Salva in "{{name}}"',
     presetSaveAs: "Salva come preset…",
     presetReset: "Annulla le modifiche",
+    presetResetTo: "Ripristina preset…",
     presetManage: "Gestisci preset…",
     presetTransfer: "Esporta e importa",
     layoutHint:
@@ -4066,6 +4067,17 @@ export const it = {
     nameDescription:
       "I moduli correnti e la disposizione dei pannelli vengono salvati con questo nome.",
     nameConfirm: "Salva",
+    resetTitle: "Ripristina preset",
+    resetDescription: "Il preset «{{name}}» torna all'insieme scelto.",
+    resetScope: "Cosa ripristinare",
+    resetLayout: "Solo la disposizione",
+    resetAll: "Disposizione e moduli",
+    resetLayoutHint:
+      "I moduli non cambiano. I pulsanti che non fanno parte dell'insieme vengono nascosti; fai clic destro sul dock per mostrarli di nuovo.",
+    resetAllHint:
+      "I moduli dell'insieme vengono attivati, tutti gli altri disattivati. Le note e i dati dei moduli restano.",
+    resetConfirm: "Ripristina",
+    resetFailed: "Non è stato possibile disattivare uno dei moduli. Il preset non è cambiato.",
     simple: "Semplice",
     standard: "Standard",
     parseError: "Impossibile leggere il file del preset",

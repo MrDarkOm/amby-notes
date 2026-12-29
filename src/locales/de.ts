@@ -2016,6 +2016,7 @@ export const de = {
     presetSaveChanges: "In „{{name}}“ speichern",
     presetSaveAs: "Als Voreinstellung speichern…",
     presetReset: "Änderungen verwerfen",
+    presetResetTo: "Voreinstellung zurücksetzen…",
     presetManage: "Voreinstellungen verwalten…",
     presetTransfer: "Exportieren und importieren",
     layoutHint:
@@ -4106,6 +4107,18 @@ export const de = {
     nameDescription:
       "Die aktuellen Module und das Bereichslayout werden unter diesem Namen gespeichert.",
     nameConfirm: "Speichern",
+    resetTitle: "Voreinstellung zurücksetzen",
+    resetDescription: "Die Voreinstellung „{{name}}“ wird auf den gewählten Satz zurückgesetzt.",
+    resetScope: "Was zurücksetzen",
+    resetLayout: "Nur Anordnung",
+    resetAll: "Anordnung und Module",
+    resetLayoutHint:
+      "Die Module bleiben, wie sie sind. Schaltflächen, die der Satz nicht enthält, werden ausgeblendet; per Rechtsklick auf das Dock lassen sie sich wieder einblenden.",
+    resetAllHint:
+      "Die Module des Satzes werden eingeschaltet, alle anderen ausgeschaltet. Notizen und Moduldaten bleiben erhalten.",
+    resetConfirm: "Zurücksetzen",
+    resetFailed:
+      "Eines der Module ließ sich nicht ausschalten. Die Voreinstellung wurde nicht geändert.",
     simple: "Einfach",
     standard: "Standard",
     parseError: "Die Voreinstellungsdatei konnte nicht gelesen werden",

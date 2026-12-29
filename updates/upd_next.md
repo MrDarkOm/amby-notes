@@ -94,6 +94,8 @@
 
 - **Quieter vault switcher** — The button at the bottom of the file tree shows only the name of the vault, without the “Workspace” caption.
 
+- **Reset a preset** — “Reset preset…” in the preset menu of the dock and in Settings → Modules puts the running preset back to Minimal, Standard or Writer: the layout only, or the layout and the modules. With the layout only, the modules stay on and the buttons the set does not have are hidden.
+
 - **Submenus** — When the pointer moves from an open submenu to another item and stops there, that item takes over. Before, the first submenu stayed open until the pointer moved again. This applies to every context and dropdown menu.
 
 - **Dragging dock buttons** — Holding or dragging the sync or presets button no longer opens its menu. The menu opens on a click.

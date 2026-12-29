@@ -9,7 +9,7 @@ import {
   contributedDefIds,
 } from "./modules"
 import i18n from "@/lib/i18n"
-import { toShortModuleId } from "@/lib/modules"
+import { findStarter, toShortModuleId, type StarterId } from "@/lib/modules"
 
 /**
  * A preset is a declarative description of which modules are active and how the
@@ -264,4 +264,33 @@ export function parsePresetFile(text: string): Preset | null {
       ? (data as Record<string, unknown>).preset
       : data
   return validatePreset(wrapped)
+}
+
+/** What a reset of the running preset puts back: the dock only, or the modules as well. */
+export type PresetResetScope = "layout" | "all"
+
+/**
+ * The standard dock as a starting set has it, for the given running modules. A running module the
+ * set does not have keeps its button in the dock, hidden, so the dock menu can show it again.
+ * `current` gives the buttons plugins added themselves.
+ */
+export function starterLayout(
+  starterId: StarterId,
+  modules: string[],
+  current: ActivityButton[] = [],
+): ActivityButton[] {
+  const inSet = new Set(findStarter(starterId).modules.map(toShortModuleId))
+  const outside = new Set(
+    MODULE_REGISTRY.filter((module) => !inSet.has(module.id)).flatMap((module) => [
+      ...(module.panels ?? []),
+      ...(module.actions ?? []),
+    ]),
+  )
+  const buttons = mergeMissingButtons(DEFAULT_BUTTONS, STANDARD_PRESET, modules).map((button) =>
+    outside.has(button.defId) ? { ...button, hidden: true } : button,
+  )
+  const ofPlugins = current
+    .filter((button) => isPluginScopedId(button.defId))
+    .map((button) => ({ ...button, hidden: true }))
+  return [...buttons, ...ofPlugins]
 }

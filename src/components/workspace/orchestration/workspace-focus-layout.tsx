@@ -78,6 +78,7 @@ interface WorkspaceFocusLayoutProps {
     onSaveActivePreset: () => void
     onSavePresetAs: () => void
     onResetActivePreset: () => undefined
+    onResetPresetTo: () => void
     panelScope: PanelScope
     onSetPanelScope: (scope: PanelScope) => void
     onOpenSettings: (target?: SettingsNavigationTarget | null) => void

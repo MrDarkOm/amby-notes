@@ -1980,6 +1980,7 @@ export const pl = {
     presetSaveChanges: "Zapisz w „{{name}}”",
     presetSaveAs: "Zapisz jako ustawienie wstępne…",
     presetReset: "Odrzuć zmiany",
+    presetResetTo: "Zresetuj ustawienie wstępne…",
     presetManage: "Zarządzaj ustawieniami wstępnymi…",
     presetTransfer: "Eksport i import",
     layoutHint:
@@ -4044,6 +4045,17 @@ export const pl = {
     nameTitle: "Nazwa ustawienia wstępnego",
     nameDescription: "Bieżące moduły i układ paneli zostaną zapisane pod tą nazwą.",
     nameConfirm: "Zapisz",
+    resetTitle: "Zresetuj ustawienie wstępne",
+    resetDescription: "Ustawienie wstępne „{{name}}” wróci do wybranego zestawu.",
+    resetScope: "Co zresetować",
+    resetLayout: "Tylko układ",
+    resetAll: "Układ i moduły",
+    resetLayoutHint:
+      "Moduły się nie zmienią. Przyciski spoza zestawu zostaną ukryte; aby je przywrócić, kliknij dok prawym przyciskiem.",
+    resetAllHint:
+      "Moduły z zestawu zostaną włączone, a pozostałe wyłączone. Notatki i dane modułów zostaną zachowane.",
+    resetConfirm: "Zresetuj",
+    resetFailed: "Nie udało się wyłączyć jednego z modułów. Ustawienie wstępne się nie zmieniło.",
     simple: "Prosty",
     standard: "Standardowy",
     parseError: "Nie udało się przeanalizować pliku ustawienia wstępnego",

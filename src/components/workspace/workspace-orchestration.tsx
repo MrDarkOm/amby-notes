@@ -43,6 +43,7 @@ import { useVaultSyncOffer } from "./welcome/use-vault-sync-offer"
 import { useWhatsNew } from "./whats-new/whats-new-tab"
 import { useCompactWindow } from "./windows/use-compact-window"
 import { MAIN_WINDOW_LABEL } from "./windows/vault-window-lifecycle"
+import { PresetResetOverlay } from "./orchestration/preset-reset-overlay"
 import { WorkspaceSettingsOverlay } from "./orchestration/workspace-settings-overlay"
 import { useOpenPanelRequests } from "./panel-navigation"
 import { usePluginNoteOpened } from "./plugins/plugin-note-events"
@@ -303,6 +304,7 @@ export function WorkspaceOrchestration() {
     savePresetAs,
     saveActivePreset,
     resetActivePreset,
+    resetPresetTo,
   } = usePresets(vault, experimental)
   const {
     databasesEnabled,
@@ -1212,6 +1214,10 @@ export function WorkspaceOrchestration() {
         activeModules={activeModules}
         setModuleEnabled={setModuleEnabled}
         adoptPreset={adoptPreset}
+      />
+      <PresetResetOverlay
+        presetName={presetOptions.find((preset) => preset.id === activePresetId)?.label ?? ""}
+        resetPresetTo={resetPresetTo}
       />
     </>
   )
