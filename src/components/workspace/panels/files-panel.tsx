@@ -877,10 +877,12 @@ export function FilesPanel(props: PanelRenderProps) {
                     <DropdownMenuSeparator className="bg-surface-hover" />
                     <DropdownMenuCheckboxItem
                       className="text-ui"
+                      indicatorPosition="right"
                       checked={autoReveal}
                       onSelect={(event) => event.preventDefault()}
                       onCheckedChange={handleToggleAutoReveal}
                     >
+                      <LocateFixed className="size-3.5 text-fg-muted" />
                       {t("filesPanel.autoReveal")}
                     </DropdownMenuCheckboxItem>
                     <DropdownMenuItem className="gap-2 text-ui" onSelect={handleToggleFolders}>

@@ -106,17 +106,29 @@ function DropdownMenuCheckboxItem({
   className,
   children,
   checked,
+  indicatorPosition = "left",
   ...props
-}: React.ComponentProps<typeof DropdownMenuPrimitive.CheckboxItem>) {
+}: React.ComponentProps<typeof DropdownMenuPrimitive.CheckboxItem> & {
+  indicatorPosition?: "left" | "right"
+}) {
   return (
     <MotionCheckboxItem
       {...menuItemPress}
       data-slot="dropdown-menu-checkbox-item"
-      className={cn(menuIndicatorItemClassName, "pr-2 pl-8", className)}
+      className={cn(
+        menuIndicatorItemClassName,
+        indicatorPosition === "left" ? "pr-2 pl-8" : "pr-8 pl-2",
+        className,
+      )}
       checked={checked}
       {...(props as React.ComponentProps<typeof MotionCheckboxItem>)}
     >
-      <span className="pointer-events-none absolute left-2 flex size-3.5 items-center justify-center">
+      <span
+        className={cn(
+          "pointer-events-none absolute flex size-3.5 items-center justify-center",
+          indicatorPosition === "left" ? "left-2" : "right-2",
+        )}
+      >
         <DropdownMenuPrimitive.ItemIndicator>
           <CheckIcon className="size-4" />
         </DropdownMenuPrimitive.ItemIndicator>

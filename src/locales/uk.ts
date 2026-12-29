@@ -3752,7 +3752,7 @@ export const uk = {
     sortModifiedDesc: "Змінено: спершу нові",
     sortModifiedAsc: "Змінено: спершу старі",
     sortManual: "Ручне сортування",
-    autoReveal: "Автоматично показувати поточний файл",
+    autoReveal: "Автопоказ поточного файлу",
     collapseAll: "Згорнути всі папки",
     expandAll: "Розгорнути всі папки",
     empty: "Файлів немає. Створіть новий.",

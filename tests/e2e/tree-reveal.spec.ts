@@ -78,6 +78,8 @@ test("the tree opens the folder of the file that becomes active", async ({ page 
   await viewOptions(page).click()
   await autoReveal(page).click()
   await expect(autoReveal(page)).toHaveAttribute("aria-checked", "true")
+  if (process.env.AMBY_E2E_SHOTS)
+    await page.screenshot({ path: `${process.env.AMBY_E2E_SHOTS}/auto-reveal.png` })
   await page.keyboard.press("Escape")
   await expect(row(page, "Inner")).toBeVisible()
 
