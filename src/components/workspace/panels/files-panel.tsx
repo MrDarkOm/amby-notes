@@ -90,6 +90,7 @@ import {
   type TreeTypeKind,
 } from "../tree-type-filter"
 import { cn } from "@/lib/utils"
+import { PanelFootLine } from "./panel-foot-line"
 import { useSettingsStore } from "../use-settings-store"
 import { useViewStateStore } from "../use-view-state-store"
 import { NewItemMenu } from "../new-item-modal"
@@ -1091,11 +1092,10 @@ export function FilesPanel(props: PanelRenderProps) {
           )}
           {workspaceSwitcher && (
             <div
-              className={
-                workspacePinned ? "border-t border-line" : createButtonShown ? "mt-2" : undefined
-              }
+              className={!workspacePinned && createButtonShown ? "mt-2" : undefined}
               data-workspace-switcher=""
             >
+              {workspacePinned && <PanelFootLine />}
               {workspaceSwitcher}
             </div>
           )}

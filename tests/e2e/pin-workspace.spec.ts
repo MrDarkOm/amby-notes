@@ -22,11 +22,29 @@ test("the pinned workspace is a flat row across the foot of the panel", async ({
   await page.keyboard.press("Escape")
   await expect(dialog).toHaveCount(0)
 
-  await expect(row).toHaveCSS("border-top-width", "1px")
+  // The line keeps the margins of the Create button above it.
+  const line = (await row.locator("[data-panel-foot-line]").boundingBox())!
+  expect(line.x).toBeCloseTo(framed.x, 0)
+  expect(line.width).toBeCloseTo(framed.width, 0)
   await expect(button).toHaveCSS("border-top-width", "0px")
   const flat = (await button.boundingBox())!
   expect(flat.width).toBeGreaterThan(framed.width + 16)
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/pin-on.png` })
+  // The metadata of the note closes the right panel with the same row.
+  const metadata = page.getByRole("button", { name: ru.infoPanel.metadata })
+  const right = (await metadata.boundingBox())!
+  expect(Math.abs(right.y - flat.y)).toBeLessThanOrEqual(1)
+  expect(Math.abs(right.height - flat.height)).toBeLessThanOrEqual(1)
+  await metadata.click()
+  await expect(page.getByText(ru.infoPanel.modified, { exact: true })).toBeVisible()
+  // The details open above the row; the row itself does not move.
+  await page.waitForTimeout(400)
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/meta-open.png` })
+  expect((await metadata.boundingBox())!.y).toBeCloseTo(right.y, 0)
+  const modified = page.getByText(ru.infoPanel.modified, { exact: true })
+  expect((await modified.boundingBox())!.y).toBeLessThan(right.y)
+  await metadata.click()
+  await expect(modified).toHaveCount(0)
   await button.click()
   await expect(page.getByText(ru.vaultPicker.choose)).toBeVisible()
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/pin-open.png` })

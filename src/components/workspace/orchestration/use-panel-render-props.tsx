@@ -11,7 +11,7 @@ import type { Tab, TabTarget } from "../use-tabs-store"
 import { type VaultRecord, WorkspacePicker } from "../workspace-picker"
 import type { DeleteMode } from "../file-actions/use-document-crud"
 import type { Document } from "../use-doc-store"
-import { ChevronDown, FolderOpen } from "lucide-react"
+import { ChevronsUpDown, FolderOpen } from "lucide-react"
 import { DATABASE_LAYER_CREATION_AVAILABLE } from "../modules"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
@@ -294,7 +294,7 @@ export function usePanelRenderProps({
             <span className="min-w-0 flex-1 truncate text-sm font-medium text-fg">
               {vaultName ?? t("workspace.name")}
             </span>
-            <ChevronDown className="size-4 shrink-0 text-fg-muted" />
+            <ChevronsUpDown className="size-4 shrink-0 text-fg-muted" />
           </Button>
         </WorkspacePicker>
       ),

@@ -1,7 +1,7 @@
 import { IconButton } from "@/components/ui/icon-button"
 import { useMotionPropertyOrder } from "./use-motion-property-order"
 import * as React from "react"
-import { Check, ChevronDown, Copy } from "lucide-react"
+import { Check, ChevronDown, Copy, Info } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import {
   deleteDatabaseProperty,
@@ -21,6 +21,11 @@ import { useDatabaseStore } from "../database/database-store"
 import { useViewStateStore } from "../use-view-state-store"
 import { PanelHeader } from "./panel-header"
 import { findTreeItem, formatModified } from "../workspace-tree-utils"
+import { AnimatePresence, motion } from "motion/react"
+import { motionTransitions } from "@/lib/motion-config"
+import { cn } from "@/lib/utils"
+import { Button } from "@/components/ui/button"
+import { PanelFootLine } from "./panel-foot-line"
 import { InfoPanelBody } from "./info-panel-body"
 import { InfoPanelDatabaseView } from "./info-panel-database-view"
 
@@ -37,6 +42,8 @@ function MetadataSection({
 }) {
   const { t } = useTranslation()
   const [copied, setCopied] = React.useState(false)
+  const [open, setOpen] = React.useState(false)
+  const contentId = React.useId()
 
   async function copyId() {
     try {
@@ -49,38 +56,66 @@ function MetadataSection({
   }
 
   return (
-    <details className="group/metadata shrink-0 px-4 pb-4">
-      <summary className="flex cursor-pointer list-none items-center justify-between px-1 py-2 text-3xs font-medium uppercase tracking-wider text-fg-muted [&::-webkit-details-marker]:hidden">
-        {t("infoPanel.metadata")}
-        <ChevronDown className="size-3.5 rotate-180 group-open/metadata:rotate-0" />
-      </summary>
-      <div className="max-h-[40vh] overflow-y-auto text-3xs">
-        {[
-          [t("infoPanel.type"), type],
-          [t("infoPanel.created"), created || "—"],
-          [t("infoPanel.modified"), modified || "—"],
-        ].map(([label, value]) => (
-          <div key={label} className="flex items-start justify-between gap-3 px-1 py-2">
-            <span className="text-fg-muted">{label}</span>
-            <span className="min-w-0 max-w-[65%] wrap-break-word text-right text-fg">{value}</span>
-          </div>
-        ))}
-        <div className="flex items-start gap-2 px-1 py-2">
-          <span className="text-fg-muted">{t("infoPanel.id")}</span>
-          <code className="min-w-0 flex-1 break-all text-right font-mono text-3xs leading-relaxed text-fg">
-            {id}
-          </code>
-          <IconButton
-            size="icon-xs"
-            label={t(copied ? "infoPanel.copied" : "infoPanel.copyId")}
-            onClick={() => void copyId()}
-            className="size-4"
+    <div className="shrink-0">
+      {/* The details open above the row, which stays where it is. */}
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div
+            id={contentId}
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={motionTransitions.enter}
+            className="overflow-hidden"
           >
-            {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
-          </IconButton>
-        </div>
-      </div>
-    </details>
+            <PanelFootLine />
+            <div className="max-h-[40vh] overflow-y-auto px-5 py-1 text-3xs">
+              {[
+                [t("infoPanel.type"), type],
+                [t("infoPanel.created"), created || "—"],
+                [t("infoPanel.modified"), modified || "—"],
+              ].map(([label, value]) => (
+                <div key={label} className="flex items-start justify-between gap-3 px-1 py-2">
+                  <span className="text-fg-muted">{label}</span>
+                  <span className="min-w-0 max-w-[65%] wrap-break-word text-right text-fg">
+                    {value}
+                  </span>
+                </div>
+              ))}
+              <div className="flex items-start gap-2 px-1 py-2">
+                <span className="text-fg-muted">{t("infoPanel.id")}</span>
+                <code className="min-w-0 flex-1 break-all text-right font-mono text-3xs leading-relaxed text-fg">
+                  {id}
+                </code>
+                <IconButton
+                  size="icon-xs"
+                  label={t(copied ? "infoPanel.copied" : "infoPanel.copyId")}
+                  onClick={() => void copyId()}
+                  className="size-4"
+                >
+                  {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
+                </IconButton>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <PanelFootLine />
+      {/* The same row as the pinned workspace at the foot of the left panel. */}
+      <Button
+        variant="ghost"
+        size={null}
+        type="button"
+        aria-expanded={open}
+        aria-controls={open ? contentId : undefined}
+        onClick={() => setOpen((value) => !value)}
+        className="h-auto w-full min-w-0 shrink justify-start rounded-none px-6 py-3 text-left text-sm font-medium text-fg"
+      >
+        <Info className="size-4 shrink-0 text-fg-muted" />
+        <span className="min-w-0 flex-1 truncate">{t("infoPanel.metadata")}</span>
+        <ChevronDown className={cn("size-4 shrink-0 text-fg-muted", !open && "rotate-180")} />
+      </Button>
+    </div>
   )
 }
 
