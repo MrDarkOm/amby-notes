@@ -796,23 +796,33 @@ pub fn backup_custom_properties(
 
 #[tauri::command]
 #[specta::specta]
-pub fn list_tags(
-    db: tauri::State<'_, VaultContext>,
-) -> Result<Vec<vault_index::TagEntry>, StorageError> {
-    let conn_guard = db.conn.lock_or_recover();
-    let conn = conn_guard.as_ref().ok_or("No vault open")?;
-    Ok(vault_index::list_tags(conn, &conn.root)?)
+pub async fn list_tags(app: tauri::AppHandle) -> Result<Vec<vault_index::TagEntry>, StorageError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        use tauri::Manager;
+        let db = app.state::<VaultContext>();
+        let conn_guard = db.conn.lock_or_recover();
+        let conn = conn_guard.as_ref().ok_or("No vault open")?;
+        Ok(vault_index::list_tags(conn, &conn.root)?)
+    })
+    .await
+    .map_err(|error| StorageError::from(error.to_string()))?
 }
 
 #[tauri::command]
 #[specta::specta]
-pub fn search_notes(
-    db: tauri::State<'_, VaultContext>,
+pub async fn search_notes(
+    app: tauri::AppHandle,
     query: String,
 ) -> Result<Vec<vault_index::SearchResult>, StorageError> {
-    let conn_guard = db.conn.lock_or_recover();
-    let conn = conn_guard.as_ref().ok_or("No vault open")?;
-    Ok(vault_index::search_notes(conn, &conn.root, &query)?)
+    tauri::async_runtime::spawn_blocking(move || {
+        use tauri::Manager;
+        let db = app.state::<VaultContext>();
+        let conn_guard = db.conn.lock_or_recover();
+        let conn = conn_guard.as_ref().ok_or("No vault open")?;
+        Ok(vault_index::search_notes(conn, &conn.root, &query)?)
+    })
+    .await
+    .map_err(|error| StorageError::from(error.to_string()))?
 }
 
 #[tauri::command]

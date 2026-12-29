@@ -210,36 +210,43 @@ fn publish_database_state(
 }
 
 /// Read the vault that another window has already activated without replacing
-/// the process-wide backend context a second time.
+/// the process-wide backend context a second time. Runs away from the main
+/// thread because refreshing a large vault can walk disk and update SQLite.
 #[tauri::command]
 #[specta::specta]
-pub fn load_active_vault(
-    context: tauri::State<'_, vault_context::VaultContext>,
-    runtime: tauri::State<'_, crate::database::runtime_state::DatabaseRuntimeState>,
+pub async fn load_active_vault(
+    app: tauri::AppHandle,
 ) -> Result<vault_index::LoadVaultResult, StorageError> {
-    let _mutation_guard = context.mutation_gate.lock_or_recover();
-    let active = context.conn.lock_or_recover();
-    let active = active.as_ref().ok_or("No vault open")?;
-    let loaded = active.refresh()?;
-    if let Ok(Some(projection)) =
-        crate::database::projection::cached_projection_version(&active.connection, &active.root)
-    {
-        runtime.set_enabled(loaded.generation, true);
-        runtime.set_projection(loaded.generation, Some(projection));
-    } else {
-        runtime.reset_for_generation(Some(loaded.generation));
-    }
-    crate::shadow_check::note_full_tree(&active.root, loaded.generation, &loaded.tree);
-    Ok(loaded)
+    tauri::async_runtime::spawn_blocking(move || {
+        let context = app.state::<vault_context::VaultContext>();
+        let runtime = app.state::<crate::database::runtime_state::DatabaseRuntimeState>();
+        let _mutation_guard = context.mutation_gate.lock_or_recover();
+        let active = context.conn.lock_or_recover();
+        let active = active.as_ref().ok_or("No vault open")?;
+        let loaded = active.refresh()?;
+        if let Ok(Some(projection)) =
+            crate::database::projection::cached_projection_version(&active.connection, &active.root)
+        {
+            runtime.set_enabled(loaded.generation, true);
+            runtime.set_projection(loaded.generation, Some(projection));
+        } else {
+            runtime.reset_for_generation(Some(loaded.generation));
+        }
+        crate::shadow_check::note_full_tree(&active.root, loaded.generation, &loaded.tree);
+        Ok(loaded)
+    })
+    .await
+    .map_err(|error| StorageError::from(error.to_string()))?
 }
 
 /// Bring the index and the sidebar tree up to date for the paths the watcher reported, without
 /// reading the rest of the vault. `null` means a point refresh cannot cover them (the vault
 /// root, a bulk change, an identity clash): the renderer then runs `load_active_vault`.
+/// Runs away from the main thread so watcher bursts do not stall typing or animations.
 #[tauri::command]
 #[specta::specta]
-pub fn refresh_vault_paths(
-    context: tauri::State<'_, vault_context::VaultContext>,
+pub async fn refresh_vault_paths(
+    app: tauri::AppHandle,
     paths: Vec<String>,
 ) -> Result<Option<vault_context::PathsRefresh>, StorageError> {
     let mut changed = std::collections::HashSet::new();
@@ -253,42 +260,54 @@ pub fn refresh_vault_paths(
         }
         changed.insert(path);
     }
-    let _mutation_guard = context.mutation_gate.lock_or_recover();
-    let active = context.conn.lock_or_recover();
-    let active = active.as_ref().ok_or("No vault open")?;
-    let refreshed = active.refresh_paths(changed)?;
-    if let Some(refresh) = &refreshed {
-        crate::shadow_check::note_patch(
-            &active.root,
-            active.generation,
-            "refresh_paths",
-            refresh.sync.path_to_id.len(),
-            &refresh.patch,
-        );
-    }
-    Ok(refreshed)
+    tauri::async_runtime::spawn_blocking(move || {
+        let context = app.state::<vault_context::VaultContext>();
+        let _mutation_guard = context.mutation_gate.lock_or_recover();
+        let active = context.conn.lock_or_recover();
+        let active = active.as_ref().ok_or("No vault open")?;
+        let refreshed = active.refresh_paths(changed)?;
+        if let Some(refresh) = &refreshed {
+            crate::shadow_check::note_patch(
+                &active.root,
+                active.generation,
+                "refresh_paths",
+                refresh.sync.path_to_id.len(),
+                &refresh.patch,
+            );
+        }
+        Ok(refreshed)
+    })
+    .await
+    .map_err(|error| StorageError::from(error.to_string()))?
 }
 
+/// Rebuild the vault index and database projections away from the main thread
+/// so typing, scrolling, and resizing stay responsive during reindexing.
 #[tauri::command]
 #[specta::specta]
-pub fn reindex_vault(
-    context: tauri::State<'_, vault_context::VaultContext>,
-    runtime: tauri::State<'_, crate::database::runtime_state::DatabaseRuntimeState>,
+pub async fn reindex_vault(
+    app: tauri::AppHandle,
 ) -> Result<vault_index::LoadVaultResult, StorageError> {
-    let _mutation_guard = context.mutation_gate.lock_or_recover();
-    let active = context.conn.lock_or_recover();
-    let active = active.as_ref().ok_or("No vault open")?;
-    let loaded = active.reindex()?;
-    if let Ok(Some(projection)) =
-        crate::database::projection::cached_projection_version(&active.connection, &active.root)
-    {
-        runtime.set_enabled(loaded.generation, true);
-        runtime.set_projection(loaded.generation, Some(projection));
-    } else {
-        runtime.reset_for_generation(Some(loaded.generation));
-    }
-    crate::shadow_check::note_full_tree(&active.root, loaded.generation, &loaded.tree);
-    Ok(loaded)
+    tauri::async_runtime::spawn_blocking(move || {
+        let context = app.state::<vault_context::VaultContext>();
+        let runtime = app.state::<crate::database::runtime_state::DatabaseRuntimeState>();
+        let _mutation_guard = context.mutation_gate.lock_or_recover();
+        let active = context.conn.lock_or_recover();
+        let active = active.as_ref().ok_or("No vault open")?;
+        let loaded = active.reindex()?;
+        if let Ok(Some(projection)) =
+            crate::database::projection::cached_projection_version(&active.connection, &active.root)
+        {
+            runtime.set_enabled(loaded.generation, true);
+            runtime.set_projection(loaded.generation, Some(projection));
+        } else {
+            runtime.reset_for_generation(Some(loaded.generation));
+        }
+        crate::shadow_check::note_full_tree(&active.root, loaded.generation, &loaded.tree);
+        Ok(loaded)
+    })
+    .await
+    .map_err(|error| StorageError::from(error.to_string()))?
 }
 
 const ID_MIGRATION_PROGRESS_EVENT: &str = "amby:id-migration-progress";

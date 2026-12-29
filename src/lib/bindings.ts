@@ -33,15 +33,21 @@ export const commands = {
 	loadVault: (vaultPath: string, assignIds: boolean, options?: InvokeOptions) => typedError<LoadVaultResult, StorageError>(__TAURI_INVOKE("load_vault", { vaultPath, assignIds }, options)),
 	/**
 	 *  Read the vault that another window has already activated without replacing
-	 *  the process-wide backend context a second time.
+	 *  the process-wide backend context a second time. Runs away from the main
+	 *  thread because refreshing a large vault can walk disk and update SQLite.
 	 */
 	loadActiveVault: (options?: InvokeOptions) => typedError<LoadVaultResult, StorageError>(__TAURI_INVOKE("load_active_vault", undefined, options)),
 	/**
 	 *  Bring the index and the sidebar tree up to date for the paths the watcher reported, without
 	 *  reading the rest of the vault. `null` means a point refresh cannot cover them (the vault
 	 *  root, a bulk change, an identity clash): the renderer then runs `load_active_vault`.
+	 *  Runs away from the main thread so watcher bursts do not stall typing or animations.
 	 */
 	refreshVaultPaths: (paths: string[], options?: InvokeOptions) => typedError<PathsRefresh | null, StorageError>(__TAURI_INVOKE("refresh_vault_paths", { paths }, options)),
+	/**
+	 *  Rebuild the vault index and database projections away from the main thread
+	 *  so typing, scrolling, and resizing stay responsive during reindexing.
+	 */
 	reindexVault: (options?: InvokeOptions) => typedError<LoadVaultResult, StorageError>(__TAURI_INVOKE("reindex_vault", undefined, options)),
 	applyIdMigration: (vaultPath: string, options?: InvokeOptions) => typedError<IdMigrationResult, StorageError>(__TAURI_INVOKE("apply_id_migration", { vaultPath }, options)),
 	/**  Opening one note: gives it an `amby-id` if it has none, without walking the vault (CORE-04). */
