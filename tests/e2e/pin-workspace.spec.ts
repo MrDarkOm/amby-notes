@@ -1,11 +1,12 @@
 import { expect } from "@playwright/test"
 import { ru } from "../../src/locales/ru"
-import { openInLive, seedVault, test } from "./support"
+import { openInLive, seedVault, showCreateButton, test } from "./support"
 
 const SHOTS = process.env.AMBY_E2E_SHOTS
 
 test("the pinned workspace is a flat row across the foot of the panel", async ({ page }) => {
   await page.setViewportSize({ width: 1200, height: 760 })
+  await showCreateButton(page)
   await seedVault(page, { Plan: "# Plan\n" })
   await openInLive(page, "Plan")
   const row = page.locator("[data-workspace-switcher]")
@@ -77,7 +78,10 @@ test("a file panel on the right can show or hide the workspace", async ({ page }
   const right = page.locator('[data-panel-side="right"] [data-workspace-switcher]')
   const left = page.locator('[data-panel-side="left"] [data-workspace-switcher]')
   await settings.click()
-  await expect(page.getByText(ru.filesPanel.createButtonShown)).toBeVisible()
+  // The button at the foot of the panel is off until it is asked for.
+  await expect(
+    page.getByRole("switch", { name: ru.filesPanel.createButtonShown }),
+  ).not.toBeChecked()
   await expect(shown).toHaveCount(0)
   await settings.click()
 
@@ -106,4 +110,30 @@ test("a file panel on the right can show or hide the workspace", async ({ page }
   await expect(right).toHaveCount(0)
   await page.locator('[data-activity-button="tags"]').click()
   await expect(left).toBeVisible()
+})
+
+test("the list of workspaces opens at the pointer", async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 760 })
+  await seedVault(page, { Plan: "# Plan\n" })
+  await openInLive(page, "Plan")
+  const button = page.locator("[data-workspace-switcher]").getByRole("button")
+  const box = (await button.boundingBox())!
+  const menu = page.locator('[data-slot="popover-content"]')
+  for (const x of [40, 180]) {
+    await button.click({ position: { x, y: 20 } })
+    await expect(menu).toBeVisible()
+    await page.waitForTimeout(300)
+    const placed = (await menu.boundingBox())!
+    expect(Math.abs(placed.x - (box.x + x))).toBeLessThanOrEqual(4)
+    expect(placed.y + placed.height).toBeLessThanOrEqual(760)
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/picker-${x}.png` })
+    await page.keyboard.press("Escape")
+    await expect(menu).toHaveCount(0)
+  }
+  // From the keyboard there is no pointer: it opens beside the row.
+  await button.focus()
+  await page.keyboard.press("Enter")
+  await expect(menu).toBeVisible()
+  await page.waitForTimeout(300)
+  expect((await menu.boundingBox())!.x).toBeGreaterThanOrEqual(box.x + box.width - 1)
 })

@@ -3685,7 +3685,7 @@ export const tr = {
     settings: "Panel ayarları",
     viewFavorites: "Yalnızca yer işaretlerini göster",
     viewFiles: "Dosyaları göster",
-    createButtonShown: "Altta “Oluştur” düğmesi",
+    createButtonShown: "Altta Oluştur düğmesi",
     workspaceShown: "Çalışma alanını göster",
     resetSectionOrder: "Bölümlerin varsayılan sırasını geri yükle",
     sectionMove: "“{{name}}” bölümünü taşı",

@@ -3790,7 +3790,7 @@ export const fr = {
     settings: "Réglages du panneau",
     viewFavorites: "Afficher uniquement les favoris",
     viewFiles: "Afficher les fichiers",
-    createButtonShown: "Bouton « Créer » en bas",
+    createButtonShown: "Bouton Créer en bas",
     workspaceShown: "Afficher l’espace de travail",
     resetSectionOrder: "Rétablir l’ordre habituel des sections",
     sectionMove: "Déplacer la section « {{name}} »",

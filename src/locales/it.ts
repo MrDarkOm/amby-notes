@@ -3763,7 +3763,7 @@ export const it = {
     settings: "Impostazioni del pannello",
     viewFavorites: "Mostra solo i preferiti",
     viewFiles: "Mostra i file",
-    createButtonShown: "Pulsante «Crea» in basso",
+    createButtonShown: "Pulsante Crea in basso",
     workspaceShown: "Mostra l’area di lavoro",
     resetSectionOrder: "Ripristina l’ordine abituale delle sezioni",
     sectionMove: "Sposta la sezione «{{name}}»",

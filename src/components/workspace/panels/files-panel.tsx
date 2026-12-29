@@ -1080,10 +1080,7 @@ export function FilesPanel(props: PanelRenderProps) {
               canvasEnabled={canvasEnabled && Boolean(onNewCanvas)}
               sketchEnabled={sketchEnabled && Boolean(onNewSketch)}
             >
-              <Button
-                data-help-target="create"
-                className="w-full gap-2 border border-fg/10 bg-fg/10 font-medium text-fg shadow-1 hover:bg-fg/15 hover:shadow-2 active:shadow-1 focus-visible:ring-1 focus-visible:ring-fg/20"
-              >
+              <Button className="w-full gap-2 border border-fg/10 bg-fg/10 font-medium text-fg shadow-1 hover:bg-fg/15 hover:shadow-2 active:shadow-1 focus-visible:ring-1 focus-visible:ring-fg/20">
                 <SquarePen className="size-4" />
                 {t("filesPanel.create")}
               </Button>

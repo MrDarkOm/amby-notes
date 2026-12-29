@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test"
 import { localeResources, SUPPORTED_LANGUAGES } from "../../../src/locales/resources"
 import { openWideDatabase } from "../database-desktop-mock"
-import { seedVault, test } from "../support"
+import { seedVault, test, showCreateButton } from "../support"
 
 // Screen inventory of the phone shell (docs/road/android-screen-inventory.md).
 
@@ -38,6 +38,7 @@ test("the Files panel offers no canvas or sketch creation on the phone", async (
     )
   })
   await page.setViewportSize(SMALL)
+  await showCreateButton(page)
   await seedVault(page, NOTES)
   const panel = await openLeftPanel(page)
 

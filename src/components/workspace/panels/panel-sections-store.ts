@@ -42,7 +42,7 @@ function readLayout(): StoredLayout {
   const fallback: StoredLayout = {
     order: [...DEFAULT_SECTION_ORDER],
     hidden: [],
-    createButton: true,
+    createButton: false,
     view: "tree",
   }
   try {
@@ -52,7 +52,7 @@ function readLayout(): StoredLayout {
     return {
       order: normalizeSectionOrder(Array.isArray(parsed.order) ? parsed.order : []),
       hidden: Array.isArray(parsed.hidden) ? [...new Set(parsed.hidden.filter(isSectionId))] : [],
-      createButton: parsed.createButton !== false,
+      createButton: parsed.createButton === true,
       workspace: typeof parsed.workspace === "boolean" ? parsed.workspace : undefined,
       view: typeof parsed.view === "string" && parsed.view.trim().length > 0 ? parsed.view : "tree",
     }

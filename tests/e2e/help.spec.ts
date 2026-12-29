@@ -84,7 +84,8 @@ test("help reflows on resize and excludes cached file panels", async ({ page }, 
   await page.locator('[data-activity-button="archive"]').click()
   await openHelp(page)
   await expect(tip(page, "tree")).toHaveCount(0)
-  await expect(tip(page, "create")).toHaveCount(0)
+  // "Create" is in the header of the window, whatever panel is open.
+  await expect(tip(page, "create")).toBeVisible()
 
   for (const [width, height] of [
     [1000, 760],

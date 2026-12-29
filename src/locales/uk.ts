@@ -3731,7 +3731,7 @@ export const uk = {
     settings: "Налаштування панелі",
     viewFavorites: "Показувати лише закладки",
     viewFiles: "Показувати файли",
-    createButtonShown: "Кнопка «Створити» внизу",
+    createButtonShown: "Кнопка Створити внизу",
     workspaceShown: "Показувати робочий простір",
     resetSectionOrder: "Відновити звичний порядок розділів",
     sectionMove: "Перемістити розділ «{{name}}»",

@@ -1,20 +1,23 @@
 import { expect, type Page } from "@playwright/test"
 import { ru } from "../../src/locales/ru"
-import { liveEditor, openInLive, seedVault, test } from "./support"
+import { liveEditor, openInLive, seedVault, showCreateButton, test } from "./support"
 
 const SHOTS = process.env.AMBY_E2E_SHOTS
 
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1200, height: 760 })
+  await showCreateButton(page)
   await seedVault(page, { Plan: "# Plan\n" })
   await openInLive(page, "Plan")
 })
 
 const menu = (page: Page) => page.getByRole("menu").first()
-const panelButton = (page: Page) => page.locator('[data-help-target="create"]')
-/** The one in the window header, before the button of the file panel. */
-const headerButton = (page: Page) =>
-  page.locator(`button[aria-label="${ru.filesPanel.create}"]`).first()
+const panelButton = (page: Page) =>
+  page
+    .locator('[data-panel-side="left"]')
+    .getByRole("button", { name: ru.filesPanel.create, exact: true })
+/** The one in the window header. */
+const headerButton = (page: Page) => page.locator('[data-help-target="create"]')
 
 for (const [place, button] of [
   ["file panel", panelButton],

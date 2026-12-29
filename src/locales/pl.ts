@@ -3747,7 +3747,7 @@ export const pl = {
     settings: "Ustawienia panelu",
     viewFavorites: "Pokaż tylko zakładki",
     viewFiles: "Pokaż pliki",
-    createButtonShown: "Przycisk „Utwórz” na dole",
+    createButtonShown: "Przycisk Utwórz na dole",
     workspaceShown: "Pokaż obszar roboczy",
     resetSectionOrder: "Przywróć domyślną kolejność sekcji",
     sectionMove: "Przenieś sekcję „{{name}}”",

@@ -470,6 +470,7 @@ export function HeaderTabs({
           >
             <MotionIconButton
               size="icon-sm"
+              data-help-target="create"
               label={t("filesPanel.create")}
               onMouseDown={(e) => e.stopPropagation()}
             >

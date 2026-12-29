@@ -3769,7 +3769,7 @@ export const es = {
     settings: "Ajustes del panel",
     viewFavorites: "Mostrar solo marcadores",
     viewFiles: "Mostrar archivos",
-    createButtonShown: "Botón «Crear» abajo",
+    createButtonShown: "Botón Crear abajo",
     workspaceShown: "Mostrar el espacio de trabajo",
     resetSectionOrder: "Restaurar el orden habitual de las secciones",
     sectionMove: "Mover la sección «{{name}}»",

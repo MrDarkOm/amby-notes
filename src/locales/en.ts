@@ -3581,7 +3581,7 @@ export const en = {
     viewFavorites: "Show bookmarks only",
     viewFiles: "Show files",
     viewOptions: "Sort, filter and tree view",
-    createButtonShown: "“Create” button at the bottom",
+    createButtonShown: "Create button at the bottom",
     workspaceShown: "Show the workspace",
     resetSectionOrder: "Restore the usual section order",
     sectionMove: "Move the “{{name}}” section",

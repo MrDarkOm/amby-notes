@@ -113,6 +113,13 @@ const VAULT = "web-vault"
 const fileKey = (name: string) => `amby:file:${VAULT}/${name}.md`
 
 /** Fills the localStorage vault before the app starts. Runs once per browser context. */
+/** Turns on the "Create" button at the foot of the file panel, which is off by default. */
+export async function showCreateButton(page: Page) {
+  await page.addInitScript(() =>
+    localStorage.setItem("amby:files-panel-layout", JSON.stringify({ createButton: true })),
+  )
+}
+
 export async function seedVault(page: Page, notes: Record<string, string>) {
   // Nothing outside the dev server is ever fetched (fixture image addresses included). A `blob:`
   // address has no host and stays inside the page: the code of plugins is loaded from one.

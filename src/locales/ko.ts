@@ -3663,7 +3663,7 @@ export const ko = {
     settings: "패널 설정",
     viewFavorites: "북마크만 표시",
     viewFiles: "파일 표시",
-    createButtonShown: "하단에 ‘만들기’ 버튼 표시",
+    createButtonShown: "하단에 만들기 버튼 표시",
     workspaceShown: "작업 공간 표시",
     resetSectionOrder: "섹션 순서를 기본값으로 복원",
     sectionMove: "‘{{name}}’ 섹션 이동",
