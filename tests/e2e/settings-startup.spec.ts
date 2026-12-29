@@ -44,6 +44,13 @@ test("applies saved preferences before loading Settings and opens at a dock targ
     },
     { plugin: pluginId, withPlugin: pluginFixture },
   )
+  // Settings are loaded ahead only in a pause of work; a person who keeps working sees no pause.
+  await page.addInitScript(() => {
+    window.setInterval(
+      () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Shift" })),
+      300,
+    )
+  })
   await seedVault(page, { Draft: "# Startup fixture\n" })
 
   const root = page.locator("html")
