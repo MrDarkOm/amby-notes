@@ -6,6 +6,8 @@
 
 - **Smoother UI during indexing and search** — Vault reindexing, active-vault refreshes, watcher path refreshes, tag listing, and note search now run on background threads instead of blocking the main window thread, eliminating UI and typing stalls while a vault reindexes.
 
+- **Smoother note and database reads during reindexing** — `read_note`, `get_note_metadata`, `get_note_properties`, `query_database`, and `aggregate_database` now run off the main window thread, eliminating UI freezes when they wait behind a vault reindex. Vault tree refreshes and path patches run in a single queue so no update is dropped or applied out of order.
+
 - **Dragging and scrolling** — Tabs, files and board cards follow the pointer without redrawing the whole view on every move. Split panes, database columns, side previews and images save their size on release. Scrolling a long note reuses its outline until the text changes. Moving a picture in the viewer or panning the graph updates only the moving content.
 
 - **Smoother sidebar resizing** — Dragging either sidebar now updates only the panel and its header as the pointer moves. The width is saved when you release the divider.

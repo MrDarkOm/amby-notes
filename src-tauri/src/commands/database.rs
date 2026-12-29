@@ -1419,36 +1419,48 @@ pub(crate) fn database_note_context_inner(
 
 #[tauri::command]
 #[specta::specta]
-pub fn query_database(
-    context: tauri::State<'_, VaultContext>,
-    runtime: tauri::State<'_, DatabaseRuntimeState>,
+pub async fn query_database(
+    app: tauri::AppHandle,
     request: DatabaseQueryRequest,
 ) -> Result<DatabaseQueryResult, DatabaseError> {
-    run_database_read(
-        &context,
-        &runtime,
-        Some(request.expected_generation),
-        |scope| {
-            crate::database::query::query_database(&scope.active.connection, &request)
-                .map_err(Into::into)
-        },
-    )
+    tauri::async_runtime::spawn_blocking(move || {
+        use tauri::Manager;
+        let context = app.state::<VaultContext>();
+        let runtime = app.state::<DatabaseRuntimeState>();
+        run_database_read(
+            &context,
+            &runtime,
+            Some(request.expected_generation),
+            |scope| {
+                crate::database::query::query_database(&scope.active.connection, &request)
+                    .map_err(Into::into)
+            },
+        )
+    })
+    .await
+    .map_err(|error| DatabaseError::failed("queryFailed", error.to_string()))?
 }
 
 #[tauri::command]
 #[specta::specta]
-pub fn aggregate_database(
-    context: tauri::State<'_, VaultContext>,
-    runtime: tauri::State<'_, DatabaseRuntimeState>,
+pub async fn aggregate_database(
+    app: tauri::AppHandle,
     request: DatabaseAggregateRequest,
 ) -> Result<DatabaseAggregateResult, DatabaseError> {
-    run_database_read(
-        &context,
-        &runtime,
-        Some(request.expected_generation),
-        |scope| {
-            crate::database::query::aggregate_database(&scope.active.connection, &request)
-                .map_err(Into::into)
-        },
-    )
+    tauri::async_runtime::spawn_blocking(move || {
+        use tauri::Manager;
+        let context = app.state::<VaultContext>();
+        let runtime = app.state::<DatabaseRuntimeState>();
+        run_database_read(
+            &context,
+            &runtime,
+            Some(request.expected_generation),
+            |scope| {
+                crate::database::query::aggregate_database(&scope.active.connection, &request)
+                    .map_err(Into::into)
+            },
+        )
+    })
+    .await
+    .map_err(|error| DatabaseError::failed("aggregateFailed", error.to_string()))?
 }

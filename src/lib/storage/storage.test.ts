@@ -293,7 +293,7 @@ describe("Storage Modular Architecture & Contract Tests (WP-23)", () => {
           status: "ok",
           data: {
             note: { content: "body", revision: "rev-1", source: "body" },
-            metadata: { created: 1, modified: 2, word_count: 1 },
+            metadata: { created: 1, modified: 2, wordCount: 1 },
             properties: {
               hasFrontmatter: false,
               frontmatterStatus: "none",

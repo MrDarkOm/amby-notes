@@ -23,6 +23,15 @@ export function useVaultTree(vault: string | null, switchRef: VaultSwitchRef) {
   // The tree as the last update left it: patches are applied to this, not to a render's snapshot,
   // so two results arriving before a render do not undo each other.
   const treeRef = React.useRef<TreeItem[]>([])
+  // Serializes async tree updates (`refreshTree`, `refreshTreePaths`, `reindexTree`) in call
+  // order so each IPC runs only after the previous one is applied. This prevents both
+  // out-of-order overwrites and dropped point patches for different files.
+  const treeQueueRef = React.useRef<Promise<unknown>>(Promise.resolve())
+  const enqueueTreeOp = React.useCallback(<T>(task: () => Promise<T>): Promise<T> => {
+    const run = treeQueueRef.current.then(task, task)
+    treeQueueRef.current = run.catch(() => undefined)
+    return run
+  }, [])
   const setTreeItems = React.useCallback<React.Dispatch<React.SetStateAction<TreeItem[]>>>(
     (action) => {
       const next = typeof action === "function" ? action(treeRef.current) : action
@@ -33,10 +42,11 @@ export function useVaultTree(vault: string | null, switchRef: VaultSwitchRef) {
   )
   // The graph itself lives in `useLinkGraphStore`: the root never holds it, so a new graph does not
 
-  const refreshTree = React.useCallback(
-    async (path: string | null = vault): Promise<TreeItem[]> => {
-      if (!path) return []
-      const requestId = switchRef.current.requestId
+  const runFullRefresh = React.useCallback(
+    async (path: string, requestId: number): Promise<TreeItem[]> => {
+      if (requestId !== switchRef.current.requestId || useVaultStore.getState().vault !== path) {
+        return []
+      }
       const loaded = await loadActiveVaultData()
       if (
         requestId !== switchRef.current.requestId ||
@@ -51,7 +61,16 @@ export function useVaultTree(vault: string | null, switchRef: VaultSwitchRef) {
       setTabs((previous) => reconcileTreeBackedTabTitles(previous, loaded.tree))
       return loaded.tree
     },
-    [vault, switchRef, setBackendGeneration, setTreeItems, setTabs],
+    [switchRef, setBackendGeneration, setTreeItems, setTabs],
+  )
+
+  const refreshTree = React.useCallback(
+    (path: string | null = vault): Promise<TreeItem[]> => {
+      if (!path) return Promise.resolve([])
+      const requestId = switchRef.current.requestId
+      return enqueueTreeOp(() => runFullRefresh(path, requestId))
+    },
+    [vault, switchRef, enqueueTreeOp, runFullRefresh],
   )
 
   /**
@@ -83,43 +102,55 @@ export function useVaultTree(vault: string | null, switchRef: VaultSwitchRef) {
    * backend cannot cover the paths or its patch does not fit.
    */
   const refreshTreePaths = React.useCallback(
-    async (paths: string[], path: string | null = vault): Promise<TreeItem[]> => {
-      if (!path) return []
-      if (!paths.length) return treeRef.current
-      if (touchesUnreadableFolder(path, paths)) return refreshTree(path)
+    (paths: string[], path: string | null = vault): Promise<TreeItem[]> => {
+      if (!path) return Promise.resolve([])
+      if (!paths.length) return Promise.resolve(treeRef.current)
       const requestId = switchRef.current.requestId
-      const refreshed = await refreshVaultPaths(paths)
+      return enqueueTreeOp(async () => {
+        if (requestId !== switchRef.current.requestId || useVaultStore.getState().vault !== path) {
+          return []
+        }
+        if (touchesUnreadableFolder(path, paths)) {
+          return runFullRefresh(path, requestId)
+        }
+        const refreshed = await refreshVaultPaths(paths)
+        if (requestId !== switchRef.current.requestId || useVaultStore.getState().vault !== path) {
+          return []
+        }
+        if (
+          refreshed &&
+          refreshed.generation === useVaultStore.getState().backendGeneration &&
+          patchTree(refreshed.patch)
+        ) {
+          return treeRef.current
+        }
+        return runFullRefresh(path, requestId)
+      })
+    },
+    [vault, switchRef, enqueueTreeOp, patchTree, runFullRefresh],
+  )
+
+  function reindexTree(path: string | null = vault): Promise<TreeItem[]> {
+    if (!path) return Promise.resolve([])
+    const requestId = switchRef.current.requestId
+    return enqueueTreeOp(async () => {
       if (requestId !== switchRef.current.requestId || useVaultStore.getState().vault !== path) {
         return []
       }
+      const loaded = await reindexActiveVaultData()
       if (
-        refreshed &&
-        refreshed.generation === useVaultStore.getState().backendGeneration &&
-        patchTree(refreshed.patch)
+        requestId !== switchRef.current.requestId ||
+        useVaultStore.getState().vault !== path ||
+        loaded.vaultPath !== path
       ) {
-        return treeRef.current
+        return []
       }
-      return refreshTree(path)
-    },
-    [vault, switchRef, patchTree, refreshTree],
-  )
-
-  async function reindexTree(path: string | null = vault): Promise<TreeItem[]> {
-    if (!path) return []
-    const requestId = switchRef.current.requestId
-    const loaded = await reindexActiveVaultData()
-    if (
-      requestId !== switchRef.current.requestId ||
-      useVaultStore.getState().vault !== path ||
-      loaded.vaultPath !== path
-    ) {
-      return []
-    }
-    setBackendGeneration(loaded.generation)
-    reportUnreadableFolders(loaded.sync?.warnings)
-    setTreeItems(loaded.tree)
-    setTabs((previous) => reconcileTreeBackedTabTitles(previous, loaded.tree))
-    return loaded.tree
+      setBackendGeneration(loaded.generation)
+      reportUnreadableFolders(loaded.sync?.warnings)
+      setTreeItems(loaded.tree)
+      setTabs((previous) => reconcileTreeBackedTabTitles(previous, loaded.tree))
+      return loaded.tree
+    })
   }
 
   /** Re-scan the vault and clear the rendered link graph while its index rebuilds. */

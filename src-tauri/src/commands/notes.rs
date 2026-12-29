@@ -347,32 +347,39 @@ pub async fn open_note(
 
 #[tauri::command]
 #[specta::specta]
-pub fn read_note(
-    db: tauri::State<'_, VaultContext>,
+pub async fn read_note(
+    app: tauri::AppHandle,
     note_id: String,
     operation_id: Option<String>,
 ) -> Result<NoteReadOutcome, StorageError> {
-    let telemetry =
-        crate::logging::OperationGuard::begin("note.read", operation_id, note_id.clone());
-    let operation_span = tracing::error_span!("note_read", operation_id = tracing::field::Empty);
-    if let Some(operation_id) = telemetry.operation_id() {
-        operation_span.record("operation_id", operation_id);
-    }
-    let _operation_span = operation_span.enter();
-    let conn_guard = db.conn.lock_or_recover();
-    let conn = conn_guard.as_ref().ok_or("No vault open")?;
-    tracing::debug!(event = "read_note", note_id = %note_id);
-    // The journal keeps why a read failed as a code, never the text or the path.
-    match vault_index::read_note_with_reason(conn, &conn.root, &note_id) {
-        Ok(outcome) => {
-            telemetry.succeed();
-            Ok(outcome)
+    tauri::async_runtime::spawn_blocking(move || {
+        use tauri::Manager;
+        let db = app.state::<VaultContext>();
+        let telemetry =
+            crate::logging::OperationGuard::begin("note.read", operation_id, note_id.clone());
+        let operation_span =
+            tracing::error_span!("note_read", operation_id = tracing::field::Empty);
+        if let Some(operation_id) = telemetry.operation_id() {
+            operation_span.record("operation_id", operation_id);
         }
-        Err((error, code)) => {
-            telemetry.fail(code);
-            Err(error.into())
+        let _operation_span = operation_span.enter();
+        let conn_guard = db.conn.lock_or_recover();
+        let conn = conn_guard.as_ref().ok_or("No vault open")?;
+        tracing::debug!(event = "read_note", note_id = %note_id);
+        // The journal keeps why a read failed as a code, never the text or the path.
+        match vault_index::read_note_with_reason(conn, &conn.root, &note_id) {
+            Ok(outcome) => {
+                telemetry.succeed();
+                Ok(outcome)
+            }
+            Err((error, code)) => {
+                telemetry.fail(code);
+                Err(error.into())
+            }
         }
-    }
+    })
+    .await
+    .map_err(|error| StorageError::from(error.to_string()))?
 }
 
 /// Reads the file, checks `expected_revision`, merges the frontmatter and commits
@@ -728,18 +735,24 @@ pub fn restore_deleted_note(
 
 #[tauri::command]
 #[specta::specta]
-pub fn get_note_metadata(
-    db: tauri::State<'_, VaultContext>,
+pub async fn get_note_metadata(
+    app: tauri::AppHandle,
     note_id: String,
 ) -> Result<NoteMetadata, StorageError> {
-    let conn_guard = db.conn.lock_or_recover();
-    let conn = conn_guard.as_ref().ok_or("No vault open")?;
-    let note = vault_index::note_metadata(conn, &conn.root, &note_id)?;
-    Ok(NoteMetadata {
-        created: vault_index::note_created_at(conn, &note_id)?,
-        modified: note.modified,
-        word_count: note.word_count,
+    tauri::async_runtime::spawn_blocking(move || {
+        use tauri::Manager;
+        let db = app.state::<VaultContext>();
+        let conn_guard = db.conn.lock_or_recover();
+        let conn = conn_guard.as_ref().ok_or("No vault open")?;
+        let note = vault_index::note_metadata(conn, &conn.root, &note_id)?;
+        Ok(NoteMetadata {
+            created: vault_index::note_created_at(conn, &note_id)?,
+            modified: note.modified,
+            word_count: note.word_count,
+        })
     })
+    .await
+    .map_err(|error| StorageError::from(error.to_string()))?
 }
 
 #[tauri::command]
@@ -773,13 +786,19 @@ pub fn get_file_metadata(
 
 #[tauri::command]
 #[specta::specta]
-pub fn get_note_properties(
-    db: tauri::State<'_, VaultContext>,
+pub async fn get_note_properties(
+    app: tauri::AppHandle,
     note_id: String,
 ) -> Result<NoteProperties, StorageError> {
-    let conn_guard = db.conn.lock_or_recover();
-    let conn = conn_guard.as_ref().ok_or("No vault open")?;
-    Ok(vault_index::note_properties(conn, &conn.root, &note_id)?)
+    tauri::async_runtime::spawn_blocking(move || {
+        use tauri::Manager;
+        let db = app.state::<VaultContext>();
+        let conn_guard = db.conn.lock_or_recover();
+        let conn = conn_guard.as_ref().ok_or("No vault open")?;
+        Ok(vault_index::note_properties(conn, &conn.root, &note_id)?)
+    })
+    .await
+    .map_err(|error| StorageError::from(error.to_string()))?
 }
 
 #[tauri::command]
