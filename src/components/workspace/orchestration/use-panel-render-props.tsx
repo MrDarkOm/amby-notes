@@ -280,16 +280,12 @@ export function usePanelRenderProps({
             variant="outline"
             size={null}
             type="button"
+            aria-label={`${t("vaultPicker.workspaceLabel")}: ${vaultName ?? t("workspace.name")}`}
             className="h-auto w-full min-w-0 shrink justify-start rounded-lg border-line bg-surface/70 px-3 py-2.5 text-left whitespace-normal shadow-none dark:border-line dark:bg-surface/70 dark:hover:bg-surface-hover"
           >
             <FolderOpen className="size-4 shrink-0 text-fg-muted" />
-            <span className="min-w-0 flex-1 leading-tight">
-              <span className="block whitespace-nowrap text-3xs font-medium uppercase tracking-[0.12em] text-fg-muted">
-                {t("vaultPicker.workspaceLabel")}
-              </span>
-              <span className="block truncate text-sm font-medium text-fg">
-                {vaultName ?? t("workspace.name")}
-              </span>
+            <span className="min-w-0 flex-1 truncate text-sm font-medium text-fg">
+              {vaultName ?? t("workspace.name")}
             </span>
             <ChevronDown className="size-4 shrink-0 text-fg-muted" />
           </Button>

@@ -543,6 +543,7 @@ export function HeaderTabs({
                 variant="row"
                 size={null}
                 type="button"
+                aria-label={`${t("vaultPicker.workspaceLabel")}: ${vaultName ?? t("workspace.name")}`}
                 title={t("vaultPicker.vaults")}
                 className="w-auto gap-2 rounded px-2 py-1 whitespace-normal focus-visible:bg-surface-hover"
                 onMouseDown={(e) => e.stopPropagation()}
@@ -550,13 +551,8 @@ export function HeaderTabs({
                 transition={motionTransitions.fast}
               >
                 <FolderOpen className="size-3.5 shrink-0 text-fg-muted" />
-                <span className="min-w-0 flex-1 leading-tight">
-                  <span className="block whitespace-nowrap text-3xs font-medium uppercase tracking-widest text-fg-muted">
-                    {t("vaultPicker.workspaceLabel")}
-                  </span>
-                  <span className="block truncate text-sm font-medium text-fg">
-                    {vaultName ?? t("workspace.name")}
-                  </span>
+                <span className="min-w-0 flex-1 truncate text-sm font-medium text-fg">
+                  {vaultName ?? t("workspace.name")}
                 </span>
                 <ChevronDown className="size-3.5 shrink-0 text-fg-muted" />
               </Button>

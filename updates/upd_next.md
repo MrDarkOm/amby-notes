@@ -92,6 +92,8 @@
 
 - **Menu of the file tree** — A right click anywhere in the empty space below the files opens the menu of the vault: new note, folder, database, sorting and filters. Before, only a narrow strip under the last row did.
 
+- **Quieter vault switcher** — The button at the bottom of the file tree shows only the name of the vault, without the “Workspace” caption.
+
 - **Plugins in beta and Dev builds** — A plugin that needs Amby 0.1.11, such as Excalidraw, now installs in the beta and Dev builds of 0.1.11. Before, they refused it as made for a newer version.
 
 - **Update at startup** — While Amby downloads and installs a new version, the window shows the progress. Before, it stayed empty, for up to a minute on a slow network.
