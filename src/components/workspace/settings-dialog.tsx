@@ -490,6 +490,16 @@ export function SettingsDialog({
                     />
                   </Row>
                   <Row
+                    label={t("settings.interface.pinWorkspace")}
+                    hint={t("settings.interface.pinWorkspaceHint")}
+                  >
+                    <Switch
+                      checked={prefs.pinWorkspace}
+                      onCheckedChange={(pinWorkspace) => setPrefs({ pinWorkspace })}
+                      aria-label={t("settings.interface.pinWorkspace")}
+                    />
+                  </Row>
+                  <Row
                     label={t("settings.interface.bottomBar")}
                     hint={t("settings.interface.bottomBarHint")}
                   >

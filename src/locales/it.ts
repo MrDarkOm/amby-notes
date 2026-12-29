@@ -867,6 +867,9 @@ export const it = {
       tooltipNone: "Nessun ritardo",
       tooltipSeconds: "{{seconds}} s",
       tooltipDisabled: "Nessun suggerimento",
+      pinWorkspace: "Fissa l’area di lavoro",
+      pinWorkspaceHint:
+        "L’area di lavoro in fondo al pannello sinistro sta sul pannello stesso, sotto una linea di separazione, anziché in un riquadro.",
       bottomBar: "Barra inferiore della nota",
       bottomBarHint:
         "Mostra la barra mobile con conteggio parole, annulla/ripeti, blocco e modalità dell'editor.",

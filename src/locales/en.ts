@@ -849,6 +849,9 @@ export const en = {
       tooltipNone: "No delay",
       tooltipSeconds: "{{seconds}} sec",
       tooltipDisabled: "No tooltips",
+      pinWorkspace: "Pin the workspace",
+      pinWorkspaceHint:
+        "The workspace at the bottom of the left panel sits on the panel itself, under a dividing line, instead of in a frame.",
       bottomBar: "Note bottom bar",
       bottomBarHint: "Show the floating bar with word count, undo/redo, lock, and editor mode.",
     },

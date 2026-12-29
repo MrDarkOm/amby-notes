@@ -18,6 +18,7 @@ import { useTranslation } from "react-i18next"
 import type { SettingsNavigationTarget } from "../settings-navigation"
 import type { TreeItem } from "../sidebar-tree"
 import { useOverlaysStore } from "../use-overlays-store"
+import { cn } from "@/lib/utils"
 import { useSettingsStore } from "../use-settings-store"
 
 interface UsePanelRenderPropsParams {
@@ -183,6 +184,7 @@ export function usePanelRenderProps({
 }: UsePanelRenderPropsParams) {
   const { t } = useTranslation()
   const deleteMode = useSettingsStore((state) => state.prefs.files.deleteMode)
+  const workspacePinned = useSettingsStore((state) => state.prefs.pinWorkspace)
   const panelRenderProps: PanelRenderProps = React.useMemo(
     () => ({
       treeItems: displayTreeItems,
@@ -281,7 +283,12 @@ export function usePanelRenderProps({
             size={null}
             type="button"
             aria-label={`${t("vaultPicker.workspaceLabel")}: ${vaultName ?? t("workspace.name")}`}
-            className="h-auto w-full min-w-0 shrink justify-start rounded-lg border-line bg-surface/70 px-3 py-2.5 text-left whitespace-normal shadow-none dark:border-line dark:bg-surface/70 dark:hover:bg-surface-hover"
+            className={cn(
+              "h-auto w-full min-w-0 shrink justify-start text-left whitespace-normal shadow-none",
+              workspacePinned
+                ? "rounded-none border-0 bg-transparent px-6 py-3 dark:bg-transparent dark:hover:bg-surface-hover"
+                : "rounded-lg border-line bg-surface/70 px-3 py-2.5 dark:border-line dark:bg-surface/70 dark:hover:bg-surface-hover",
+            )}
           >
             <FolderOpen className="size-4 shrink-0 text-fg-muted" />
             <span className="min-w-0 flex-1 truncate text-sm font-medium text-fg">
@@ -294,6 +301,7 @@ export function usePanelRenderProps({
     }),
     [
       deleteMode,
+      workspacePinned,
       displayTreeItems,
       fileTreeItems,
       selectedId,

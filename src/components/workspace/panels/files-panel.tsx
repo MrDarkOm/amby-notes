@@ -89,6 +89,7 @@ import {
   isTreeTypeKind,
   type TreeTypeKind,
 } from "../tree-type-filter"
+import { cn } from "@/lib/utils"
 import { useSettingsStore } from "../use-settings-store"
 import { useViewStateStore } from "../use-view-state-store"
 import { NewItemMenu } from "../new-item-modal"
@@ -364,6 +365,8 @@ export function FilesPanel(props: PanelRenderProps) {
   const sectionOrder = usePanelSectionsStore((state) => state.order)
   const hiddenSections = usePanelSectionsStore((state) => state.hidden)
   const createButtonShown = usePanelSectionsStore((state) => state.createButton)
+  const workspacePinned =
+    useSettingsStore((state) => state.prefs.pinWorkspace) && Boolean(workspaceSwitcher)
   const settingsOpen = usePanelSectionsStore((state) => state.settingsOpen)
   const storedView = usePanelSectionsStore((state) => state.view)
   const toggleView = usePanelSectionsStore((state) => state.toggleView)
@@ -1056,36 +1059,43 @@ export function FilesPanel(props: PanelRenderProps) {
       </div>
       {/* Pinned to the bottom however tall the sections above are. */}
       {(createButtonShown || workspaceSwitcher) && (
-        <div className="mt-auto shrink-0 p-3">
+        <div className={cn("mt-auto shrink-0", !workspacePinned && "p-3")}>
           {createButtonShown && (
-            <NewItemMenu
-              side="top"
-              align="start"
-              onBeforeOpen={handleBeforeCreateMenuOpen}
-              onCreateNote={() => onNewFile?.(null)}
-              onCreateFolder={() => onNewFolder?.(null)}
-              onCreateCanvas={() => onNewCanvas?.(null)}
-              onCreateSketch={() => onNewSketch?.(null)}
-              onCreateDatabase={handleNewDatabaseClick}
-              onCreateFromTemplate={
-                templatesEnabled ? (tpl) => showTemplateDialog(null, tpl) : undefined
-              }
-              onCreateDaily={openDaily ?? undefined}
-              canCreateDatabase={canCreateDatabase}
-              canvasEnabled={canvasEnabled && Boolean(onNewCanvas)}
-              sketchEnabled={sketchEnabled && Boolean(onNewSketch)}
-            >
-              <Button
-                data-help-target="create"
-                className="w-full gap-2 border border-fg/10 bg-fg/10 font-medium text-fg shadow-1 hover:bg-fg/15 hover:shadow-2 active:shadow-1 focus-visible:ring-1 focus-visible:ring-fg/20"
+            <div className={workspacePinned ? "p-3" : undefined}>
+              <NewItemMenu
+                side="top"
+                align="start"
+                onBeforeOpen={handleBeforeCreateMenuOpen}
+                onCreateNote={() => onNewFile?.(null)}
+                onCreateFolder={() => onNewFolder?.(null)}
+                onCreateCanvas={() => onNewCanvas?.(null)}
+                onCreateSketch={() => onNewSketch?.(null)}
+                onCreateDatabase={handleNewDatabaseClick}
+                onCreateFromTemplate={
+                  templatesEnabled ? (tpl) => showTemplateDialog(null, tpl) : undefined
+                }
+                onCreateDaily={openDaily ?? undefined}
+                canCreateDatabase={canCreateDatabase}
+                canvasEnabled={canvasEnabled && Boolean(onNewCanvas)}
+                sketchEnabled={sketchEnabled && Boolean(onNewSketch)}
               >
-                <SquarePen className="size-4" />
-                {t("filesPanel.create")}
-              </Button>
-            </NewItemMenu>
+                <Button
+                  data-help-target="create"
+                  className="w-full gap-2 border border-fg/10 bg-fg/10 font-medium text-fg shadow-1 hover:bg-fg/15 hover:shadow-2 active:shadow-1 focus-visible:ring-1 focus-visible:ring-fg/20"
+                >
+                  <SquarePen className="size-4" />
+                  {t("filesPanel.create")}
+                </Button>
+              </NewItemMenu>
+            </div>
           )}
           {workspaceSwitcher && (
-            <div className={createButtonShown ? "mt-2" : undefined} data-workspace-switcher="">
+            <div
+              className={
+                workspacePinned ? "border-t border-line" : createButtonShown ? "mt-2" : undefined
+              }
+              data-workspace-switcher=""
+            >
               {workspaceSwitcher}
             </div>
           )}

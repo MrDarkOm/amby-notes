@@ -875,6 +875,9 @@ export const de = {
       tooltipNone: "Keine Verzögerung",
       tooltipSeconds: "{{seconds}} s",
       tooltipDisabled: "Keine Kurzinfos",
+      pinWorkspace: "Arbeitsbereich anheften",
+      pinWorkspaceHint:
+        "Der Arbeitsbereich unten im linken Bereich liegt direkt auf der Leiste, unter einer Trennlinie statt in einem Rahmen.",
       bottomBar: "Untere Leiste der Notiz",
       bottomBarHint:
         "Die schwebende Leiste mit Wortanzahl, Rückgängig/Wiederholen, Sperre und Editor-Modus anzeigen.",

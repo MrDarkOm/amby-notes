@@ -60,6 +60,7 @@ export const SETTINGS_SEARCH_KEYS: ReadonlyArray<{
       "settings.groups.interface",
       "settings.appearance.density",
       "settings.interface.rightPanel",
+      "settings.interface.pinWorkspace",
       "settings.interface.bottomBar",
       "settings.interface.noteWidth",
       "settings.interface.databaseWidth",

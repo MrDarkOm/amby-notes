@@ -862,6 +862,9 @@ export const pl = {
       tooltipNone: "Bez opóźnienia",
       tooltipSeconds: "{{seconds}} s",
       tooltipDisabled: "Bez podpowiedzi",
+      pinWorkspace: "Przypnij obszar roboczy",
+      pinWorkspaceHint:
+        "Obszar roboczy na dole lewego panelu leży wprost na panelu, pod linią oddzielającą, zamiast w ramce.",
       bottomBar: "Dolny pasek notatki",
       bottomBarHint:
         "Pokaż pływający pasek z licznikiem słów, cofaniem/ponawianiem, blokadą i trybem edytora.",

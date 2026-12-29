@@ -854,6 +854,9 @@ export const tr = {
       tooltipNone: "Gecikme yok",
       tooltipSeconds: "{{seconds}} sn",
       tooltipDisabled: "İpucu yok",
+      pinWorkspace: "Çalışma alanını sabitle",
+      pinWorkspaceHint:
+        "Sol panelin altındaki çalışma alanı, çerçeve yerine bir ayırıcı çizginin altında doğrudan panelin üzerinde durur.",
       bottomBar: "Not alt çubuğu",
       bottomBarHint:
         "Kelime sayısı, geri al/yinele, kilit ve düzenleyici modunu içeren yüzen çubuğu göster.",

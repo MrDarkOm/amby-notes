@@ -872,6 +872,9 @@ export const es = {
       tooltipNone: "Sin retraso",
       tooltipSeconds: "{{seconds}} s",
       tooltipDisabled: "Sin descripciones emergentes",
+      pinWorkspace: "Fijar el espacio de trabajo",
+      pinWorkspaceHint:
+        "El espacio de trabajo, al pie del panel izquierdo, queda sobre el propio panel, bajo una línea divisoria, en lugar de en un marco.",
       bottomBar: "Barra inferior de la nota",
       bottomBarHint:
         "Muestra la barra flotante con el recuento de palabras, deshacer/rehacer, bloqueo y modo del editor.",

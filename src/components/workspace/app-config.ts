@@ -417,6 +417,8 @@ export interface AppPreferences {
   fontFamily: FontFamily
   rainbowTree: boolean
   treeGuides: boolean
+  /** The workspace at the foot of the left panel is a flat row under a line, not a framed button. */
+  pinWorkspace: boolean
   /** The file tree follows the open file: its folders open and it is scrolled to. */
   autoRevealFile: boolean
   /** Bookmarks are listed in a block above the file tree (needs the favorites module). */
@@ -464,6 +466,7 @@ export const DEFAULT_PREFS: AppPreferences = {
   fontFamily: "system",
   rainbowTree: false,
   treeGuides: true,
+  pinWorkspace: false,
   autoRevealFile: false,
   favoritesInTree: true,
   favoritesPanel: false,
@@ -584,6 +587,7 @@ export function normalizeAppPreferences(
     ),
     rainbowTree: typeof d.rainbowTree === "boolean" ? d.rainbowTree : false,
     treeGuides: typeof d.treeGuides === "boolean" ? d.treeGuides : true,
+    pinWorkspace: d.pinWorkspace === true,
     autoRevealFile: typeof d.autoRevealFile === "boolean" ? d.autoRevealFile : false,
     favoritesInTree: typeof d.favoritesInTree === "boolean" ? d.favoritesInTree : true,
     favoritesPanel: typeof d.favoritesPanel === "boolean" ? d.favoritesPanel : false,

@@ -860,6 +860,9 @@ export const ja = {
       tooltipNone: "遅延なし",
       tooltipSeconds: "{{seconds}}秒",
       tooltipDisabled: "ツールチップなし",
+      pinWorkspace: "ワークスペースを固定",
+      pinWorkspaceHint:
+        "左パネル下部のワークスペースを、枠ではなく区切り線の下でパネルに直接表示します。",
       bottomBar: "ノートの下部バー",
       bottomBarHint:
         "文字数、取り消し／やり直し、ロック、エディタのモードを表示するフローティングバーを表示します。",

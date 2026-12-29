@@ -806,6 +806,8 @@ export const zhCN = {
       tooltipNone: "无延迟",
       tooltipSeconds: "{{seconds}} 秒",
       tooltipDisabled: "不显示提示",
+      pinWorkspace: "固定工作区",
+      pinWorkspaceHint: "左侧面板底部的工作区直接显示在面板上，位于分隔线下方，不再带边框。",
       bottomBar: "笔记底部栏",
       bottomBarHint: "显示带有字数统计、撤销/重做、锁定和编辑器模式的浮动栏。",
     },

@@ -1207,3 +1207,8 @@ it("starts the phone on the last note unless the file list is chosen", () => {
     normalizeAppPreferences({ startup: { mobileStartView: "dashboard" } }).startup.mobileStartView,
   ).toBe("last-note")
 })
+
+it("keeps the workspace in its frame until it is pinned", () => {
+  expect(normalizeAppPreferences({}).pinWorkspace).toBe(false)
+  expect(normalizeAppPreferences({ pinWorkspace: true }).pinWorkspace).toBe(true)
+})
