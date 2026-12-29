@@ -526,6 +526,186 @@ export function FilesPanel(props: PanelRenderProps) {
     [onSelect, vault],
   )
 
+  /** What the free space of the tree offers: around the rows and under the last section. */
+  const vaultMenu = (
+    <ContextMenuContent className="w-72 border-line bg-surface-overlay text-fg">
+      <ContextMenuItem
+        className="flex items-center gap-2 text-ui focus:bg-surface-hover focus:text-fg"
+        onSelect={() => {
+          if (!vault) onOpenVault()
+          else window.setTimeout(() => void onNewFile?.(null), 80)
+        }}
+      >
+        <FileText className="size-3.5 text-fg-muted" />
+        {t("filesPanel.newNote")}
+      </ContextMenuItem>
+      {templatesEnabled && (
+        <ContextMenuItem
+          className="flex items-center gap-2 text-ui focus:bg-surface-hover focus:text-fg"
+          onSelect={() => {
+            if (!vault) onOpenVault()
+            else window.setTimeout(() => showTemplateDialog(null), 80)
+          }}
+        >
+          <Files className="size-3.5 text-fg-muted" />
+          {t("filesPanel.newFromTemplate")}
+        </ContextMenuItem>
+      )}
+      <ContextMenuItem
+        className="flex items-center gap-2 text-ui focus:bg-surface-hover focus:text-fg"
+        onSelect={() => {
+          if (!vault) onOpenVault()
+          else onNewFolder?.(null)
+        }}
+      >
+        <FolderPlus className="size-3.5 text-fg-muted" />
+        {t("filesPanel.newFolder")}
+      </ContextMenuItem>
+      {canvasEnabled && onNewCanvas && (
+        <ContextMenuItem
+          className="flex items-center gap-2 text-ui focus:bg-surface-hover focus:text-fg"
+          onSelect={() => {
+            if (!vault) onOpenVault()
+            else onNewCanvas?.(null)
+          }}
+        >
+          <LayoutGrid className="size-3.5 text-fg-muted" />
+          {t("filesPanel.newCanvas")}
+        </ContextMenuItem>
+      )}
+      {sketchEnabled && onNewSketch && (
+        <ContextMenuItem
+          className="flex items-center gap-2 text-ui focus:bg-surface-hover focus:text-fg"
+          onSelect={() => {
+            if (!vault) onOpenVault()
+            else onNewSketch?.(null)
+          }}
+        >
+          <PenLine className="size-3.5 text-fg-muted" />
+          {t("filesPanel.newSketch")}
+        </ContextMenuItem>
+      )}
+      {onNewDatabase && (
+        <ContextMenuItem
+          disabled={!canCreateDatabase}
+          className="flex items-center gap-2 text-ui focus:bg-surface-hover focus:text-fg disabled:opacity-50"
+          onSelect={() => handleNewDatabaseClick()}
+        >
+          <Database className="size-3.5" />
+          {t("filesPanel.database")}
+        </ContextMenuItem>
+      )}
+      <ContextMenuSeparator />
+      <ContextMenuSub>
+        <ContextMenuSubTrigger className="gap-2 text-ui">
+          <ArrowDownUp className="size-3.5 text-fg-muted" />
+          {t("filesPanel.sortOrder")}
+        </ContextMenuSubTrigger>
+        <ContextMenuSubContent className="w-80 border-line bg-surface-overlay text-fg">
+          <ContextMenuRadioGroup
+            value={`${sortKey}:${sortDirection}`}
+            onValueChange={(value) => {
+              const option = TREE_SORT_OPTIONS.find(
+                ({ key, direction }) => `${key}:${direction}` === value,
+              )
+              if (option)
+                setSortSelection({
+                  key: option.key,
+                  direction: option.direction,
+                })
+            }}
+          >
+            {TREE_SORT_OPTIONS.map(({ key, direction, labelKey, icon: Icon }, index) => (
+              <React.Fragment key={`${key}:${direction}`}>
+                {index > 0 && index % 2 === 0 && <ContextMenuSeparator />}
+                <ContextMenuRadioItem
+                  value={`${key}:${direction}`}
+                  className="items-start text-ui whitespace-normal wrap-break-word"
+                >
+                  <Icon className="size-3.5 text-fg-muted" />
+                  {t(labelKey)}
+                </ContextMenuRadioItem>
+              </React.Fragment>
+            ))}
+          </ContextMenuRadioGroup>
+        </ContextMenuSubContent>
+      </ContextMenuSub>
+      <ContextMenuSub>
+        <ContextMenuSubTrigger className="gap-2 text-ui">
+          <ListFilter className="size-3.5 text-fg-muted" />
+          {t("filesPanel.filter")}
+        </ContextMenuSubTrigger>
+        <ContextMenuSubContent className="w-56 border-line bg-surface-overlay text-fg">
+          {availableKinds.map((kind) => {
+            const { key, icon: Icon } = TYPE_FILTER_LABELS[kind]
+            return (
+              <ContextMenuCheckboxItem
+                key={kind}
+                checked={activeKinds.has(kind)}
+                indicatorPosition="right"
+                className="text-ui"
+                onSelect={(event) => event.preventDefault()}
+                onCheckedChange={(checked) => {
+                  setTypeFilter((current) =>
+                    checked
+                      ? [...current.filter((entry) => entry !== kind), kind]
+                      : current.filter((entry) => entry !== kind),
+                  )
+                }}
+              >
+                <Icon className="size-3.5 text-fg-muted" />
+                {t(key)}
+              </ContextMenuCheckboxItem>
+            )
+          })}
+          {activeKinds.size > 0 && (
+            <>
+              <ContextMenuSeparator />
+              <ContextMenuItem className="text-ui" onSelect={() => setTypeFilter([])}>
+                {t("filesPanel.filterReset")}
+              </ContextMenuItem>
+            </>
+          )}
+        </ContextMenuSubContent>
+      </ContextMenuSub>
+      <ContextMenuCheckboxItem
+        checked={autoReveal}
+        indicatorPosition="right"
+        className="text-ui"
+        onCheckedChange={handleToggleAutoReveal}
+      >
+        <LocateFixed className="size-3.5 text-fg-muted" />
+        {t("filesPanel.autoReveal")}
+      </ContextMenuCheckboxItem>
+      <ContextMenuSeparator />
+      <ContextMenuItem
+        disabled={!vault || treeItems.length === 0}
+        className="text-ui"
+        onSelect={() => setTreeExpanded(treeItems, true)}
+      >
+        <ChevronsUpDown className="size-3.5 text-fg-muted" />
+        {t("filesPanel.expandAll")}
+      </ContextMenuItem>
+      <ContextMenuItem
+        disabled={!vault || treeItems.length === 0}
+        className="text-ui"
+        onSelect={() => setTreeExpanded(treeItems, false)}
+      >
+        <ChevronsDownUp className="size-3.5 text-fg-muted" />
+        {t("filesPanel.collapseAll")}
+      </ContextMenuItem>
+      {vault && onOpenInExplorer && (
+        <>
+          <ContextMenuSeparator />
+          <ContextMenuItem className="text-ui" onSelect={() => onOpenInExplorer(vault)}>
+            <FolderOpen className="size-3.5 text-fg-muted" />
+            {t("tree.showInExplorer", { place: fileManagerPlace() })}
+          </ContextMenuItem>
+        </>
+      )}
+    </ContextMenuContent>
+  )
+
   return (
     <div data-help-scope="files" className="flex h-full min-h-0 flex-col">
       <PanelHeader
@@ -831,201 +1011,25 @@ export function FilesPanel(props: PanelRenderProps) {
                           </div>
                         </div>
                       </ContextMenuTrigger>
-                      <ContextMenuContent className="w-72 border-line bg-surface-overlay text-fg">
-                        <ContextMenuItem
-                          className="flex items-center gap-2 text-ui focus:bg-surface-hover focus:text-fg"
-                          onSelect={() => {
-                            if (!vault) onOpenVault()
-                            else window.setTimeout(() => void onNewFile?.(null), 80)
-                          }}
-                        >
-                          <FileText className="size-3.5 text-fg-muted" />
-                          {t("filesPanel.newNote")}
-                        </ContextMenuItem>
-                        {templatesEnabled && (
-                          <ContextMenuItem
-                            className="flex items-center gap-2 text-ui focus:bg-surface-hover focus:text-fg"
-                            onSelect={() => {
-                              if (!vault) onOpenVault()
-                              else window.setTimeout(() => showTemplateDialog(null), 80)
-                            }}
-                          >
-                            <Files className="size-3.5 text-fg-muted" />
-                            {t("filesPanel.newFromTemplate")}
-                          </ContextMenuItem>
-                        )}
-                        <ContextMenuItem
-                          className="flex items-center gap-2 text-ui focus:bg-surface-hover focus:text-fg"
-                          onSelect={() => {
-                            if (!vault) onOpenVault()
-                            else onNewFolder?.(null)
-                          }}
-                        >
-                          <FolderPlus className="size-3.5 text-fg-muted" />
-                          {t("filesPanel.newFolder")}
-                        </ContextMenuItem>
-                        {canvasEnabled && onNewCanvas && (
-                          <ContextMenuItem
-                            className="flex items-center gap-2 text-ui focus:bg-surface-hover focus:text-fg"
-                            onSelect={() => {
-                              if (!vault) onOpenVault()
-                              else onNewCanvas?.(null)
-                            }}
-                          >
-                            <LayoutGrid className="size-3.5 text-fg-muted" />
-                            {t("filesPanel.newCanvas")}
-                          </ContextMenuItem>
-                        )}
-                        {sketchEnabled && onNewSketch && (
-                          <ContextMenuItem
-                            className="flex items-center gap-2 text-ui focus:bg-surface-hover focus:text-fg"
-                            onSelect={() => {
-                              if (!vault) onOpenVault()
-                              else onNewSketch?.(null)
-                            }}
-                          >
-                            <PenLine className="size-3.5 text-fg-muted" />
-                            {t("filesPanel.newSketch")}
-                          </ContextMenuItem>
-                        )}
-                        {onNewDatabase && (
-                          <ContextMenuItem
-                            disabled={!canCreateDatabase}
-                            className="flex items-center gap-2 text-ui focus:bg-surface-hover focus:text-fg disabled:opacity-50"
-                            onSelect={() => handleNewDatabaseClick()}
-                          >
-                            <Database className="size-3.5" />
-                            {t("filesPanel.database")}
-                          </ContextMenuItem>
-                        )}
-                        <ContextMenuSeparator />
-                        <ContextMenuSub>
-                          <ContextMenuSubTrigger className="gap-2 text-ui">
-                            <ArrowDownUp className="size-3.5 text-fg-muted" />
-                            {t("filesPanel.sortOrder")}
-                          </ContextMenuSubTrigger>
-                          <ContextMenuSubContent className="w-80 border-line bg-surface-overlay text-fg">
-                            <ContextMenuRadioGroup
-                              value={`${sortKey}:${sortDirection}`}
-                              onValueChange={(value) => {
-                                const option = TREE_SORT_OPTIONS.find(
-                                  ({ key, direction }) => `${key}:${direction}` === value,
-                                )
-                                if (option)
-                                  setSortSelection({
-                                    key: option.key,
-                                    direction: option.direction,
-                                  })
-                              }}
-                            >
-                              {TREE_SORT_OPTIONS.map(
-                                ({ key, direction, labelKey, icon: Icon }, index) => (
-                                  <React.Fragment key={`${key}:${direction}`}>
-                                    {index > 0 && index % 2 === 0 && <ContextMenuSeparator />}
-                                    <ContextMenuRadioItem
-                                      value={`${key}:${direction}`}
-                                      className="items-start text-ui whitespace-normal wrap-break-word"
-                                    >
-                                      <Icon className="size-3.5 text-fg-muted" />
-                                      {t(labelKey)}
-                                    </ContextMenuRadioItem>
-                                  </React.Fragment>
-                                ),
-                              )}
-                            </ContextMenuRadioGroup>
-                          </ContextMenuSubContent>
-                        </ContextMenuSub>
-                        <ContextMenuSub>
-                          <ContextMenuSubTrigger className="gap-2 text-ui">
-                            <ListFilter className="size-3.5 text-fg-muted" />
-                            {t("filesPanel.filter")}
-                          </ContextMenuSubTrigger>
-                          <ContextMenuSubContent className="w-56 border-line bg-surface-overlay text-fg">
-                            {availableKinds.map((kind) => {
-                              const { key, icon: Icon } = TYPE_FILTER_LABELS[kind]
-                              return (
-                                <ContextMenuCheckboxItem
-                                  key={kind}
-                                  checked={activeKinds.has(kind)}
-                                  indicatorPosition="right"
-                                  className="text-ui"
-                                  onSelect={(event) => event.preventDefault()}
-                                  onCheckedChange={(checked) => {
-                                    setTypeFilter((current) =>
-                                      checked
-                                        ? [...current.filter((entry) => entry !== kind), kind]
-                                        : current.filter((entry) => entry !== kind),
-                                    )
-                                  }}
-                                >
-                                  <Icon className="size-3.5 text-fg-muted" />
-                                  {t(key)}
-                                </ContextMenuCheckboxItem>
-                              )
-                            })}
-                            {activeKinds.size > 0 && (
-                              <>
-                                <ContextMenuSeparator />
-                                <ContextMenuItem
-                                  className="text-ui"
-                                  onSelect={() => setTypeFilter([])}
-                                >
-                                  {t("filesPanel.filterReset")}
-                                </ContextMenuItem>
-                              </>
-                            )}
-                          </ContextMenuSubContent>
-                        </ContextMenuSub>
-                        <ContextMenuCheckboxItem
-                          checked={autoReveal}
-                          indicatorPosition="right"
-                          className="text-ui"
-                          onCheckedChange={handleToggleAutoReveal}
-                        >
-                          <LocateFixed className="size-3.5 text-fg-muted" />
-                          {t("filesPanel.autoReveal")}
-                        </ContextMenuCheckboxItem>
-                        <ContextMenuSeparator />
-                        <ContextMenuItem
-                          disabled={!vault || treeItems.length === 0}
-                          className="text-ui"
-                          onSelect={() => setTreeExpanded(treeItems, true)}
-                        >
-                          <ChevronsUpDown className="size-3.5 text-fg-muted" />
-                          {t("filesPanel.expandAll")}
-                        </ContextMenuItem>
-                        <ContextMenuItem
-                          disabled={!vault || treeItems.length === 0}
-                          className="text-ui"
-                          onSelect={() => setTreeExpanded(treeItems, false)}
-                        >
-                          <ChevronsDownUp className="size-3.5 text-fg-muted" />
-                          {t("filesPanel.collapseAll")}
-                        </ContextMenuItem>
-                        {vault && onOpenInExplorer && (
-                          <>
-                            <ContextMenuSeparator />
-                            <ContextMenuItem
-                              className="text-ui"
-                              onSelect={() => onOpenInExplorer(vault)}
-                            >
-                              <FolderOpen className="size-3.5 text-fg-muted" />
-                              {t("tree.showInExplorer", { place: fileManagerPlace() })}
-                            </ContextMenuItem>
-                          </>
-                        )}
-                      </ContextMenuContent>
+                      {vaultMenu}
                     </ContextMenu>
                   </>
                 )}
               </PanelSectionFrameContext.Provider>
             ))}
-            {/* Empty room under the last section: a drop there lands in the vault root. */}
-            <div
-              aria-hidden="true"
-              className="min-h-3 flex-1"
-              data-drag-target={ROOT_DROP_TARGET}
-            />
+            {/* Empty room under the last section: a drop there lands in the vault root,
+                a right click opens the menu of the vault. */}
+            <ContextMenu>
+              <ContextMenuTrigger asChild>
+                <div
+                  aria-hidden="true"
+                  className="min-h-3 flex-1"
+                  data-drag-target={ROOT_DROP_TARGET}
+                  data-testid="tree-empty-room"
+                />
+              </ContextMenuTrigger>
+              {vaultMenu}
+            </ContextMenu>
           </div>
           <TreeScrollbar scrollRef={sectionsAreaRef} />
           <TreeMessage />
