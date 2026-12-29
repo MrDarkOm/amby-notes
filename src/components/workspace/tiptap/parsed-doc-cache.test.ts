@@ -8,7 +8,7 @@ describe("parsed-doc-cache", () => {
     vi.restoreAllMocks()
   })
 
-  it("reuses parsed JSON for matching vault, noteId, revision and content", () => {
+  it("reuses parsed JSON as a private clone for matching vault, noteId, revision and content", () => {
     const spy = vi.spyOn(markdownMod, "markdownToDoc")
     const first = getOrParseMarkdownDoc({
       vaultPath: "/vault-a",
@@ -22,7 +22,8 @@ describe("parsed-doc-cache", () => {
       revision: "r1",
       markdown: "# Hello\n\nWorld",
     })
-    expect(second).toBe(first)
+    expect(second).toEqual(first)
+    expect(second).not.toBe(first)
     expect(spy).toHaveBeenCalledTimes(1)
   })
 
@@ -48,6 +49,20 @@ describe("parsed-doc-cache", () => {
       })
     }
     expect(parsedDocCacheStats().entries).toBe(24)
+  })
+
+  it("evicts oldest entries beyond the total byte bound", () => {
+    // Each entry is ~800 KiB UTF-16 (below 1 MiB single-entry cap), so 6 entries exceed 4 MiB.
+    for (let i = 0; i < 6; i++) {
+      getOrParseMarkdownDoc({
+        vaultPath: "/v",
+        noteId: `big-${i}`,
+        revision: "r1",
+        markdown: `${i}-` + "x".repeat(400_000),
+      })
+    }
+    expect(parsedDocCacheStats().totalBytes).toBeLessThanOrEqual(4 * 1024 * 1024)
+    expect(parsedDocCacheStats().entries).toBeLessThan(6)
   })
 
   it("skips caching notes without a noteId or larger than 1 MiB UTF-16", () => {
