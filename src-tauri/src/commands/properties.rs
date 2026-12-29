@@ -184,15 +184,21 @@ fn panel_view(panel: Panel) -> PropertyPanel {
 
 #[tauri::command]
 #[specta::specta]
-pub fn get_property_panel(
-    db: State<'_, VaultContext>,
+pub async fn get_property_panel(
+    app: tauri::AppHandle,
     note_id: String,
 ) -> Result<PropertyPanel, StorageError> {
-    let conn_guard = db.conn.lock_or_recover();
-    let conn = conn_guard.as_ref().ok_or("No vault open")?;
-    Ok(panel_view(property_groups::panel(
-        conn, &conn.root, &note_id,
-    )?))
+    tauri::async_runtime::spawn_blocking(move || {
+        use tauri::Manager;
+        let db = app.state::<VaultContext>();
+        let conn_guard = db.conn.lock_or_recover();
+        let conn = conn_guard.as_ref().ok_or("No vault open")?;
+        Ok(panel_view(property_groups::panel(
+            conn, &conn.root, &note_id,
+        )?))
+    })
+    .await
+    .map_err(|error| StorageError::from(error.to_string()))?
 }
 
 macro_rules! with_vault_mutation {

@@ -159,6 +159,19 @@ thread_local! {
     static FALLBACK_ABORT_AT: std::cell::Cell<Option<FallbackFault>> = const { std::cell::Cell::new(None) };
     #[cfg_attr(target_os = "android", allow(dead_code))]
     static BEFORE_FALLBACK_RESERVE: std::cell::RefCell<Option<FallbackReserveHook>> = const { std::cell::RefCell::new(None) };
+    static BEFORE_FALLBACK_WITHDRAW: std::cell::RefCell<Option<FallbackReserveHook>> = const { std::cell::RefCell::new(None) };
+}
+
+#[cfg(test)]
+#[cfg_attr(target_os = "android", allow(dead_code))]
+pub(crate) fn set_fail_fallback_copy(fail: bool) {
+    FAIL_NO_REPLACE_FALLBACK_COPY.with(|slot| slot.set(fail));
+}
+
+#[cfg(test)]
+#[cfg_attr(target_os = "android", allow(dead_code))]
+pub(crate) fn set_before_fallback_withdraw(hook: impl FnOnce(&Path) + 'static) {
+    BEFORE_FALLBACK_WITHDRAW.with(|slot| *slot.borrow_mut() = Some(Box::new(hook)));
 }
 
 #[cfg(test)]
@@ -666,9 +679,13 @@ fn fallback_copy_temp_new(
         Ok(())
     })();
 
+    #[cfg(test)]
+    if let Some(hook) = BEFORE_FALLBACK_WITHDRAW.with(|slot| slot.borrow_mut().take()) {
+        hook(target);
+    }
     let can_cleanup = match (&copy_result, created_target) {
         (Ok(()), _) | (Err(_), false) => true,
-        (Err(_), true) => fs::remove_file(target).is_ok(),
+        (Err(_), true) => withdraw_partial_target(target, &staging),
     };
     if can_cleanup {
         let staging_gone = match fs::remove_file(&staging) {
@@ -693,6 +710,47 @@ fn fallback_copy_temp_new(
         drop(record_file);
     }
     copy_result
+}
+
+/// Takes away the target a failed fallback copy left half written. Another program may have saved
+/// its own file under that name since, so the file is first moved aside and is deleted only when
+/// it holds nothing the staging copy does not. Returns whether the staging copy may be removed.
+fn withdraw_partial_target(target: &Path, staging: &Path) -> bool {
+    let (Some(parent), Some(name)) = (target.parent(), target.file_name()) else {
+        return false;
+    };
+    let aside = temp_sibling(parent, &name.to_string_lossy());
+    match rename_no_replace(target, &aside) {
+        Ok(()) => {}
+        Err(error) => return error.kind() == std::io::ErrorKind::NotFound,
+    }
+    if is_prefix_of(&aside, staging) {
+        return fs::remove_file(&aside).is_ok();
+    }
+    // Not ours. If its name is taken again, it stays under the staging name and the next
+    // recovery pass keeps it for a decision.
+    if let Err(error) = rename_no_replace(&aside, target) {
+        tracing::warn!("Could not put a concurrently saved file back: {error}");
+    }
+    true
+}
+
+fn is_prefix_of(part: &Path, whole: &Path) -> bool {
+    let (Ok(part), Ok(whole)) = (
+        open_regular_read_nofollow(part),
+        open_regular_read_nofollow(whole),
+    ) else {
+        return false;
+    };
+    let mut part = std::io::BufReader::new(part).bytes();
+    let mut whole = std::io::BufReader::new(whole).bytes();
+    loop {
+        match (part.next(), whole.next()) {
+            (None, _) => return true,
+            (Some(Ok(a)), Some(Ok(b))) if a == b => {}
+            _ => return false,
+        }
+    }
 }
 
 /// Whole-or-nothing no-replace publish for filesystems that refuse hard links

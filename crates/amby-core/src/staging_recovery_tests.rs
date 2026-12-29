@@ -647,6 +647,48 @@ mod create_publication_recovery {
     }
 
     #[test]
+    fn a_failed_fallback_copy_never_deletes_a_file_saved_over_its_target() {
+        let root = vault();
+        let notes = root.join("Notes");
+        let target = notes.join("Replaced.md");
+
+        atomic_fs::set_fallback_force_unsupported(true);
+        atomic_fs::set_fail_fallback_copy(true);
+        let outside = target.clone();
+        atomic_fs::set_before_fallback_withdraw(move |_| {
+            let sibling = outside.with_extension("outside");
+            fs::write(&sibling, b"saved by another program").unwrap();
+            fs::rename(&sibling, &outside).unwrap();
+        });
+        let result = atomic_fs::atomic_write_bytes_new(&target, b"our new note");
+        atomic_fs::set_fail_fallback_copy(false);
+        atomic_fs::set_fallback_force_unsupported(false);
+
+        assert!(result.is_err());
+        assert_eq!(fs::read(&target).unwrap(), b"saved by another program");
+        assert!(pub_records(&notes).is_empty());
+        assert!(staging_files(&notes).is_empty());
+    }
+
+    #[test]
+    fn a_failed_fallback_copy_takes_its_own_partial_target_away() {
+        let root = vault();
+        let notes = root.join("Notes");
+        let target = notes.join("Partial.md");
+
+        atomic_fs::set_fallback_force_unsupported(true);
+        atomic_fs::set_fail_fallback_copy(true);
+        let result = atomic_fs::atomic_write_bytes_new(&target, b"our new note");
+        atomic_fs::set_fail_fallback_copy(false);
+        atomic_fs::set_fallback_force_unsupported(false);
+
+        assert!(result.is_err());
+        assert!(!target.exists());
+        assert!(pub_records(&notes).is_empty());
+        assert!(staging_files(&notes).is_empty());
+    }
+
+    #[test]
     fn fallback_collision_and_locked_record_never_overwrite_or_steal() {
         let root = vault();
         let notes = root.join("Notes");

@@ -503,3 +503,5 @@
 - **Settings search** — finds the fields of plugins, and a clicked result is highlighted for a moment where it is.
 - **Excalidraw** — the plugin is called Excalidraw in every language; Settings and the plugin store say that it is modified for Amby.
 - **First opening of Settings** — its code is loaded in the background, in a pause of your work.
+- **Safer failed save on drives without hard links** — a file that another program saved under the same name in that instant is no longer deleted.
+- **Opening notes and databases during a reindex** — the property panel, the database row header and the view settings are read away from the window thread.

@@ -1161,20 +1161,26 @@ pub fn resolve_database_yaml_conflict(
 
 #[tauri::command]
 #[specta::specta]
-pub fn get_database_view(
-    context: tauri::State<'_, VaultContext>,
-    runtime: tauri::State<'_, DatabaseRuntimeState>,
+pub async fn get_database_view(
+    app: tauri::AppHandle,
     request: DatabaseViewRequest,
 ) -> Result<DatabaseViewDocument, DatabaseError> {
-    run_database_read(
-        &context,
-        &runtime,
-        Some(request.expected_generation),
-        |scope| {
-            crate::database::views::get_view(&scope.active.root, &request)
-                .map_err(refused("databaseViewReadFailed"))
-        },
-    )
+    tauri::async_runtime::spawn_blocking(move || {
+        use tauri::Manager;
+        let context = app.state::<VaultContext>();
+        let runtime = app.state::<DatabaseRuntimeState>();
+        run_database_read(
+            &context,
+            &runtime,
+            Some(request.expected_generation),
+            |scope| {
+                crate::database::views::get_view(&scope.active.root, &request)
+                    .map_err(refused("databaseViewReadFailed"))
+            },
+        )
+    })
+    .await
+    .map_err(|error| DatabaseError::failed("databaseViewReadFailed", error.to_string()))?
 }
 
 #[tauri::command]
@@ -1383,12 +1389,18 @@ pub async fn list_databases(app: tauri::AppHandle) -> Result<Vec<DatabaseSummary
 
 #[tauri::command]
 #[specta::specta]
-pub fn get_database_note_context(
-    context: tauri::State<'_, VaultContext>,
-    runtime: tauri::State<'_, DatabaseRuntimeState>,
+pub async fn get_database_note_context(
+    app: tauri::AppHandle,
     note_id: String,
 ) -> Result<Option<DatabaseNoteContext>, DatabaseError> {
-    database_note_context_inner(&context, &runtime, note_id)
+    tauri::async_runtime::spawn_blocking(move || {
+        use tauri::Manager;
+        let context = app.state::<VaultContext>();
+        let runtime = app.state::<DatabaseRuntimeState>();
+        database_note_context_inner(&context, &runtime, note_id)
+    })
+    .await
+    .map_err(|error| DatabaseError::failed("queryFailed", error.to_string()))?
 }
 
 /// The body of `get_database_note_context` without the Tauri state wrappers, so a test can ask it
