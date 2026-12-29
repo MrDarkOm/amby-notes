@@ -231,3 +231,20 @@ fn a_launcher_that_was_never_changed_is_not_touched() {
     assert_eq!(home.reset(), Applied);
     assert_eq!(home.read(), CUSTOMIZED);
 }
+
+#[test]
+fn reset_reports_whether_launcher_or_icon_changed() {
+    let home = Home::new(Some(CUSTOMIZED), None);
+    let noop = reset_with_changes(&home.data, std::slice::from_ref(&home.system));
+    assert_eq!(noop.status, Applied);
+    assert!(!noop.desktop_changed && !noop.icons_changed);
+
+    assert_eq!(home.apply(FIRST), Applied);
+    let changed = reset_with_changes(&home.data, std::slice::from_ref(&home.system));
+    assert_eq!(changed.status, Applied);
+    assert!(changed.desktop_changed && changed.icons_changed);
+
+    let second = reset_with_changes(&home.data, std::slice::from_ref(&home.system));
+    assert_eq!(second.status, Applied);
+    assert!(!second.desktop_changed && !second.icons_changed);
+}

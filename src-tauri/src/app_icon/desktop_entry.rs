@@ -75,8 +75,20 @@ pub(super) fn apply(
     status
 }
 
+pub(super) struct ResetOutcome {
+    pub(super) status: AppIconPersistenceStatus,
+    pub(super) desktop_changed: bool,
+    pub(super) icons_changed: bool,
+}
+
+#[cfg(test)]
 pub(super) fn reset(data_home: &Path, system_dirs: &[PathBuf]) -> AppIconPersistenceStatus {
+    reset_with_changes(data_home, system_dirs).status
+}
+
+pub(super) fn reset_with_changes(data_home: &Path, system_dirs: &[PathBuf]) -> ResetOutcome {
     let mut failed = false;
+    let mut desktop_changed = false;
     for name in CANDIDATE_NAMES {
         let path = data_home.join("applications").join(name);
         if !path.is_file() {
@@ -90,19 +102,32 @@ pub(super) fn reset(data_home: &Path, system_dirs: &[PathBuf]) -> AppIconPersist
         // An override of ours that the user never edited goes away, so that the system
         // entry, including its later updates, applies again.
         let written = if restored.created_from.as_deref() == Some(&hash(&restored.content)) {
-            fs::remove_file(&path).is_ok()
+            let removed = fs::remove_file(&path).is_ok();
+            desktop_changed |= removed;
+            removed
+        } else if restored.content == content {
+            true
         } else {
-            restored.content == content
-                || atomic_write_bytes(&path, restored.content.as_bytes()).is_ok()
+            let updated = atomic_write_bytes(&path, restored.content.as_bytes()).is_ok();
+            desktop_changed |= updated;
+            updated
         };
         failed |= !written;
     }
     if failed {
         // A launcher may still name our icon file, so it stays.
-        return AppIconPersistenceStatus::PermissionDenied;
+        return ResetOutcome {
+            status: AppIconPersistenceStatus::PermissionDenied,
+            desktop_changed: false,
+            icons_changed: false,
+        };
     }
-    cleanup_prefixed_files(&icons_dir(data_home), ICON_PREFIX, ".png", None);
-    AppIconPersistenceStatus::Applied
+    let icons_changed = cleanup_prefixed_files(&icons_dir(data_home), ICON_PREFIX, ".png", None);
+    ResetOutcome {
+        status: AppIconPersistenceStatus::Applied,
+        desktop_changed,
+        icons_changed,
+    }
 }
 
 struct Restored {

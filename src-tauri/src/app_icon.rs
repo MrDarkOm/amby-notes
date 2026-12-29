@@ -335,10 +335,11 @@ pub(crate) fn cache_bust_tag(active: AppIconId, tone: ResolvedThemeTone, bytes: 
 }
 
 #[cfg(any(target_os = "windows", target_os = "linux", test))]
-fn cleanup_prefixed_files(dir: &Path, prefix: &str, suffix: &str, keep_name: Option<&str>) {
+fn cleanup_prefixed_files(dir: &Path, prefix: &str, suffix: &str, keep_name: Option<&str>) -> bool {
     let Ok(entries) = fs::read_dir(dir) else {
-        return;
+        return false;
     };
+    let mut removed = false;
     for entry in entries.flatten() {
         let name = entry.file_name();
         let Some(name_str) = name.to_str() else {
@@ -346,9 +347,10 @@ fn cleanup_prefixed_files(dir: &Path, prefix: &str, suffix: &str, keep_name: Opt
         };
         if name_str.starts_with(prefix) && name_str.ends_with(suffix) && keep_name != Some(name_str)
         {
-            let _ = fs::remove_file(entry.path());
+            removed |= fs::remove_file(entry.path()).is_ok();
         }
     }
+    removed
 }
 
 #[cfg(target_os = "macos")]
@@ -569,6 +571,38 @@ fn apply_windows_persistent_shortcuts(
     }
 }
 
+/// Per the XDG Base Directory Specification, ignore empty or relative `XDG_DATA_HOME`
+/// values and fall back to `$HOME/.local/share`.
+#[cfg(target_os = "linux")]
+fn linux_data_home(
+    xdg_data_home: Option<&std::ffi::OsStr>,
+    home: Option<&std::ffi::OsStr>,
+) -> Option<PathBuf> {
+    let absolute_dir = |value: &std::ffi::OsStr| {
+        let path = PathBuf::from(value);
+        (!value.is_empty() && path.is_absolute()).then_some(path)
+    };
+    xdg_data_home.and_then(absolute_dir).or_else(|| {
+        home.and_then(absolute_dir)
+            .map(|h| h.join(".local").join("share"))
+    })
+}
+
+#[cfg(target_os = "linux")]
+fn refresh_linux_desktop_caches(data_home: &Path, icons: bool, applications: bool) {
+    if icons {
+        let _ = std::process::Command::new("gtk-update-icon-cache")
+            .args(["-f", "-t"])
+            .arg(data_home.join("icons").join("hicolor"))
+            .status();
+    }
+    if applications {
+        let _ = std::process::Command::new("update-desktop-database")
+            .arg(data_home.join("applications"))
+            .status();
+    }
+}
+
 #[cfg(target_os = "linux")]
 fn apply_linux_persistent_desktop_entry(
     active: AppIconId,
@@ -583,12 +617,10 @@ fn apply_linux_persistent_desktop_entry(
         return AppIconPersistenceStatus::RuntimeOnly;
     }
 
-    let data_home = std::env::var_os("XDG_DATA_HOME")
-        .map(PathBuf::from)
-        .or_else(|| {
-            std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local").join("share"))
-        });
-    let Some(data_home) = data_home else {
+    let Some(data_home) = linux_data_home(
+        std::env::var_os("XDG_DATA_HOME").as_deref(),
+        std::env::var_os("HOME").as_deref(),
+    ) else {
         return AppIconPersistenceStatus::RuntimeOnly;
     };
 
@@ -597,7 +629,15 @@ fn apply_linux_persistent_desktop_entry(
         PathBuf::from("/usr/local/share/applications"),
     ];
     if is_native_bundle_default(active, tone) {
-        return desktop_entry::reset(&data_home, &system_dirs);
+        let outcome = desktop_entry::reset_with_changes(&data_home, &system_dirs);
+        if outcome.status == AppIconPersistenceStatus::Applied {
+            refresh_linux_desktop_caches(
+                &data_home,
+                outcome.icons_changed,
+                outcome.desktop_changed,
+            );
+        }
+        return outcome.status;
     }
     let icon_stem = format!(
         "amby-notes-icon-{}",
@@ -608,13 +648,7 @@ fn apply_linux_persistent_desktop_entry(
         return status;
     }
 
-    let _ = std::process::Command::new("gtk-update-icon-cache")
-        .args(["-f", "-t"])
-        .arg(data_home.join("icons").join("hicolor"))
-        .status();
-    let _ = std::process::Command::new("update-desktop-database")
-        .arg(data_home.join("applications"))
-        .status();
+    refresh_linux_desktop_caches(&data_home, true, true);
 
     status
 }
@@ -1147,5 +1181,36 @@ mod tests {
         let size = u32::from_le_bytes([ico[14], ico[15], ico[16], ico[17]]) as usize;
         assert_eq!(size, PRESET_DEFAULT_DARK_PNG.len());
         assert_eq!(&ico[22..], PRESET_DEFAULT_DARK_PNG);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn linux_data_home_ignores_empty_and_relative_values() {
+        use super::linux_data_home;
+        use std::ffi::OsStr;
+        use std::path::PathBuf;
+
+        let home = Some(OsStr::new("/home/tester"));
+        let fallback = Some(PathBuf::from("/home/tester/.local/share"));
+
+        assert_eq!(linux_data_home(None, home), fallback);
+        assert_eq!(linux_data_home(Some(OsStr::new("")), home), fallback);
+        assert_eq!(
+            linux_data_home(Some(OsStr::new("relative/xdg")), home),
+            fallback
+        );
+        assert_eq!(
+            linux_data_home(Some(OsStr::new("/custom/data")), home),
+            Some(PathBuf::from("/custom/data"))
+        );
+        assert_eq!(linux_data_home(Some(OsStr::new("")), None), None);
+        assert_eq!(
+            linux_data_home(Some(OsStr::new("")), Some(OsStr::new(""))),
+            None
+        );
+        assert_eq!(
+            linux_data_home(None, Some(OsStr::new("relative/home"))),
+            None
+        );
     }
 }
