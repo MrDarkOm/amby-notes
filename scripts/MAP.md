@@ -33,6 +33,7 @@ Pinned dev-only SVGO preserves license comments and records input Git blobs and 
 - **Real-browser editor checks (WebKit)** — [playwright.config.ts](../playwright.config.ts), `npm run test:browser`; first `npm run test:browser:install`. See [the verification map](../tests/MAP.md)
 - **Design-system counts and reference JSON** — [design-audit.mjs](design-audit.mjs), `npm run design:audit`, [baseline](design-audit-baseline.json)
 - **CSS split equivalence and cascade-order check** — [css-split-check.mjs](css-split-check.mjs), [css-split-check.test.mjs](css-split-check.test.mjs), `node scripts/css-split-check.mjs`
+- **Design canvas export (screens as editable artboards)** — [README](design-canvas/README.md), [run.mjs](design-canvas/run.mjs), `npm run design:canvas`
 - **CI gates and release automation** — [.github/workflows/](../.github/workflows/), [Android arm64 checks and unsigned APK](../.github/workflows/android.yml)
 
 - **Native sync checks** — [run-native-sync.mjs](run-native-sync.mjs), [run-native-sync-vault.mjs](run-native-sync-vault.mjs), summary of the gates: [sync-gates-summary.mjs](sync-gates-summary.mjs)

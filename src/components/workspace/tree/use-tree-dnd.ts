@@ -1,5 +1,6 @@
 "use client"
 
+import { motionValue } from "motion/react"
 import * as React from "react"
 import { setTreeDragPayload, clearTreeDragPayload } from "@/lib/canvas-dnd"
 import { ROOT_DROP_TARGET, isValidTreeDropTarget, type PtrDrag } from "./tree-types"
@@ -132,14 +133,8 @@ export function useTreeDnd({
         reorderTarget?.kind === "reorder" ? reorderTarget.position : null
       setPtrDrag((prev) => {
         if (!prev) return null
-        if (
-          prev.ghostX === x &&
-          prev.ghostY === y &&
-          prev.targetId === validTarget &&
-          prev.dropPosition === dropPosition
-        )
-          return prev
-        return { ...prev, ghostX: x, ghostY: y, targetId: validTarget, dropPosition }
+        if (prev.targetId === validTarget && prev.dropPosition === dropPosition) return prev
+        return { ...prev, targetId: validTarget, dropPosition }
       })
     }
 
@@ -158,6 +153,8 @@ export function useTreeDnd({
       const drag = ptrDragRef.current
 
       if (drag) {
+        drag.ghostX.set(e.clientX)
+        drag.ghostY.set(e.clientY)
         scheduleDragMove(e.clientX, e.clientY)
         return
       }
@@ -180,8 +177,8 @@ export function useTreeDnd({
             sourceIds,
             sourceName: startName,
             sourcePath: startPath,
-            ghostX: e.clientX,
-            ghostY: e.clientY,
+            ghostX: motionValue(e.clientX),
+            ghostY: motionValue(e.clientY),
             active: true,
             targetId: null,
             dropPosition: null,

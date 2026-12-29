@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { createPortal } from "react-dom"
 import { useTranslation } from "react-i18next"
 import { FileText } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
@@ -654,27 +655,32 @@ function SidebarTreeView({
       {!shared && <TreeScrollbar scrollRef={scrollRef} />}
       {!shared && <TreeMessage />}
 
-      <AnimatePresence>
-        {ptrDrag?.active && (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.86, y: 6 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.86, y: 6 }}
-            transition={motionTransitions.reorder}
-            style={{
-              position: "fixed",
-              left: ptrDrag.ghostX + 14,
-              top: ptrDrag.ghostY + 10,
-              pointerEvents: "none",
-              zIndex: "var(--z-drag)",
-            }}
-            className="flex items-center gap-1.5 rounded-md bg-surface-hover px-2 py-1 text-xs/[inherit] text-fg shadow-4 ring-1 ring-accent/45"
-          >
-            <FileText className="size-3.5 shrink-0" />
-            <span className="max-w-40 truncate">{ptrDrag.sourceName}</span>
-          </motion.div>
+      {typeof document !== "undefined" &&
+        createPortal(
+          <AnimatePresence>
+            {ptrDrag?.active && (
+              <motion.div
+                initial={{ opacity: 0, scale: 0.86 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.86 }}
+                transition={motionTransitions.reorder}
+                style={{
+                  position: "fixed",
+                  left: 14,
+                  top: 10,
+                  x: ptrDrag.ghostX,
+                  y: ptrDrag.ghostY,
+                  pointerEvents: "none",
+                }}
+                className="z-drag flex items-center gap-1.5 rounded-md bg-surface-hover px-2 py-1 text-xs/[inherit] text-fg shadow-4 ring-1 ring-accent/45"
+              >
+                <FileText className="size-3.5 shrink-0" />
+                <span className="max-w-40 truncate">{ptrDrag.sourceName}</span>
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body,
         )}
-      </AnimatePresence>
     </div>
   )
 }

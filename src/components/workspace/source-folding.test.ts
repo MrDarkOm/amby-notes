@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
 import { afterEach, describe, expect, it } from "vitest"
-import { defaultKeymap, history, undoDepth } from "@codemirror/commands"
+import { defaultKeymap, deleteLine, history, undoDepth } from "@codemirror/commands"
 import { foldEffect, foldable, foldedRanges } from "@codemirror/language"
 import { EditorState } from "@codemirror/state"
 import { EditorView, keymap, runScopeHandlers } from "@codemirror/view"
@@ -131,6 +131,30 @@ describe("folding in Source", () => {
       expect(folds(target)).toEqual([])
     },
   )
+
+  it("opens the section when CodeMirror's deleteLine runs on a folded heading", () => {
+    const target = mount()
+    fold(target, 4)
+    const doc = target.state.doc
+    const heading = doc.line(4)
+    target.dispatch({ selection: { anchor: heading.from + 4 } })
+    expect(deleteLine(target)).toBe(true)
+    expect(target.state.doc.eq(doc)).toBe(true)
+    expect(folds(target)).toEqual([])
+  })
+
+  it("still allows Backspace inside a folded heading without opening the fold", () => {
+    const target = mount()
+    fold(target, 4)
+    const heading = target.state.doc.line(4)
+    target.dispatch({ selection: { anchor: heading.to } })
+    target.dispatch({
+      changes: { from: heading.to - 1, to: heading.to },
+      userEvent: "delete.backward",
+    })
+    expect(target.state.doc.line(4).text).toBe("## Twi")
+    expect(folds(target)).toHaveLength(1)
+  })
 
   it("still deletes a selection that was made across a fold", () => {
     const target = mount()

@@ -235,6 +235,15 @@ test("a picture opens in a viewer with zoom, and Escape closes it", async ({ pag
   await viewer.getByRole("button", { name: ru.lightbox.zoomOut }).click()
   await viewer.getByRole("button", { name: ru.lightbox.zoomOut }).click()
   await expect(viewer.getByRole("button", { name: ru.lightbox.fit })).toHaveText("80%")
+  const picture = viewer.locator("img")
+  const box = (await picture.boundingBox())!
+  await page.mouse.move(box.x + 20, box.y + 20)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 80, box.y + 40, { steps: 5 })
+  await page.mouse.up()
+  await expect
+    .poll(async () => Math.abs((await picture.boundingBox())!.x - box.x - 60))
+    .toBeLessThan(2)
   await viewer.getByRole("button", { name: ru.lightbox.fit }).click()
   await expect(viewer.getByRole("button", { name: ru.lightbox.fit })).toHaveText("100%")
 

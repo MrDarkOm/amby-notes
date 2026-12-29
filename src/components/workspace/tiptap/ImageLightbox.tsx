@@ -3,6 +3,7 @@
 import { Button } from "@/components/ui/button"
 import { IconButton } from "@/components/ui/icon-button"
 import * as React from "react"
+import { motion, useMotionValue } from "motion/react"
 import * as DialogPrimitive from "@radix-ui/react-dialog"
 import type { Editor } from "@tiptap/react"
 import { ChevronLeft, ChevronRight, Download, Minimize2, Minus, Plus } from "lucide-react"
@@ -30,7 +31,8 @@ export function ImageLightbox({
   const { t } = useTranslation()
   const [index, setIndex] = React.useState(start)
   const [scale, setScale] = React.useState(1)
-  const [offset, setOffset] = React.useState({ x: 0, y: 0 })
+  const x = useMotionValue(0)
+  const y = useMotionValue(0)
   const imageRef = React.useRef<HTMLImageElement>(null)
   const openerRef = React.useRef<HTMLElement | null>(null)
   const dragRef = React.useRef<{ x: number; y: number; from: { x: number; y: number } } | null>(
@@ -51,8 +53,10 @@ export function ImageLightbox({
 
   const fit = React.useCallback(() => {
     setScale(fitScale())
-    setOffset({ x: 0, y: 0 })
-  }, [fitScale])
+    dragRef.current = null
+    x.set(0)
+    y.set(0)
+  }, [fitScale, x, y])
 
   const zoomBy = React.useCallback((factor: number) => {
     setScale((current) => Math.min(MAX_SCALE, Math.max(MIN_SCALE, current * factor)))
@@ -114,26 +118,28 @@ export function ImageLightbox({
             <DialogPrimitive.Title className="sr-only">
               {t("editorToolbar.imageOpen")}
             </DialogPrimitive.Title>
-            <img
+            <motion.img
               key={picture.shownSrc}
               ref={imageRef}
               src={picture.shownSrc}
               alt=""
               draggable={false}
               className="amby-lightbox-image"
-              style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})` }}
+              style={{ x, y, scale }}
               onLoad={fit}
               onPointerDown={(event) => {
                 event.currentTarget.setPointerCapture(event.pointerId)
-                dragRef.current = { x: event.clientX, y: event.clientY, from: offset }
+                dragRef.current = {
+                  x: event.clientX,
+                  y: event.clientY,
+                  from: { x: x.get(), y: y.get() },
+                }
               }}
               onPointerMove={(event) => {
                 const drag = dragRef.current
                 if (!drag) return
-                setOffset({
-                  x: drag.from.x + event.clientX - drag.x,
-                  y: drag.from.y + event.clientY - drag.y,
-                })
+                x.set(drag.from.x + event.clientX - drag.x)
+                y.set(drag.from.y + event.clientY - drag.y)
               }}
               onPointerUp={() => (dragRef.current = null)}
               onPointerCancel={() => (dragRef.current = null)}

@@ -366,6 +366,7 @@ export function HeaderTabs({
   const viewControls = hideCenterStrip ? null : (
     <motion.div
       className="absolute top-1.5 z-10 flex items-center gap-1"
+      data-panel-resize="right"
       style={{ right: rightHeaderInset }}
     >
       <TabsMenu
@@ -431,6 +432,7 @@ export function HeaderTabs({
       <motion.div
         data-glass-frame=""
         className="pointer-events-auto flex shrink-0 items-center overflow-hidden bg-surface"
+        data-panel-resize="left"
         style={{ width: leftHeaderWidth }}
         onMouseDown={handleDragStart}
       >
@@ -578,6 +580,7 @@ export function HeaderTabs({
       {/* Match the exact body panel width so tabs end on the panel divider. */}
       <motion.div
         data-glass-frame=""
+        data-panel-resize="right"
         style={{ width: rightColumnWidth }}
         className="pointer-events-auto shrink-0 bg-surface"
         onMouseDown={handleDragStart}

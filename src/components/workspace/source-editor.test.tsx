@@ -5,6 +5,7 @@ import { undo } from "@codemirror/commands"
 import { EditorView } from "@codemirror/view"
 import { afterEach, expect, it, vi } from "vitest"
 import { editorTargets } from "@/lib/modules/host/editor-targets"
+import { outlineSourceIn } from "./outline/outline-registry"
 import { SourceEditor } from "./source-editor"
 import { flushAutosaveGeneration } from "./autosave/autosave-lifecycle"
 import type { EditorHandle } from "./tiptap/constants"
@@ -175,4 +176,16 @@ it("follows a heading or block link to its line", () => {
   expect(lineAfter("#two")).toBe("## Two")
   expect(lineAfter("^mark")).toBe("text ^mark")
   media.mockRestore()
+})
+
+it("reuses the source outline on scroll and refreshes it after edits", () => {
+  const { container } = render(<SourceEditor value={"# One\n\nbody"} onChange={vi.fn()} />)
+  const view = EditorView.findFromDOM(container.querySelector(".cm-editor")!)!
+  const outline = outlineSourceIn(container)!
+  const first = outline.headings()
+  expect(outline.tops()).toHaveLength(1)
+  expect(outline.headings()).toBe(first)
+  act(() => view.dispatch({ changes: { from: 0, insert: "## New\n\n" } }))
+  expect(outline.headings().map((h) => h.text)).toEqual(["New", "One"])
+  expect(outline.tops()).toHaveLength(2)
 })

@@ -407,15 +407,26 @@ function sectionFoldPlugin(editor: Editor): Plugin<FoldState> {
         }
       }
       view.dom.addEventListener(REVEAL_ANCHOR_EVENT, reveal)
+      // Reuse positions for this immutable document, but measure the live DOM
+      // on each scroll because folding and image loads change the geometry.
+      let cachedDoc: PMNode | undefined
+      let cachedBlocks: ReturnType<typeof headingBlocks> = []
+      const blocks = () => {
+        if (view.state.doc !== cachedDoc) {
+          cachedBlocks = headingBlocks(view.state.doc)
+          cachedDoc = view.state.doc
+        }
+        return cachedBlocks
+      }
       const unregister = registerOutlineSource(view.dom, {
         headings: () =>
-          headingBlocks(view.state.doc).map(({ node }) => ({
+          blocks().map(({ node }) => ({
             level: Number(node.attrs.level),
             text: node.textContent.trim(),
           })),
         reveal: (index) => revealHeading(view, editor, index),
         tops: () =>
-          headingBlocks(view.state.doc).map(({ pos }) => {
+          blocks().map(({ pos }) => {
             const dom = view.nodeDOM(pos)
             const box = dom instanceof HTMLElement ? dom.getBoundingClientRect() : null
             return box?.height ? box.top : null

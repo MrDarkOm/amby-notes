@@ -465,7 +465,17 @@ export function SourceEditor({
         history: view.state.toJSON({ history: historyField }).history,
       }),
     }
-    const headings = () => markdownHeadings(view.state.doc.toString())
+    // CodeMirror replaces the immutable Text on edits. Scrolling only needs new coordinates.
+    let cachedDoc: Text | undefined
+    let cachedHeadings: ReturnType<typeof markdownHeadings> = []
+    const headings = () => {
+      const doc = view.state.doc
+      if (doc !== cachedDoc) {
+        cachedHeadings = markdownHeadings(doc.toString())
+        cachedDoc = doc
+      }
+      return cachedHeadings
+    }
     const unregisterOutline = registerOutlineSource(parent, {
       headings,
       reveal: (index) => {
@@ -473,10 +483,12 @@ export function SourceEditor({
         if (heading) revealSourceLine(view, heading.line)
       },
       // The height map knows the lines that are not drawn too.
-      tops: () =>
-        headings().map(
-          ({ line }) => view.documentTop + view.lineBlockAt(view.state.doc.line(line + 1).from).top,
-        ),
+      tops: () => {
+        const top = view.documentTop
+        return headings().map(
+          ({ line }) => top + view.lineBlockAt(view.state.doc.line(line + 1).from).top,
+        )
+      },
     })
     // Heading and block links, sent by anchor navigation.
     const navigate = (event: Event) => {

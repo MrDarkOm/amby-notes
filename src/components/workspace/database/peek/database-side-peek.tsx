@@ -1,3 +1,4 @@
+import { useResizePreview } from "../../use-resize-preview"
 import * as React from "react"
 import { motion } from "motion/react"
 import { PageIcon } from "../page-icon"
@@ -196,46 +197,42 @@ export function DatabaseSidePeek({
   const panelRef = React.useRef<HTMLElement>(null)
   const [manualValues, setManualValues] = React.useState<Record<string, string>>({})
   const [sideWidth, setSideWidth] = React.useState<number | null>(() => readSavedSidePeekWidth())
-  const [resizing, setResizing] = React.useState(false)
+  const { begin, resizing } = useResizePreview()
 
-  const handleResizeStart = React.useCallback((event: React.PointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0) return
-    const aside = panelRef.current
-    const host = aside?.parentElement
-    if (!aside || !host) return
-    event.preventDefault()
-    const hostRect = host.getBoundingClientRect()
-    const startX = event.clientX
-    const startWidth = aside.getBoundingClientRect().width
-    const maxWidth = Math.max(MIN_SIDE_PEEK_WIDTH, Math.floor(hostRect.width * 0.85))
-    let latestWidth = Math.round(startWidth)
-    setResizing(true)
-
-    const onMove = (moveEvent: PointerEvent) => {
-      const next = Math.min(
-        maxWidth,
-        Math.max(MIN_SIDE_PEEK_WIDTH, Math.round(startWidth + (startX - moveEvent.clientX))),
-      )
-      latestWidth = next
-      setSideWidth(next)
-    }
-
-    const onUp = () => {
-      setResizing(false)
-      window.removeEventListener("pointermove", onMove)
-      window.removeEventListener("pointerup", onUp)
-      window.removeEventListener("pointercancel", onUp)
-      try {
-        window.localStorage.setItem(SIDE_PEEK_WIDTH_STORAGE_KEY, String(latestWidth))
-      } catch {
-        // Ignore storage quota / private mode failures.
-      }
-    }
-
-    window.addEventListener("pointermove", onMove)
-    window.addEventListener("pointerup", onUp)
-    window.addEventListener("pointercancel", onUp)
-  }, [])
+  const handleResizeStart = React.useCallback(
+    (event: React.PointerEvent<HTMLDivElement>) => {
+      if (event.button !== 0) return
+      const aside = panelRef.current
+      const host = aside?.parentElement
+      if (!aside || !host) return
+      const hostRect = host.getBoundingClientRect()
+      const startX = event.clientX
+      const startWidth = aside.getBoundingClientRect().width
+      const maxWidth = Math.max(MIN_SIDE_PEEK_WIDTH, Math.floor(hostRect.width * 0.85))
+      const original = aside.style.width
+      const widthAt = (x: number) =>
+        Math.min(maxWidth, Math.max(MIN_SIDE_PEEK_WIDTH, Math.round(startWidth + startX - x)))
+      begin(event, {
+        axis: "x",
+        preview: (x) => {
+          aside.style.width = `${widthAt(x)}px`
+        },
+        restore: () => {
+          aside.style.width = original
+        },
+        commit: (x) => {
+          const width = widthAt(x)
+          setSideWidth(width)
+          try {
+            window.localStorage.setItem(SIDE_PEEK_WIDTH_STORAGE_KEY, String(width))
+          } catch {
+            // Ignore storage quota / private mode failures.
+          }
+        },
+      })
+    },
+    [begin],
+  )
 
   const breadcrumbParts = React.useMemo(() => {
     const parts: string[] = []

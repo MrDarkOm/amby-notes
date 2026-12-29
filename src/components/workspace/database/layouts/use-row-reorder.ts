@@ -92,7 +92,9 @@ export function useRowReorder({ scrollRef, axis, onDrop, hitTest }: UseRowReorde
       let frame = 0
       const scrollStart = scrollRef.current?.scrollTop ?? 0
 
+      let pending = false
       const update = () => {
+        pending = false
         const custom = hitTestRef.current
         if (custom) {
           const hit = custom(pointer.x, pointer.y, rowId)
@@ -152,8 +154,9 @@ export function useRowReorder({ scrollRef, axis, onDrop, hitTest }: UseRowReorde
             area.scrollTop += Math.ceil((MAX_SCROLL_STEP * (EDGE - Math.max(fromBottom, 0))) / EDGE)
           }
           // The row under a held pointer changes while the area scrolls.
-          if (area.scrollTop !== before) update()
+          if (area.scrollTop !== before) pending = true
         }
+        if (pending) update()
         frame = requestAnimationFrame(tick)
       }
       const onMove = (moved: PointerEvent) => {
@@ -163,10 +166,11 @@ export function useRowReorder({ scrollRef, axis, onDrop, hitTest }: UseRowReorde
           active = true
           document.body.style.cursor = "grabbing"
           frame = requestAnimationFrame(tick)
-        }
-        update()
+          update()
+        } else pending = true
       }
       const finish = (drop: boolean) => {
+        if (drop && pending) update()
         stop()
         setDrag(null)
         if (!active) {

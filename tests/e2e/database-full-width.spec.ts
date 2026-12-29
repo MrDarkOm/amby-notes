@@ -662,3 +662,41 @@ test("compact database filters and sorts replace settings and return focus on Es
   }
   await expectNoUnmockedCommands(page)
 })
+
+test("column rows and the side peek follow their handles and keep the released width", async ({
+  page,
+}) => {
+  await openWideDatabase(page, { width: 1440, contentWidth: "full" })
+  const grid = page.getByRole("grid")
+  const row = grid.locator('[data-reorder-id="row-002"]')
+  await expect(row).toBeVisible()
+  async function resize(handle: Locator, targets: Locator[], dx: number) {
+    await expect(handle).toBeVisible()
+    const box = (await handle.boundingBox())!
+    const start = (await targets[0].boundingBox())!.width
+    const x = box.x + box.width / 2
+    const y = box.y + box.height / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + dx, y, { steps: 6 })
+    for (const target of targets)
+      await expect
+        .poll(async () => Math.abs((await target.boundingBox())!.width - start - Math.abs(dx)))
+        .toBeLessThan(2)
+    await page.mouse.up()
+    for (const target of targets)
+      await expect
+        .poll(async () => Math.abs((await target.boundingBox())!.width - start - Math.abs(dx)))
+        .toBeLessThan(2)
+  }
+  const title = grid.getByRole("columnheader").first()
+  await resize(title.getByRole("separator"), [title, row.getByRole("gridcell").first()], 48)
+  await row.hover()
+  await row.getByRole("button", { name: t.databaseTable.openSidePeek, exact: true }).click()
+  const peek = page.locator(".amby-peek-side")
+  await expect(peek).toBeVisible()
+  await expect
+    .poll(() => peek.evaluate((el) => getComputedStyle(el).transform))
+    .toMatch(/^(none|matrix\(1, 0, 0, 1, 0, 0\))$/)
+  await resize(peek.getByRole("separator").first(), [peek], -48)
+})

@@ -28,6 +28,7 @@ import { useDocStore, type Document } from "../use-doc-store"
 import type { DocumentEditorProps, DocumentViewMode } from "../document-editor"
 import type { HeaderTab } from "../header-tabs"
 import { cn } from "@/lib/utils"
+import { paneStyle } from "../split-style"
 import type { LayoutLeafItem } from "../split-tree"
 import { ConnectedPaneTabBar } from "./connected-tab-bars"
 import { canvasLayerPath, sketchLayerPath } from "../workspace-tree-utils"
@@ -679,16 +680,7 @@ export function usePaneRenderers({
         key={leaf.id}
         data-pane-id={leaf.id}
         onPointerDownCapture={ensurePaneFocused}
-        style={
-          isMultiPane
-            ? {
-                left: `${rect.x}%`,
-                top: `${rect.y}%`,
-                width: `${rect.w}%`,
-                height: `${rect.h}%`,
-              }
-            : undefined
-        }
+        style={isMultiPane ? paneStyle(rect) : undefined}
         className={cn(
           "flex min-h-0 min-w-0 flex-col overflow-hidden",
           isMultiPane

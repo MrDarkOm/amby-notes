@@ -92,9 +92,19 @@ const openTouched = EditorState.transactionExtender.of((tr) => {
 const openInsteadOfDeleting = EditorState.transactionFilter.of((tr) => {
   const { startState } = tr
   if (!tr.docChanged || !tr.isUserEvent("delete") || !startState.selection.main.empty) return tr
+  const deleteWholeLine = tr.isUserEvent("delete.line")
   const effects: StateEffect<unknown>[] = []
   tr.changes.iterChangedRanges((from, to) => {
-    if (to > from) effects.push(...touchedFolds(startState, from, to, (a, b) => from < b && to > a))
+    if (to > from) {
+      effects.push(
+        ...touchedFolds(
+          startState,
+          from,
+          to,
+          (a, b) => from < b && (to > a || (deleteWholeLine && to === a)),
+        ),
+      )
+    }
   })
   return effects.length ? { effects } : tr
 })

@@ -304,6 +304,7 @@ export function WorkspaceNormalLayout({
               )}
               {leftPanel.mounted && (
                 <motion.div
+                  data-panel-resize="left"
                   className="amby-sidebar-overlay amby-sidebar-overlay--left fixed bottom-0 left-0 top-11 z-sticky pb-2"
                   data-open={isLeftSidebarVisible ? "true" : "false"}
                   style={{
@@ -448,6 +449,7 @@ export function WorkspaceNormalLayout({
             )}
             {rightPanel.mounted && (
               <motion.div
+                data-panel-resize="right"
                 className="amby-sidebar-overlay amby-sidebar-overlay--right fixed bottom-0 right-0 top-11 z-sticky pb-2"
                 data-open={isRightSidebarVisible ? "true" : "false"}
                 style={{
@@ -586,6 +588,7 @@ function PinnedSidePanel({
         hidden && "invisible pointer-events-none",
         side === "left" ? "justify-start" : "justify-end",
       )}
+      data-panel-resize={side}
       style={{ width: animatedWidth }}
       {...(hidden ? {} : hover)}
     >

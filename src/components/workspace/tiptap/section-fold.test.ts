@@ -273,6 +273,19 @@ describe("folding in Live Preview", () => {
     expect(target.state.selection.$from.before()).toBe(at(target, "Twin", 1))
   })
 
+  it("updates cached outline positions after editing a heading", () => {
+    const target = mount()
+    const before = docToMarkdown(target.state.doc)
+    const outline = findOutlineSource("n1")!
+    expect(outline.headings()[1].text).toBe("Twin")
+    target.commands.insertContentAt(at(target, "Twin") + 1, "New ")
+    expect(outline.headings()[1].text).toBe("New Twin")
+    expect(outline.tops()).toHaveLength(5)
+    expect(undo(target.state, target.view.dispatch)).toBe(true)
+    expect(outline.headings()[1].text).toBe("Twin")
+    expect(docToMarkdown(target.state.doc)).toBe(before)
+  })
+
   it("draws a toggle only for the caret, the pointer and what is folded", () => {
     const target = mount(
       Array.from({ length: 300 }, (_, i) => `## H${i}\n\ntext ${i}\n\nmore`).join("\n\n"),

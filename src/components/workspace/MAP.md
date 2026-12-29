@@ -50,9 +50,11 @@ Where things are. How they work, the rules and the traps: [details](details/MAP.
 
 **Layout and panels**
 
+- [use-resize-preview.ts](use-resize-preview.ts) — Pointer previews for splits, database columns, side peeks and images. Paint at most once per frame, restore on cancellation and commit on release. [split-style.ts](split-style.ts) shares pane and divider geometry with the split preview.
+
 - [activity-bar.tsx](activity-bar.tsx), [activity-buttons.ts](activity-buttons.ts), [use-activity-dnd.ts](use-activity-dnd.ts), [dock-overflow.ts](dock-overflow.ts) — Rails with buttons, their order, and the sections kept under “More” in a low window
 - [panel-definitions.tsx](panel-definitions.tsx), [panel-navigation.ts](panel-navigation.ts) — List of panels and actions, opening a panel from elsewhere
-- [use-sidebar-layout.ts](use-sidebar-layout.ts), [resize-handle.tsx](resize-handle.tsx) — Width of the sidebars
+- [use-sidebar-layout.ts](use-sidebar-layout.ts), [resize-handle.tsx](resize-handle.tsx) — Sidebar widths. During a drag, only the matching `data-panel-resize` elements in the normal layout and header override the saved CSS width. Release commits it to the workspace.
 - [use-overlays-store.ts](use-overlays-store.ts), [use-link-graph-store.ts](use-link-graph-store.ts) — Open dialogs, link graph
 
 **Notes and saving**

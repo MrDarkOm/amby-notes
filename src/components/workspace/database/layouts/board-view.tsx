@@ -195,7 +195,7 @@ export function BoardView({
             initial={{ scale: 1, rotate: 0 }}
             animate={{ scale: 1.04, rotate: 2 }}
             transition={motionTransition(cardSpring)}
-            style={{ width: drag.width, x: drag.x - drag.offsetX, y: drag.y - drag.offsetY }}
+            style={{ width: drag.width, x: drag.x, y: drag.y }}
           >
             <span className="flex min-w-0 items-center gap-1.5">
               <PageIcon noteId={drag.row.noteId} />

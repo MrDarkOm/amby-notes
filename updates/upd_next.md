@@ -2,6 +2,10 @@
 
 ## What's new
 
+- **Dragging and scrolling** — Tabs, files and board cards follow the pointer without redrawing the whole view on every move. Split panes, database columns, side previews and images save their size on release. Scrolling a long note reuses its outline until the text changes. Moving a picture in the viewer or panning the graph updates only the moving content.
+
+- **Smoother sidebar resizing** — Dragging either sidebar now updates only the panel and its header as the pointer moves. The width is saved when you release the divider.
+
 - **Safer copying and restoring** — “Save a copy” onto the original file no longer empties it, and a copy that fails leaves the older file as it was. Restoring a version now waits, and says so, while the vault still has to finish an earlier operation. Restoring from the trash never replaces a file that has taken the same name, and undoing an unfinished database conversion keeps changes made in the meantime.
 
 - **Clearer notices when something could not be stored** — A picture or file that could not be added now says that the note has not changed and suggests checking the free space and access to the folder. When the note cannot be saved, the warning about the crash safety copy no longer says that the note is saved as usual.
@@ -86,6 +90,12 @@
 
 ## Fixes
 
+- **Enabling sync on Windows** — Creating the safety copy before enabling sync no longer fails on an open vault: Amby skips its own lock files (`.amby/operation.lock`, `.amby/text-write.lock`, `.amby/history/.lock`, and `.amby/sync/session.lock`), which Windows holds with mandatory locks while the vault is open.
+
+- **Navigating folded notes** — Clicking a heading keeps the outline open while the pointer is over it. In Source, deleting the line of a folded heading opens the section first and leaves the text intact.
+
+- **Linux launcher icons** — Restoring the default icon now refreshes the launcher caches when files change. If the desktop data folder is empty or relative, Amby uses the standard folder under your home directory instead of writing to the folder where you started the app.
+
 - **Mac icon** — The light and dark axolotl icons fill a single rounded tile in the Dock and Finder, without the extra silver border.
 
 - **Icon depth** — The gill on the far side of the axolotl's head is smaller, lower and closer to the others, so it no longer looks like it is in front. All sizes, platforms and both tones are updated.
@@ -119,6 +129,9 @@
 - **Submenus** — When the pointer moves from an open submenu to another item and stops there, that item takes over. Before, the first submenu stayed open until the pointer moved again. This applies to every context and dropdown menu.
 
 - **Dragging dock buttons** — Holding or dragging the sync or presets button no longer opens its menu. The menu opens on a click.
+
+- **Interrupted renames** — Recovery checks that the note at the new path belongs to the interrupted move before changing its title, links or history. If another note has taken its place, recovery stops.
+- **New files on exFAT** — If Amby stops while creating a file, look in the archive’s recovery list when you reopen the vault. You can restore the complete copy immediately, leaving any later changes at the original path untouched.
 
 - **Plugins in beta and Dev builds** — A plugin that needs Amby 0.1.11, such as Excalidraw, now installs in the beta and Dev builds of 0.1.11. Before, they refused it as made for a newer version.
 
@@ -474,3 +487,5 @@
 - **What's new** — after an update Amby opens a page about the new version once, in its own tab, and leaves your other tabs as they were. A new installation does not show it. Releases you skipped are unfolded on it. Settings → About opens the page at any time. It works offline, in all 13 languages and in your theme.
 - **Test tooling** — the large-vault benchmark keeps the Mac awake while it measures and hides its test vaults from Spotlight, which used to distort the results.
 - **French interface** — plugins are called "plugins" everywhere; some texts said "extensions".
+
+- **Design canvas export (tooling)** — `npm run design:canvas` copies the app's screens and dialogs into editable artboards for a design canvas and compares each copy with the app. See `scripts/design-canvas/README.md`.

@@ -14,6 +14,10 @@ import { PaneTabs } from "./tabs/pane-tabs"
 import { TabsMenu } from "./tabs/tabs-menu"
 import { TabsMenuButton } from "./tabs/tabs-menu-button"
 import type { ActivePaneHoverTarget, ActiveTabDragState } from "./pane-dnd"
+import { paneStyle, dividerStyle } from "./split-style"
+import { useResizePreview } from "./use-resize-preview"
+import { useTabsStore } from "./use-tabs-store"
+import { computeSplitLayout, updateSplitRatio, type PaneNode } from "./split-tree"
 import type { LayoutLeafItem, LayoutSplitDivider, PaneEdgeFlags } from "./split-tree"
 
 const isMac = typeof navigator !== "undefined" && /Mac/i.test(navigator.platform)
@@ -201,49 +205,51 @@ export function SplitResizeHandle({
   containerRef: React.RefObject<HTMLElement | null>
   onResize: (splitId: string, ratio: number) => void
 }) {
-  const [resizing, setResizing] = React.useState(false)
+  const { begin, resizing } = useResizePreview()
   const isHorizontal = divider.direction === "horizontal"
-  const topInsetPx = isHorizontal && divider.crossStart <= 0.01 ? 44 : 0
-  const bottomInsetPx = isHorizontal && divider.crossStart + divider.crossLength >= 99.9 ? 8 : 0
-
   function handlePointerDown(e: React.PointerEvent) {
-    if (e.button !== 0) return
-    e.preventDefault()
-    e.stopPropagation()
-
     const container = containerRef.current
     if (!container) return
     const rect = container.getBoundingClientRect()
-    setResizing(true)
-
-    const onMove = (moveEvent: PointerEvent) => {
-      if (isHorizontal) {
-        const boundsLeft = rect.left + (divider.parentRect.x / 100) * rect.width
-        const boundsWidth = (divider.parentRect.w / 100) * rect.width
-        if (boundsWidth <= 0) return
-        const ratio = (moveEvent.clientX - boundsLeft) / boundsWidth
-        onResize(divider.splitId, ratio)
-      } else {
-        const boundsTop = rect.top + (divider.parentRect.y / 100) * rect.height
-        const boundsHeight = (divider.parentRect.h / 100) * rect.height
-        if (boundsHeight <= 0) return
-        const ratio = (moveEvent.clientY - boundsTop) / boundsHeight
-        onResize(divider.splitId, ratio)
+    const parent = divider.parentRect
+    const origin = isHorizontal
+      ? rect.left + (rect.width * parent.x) / 100
+      : rect.top + (rect.height * parent.y) / 100
+    const size = isHorizontal ? (rect.width * parent.w) / 100 : (rect.height * parent.h) / 100
+    if (size <= 0) return
+    const ratio = (position: number) => (position - origin) / size
+    // Reuse the split tree geometry for nested panes. Keep the editors mounted
+    // and avoid publishing intermediate ratios to every workspace subscriber.
+    const panes = new Map(
+      Array.from(container.querySelectorAll<HTMLElement>(":scope > [data-pane-id]"), (el) => [
+        el.dataset.paneId,
+        el,
+      ]),
+    )
+    const handles = new Map(
+      Array.from(container.querySelectorAll<HTMLElement>(":scope > [data-split-id]"), (el) => [
+        el.dataset.splitId,
+        el,
+      ]),
+    )
+    function paint(root: PaneNode) {
+      const layout = computeSplitLayout(root)
+      for (const { leaf, rect } of layout.leaves) {
+        const pane = panes.get(leaf.id)
+        if (pane) Object.assign(pane.style, paneStyle(rect))
+      }
+      for (const item of layout.dividers) {
+        const handle = handles.get(item.splitId)
+        if (handle) Object.assign(handle.style, dividerStyle(item))
       }
     }
-
-    const onUp = () => {
-      setResizing(false)
-      document.removeEventListener("pointermove", onMove)
-      document.removeEventListener("pointerup", onUp)
-      document.body.style.cursor = ""
-      document.body.style.userSelect = ""
-    }
-
-    document.body.style.cursor = isHorizontal ? "col-resize" : "row-resize"
-    document.body.style.userSelect = "none"
-    document.addEventListener("pointermove", onMove)
-    document.addEventListener("pointerup", onUp)
+    begin(e, {
+      axis: isHorizontal ? "x" : "y",
+      preview: (position) =>
+        paint(updateSplitRatio(useTabsStore.getState().rootPane, divider.splitId, ratio(position))),
+      restore: () => paint(useTabsStore.getState().rootPane),
+      commit: (position) => onResize(divider.splitId, ratio(position)),
+    })
   }
 
   return (
@@ -253,28 +259,8 @@ export function SplitResizeHandle({
       data-resizing={resizing ? "true" : undefined}
       onPointerDown={handlePointerDown}
       onDoubleClick={() => onResize(divider.splitId, 0.5)}
-      style={
-        isHorizontal
-          ? {
-              left: `${divider.position}%`,
-              top: topInsetPx
-                ? `calc(${divider.crossStart}% + ${topInsetPx}px)`
-                : `${divider.crossStart}%`,
-              height:
-                topInsetPx + bottomInsetPx > 0
-                  ? `calc(${divider.crossLength}% - ${topInsetPx + bottomInsetPx}px)`
-                  : `${divider.crossLength}%`,
-              width: "8px",
-              transform: "translateX(-50%)",
-            }
-          : {
-              left: `${divider.crossStart}%`,
-              top: `calc(${divider.position}% - 4px)`,
-              width: `${divider.crossLength}%`,
-              height: "8px",
-              transform: "translateY(-50%)",
-            }
-      }
+      data-split-id={divider.splitId}
+      style={dividerStyle(divider)}
       className={cn(
         "amby-resize-handle absolute z-30 flex items-center justify-center",
         isHorizontal ? "cursor-col-resize" : "cursor-row-resize",
@@ -388,15 +374,17 @@ export function PaneDropOverlay({
         />
       )}
       {tabDrag?.active && (
-        <div
+        <motion.div
           style={{
-            left: tabDrag.ghostX + 12,
-            top: tabDrag.ghostY + 12,
+            left: 12,
+            top: 12,
+            x: tabDrag.ghostX,
+            y: tabDrag.ghostY,
           }}
           className="pointer-events-none fixed z-drag flex max-w-52 items-center gap-1.5 rounded-lg border border-line bg-surface-overlay/95 px-3 py-1.5 text-xs font-medium text-fg shadow-4 backdrop-blur-xs"
         >
           <span className="truncate">{tabDrag.title}</span>
-        </div>
+        </motion.div>
       )}
     </>
   )

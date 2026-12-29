@@ -1,3 +1,4 @@
+import { useResizePreview } from "../use-resize-preview"
 import { Spinner } from "@/components/ui/primitives"
 import { IconButton, MotionIconButton } from "@/components/ui/icon-button"
 import type { RenameOutcome } from "../file-actions/rename-outcome"
@@ -211,8 +212,6 @@ export function TableView({
   )
   const [wrappedPropertyIds, setWrappedPropertyIds] = React.useState<Set<string>>(new Set())
   const [frozenColumnKey, setFrozenColumnKey] = React.useState<string | null>(null)
-  const columnWidthsRef = React.useRef(columnWidths)
-  columnWidthsRef.current = columnWidths
   const savedSettingsKey = savedSettings ? JSON.stringify(savedSettings) : null
   React.useEffect(() => {
     if (!savedSettingsKey) return
@@ -233,7 +232,7 @@ export function TableView({
   )
   const defaultWidthOf = (property: DatabasePropertySummary) =>
     defaultWidths.get(property.propertyId) ?? 160
-  const resizeRef = React.useRef<{ key: string; startX: number; startWidth: number } | null>(null)
+  const resize = useResizePreview()
   const nextPagePendingRef = React.useRef(false)
   const lastPageTriggerRef = React.useRef(0)
 
@@ -294,38 +293,6 @@ export function TableView({
       current && current !== "title" && !available.has(current) ? null : current,
     )
   }, [onSortValueChange, properties, setHiddenPropertyIds])
-
-  React.useEffect(() => {
-    const move = (event: PointerEvent) => {
-      const resizing = resizeRef.current
-      if (!resizing) return
-      setColumnWidths((current) => ({
-        ...current,
-        [resizing.key]: Math.max(
-          resizing.key === "title" ? MIN_TITLE_WIDTH : MIN_PROPERTY_WIDTH,
-          resizing.startWidth + event.clientX - resizing.startX,
-        ),
-      }))
-    }
-    const stop = () => {
-      const resized = resizeRef.current
-      if (resized) {
-        const width = columnWidthsRef.current[resized.key]
-        if (width !== undefined && width !== resized.startWidth) {
-          persistSettings({ widths: { [resized.key]: width } })
-        }
-      }
-      resizeRef.current = null
-      document.body.style.cursor = ""
-      document.body.style.userSelect = ""
-    }
-    window.addEventListener("pointermove", move)
-    window.addEventListener("pointerup", stop)
-    return () => {
-      window.removeEventListener("pointermove", move)
-      window.removeEventListener("pointerup", stop)
-    }
-  }, [persistSettings])
 
   const visibleProperties = properties.filter(
     (property) => !hiddenPropertyIds.has(property.propertyId),
@@ -398,29 +365,15 @@ export function TableView({
   const last = visibleRange.last
   const visibleRows = tableRows.slice(first, last)
   const titleColumnWidth = columnWidths.title ?? defaultTitleWidth(rows)
-  const titleColumn = `${titleColumnWidth}px`
-  const gridTemplateColumns = [
-    titleColumn,
-    ...visibleProperties.map(
-      (property) => `${columnWidths[property.propertyId] ?? defaultWidthOf(property)}px`,
-    ),
-    ACTION_COLUMN_WIDTH,
-  ].join(" ")
-  const totalTableWidth = React.useMemo(() => {
-    let total = titleColumnWidth
-    for (const property of visibleProperties) {
-      total += columnWidths[property.propertyId] ?? defaultWidths.get(property.propertyId) ?? 160
-    }
-    total += ACTION_COLUMN_WIDTH_PX
-    return total
-  }, [titleColumnWidth, visibleProperties, columnWidths, defaultWidths])
-  const tableWidthStyle = React.useMemo<React.CSSProperties>(
-    () => ({
-      width: "max-content",
-      minWidth: `max(100%, ${totalTableWidth}px)`,
-    }),
-    [totalTableWidth],
-  )
+  const widths = [
+    titleColumnWidth,
+    ...visibleProperties.map((p) => columnWidths[p.propertyId] ?? defaultWidthOf(p)),
+  ]
+  const tracks = widths.map((width) => `${width}px`)
+  tracks.push(ACTION_COLUMN_WIDTH)
+  const gridTemplateColumns = tracks.join(" ")
+  const totalTableWidth = widths.reduce((sum, width) => sum + width, ACTION_COLUMN_WIDTH_PX)
+  const tableWidthStyle = { width: "max-content", minWidth: `max(100%, ${totalTableWidth}px)` }
   const frozenThroughIndex =
     frozenColumnKey === "title"
       ? -1
@@ -433,22 +386,36 @@ export function TableView({
     frozenLeft += columnWidths[property.propertyId] ?? defaultWidthOf(property)
   })
   const startResize = (event: React.PointerEvent, key: string) => {
-    event.preventDefault()
-    event.stopPropagation()
-    const currentWidth =
-      columnWidths[key] ??
-      (key === "title"
-        ? titleColumnWidth
-        : visibleProperties.find((p) => p.propertyId === key)
-          ? defaultWidthOf(visibleProperties.find((p) => p.propertyId === key)!)
-          : MIN_PROPERTY_WIDTH)
-    resizeRef.current = {
-      key,
-      startX: event.clientX,
-      startWidth: currentWidth,
+    const grid = viewportRef.current
+    if (!grid) return
+    const index = key === "title" ? 0 : visibleProperties.findIndex((p) => p.propertyId === key) + 1
+    const currentWidth = widths[index]
+    // Write only the track list and minimum widths. Inheriting a variable
+    // through every database cell costs more than sizing the visible rows.
+    const paint = (width: number) => {
+      const preview = tracks.slice()
+      preview[index] = `${width}px`
+      const columns = preview.join(" ")
+      const minWidth = `max(100%, ${totalTableWidth + width - currentWidth}px)`
+      grid.querySelectorAll<HTMLElement>("[data-table-width]").forEach((el) => {
+        el.style.minWidth = minWidth
+        if (el.dataset.tableWidth === "row") el.style.gridTemplateColumns = columns
+      })
     }
-    document.body.style.cursor = "col-resize"
-    document.body.style.userSelect = "none"
+    const startX = event.clientX
+    const widthAt = (x: number) =>
+      Math.max(index === 0 ? MIN_TITLE_WIDTH : MIN_PROPERTY_WIDTH, currentWidth + x - startX)
+    resize.begin(event, {
+      axis: "x",
+      preview: (x) => paint(widthAt(x)),
+      restore: () => paint(currentWidth),
+      commit: (x) => {
+        const width = widthAt(x)
+        if (width === currentWidth) return
+        setColumnWidths((current) => ({ ...current, [key]: width }))
+        persistSettings({ widths: { [key]: width } })
+      },
+    })
   }
 
   function handleScroll(event: React.UIEvent<HTMLDivElement>) {
@@ -660,11 +627,12 @@ export function TableView({
             paddingBottom: "var(--amby-db-bottom, 0px)",
           }}
         >
-          <div style={tableWidthStyle}>
+          <div data-table-width="" style={tableWidthStyle}>
             <div
               ref={headerRef}
               role="row"
               className="database-table-header sticky top-0 z-10 grid border-b border-line bg-editor-bg text-xs font-medium text-fg-muted"
+              data-table-width="row"
               style={{ gridTemplateColumns, ...tableWidthStyle }}
             >
               <div
@@ -972,6 +940,7 @@ export function TableView({
               )}
             </div>
             <div
+              data-table-width=""
               style={{
                 height: tableRows.length * rowHeight,
                 position: "relative",
@@ -979,6 +948,7 @@ export function TableView({
               }}
             >
               <div
+                data-table-width=""
                 style={{
                   position: "absolute",
                   top: first * rowHeight,
@@ -1006,6 +976,7 @@ export function TableView({
                         selection.selected.has(row.noteId) && "database-row-selected",
                         lifted && "database-row-lifted",
                       )}
+                      data-table-width="row"
                       style={{ gridTemplateColumns, height: rowHeight, ...tableWidthStyle }}
                       onContextMenu={(event) => contextMenu.open(event, row)}
                     >
@@ -1149,7 +1120,11 @@ export function TableView({
             </div>
             {contextMenu.element}
             {onCreateRow && (
-              <div className="flex items-center px-2 py-1.5" style={tableWidthStyle}>
+              <div
+                className="flex items-center px-2 py-1.5"
+                data-table-width=""
+                style={tableWidthStyle}
+              >
                 <Button
                   variant="toolbar"
                   size={null}

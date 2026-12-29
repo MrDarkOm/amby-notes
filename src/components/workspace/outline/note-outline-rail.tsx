@@ -37,9 +37,10 @@ export function NoteOutlineRail({
   const [open, setOpen] = React.useState(false)
   const [current, setCurrent] = React.useState(0)
   const focusList = React.useRef(false)
+  const pointerInside = React.useRef(false)
   const closeTimer = React.useRef<number | undefined>(undefined)
   /** The heading just chosen stays the current one until the note is scrolled by hand. */
-  const chosenAt = React.useRef(0)
+  const chosenAt = React.useRef(-Infinity)
 
   const find = React.useCallback(() => {
     const scroller = scrollRef.current
@@ -67,10 +68,19 @@ export function NoteOutlineRail({
     const schedule = () => {
       frame ||= requestAnimationFrame(read)
     }
+    // A wheel gesture can immediately follow a jump, even inside the grace
+    // period for scroll events caused by the jump itself.
+    const manualScroll = () => {
+      if (chosenAt.current === -Infinity) return
+      chosenAt.current = -Infinity
+      schedule()
+    }
     schedule()
+    scroller.addEventListener("wheel", manualScroll, { passive: true })
     scroller.addEventListener("scroll", schedule, { passive: true })
     return () => {
       cancelAnimationFrame(frame)
+      scroller.removeEventListener("wheel", manualScroll)
       scroller.removeEventListener("scroll", schedule)
     }
   }, [find, headings, scrollRef, shown])
@@ -96,14 +106,23 @@ export function NoteOutlineRail({
       ref={rootRef}
       data-note-outline
       className="absolute top-8 right-7 z-10 flex max-h-[70%] flex-col"
-      onPointerEnter={(event) => event.pointerType === "mouse" && show()}
+      onPointerEnter={(event) => {
+        if (event.pointerType !== "mouse") return
+        pointerInside.current = true
+        show()
+      }}
       onPointerLeave={(event) => {
         if (event.pointerType !== "mouse") return
+        pointerInside.current = false
         window.clearTimeout(closeTimer.current)
         closeTimer.current = window.setTimeout(() => setOpen(false), CLOSE_MS)
       }}
       onBlur={(event) => {
-        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget))
+        if (
+          !pointerInside.current &&
+          event.relatedTarget &&
+          !event.currentTarget.contains(event.relatedTarget)
+        )
           setOpen(false)
       }}
       onKeyDown={(event) => {

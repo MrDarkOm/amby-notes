@@ -70,6 +70,7 @@ export function ImageCropDialog({ src, onCancel, onApply, error = null }: ImageC
     handle: CropHandle
     x: number
     y: number
+    size: { width: number; height: number }
     start: CropRect
   } | null>(null)
   const aspect = ASPECTS.find((candidate) => candidate.id === aspectId) ?? ASPECTS[0]
@@ -118,24 +119,24 @@ export function ImageCropDialog({ src, onCancel, onApply, error = null }: ImageC
   }
 
   function startDrag(handle: CropHandle, event: React.PointerEvent<HTMLElement>) {
-    if (!rect) return
+    const size = bounds()
+    if (!rect || !size) return
     event.preventDefault()
     event.stopPropagation()
     event.currentTarget.setPointerCapture(event.pointerId)
-    dragRef.current = { handle, x: event.clientX, y: event.clientY, start: rect }
+    dragRef.current = { size, handle, x: event.clientX, y: event.clientY, start: rect }
   }
 
   function moveDrag(event: React.PointerEvent<HTMLElement>) {
     const drag = dragRef.current
-    const size = bounds()
-    if (!drag || !size) return
+    if (!drag) return
     setRect(
       dragCropRect(
         drag.start,
         drag.handle,
         event.clientX - drag.x,
         event.clientY - drag.y,
-        size,
+        drag.size,
         ratio,
       ),
     )

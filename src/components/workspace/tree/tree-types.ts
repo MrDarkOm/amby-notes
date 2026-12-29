@@ -1,3 +1,4 @@
+import type { MotionValue } from "motion/react"
 import type * as React from "react"
 import type { TreeItem } from "@/lib/storage"
 import type { TreeReorderPosition } from "../tree-sort"
@@ -31,8 +32,8 @@ export interface PtrDrag {
   sourceIds: string[]
   sourceName: string
   sourcePath: string
-  ghostX: number
-  ghostY: number
+  ghostX: MotionValue<number>
+  ghostY: MotionValue<number>
   active: boolean
   targetId: string | null
   /** Reorder preview: before/after a sibling or append at the root. */

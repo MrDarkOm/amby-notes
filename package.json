@@ -18,6 +18,7 @@
     "emoji:prepare-search": "node scripts/prepare-emoji-search.mjs",
     "design:audit": "node scripts/design-audit.mjs",
     "docs:check": "node scripts/check-project-map.mjs",
+    "design:canvas": "node scripts/design-canvas/run.mjs",
     "promote": "node scripts/promote.mjs",
     "release:android": "node scripts/release-android.mjs",
     "release:dev": "node scripts/release-dev.mjs",
