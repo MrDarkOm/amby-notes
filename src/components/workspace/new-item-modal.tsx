@@ -31,12 +31,14 @@ import {
 import { logger } from "@/lib/logger"
 import {
   useCreateSections,
+  useEmptyTabSections,
   type CreateSectionDropdownGroup,
   type CreateSectionOption,
   type CreateSectionProvider,
 } from "@/lib/modules/host"
 import { operationErrorCode } from "@/lib/operation-errors"
 import { listNoteTemplates, type NoteTemplate } from "@/lib/storage"
+import { usePluginActionContextStore } from "./plugin-action-context"
 
 export interface NewItemActionsProps {
   onCreateNote: () => void
@@ -92,10 +94,14 @@ const MUTED_LABEL_CLASS = "px-2 py-1 text-xs font-medium text-fg-subtle"
 const MODAL_ROW_CLASS =
   "flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm text-fg outline-hidden hover:bg-surface-hover focus-visible:bg-surface-hover"
 
-function resolvePluginSections(sections: CreateSectionProvider[]): ResolvedCreateSection[] {
+function resolvePluginSections(
+  sections: CreateSectionProvider[],
+  standingOptions: (sectionId: string) => CreateSectionOption[],
+): ResolvedCreateSection[] {
   const resolved: ResolvedCreateSection[] = []
   for (const section of sections) {
-    const options = section.getOptions()
+    const own = section.getOptions()
+    const options = own.length > 0 ? own : standingOptions(section.id)
     if (options.length === 0) continue
     const dropdownGroups = section.dropdownGroups ?? {}
     const directOptions = options.filter(
@@ -114,6 +120,30 @@ function resolvePluginSections(sections: CreateSectionProvider[]): ResolvedCreat
     resolved.push({ section, directOptions, groupedEntries, totalCount })
   }
   return resolved
+}
+
+/**
+ * The sections of the plugins. A plugin may know what it can create only while its panel is open
+ * (the Workshop does); until then its section offers the actions it shows in an empty tab.
+ */
+function usePluginSections(): ResolvedCreateSection[] {
+  const { t } = useTranslation()
+  const sections = useCreateSections()
+  const emptyTabSections = useEmptyTabSections()
+  const ready = usePluginActionContextStore((state) => state.context !== null)
+  return resolvePluginSections(sections, (sectionId) =>
+    ready
+      ? (emptyTabSections.find((entry) => entry.id === sectionId)?.actions ?? []).map((action) => ({
+          id: action.id,
+          icon: action.icon,
+          title: t(action.labelKey),
+          onSelect: () => {
+            const { context } = usePluginActionContextStore.getState()
+            if (context) action.run(context)
+          },
+        }))
+      : [],
+  )
 }
 
 function useMenuTemplates(open: boolean, enabled: boolean): NoteTemplate[] {
@@ -276,7 +306,6 @@ export function NewItemMenu({
 }: NewItemMenuProps) {
   const { t } = useTranslation()
   const [open, setOpen] = React.useState(false)
-  const createSections = useCreateSections()
   const templates = useMenuTemplates(open, Boolean(onCreateFromTemplate))
   const coreItems = useCoreItems({
     onCreateFolder,
@@ -287,7 +316,7 @@ export function NewItemMenu({
     canvasEnabled,
     sketchEnabled,
   })
-  const resolvedSections = resolvePluginSections(createSections)
+  const resolvedSections = usePluginSections()
 
   const handleOpenChange = (next: boolean) => {
     if (next && onBeforeOpen && !onBeforeOpen()) return
@@ -444,7 +473,6 @@ export function NewItemModal({
   sketchEnabled = true,
 }: NewItemModalProps) {
   const { t } = useTranslation()
-  const createSections = useCreateSections()
   const templates = useMenuTemplates(open, Boolean(onCreateFromTemplate))
   const coreItems = useCoreItems({
     onCreateFolder,
@@ -455,7 +483,7 @@ export function NewItemModal({
     canvasEnabled,
     sketchEnabled,
   })
-  const resolvedSections = resolvePluginSections(createSections)
+  const resolvedSections = usePluginSections()
   const [expanded, setExpanded] = React.useState<Record<string, boolean>>({})
 
   React.useEffect(() => {

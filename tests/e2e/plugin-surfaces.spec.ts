@@ -143,3 +143,41 @@ test("a plugin works with selected text and hears about the note", async ({ page
   await page.locator(".amby-tree-row", { hasText: "Other" }).first().click()
   await expect.poll(() => log(page)).toContain("noteOpened Other.md")
 })
+
+test("the Create menu keeps a plugin whose options are known only while its panel is open", async ({
+  page,
+}) => {
+  await seedVault(page, { Draft: "Text\n" })
+  await openInLive(page, "Draft")
+  await startPlugin(page)
+  await page.evaluate(() => {
+    const { pluginApi: api, pluginLog: log } = window as unknown as {
+      pluginApi: {
+        panels: Record<string, (section: unknown) => void>
+      }
+      pluginLog: string[]
+    }
+    const icon = () => null
+    api.panels.registerCreateSection({
+      id: "surfaces",
+      titleKey: "Reports",
+      icon,
+      getOptions: () => [],
+    })
+    api.panels.registerEmptyTabSection({
+      id: "surfaces",
+      titleKey: "Reports",
+      actions: ["One", "Two", "Three"].map((name) => ({
+        id: name,
+        labelKey: name,
+        icon,
+        run: (ctx: Record<string, unknown>) =>
+          log.push(`${name} ${typeof ctx.activatePanel} ${typeof ctx.openTab}`),
+      })),
+    })
+  })
+  await page.locator('[data-help-target="create"]').click()
+  await page.locator('[data-new-item="section:surfaces"]').hover()
+  await page.locator('[data-new-item="surfaces:Two"]').click()
+  await expect.poll(() => log(page)).toContain("Two function function")
+})

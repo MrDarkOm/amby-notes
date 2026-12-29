@@ -94,7 +94,7 @@
 
 - **Quieter vault switcher** — The button at the bottom of the file tree shows only the name of the vault, without the “Workspace” caption.
 
-- **Create menu** — “Create” in the file panel and in the window header opens a short menu instead of a window full of tiles. Templates are in a submenu, and so is what each plugin adds.
+- **Create menu** — “Create” in the file panel and in the window header opens a short menu instead of a window full of tiles. Templates are in a submenu, and so is what each plugin adds. The Workshop is always there: with its panel closed it offers a new story, a new universe and the Workshop itself.
 
 - **Reset a preset** — “Reset preset…” in the preset menu of the dock and in Settings → Modules puts the running preset back to Minimal, Standard or Writer: the layout only, or the layout and the modules. With the layout only, the modules stay on; Minimal then hides the buttons of the built-in modules, never those of plugins.
 

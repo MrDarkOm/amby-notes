@@ -5,11 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import i18n from "@/lib/i18n"
 import {
   useCreateSections,
+  useEmptyTabSections,
   type CreateSectionOption,
   type CreateSectionProvider,
 } from "@/lib/modules/host"
 import { listNoteTemplates } from "@/lib/storage"
 import { NewItemMenu, NewItemModal } from "./new-item-modal"
+import { usePluginActionContextStore } from "./plugin-action-context"
 
 vi.mock("@/lib/storage", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/storage")>()),
@@ -19,6 +21,7 @@ vi.mock("@/lib/storage", async (importOriginal) => ({
 vi.mock("@/lib/modules/host", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/modules/host")>()),
   useCreateSections: vi.fn(),
+  useEmptyTabSections: vi.fn(() => []),
 }))
 
 const mockListTemplates = vi.mocked(listNoteTemplates)
@@ -81,6 +84,8 @@ beforeEach(async () => {
   await i18n.changeLanguage("ru")
   mockListTemplates.mockResolvedValue([])
   mockCreateSections.mockReturnValue([])
+  vi.mocked(useEmptyTabSections).mockReturnValue([])
+  usePluginActionContextStore.setState({ context: null })
 })
 
 afterEach(cleanup)
@@ -210,6 +215,44 @@ describe("NewItemMenu", () => {
     fireEvent.keyDown(pluginTrigger, { key: "ArrowRight" })
     expect(await screen.findByText("creative-item-1")).toBeTruthy()
     expect(screen.getByText("Персонаж")).toBeTruthy()
+  })
+
+  it("offers the standing actions of a plugin that has nothing of its own while its panel is closed", async () => {
+    const run = vi.fn()
+    const context = { activatePanel: vi.fn(), openTab: vi.fn() }
+    usePluginActionContextStore.setState({ context })
+    mockCreateSections.mockReturnValue([makePluginSection("creative", "newItem.title", 0)])
+    vi.mocked(useEmptyTabSections).mockReturnValue([
+      {
+        id: "creative",
+        titleKey: "newItem.title",
+        actions: ["story", "universe", "workshop"].map((id) => ({
+          id,
+          labelKey: "newItem.note",
+          icon: Feather,
+          run,
+        })),
+      },
+    ])
+    render(
+      <NewItemMenu
+        onCreateNote={vi.fn()}
+        onCreateFolder={vi.fn()}
+        onCreateCanvas={vi.fn()}
+        onCreateSketch={vi.fn()}
+      >
+        <button type="button">Создать</button>
+      </NewItemMenu>,
+    )
+    openDropdown(screen.getByRole("button", { name: "Создать" }))
+    const menu = await screen.findByRole("menu", { name: "Создать" })
+    const trigger = menu.querySelector<HTMLElement>('[data-new-item="section:creative"]')!
+    fireEvent.keyDown(trigger, { key: "ArrowRight" })
+    await waitFor(() =>
+      expect(document.querySelector('[data-new-item="creative:story"]')).toBeTruthy(),
+    )
+    fireEvent.click(document.querySelector('[data-new-item="creative:story"]')!)
+    expect(run).toHaveBeenCalledWith(context)
   })
 
   it("folds overflow plugins into More plugins when more than three plugin sections exist", async () => {

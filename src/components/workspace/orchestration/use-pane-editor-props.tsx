@@ -1,4 +1,5 @@
 import type { DeleteOrigin } from "../file-actions/delete-refusal"
+import { usePublishPluginActionContext } from "../plugin-action-context"
 import type { MoveFrom } from "../file-actions/move-refusal"
 import { useHeldTreeItems } from "../database/recovery-hold"
 import { findDocumentDatabaseLayer } from "../database/document-database-layer"
@@ -246,6 +247,7 @@ export function usePaneEditorProps({
     }),
     [activatePanelAnywhere, stableOpenTab],
   )
+  usePublishPluginActionContext(emptyTabActionContext)
   const activeDatabaseHostRegistryRef = React.useRef<ActiveDatabaseHostRegistry>(
     new ActiveDatabaseHostRegistry(),
   )
