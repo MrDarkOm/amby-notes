@@ -14,7 +14,7 @@ export function PanelFoot({ children }: { children: ReactNode }) {
   return (
     <>
       <PanelFootLine />
-      <div className="px-1.5 pt-1 pb-2.5">{children}</div>
+      <div className="px-1.5 pt-2 pb-2.5">{children}</div>
     </>
   )
 }
