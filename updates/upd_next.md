@@ -86,6 +86,10 @@
 
 ## Fixes
 
+- **Mac icon** — The light and dark axolotl icons fill a single rounded tile in the Dock and Finder, without the extra silver border.
+
+- **Icon depth** — The gill on the far side of the axolotl's head is smaller, lower and closer to the others, so it no longer looks like it is in front. All sizes, platforms and both tones are updated.
+
 - **Plugins in beta and Dev builds** — A plugin that needs Amby 0.1.11, such as Excalidraw, now installs in the beta and Dev builds of 0.1.11. Before, they refused it as made for a newer version.
 
 - **Update at startup** — While Amby downloads and installs a new version, the window shows the progress. Before, it stayed empty, for up to a minute on a slow network.

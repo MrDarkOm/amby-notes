@@ -1037,6 +1037,23 @@ mod tests {
     }
 
     #[test]
+    #[cfg(target_os = "macos")]
+    fn default_mac_tiles_have_no_internal_transparency_that_triggers_a_second_frame() {
+        for bytes in [PRESET_DEFAULT_DARK_PNG, PRESET_DEFAULT_LIGHT_PNG] {
+            let icon = tauri::image::Image::from_bytes(bytes).unwrap();
+            let edge = icon.width() as usize;
+            let alpha = |x: usize, y: usize| icon.rgba()[(y * edge + x) * 4 + 3];
+            assert_eq!(alpha(0, 0), 0);
+            // Stay inside the rounded corners while crossing the gills, eye and neck.
+            for y in edge / 5..edge * 4 / 5 {
+                for x in edge / 5..edge * 4 / 5 {
+                    assert_eq!(alpha(x, y), 255, "gap at ({x}, {y})");
+                }
+            }
+        }
+    }
+
+    #[test]
     fn validates_all_six_embedded_preset_pngs() {
         for bytes in [
             PRESET_DEFAULT_DARK_PNG,
