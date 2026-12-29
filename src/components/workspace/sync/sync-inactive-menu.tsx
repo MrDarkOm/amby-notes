@@ -2,15 +2,13 @@ import { useTranslation } from "react-i18next"
 import { CloudOff, FolderSync, Settings2, TriangleAlert } from "lucide-react"
 
 import type * as React from "react"
-import { ContextMenuTrigger } from "@/components/ui/context-menu"
 import {
-  DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { syncErrorMessage } from "@/lib/sync/sync-errors"
+import { DockClickMenu } from "../dock-click-menu"
 import { SYNC_ACTION_ICONS } from "./sync-action-icons"
 import type { RefreshSync } from "./use-refresh-sync"
 import { syncInactiveText, type SyncFixAction, type SyncInactiveReason } from "./sync-inactive"
@@ -114,10 +112,7 @@ export function SyncInactiveMenu({
   children: React.ReactElement
 }) {
   return (
-    <DropdownMenu>
-      <ContextMenuTrigger asChild>
-        <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
-      </ContextMenuTrigger>
+    <DockClickMenu button={children}>
       <SyncInactiveMenuContent
         reason={reason}
         busy={sync.busy || sync.fixBusy}
@@ -127,6 +122,6 @@ export function SyncInactiveMenu({
         onRefresh={() => void sync.refresh()}
         onOpenSettings={onOpenSettings}
       />
-    </DropdownMenu>
+    </DockClickMenu>
   )
 }

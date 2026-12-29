@@ -194,3 +194,28 @@ for (const density of ["comfortable", "compact"] as const) {
     }
   })
 }
+
+test("a dock button with a menu can be dragged; only a click opens the menu", async ({ page }) => {
+  await seedVault(page, { Note: "Text\n" })
+  const presets = dockButton(page, "presets")
+  const menu = page.getByRole("menu")
+  const box = (await presets.boundingBox())!
+  const target = (await dockButton(page, "search").boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  await expect(menu).toHaveCount(0)
+  await page.mouse.move(target.x + target.width / 2, target.y + 2, { steps: 8 })
+  await expect(page.locator(".amby-activity-ghost")).toBeVisible()
+  await expect(menu).toHaveCount(0)
+  await page.mouse.up()
+  await expect(page.locator(".amby-activity-ghost")).toHaveCount(0)
+  await expect(menu).toHaveCount(0)
+  expect((await presets.boundingBox())!.y).toBeLessThan(box.y)
+
+  await presets.click()
+  await expect(menu).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(menu).toHaveCount(0)
+  await presets.press("Enter")
+  await expect(menu).toBeVisible()
+})

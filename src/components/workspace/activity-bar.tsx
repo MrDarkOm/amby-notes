@@ -53,6 +53,7 @@ import {
 import { type ActivityButton, type ButtonDef, type PanelId, type Side } from "./panel-registry"
 import { buttonLabel, findButtonDef, buttonsForSide } from "./panel-definitions"
 import { canHideButton } from "./activity-buttons"
+import { DockClickMenu } from "./dock-click-menu"
 import { sectionsThatFit, splitSections } from "./dock-overflow"
 import { moduleHost, usePanelContributionsVersion } from "@/lib/modules/host"
 import {
@@ -603,12 +604,7 @@ export function ActivityBar({
         </TabPresence>
         <ContextMenu>
           {def.id === "presets" ? (
-            <DropdownMenu>
-              <ContextMenuTrigger asChild>
-                <DropdownMenuTrigger asChild>{element}</DropdownMenuTrigger>
-              </ContextMenuTrigger>
-              {presetMenu()}
-            </DropdownMenu>
+            <DockClickMenu button={element}>{presetMenu()}</DockClickMenu>
           ) : sync && syncInactive ? (
             <SyncInactiveMenu
               sync={sync}

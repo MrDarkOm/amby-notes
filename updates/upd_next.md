@@ -94,6 +94,8 @@
 
 - **Quieter vault switcher** — The button at the bottom of the file tree shows only the name of the vault, without the “Workspace” caption.
 
+- **Dragging dock buttons** — Holding or dragging the sync or presets button no longer opens its menu. The menu opens on a click.
+
 - **Plugins in beta and Dev builds** — A plugin that needs Amby 0.1.11, such as Excalidraw, now installs in the beta and Dev builds of 0.1.11. Before, they refused it as made for a newer version.
 
 - **Update at startup** — While Amby downloads and installs a new version, the window shows the progress. Before, it stayed empty, for up to a minute on a slow network.
