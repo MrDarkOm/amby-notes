@@ -868,7 +868,7 @@ export const ptBR = {
       tooltipDisabled: "Sem dicas",
       pinWorkspace: "Fixar o espaço de trabalho",
       pinWorkspaceHint:
-        "O espaço de trabalho na parte inferior do painel esquerdo fica no próprio painel, abaixo de uma linha divisória, em vez de em uma moldura.",
+        "O espaço de trabalho fica embaixo à esquerda em todas as seções, no próprio painel, abaixo de uma linha, em vez de em uma moldura.",
       bottomBar: "Barra inferior da nota",
       bottomBarHint:
         "Mostrar a barra flutuante com contagem de palavras, desfazer/refazer, bloqueio e modo do editor.",

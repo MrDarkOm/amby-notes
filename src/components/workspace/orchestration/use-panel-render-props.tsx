@@ -286,7 +286,7 @@ export function usePanelRenderProps({
             className={cn(
               "h-auto w-full min-w-0 shrink justify-start text-left whitespace-normal shadow-none",
               workspacePinned
-                ? "rounded-none border-0 bg-transparent px-6 py-3 dark:bg-transparent dark:hover:bg-surface-hover"
+                ? "rounded-none border-0 bg-transparent px-6 pt-3 pb-4.5 dark:bg-transparent dark:hover:bg-surface-hover"
                 : "rounded-lg border-line bg-surface/70 px-3 py-2.5 dark:border-line dark:bg-surface/70 dark:hover:bg-surface-hover",
             )}
           >

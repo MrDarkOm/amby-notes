@@ -2,9 +2,12 @@
 
 import * as React from "react"
 import { useTranslation } from "react-i18next"
+import { cn } from "@/lib/utils"
 import type { PanelDef, PanelId, PanelRenderProps, Side } from "./panel-registry"
 import { findPanelDef } from "./panel-definitions"
+import { PanelFootLine } from "./panels/panel-foot-line"
 import { SurfaceErrorBoundary } from "./surface-error-boundary"
+import { useSettingsStore } from "./use-settings-store"
 
 interface PanelHostProps {
   side: Side
@@ -52,6 +55,8 @@ export function PanelHost({
   preloadIds,
 }: PanelHostProps) {
   const { t } = useTranslation()
+  const workspacePinned = useSettingsStore((state) => state.prefs.pinWorkspace)
+  const foot = side === "left" && workspacePinned ? props.workspaceSwitcher : null
   // Keep panels mounted after their first visit. History and properties both
   // own async data and scrollable content; remounting them on every activity
   // button click makes the switch feel like a reload.
@@ -96,28 +101,36 @@ export function PanelHost({
       }`}
     >
       <div className="amby-panel-host relative flex h-full min-h-0 flex-col overflow-hidden rounded-xl border border-line/80">
-        {cachedDefs.length > 0 ? (
-          cachedDefs.map((definition) => {
-            const active = !hidden && definition.id === activeId
-            return (
-              <div
-                key={definition.id}
-                aria-hidden={!active}
-                className={
-                  active
-                    ? "flex h-full min-h-0 flex-col"
-                    : "invisible pointer-events-none absolute inset-0 flex h-full min-h-0 flex-col"
-                }
-              >
-                <SurfaceErrorBoundary scope={`panel:${definition.id}`}>
-                  <PanelContent definition={definition} props={props} active={active} />
-                </SurfaceErrorBoundary>
-              </div>
-            )
-          })
-        ) : (
-          <div className="flex h-full items-center justify-center px-4 text-center">
-            <p className="text-2xs text-fg-muted">{t("panelHost.noPanel")}</p>
+        <div className="relative flex min-h-0 flex-1 flex-col">
+          {cachedDefs.length > 0 ? (
+            cachedDefs.map((definition) => {
+              const active = !hidden && definition.id === activeId
+              return (
+                <div
+                  key={definition.id}
+                  aria-hidden={!active}
+                  className={
+                    active
+                      ? "flex h-full min-h-0 flex-col"
+                      : "invisible pointer-events-none absolute inset-0 flex h-full min-h-0 flex-col"
+                  }
+                >
+                  <SurfaceErrorBoundary scope={`panel:${definition.id}`}>
+                    <PanelContent definition={definition} props={props} active={active} />
+                  </SurfaceErrorBoundary>
+                </div>
+              )
+            })
+          ) : (
+            <div className="flex h-full items-center justify-center px-4 text-center">
+              <p className="text-2xs text-fg-muted">{t("panelHost.noPanel")}</p>
+            </div>
+          )}
+        </div>
+        {foot && (
+          <div className={cn("shrink-0", hidden && "invisible")} data-workspace-switcher="">
+            <PanelFootLine />
+            {foot}
           </div>
         )}
       </div>

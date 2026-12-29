@@ -109,7 +109,7 @@ function MetadataSection({
         aria-expanded={open}
         aria-controls={open ? contentId : undefined}
         onClick={() => setOpen((value) => !value)}
-        className="h-auto w-full min-w-0 shrink justify-start rounded-none px-6 py-3 text-left text-sm font-medium text-fg"
+        className="h-auto w-full min-w-0 shrink justify-start rounded-none px-6 pt-3 pb-4.5 text-left text-sm font-medium text-fg"
       >
         <Info className="size-4 shrink-0 text-fg-muted" />
         <span className="min-w-0 flex-1 truncate">{t("infoPanel.metadata")}</span>

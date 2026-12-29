@@ -30,6 +30,23 @@ test("the pinned workspace is a flat row across the foot of the panel", async ({
   const flat = (await button.boundingBox())!
   expect(flat.width).toBeGreaterThan(framed.width + 16)
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/pin-on.png` })
+  // Its label is as far from the bottom of the panel as the title is from the top.
+  const panel = (await page.locator('[data-panel-side="left"]').boundingBox())!
+  const middle = (box: { y: number; height: number }) => box.y + box.height / 2
+  const title = (await page.locator('[data-panel-side="left"] h2').first().boundingBox())!
+  const label = (await button.locator("span").boundingBox())!
+  const above = middle(title) - panel.y
+  expect(Math.abs(panel.y + panel.height - middle(label) - above)).toBeLessThanOrEqual(1)
+
+  // Every panel of the left side has it, and it stays where it is.
+  for (const id of ["tags", "archive", "files"]) {
+    await page.locator(`[data-activity-button="${id}"]`).click()
+    await expect(row).toHaveCount(1)
+    await expect(button).toBeVisible()
+    expect((await button.boundingBox())!.y).toBeCloseTo(flat.y, 0)
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/pin-${id}.png` })
+  }
+
   // The metadata of the note closes the right panel with the same row.
   const metadata = page.getByRole("button", { name: ru.infoPanel.metadata })
   const right = (await metadata.boundingBox())!

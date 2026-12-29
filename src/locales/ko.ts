@@ -844,7 +844,7 @@ export const ko = {
       tooltipDisabled: "툴팁 없음",
       pinWorkspace: "작업 공간 고정",
       pinWorkspaceHint:
-        "왼쪽 패널 하단의 작업 공간을 테두리 대신 구분선 아래 패널에 바로 표시합니다.",
+        "모든 섹션에서 작업 공간을 왼쪽 하단에 표시합니다. 테두리 대신 선 아래 패널에 바로 놓입니다.",
       bottomBar: "노트 하단 바",
       bottomBarHint:
         "단어 수, 실행 취소/다시 실행, 잠금, 편집기 모드가 있는 떠 있는 바를 표시합니다.",

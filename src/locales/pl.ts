@@ -864,7 +864,7 @@ export const pl = {
       tooltipDisabled: "Bez podpowiedzi",
       pinWorkspace: "Przypnij obszar roboczy",
       pinWorkspaceHint:
-        "Obszar roboczy na dole lewego panelu leży wprost na panelu, pod linią oddzielającą, zamiast w ramce.",
+        "Obszar roboczy jest widoczny na dole po lewej w każdej sekcji, wprost na panelu pod linią, zamiast w ramce.",
       bottomBar: "Dolny pasek notatki",
       bottomBarHint:
         "Pokaż pływający pasek z licznikiem słów, cofaniem/ponawianiem, blokadą i trybem edytora.",

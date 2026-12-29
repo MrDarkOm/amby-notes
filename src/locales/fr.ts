@@ -877,7 +877,7 @@ export const fr = {
       tooltipDisabled: "Aucune info-bulle",
       pinWorkspace: "Épingler l’espace de travail",
       pinWorkspaceHint:
-        "L’espace de travail, en bas du panneau gauche, est posé sur le panneau, sous un trait de séparation, au lieu d’un cadre.",
+        "L’espace de travail reste en bas à gauche dans toutes les sections, sur le panneau, sous un trait, au lieu d’un cadre.",
       bottomBar: "Barre inférieure de la note",
       bottomBarHint:
         "Affiche la barre flottante avec le nombre de mots, annuler/rétablir, le verrouillage et le mode de l’éditeur.",
