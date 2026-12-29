@@ -42,17 +42,14 @@ pub(crate) fn is_publication_record_name(name: &str) -> bool {
 }
 
 pub(crate) fn flock_unsupported(error: &std::io::Error) -> bool {
-    if error.kind() == std::io::ErrorKind::Unsupported {
-        return true;
-    }
     #[cfg(unix)]
-    if matches!(
+    let unsupported_errno = matches!(
         error.raw_os_error(),
         Some(code) if code == libc::ENOSYS || code == libc::ENOTSUP || code == libc::EOPNOTSUPP
-    ) {
-        return true;
-    }
-    false
+    );
+    #[cfg(not(unix))]
+    let unsupported_errno = false;
+    unsupported_errno || error.kind() == std::io::ErrorKind::Unsupported
 }
 
 #[cfg(unix)]
