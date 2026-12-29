@@ -13,7 +13,7 @@ const action = (page: Page, name: string) => page.locator(`[data-mobile-action="
 
 async function openLeftPanel(page: Page) {
   await action(page, "menu").tap()
-  await page.locator('[data-open-side="left"]').tap()
+  await page.locator('[data-mobile-action="open-left"]').tap()
   return page.locator('[data-mobile-panel="left"]')
 }
 

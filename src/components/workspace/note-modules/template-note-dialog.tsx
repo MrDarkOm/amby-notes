@@ -46,6 +46,7 @@ export function TemplateNoteDialog({ onCreate, onCreateTemplate }: TemplateNoteD
   const parentPath = useNoteModulesStore((state) => state.parentPath)
   const initialTemplate = useNoteModulesStore((state) => state.initialTemplate)
   const close = useNoteModulesStore((state) => state.close)
+  const newTemplate = useNoteModulesStore((state) => state.newTemplate)
   const [listing, setListing] = React.useState<Listing>({ state: "loading" })
   const [template, setTemplate] = React.useState<string | null>(null)
   const [name, setName] = React.useState("")
@@ -59,10 +60,10 @@ export function TemplateNoteDialog({ onCreate, onCreateTemplate }: TemplateNoteD
     let current = true
     setListing({ state: "loading" })
     setTemplate(null)
-    setName(t("defaults.untitled"))
+    setName(newTemplate ? "" : t("defaults.untitled"))
     setNameMissing(false)
     setFailed(false)
-    setMode("note")
+    setMode(newTemplate ? "template" : "note")
     listNoteTemplates()
       .then((items) => {
         if (!current) return
@@ -80,7 +81,7 @@ export function TemplateNoteDialog({ onCreate, onCreateTemplate }: TemplateNoteD
     return () => {
       current = false
     }
-  }, [initialTemplate, open, t])
+  }, [initialTemplate, newTemplate, open, t])
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()

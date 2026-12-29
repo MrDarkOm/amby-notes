@@ -9,7 +9,7 @@ import { useNoticesStackStore } from "../notices/use-notices-stack-store"
 import { NoticesStack } from "../notices/notices-stack"
 import { createFakePort } from "../sync/fake-sync-port"
 import { reportImageFailure } from "../tiptap/image-failure"
-import { MobileNoticesSheetContent } from "./mobile-notices-sheet"
+import { MobileNotices } from "./mobile-notices-overlay"
 
 vi.mock("@/lib/platform", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/platform")>()),
@@ -20,7 +20,12 @@ const run = vi.fn(async () => {})
 
 function mount(onClose = vi.fn()) {
   render(
-    <MobileNoticesSheetContent port={createFakePort()} onClose={onClose} onOpenSync={vi.fn()} />,
+    <MobileNotices
+      port={createFakePort()}
+      syncState="local"
+      onClose={onClose}
+      onOpenSync={vi.fn()}
+    />,
   )
   return onClose
 }
@@ -37,13 +42,14 @@ afterEach(cleanup)
 it("says what happened and lets the person close it", () => {
   act(() => reportImageFailure())
   mount()
-  expect(screen.getByText(i18n.t("editorToolbar.imageFailed"))).toBeTruthy()
-  fireEvent.click(screen.getByRole("button", { name: i18n.t("notices.centre.close") }))
+  fireEvent.click(screen.getByText(i18n.t("editorToolbar.imageFailed")))
+  const close = screen.getAllByRole("button", { name: i18n.t("notices.centre.close") })
+  fireEvent.click(close[close.length - 1])
   expect(screen.queryByText(i18n.t("editorToolbar.imageFailed"))).toBeNull()
   expect(screen.getByTestId("notices-empty")).toBeTruthy()
 })
 
-it("closes the sheet when a card leads somewhere else", () => {
+it("closes the layer when a card leads somewhere else", () => {
   act(() =>
     useAppNoticesStore.getState().post({
       id: "x",
@@ -54,6 +60,7 @@ it("closes the sheet when a card leads somewhere else", () => {
     }),
   )
   const onClose = mount()
+  fireEvent.click(screen.getByText(i18n.t("editorToolbar.imageFailed")))
   fireEvent.click(screen.getByRole("button", { name: i18n.t("notices.centre.show") }))
   expect(run).toHaveBeenCalledTimes(1)
   expect(onClose).toHaveBeenCalledTimes(1)

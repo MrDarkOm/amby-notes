@@ -1,13 +1,11 @@
 import { useTranslation } from "react-i18next"
 import { motion, useReducedMotion } from "motion/react"
-import { Plus, Redo2, Search, Settings2, Undo2 } from "lucide-react"
+import { Ellipsis, Plus, Search } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { mobileTransition } from "@/lib/motion-config"
-import { useMobileChromeStore } from "./mobile-chrome-store"
 import type { MobileSheetKind } from "./use-mobile-shell-store"
 
 export interface BottomIslandsProps {
-  isNoteScreen: boolean
   tabCount: number
   hidden: boolean
   activeSheet?: MobileSheetKind | null
@@ -18,12 +16,10 @@ export interface BottomIslandsProps {
 }
 
 /**
- * Single unified floating bottom island for the mobile shell:
- * Undo · Redo · Search · + · Tabs [N] · Menu (all icon-only, fixed geometry).
- * Undo and Redo stay visible and visually disabled when unavailable.
+ * The floating bottom chrome: a pill with Tabs [N] · Search · More on the left and the round
+ * "+" on the right. Undo and Redo are on the keyboard toolbar.
  */
 export function BottomIslands({
-  isNoteScreen,
   tabCount,
   hidden,
   activeSheet = null,
@@ -34,18 +30,10 @@ export function BottomIslands({
 }: BottomIslandsProps) {
   const { t } = useTranslation()
   const reducedMotion = useReducedMotion()
-
-  const canUndo = useMobileChromeStore((s) => s.canUndo)
-  const canRedo = useMobileChromeStore((s) => s.canRedo)
-  const undo = useMobileChromeStore((s) => s.undo)
-  const redo = useMobileChromeStore((s) => s.redo)
-
-  const actionableUndo = isNoteScreen && canUndo && Boolean(undo)
-  const actionableRedo = isNoteScreen && canRedo && Boolean(redo)
   const displayTabCount = Math.max(1, tabCount)
-
-  const press = (scale: number) =>
-    reducedMotion ? {} : { whileTap: { scale }, transition: mobileTransition("fast", false) }
+  const press = reducedMotion
+    ? {}
+    : { whileTap: { scale: 0.92 }, transition: mobileTransition("fast", false) }
 
   return (
     <motion.div
@@ -69,63 +57,9 @@ export function BottomIslands({
           type="button"
           variant="ghost"
           size="icon"
-          disabled={!actionableUndo}
-          className="amby-mobile-unified-btn"
-          data-mobile-action="undo"
-          {...(actionableUndo ? press(0.92) : {})}
-          onClick={() => undo?.()}
-          aria-label={t("mobile.navigation.undo")}
-        >
-          <Undo2 className="size-4" />
-        </Button>
-
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          disabled={!actionableRedo}
-          className="amby-mobile-unified-btn"
-          data-mobile-action="redo"
-          {...(actionableRedo ? press(0.92) : {})}
-          onClick={() => redo?.()}
-          aria-label={t("mobile.navigation.redo")}
-        >
-          <Redo2 className="size-4" />
-        </Button>
-
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="amby-mobile-unified-btn"
-          data-mobile-action="search"
-          {...press(0.92)}
-          onClick={onOpenSearch}
-          aria-label={t("actions.search")}
-        >
-          <Search className="size-4" />
-        </Button>
-
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="amby-mobile-create-btn amby-mobile-unified-create-btn"
-          data-mobile-action="create"
-          {...press(0.92)}
-          onClick={onOpenCreate}
-          aria-label={t("common.create")}
-        >
-          <Plus className="size-5" />
-        </Button>
-
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
           className="amby-mobile-unified-btn"
           data-mobile-action="tabs"
-          {...press(0.92)}
+          {...press}
           onClick={onOpenTabs}
           aria-label={t("mobile.navigation.openTabsCount", { count: displayTabCount })}
         >
@@ -133,7 +67,18 @@ export function BottomIslands({
             {displayTabCount}
           </span>
         </Button>
-
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="amby-mobile-unified-btn"
+          data-mobile-action="search"
+          {...press}
+          onClick={onOpenSearch}
+          aria-label={t("actions.search")}
+        >
+          <Search className="size-4" />
+        </Button>
         <Button
           type="button"
           variant="ghost"
@@ -141,13 +86,25 @@ export function BottomIslands({
           className="amby-mobile-unified-btn"
           data-mobile-action="menu"
           aria-current={activeSheet === "menu" ? "page" : undefined}
-          {...press(0.92)}
+          {...press}
           onClick={onOpenMenu}
           aria-label={t("mobile.navigation.menu")}
         >
-          <Settings2 className="size-4" />
+          <Ellipsis className="size-5" />
         </Button>
       </nav>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        className="amby-mobile-create-btn"
+        data-mobile-action="create"
+        {...press}
+        onClick={onOpenCreate}
+        aria-label={t("common.create")}
+      >
+        <Plus className="size-6" />
+      </Button>
     </motion.div>
   )
 }

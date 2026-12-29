@@ -18,9 +18,9 @@
   --amby-mobile-island-gap: 8px;
   --amby-mobile-island-inset: 12px;
   --amby-mobile-island-inset-narrow: 6px;
-  --amby-mobile-header-height: 44px;
-  --amby-mobile-bottom-height: 48px;
-  --amby-mobile-keyboard-toolbar-height: 56px;
+  --amby-mobile-header-height: 56px;
+  --amby-mobile-bottom-height: 56px;
+  --amby-mobile-keyboard-toolbar-height: 64px;
   --amby-mobile-tab-strip-height: 38px;
 }
 

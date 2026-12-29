@@ -27,29 +27,22 @@ test("the keyboard toolbar replaces the bottom islands while the keyboard is ope
   const order = await toolbar
     .locator("[data-keyboard-action]")
     .evaluateAll((nodes) => nodes.map((n) => n.getAttribute("data-keyboard-action")))
-  expect(order).toEqual([
-    "undo",
-    "bold",
-    "bullet-list",
-    "task-list",
-    "link",
-    "photo",
-    "heading",
-    "slash",
-    "indent",
-    "redo",
-    "hide",
-  ])
+  expect(order).toEqual(["attach", "commands", "link", "undo", "redo", "format", "gamepad", "hide"])
 
+  // "Aa" puts the formatting panel where the keyboard was; the window grows back as it leaves.
   await page.keyboard.press("ControlOrMeta+A")
-  await toolbar.locator('[data-keyboard-action="bold"]').tap()
+  await toolbar.locator('[data-keyboard-action="format"]').tap()
+  await page.setViewportSize({ width: 390, height: 844 })
+  const panel = toolbar.locator('[data-keyboard-panel="format"]')
+  await expect(panel).toBeVisible()
+  await panel.locator('[data-keyboard-key="bold"]').tap()
   await expect(editor.locator("strong")).toContainText("Ink")
-  await expect(toolbar.locator('[data-keyboard-action="bold"]')).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  )
+  await expect(panel.locator('[data-keyboard-key="bold"]')).toHaveAttribute("aria-pressed", "true")
   await expect(editor).toBeFocused()
-
+  await expect(editor).toHaveAttribute("inputmode", "none")
+  await toolbar.locator('[data-keyboard-action="gamepad"]').tap()
+  await expect(toolbar.locator('[data-keyboard-panel="gamepad"]')).toBeVisible()
+  await toolbar.locator('[data-keyboard-action="hide"]').tap()
   await page.setViewportSize({ width: 390, height: 844 })
   await expect(page.locator("[data-keyboard-toolbar]")).toHaveCount(0)
   await expect(page.locator("[data-mobile-bottom-islands]")).toBeVisible()

@@ -1,5 +1,13 @@
 import { useTranslation } from "react-i18next"
-import { Check, ChevronDown, ChevronRight, FolderPlus, HardDrive, Settings } from "lucide-react"
+import {
+  Check,
+  ChevronRight,
+  ChevronsUpDown,
+  FolderOpen,
+  FolderPlus,
+  HardDrive,
+  Settings,
+} from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useOverlaysStore } from "../use-overlays-store"
 import { useVaultStore } from "../use-vault-store"
@@ -30,13 +38,9 @@ export function MobileVaultPicker({ close }: { close: () => void }) {
         useMobileShellStore.getState().openSheet("vaults")
       }}
     >
-      <span className="amby-mobile-vault-trigger-icon" aria-hidden="true">
-        <HardDrive className="size-4" />
-      </span>
-      <span className="amby-mobile-row-main">
-        <span className="amby-mobile-row-title">{name}</span>
-      </span>
-      <ChevronDown className="size-4 shrink-0 text-fg-muted" aria-hidden="true" />
+      <FolderOpen className="size-4 shrink-0 text-fg-muted" aria-hidden="true" />
+      <span className="min-w-0 flex-1 truncate">{name}</span>
+      <ChevronsUpDown className="size-4 shrink-0 text-fg-muted" aria-hidden="true" />
     </Button>
   )
 }

@@ -37,6 +37,13 @@ the shared vault loader. Management opens the
 private default vault, so it only runs during initial setup. Bottom sheets allow a downward pull
 from the header or from the top of the scroll area.
 
+The phone layout follows the "Android" page of the owner's Claude Design canvas "Amby — интерфейс".
+The "…", "+" and bell buttons open floating cards and pills ([floating-layer.tsx](../floating-layer.tsx)); bottom
+sheets remain only for Help and vaults. The files panel draws its view menu into the drawer's footer through
+`PanelRenderProps.mobileOptionsSlot`
+and asks for the drawer's file search with `onMobileSearch`. A keyboard panel replaces the system
+keyboard by setting `inputmode="none"` and refocusing the text; `keyboard-store.ts` holds which one. The dark theme of the phone overrides the backgrounds to true black.
+
 Android Back requires the Tauri runtime and uses the shared Android detector so a separately built frontend can identify the WebView by user agent. Back runs in JS while the shell is mounted ([use-android-back.ts](../use-android-back.ts) via Tauri
 `onBackButtonPress`) and follows [back-stack.ts](../back-stack.ts): keyboard, topmost dialog or menu (one
 Escape), new tab, tab overview, settings section or root, full-screen search, tab menu, sheet, side panel, expanded path, note history, then

@@ -2,24 +2,6 @@ import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { AnimatePresence, animate, useReducedMotion } from "motion/react"
 import { mobileFadeSlideUp, mobileTransitions } from "@/lib/motion-config"
-import {
-  CalendarDays,
-  ChevronRight,
-  CloudCheck,
-  CloudOff,
-  CloudUpload,
-  FilePlus,
-  FileText,
-  FolderPlus,
-  HelpCircle,
-  Lock,
-  LockOpen,
-  PanelLeft,
-  PanelRight,
-  RefreshCw,
-  Settings,
-} from "lucide-react"
-import { Button } from "@/components/ui/button"
 import type { HeaderTab } from "../header-tabs"
 import { buildBreadcrumb, stripMdExt } from "../editor/document-breadcrumbs-utils"
 import type { RenameOutcome } from "../file-actions/rename-outcome"
@@ -50,7 +32,10 @@ import { useMobileChromeStore } from "./mobile-chrome-store"
 import { MobileSheet } from "./mobile-sheet"
 import { MobileSearchScreen } from "./mobile-search-screen"
 import { MobileHelpSheetContent } from "./mobile-help-sheet"
-import { MobileNoticesSheetContent } from "./mobile-notices-sheet"
+import { MobileNotices } from "./mobile-notices-overlay"
+import { FloatingLayer } from "./floating-layer"
+import { MobileCreateActions, MobileTemplateActions } from "./mobile-create-overlay"
+import { MobileMenu } from "./mobile-menu-overlay"
 import { MobileVaultsSheetContent } from "./mobile-vault-picker"
 import { MobileSettingsScreen } from "./mobile-settings-screen"
 import { MobileTabsOverview } from "./mobile-tabs-overview"
@@ -208,6 +193,7 @@ export function WorkspaceMobileLayout({
   const noteTextSize = useNoteTextSize((s) => s.size)
   useKeyboardViewport()
   const keyboardOpen = useMobileKeyboardStore(selectKeyboardOpen)
+  const keyboardPanel = useMobileKeyboardStore((s) => s.panel === "format" || s.panel === "gamepad")
   const keyboardCompact = useMobileKeyboardStore(selectKeyboardCompact)
   const searchOpen = useOverlaysStore((s) => s.searchOpen)
   const vault = useVaultStore((s) => s.vault)
@@ -346,67 +332,12 @@ export function WorkspaceMobileLayout({
     canGoBack,
     goBack: () => void handleBack(),
   })
-  const syncConfigured = refreshSync.state !== "local" && refreshSync.state !== "checking"
   const sheetTitle =
-    activeSheet === "create"
-      ? t("common.create")
-      : activeSheet === "menu"
-        ? t("mobile.navigation.menu")
-        : activeSheet === "notices"
-          ? syncConfigured
-            ? t("mobile.notices.titleWithSync")
-            : t("actions.notifications")
-          : activeSheet === "help"
-            ? t("actions.help")
-            : activeSheet === "vaults"
-              ? t("mobile.vaults.title")
-              : ""
-
-  const NoticesSyncIcon =
-    refreshSync.state === "problem"
-      ? CloudOff
-      : refreshSync.state === "synced"
-        ? CloudCheck
-        : CloudUpload
-
-  const syncStatusTitle =
-    refreshSync.state === "synced"
-      ? t("mobile.sync.synced")
-      : refreshSync.state === "problem"
-        ? t("mobile.sync.problem")
-        : t("mobile.sync.syncing")
-
-  const syncStatusSub =
-    refreshSync.state === "problem"
-      ? t("mobile.sync.problemSub")
-      : refreshSync.state === "synced"
-        ? t("mobile.sync.syncedSub")
-        : t("mobile.sync.syncingSub")
-
-  const noticesFooter =
-    activeSheet === "notices" && syncConfigured ? (
-      <div className="amby-mobile-sync-footer">
-        <Button
-          variant="custom"
-          type="button"
-          className="amby-mobile-sync-footer-bar"
-          data-mobile-action="open-sync-settings"
-          onClick={() => {
-            closeSheet()
-            openMobileSettings("sync")
-          }}
-        >
-          <span className="amby-mobile-sync-footer-icon" data-sync-state={refreshSync.state}>
-            <NoticesSyncIcon className="size-4" />
-          </span>
-          <span className="amby-mobile-row-main">
-            <span className="amby-mobile-row-title">{syncStatusTitle}</span>
-            <span className="amby-mobile-row-meta">{syncStatusSub}</span>
-          </span>
-          <ChevronRight className="size-4 shrink-0 text-fg-muted" aria-hidden="true" />
-        </Button>
-      </div>
-    ) : undefined
+    activeSheet === "help"
+      ? t("actions.help")
+      : activeSheet === "vaults"
+        ? t("mobile.vaults.title")
+        : ""
 
   return (
     <div
@@ -447,6 +378,7 @@ export function WorkspaceMobileLayout({
         className="amby-mobile-content"
         data-has-tab-strip={hasTabStrip ? "true" : "false"}
         data-keyboard={keyboardCompact ? "compact" : keyboardOpen ? "open" : undefined}
+        data-keyboard-panel={keyboardPanel ? "" : undefined}
         onPointerDownCapture={onUserInput}
         onWheelCapture={onUserInput}
         onKeyDownCapture={onUserInput}
@@ -545,7 +477,6 @@ export function WorkspaceMobileLayout({
       </AnimatePresence>
       <MobileNoteNotices />
       <BottomIslandsOrKeyboard
-        isNoteScreen={isNoteScreen}
         tabCount={headerTabs.length}
         hidden={hidden}
         activeSheet={activeSheet}
@@ -558,147 +489,69 @@ export function WorkspaceMobileLayout({
         onOpenTabs={openTabsOverview}
       />
 
-      <MobileSheet
-        open={activeSheet !== null}
-        title={sheetTitle}
-        footer={noticesFooter}
+      <FloatingLayer
+        open={activeSheet === "menu"}
+        title={t("mobile.navigation.menu")}
         onClose={closeSheet}
       >
-        {activeSheet === "create" ? (
-          <div className="amby-mobile-sheet-list">
-            <Button
-              type="button"
-              variant="row"
-              className="amby-mobile-sheet-row"
-              onClick={() => {
-                closeSheet()
-                void handleNewFileIn(activeFolder?.id ?? null, true)
-              }}
-            >
-              <FilePlus className="size-4" />
-              <span>{t("mobile.sheets.newNote")}</span>
-            </Button>
-            {templatesEnabled && (
-              <Button
-                type="button"
-                variant="row"
-                className="amby-mobile-sheet-row"
-                onClick={() => {
-                  closeSheet()
-                  showTemplateDialog(activeFolder?.path ?? null)
-                }}
-              >
-                <FileText className="size-4" />
-                <span>{t("mobile.sheets.fromTemplate")}</span>
-              </Button>
-            )}
-            <Button
-              type="button"
-              variant="row"
-              className="amby-mobile-sheet-row"
-              onClick={() => {
-                closeSheet()
-                void handleNewFolderIn(activeFolder?.id ?? null)
-              }}
-            >
-              <FolderPlus className="size-4" />
-              <span>{t("mobile.sheets.newFolder")}</span>
-            </Button>
-            {openDaily && (
-              <Button
-                type="button"
-                variant="row"
-                className="amby-mobile-sheet-row"
-                onClick={() => {
-                  closeSheet()
-                  openDaily()
-                }}
-              >
-                <CalendarDays className="size-4" />
-                <span>{t("mobile.sheets.dailyNote")}</span>
-              </Button>
-            )}
-          </div>
-        ) : null}
-
-        {activeSheet === "menu" ? (
-          <div className="amby-mobile-sheet-list amby-mobile-menu-sheet">
-            <div className="amby-mobile-menu-panels-grid">
-              {(["left", "right"] as const).map(
-                (target) =>
-                  sectionsFor(panels, target).length > 0 && (
-                    <Button
-                      variant="custom"
-                      key={target}
-                      type="button"
-                      className="amby-mobile-menu-panel-tile"
-                      data-open-side={target}
-                      onClick={() => openSide(target)}
-                    >
-                      {target === "left" ? (
-                        <PanelLeft className="size-4" />
-                      ) : (
-                        <PanelRight className="size-4" />
-                      )}
-                      <span>
-                        {t(target === "left" ? "mobile.menu.leftPanel" : "mobile.menu.rightPanel")}
-                      </span>
-                    </Button>
-                  ),
-              )}
-            </div>
-            {isNoteScreen && <MobileNoteMenu close={closeSheet} />}
-            <div className="amby-mobile-menu-app-tiles" role="toolbar" aria-label={t("app.name")}>
-              <Button
-                variant="custom"
-                type="button"
-                className="amby-mobile-menu-app-tile"
-                data-mobile-action="open-help"
-                onClick={() => openSheet("help")}
-              >
-                <HelpCircle className="size-5" />
-                <span>{t("actions.help")}</span>
-              </Button>
-              <Button
-                variant="custom"
-                type="button"
-                className="amby-mobile-menu-app-tile"
-                data-mobile-action="refresh-vault"
-                disabled={refreshSync.busy}
-                onClick={() => {
-                  closeSheet()
-                  void refreshSync.refresh()
-                }}
-              >
-                <RefreshCw className="size-5" />
-                <span>{t("actions.refresh")}</span>
-              </Button>
-              <Button
-                variant="custom"
-                type="button"
-                className="amby-mobile-menu-app-tile"
-                data-mobile-action="open-settings"
-                onClick={() => {
-                  closeSheet()
-                  openMobileSettings("root")
-                }}
-              >
-                <Settings className="size-5" />
-                <span>{t("common.settings")}</span>
-              </Button>
-            </div>
-          </div>
-        ) : null}
-
-        {activeSheet === "notices" ? (
-          <MobileNoticesSheetContent
-            onClose={closeSheet}
-            onOpenSync={() => openMobileSettings("sync")}
+        <MobileMenu
+          isNoteScreen={isNoteScreen}
+          sides={(["left", "right"] as const).filter(
+            (target) => sectionsFor(panels, target).length,
+          )}
+          refreshBusy={refreshSync.busy}
+          onOpenSide={openSide}
+          onOpenSettings={() => openMobileSettings("root")}
+          onRefresh={() => void refreshSync.refresh()}
+          onOpenHelp={() => openSheet("help")}
+          onClose={closeSheet}
+        />
+      </FloatingLayer>
+      <FloatingLayer
+        open={activeSheet === "create" || activeSheet === "templates"}
+        title={t("common.create")}
+        onClose={closeSheet}
+      >
+        {activeSheet === "templates" ? (
+          <MobileTemplateActions
+            onPick={(name) => {
+              closeSheet()
+              showTemplateDialog(activeFolder?.path ?? null, name)
+            }}
+            onCreateTemplate={() => {
+              closeSheet()
+              showTemplateDialog(activeFolder?.path ?? null, null, true)
+            }}
+            onBack={() => openSheet("create")}
           />
-        ) : null}
+        ) : (
+          <MobileCreateActions
+            onNewNote={() => void handleNewFileIn(activeFolder?.id ?? null, true)}
+            onNewFolder={() => void handleNewFolderIn(activeFolder?.id ?? null)}
+            onFromTemplate={templatesEnabled ? () => openSheet("templates") : undefined}
+            onDailyNote={openDaily ?? undefined}
+            onClose={closeSheet}
+          />
+        )}
+      </FloatingLayer>
+      <FloatingLayer
+        open={activeSheet === "notices"}
+        title={t("actions.notifications")}
+        onClose={closeSheet}
+      >
+        <MobileNotices
+          syncState={refreshSync.state}
+          onClose={closeSheet}
+          onOpenSync={() => openMobileSettings("sync")}
+        />
+      </FloatingLayer>
 
+      <MobileSheet
+        open={activeSheet === "help" || activeSheet === "vaults"}
+        title={sheetTitle}
+        onClose={closeSheet}
+      >
         {activeSheet === "help" ? <MobileHelpSheetContent onClose={closeSheet} /> : null}
-
         {activeSheet === "vaults" ? (
           <MobileVaultsSheetContent
             loadVault={loadVault}
@@ -733,60 +586,4 @@ export function WorkspaceMobileLayout({
 function MobileNoteNotices() {
   const notices = useMobileChromeStore((state) => state.notices)
   return notices ? <div className="amby-mobile-note-notices">{notices}</div> : null
-}
-
-const phoneActions = new Set(["favorite", "open-in-new-tab", "rename", "archive"])
-function MobileNoteMenu({ close }: { close: () => void }) {
-  const { t } = useTranslation()
-  const groups = useMobileChromeStore((state) => state.menuGroups)
-  const items = groups.flat()
-  const readItem = items.find((item) => item.id === "view-read")
-  const liveItem = items.find((item) => item.id === "view-live")
-  const isReading = Boolean(readItem?.checked)
-  const canToggleRead = Boolean(isReading ? liveItem?.onSelect : readItem?.onSelect)
-  const rest = items.filter((item) => phoneActions.has(item.id) && item.onSelect)
-
-  return (
-    <div className="amby-mobile-card">
-      {canToggleRead ? (
-        <Button
-          variant="custom"
-          type="button"
-          role="switch"
-          aria-checked={isReading}
-          data-note-action={isReading ? "view-live" : "view-read"}
-          className="amby-mobile-switch-row"
-          onClick={() => {
-            close()
-            if (isReading) liveItem?.onSelect?.()
-            else readItem?.onSelect?.()
-          }}
-        >
-          <span className="amby-mobile-switch-label">
-            {isReading ? <Lock className="size-4" /> : <LockOpen className="size-4" />}
-            <span>{t("mobile.menu.readingMode")}</span>
-          </span>
-          <span className="amby-mobile-switch-track" data-checked={isReading ? "true" : "false"}>
-            <span className="amby-mobile-switch-thumb" />
-          </span>
-        </Button>
-      ) : null}
-      {rest.map((item) => (
-        <Button
-          key={item.id}
-          variant="row"
-          data-note-action={item.id}
-          disabled={item.disabled}
-          className="amby-mobile-sheet-row"
-          onClick={() => {
-            close()
-            item.onSelect?.()
-          }}
-        >
-          {item.icon}
-          <span>{item.label}</span>
-        </Button>
-      ))}
-    </div>
-  )
 }

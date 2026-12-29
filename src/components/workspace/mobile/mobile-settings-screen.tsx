@@ -11,7 +11,6 @@ import {
 import { motion, useReducedMotion } from "motion/react"
 import {
   ArrowLeft,
-  Bold,
   BookOpen,
   Check,
   ChevronRight,
@@ -19,18 +18,14 @@ import {
   CloudCheck,
   CloudOff,
   CloudUpload,
+  Command,
   ExternalLink,
   GripVertical,
   HardDrive,
-  Heading2,
-  ImagePlus,
   Info,
   LayoutGrid,
   Link2,
-  List,
-  ListIndentIncrease,
-  ListTodo,
-  Plus,
+  Paperclip,
   Puzzle,
   Redo2,
   Search,
@@ -38,6 +33,8 @@ import {
   SquarePen,
   Sun,
   TableProperties,
+  TextSelect,
+  Type,
   Undo2,
   X,
 } from "lucide-react"
@@ -65,29 +62,23 @@ export interface MobileSettingsScreenProps {
 }
 
 const TOOL_ICON: Record<KeyboardToolId, React.ElementType> = {
-  undo: Undo2,
-  bold: Bold,
-  "bullet-list": List,
-  "task-list": ListTodo,
+  attach: Paperclip,
+  commands: Command,
   link: Link2,
-  photo: ImagePlus,
-  heading: Heading2,
-  slash: Plus,
-  indent: ListIndentIncrease,
+  undo: Undo2,
   redo: Redo2,
+  format: Type,
+  gamepad: TextSelect,
 }
 
 const TOOL_LABEL_KEY: Record<KeyboardToolId, string> = {
-  undo: "mobile.navigation.undo",
-  bold: "mobile.keyboard.bold",
-  "bullet-list": "mobile.keyboard.bulletList",
-  "task-list": "mobile.keyboard.taskList",
+  attach: "mobile.keyboard.photo",
+  commands: "mobile.keyboard.insertBlock",
   link: "mobile.keyboard.link",
-  photo: "mobile.keyboard.photo",
-  heading: "mobile.keyboard.heading",
-  slash: "mobile.keyboard.insertBlock",
-  indent: "mobile.keyboard.indent",
+  undo: "mobile.navigation.undo",
   redo: "mobile.navigation.redo",
+  format: "mobile.keyboard.formatPanel",
+  gamepad: "mobile.keyboard.padPanel",
 }
 
 function KeyboardToolbarConfigurator() {

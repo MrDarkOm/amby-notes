@@ -43,7 +43,7 @@ describe("MobileSearchScreen", () => {
     vi.useRealTimers()
   })
 
-  it("pins the query field on top and shows no keyboard hints", () => {
+  it("focuses the query field and shows no keyboard hints", () => {
     const { container } = setup()
     const input = screen.getByRole("searchbox")
     expect(document.activeElement).toBe(input)
@@ -62,7 +62,7 @@ describe("MobileSearchScreen", () => {
     ])
   })
 
-  it("lists text matches from the index under their own heading", async () => {
+  it("lists text matches from the index with their snippet", async () => {
     const searchNotes = vi.fn().mockResolvedValue([
       {
         note: { id: "n2", path: "/v/Checklist.md", title: "Checklist", wordCount: 1 },

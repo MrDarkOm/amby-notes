@@ -103,6 +103,13 @@ export interface LinkGraph {
 
 /** Everything any panel might need. Plumbed from Workspace through PanelHost. */
 export interface PanelRenderProps {
+  /**
+   * The phone draws the files panel without its header and search: the view menu is placed
+   * into this element, beside the section switcher.
+   */
+  mobileOptionsSlot?: HTMLElement | null
+  /** Phone only: open the file search of the drawer. */
+  onMobileSearch?: () => void
   // Tree / files
   treeItems: TreeItem[]
   selectedId: string | null

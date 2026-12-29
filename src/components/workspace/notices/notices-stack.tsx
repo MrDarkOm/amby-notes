@@ -42,7 +42,7 @@ function openSyncSettings(): void {
 }
 
 /** The title, the one line under it and the main button of a record (docs/notices.md, section 10). */
-function entryWords(
+export function entryWords(
   entry: CentreEntry,
   t: TFunction,
   language: string,
@@ -119,7 +119,7 @@ function entryWords(
   }
 }
 
-interface RowContext {
+export interface RowContext {
   leave: () => void
   openSync: () => void
   busy: boolean
@@ -132,7 +132,7 @@ interface RowContext {
 }
 
 /** One card of "Needs a decision" or "Attention": a title, one line, one main button (docs/notices.md, section 10). */
-function EntryCard({ entry, context }: { entry: CentreEntry; context: RowContext }) {
+export function EntryCard({ entry, context }: { entry: CentreEntry; context: RowContext }) {
   const { t, i18n } = useTranslation()
   const hide = useNoticesCentreStore((state) => state.hide)
   const dismissAppNotice = useAppNoticesStore((state) => state.dismiss)
@@ -223,7 +223,7 @@ function EntryCard({ entry, context }: { entry: CentreEntry; context: RowContext
 }
 
 /** What an entry of the journal says, in the language of the person now. */
-function journalWords(entry: JournalEntry, t: TFunction): string {
+export function journalWords(entry: JournalEntry, t: TFunction): string {
   const name = entry.params.name ?? ""
   switch (entry.kind) {
     case "restored":
@@ -259,7 +259,7 @@ function journalWords(entry: JournalEntry, t: TFunction): string {
   }
 }
 
-function formatWhen(at: number, language: string): string {
+export function formatWhen(at: number, language: string): string {
   const date = new Date(at)
   const today = new Date()
   const sameDay = date.toDateString() === today.toDateString()
@@ -271,7 +271,7 @@ function formatWhen(at: number, language: string): string {
   ).format(date)
 }
 
-function JournalRow({ entry, leave }: { entry: JournalEntry; leave: () => void }) {
+export function JournalRow({ entry, leave }: { entry: JournalEntry; leave: () => void }) {
   const { t, i18n } = useTranslation()
   const [busy, setBusy] = React.useState(false)
   const [outcome, setOutcome] = React.useState<RestoreOutcome | null>(null)
@@ -376,27 +376,15 @@ function Heading({ children }: { children: React.ReactNode }) {
 
 const stay = () => {}
 
-/**
- * The cards and the journal, without a frame of their own: the stack beside the bell draws them on the
- * desktop, a bottom sheet on the phone. `onLeave` is called before a card leads somewhere else.
- */
-export function NoticesList({
-  port,
-  onLeave = stay,
-  onOpenSync = openSyncSettings,
-}: {
-  port: SyncPort
-  onLeave?: () => void
-  onOpenSync?: () => void
-}) {
+/** What a card needs to act: where it leads and how a conflict is decided. */
+export function useNoticeCardContext(
+  port: SyncPort,
+  onLeave: () => void,
+  onOpenSync: () => void,
+): { context: RowContext; error: string | null } {
   const { t } = useTranslation()
-  const centre = useNoticesCentre()
-  const journal = useNoticeJournalStore((state) => state.entries)
-  const clearJournal = useNoticeJournalStore((state) => state.clear)
   const [resolving, setResolving] = React.useState<string | null>(null)
   const [error, setError] = React.useState<string | null>(null)
-  const [showAll, setShowAll] = React.useState(false)
-
   const context: RowContext = {
     leave: onLeave,
     openSync: onOpenSync,
@@ -420,6 +408,28 @@ export function NoticesList({
       onError: (caught) => setError(syncErrorMessage(caught, t)),
     },
   }
+  return { context, error }
+}
+
+/**
+ * The cards and the journal, without a frame of their own: the stack beside the bell draws them on the
+ * desktop, a bottom sheet on the phone. `onLeave` is called before a card leads somewhere else.
+ */
+export function NoticesList({
+  port,
+  onLeave = stay,
+  onOpenSync = openSyncSettings,
+}: {
+  port: SyncPort
+  onLeave?: () => void
+  onOpenSync?: () => void
+}) {
+  const { t } = useTranslation()
+  const centre = useNoticesCentre()
+  const journal = useNoticeJournalStore((state) => state.entries)
+  const clearJournal = useNoticeJournalStore((state) => state.clear)
+  const { context, error } = useNoticeCardContext(port, onLeave, onOpenSync)
+  const [showAll, setShowAll] = React.useState(false)
 
   const nothing =
     centre.decision.length === 0 && centre.warning.length === 0 && journal.length === 0

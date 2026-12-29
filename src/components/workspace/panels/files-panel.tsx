@@ -2,6 +2,7 @@
 
 import { isMobileShell } from "@/lib/platform"
 import * as React from "react"
+import { createPortal } from "react-dom"
 import { fileManagerPlace } from "../show-in-file-manager"
 import {
   ArrowDownUp,
@@ -92,6 +93,7 @@ import {
 import { useSettingsStore } from "../use-settings-store"
 import { useViewStateStore } from "../use-view-state-store"
 import { NewItemMenu } from "../new-item-modal"
+import { PanelTreeMenu } from "../mobile/panel-tree-menu"
 import { DatabaseKindList } from "../database-kind-list"
 import { nameAfterKindChange } from "../database-kinds"
 import { useNoteModulesStore } from "../note-modules/note-modules-store"
@@ -129,6 +131,8 @@ const TREE_SORT_OPTIONS: Array<{
   { key: "created", direction: "asc", labelKey: "filesPanel.sortCreatedAsc", icon: Clock },
   { key: "manual", direction: "asc", labelKey: "filesPanel.sortManual", icon: ListOrdered },
 ]
+
+const PHONE_SORT_ORDER: TreeSortKey[] = ["name", "created", "modified", "manual"]
 
 const TREE_TYPE_FILTER_STORAGE_KEY = "amby:tree-type-filter"
 const FILES_SECTION_OPEN_STORAGE_KEY = "amby:files-section-open"
@@ -252,6 +256,8 @@ export function FilesPanel(props: PanelRenderProps) {
     canvasEnabled = true,
     sketchEnabled = true,
     favoritesEnabled = false,
+    mobileOptionsSlot,
+    onMobileSearch,
   } = props
   // A module may present the tree differently here; the other panels keep the vault's own.
   const treeItems = fileTreeItems ?? vaultTreeItems
@@ -705,51 +711,216 @@ export function FilesPanel(props: PanelRenderProps) {
     </ContextMenuContent>
   )
 
+  const phone = mobileOptionsSlot !== undefined
+  const phoneMenu = phone && (
+    <PanelTreeMenu
+      sort={{
+        value: `${sortKey}:${sortDirection}`,
+        // The phone lists creation before change, as its design does.
+        choices: [...TREE_SORT_OPTIONS]
+          .sort((a, b) => PHONE_SORT_ORDER.indexOf(a.key) - PHONE_SORT_ORDER.indexOf(b.key))
+          .map(({ key, direction, labelKey }) => ({
+            id: `${key}:${direction}`,
+            label: t(labelKey),
+            // "Name: A → Z" reads as "A → Z" beside the word "Sort".
+            short: t(labelKey)
+              .split(/[:：]\s*/)
+              .pop(),
+          })),
+        onChange: (id) => {
+          const option = TREE_SORT_OPTIONS.find((o) => `${o.key}:${o.direction}` === id)
+          if (option) setSortSelection({ key: option.key, direction: option.direction })
+        },
+      }}
+      filter={{
+        value: activeKinds.size === 0 ? "all" : [...activeKinds].join(),
+        choices: [
+          { id: "all", label: t("mobile.tree.allFiles"), icon: LayoutGrid },
+          ...availableKinds.map((kind) => ({
+            id: kind,
+            label: t(TYPE_FILTER_LABELS[kind].key),
+            icon: TYPE_FILTER_LABELS[kind].icon,
+          })),
+        ],
+        onChange: (id) => setTypeFilter(isTreeTypeKind(id) ? [id] : []),
+      }}
+      autoReveal={{ on: autoReveal, toggle: handleToggleAutoReveal }}
+      folders={{ allOpen, toggle: handleToggleFolders }}
+      favorites={
+        favoritesEnabled
+          ? { only: panelView === "favorites", toggle: () => toggleView("favorites") }
+          : undefined
+      }
+      onSearch={onMobileSearch}
+    />
+  )
+  const viewMenu =
+    panelView === "tree" ? (
+      // The tree's tools, beside the search they work with: one menu for how the tree is
+      // shown. Its dot says the tree is not shown whole or in the usual order. "Create" is in
+      // the window's header, above this panel.
+      <div className="flex shrink-0 items-center gap-0.5">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="relative size-7 text-fg-muted hover:bg-surface-hover hover:text-fg"
+              title={t("filesPanel.viewOptions")}
+              aria-label={t("filesPanel.viewOptions")}
+            >
+              <ListFilter className="size-3.5" />
+              {(activeKinds.size > 0 || sortKey !== "name" || sortDirection !== "asc") && (
+                <span
+                  aria-hidden="true"
+                  className="absolute right-1 top-1 size-1.5 rounded-full bg-accent"
+                />
+              )}
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-64 border-line bg-surface-overlay text-fg">
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger className="gap-2 text-ui">
+                <ArrowDownUp className="size-3.5 text-fg-muted" />
+                {t("filesPanel.sortOrder")}
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="w-72 border-line bg-surface-overlay text-fg">
+                {TREE_SORT_OPTIONS.map(({ key, direction, labelKey, icon: Icon }, index) => (
+                  <React.Fragment key={`${key}:${direction}`}>
+                    {index > 0 && index % 2 === 0 && (
+                      <DropdownMenuSeparator className="bg-surface-hover" />
+                    )}
+                    <DropdownMenuItem
+                      className="relative flex items-start gap-2 pr-9 text-ui whitespace-normal wrap-break-word focus:bg-surface-hover focus:text-fg"
+                      onSelect={() => setSortSelection({ key, direction })}
+                    >
+                      <Icon className="size-3.5 text-fg-muted" />
+                      <span className="flex-1">{t(labelKey)}</span>
+                      {sortKey === key && sortDirection === direction && (
+                        <Check className="absolute right-2 size-3.5 text-accent" />
+                      )}
+                    </DropdownMenuItem>
+                  </React.Fragment>
+                ))}
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger className="gap-2 text-ui">
+                <ListFilter className="size-3.5 text-fg-muted" />
+                <span className="flex-1">{t("filesPanel.filter")}</span>
+                {activeKinds.size > 0 && (
+                  <span aria-hidden="true" className="size-1.5 rounded-full bg-accent" />
+                )}
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="w-56 border-line bg-surface-overlay text-fg">
+                {availableKinds.map((kind) => {
+                  const { key, icon: Icon } = TYPE_FILTER_LABELS[kind]
+                  const checked = activeKinds.has(kind)
+                  return (
+                    <DropdownMenuItem
+                      key={kind}
+                      className="relative flex items-center gap-2 pr-8 text-ui focus:bg-surface-hover focus:text-fg"
+                      // Several kinds can be chosen in a row, so the menu stays open.
+                      onSelect={(event) => {
+                        event.preventDefault()
+                        setTypeFilter((current) =>
+                          current.includes(kind)
+                            ? current.filter((entry) => entry !== kind)
+                            : [...current, kind],
+                        )
+                      }}
+                    >
+                      <Icon className="size-3.5 text-fg-muted" />
+                      <span className="flex-1">{t(key)}</span>
+                      {checked && <Check className="absolute right-2 size-3.5 text-accent" />}
+                    </DropdownMenuItem>
+                  )
+                })}
+                {activeKinds.size > 0 && (
+                  <>
+                    <DropdownMenuSeparator className="bg-surface-hover" />
+                    <DropdownMenuItem
+                      className="text-ui focus:bg-surface-hover focus:text-fg"
+                      onSelect={() => setTypeFilter([])}
+                    >
+                      {t("filesPanel.filterReset")}
+                    </DropdownMenuItem>
+                  </>
+                )}
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+            <DropdownMenuSeparator className="bg-surface-hover" />
+            <DropdownMenuCheckboxItem
+              className="text-ui"
+              indicatorPosition="right"
+              checked={autoReveal}
+              onSelect={(event) => event.preventDefault()}
+              onCheckedChange={handleToggleAutoReveal}
+            >
+              <LocateFixed className="size-3.5 text-fg-muted" />
+              {t("filesPanel.autoReveal")}
+            </DropdownMenuCheckboxItem>
+            <DropdownMenuItem className="gap-2 text-ui" onSelect={handleToggleFolders}>
+              {allOpen ? (
+                <ChevronsDownUp className="size-3.5 text-fg-muted" />
+              ) : (
+                <ChevronsUpDown className="size-3.5 text-fg-muted" />
+              )}
+              {allOpen ? t("filesPanel.collapseAll") : t("filesPanel.expandAll")}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    ) : undefined
+
   return (
     <div data-help-scope="files" className="flex h-full min-h-0 flex-col">
-      <PanelHeader
-        title={headerTitle}
-        actions={
-          <div className="flex shrink-0 items-center gap-1">
-            {favoritesEnabled && (
+      {phone && mobileOptionsSlot && createPortal(phoneMenu, mobileOptionsSlot)}
+      {!phone && (
+        <PanelHeader
+          title={headerTitle}
+          actions={
+            <div className="flex shrink-0 items-center gap-1">
+              {favoritesEnabled && (
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+
+                  // The button names where it goes: the bookmarks, or back to the files.
+                  title={
+                    panelView === "favorites"
+                      ? t("filesPanel.viewFiles")
+                      : t("filesPanel.viewFavorites")
+                  }
+                  aria-label={
+                    panelView === "favorites"
+                      ? t("filesPanel.viewFiles")
+                      : t("filesPanel.viewFavorites")
+                  }
+                  onClick={() => toggleView("favorites")}
+                >
+                  {panelView === "favorites" ? (
+                    <FolderTree className="size-4" />
+                  ) : (
+                    <Star className="size-4" />
+                  )}
+                </Button>
+              )}
               <Button
                 variant="ghost"
                 size="icon-sm"
-
-                // The button names where it goes: the bookmarks, or back to the files.
-                title={
-                  panelView === "favorites"
-                    ? t("filesPanel.viewFiles")
-                    : t("filesPanel.viewFavorites")
-                }
-                aria-label={
-                  panelView === "favorites"
-                    ? t("filesPanel.viewFiles")
-                    : t("filesPanel.viewFavorites")
-                }
-                onClick={() => toggleView("favorites")}
+                className={settingsOpen ? "bg-surface-hover text-accent" : undefined}
+                title={t("filesPanel.settings")}
+                aria-label={t("filesPanel.settings")}
+                aria-pressed={settingsOpen}
+                onClick={() => setSettingsOpen(!settingsOpen)}
               >
-                {panelView === "favorites" ? (
-                  <FolderTree className="size-4" />
-                ) : (
-                  <Star className="size-4" />
-                )}
+                <Settings2 className="size-4" />
               </Button>
-            )}
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              className={settingsOpen ? "bg-surface-hover text-accent" : undefined}
-              title={t("filesPanel.settings")}
-              aria-label={t("filesPanel.settings")}
-              aria-pressed={settingsOpen}
-              onClick={() => setSettingsOpen(!settingsOpen)}
-            >
-              <Settings2 className="size-4" />
-            </Button>
-          </div>
-        }
-      />
+            </div>
+          }
+        />
+      )}
       {settingsOpen && (
         <PanelSettingsView
           available={availableSections}
@@ -759,141 +930,18 @@ export function FilesPanel(props: PanelRenderProps) {
       )}
       {/* Hidden, not unmounted, behind the settings: the tree and the workshop keep their state. */}
       <div className={settingsOpen ? "hidden" : "contents"}>
-        <PanelSearch
-          value={query}
-          onChange={(value) => {
-            if (reveal) moduleHost.treeDecorations.clearRevealTarget(vault)
-            setSearch(value)
-          }}
-          ariaLabel={t("filesPanel.search")}
-          placeholder={t("filesPanel.search")}
-          trailing={
-            panelView === "tree" ? (
-              // The tree's tools, beside the search they work with: one menu for how the tree is
-              // shown. Its dot says the tree is not shown whole or in the usual order. "Create" is in
-              // the window's header, above this panel.
-              <div className="flex shrink-0 items-center gap-0.5">
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="relative size-7 text-fg-muted hover:bg-surface-hover hover:text-fg"
-                      title={t("filesPanel.viewOptions")}
-                      aria-label={t("filesPanel.viewOptions")}
-                    >
-                      <ListFilter className="size-3.5" />
-                      {(activeKinds.size > 0 || sortKey !== "name" || sortDirection !== "asc") && (
-                        <span
-                          aria-hidden="true"
-                          className="absolute right-1 top-1 size-1.5 rounded-full bg-accent"
-                        />
-                      )}
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent
-                    align="end"
-                    className="w-64 border-line bg-surface-overlay text-fg"
-                  >
-                    <DropdownMenuSub>
-                      <DropdownMenuSubTrigger className="gap-2 text-ui">
-                        <ArrowDownUp className="size-3.5 text-fg-muted" />
-                        {t("filesPanel.sortOrder")}
-                      </DropdownMenuSubTrigger>
-                      <DropdownMenuSubContent className="w-72 border-line bg-surface-overlay text-fg">
-                        {TREE_SORT_OPTIONS.map(
-                          ({ key, direction, labelKey, icon: Icon }, index) => (
-                            <React.Fragment key={`${key}:${direction}`}>
-                              {index > 0 && index % 2 === 0 && (
-                                <DropdownMenuSeparator className="bg-surface-hover" />
-                              )}
-                              <DropdownMenuItem
-                                className="relative flex items-start gap-2 pr-9 text-ui whitespace-normal wrap-break-word focus:bg-surface-hover focus:text-fg"
-                                onSelect={() => setSortSelection({ key, direction })}
-                              >
-                                <Icon className="size-3.5 text-fg-muted" />
-                                <span className="flex-1">{t(labelKey)}</span>
-                                {sortKey === key && sortDirection === direction && (
-                                  <Check className="absolute right-2 size-3.5 text-accent" />
-                                )}
-                              </DropdownMenuItem>
-                            </React.Fragment>
-                          ),
-                        )}
-                      </DropdownMenuSubContent>
-                    </DropdownMenuSub>
-                    <DropdownMenuSub>
-                      <DropdownMenuSubTrigger className="gap-2 text-ui">
-                        <ListFilter className="size-3.5 text-fg-muted" />
-                        <span className="flex-1">{t("filesPanel.filter")}</span>
-                        {activeKinds.size > 0 && (
-                          <span aria-hidden="true" className="size-1.5 rounded-full bg-accent" />
-                        )}
-                      </DropdownMenuSubTrigger>
-                      <DropdownMenuSubContent className="w-56 border-line bg-surface-overlay text-fg">
-                        {availableKinds.map((kind) => {
-                          const { key, icon: Icon } = TYPE_FILTER_LABELS[kind]
-                          const checked = activeKinds.has(kind)
-                          return (
-                            <DropdownMenuItem
-                              key={kind}
-                              className="relative flex items-center gap-2 pr-8 text-ui focus:bg-surface-hover focus:text-fg"
-                              // Several kinds can be chosen in a row, so the menu stays open.
-                              onSelect={(event) => {
-                                event.preventDefault()
-                                setTypeFilter((current) =>
-                                  current.includes(kind)
-                                    ? current.filter((entry) => entry !== kind)
-                                    : [...current, kind],
-                                )
-                              }}
-                            >
-                              <Icon className="size-3.5 text-fg-muted" />
-                              <span className="flex-1">{t(key)}</span>
-                              {checked && (
-                                <Check className="absolute right-2 size-3.5 text-accent" />
-                              )}
-                            </DropdownMenuItem>
-                          )
-                        })}
-                        {activeKinds.size > 0 && (
-                          <>
-                            <DropdownMenuSeparator className="bg-surface-hover" />
-                            <DropdownMenuItem
-                              className="text-ui focus:bg-surface-hover focus:text-fg"
-                              onSelect={() => setTypeFilter([])}
-                            >
-                              {t("filesPanel.filterReset")}
-                            </DropdownMenuItem>
-                          </>
-                        )}
-                      </DropdownMenuSubContent>
-                    </DropdownMenuSub>
-                    <DropdownMenuSeparator className="bg-surface-hover" />
-                    <DropdownMenuCheckboxItem
-                      className="text-ui"
-                      indicatorPosition="right"
-                      checked={autoReveal}
-                      onSelect={(event) => event.preventDefault()}
-                      onCheckedChange={handleToggleAutoReveal}
-                    >
-                      <LocateFixed className="size-3.5 text-fg-muted" />
-                      {t("filesPanel.autoReveal")}
-                    </DropdownMenuCheckboxItem>
-                    <DropdownMenuItem className="gap-2 text-ui" onSelect={handleToggleFolders}>
-                      {allOpen ? (
-                        <ChevronsDownUp className="size-3.5 text-fg-muted" />
-                      ) : (
-                        <ChevronsUpDown className="size-3.5 text-fg-muted" />
-                      )}
-                      {allOpen ? t("filesPanel.collapseAll") : t("filesPanel.expandAll")}
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
-            ) : undefined
-          }
-        />
+        {!phone && (
+          <PanelSearch
+            value={query}
+            onChange={(value) => {
+              if (reveal) moduleHost.treeDecorations.clearRevealTarget(vault)
+              setSearch(value)
+            }}
+            ariaLabel={t("filesPanel.search")}
+            placeholder={t("filesPanel.search")}
+            trailing={viewMenu}
+          />
+        )}
         {panelView === "favorites" && (
           <div className="flex min-h-0 flex-1 flex-col">
             {favoriteRoots.length === 0 ? (

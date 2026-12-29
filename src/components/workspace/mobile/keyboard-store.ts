@@ -2,7 +2,10 @@ import { create } from "zustand"
 import type { Editor } from "@tiptap/react"
 
 /** Height of the keyboard toolbar in CSS pixels; the editor keeps the caret this far (plus a gap) above it. */
-export const KEYBOARD_TOOLBAR_HEIGHT = 56
+export const KEYBOARD_TOOLBAR_HEIGHT = 64
+
+/** What stands in the keyboard's place: a panel of ours, or "typing" while the keyboard returns. */
+export type KeyboardPanel = "format" | "gamepad" | "typing"
 
 /**
  * One source of truth for "the on-screen keyboard is up": a touch editor is focused (it registers
@@ -15,6 +18,8 @@ export interface MobileKeyboardState {
   shrunk: boolean
   /** Window height in CSS pixels as last measured while the detector runs. */
   height: number
+  panel: KeyboardPanel | null
+  setPanel: (panel: KeyboardPanel | null) => void
   setEditor: (editor: Editor | null) => void
   setShrunk: (shrunk: boolean) => void
   setHeight: (height: number) => void
@@ -25,14 +30,22 @@ export const useMobileKeyboardStore = create<MobileKeyboardState>((set) => ({
   editor: null,
   shrunk: false,
   height: Number.POSITIVE_INFINITY,
-  setEditor: (editor) => set((s) => (s.editor === editor ? s : { editor })),
-  setShrunk: (shrunk) => set((s) => (s.shrunk === shrunk ? s : { shrunk })),
+  panel: null,
+  setPanel: (panel) => set({ panel }),
+  setEditor: (editor) =>
+    set((s) => (s.editor === editor ? s : editor ? { editor } : { editor, panel: null })),
+  setShrunk: (shrunk) =>
+    set((s) =>
+      s.shrunk === shrunk ? s : { shrunk, panel: shrunk && s.panel === "typing" ? null : s.panel },
+    ),
   setHeight: (height) => set((s) => (s.height === height ? s : { height })),
-  reset: () => set({ editor: null, shrunk: false, height: Number.POSITIVE_INFINITY }),
+  reset: () => set({ editor: null, shrunk: false, height: Number.POSITIVE_INFINITY, panel: null }),
 }))
 
-export function selectKeyboardOpen(state: Pick<MobileKeyboardState, "editor" | "shrunk">): boolean {
-  return state.editor !== null && state.shrunk
+export function selectKeyboardOpen(
+  state: Pick<MobileKeyboardState, "editor" | "shrunk"> & { panel?: KeyboardPanel | null },
+): boolean {
+  return state.editor !== null && (state.shrunk || Boolean(state.panel))
 }
 
 /** Above the keyboard there is less room than this: header, tab strip and spacing give way to the text. */

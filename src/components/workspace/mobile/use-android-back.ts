@@ -38,6 +38,7 @@ function isEditable(el: Element | null): el is HTMLElement {
 /** Android resizes the whole content view for the IME. Browsers may shrink only the visual viewport. */
 function isSoftKeyboardOpen(): boolean {
   if (!isEditable(document.activeElement)) return false
+  if (useMobileKeyboardStore.getState().panel) return true
   const visible = window.visualViewport?.height ?? window.innerHeight
   return (
     useMobileKeyboardStore.getState().shrunk ||
@@ -90,6 +91,10 @@ export function performBack(shell: BackShell): BackAction {
     }
     if (store.tabsOverviewOpen) {
       store.closeTabsOverview()
+      return "close-sheet"
+    }
+    if (store.activeSheet === "templates") {
+      store.openSheet("create")
       return "close-sheet"
     }
     if (store.settingsSection !== null) {

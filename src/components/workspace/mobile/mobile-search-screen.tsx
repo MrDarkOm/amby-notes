@@ -1,7 +1,7 @@
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { motion, useIsPresent, useReducedMotion } from "motion/react"
-import { Clock, Hash, Search, X } from "lucide-react"
+import { ArrowLeft, Clock, FileText, Folder, Hash, LayoutGrid, Search, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { mobileTransition } from "@/lib/motion-config"
 import type { SearchResult as IndexResult } from "@/lib/storage"
@@ -12,6 +12,7 @@ import { TreeItemIcon } from "../tree/tree-icons"
 
 type Kind = "all" | "file" | "folder" | "tag"
 const KINDS: Kind[] = ["all", "file", "folder", "tag"]
+const KIND_ICON = { all: LayoutGrid, file: FileText, folder: Folder, tag: Hash }
 const RECENT_KEY = "amby.mobile.recentSearches"
 const RECENT_LIMIT = 5
 const NAME_LIMIT = 50
@@ -52,12 +53,14 @@ export interface MobileSearchScreenProps {
   searchNotes?: (query: string) => Promise<IndexResult[]>
   onSelect: (id: string) => void
   onClose: () => void
+  /** "panel" is the search inside the files drawer: it goes back to the tree. */
+  variant?: "screen" | "panel"
 }
 
 /**
- * Full-screen phone search from the approved prototype: the query field is pinned on top, results
- * follow in touch-sized rows (names first, then text), and the recent queries show while the field
- * is empty. Reuses the tree ranking and the note index of the desktop search; no keyboard hints.
+ * Phone search, anchored above the keyboard: the query pill at the bottom, the kind buttons over it
+ * and the results in a card on top (names first, then text); the recent queries show while the
+ * field is empty. Reuses the tree ranking and the note index of the desktop search; no keyboard hints.
  */
 export function MobileSearchScreen({
   items,
@@ -65,6 +68,7 @@ export function MobileSearchScreen({
   searchNotes,
   onSelect,
   onClose,
+  variant = "screen",
 }: MobileSearchScreenProps) {
   const { t } = useTranslation()
   const reducedMotion = useReducedMotion()
@@ -145,138 +149,151 @@ export function MobileSearchScreen({
   }
 
   function renderRow(row: Row) {
+    const meta =
+      row.snippet ||
+      (row.item.type === "folder" ? t("mobile.search.folder") : row.path || vaultName)
     return (
       <Button
         key={`${row.matchType}-${row.item.id}`}
         type="button"
-        variant="row"
-        size={null}
+        variant="custom"
         className="amby-mobile-search-row"
         onClick={() => open(row)}
       >
         {row.matchType === "tag" ? (
-          <Hash className="size-4 shrink-0 text-accent" />
+          <Hash className="shrink-0 text-fg-muted" />
         ) : (
-          <TreeItemIcon item={row.item} className="text-fg-muted" />
+          <TreeItemIcon item={row.item} className="shrink-0 text-fg-muted" />
         )}
         <span className="amby-mobile-search-row-main">
           <span className="amby-mobile-search-row-title">{row.item.name}</span>
-          {(row.snippet || row.path) && (
-            <span className="amby-mobile-search-row-meta">{row.snippet || row.path}</span>
-          )}
+          {meta && <span className="amby-mobile-search-row-meta">{meta}</span>}
         </span>
       </Button>
     )
   }
 
   const isPresent = useIsPresent()
-  const hasResults = names.length + texts.length > 0
+  const rows = [...names, ...texts]
+  const vaultName = vault?.split(/[\\/]/).filter(Boolean).pop()
+  const panel = variant === "panel"
   return (
     <motion.div
-      className="amby-mobile-search z-sticky"
+      className="amby-mobile-search z-dialog"
       data-mobile-search=""
-      initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
-      animate={reducedMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
-      exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
+      data-variant={variant}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
       style={isPresent ? undefined : { pointerEvents: "none" }}
       transition={mobileTransition("std", reducedMotion)}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose()
+      }}
     >
-      <div className="amby-mobile-search-bar">
-        <Search className="size-5 shrink-0 text-fg-muted" aria-hidden="true" />
-        <input
-          ref={inputRef}
-          autoFocus
-          type="search"
-          role="searchbox"
-          enterKeyHint="search"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          aria-label={t("search.title")}
-          placeholder={t("search.placeholder")}
-          className="amby-mobile-search-input"
-        />
-        {query && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="amby-mobile-touch-btn"
-            aria-label={t("search.clear")}
-            onClick={() => {
-              setQuery("")
-              inputRef.current?.focus()
-            }}
-          >
-            <X className="size-4" />
-          </Button>
-        )}
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="amby-mobile-touch-btn"
-          aria-label={t("common.close")}
-          onClick={onClose}
-        >
-          <X className="size-5" />
-        </Button>
-      </div>
-      <div className="amby-mobile-search-filters" data-hscroll="">
-        {KINDS.map((k) => (
-          <Button
-            key={k}
-            type="button"
-            variant="toolbar"
-            size={null}
-            aria-pressed={k === kind}
-            className="amby-mobile-search-chip"
-            onClick={() => setKind(k)}
-          >
-            {t(`search.kinds.${k}`)}
-          </Button>
-        ))}
-      </div>
-      <div className="amby-mobile-search-body">
-        {!typed ? (
-          recent.length > 0 && (
-            <section>
-              <p className="amby-mobile-search-heading">{t("mobile.search.recent")}</p>
-              {recent.map((q) => (
-                <Button
-                  key={q}
-                  type="button"
-                  variant="row"
-                  size={null}
-                  className="amby-mobile-search-row"
-                  onClick={() => setQuery(q)}
-                >
-                  <Clock className="size-4 shrink-0 text-fg-muted" />
-                  <span className="amby-mobile-search-row-title">{q}</span>
-                </Button>
-              ))}
-            </section>
+      {(typed || recent.length > 0) && (
+        <div className="amby-mobile-search-card">
+          {!typed ? (
+            recent.map((q) => (
+              <Button
+                key={q}
+                type="button"
+                variant="custom"
+                className="amby-mobile-search-row"
+                onClick={() => setQuery(q)}
+              >
+                <Clock className="shrink-0 text-fg-muted" />
+                <span className="amby-mobile-search-row-title">{q}</span>
+              </Button>
+            ))
+          ) : rows.length > 0 ? (
+            rows.map(renderRow)
+          ) : (
+            <div className="amby-mobile-search-empty">
+              <strong>{t("search.notFound")}</strong>
+              <p>{t("mobile.search.notFoundHint")}</p>
+            </div>
+          )}
+        </div>
+      )}
+      <div className="amby-mobile-search-filters">
+        {KINDS.map((k) => {
+          const Icon = KIND_ICON[k]
+          return (
+            <Button
+              key={k}
+              type="button"
+              variant="custom"
+              aria-pressed={k === kind}
+              aria-label={t(`search.kinds.${k}`)}
+              className="amby-mobile-search-chip"
+              onClick={() => {
+                setKind(k)
+                inputRef.current?.focus()
+              }}
+            >
+              <Icon />
+            </Button>
           )
-        ) : hasResults ? (
-          <>
-            {names.length > 0 && (
-              <section>
-                <p className="amby-mobile-search-heading">{t("search.namesHeading")}</p>
-                {names.map(renderRow)}
-              </section>
-            )}
-            {texts.length > 0 && (
-              <section>
-                <p className="amby-mobile-search-heading">{t("search.textHeading")}</p>
-                {texts.map(renderRow)}
-              </section>
-            )}
-          </>
-        ) : (
-          <div className="amby-mobile-search-empty">
-            <Search className="size-6" aria-hidden="true" />
-            <strong>{t("search.notFound")}</strong>
-            <p>{t("mobile.search.notFoundHint")}</p>
-          </div>
+        })}
+      </div>
+      <div className="amby-mobile-search-bar">
+        <div className="amby-mobile-search-pill">
+          {panel ? (
+            <Search className="shrink-0 text-fg-muted" aria-hidden="true" />
+          ) : (
+            <Button
+              type="button"
+              variant="custom"
+              className="amby-mobile-search-lead"
+              // One cross: it empties the field first, then leaves the search.
+              aria-label={query ? t("search.clear") : t("common.close")}
+              onClick={() => {
+                if (!query) return onClose()
+                setQuery("")
+                inputRef.current?.focus()
+              }}
+            >
+              <X />
+            </Button>
+          )}
+          <input
+            ref={inputRef}
+            autoFocus
+            type="search"
+            role="searchbox"
+            enterKeyHint="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            aria-label={t("search.title")}
+            placeholder={t(panel ? "mobile.search.filesPlaceholder" : "mobile.search.placeholder")}
+            className="amby-mobile-search-input"
+          />
+          {panel && query && (
+            <Button
+              type="button"
+              variant="custom"
+              className="amby-mobile-search-lead"
+              aria-label={t("search.clear")}
+              onClick={() => {
+                setQuery("")
+                inputRef.current?.focus()
+              }}
+            >
+              <X />
+            </Button>
+          )}
+        </div>
+        {panel && (
+          <Button
+            type="button"
+            variant="custom"
+            className="amby-mobile-panel-round"
+            aria-label={t("common.close")}
+            onClick={onClose}
+          >
+            <ArrowLeft />
+          </Button>
         )}
       </div>
     </motion.div>
