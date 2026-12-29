@@ -28,6 +28,12 @@ const APP_RECEIPT: &str = "receipt.json";
 pub const RETENTION_MS: u64 = 14 * 24 * 60 * 60 * 1000;
 const MAX_MANIFEST_BYTES: u64 = 64 * 1024 * 1024;
 const DATABASES: [&str; 2] = [".amby/notes.db", ".amby/sync/state.db"];
+const LOCK_FILES: [&str; 4] = [
+    ".amby/operation.lock",
+    ".amby/text-write.lock",
+    ".amby/history/.lock",
+    ".amby/sync/session.lock",
+];
 const RESTORE: &str = "Amby — восстановление / restore\n\nВыключите синхронизацию и закройте Amby. Скопируйте подпапку vault в НОВУЮ папку, не поверх рабочего хранилища. В новой папке переименуйте .amby/sync в .amby/sync-before-restore (если есть), чтобы не возобновлять прежнюю сессию автоматически. Затем откройте новую папку в Amby, проверьте заметки и подключите синхронизацию заново только после проверки. Исходную папку и эту копию сохраните.\n\nTurn sync off and close Amby. Copy the vault subfolder to a NEW folder, never over the working vault. In the new folder rename .amby/sync to .amby/sync-before-restore if present, to prevent automatic session resumption. Open the new folder in Amby, check your notes, then explicitly reconnect sync. Keep both the original folder and this backup.\n\nOnly a directory with manifest.json and without INCOMPLETE is a completed backup. Known SQLite databases are consistent online snapshots; their WAL/SHM files are not needed. Other files retain their original bytes. This copy is on the same disk unless you move it to another disk.\n";
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -243,6 +249,7 @@ fn private_dir(path: &Path) -> Result<(), SyncError> {
 
 fn ignored(vault: &Path, relative: &str) -> bool {
     relative == RECEIPT
+        || LOCK_FILES.contains(&relative)
         || DATABASES.iter().any(|db| {
             (relative == format!("{db}-wal") || relative == format!("{db}-shm"))
                 && vault.join(db).is_file()
