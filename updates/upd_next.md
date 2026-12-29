@@ -94,6 +94,8 @@
 
 - **Quieter vault switcher** — The button at the bottom of the file tree shows only the name of the vault, without the “Workspace” caption.
 
+- **Edges of panels in dark themes** — the side panels, the page with its tab, the dock and the settings panel have a visible outline, as in light themes.
+
 - **Edges of menus in dark themes** — context menus, popovers, dialogs and floating bars have a thin visible border, as in light themes.
 - **Hints of shortcuts** — both explanations stand above the list, and a refused shortcut is explained in its own row.
 

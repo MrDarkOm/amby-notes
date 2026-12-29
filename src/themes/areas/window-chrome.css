@@ -207,6 +207,24 @@ html[data-native-glass="true"] #root [data-slot="switch-thumb"] {
   z-index: 2;
 }
 
+/* The outline of the panels, the note surface, its active tab and the joined dock strip: one opaque
+   colour, so the pieces that overlap at the corners do not add up. In a dark theme the ordinary line
+   is as dark as the window frame around the panels and would not show. */
+:root {
+  --amby-panel-edge: color-mix(in srgb, var(--color-line) 80%, var(--color-editor-bg));
+}
+
+.dark {
+  --amby-panel-edge: color-mix(in oklch, var(--color-line-strong) 60%, var(--color-editor-bg));
+  --color-panel-line: var(--amby-panel-edge);
+}
+
+.amby-workspace-surface,
+.settings-section-panel,
+.amby-active-tab-surface {
+  border-color: var(--amby-panel-edge);
+}
+
 /* In split panes the first selected tab shares the pane's top-left border. */
 [data-pane-id]:has(> [data-pane-edge-aligned] > div:first-child > [data-active-tab]:first-child)
   .amby-workspace-surface {
@@ -256,7 +274,7 @@ html[data-keyboard-nav="true"] .amby-tab-item:focus-visible {
   background: radial-gradient(
     circle at 0 0,
     transparent calc(0.5rem - 0.75px),
-    color-mix(in srgb, var(--color-line) 80%, transparent) 0.5rem,
+    var(--amby-panel-edge) 0.5rem,
     var(--color-editor-bg) calc(0.5rem + 0.75px)
   );
 }
@@ -284,7 +302,7 @@ header
   background: radial-gradient(
     circle at 100% 0,
     transparent calc(0.5rem - 0.75px),
-    color-mix(in srgb, var(--color-line) 80%, transparent) 0.5rem,
+    var(--amby-panel-edge) 0.5rem,
     var(--color-editor-bg) calc(0.5rem + 0.75px)
   );
 }
@@ -345,7 +363,7 @@ html[data-native-glass="true"] .amby-active-tab-surface::after {
   --amby-dock-strip-notch: 0.6rem;
   /* The panel outline, carried around the joined strip. Opaque, so the corner under the strip can
      paint over the edges it replaces. */
-  --amby-dock-line: color-mix(in srgb, var(--color-line) 80%, var(--color-panel-bg));
+  --amby-dock-line: var(--amby-panel-edge);
   position: relative;
   align-self: stretch;
   /* The first section button lines up with the panel's header row. */
@@ -655,7 +673,7 @@ html[data-density="compact"] {
 .amby-panel-host {
   background: var(--color-panel-bg);
   /* The same outline as the note surface; the joined dock strip carries it on. */
-  border-color: color-mix(in srgb, var(--color-line) 80%, transparent);
+  border-color: var(--amby-panel-edge);
   box-shadow: var(--shadow-panel);
   /* Match the clipping radius to the surface so a shadow never reads as a
      square corner against the workspace background. */
