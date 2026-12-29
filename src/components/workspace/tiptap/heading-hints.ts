@@ -10,6 +10,7 @@ export function headingHintsPlugin(hints: ReadonlyMap<string, string>) {
     key: headingHintsKey,
     props: {
       decorations: (state) => {
+        if (hints.size === 0) return DecorationSet.empty
         const { doc } = state
         const pages = notePagesKey.getState(state)
         const decorations: Decoration[] = []

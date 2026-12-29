@@ -281,6 +281,37 @@ describe("Storage Modular Architecture & Contract Tests (WP-23)", () => {
       expect(full).not.toHaveBeenCalled()
     })
 
+    it("openNote runs single-note identity step before commands.openNote", async () => {
+      const order: string[] = []
+      const single = vi.spyOn(commands, "applyNoteIdMigration").mockImplementation(async () => {
+        order.push("migrate")
+        return { status: "ok", data: null }
+      })
+      const openSpy = vi.spyOn(commands, "openNote").mockImplementation(async () => {
+        order.push("open")
+        return {
+          status: "ok",
+          data: {
+            note: { content: "body", revision: "rev-1", source: "body" },
+            metadata: { created: 1, modified: 2, word_count: 1 },
+            properties: {
+              hasFrontmatter: false,
+              frontmatterStatus: "none",
+              bodyReadOnly: false,
+              properties: [],
+              parseError: null,
+              customProperties: [],
+            },
+          },
+        }
+      })
+      const result = await notesRepository.openNote("/vault", "note-ulid-2")
+      expect(order).toEqual(["migrate", "open"])
+      expect(single).toHaveBeenCalledWith("note-ulid-2")
+      expect(openSpy).toHaveBeenCalledWith("note-ulid-2", null)
+      expect(result.note.revision).toBe("rev-1")
+    })
+
     it("delegates readNote and writeNote to generated commands", async () => {
       const readSpy = vi.spyOn(commands, "readNote").mockResolvedValue({
         status: "ok",

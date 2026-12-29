@@ -1163,4 +1163,71 @@ mod tests {
 
         let _ = fs::remove_dir_all(vault);
     }
+
+    #[test]
+    fn open_note_matches_separate_reads_for_lf_crlf_bom_and_malformed() {
+        let vault =
+            std::env::temp_dir().join(format!("amby_open_note_parity_{}", ulid::Ulid::generate()));
+        fs::create_dir_all(&vault).expect("create vault");
+        let lf_id = "01ARZ3NDEKTSV4RRFFQ69G5FA1";
+        let crlf_id = "01ARZ3NDEKTSV4RRFFQ69G5FA2";
+        fs::write(
+            vault.join("LF.md"),
+            format!("---\namby-id: {lf_id}\ntags:\n  - a\n  - b\n---\n# LF\n\nhello\n"),
+        )
+        .expect("write LF note");
+        fs::write(
+            vault.join("CRLF.md"),
+            format!("\u{feff}---\r\namby-id: {crlf_id}\r\nstatus: Open\r\n---\r\n# CRLF\r\n\r\nline1\r\nline2\r\n"),
+        )
+        .expect("write CRLF note");
+        fs::write(vault.join("Bad.md"), "---\n: invalid: [\n---\nbody\n").expect("write bad note");
+
+        let conn = open_connection(&vault).expect("open index");
+        crate::index::sync_vault(&conn, &vault).expect("sync vault");
+
+        let mut ids = vec![lf_id.to_owned(), crlf_id.to_owned()];
+        let mut stmt = conn
+            .prepare("SELECT id FROM notes WHERE path LIKE '%Bad.md'")
+            .expect("prepare");
+        let bad_id: String = stmt.query_row([], |r| r.get(0)).expect("bad id");
+        drop(stmt);
+        ids.push(bad_id);
+
+        for id in ids {
+            let opened = super::open_note_with_reason(&conn, &vault, &id).expect("open_note");
+            let note = super::read_note_with_reason(&conn, &vault, &id).expect("read_note");
+            let meta = super::note_metadata(&conn, &vault, &id).expect("note_metadata");
+            let created = super::note_created_at(&conn, &id).expect("note_created_at");
+            let props = super::note_properties(&conn, &vault, &id).expect("note_properties");
+
+            assert_eq!(
+                opened.note.content, note.content,
+                "content mismatch for {id}"
+            );
+            assert_eq!(
+                opened.note.revision, note.revision,
+                "revision mismatch for {id}"
+            );
+            assert_eq!(opened.note.source, note.source, "source mismatch for {id}");
+            assert_eq!(
+                opened.metadata.created, created,
+                "created mismatch for {id}"
+            );
+            assert_eq!(
+                opened.metadata.modified, meta.modified,
+                "modified mismatch for {id}"
+            );
+            assert_eq!(
+                opened.metadata.word_count, meta.word_count,
+                "word_count mismatch for {id}"
+            );
+            assert_eq!(
+                serde_json::to_value(&opened.properties).expect("serialize opened props"),
+                serde_json::to_value(&props).expect("serialize separate props"),
+                "properties mismatch for {id}"
+            );
+        }
+        let _ = fs::remove_dir_all(vault);
+    }
 }

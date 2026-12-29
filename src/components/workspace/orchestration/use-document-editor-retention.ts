@@ -2,6 +2,7 @@ import * as React from "react"
 import { useNoteNoticesStore } from "../note-notices/use-note-notices-store"
 import { useDocStore } from "../use-doc-store"
 import { useVaultStore } from "../use-vault-store"
+import { clearParsedDocCache } from "../tiptap/parsed-doc-cache"
 import { DocumentEditorRetention } from "./document-editor-retention"
 
 export function useDocumentEditorRetention() {
@@ -11,6 +12,7 @@ export function useDocumentEditorRetention() {
     null,
   )
   if (holder.current?.generation !== generation) {
+    clearParsedDocCache()
     holder.current = { generation, retention: new DocumentEditorRetention() }
   }
   const { retention } = holder.current
