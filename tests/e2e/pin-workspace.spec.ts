@@ -71,6 +71,19 @@ test("the pinned workspace is a flat row across the foot of the panel", async ({
   expect((await metadata.boundingBox())!.y).toBeCloseTo(right.y, 0)
   const modified = page.getByText(ru.infoPanel.modified, { exact: true })
   expect((await modified.boundingBox())!.y).toBeLessThan(right.y)
+  // One line, risen above the details.
+  const metadataLine = page.locator('[data-panel-side="right"] [data-panel-foot-line]')
+  await expect(metadataLine).toHaveCount(1)
+  const type = page.getByText(ru.infoPanel.type, { exact: true })
+  expect((await metadataLine.boundingBox())!.y).toBeLessThan((await type.boundingBox())!.y)
+  // An identifier too long for the panel stays on one line and is whole in its tooltip.
+  const id = page.locator('[data-panel-side="right"] code')
+  const oneLine = (await id.boundingBox())!.height
+  await expect(id).not.toHaveAttribute("data-amby-tooltip")
+  await id.evaluate((element) => (element.parentElement!.style.width = "110px"))
+  await expect(id).toHaveAttribute("data-amby-tooltip", /Plan\.md$/)
+  expect((await id.boundingBox())!.height).toBeCloseTo(oneLine, 0)
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/meta-narrow.png` })
   await metadata.click()
   await expect(modified).toHaveCount(0)
   await button.click()

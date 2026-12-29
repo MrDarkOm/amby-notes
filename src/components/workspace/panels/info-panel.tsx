@@ -24,10 +24,25 @@ import { findTreeItem, formatModified } from "../workspace-tree-utils"
 import { AnimatePresence, motion } from "motion/react"
 import { motionTransitions } from "@/lib/motion-config"
 import { cn } from "@/lib/utils"
+import { useClipped } from "@/lib/use-clipped"
 import { Button } from "@/components/ui/button"
-import { PanelFoot, PanelFootLine, panelFootButtonClassName } from "./panel-foot"
+import { PanelFoot, panelFootButtonClassName } from "./panel-foot"
 import { InfoPanelBody } from "./info-panel-body"
 import { InfoPanelDatabaseView } from "./info-panel-database-view"
+
+/** The identifier on one line; in a narrow panel its end is cut and the tooltip has all of it. */
+function MetadataId({ id }: { id: string }) {
+  const [ref, clipped] = useClipped<HTMLElement>(id)
+  return (
+    <code
+      ref={ref}
+      data-amby-tooltip={clipped ? id : undefined}
+      className="min-w-0 flex-1 truncate text-right font-mono text-3xs leading-relaxed text-fg"
+    >
+      {id}
+    </code>
+  )
+}
 
 function MetadataSection({
   id,
@@ -58,49 +73,49 @@ function MetadataSection({
   return (
     <div className="shrink-0">
       {/* The details open above the row, which stays where it is. */}
-      <AnimatePresence initial={false}>
-        {open && (
-          <motion.div
-            id={contentId}
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={motionTransitions.enter}
-            className="overflow-hidden"
-          >
-            <PanelFootLine />
-            <div className="max-h-[40vh] overflow-y-auto px-5 py-1 text-3xs">
-              {[
-                [t("infoPanel.type"), type],
-                [t("infoPanel.created"), created || "—"],
-                [t("infoPanel.modified"), modified || "—"],
-              ].map(([label, value]) => (
-                <div key={label} className="flex items-start justify-between gap-3 px-1 py-2">
-                  <span className="text-fg-muted">{label}</span>
-                  <span className="min-w-0 max-w-[65%] wrap-break-word text-right text-fg">
-                    {value}
-                  </span>
+      <PanelFoot
+        above={
+          <AnimatePresence initial={false}>
+            {open && (
+              <motion.div
+                id={contentId}
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: "auto", opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={motionTransitions.enter}
+                className="overflow-hidden"
+              >
+                <div className="max-h-[40vh] overflow-y-auto px-5 py-1 text-3xs">
+                  {[
+                    [t("infoPanel.type"), type],
+                    [t("infoPanel.created"), created || "—"],
+                    [t("infoPanel.modified"), modified || "—"],
+                  ].map(([label, value]) => (
+                    <div key={label} className="flex items-start justify-between gap-3 px-1 py-2">
+                      <span className="text-fg-muted">{label}</span>
+                      <span className="min-w-0 max-w-[65%] wrap-break-word text-right text-fg">
+                        {value}
+                      </span>
+                    </div>
+                  ))}
+                  <div className="flex items-center gap-2 px-1 py-2">
+                    <span className="text-fg-muted">{t("infoPanel.id")}</span>
+                    <MetadataId id={id} />
+                    <IconButton
+                      size="icon-xs"
+                      label={t(copied ? "infoPanel.copied" : "infoPanel.copyId")}
+                      onClick={() => void copyId()}
+                      className="size-4"
+                    >
+                      {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
+                    </IconButton>
+                  </div>
                 </div>
-              ))}
-              <div className="flex items-start gap-2 px-1 py-2">
-                <span className="text-fg-muted">{t("infoPanel.id")}</span>
-                <code className="min-w-0 flex-1 break-all text-right font-mono text-3xs leading-relaxed text-fg">
-                  {id}
-                </code>
-                <IconButton
-                  size="icon-xs"
-                  label={t(copied ? "infoPanel.copied" : "infoPanel.copyId")}
-                  onClick={() => void copyId()}
-                  className="size-4"
-                >
-                  {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
-                </IconButton>
-              </div>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-      <PanelFoot>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        }
+      >
         {/* The same row as the pinned workspace at the foot of the left panel. */}
         <Button
           variant="ghost"
