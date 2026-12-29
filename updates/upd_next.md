@@ -95,7 +95,7 @@
 - **Quieter vault switcher** — The button at the bottom of the file tree shows only the name of the vault, without the “Workspace” caption.
 
 - **Menus stay in the window** — the panels of the text and picture toolbars, the icon pickers of a folder, a database and a property, and the canvas menus open upwards when there is no room below, move away from the side edges, and scroll when neither side is tall enough.
-- **Floating bars in the page colour** — the bar at the foot of a page, the canvas tools and its map use the background of the page instead of a lighter one.
+- **Floating bars in the window colour** — the bar at the foot of a page, the canvas tools and its map use the background of the window around the panels.
 
 - **Emoji scrolling in menus** — the wheel scrolls the emoji grid opened from a context menu; the open menu used to cancel it.
 

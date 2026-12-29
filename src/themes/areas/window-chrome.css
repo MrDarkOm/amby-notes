@@ -101,6 +101,17 @@ html[data-native-glass="true"] #root [class*="backdrop-blur"][class*="bg-surface
   backdrop-filter: var(--glass-filter);
 }
 
+/* The bars floating over a page are drawn in the colour of the window frame, as dense as the cards. */
+html[data-native-glass="true"] #root [class*="backdrop-blur"][class~="bg-surface"] {
+  background-color: color-mix(
+    in oklch,
+    var(--glass-surface-base) var(--glass-overlay-mix),
+    transparent
+  );
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+}
+
 /* In a narrow window the pinned panel floats over the page, not over the window material: the
    panel share would leave the page text showing through its list. The panel and its rail take one
    nearly opaque coat, readable where no blur renders over the material. */

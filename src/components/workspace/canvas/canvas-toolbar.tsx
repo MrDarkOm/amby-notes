@@ -312,7 +312,7 @@ export function CanvasObjectsToolbar({
   const { t } = useTranslation()
 
   return (
-    <div className="absolute bottom-2 left-4 z-10 flex max-w-[calc(100%-18rem)] min-w-18 flex-wrap items-center gap-1 rounded-xl border border-line/80 bg-editor-bg/95 p-1 shadow-2 backdrop-blur-md">
+    <div className="absolute bottom-2 left-4 z-10 flex max-w-[calc(100%-18rem)] min-w-18 flex-wrap items-center gap-1 rounded-xl border border-line/80 bg-surface p-1 shadow-2 backdrop-blur-md">
       {/* Group 1: Cursor, Hand, Brush */}
       <ToolbarButton
         title={t("canvas.modeSelect")}
@@ -435,7 +435,7 @@ export function CanvasAreaControls({
   return (
     <div className="absolute bottom-3 right-3 z-10 flex items-center select-none">
       {/* Consolidated Area Controls Block */}
-      <div className="flex items-center gap-0.5 rounded-xl border border-line/80 bg-editor-bg/95 p-1 shadow-2 backdrop-blur-md">
+      <div className="flex items-center gap-0.5 rounded-xl border border-line/80 bg-surface p-1 shadow-2 backdrop-blur-md">
         <ToolbarButton title={t("canvas.zoomOut")} onClick={onZoomOut}>
           <ZoomOut className="size-3.5" />
         </ToolbarButton>
@@ -710,7 +710,7 @@ export function CanvasSelectionBar({
   return (
     <div
       className={cn(
-        "absolute z-20 flex items-center gap-1.5 rounded-xl border border-line/80 bg-editor-bg/95 p-1.5 shadow-4 backdrop-blur-md",
+        "absolute z-20 flex items-center gap-1.5 rounded-xl border border-line/80 bg-surface p-1.5 shadow-4 backdrop-blur-md",
         !anchor && "bottom-14 left-4",
       )}
       style={anchor ? { left: anchor.x, top: anchor.y, transform: "translateX(-50%)" } : undefined}

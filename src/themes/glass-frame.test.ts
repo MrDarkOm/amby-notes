@@ -42,4 +42,11 @@ describe("native glass floating panel", () => {
     expect(blur?.selector).toContain(".amby-panel-host")
     expect(blur?.body).toContain("-webkit-backdrop-filter: var(--glass-filter)")
   })
+
+  it("keeps the bars over a page dense and blurred in the colour of the frame", () => {
+    const bar = rules.find(({ selector }) => selector.includes('[class~="bg-surface"]'))
+    expect(bar?.selector).toContain('[class*="backdrop-blur"]')
+    expect(bar?.body).toContain("var(--glass-surface-base) var(--glass-overlay-mix)")
+    expect(bar?.body).toContain("-webkit-backdrop-filter: var(--glass-filter)")
+  })
 })
