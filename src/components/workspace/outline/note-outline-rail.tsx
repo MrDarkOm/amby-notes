@@ -95,7 +95,7 @@ export function NoteOutlineRail({
     <div
       ref={rootRef}
       data-note-outline
-      className="absolute top-1/2 right-4 z-10 flex max-h-[70%] -translate-y-1/2 flex-col"
+      className="absolute top-8 right-7 z-10 flex max-h-[70%] flex-col"
       onPointerEnter={(event) => event.pointerType === "mouse" && show()}
       onPointerLeave={(event) => {
         if (event.pointerType !== "mouse") return
@@ -152,8 +152,8 @@ export function NoteOutlineRail({
         })}
       </Button>
       {open && (
-        // Centred on the dashes, over the note.
-        <div className="absolute top-1/2 right-0 -translate-y-1/2">
+        // From the first dash down, over the note.
+        <div className="absolute top-0 right-0">
           <motion.div
             initial={floatingSurfaceInitial}
             animate={floatingSurfaceAnimate}
