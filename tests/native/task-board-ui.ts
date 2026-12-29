@@ -121,7 +121,7 @@ async function scenario() {
     `the column names are real words, not ${names.join("|")}`,
   )
   click(await waitFor("the Create button", () => query('[data-help-target="create"]')))
-  await waitFor("the New dialog", () => query('[role="dialog"] [data-new-item="database"]'))
+  await waitFor("the Create menu", () => query('[role="menu"] [data-new-item="database"]'))
   await shot("new-dialog")
   click(query('[data-new-item="database"]')!)
   const kinds = await waitFor("the kind list", () => query('[role="radiogroup"]'))

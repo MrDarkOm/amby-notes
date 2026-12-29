@@ -94,6 +94,8 @@
 
 - **Quieter vault switcher** — The button at the bottom of the file tree shows only the name of the vault, without the “Workspace” caption.
 
+- **Create menu** — “Create” in the file panel and in the window header opens a short menu instead of a window full of tiles. Templates are in a submenu, and so is what each plugin adds.
+
 - **Reset a preset** — “Reset preset…” in the preset menu of the dock and in Settings → Modules puts the running preset back to Minimal, Standard or Writer: the layout only, or the layout and the modules. With the layout only, the modules stay on; Minimal then hides the buttons of the built-in modules, never those of plugins.
 
 - **Help and notifications on the right** — In the standard layout these two buttons now stand at the bottom of the right dock. A layout you already have stays as it is until you reset it.

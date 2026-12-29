@@ -91,7 +91,7 @@ import {
 } from "../tree-type-filter"
 import { useSettingsStore } from "../use-settings-store"
 import { useViewStateStore } from "../use-view-state-store"
-import { NewItemModal } from "../new-item-modal"
+import { NewItemMenu } from "../new-item-modal"
 import { DatabaseKindList } from "../database-kind-list"
 import { nameAfterKindChange } from "../database-kinds"
 import { useNoteModulesStore } from "../note-modules/note-modules-store"
@@ -260,7 +260,6 @@ export function FilesPanel(props: PanelRenderProps) {
   // A shell that cannot create a kind (the phone) passes no handler for it.
   const canCreateDatabase =
     Boolean(onNewDatabase) && Boolean(databaseRuntimeEnabled ?? canCreateDatabaseLayer)
-  const [newItemModalOpen, setNewItemModalOpen] = React.useState(false)
   const templatesEnabled = useNoteModulesStore((state) => state.templatesEnabled)
   const showTemplateDialog = useNoteModulesStore((state) => state.show)
   const openDaily = useNoteModulesStore((state) => state.openDaily)
@@ -445,12 +444,12 @@ export function FilesPanel(props: PanelRenderProps) {
         : undefined,
   })
 
-  function handleNewButtonClick() {
+  function handleBeforeCreateMenuOpen(): boolean {
     if (!vault) {
       onOpenVault()
-      return
+      return false
     }
-    setNewItemModalOpen(true)
+    return true
   }
 
   // Stable, so the memoized tree is not re-rendered when a section of the panel folds.
@@ -1059,15 +1058,31 @@ export function FilesPanel(props: PanelRenderProps) {
       {(createButtonShown || workspaceSwitcher) && (
         <div className="mt-auto shrink-0 p-3">
           {createButtonShown && (
-            <Button
-              data-help-target="create"
-              className="w-full gap-2 border border-fg/10 bg-fg/10 font-medium text-fg shadow-1 hover:bg-fg/15 hover:shadow-2 active:shadow-1 focus-visible:ring-1 focus-visible:ring-fg/20"
-              whileTap={{ y: 1, scale: 0.99 }}
-              onClick={handleNewButtonClick}
+            <NewItemMenu
+              side="top"
+              align="start"
+              onBeforeOpen={handleBeforeCreateMenuOpen}
+              onCreateNote={() => onNewFile?.(null)}
+              onCreateFolder={() => onNewFolder?.(null)}
+              onCreateCanvas={() => onNewCanvas?.(null)}
+              onCreateSketch={() => onNewSketch?.(null)}
+              onCreateDatabase={handleNewDatabaseClick}
+              onCreateFromTemplate={
+                templatesEnabled ? (tpl) => showTemplateDialog(null, tpl) : undefined
+              }
+              onCreateDaily={openDaily ?? undefined}
+              canCreateDatabase={canCreateDatabase}
+              canvasEnabled={canvasEnabled && Boolean(onNewCanvas)}
+              sketchEnabled={sketchEnabled && Boolean(onNewSketch)}
             >
-              <SquarePen className="size-4" />
-              {t("filesPanel.create")}
-            </Button>
+              <Button
+                data-help-target="create"
+                className="w-full gap-2 border border-fg/10 bg-fg/10 font-medium text-fg shadow-1 hover:bg-fg/15 hover:shadow-2 active:shadow-1 focus-visible:ring-1 focus-visible:ring-fg/20"
+              >
+                <SquarePen className="size-4" />
+                {t("filesPanel.create")}
+              </Button>
+            </NewItemMenu>
           )}
           {workspaceSwitcher && (
             <div className={createButtonShown ? "mt-2" : undefined} data-workspace-switcher="">
@@ -1076,21 +1091,6 @@ export function FilesPanel(props: PanelRenderProps) {
           )}
         </div>
       )}
-
-      <NewItemModal
-        open={newItemModalOpen}
-        onClose={() => setNewItemModalOpen(false)}
-        onCreateNote={() => onNewFile?.(null)}
-        onCreateFolder={() => onNewFolder?.(null)}
-        onCreateCanvas={() => onNewCanvas?.(null)}
-        onCreateSketch={() => onNewSketch?.(null)}
-        onCreateDatabase={handleNewDatabaseClick}
-        onCreateFromTemplate={templatesEnabled ? () => showTemplateDialog(null) : undefined}
-        onCreateDaily={openDaily ?? undefined}
-        canCreateDatabase={canCreateDatabase}
-        canvasEnabled={canvasEnabled && Boolean(onNewCanvas)}
-        sketchEnabled={sketchEnabled && Boolean(onNewSketch)}
-      />
 
       <Dialog open={databaseDialogOpen} onOpenChange={setDatabaseDialogOpen}>
         <DialogContent className="max-w-sm border-line bg-surface text-fg">

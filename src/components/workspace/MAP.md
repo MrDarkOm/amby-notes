@@ -75,7 +75,7 @@ Where things are. How they work, the rules and the traps: [details](details/MAP.
 
 **Dialogs and create menus**
 
-- [new-item-modal.tsx](new-item-modal.tsx), [delete-confirmation-dialog.tsx](delete-confirmation-dialog.tsx), [hold-input-outside-dialog.ts](hold-input-outside-dialog.ts) — New item, deletion, focus of a dialog that opens by itself
+- [new-item-modal.tsx](new-item-modal.tsx), [delete-confirmation-dialog.tsx](delete-confirmation-dialog.tsx), [hold-input-outside-dialog.ts](hold-input-outside-dialog.ts) — Create menu (and its dialog without a button), deletion, focus of a dialog that opens by itself
 - [database-kinds.ts](database-kinds.ts), [database-kind-list.tsx](database-kind-list.tsx) — What a new database starts as
 - [context-menu-guard.ts](context-menu-guard.ts), [manual-download-link.tsx](manual-download-link.tsx) — System context menu, manual download
 

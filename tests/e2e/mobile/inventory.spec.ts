@@ -42,12 +42,12 @@ test("the Files panel offers no canvas or sketch creation on the phone", async (
   const panel = await openLeftPanel(page)
 
   await panel.getByRole("button", { name: ru.filesPanel.create }).tap()
-  const modal = page.getByRole("dialog", { name: ru.newItem.title })
-  await expect(modal.getByText(ru.newItem.folder, { exact: true })).toBeVisible()
-  await expect(modal.getByText(ru.newItem.canvas, { exact: true })).toHaveCount(0)
-  await expect(modal.getByText(ru.newItem.sketch, { exact: true })).toHaveCount(0)
+  const createMenu = page.getByRole("menu", { name: ru.filesPanel.create })
+  await expect(createMenu.getByText(ru.newItem.folder, { exact: true })).toBeVisible()
+  await expect(createMenu.getByText(ru.newItem.canvas, { exact: true })).toHaveCount(0)
+  await expect(createMenu.getByText(ru.newItem.sketch, { exact: true })).toHaveCount(0)
   await page.keyboard.press("Escape")
-  await expect(modal).toHaveCount(0)
+  await expect(createMenu).toHaveCount(0)
 
   await panel.getByRole("treeitem", { name: "Plan" }).dispatchEvent("contextmenu")
   const menu = page.getByRole("menu")

@@ -7,14 +7,7 @@ import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { motion, type MotionStyle, type MotionValue } from "motion/react"
 import {
-  Calendar,
   ChevronDown,
-  Database,
-  FileText,
-  Files,
-  FolderPlus,
-  LayoutGrid,
-  PenLine,
   SquarePen,
   FolderOpen,
   Maximize2,
@@ -60,10 +53,9 @@ import {
   ContextMenu,
   ContextMenuCheckboxItem,
   ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu"
+import { NewItemMenu } from "./new-item-modal"
 import { PaneTabs } from "./tabs/pane-tabs"
 import { TabsMenu } from "./tabs/tabs-menu"
 import { TabsMenuButton } from "./tabs/tabs-menu-button"
@@ -186,6 +178,7 @@ export function HeaderTabs({
 }: HeaderTabsProps) {
   const { t } = useTranslation()
   const templatesEnabled = useNoteModulesStore((state) => state.templatesEnabled)
+  const showTemplateDialog = useNoteModulesStore((state) => state.show)
   const openDaily = useNoteModulesStore((state) => state.openDaily)
   const canCreateCanvas = createMenuCapabilities?.canvasEnabled ?? true
   const canCreateSketch = createMenuCapabilities?.sketchEnabled ?? true
@@ -450,82 +443,39 @@ export function HeaderTabs({
             marginLeft: controlsSide === "left" ? MACOS_LEFT_TOGGLE_CLEARANCE : 0,
           }}
         >
-          <ContextMenu>
-            <ContextMenuTrigger asChild>
-              <MotionIconButton
-                size="icon-sm"
-                label={t("filesPanel.create")}
-                onMouseDown={(e) => e.stopPropagation()}
-                onClick={() => {
-                  usePanelSectionsStore.getState().requestCreate("dialog")
-                }}
-              >
-                <SquarePen className="size-4" />
-              </MotionIconButton>
-            </ContextMenuTrigger>
-            <ContextMenuContent className="w-56 border-line bg-surface-overlay text-fg">
-              <ContextMenuItem
-                className="flex items-center gap-2 text-ui"
-                onSelect={() => usePanelSectionsStore.getState().requestCreate("note")}
-              >
-                <FileText className="size-3.5 text-fg-muted" />
-                {t("newItem.note")}
-              </ContextMenuItem>
-              {templatesEnabled && (
-                <ContextMenuItem
-                  className="flex items-center gap-2 text-ui"
-                  onSelect={() => usePanelSectionsStore.getState().requestCreate("template")}
-                >
-                  <Files className="size-3.5 text-fg-muted" />
-                  {t("newItem.template")}
-                </ContextMenuItem>
-              )}
-              {openDaily && (
-                <ContextMenuItem
-                  className="flex items-center gap-2 text-ui"
-                  onSelect={() => usePanelSectionsStore.getState().requestCreate("daily")}
-                >
-                  <Calendar className="size-3.5 text-fg-muted" />
-                  {t("newItem.daily")}
-                </ContextMenuItem>
-              )}
-              <ContextMenuSeparator />
-              <ContextMenuItem
-                className="flex items-center gap-2 text-ui"
-                onSelect={() => usePanelSectionsStore.getState().requestCreate("folder")}
-              >
-                <FolderPlus className="size-3.5 text-fg-muted" />
-                {t("newItem.folder")}
-              </ContextMenuItem>
-              {canCreateCanvas && (
-                <ContextMenuItem
-                  className="flex items-center gap-2 text-ui"
-                  onSelect={() => usePanelSectionsStore.getState().requestCreate("canvas")}
-                >
-                  <LayoutGrid className="size-3.5 text-fg-muted" />
-                  {t("newItem.canvas")}
-                </ContextMenuItem>
-              )}
-              {canCreateSketch && (
-                <ContextMenuItem
-                  className="flex items-center gap-2 text-ui"
-                  onSelect={() => usePanelSectionsStore.getState().requestCreate("sketch")}
-                >
-                  <PenLine className="size-3.5 text-fg-muted" />
-                  {t("newItem.sketch")}
-                </ContextMenuItem>
-              )}
-              {canCreateDatabase && (
-                <ContextMenuItem
-                  className="flex items-center gap-2 text-ui"
-                  onSelect={() => usePanelSectionsStore.getState().requestCreate("database")}
-                >
-                  <Database className="size-3.5 text-fg-muted" />
-                  {t("newItem.database")}
-                </ContextMenuItem>
-              )}
-            </ContextMenuContent>
-          </ContextMenu>
+          <NewItemMenu
+            side="bottom"
+            align="start"
+            onBeforeOpen={() => {
+              if (!currentVaultPath) {
+                usePanelSectionsStore.getState().requestCreate("dialog")
+                return false
+              }
+              return true
+            }}
+            onCreateNote={() => usePanelSectionsStore.getState().requestCreate("note")}
+            onCreateFolder={() => usePanelSectionsStore.getState().requestCreate("folder")}
+            onCreateCanvas={() => usePanelSectionsStore.getState().requestCreate("canvas")}
+            onCreateSketch={() => usePanelSectionsStore.getState().requestCreate("sketch")}
+            onCreateDatabase={() => usePanelSectionsStore.getState().requestCreate("database")}
+            onCreateFromTemplate={
+              templatesEnabled ? (tpl) => showTemplateDialog(null, tpl) : undefined
+            }
+            onCreateDaily={
+              openDaily ? () => usePanelSectionsStore.getState().requestCreate("daily") : undefined
+            }
+            canCreateDatabase={canCreateDatabase}
+            canvasEnabled={canCreateCanvas}
+            sketchEnabled={canCreateSketch}
+          >
+            <MotionIconButton
+              size="icon-sm"
+              label={t("filesPanel.create")}
+              onMouseDown={(e) => e.stopPropagation()}
+            >
+              <SquarePen className="size-4" />
+            </MotionIconButton>
+          </NewItemMenu>
         </div>
         <div
           className="flex min-w-0 flex-1 items-center overflow-hidden pl-1"
