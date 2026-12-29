@@ -61,6 +61,8 @@
 
 @layer components {
   .settings-row {
+    /* The height of a row with a select and its divider: a switch or a slider takes no less. */
+    min-height: 3.5625rem;
     padding-block: 0.75rem;
   }
 }

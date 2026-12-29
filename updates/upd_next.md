@@ -96,6 +96,8 @@
 
 - **Emoji scrolling in menus** — the wheel scrolls the emoji grid opened from a context menu; the open menu used to cancel it.
 
+- **Quieter settings** — a description stays under a setting only where it warns (deletion, reset, mobile data, update channels) or says what to enter; those that repeated the name are gone. Rows share one minimum height.
+
 - **Auto-reveal in the view options** — "Auto-reveal current file" has its icon and a check mark on the right, as in the context menu of the tree; shorter names in Russian and Ukrainian.
 
 - **Pinned workspace** — a switch in Settings → Interface keeps the workspace at the bottom left in every section, on the panel itself under a dividing line instead of in a frame. A file panel docked on the right has its own switch, "Show the workspace", in the panel's settings. The list of workspaces opens at the pointer, as the context menus do. The Create button at the foot of the file panel is off until it is turned on in the panel's settings; Create stays in the window header. The metadata of a note is the same kind of row at the foot of the right panel, and opens upwards. Both rows are highlighted as the rows of the file tree are. A long ID stays on one line, whole in its tooltip.

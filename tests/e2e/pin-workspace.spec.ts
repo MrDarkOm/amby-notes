@@ -18,6 +18,13 @@ test("the pinned workspace is a flat row across the foot of the panel", async ({
   const dialog = page.getByRole("dialog")
   await dialog.getByRole("tab", { name: ru.settings.groups.interface }).click()
   const pin = dialog.getByRole("switch", { name: ru.settings.interface.pinWorkspace })
+  // Rows are equally high whatever control they hold.
+  const heights = await dialog
+    .getByRole("tabpanel")
+    .locator(".settings-row")
+    .evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().height))
+  expect(heights.length).toBeGreaterThan(5)
+  expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(1)
   const pinLabel = dialog.getByText(ru.settings.interface.pinWorkspace, { exact: true })
   const middleOf = async (target: Locator) => {
     const box = (await target.boundingBox())!

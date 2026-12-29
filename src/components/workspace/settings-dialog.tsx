@@ -542,7 +542,7 @@ export function SettingsDialog({
                       max={TOOLTIP_OFF}
                       step={TOOLTIP_DELAY_STEP}
                       bigStep={500}
-                      valueClassName="w-24 text-left"
+                      valueClassName="w-24 text-right"
                       format={(ms) =>
                         ms >= TOOLTIP_OFF
                           ? t("settings.interface.tooltipDisabled")
