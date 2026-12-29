@@ -345,6 +345,7 @@ export const zhCN = {
       },
     },
     shortcuts: {
+      description: "选择命令旁的快捷键，然后按下新的组合键。不允许重复的快捷键。",
       recording: "请按下快捷键…",
       recordingHint: "按 Escape 取消录制。字母键需要搭配修饰键；F1–F12 可单独使用。",
       change: "更改“{{action}}”的快捷键",

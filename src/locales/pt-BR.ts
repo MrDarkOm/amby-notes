@@ -365,6 +365,8 @@ export const ptBR = {
       },
     },
     shortcuts: {
+      description:
+        "Selecione o atalho ao lado de um comando e pressione uma nova combinação. Atalhos duplicados não são permitidos.",
       recording: "Pressione um atalho…",
       recordingHint:
         "Pressione Escape para cancelar a gravação. Teclas de letra exigem um modificador; F1–F12 podem ser usadas sozinhas.",

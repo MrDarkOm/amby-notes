@@ -368,6 +368,8 @@ export const de = {
       },
     },
     shortcuts: {
+      description:
+        "Wählen Sie das Kürzel neben einem Befehl aus und drücken Sie dann eine neue Tastenkombination. Doppelte Kürzel sind nicht erlaubt.",
       recording: "Kürzel drücken…",
       recordingHint:
         "Drücken Sie Escape, um die Aufnahme abzubrechen. Buchstabentasten benötigen eine Modifikatortaste; F1–F12 können allein verwendet werden.",

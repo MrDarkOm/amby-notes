@@ -42,6 +42,9 @@ it("does not let the app and a plugin share keys", () => {
   const app = button(new RegExp(i18n.t("settings.shortcuts.search")))
   fireEvent.click(app)
   fireEvent.keyDown(app, { key: "D", code: "KeyD", ctrlKey: true, shiftKey: true })
-  expect(screen.getByRole("alert").textContent).toContain("me.voice: Record")
+  // In the row the keys were for: the list is long, and its head may be out of sight.
+  const alert = screen.getByRole("alert")
+  expect(alert.textContent).toContain("me.voice: Record")
+  expect(alert.parentElement!.parentElement!.contains(app)).toBe(true)
   expect(useSettingsStore.getState().prefs.shortcuts.search).toBe(DEFAULT_PREFS.shortcuts.search)
 })

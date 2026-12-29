@@ -155,3 +155,24 @@
   pointer-events: none;
   user-select: none;
 }
+
+/* The ordinary line colour of a dark theme is as dark as a floating layer and vanishes on it: menus,
+   popovers, dialogs and the bars over a page get a lighter edge. Light themes show theirs already. */
+.dark
+  :is(
+    [data-slot="dialog-content"],
+    [data-slot="popover-content"],
+    [data-slot="menu-surface"],
+    [data-slot="dropdown-menu-content"],
+    [data-slot="dropdown-menu-sub-content"],
+    [data-slot="context-menu-content"],
+    [data-slot="context-menu-sub-content"],
+    [data-slot="select-content"],
+    .amby-emoji-picker-panel,
+    .amby-block-panel,
+    .amby-turn-into-menu,
+    [class*="bg-surface-overlay"]:is([class~="border-line"], [class~="border-line/80"]),
+    [class*="backdrop-blur"][class~="border-line/80"]
+  ) {
+  border-color: color-mix(in oklch, var(--color-line-strong) 70%, transparent);
+}

@@ -369,6 +369,8 @@ export const es = {
       },
     },
     shortcuts: {
+      description:
+        "Selecciona el atajo junto a un comando y pulsa una nueva combinación. No se permiten atajos duplicados.",
       recording: "Pulsa un atajo…",
       recordingHint:
         "Pulsa Escape para cancelar la grabación. Las teclas de letras requieren un modificador; F1–F12 se pueden usar solas.",

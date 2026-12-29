@@ -362,6 +362,8 @@ export const pl = {
       },
     },
     shortcuts: {
+      description:
+        "Wybierz skrót obok polecenia, a następnie naciśnij nową kombinację. Zduplikowane skróty są niedozwolone.",
       recording: "Naciśnij skrót…",
       recordingHint:
         "Naciśnij Escape, aby anulować nagrywanie. Klawisze liter wymagają modyfikatora; F1–F12 można użyć samodzielnie.",

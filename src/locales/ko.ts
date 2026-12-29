@@ -354,6 +354,8 @@ export const ko = {
       },
     },
     shortcuts: {
+      description:
+        "명령 옆의 단축키를 선택한 뒤 새 조합을 누르세요. 중복된 단축키는 허용되지 않습니다.",
       recording: "단축키를 누르세요…",
       recordingHint:
         "Escape를 누르면 기록이 취소됩니다. 문자 키는 보조 키와 함께 눌러야 하며, F1–F12는 단독으로 사용할 수 있습니다.",

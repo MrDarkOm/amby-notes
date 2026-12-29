@@ -354,6 +354,8 @@ export const en = {
       },
     },
     shortcuts: {
+      description:
+        "Select the shortcut beside a command, then press a new combination. Duplicate shortcuts are not allowed.",
       recording: "Press a shortcut…",
       recordingHint:
         "Press Escape to cancel recording. Letter keys require a modifier; F1–F12 can be used alone.",

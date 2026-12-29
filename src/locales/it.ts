@@ -363,6 +363,8 @@ export const it = {
       },
     },
     shortcuts: {
+      description:
+        "Seleziona la scorciatoia accanto a un comando, poi premi una nuova combinazione. Non sono ammesse scorciatoie duplicate.",
       recording: "Premi una scorciatoia…",
       recordingHint:
         "Premi Escape per annullare la registrazione. I tasti lettera richiedono un modificatore; F1–F12 possono essere usati da soli.",

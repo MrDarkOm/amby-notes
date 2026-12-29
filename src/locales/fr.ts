@@ -370,6 +370,8 @@ export const fr = {
       },
     },
     shortcuts: {
+      description:
+        "Sélectionnez le raccourci à côté d’une commande, puis appuyez sur une nouvelle combinaison. Les raccourcis en double ne sont pas autorisés.",
       recording: "Appuyez sur un raccourci…",
       recordingHint:
         "Appuyez sur Échap pour annuler l’enregistrement. Les touches de lettre nécessitent un modificateur ; F1–F12 peuvent s’utiliser seules.",

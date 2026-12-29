@@ -358,6 +358,8 @@ export const tr = {
       },
     },
     shortcuts: {
+      description:
+        "Bir komutun yanındaki kısayolu seçin, sonra yeni bir tuş birleşimine basın. Aynı kısayol iki kez atanamaz.",
       recording: "Bir kısayola basın…",
       recordingHint:
         "Kaydı iptal etmek için Escape'e basın. Harf tuşları bir değiştirici tuş gerektirir; F1–F12 tek başına kullanılabilir.",

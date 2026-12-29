@@ -30,7 +30,8 @@ export function ShortcutsTab() {
   const setPrefs = useSettingsStore((state) => state.setPrefs)
   const pluginCommands = usePluginCommands()
   const [recording, setRecording] = React.useState<string | null>(null)
-  const [message, setMessage] = React.useState<string | null>(null)
+  // Why the last keys were refused, shown in the row they were for.
+  const [message, setMessage] = React.useState<{ id: string; text: string } | null>(null)
 
   const appRows: ShortcutRow[] = SHORTCUT_DEFINITIONS.map(({ id, labelKey, defaultBinding }) => {
     const save = (binding: string) => void setPrefs({ shortcuts: { ...shortcuts, [id]: binding } })
@@ -62,7 +63,7 @@ export function ShortcutsTab() {
       (row) => row.id !== id && row.binding === binding,
     )
     if (conflict) {
-      setMessage(t("settings.shortcuts.conflict", { action: conflict.label }))
+      setMessage({ id, text: t("settings.shortcuts.conflict", { action: conflict.label }) })
       return
     }
     setMessage(null)
@@ -74,7 +75,14 @@ export function ShortcutsTab() {
     const isRecording = recording === row.id
     return (
       <div key={row.id} className="flex min-h-14 items-center justify-between gap-4 px-3 py-2.5">
-        <span className="min-w-0 text-ui text-fg">{row.label}</span>
+        <div className="min-w-0 text-ui text-fg">
+          {row.label}
+          {message?.id === row.id && (
+            <p role="alert" className="mt-0.5 text-2xs text-danger">
+              {message.text}
+            </p>
+          )}
+        </div>
         <div className="flex w-42 min-w-0 shrink-0 items-center gap-1.5">
           <Button
             variant={null}
@@ -101,7 +109,7 @@ export function ShortcutsTab() {
               const result = shortcutFromEvent(event)
               if (result.status === "modifier-only") return
               if (result.status === "needs-modifier") {
-                setMessage(t("settings.shortcuts.needsModifier"))
+                setMessage({ id: row.id, text: t("settings.shortcuts.needsModifier") })
                 return
               }
               updateShortcut(row.id, result.binding, row.save)
@@ -137,7 +145,11 @@ export function ShortcutsTab() {
 
   return (
     <div className="flex flex-col gap-4 py-1">
-      <div className="flex justify-end">
+      <div className="flex items-start justify-between gap-4">
+        <div className="max-w-2xl space-y-1 text-xs/[inherit] text-fg-muted">
+          <p>{t("settings.shortcuts.description")}</p>
+          <p>{t("settings.shortcuts.recordingHint")}</p>
+        </div>
         <Button
           type="button"
           variant="outline"
@@ -165,13 +177,6 @@ export function ShortcutsTab() {
           </div>
         </section>
       )}
-
-      <p
-        role={message ? "alert" : undefined}
-        className={cn("min-h-5 text-xs/[inherit]", message ? "text-danger" : "text-fg-muted")}
-      >
-        {message ?? t("settings.shortcuts.recordingHint")}
-      </p>
     </div>
   )
 }
