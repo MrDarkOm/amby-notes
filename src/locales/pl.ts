@@ -2212,7 +2212,6 @@ export const pl = {
     saveFailed: "Nie udało się zapisać właściwości. Spróbuj ponownie.",
     changedElsewhere:
       "Ta właściwość została zmieniona na innym komputerze. Panel został zaktualizowany, powtórz swoją zmianę.",
-    addFirstProperty: "Brak właściwości, dodaj właściwość",
     type: "Typ",
     modified: "Zmieniono",
     copyId: "Kopiuj ID",

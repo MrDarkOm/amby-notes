@@ -2160,7 +2160,6 @@ export const en = {
     saveFailed: "Could not save the property. Please try again.",
     changedElsewhere:
       "This property was changed on another computer. The panel is updated, please repeat your edit.",
-    addFirstProperty: "No properties yet, add a property",
     type: "Type",
     modified: "Modified",
     copyId: "Copy ID",

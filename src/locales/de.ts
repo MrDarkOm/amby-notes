@@ -2244,7 +2244,6 @@ export const de = {
     saveFailed: "Die Eigenschaft konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.",
     changedElsewhere:
       "Diese Eigenschaft wurde auf einem anderen Computer geändert. Der Bereich ist aktualisiert, bitte wiederholen Sie Ihre Änderung.",
-    addFirstProperty: "Noch keine Eigenschaften, fügen Sie eine hinzu",
     type: "Typ",
     modified: "Geändert",
     copyId: "ID kopieren",

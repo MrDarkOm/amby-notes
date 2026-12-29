@@ -2233,7 +2233,6 @@ export const fr = {
     saveFailed: "Impossible d’enregistrer la propriété. Veuillez réessayer.",
     changedElsewhere:
       "Cette propriété a été modifiée sur un autre ordinateur. Le panneau est à jour, veuillez refaire votre modification.",
-    addFirstProperty: "Aucune propriété pour l’instant, ajoutez-en une",
     type: "Type",
     modified: "Modifiée",
     copyId: "Copier l’ID",

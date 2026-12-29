@@ -39,7 +39,7 @@ Where things are. How they work, the rules and the traps: [details](details/MAP.
 - [common/](common/) — Snapshot reader of the archive and the history, note picker, toolbar button, Markdown of a card
 - [graph/](graph/) — Graph: module, settings, saved layout
 - [history/](history/) — History: model, preview, module
-- [outline/](outline/) — Headings of a note and the outline
+- [outline/](outline/) — Headings of a note and the outline (a rail in the note; a list in the info sheet on a phone)
 - [tags/](tags/), [links/](links/), [favorites/](favorites/), [modules/](modules/) — Modules of tags, links and favorites; choice of a starting set
 - [note-modules/](note-modules/) — Templates and daily notes: dialogs, settings, store
 - [plugins/](plugins/) — Workspace side of the plugin API and the built-in modules

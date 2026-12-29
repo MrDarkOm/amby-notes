@@ -302,7 +302,7 @@ export function InfoPanelBody({
           {(propertyError || noteDbSchemaError) && (
             <NoticeLine text={propertyError || noteDbSchemaError || ""} />
           )}
-          <NoteOutline noteId={properties.id} />
+          {isMobileShell() && <NoteOutline noteId={properties.id} />}
           <PropertyDormantList noteId={properties.id} />
           {hasNoteProperties ? (
             <section>
@@ -582,7 +582,7 @@ export function InfoPanelBody({
               onClick={() => openInsertDatabasePropertyEditor(undefined)}
             >
               <Plus className="size-3.5 shrink-0" />
-              {t(hasNoteProperties ? "infoPanel.addProperty" : "infoPanel.addFirstProperty")}
+              {t("infoPanel.addProperty")}
             </Button>
           )}
           {noteDatabaseContext && hiddenNoteDatabaseProperties.length > 0 && (

@@ -11,6 +11,8 @@ export interface OutlineSource {
   headings(): OutlineHeading[]
   /** Opens what hides the heading, puts the caret there and scrolls to it. */
   reveal(index: number): void
+  /** Where each heading is on the screen, from the top of the window; `null` when it is hidden. */
+  tops(): (number | null)[]
 }
 
 const sources = new Map<HTMLElement, OutlineSource>()
@@ -41,5 +43,11 @@ export function findOutlineSource(noteId: string): OutlineSource | null {
     const area = element.closest<HTMLElement>("[data-note-id]")
     if (area?.dataset.noteId === noteId && !area.closest('[aria-hidden="true"]')) return source
   }
+  return null
+}
+
+/** The editor inside this element, for an outline that stands in the same note. */
+export function outlineSourceIn(area: Element): OutlineSource | null {
+  for (const [element, source] of sources) if (area.contains(element)) return source
   return null
 }

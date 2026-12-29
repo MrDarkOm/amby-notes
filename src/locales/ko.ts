@@ -2156,7 +2156,6 @@ export const ko = {
     saveFailed: "속성을 저장하지 못했습니다. 다시 시도하세요.",
     changedElsewhere:
       "이 속성이 다른 컴퓨터에서 변경되었습니다. 패널이 업데이트되었으니 편집을 다시 해 주세요.",
-    addFirstProperty: "아직 속성이 없습니다. 속성을 추가하세요",
     type: "유형",
     modified: "수정일",
     copyId: "ID 복사",

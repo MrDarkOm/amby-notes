@@ -472,6 +472,11 @@ export function SourceEditor({
         const heading = headings()[index]
         if (heading) revealSourceLine(view, heading.line)
       },
+      // The height map knows the lines that are not drawn too.
+      tops: () =>
+        headings().map(
+          ({ line }) => view.documentTop + view.lineBlockAt(view.state.doc.line(line + 1).from).top,
+        ),
     })
     // Heading and block links, sent by anchor navigation.
     const navigate = (event: Event) => {

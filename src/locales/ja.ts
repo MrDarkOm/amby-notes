@@ -2189,7 +2189,6 @@ export const ja = {
     saveFailed: "プロパティを保存できませんでした。もう一度お試しください。",
     changedElsewhere:
       "このプロパティは別のコンピューターで変更されました。パネルは更新されたので、編集をもう一度行ってください。",
-    addFirstProperty: "プロパティはまだありません。プロパティを追加してください",
     type: "種類",
     modified: "更新日",
     copyId: "ID をコピー",

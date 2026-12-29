@@ -51,7 +51,6 @@ test.beforeEach(async ({ page }) => {
 const text = (page: Page, value: string) => liveEditor(page).getByText(value, { exact: true })
 const outline = (page: Page) => page.locator("[data-note-outline] nav button")
 
-/** The info panel is open by default; the outline appears once the editor has answered. */
 /** The toggle of a block appears under the pointer. */
 async function pressToggle(page: Page, block: Locator) {
   await block.hover()
@@ -62,9 +61,39 @@ async function pressToggle(page: Page, block: Locator) {
 }
 const html = (page: Page) => liveEditor(page).locator(".amby-opaque-html").first()
 
+/** The dashes at the edge of the note open into the list under the pointer. */
 async function showOutline(page: Page) {
+  await page.locator("[data-note-outline]").hover()
   await expect(outline(page)).toHaveCount(5)
 }
+
+test("the outline stands in the note: dashes, a list on hover, the current heading", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 420 })
+  const rail = page.locator("[data-note-area] [data-note-outline]")
+  await expect(rail.locator("[data-outline-dash]")).toHaveCount(5)
+  await expect(rail.locator("[data-outline-dash][data-current]")).toHaveCount(1)
+  await expect(outline(page)).toHaveCount(0)
+  await showOutline(page)
+  await expect(outline(page).first()).toHaveAttribute("aria-current", "location")
+  await outline(page).last().click()
+  await expect(outline(page).last()).toHaveAttribute("aria-current", "location")
+  await page.mouse.move(400, 200)
+  await expect(outline(page)).toHaveCount(0)
+  await page.mouse.wheel(0, -5000)
+  await expect(rail.locator("[data-outline-dash]").first()).toHaveAttribute("data-current")
+
+  // From the keyboard: Enter opens the list, arrows walk it, Escape goes back to the dashes.
+  await rail.locator("> button").focus()
+  await page.keyboard.press("Enter")
+  await expect(outline(page).first()).toBeFocused()
+  await page.keyboard.press("ArrowDown")
+  await expect(outline(page).nth(1)).toBeFocused()
+  await page.keyboard.press("Escape")
+  await expect(outline(page)).toHaveCount(0)
+  await expect(rail.locator("> button")).toBeFocused()
+})
 
 test("Live: a section folds by button and by keys without touching the note", async ({ page }) => {
   const heading = liveEditor(page).locator("h2").first()

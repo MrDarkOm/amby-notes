@@ -28,6 +28,7 @@ import { NestedNotesBar } from "./nested-notes-bar"
 import { NotePagesSlotContext } from "./note-pages-context"
 import { DocumentAreaControls } from "./document-area-controls"
 import { useEditorSurfaceProfile } from "./editor-surface-profile"
+import { NoteOutlineRail } from "../outline/note-outline-rail"
 import { countWords } from "./word-count"
 import { LAYER_OPTIONS, type DocumentViewMode, type EditorLayer } from "./use-document-view-mode"
 import { useViewStateStore, isLayerLocked } from "../use-view-state-store"
@@ -572,6 +573,10 @@ export function DocumentBody({
             {nestedNotesPlacement === "bottom" && nestedNotesBar}
           </div>
         </div>
+
+        {profile === "desktop" && !embedded && activeLayer === "editor" && (
+          <NoteOutlineRail noteId={docId} scrollRef={scrollRef} />
+        )}
 
         {/* Floating Area Controls widget (Canvas benchmark style) */}
         {profile === "desktop" && (

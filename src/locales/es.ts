@@ -2224,7 +2224,6 @@ export const es = {
     saveFailed: "No se pudo guardar la propiedad. Inténtalo de nuevo.",
     changedElsewhere:
       "Esta propiedad se cambió en otro equipo. El panel se ha actualizado; repite tu edición.",
-    addFirstProperty: "Aún no hay propiedades; añade una propiedad",
     type: "Tipo",
     modified: "Modificada",
     copyId: "Copiar ID",

@@ -2068,7 +2068,6 @@ export const zhCN = {
     showProperty: "显示",
     saveFailed: "无法保存该属性。请重试。",
     changedElsewhere: "此属性已在另一台电脑上被更改。面板已更新，请重新进行你的编辑。",
-    addFirstProperty: "还没有属性，请添加一个属性",
     type: "类型",
     modified: "修改时间",
     copyId: "复制 ID",

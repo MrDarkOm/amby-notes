@@ -2212,7 +2212,6 @@ export const ptBR = {
     saveFailed: "Não foi possível salvar a propriedade. Tente novamente.",
     changedElsewhere:
       "Esta propriedade foi alterada em outro computador. O painel foi atualizado; repita sua edição.",
-    addFirstProperty: "Ainda não há propriedades, adicione uma propriedade",
     type: "Tipo",
     modified: "Modificada",
     copyId: "Copiar ID",

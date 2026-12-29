@@ -2173,7 +2173,6 @@ export const tr = {
     saveFailed: "Özellik kaydedilemedi. Lütfen yeniden deneyin.",
     changedElsewhere:
       "Bu özellik başka bir bilgisayarda değiştirildi. Panel güncellendi, lütfen düzenlemenizi tekrarlayın.",
-    addFirstProperty: "Henüz özellik yok, bir özellik ekleyin",
     type: "Tür",
     modified: "Değiştirilme",
     copyId: "Kimliği kopyala",

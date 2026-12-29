@@ -414,6 +414,12 @@ function sectionFoldPlugin(editor: Editor): Plugin<FoldState> {
             text: node.textContent.trim(),
           })),
         reveal: (index) => revealHeading(view, editor, index),
+        tops: () =>
+          headingBlocks(view.state.doc).map(({ pos }) => {
+            const dom = view.nodeDOM(pos)
+            const box = dom instanceof HTMLElement ? dom.getBoundingClientRect() : null
+            return box?.height ? box.top : null
+          }),
       })
       return {
         update(next, previous) {

@@ -2218,7 +2218,6 @@ export const it = {
     saveFailed: "Impossibile salvare la proprietà. Riprova.",
     changedElsewhere:
       "Questa proprietà è stata modificata su un altro computer. Il pannello è aggiornato, ripeti la tua modifica.",
-    addFirstProperty: "Ancora nessuna proprietà, aggiungine una",
     type: "Tipo",
     modified: "Modificata",
     copyId: "Copia ID",
