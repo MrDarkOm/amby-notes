@@ -118,8 +118,6 @@ export const ru = {
         permanent: "Файлы удаляются без возможности восстановления; подтверждение всегда включено",
       },
       folderClickToggles: "Представлять папки как коллекции",
-      folderClickTogglesHint:
-        "Клик по папке открывает её как коллекцию. Если выключено, клик только разворачивает и сворачивает папку; коллекцию можно открыть из контекстного меню",
       confirmFileDelete: "Подтверждать удаление файлов",
       confirmFileDeleteHint: "Настройка действует только для текущего хранилища",
       vaultSettingUnavailable: "Откройте хранилище, чтобы изменить эту настройку",
@@ -127,30 +125,20 @@ export const ru = {
     debug: {
       groupTitle: "Отладка и логирование",
       enabled: "Режим отладки",
-      enabledHint:
-        "Включает сбор расширенной диагностической информации, инструменты разработчика и журнал событий",
       logLevel: "Уровень логирования",
-      logLevelHint: "Минимальный уровень сообщений, сохраняемых в журнале",
       logLevelDebug: "Отладка (Debug)",
       logLevelInfo: "Информация (Info)",
       logLevelWarn: "Предупреждения (Warn)",
       logLevelError: "Ошибки (Error)",
       logToFile: "Записывать логи в файл",
-      logToFileHint: "Сохранять журнал событий на диске в файле amby-debug.jsonl",
       logToFileBrowserHint: "Запись в файл доступна только в настольном приложении",
       nativeOnly: "Доступно только в настольном приложении",
       systemContextMenu: "Системное контекстное меню",
-      systemContextMenuHint:
-        "Показывать системное меню (Inspect, копирование, перезагрузка) там, где у Amby нет своего меню.",
       openDevTools: "Открыть DevTools",
-      openDevToolsHint: "Открыть окно инструментов разработчика",
       viewLogs: "Просмотр логов",
       openViewer: "Открыть журнал",
-      openViewerHint: "Просмотр событий в реальном времени, замеры скорости и подготовка отчёта",
       devtoolsTitle: "Инструменты разработчика (DevTools)",
       designReference: "Справочник дизайна",
-      designReferenceHint:
-        "Все токены дизайна и общие компоненты в каждой встроенной теме. Только в сборках для разработки.",
       openDesignReference: "Открыть справочник",
       openLogsFolder: "Открыть папку с логами",
       viewerTitle: "Журнал отладки и событий",
@@ -298,7 +286,6 @@ export const ru = {
       maxCopies: "Максимум копий на заметку в истории",
       maxCopiesHint: "0 — безлимитно",
       enabled: "История версий",
-      enabledHint: "Можно отключить сохранение версий",
       autoPrune: "Автоматическая ротация версий",
       autoPruneHint: "Удалять устаревшие снимки при превышении лимита",
       maxAgeDays: "Срок хранения версий (дней)",
@@ -598,14 +585,12 @@ export const ru = {
       theme: "Тема",
       themeStandard: "Стандартная",
       themeMode: "Режим темы",
-      themeModeHint: "Выберите светлую, тёмную или системную цветовую схему.",
       themeDark: "Тёмная",
       themeLight: "Светлая",
       themeSystem: "Системная",
       themeCatppuccin: "Catppuccin",
       themeMaterialGruvbox: "Material Gruvbox",
       themeLibrary: "Библиотека тем",
-      themeLibraryHint: "Выберите палитру оформления из встроенных или импортированных тем.",
       appIcon: "Иконка приложения",
       appIconToneLabel: "Вариант иконки",
       appIconToneAuto: "Авто",
@@ -630,13 +615,10 @@ export const ru = {
       themeImportFailed: "Не удалось прочитать файл темы. Проверьте формат .amby-theme.json.",
       themeAuthor: "Автор: {{author}}",
       glassEffects: "Эффект стекла",
-      glassHint: "Полупрозрачные поверхности пропускают фон окна.",
       glassStyle: "Вид стекла",
       glassStyles: { liquid: "Жидкое стекло", frosted: "Матовое", clear: "Прозрачное" },
       themeEditor: {
         rowLabel: "Редактор тем",
-        rowHint:
-          "Создайте тему или измените цвета, шрифты, скругления и стили плагинов. Встроенные темы копируются и не меняются.",
         newTheme: "Новая тема",
         edit: "Изменить",
         duplicate: "Дублировать и изменить",
@@ -827,9 +809,7 @@ export const ru = {
       },
       accent: "Акцентный цвет",
       rainbowTree: "Градиентное окрашивание дерева",
-      rainbowTreeHint: "Оттенок иконок строится от акцентного цвета и уровня вложенности",
       treeGuides: "Направляющие полосы дерева",
-      treeGuidesHint: "Показывать полосы вложенности у папок",
       fontFamily: "Шрифт интерфейса",
       fontSystem: "Системный",
       fontSans: "Inter / без засечек",
@@ -845,21 +825,14 @@ export const ru = {
     },
     interface: {
       rightPanel: "Правая панель",
-      rightPanelHint:
-        "Если выключить, правая панель, её док и кнопка открытия пропадают, а все кнопки переходят в левую панель.",
       noteWidth: "Ширина заметок",
       databaseWidth: "Ширина баз данных",
-      widthHint: "По умолчанию; у каждой страницы своя ширина в меню ⋮.",
       tooltipDelay: "Задержка подсказок",
       tooltipNone: "Без задержки",
       tooltipSeconds: "{{seconds}} с",
       tooltipDisabled: "Без подсказок",
       pinWorkspace: "Закрепить рабочую область",
-      pinWorkspaceHint:
-        "Рабочая область видна внизу слева во всех разделах и стоит прямо на панели, под чертой, а не в рамке.",
       bottomBar: "Нижняя панель заметки",
-      bottomBarHint:
-        "Показывать плавающую панель со статистикой слов, отменой действий, блокировкой и режимом редактора.",
     },
     editor: {
       defaultViewMode: "Режим по умолчанию",
@@ -887,8 +860,6 @@ export const ru = {
       android: {
         heading: "Обновления",
         autoCheck: "Проверять обновления при запуске",
-        autoCheckHint:
-          "Искать новую версию при запуске Amby. Ничего не скачивается, пока вы не нажмёте «Обновить».",
         mobileData: "Скачивать по мобильной сети",
         mobileDataHint: "Обновления можно скачивать в сети с оплатой за трафик",
         updateTo: "Обновить до {{version}}",
@@ -2232,7 +2203,6 @@ export const ru = {
     dailyFolderHint:
       "Заметка дня называется по дате, например 2026-11-20. Точка — корень хранилища.",
     dailyTemplate: "Шаблон для нового дня",
-    dailyTemplateHint: "Из него создаётся заметка, которой ещё нет.",
     noTemplate: "Без шаблона",
     missingTemplate: "{{name}} (нет в папке шаблонов)",
     folderInvalid: "Укажите папку внутри хранилища, без «..» и скрытых папок.",
@@ -3661,10 +3631,7 @@ export const ru = {
   },
   favoritesPlacement: {
     inTree: "Показывать в дереве файлов",
-    inTreeHint:
-      "Закладки выводятся сворачиваемым блоком над деревом. Блок скрыт, пока закладок нет.",
     panel: "Отдельный раздел",
-    panelHint: "Добавляет в док отдельную вкладку «Избранное».",
   },
   workspace: {
     name: "Workspace",
@@ -4837,7 +4804,6 @@ export const ru = {
     allChanges: "Все изменения на GitHub",
     openPlugins: "Открыть плагины",
     settingsLabel: "Изменения в этой версии",
-    settingsHint: "Откроются в новой вкладке",
     workshopHint: "Истории, персонажи и миры",
     github: "Плагин с GitHub",
     githubHint: "По адресу репозитория",

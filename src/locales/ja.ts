@@ -122,8 +122,6 @@ export const ja = {
         permanent: "ファイルは復元できない形で削除されます。確認は常に表示されます",
       },
       folderClickToggles: "フォルダーをコレクションとして表示",
-      folderClickTogglesHint:
-        "フォルダーをクリックすると、コレクションとして開きます。オフの場合、クリックはフォルダーの展開と折りたたみのみを行い、コレクションはコンテキストメニューから開けます",
       confirmFileDelete: "ファイルを削除する前に確認",
       confirmFileDeleteHint: "この設定は現在のボールトにのみ適用されます",
       vaultSettingUnavailable: "この設定を変更するにはボールトを開いてください",
@@ -131,29 +129,20 @@ export const ja = {
     debug: {
       groupTitle: "デバッグとログ",
       enabled: "デバッグモード",
-      enabledHint: "詳細な診断テレメトリー、開発者ツール、イベントログの収集を有効にします",
       logLevel: "ログレベル",
-      logLevelHint: "ログに保存するメッセージの最低重要度",
       logLevelDebug: "デバッグ",
       logLevelInfo: "情報",
       logLevelWarn: "警告",
       logLevelError: "エラー",
       logToFile: "ログをファイルに書き込む",
-      logToFileHint: "イベントログを amby-debug.jsonl としてディスクに保存します",
       logToFileBrowserHint: "ファイルへのログ出力はデスクトップアプリでのみ利用できます",
       nativeOnly: "デスクトップアプリでのみ利用できます",
       systemContextMenu: "システムのコンテキストメニュー",
-      systemContextMenuHint:
-        "Amby のメニューがない場所でシステムメニュー（検証、コピー、再読み込み）を表示します。",
       openDevTools: "DevTools を開く",
-      openDevToolsHint: "ブラウザーエンジンの開発者ツールのウインドウを開きます",
       viewLogs: "ログを表示",
       openViewer: "イベントログを開く",
-      openViewerHint: "リアルタイムのイベントの確認、エラーの分析、診断レポートの作成ができます",
       devtoolsTitle: "開発者ツール（DevTools）",
       designReference: "デザインリファレンス",
-      designReferenceHint:
-        "すべてのデザイントークンと共通コンポーネントを、各組み込みテーマで確認できます。開発ビルド専用です。",
       openDesignReference: "リファレンスを開く",
       openLogsFolder: "ログフォルダーを開く",
       viewerTitle: "デバッグとイベントログ",
@@ -303,7 +292,6 @@ export const ja = {
       maxCopies: "ノートごとの履歴コピーの最大数",
       maxCopiesHint: "0：無制限",
       enabled: "バージョン履歴",
-      enabledHint: "バージョンの保存を無効にします",
       autoPrune: "バージョンの自動整理",
       autoPruneHint: "上限を超えた場合に古いスナップショットを整理します",
       maxAgeDays: "保持期間（日）",
@@ -604,14 +592,12 @@ export const ja = {
       theme: "テーマ",
       themeStandard: "標準",
       themeMode: "テーマモード",
-      themeModeHint: "ライト、ダーク、またはシステムのカラースキームを選択します。",
       themeDark: "ダーク",
       themeLight: "ライト",
       themeSystem: "システム",
       themeCatppuccin: "Catppuccin",
       themeMaterialGruvbox: "Material Gruvbox",
       themeLibrary: "テーマライブラリ",
-      themeLibraryHint: "内蔵またはインポートしたテーマから、ビジュアルパレットを選択します。",
       appIcon: "アプリアイコン",
       appIconToneLabel: "アイコンの外観",
       appIconToneAuto: "自動",
@@ -638,13 +624,10 @@ export const ja = {
         "テーマファイルを読み込めませんでした。.amby-theme.json の形式を確認してください。",
       themeAuthor: "作者：{{author}}",
       glassEffects: "ガラス効果",
-      glassHint: "半透明の面からウィンドウの背景が透けて見えます。",
       glassStyle: "ガラスのスタイル",
       glassStyles: { liquid: "リキッドガラス", frosted: "すりガラス", clear: "クリア" },
       themeEditor: {
         rowLabel: "テーマエディター",
-        rowHint:
-          "テーマを作成するか、色・フォント・角丸・プラグインのスタイルを変更します。組み込みテーマはコピーされ、変更されません。",
         newTheme: "新しいテーマ",
         edit: "編集",
         duplicate: "複製して編集",
@@ -833,9 +816,7 @@ export const ja = {
       },
       accent: "アクセントカラー",
       rainbowTree: "グラデーションツリーの配色",
-      rainbowTreeHint: "アイコンの色合いはアクセントカラーと階層の深さに従います",
       treeGuides: "ツリーのガイドライン",
-      treeGuidesHint: "フォルダーの横に階層線を表示します",
       fontFamily: "インターフェイスのフォント",
       fontSystem: "システム",
       fontSans: "Inter／サンセリフ",
@@ -851,21 +832,14 @@ export const ja = {
     },
     interface: {
       rightPanel: "右パネル",
-      rightPanelHint:
-        "オフにすると、右パネル、そのドック、切り替えボタンが消え、すべてのボタンが左パネルに移動します。",
       noteWidth: "ノートの幅",
       databaseWidth: "データベースの幅",
-      widthHint: "既定値。各ページは ⋮ メニューで個別に選べます。",
       tooltipDelay: "ツールチップの遅延",
       tooltipNone: "遅延なし",
       tooltipSeconds: "{{seconds}}秒",
       tooltipDisabled: "ツールチップなし",
       pinWorkspace: "ワークスペースを固定",
-      pinWorkspaceHint:
-        "ワークスペースをすべてのセクションで左下に表示します。枠ではなく、線の下でパネルに直接置かれます。",
       bottomBar: "ノートの下部バー",
-      bottomBarHint:
-        "文字数、取り消し／やり直し、ロック、エディタのモードを表示するフローティングバーを表示します。",
     },
     editor: {
       defaultViewMode: "既定のモード",
@@ -893,8 +867,6 @@ export const ja = {
       android: {
         heading: "アップデート",
         autoCheck: "起動時にアップデートを確認",
-        autoCheckHint:
-          "Amby の起動時に新しいバージョンを確認します。「更新」を押すまで何もダウンロードしません。",
         mobileData: "モバイルデータでダウンロード",
         mobileDataHint: "従量制ネットワークでもアップデートをダウンロードできます",
         updateTo: "{{version}} に更新",
@@ -2243,7 +2215,6 @@ export const ja = {
     dailyFolderHint:
       "各日のノートは、2026-11-20 のように日付で名前が付けられます。ドット（.）はボールトのルートを表します。",
     dailyTemplate: "新しい日のテンプレート",
-    dailyTemplateHint: "まだ存在しない日のノートは、このテンプレートから作成されます。",
     noTemplate: "テンプレートなし",
     missingTemplate: "{{name}}（テンプレートフォルダーにありません）",
     folderInvalid: "ボールト内のフォルダーを選択してください。「..」や隠しフォルダーは使えません。",
@@ -3753,10 +3724,7 @@ export const ja = {
   },
   favoritesPlacement: {
     inTree: "ファイルツリー内に表示",
-    inTreeHint:
-      "ブックマークはツリーの上に折りたためるブロックとして表示されます。ブックマークがない間は非表示です。",
     panel: "独立したセクション",
-    panelHint: "ドックに「お気に入り」タブを追加します。",
   },
   workspace: {
     name: "ワークスペース",
@@ -4948,7 +4916,6 @@ export const ja = {
     allChanges: "GitHubですべての変更を見る",
     openPlugins: "プラグインを開く",
     settingsLabel: "このバージョンの変更点",
-    settingsHint: "新しいタブで開きます",
     workshopHint: "物語、登場人物、世界",
     github: "GitHubのプラグイン",
     githubHint: "リポジトリのアドレスから",

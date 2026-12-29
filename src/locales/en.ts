@@ -116,8 +116,6 @@ export const en = {
         permanent: "Files are deleted with no way to restore them; confirmation is always on",
       },
       folderClickToggles: "Present folders as collections",
-      folderClickTogglesHint:
-        "Clicking a folder opens it as a collection. When off, a click only expands or collapses the folder; the collection can be opened from the context menu",
       confirmFileDelete: "Confirm before deleting files",
       confirmFileDeleteHint: "This setting applies only to the current vault",
       vaultSettingUnavailable: "Open a vault to change this setting",
@@ -125,30 +123,20 @@ export const en = {
     debug: {
       groupTitle: "Debugging & Logging",
       enabled: "Debug mode",
-      enabledHint:
-        "Enables collection of detailed diagnostic telemetry, developer tools, and event logging",
       logLevel: "Log level",
-      logLevelHint: "Minimum severity level of messages stored in the log",
       logLevelDebug: "Debug",
       logLevelInfo: "Info",
       logLevelWarn: "Warn",
       logLevelError: "Error",
       logToFile: "Write logs to file",
-      logToFileHint: "Save the event log to amby-debug.jsonl on disk",
       logToFileBrowserHint: "File logging is available only in the desktop app",
       nativeOnly: "Available only in the desktop app",
       systemContextMenu: "System context menu",
-      systemContextMenuHint:
-        "Show the system menu (Inspect, Copy, Reload) where Amby has no menu of its own.",
       openDevTools: "Open DevTools",
-      openDevToolsHint: "Open browser engine developer tools window",
       viewLogs: "View logs",
       openViewer: "Open Event Log",
-      openViewerHint: "View real-time events, analyze errors, and prepare diagnostic reports",
       devtoolsTitle: "Developer Tools (DevTools)",
       designReference: "Design reference",
-      designReferenceHint:
-        "Every design token and shared component in each built-in theme. Development builds only.",
       openDesignReference: "Open reference",
       openLogsFolder: "Open logs folder",
       viewerTitle: "Debug & Event Log",
@@ -296,7 +284,6 @@ export const en = {
       maxCopies: "Maximum history copies per note",
       maxCopiesHint: "0 — unlimited",
       enabled: "Version history",
-      enabledHint: "Disable saving versions",
       autoPrune: "Automatic version pruning",
       autoPruneHint: "Prune older snapshots when exceeding limits",
       maxAgeDays: "Retention period (days)",
@@ -594,14 +581,12 @@ export const en = {
       theme: "Theme",
       themeStandard: "Standard",
       themeMode: "Theme mode",
-      themeModeHint: "Choose a light, dark, or system color scheme.",
       themeDark: "Dark",
       themeLight: "Light",
       themeSystem: "System",
       themeCatppuccin: "Catppuccin",
       themeMaterialGruvbox: "Material Gruvbox",
       themeLibrary: "Theme library",
-      themeLibraryHint: "Choose a visual palette from the built-in or imported themes.",
       appIcon: "App icon",
       appIconToneLabel: "Icon appearance",
       appIconToneAuto: "Auto",
@@ -626,13 +611,10 @@ export const en = {
       themeImportFailed: "Could not read the theme file. Check the .amby-theme.json format.",
       themeAuthor: "By {{author}}",
       glassEffects: "Glass effects",
-      glassHint: "Translucent surfaces let the window background show through.",
       glassStyle: "Glass style",
       glassStyles: { liquid: "Liquid glass", frosted: "Frosted", clear: "Clear" },
       themeEditor: {
         rowLabel: "Theme editor",
-        rowHint:
-          "Create a theme or change colors, type, corners and plugin styles. Built-in themes are copied, never changed.",
         newTheme: "New theme",
         edit: "Edit",
         duplicate: "Duplicate and edit",
@@ -822,9 +804,7 @@ export const en = {
       },
       accent: "Accent color",
       rainbowTree: "Gradient tree coloring",
-      rainbowTreeHint: "Icon shades follow the accent color and nesting level",
       treeGuides: "Tree guide lines",
-      treeGuidesHint: "Show nesting lines beside folders",
       fontFamily: "Interface font",
       fontSystem: "System",
       fontSans: "Inter / sans serif",
@@ -840,20 +820,14 @@ export const en = {
     },
     interface: {
       rightPanel: "Right panel",
-      rightPanelHint:
-        "When off, the right panel, its dock and its toggle disappear, and all its buttons move to the left panel.",
       noteWidth: "Note width",
       databaseWidth: "Database width",
-      widthHint: "Default for new pages; each page can choose its own in the ⋮ menu.",
       tooltipDelay: "Tooltip delay",
       tooltipNone: "No delay",
       tooltipSeconds: "{{seconds}} sec",
       tooltipDisabled: "No tooltips",
       pinWorkspace: "Pin the workspace",
-      pinWorkspaceHint:
-        "The workspace stays at the bottom left in every section, on the panel itself under a line instead of in a frame.",
       bottomBar: "Note bottom bar",
-      bottomBarHint: "Show the floating bar with word count, undo/redo, lock, and editor mode.",
     },
     editor: {
       defaultViewMode: "Default mode",
@@ -881,8 +855,6 @@ export const en = {
       android: {
         heading: "Updates",
         autoCheck: "Check for updates at startup",
-        autoCheckHint:
-          "Look for a new version when Amby starts. Nothing is downloaded until you press Update.",
         mobileData: "Download over mobile data",
         mobileDataHint: "Updates may be downloaded on a metered network",
         updateTo: "Update to {{version}}",
@@ -2213,7 +2185,6 @@ export const en = {
     dailyFolderHint:
       "Each day's note is named by its date, such as 2026-11-20. A dot is the vault root.",
     dailyTemplate: "Template for a new day",
-    dailyTemplateHint: "A day's note that does not exist yet is created from it.",
     noTemplate: "No template",
     missingTemplate: "{{name}} (not in the templates folder)",
     folderInvalid: "Choose a folder inside the vault, without “..” or hidden folders.",
@@ -3623,10 +3594,7 @@ export const en = {
   },
   favoritesPlacement: {
     inTree: "Show in the file tree",
-    inTreeHint:
-      "Bookmarks appear as a collapsible block above the tree. It stays hidden while there are none.",
     panel: "Separate section",
-    panelHint: "Adds a Favorites tab to the dock.",
   },
   workspace: {
     name: "Workspace",
@@ -4788,7 +4756,6 @@ export const en = {
     allChanges: "All changes on GitHub",
     openPlugins: "Open plugins",
     settingsLabel: "Changes in this version",
-    settingsHint: "Opens in a new tab",
     workshopHint: "Stories, characters and worlds",
     github: "A plugin from GitHub",
     githubHint: "By the address of its repository",

@@ -127,8 +127,6 @@ export const fr = {
           "Les fichiers sont supprimés sans possibilité de restauration ; la confirmation est toujours activée",
       },
       folderClickToggles: "Présenter les dossiers comme des collections",
-      folderClickTogglesHint:
-        "Un clic sur un dossier l’ouvre comme une collection. Désactivé, un clic ne fait que déplier ou replier le dossier ; la collection peut s’ouvrir depuis le menu contextuel",
       confirmFileDelete: "Confirmer avant de supprimer des fichiers",
       confirmFileDeleteHint: "Ce réglage ne s’applique qu’au coffre actuel",
       vaultSettingUnavailable: "Ouvrez un coffre pour modifier ce réglage",
@@ -136,32 +134,21 @@ export const fr = {
     debug: {
       groupTitle: "Débogage et journalisation",
       enabled: "Mode débogage",
-      enabledHint:
-        "Active la collecte de télémétrie de diagnostic détaillée, les outils de développement et la journalisation des événements",
       logLevel: "Niveau de journalisation",
-      logLevelHint: "Niveau de gravité minimal des messages enregistrés dans le journal",
       logLevelDebug: "Débogage",
       logLevelInfo: "Info",
       logLevelWarn: "Avertissement",
       logLevelError: "Erreur",
       logToFile: "Écrire les journaux dans un fichier",
-      logToFileHint: "Enregistre le journal des événements dans amby-debug.jsonl sur le disque",
       logToFileBrowserHint:
         "La journalisation dans un fichier n’est disponible que dans l’application de bureau",
       nativeOnly: "Disponible uniquement dans l’application de bureau",
       systemContextMenu: "Menu contextuel du système",
-      systemContextMenuHint:
-        "Affiche le menu système (Inspecter, Copier, Recharger) là où Amby n’a pas de menu.",
       openDevTools: "Ouvrir DevTools",
-      openDevToolsHint: "Ouvre la fenêtre des outils de développement du moteur du navigateur",
       viewLogs: "Voir les journaux",
       openViewer: "Ouvrir le journal des événements",
-      openViewerHint:
-        "Consultez les événements en temps réel, analysez les erreurs et préparez des rapports de diagnostic",
       devtoolsTitle: "Outils de développement (DevTools)",
       designReference: "Référence de design",
-      designReferenceHint:
-        "Tous les jetons de design et composants partagés dans chaque thème intégré. Uniquement dans les builds de développement.",
       openDesignReference: "Ouvrir la référence",
       openLogsFolder: "Ouvrir le dossier des journaux",
       viewerTitle: "Débogage et journal des événements",
@@ -312,7 +299,6 @@ export const fr = {
       maxCopies: "Nombre maximal de copies d’historique par note",
       maxCopiesHint: "0 — illimité",
       enabled: "Historique des versions",
-      enabledHint: "Désactiver l’enregistrement des versions",
       autoPrune: "Nettoyage automatique des versions",
       autoPruneHint: "Supprime les instantanés les plus anciens lorsque les limites sont dépassées",
       maxAgeDays: "Durée de conservation (jours)",
@@ -614,14 +600,12 @@ export const fr = {
       theme: "Thème",
       themeStandard: "Standard",
       themeMode: "Mode du thème",
-      themeModeHint: "Choisissez un schéma de couleurs clair, sombre ou celui du système.",
       themeDark: "Sombre",
       themeLight: "Clair",
       themeSystem: "Système",
       themeCatppuccin: "Catppuccin",
       themeMaterialGruvbox: "Material Gruvbox",
       themeLibrary: "Bibliothèque de thèmes",
-      themeLibraryHint: "Choisissez une palette visuelle parmi les thèmes intégrés ou importés.",
       appIcon: "Icône de l'application",
       appIconToneLabel: "Apparence de l'icône",
       appIconToneAuto: "Auto",
@@ -649,13 +633,10 @@ export const fr = {
         "Impossible de lire le fichier du thème. Vérifiez le format .amby-theme.json.",
       themeAuthor: "Par {{author}}",
       glassEffects: "Effets de verre",
-      glassHint: "Les surfaces translucides laissent voir l'arrière-plan de la fenêtre.",
       glassStyle: "Style de verre",
       glassStyles: { liquid: "Verre liquide", frosted: "Dépoli", clear: "Transparent" },
       themeEditor: {
         rowLabel: "Éditeur de thèmes",
-        rowHint:
-          "Créez un thème ou modifiez couleurs, typographie, angles et styles des plugins. Les thèmes intégrés sont copiés, jamais modifiés.",
         newTheme: "Nouveau thème",
         edit: "Modifier",
         duplicate: "Dupliquer et modifier",
@@ -847,10 +828,7 @@ export const fr = {
       },
       accent: "Couleur d’accentuation",
       rainbowTree: "Coloration dégradée de l’arborescence",
-      rainbowTreeHint:
-        "Les nuances des icônes suivent la couleur d’accentuation et le niveau d’imbrication",
       treeGuides: "Lignes guides de l’arborescence",
-      treeGuidesHint: "Affiche des lignes d’imbrication à côté des dossiers",
       fontFamily: "Police de l’interface",
       fontSystem: "Système",
       fontSans: "Inter / sans empattement",
@@ -866,21 +844,14 @@ export const fr = {
     },
     interface: {
       rightPanel: "Panneau droit",
-      rightPanelHint:
-        "Désactivé, le panneau droit, son dock et son bouton de bascule disparaissent, et tous ses boutons passent dans le panneau gauche.",
       noteWidth: "Largeur des notes",
       databaseWidth: "Largeur des bases de données",
-      widthHint: "Par défaut ; chaque page peut choisir la sienne dans le menu ⋮.",
       tooltipDelay: "Délai des info-bulles",
       tooltipNone: "Aucun délai",
       tooltipSeconds: "{{seconds}} s",
       tooltipDisabled: "Aucune info-bulle",
       pinWorkspace: "Épingler l’espace de travail",
-      pinWorkspaceHint:
-        "L’espace de travail reste en bas à gauche dans toutes les sections, sur le panneau, sous un trait, au lieu d’un cadre.",
       bottomBar: "Barre inférieure de la note",
-      bottomBarHint:
-        "Affiche la barre flottante avec le nombre de mots, annuler/rétablir, le verrouillage et le mode de l’éditeur.",
     },
     editor: {
       defaultViewMode: "Mode par défaut",
@@ -908,8 +879,6 @@ export const fr = {
       android: {
         heading: "Mises à jour",
         autoCheck: "Rechercher des mises à jour au démarrage",
-        autoCheckHint:
-          "Chercher une nouvelle version au lancement d’Amby. Rien n’est téléchargé tant que vous n’appuyez pas sur « Mettre à jour ».",
         mobileData: "Télécharger avec les données mobiles",
         mobileDataHint: "Les mises à jour peuvent être téléchargées sur un réseau limité",
         updateTo: "Mettre à jour vers {{version}}",
@@ -2288,7 +2257,6 @@ export const fr = {
     dailyFolderHint:
       "La note de chaque jour porte le nom de sa date, comme 2026-11-20. Un point désigne la racine du coffre.",
     dailyTemplate: "Modèle pour un nouveau jour",
-    dailyTemplateHint: "La note d’un jour qui n’existe pas encore est créée à partir de lui.",
     noTemplate: "Aucun modèle",
     missingTemplate: "{{name}} (absent du dossier des modèles)",
     folderInvalid: "Choisissez un dossier à l’intérieur du coffre, sans « .. » ni dossiers cachés.",
@@ -3834,10 +3802,7 @@ export const fr = {
   },
   favoritesPlacement: {
     inTree: "Afficher dans l'arborescence",
-    inTreeHint:
-      "Les favoris apparaissent dans un bloc repliable au-dessus de l'arborescence. Il reste masqué tant qu'il n'y en a aucun.",
     panel: "Section séparée",
-    panelHint: "Ajoute un onglet Favoris au dock.",
   },
   workspace: {
     name: "Espace de travail",
@@ -5055,7 +5020,6 @@ export const fr = {
     allChanges: "Tous les changements sur GitHub",
     openPlugins: "Ouvrir les plugins",
     settingsLabel: "Changements de cette version",
-    settingsHint: "S’ouvre dans un nouvel onglet",
     workshopHint: "Histoires, personnages et mondes",
     github: "Plugin depuis GitHub",
     githubHint: "Par l’adresse de son dépôt",

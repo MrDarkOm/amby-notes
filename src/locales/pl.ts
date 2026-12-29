@@ -121,8 +121,6 @@ export const pl = {
           "Pliki są usuwane bez możliwości przywrócenia; potwierdzenie jest zawsze włączone",
       },
       folderClickToggles: "Pokazuj foldery jako kolekcje",
-      folderClickTogglesHint:
-        "Kliknięcie folderu otwiera go jako kolekcję. Gdy wyłączone, kliknięcie tylko rozwija lub zwija folder; kolekcję można otworzyć z menu kontekstowego",
       confirmFileDelete: "Potwierdzaj przed usunięciem plików",
       confirmFileDeleteHint: "To ustawienie dotyczy tylko bieżącego sejfu",
       vaultSettingUnavailable: "Otwórz sejf, aby zmienić to ustawienie",
@@ -130,31 +128,20 @@ export const pl = {
     debug: {
       groupTitle: "Debugowanie i logi",
       enabled: "Tryb debugowania",
-      enabledHint:
-        "Włącza zbieranie szczegółowej telemetrii diagnostycznej, narzędzia deweloperskie i rejestrowanie zdarzeń",
       logLevel: "Poziom logów",
-      logLevelHint: "Minimalny poziom ważności komunikatów zapisywanych w logu",
       logLevelDebug: "Debug",
       logLevelInfo: "Info",
       logLevelWarn: "Ostrzeżenia",
       logLevelError: "Błędy",
       logToFile: "Zapisuj logi do pliku",
-      logToFileHint: "Zapisz dziennik zdarzeń w pliku amby-debug.jsonl na dysku",
       logToFileBrowserHint: "Zapis logów do pliku jest dostępny tylko w aplikacji na komputer",
       nativeOnly: "Dostępne tylko w aplikacji na komputer",
       systemContextMenu: "Systemowe menu kontekstowe",
-      systemContextMenuHint:
-        "Pokazuj menu systemowe (Zbadaj, Kopiuj, Odśwież) tam, gdzie Amby nie ma własnego menu.",
       openDevTools: "Otwórz DevTools",
-      openDevToolsHint: "Otwórz okno narzędzi deweloperskich silnika przeglądarki",
       viewLogs: "Wyświetl logi",
       openViewer: "Otwórz dziennik zdarzeń",
-      openViewerHint:
-        "Przeglądaj zdarzenia na żywo, analizuj błędy i przygotowuj raporty diagnostyczne",
       devtoolsTitle: "Narzędzia deweloperskie (DevTools)",
       designReference: "Przewodnik po designie",
-      designReferenceHint:
-        "Wszystkie tokeny projektowe i wspólne komponenty w każdym motywie wbudowanym. Tylko w buildach deweloperskich.",
       openDesignReference: "Otwórz przewodnik",
       openLogsFolder: "Otwórz folder logów",
       viewerTitle: "Debugowanie i dziennik zdarzeń",
@@ -304,7 +291,6 @@ export const pl = {
       maxCopies: "Maksymalna liczba kopii historii na notatkę",
       maxCopiesHint: "0 — bez limitu",
       enabled: "Historia wersji",
-      enabledHint: "Wyłącz zapisywanie wersji",
       autoPrune: "Automatyczne czyszczenie wersji",
       autoPruneHint: "Usuwaj starsze migawki po przekroczeniu limitów",
       maxAgeDays: "Okres przechowywania (dni)",
@@ -605,14 +591,12 @@ export const pl = {
       theme: "Motyw",
       themeStandard: "Standardowy",
       themeMode: "Tryb motywu",
-      themeModeHint: "Wybierz jasny, ciemny lub systemowy schemat kolorów.",
       themeDark: "Ciemny",
       themeLight: "Jasny",
       themeSystem: "Systemowy",
       themeCatppuccin: "Catppuccin",
       themeMaterialGruvbox: "Material Gruvbox",
       themeLibrary: "Biblioteka motywów",
-      themeLibraryHint: "Wybierz paletę kolorów spośród wbudowanych lub zaimportowanych motywów.",
       appIcon: "Ikona aplikacji",
       appIconToneLabel: "Wygląd ikony",
       appIconToneAuto: "Auto",
@@ -637,13 +621,10 @@ export const pl = {
       themeImportFailed: "Nie udało się odczytać pliku motywu. Sprawdź format .amby-theme.json.",
       themeAuthor: "Autor: {{author}}",
       glassEffects: "Efekty szkła",
-      glassHint: "Półprzezroczyste powierzchnie przepuszczają tło okna.",
       glassStyle: "Styl szkła",
       glassStyles: { liquid: "Płynne szkło", frosted: "Matowe", clear: "Przezroczyste" },
       themeEditor: {
         rowLabel: "Edytor motywów",
-        rowHint:
-          "Utwórz motyw albo zmień kolory, czcionki, zaokrąglenia i style wtyczek. Motywy wbudowane są kopiowane i nigdy nie są zmieniane.",
         newTheme: "Nowy motyw",
         edit: "Edytuj",
         duplicate: "Duplikuj i edytuj",
@@ -835,9 +816,7 @@ export const pl = {
       },
       accent: "Kolor akcentu",
       rainbowTree: "Gradientowe kolorowanie drzewa",
-      rainbowTreeHint: "Odcienie ikon zależą od koloru akcentu i poziomu zagnieżdżenia",
       treeGuides: "Linie prowadzące drzewa",
-      treeGuidesHint: "Pokaż linie zagnieżdżenia obok folderów",
       fontFamily: "Czcionka interfejsu",
       fontSystem: "Systemowa",
       fontSans: "Inter / bezszeryfowa",
@@ -853,21 +832,14 @@ export const pl = {
     },
     interface: {
       rightPanel: "Prawy panel",
-      rightPanelHint:
-        "Gdy wyłączone, prawy panel, jego dok i przełącznik znikają, a wszystkie jego przyciski przechodzą do lewego panelu.",
       noteWidth: "Szerokość notatek",
       databaseWidth: "Szerokość baz danych",
-      widthHint: "Domyślnie; każda strona może wybrać własną w menu ⋮.",
       tooltipDelay: "Opóźnienie podpowiedzi",
       tooltipNone: "Bez opóźnienia",
       tooltipSeconds: "{{seconds}} s",
       tooltipDisabled: "Bez podpowiedzi",
       pinWorkspace: "Przypnij obszar roboczy",
-      pinWorkspaceHint:
-        "Obszar roboczy jest widoczny na dole po lewej w każdej sekcji, wprost na panelu pod linią, zamiast w ramce.",
       bottomBar: "Dolny pasek notatki",
-      bottomBarHint:
-        "Pokaż pływający pasek z licznikiem słów, cofaniem/ponawianiem, blokadą i trybem edytora.",
     },
     editor: {
       defaultViewMode: "Tryb domyślny",
@@ -895,8 +867,6 @@ export const pl = {
       android: {
         heading: "Aktualizacje",
         autoCheck: "Sprawdzaj aktualizacje przy uruchomieniu",
-        autoCheckHint:
-          "Szukaj nowej wersji przy starcie Amby. Nic nie zostanie pobrane, dopóki nie naciśniesz „Zaktualizuj”.",
         mobileData: "Pobieraj przez sieć komórkową",
         mobileDataHint: "Aktualizacje można pobierać w sieci z limitem danych",
         updateTo: "Zaktualizuj do {{version}}",
@@ -2266,7 +2236,6 @@ export const pl = {
     dailyFolderHint:
       "Notatka każdego dnia ma nazwę z datą, na przykład 2026-11-20. Kropka oznacza katalog główny sejfu.",
     dailyTemplate: "Szablon nowego dnia",
-    dailyTemplateHint: "Notatka dnia, która jeszcze nie istnieje, jest tworzona z tego szablonu.",
     noTemplate: "Bez szablonu",
     missingTemplate: "{{name}} (nie ma w folderze szablonów)",
     folderInvalid: "Wybierz folder wewnątrz sejfu, bez „..” i bez ukrytych folderów.",
@@ -3791,10 +3760,7 @@ export const pl = {
   },
   favoritesPlacement: {
     inTree: "Pokaż w drzewie plików",
-    inTreeHint:
-      "Zakładki pojawiają się jako zwijany blok nad drzewem. Dopóki ich nie ma, blok pozostaje ukryty.",
     panel: "Osobna sekcja",
-    panelHint: "Dodaje do doku kartę Ulubione.",
   },
   workspace: {
     name: "Obszar roboczy",
@@ -4972,7 +4938,6 @@ export const pl = {
     allChanges: "Wszystkie zmiany na GitHubie",
     openPlugins: "Otwórz wtyczki",
     settingsLabel: "Zmiany w tej wersji",
-    settingsHint: "Otworzy się w nowej karcie",
     workshopHint: "Historie, postacie i światy",
     github: "Wtyczka z GitHuba",
     githubHint: "Według adresu repozytorium",

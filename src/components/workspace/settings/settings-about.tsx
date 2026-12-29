@@ -42,7 +42,7 @@ export function AboutSettings({
           </span>
         </Row>
         {onOpenWhatsNew && (
-          <Row label={t("whatsNew.settingsLabel")} hint={t("whatsNew.settingsHint")}>
+          <Row label={t("whatsNew.settingsLabel")}>
             <Button type="button" size="sm" variant="outline" onClick={onOpenWhatsNew}>
               <Sparkles aria-hidden="true" className="size-3.5" />
               {t("whatsNew.tab")}

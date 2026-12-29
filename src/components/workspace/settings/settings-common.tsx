@@ -30,7 +30,8 @@ export function Row({
         </div>
         {hint && <div className="mt-0.5 text-2xs text-fg-muted">{hint}</div>}
       </div>
-      <div className="max-w-full shrink-0">{children}</div>
+      {/* A switch is inline: as a flex box it leaves no line gap and stands level with the title. */}
+      <div className="max-w-full shrink-0 *:data-[slot=switch]:flex">{children}</div>
     </div>
   )
 }

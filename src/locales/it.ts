@@ -124,8 +124,6 @@ export const it = {
           "I file vengono eliminati senza possibilità di ripristino; la conferma è sempre attiva",
       },
       folderClickToggles: "Mostra le cartelle come raccolte",
-      folderClickTogglesHint:
-        "Un clic su una cartella la apre come raccolta. Se disattivata, un clic espande o comprime soltanto la cartella; la raccolta si apre dal menu contestuale",
       confirmFileDelete: "Chiedi conferma prima di eliminare i file",
       confirmFileDeleteHint: "Questa impostazione vale solo per il vault corrente",
       vaultSettingUnavailable: "Apri un vault per modificare questa impostazione",
@@ -133,31 +131,20 @@ export const it = {
     debug: {
       groupTitle: "Debug e log",
       enabled: "Modalità debug",
-      enabledHint:
-        "Attiva la raccolta di telemetria diagnostica dettagliata, gli strumenti per sviluppatori e la registrazione degli eventi",
       logLevel: "Livello del log",
-      logLevelHint: "Gravità minima dei messaggi salvati nel log",
       logLevelDebug: "Debug",
       logLevelInfo: "Info",
       logLevelWarn: "Avviso",
       logLevelError: "Errore",
       logToFile: "Scrivi i log su file",
-      logToFileHint: "Salva il registro degli eventi in amby-debug.jsonl su disco",
       logToFileBrowserHint: "La scrittura dei log su file è disponibile solo nell'app desktop",
       nativeOnly: "Disponibile solo nell'app desktop",
       systemContextMenu: "Menu contestuale di sistema",
-      systemContextMenuHint:
-        "Mostra il menu di sistema (Ispeziona, Copia, Ricarica) dove Amby non ha un menu proprio.",
       openDevTools: "Apri DevTools",
-      openDevToolsHint: "Apre la finestra degli strumenti per sviluppatori del motore del browser",
       viewLogs: "Visualizza i log",
       openViewer: "Apri il registro eventi",
-      openViewerHint:
-        "Visualizza gli eventi in tempo reale, analizza gli errori e prepara report diagnostici",
       devtoolsTitle: "Strumenti per sviluppatori (DevTools)",
       designReference: "Riferimento di design",
-      designReferenceHint:
-        "Tutti i token di design e i componenti condivisi in ogni tema integrato. Solo nelle build di sviluppo.",
       openDesignReference: "Apri il riferimento",
       openLogsFolder: "Apri la cartella dei log",
       viewerTitle: "Debug e registro eventi",
@@ -306,7 +293,6 @@ export const it = {
       maxCopies: "Numero massimo di copie della cronologia per nota",
       maxCopiesHint: "0 — illimitato",
       enabled: "Cronologia versioni",
-      enabledHint: "Disattiva il salvataggio delle versioni",
       autoPrune: "Pulizia automatica delle versioni",
       autoPruneHint: "Elimina le istantanee più vecchie quando si superano i limiti",
       maxAgeDays: "Periodo di conservazione (giorni)",
@@ -607,14 +593,12 @@ export const it = {
       theme: "Tema",
       themeStandard: "Standard",
       themeMode: "Modalità del tema",
-      themeModeHint: "Scegli una combinazione di colori chiara, scura o di sistema.",
       themeDark: "Scuro",
       themeLight: "Chiaro",
       themeSystem: "Sistema",
       themeCatppuccin: "Catppuccin",
       themeMaterialGruvbox: "Material Gruvbox",
       themeLibrary: "Libreria dei temi",
-      themeLibraryHint: "Scegli una tavolozza visiva tra i temi integrati o importati.",
       appIcon: "Icona dell'app",
       appIconToneLabel: "Aspetto icona",
       appIconToneAuto: "Auto",
@@ -641,13 +625,10 @@ export const it = {
         "Impossibile leggere il file del tema. Controlla il formato .amby-theme.json.",
       themeAuthor: "Di {{author}}",
       glassEffects: "Effetti vetro",
-      glassHint: "Le superfici traslucide lasciano intravedere lo sfondo della finestra.",
       glassStyle: "Stile del vetro",
       glassStyles: { liquid: "Vetro liquido", frosted: "Satinato", clear: "Trasparente" },
       themeEditor: {
         rowLabel: "Editor dei temi",
-        rowHint:
-          "Crea un tema o cambia colori, caratteri, angoli e stili dei plugin. I temi integrati vengono copiati e mai modificati.",
         newTheme: "Nuovo tema",
         edit: "Modifica",
         duplicate: "Duplica e modifica",
@@ -839,10 +820,7 @@ export const it = {
       },
       accent: "Colore d'accento",
       rainbowTree: "Colorazione sfumata dell'albero",
-      rainbowTreeHint:
-        "Le tonalità delle icone seguono il colore d'accento e il livello di annidamento",
       treeGuides: "Linee guida dell'albero",
-      treeGuidesHint: "Mostra le linee di annidamento accanto alle cartelle",
       fontFamily: "Font dell'interfaccia",
       fontSystem: "Sistema",
       fontSans: "Inter / sans serif",
@@ -858,21 +836,14 @@ export const it = {
     },
     interface: {
       rightPanel: "Pannello destro",
-      rightPanelHint:
-        "Se disattivato, il pannello destro, il suo dock e il relativo interruttore scompaiono e tutti i suoi pulsanti passano al pannello sinistro.",
       noteWidth: "Larghezza delle note",
       databaseWidth: "Larghezza dei database",
-      widthHint: "Predefinita; ogni pagina può sceglierne una propria nel menu ⋮.",
       tooltipDelay: "Ritardo dei suggerimenti",
       tooltipNone: "Nessun ritardo",
       tooltipSeconds: "{{seconds}} s",
       tooltipDisabled: "Nessun suggerimento",
       pinWorkspace: "Fissa l’area di lavoro",
-      pinWorkspaceHint:
-        "L’area di lavoro resta in basso a sinistra in ogni sezione, sul pannello stesso sotto una linea, anziché in un riquadro.",
       bottomBar: "Barra inferiore della nota",
-      bottomBarHint:
-        "Mostra la barra mobile con conteggio parole, annulla/ripeti, blocco e modalità dell'editor.",
     },
     editor: {
       defaultViewMode: "Modalità predefinita",
@@ -900,8 +871,6 @@ export const it = {
       android: {
         heading: "Aggiornamenti",
         autoCheck: "Cerca aggiornamenti all’avvio",
-        autoCheckHint:
-          "Cerca una nuova versione all’avvio di Amby. Non viene scaricato nulla finché non tocchi «Aggiorna».",
         mobileData: "Scarica con i dati mobili",
         mobileDataHint: "Gli aggiornamenti possono essere scaricati su una rete a consumo",
         updateTo: "Aggiorna a {{version}}",
@@ -2272,7 +2241,6 @@ export const it = {
     dailyFolderHint:
       "La nota di ogni giorno ha come nome la sua data, ad esempio 2026-11-20. Un punto indica la radice del vault.",
     dailyTemplate: "Modello per un nuovo giorno",
-    dailyTemplateHint: "La nota di un giorno che non esiste ancora viene creata a partire da esso.",
     noTemplate: "Nessun modello",
     missingTemplate: "{{name}} (non è nella cartella dei modelli)",
     folderInvalid: "Scegli una cartella dentro il vault, senza “..” né cartelle nascoste.",
@@ -3807,10 +3775,7 @@ export const it = {
   },
   favoritesPlacement: {
     inTree: "Mostra nell'albero dei file",
-    inTreeHint:
-      "I segnalibri compaiono come blocco comprimibile sopra l'albero. Resta nascosto finché non ce ne sono.",
     panel: "Sezione separata",
-    panelHint: "Aggiunge una scheda Preferiti al dock.",
   },
   workspace: {
     name: "Area di lavoro",
@@ -5020,7 +4985,6 @@ export const it = {
     allChanges: "Tutte le modifiche su GitHub",
     openPlugins: "Apri i plugin",
     settingsLabel: "Modifiche in questa versione",
-    settingsHint: "Si apre in una nuova scheda",
     workshopHint: "Storie, personaggi e mondi",
     github: "Plugin da GitHub",
     githubHint: "Dall'indirizzo del repository",

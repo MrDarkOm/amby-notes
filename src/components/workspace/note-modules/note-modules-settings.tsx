@@ -165,7 +165,7 @@ export function DailyModuleSettings() {
           }}
         />
       </Row>
-      <Row label={t("noteModules.dailyTemplate")} hint={t("noteModules.dailyTemplateHint")}>
+      <Row label={t("noteModules.dailyTemplate")}>
         <div className="flex w-56 flex-col items-end gap-1">
           <AmbySelect
             value={template ?? NO_TEMPLATE}

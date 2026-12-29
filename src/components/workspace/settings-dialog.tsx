@@ -337,7 +337,6 @@ export function SettingsDialog({
                 <SettingsGroup title={t("settings.groups.glass")} icon={GlassWater}>
                   <Row
                     label={t("settings.appearance.glassEffects")}
-                    hint={t("settings.appearance.glassHint")}
                     badge={t("settings.appearance.experimental")}
                   >
                     <Switch
@@ -394,19 +393,13 @@ export function SettingsDialog({
                       ))}
                     </div>
                   </Row>
-                  <Row
-                    label={t("settings.appearance.rainbowTree")}
-                    hint={t("settings.appearance.rainbowTreeHint")}
-                  >
+                  <Row label={t("settings.appearance.rainbowTree")}>
                     <Switch
                       checked={prefs.rainbowTree}
                       onCheckedChange={(rainbowTree) => setPrefs({ rainbowTree })}
                     />
                   </Row>
-                  <Row
-                    label={t("settings.appearance.treeGuides")}
-                    hint={t("settings.appearance.treeGuidesHint")}
-                  >
+                  <Row label={t("settings.appearance.treeGuides")}>
                     <Switch
                       checked={prefs.treeGuides}
                       onCheckedChange={(treeGuides) => setPrefs({ treeGuides })}
@@ -477,10 +470,7 @@ export function SettingsDialog({
                       </SelectContent>
                     </Select>
                   </Row>
-                  <Row
-                    label={t("settings.interface.rightPanel")}
-                    hint={t("settings.interface.rightPanelHint")}
-                  >
+                  <Row label={t("settings.interface.rightPanel")}>
                     <Switch
                       checked={prefs.docks.rightEnabled}
                       onCheckedChange={(rightEnabled) =>
@@ -489,20 +479,14 @@ export function SettingsDialog({
                       aria-label={t("settings.interface.rightPanel")}
                     />
                   </Row>
-                  <Row
-                    label={t("settings.interface.pinWorkspace")}
-                    hint={t("settings.interface.pinWorkspaceHint")}
-                  >
+                  <Row label={t("settings.interface.pinWorkspace")}>
                     <Switch
                       checked={prefs.pinWorkspace}
                       onCheckedChange={(pinWorkspace) => setPrefs({ pinWorkspace })}
                       aria-label={t("settings.interface.pinWorkspace")}
                     />
                   </Row>
-                  <Row
-                    label={t("settings.interface.bottomBar")}
-                    hint={t("settings.interface.bottomBarHint")}
-                  >
+                  <Row label={t("settings.interface.bottomBar")}>
                     <Switch
                       checked={prefs.editor.showAreaControls ?? true}
                       onCheckedChange={(showAreaControls) =>
@@ -511,10 +495,7 @@ export function SettingsDialog({
                       aria-label={t("settings.interface.bottomBar")}
                     />
                   </Row>
-                  <Row
-                    label={t("settings.interface.noteWidth")}
-                    hint={t("settings.interface.widthHint")}
-                  >
+                  <Row label={t("settings.interface.noteWidth")}>
                     <Select
                       value={prefs.editor.contentWidth}
                       onValueChange={(v) =>
@@ -531,10 +512,7 @@ export function SettingsDialog({
                       </SelectContent>
                     </Select>
                   </Row>
-                  <Row
-                    label={t("settings.interface.databaseWidth")}
-                    hint={t("settings.interface.widthHint")}
-                  >
+                  <Row label={t("settings.interface.databaseWidth")}>
                     <Select
                       value={prefs.editor.databaseContentWidth}
                       onValueChange={(v) =>

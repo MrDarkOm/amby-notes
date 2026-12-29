@@ -125,8 +125,6 @@ export const ptBR = {
           "Os arquivos são excluídos sem possibilidade de restauração; a confirmação fica sempre ativada",
       },
       folderClickToggles: "Apresentar pastas como coleções",
-      folderClickTogglesHint:
-        "Clicar em uma pasta a abre como coleção. Quando desativado, o clique apenas expande ou recolhe a pasta; a coleção pode ser aberta pelo menu de contexto",
       confirmFileDelete: "Confirmar antes de excluir arquivos",
       confirmFileDeleteHint: "Esta configuração vale apenas para o cofre atual",
       vaultSettingUnavailable: "Abra um cofre para alterar esta configuração",
@@ -134,31 +132,20 @@ export const ptBR = {
     debug: {
       groupTitle: "Depuração e logs",
       enabled: "Modo de depuração",
-      enabledHint:
-        "Ativa a coleta de telemetria de diagnóstico detalhada, as ferramentas de desenvolvedor e o registro de eventos",
       logLevel: "Nível de log",
-      logLevelHint: "Nível mínimo de gravidade das mensagens guardadas no log",
       logLevelDebug: "Depuração",
       logLevelInfo: "Informação",
       logLevelWarn: "Aviso",
       logLevelError: "Erro",
       logToFile: "Gravar logs em arquivo",
-      logToFileHint: "Salvar o log de eventos em amby-debug.jsonl no disco",
       logToFileBrowserHint: "O registro em arquivo só está disponível no app para computador",
       nativeOnly: "Disponível apenas no app para computador",
       systemContextMenu: "Menu de contexto do sistema",
-      systemContextMenuHint:
-        "Mostra o menu do sistema (Inspecionar, Copiar, Recarregar) onde o Amby não tem menu próprio.",
       openDevTools: "Abrir DevTools",
-      openDevToolsHint: "Abrir a janela de ferramentas de desenvolvedor do motor do navegador",
       viewLogs: "Ver logs",
       openViewer: "Abrir log de eventos",
-      openViewerHint:
-        "Veja eventos em tempo real, analise erros e prepare relatórios de diagnóstico",
       devtoolsTitle: "Ferramentas de desenvolvedor (DevTools)",
       designReference: "Referência de design",
-      designReferenceHint:
-        "Todos os tokens de design e componentes compartilhados em cada tema integrado. Apenas em builds de desenvolvimento.",
       openDesignReference: "Abrir referência",
       openLogsFolder: "Abrir pasta de logs",
       viewerTitle: "Depuração e log de eventos",
@@ -307,7 +294,6 @@ export const ptBR = {
       maxCopies: "Máximo de cópias do histórico por nota",
       maxCopiesHint: "0 — ilimitado",
       enabled: "Histórico de versões",
-      enabledHint: "Desativar o salvamento de versões",
       autoPrune: "Limpeza automática de versões",
       autoPruneHint: "Remover instantâneos mais antigos ao exceder os limites",
       maxAgeDays: "Período de retenção (dias)",
@@ -608,14 +594,12 @@ export const ptBR = {
       theme: "Tema",
       themeStandard: "Padrão",
       themeMode: "Modo do tema",
-      themeModeHint: "Escolha um esquema de cores claro, escuro ou do sistema.",
       themeDark: "Escuro",
       themeLight: "Claro",
       themeSystem: "Sistema",
       themeCatppuccin: "Catppuccin",
       themeMaterialGruvbox: "Material Gruvbox",
       themeLibrary: "Biblioteca de temas",
-      themeLibraryHint: "Escolha uma paleta visual entre os temas integrados ou importados.",
       appIcon: "Ícone do app",
       appIconToneLabel: "Aparência do ícone",
       appIconToneAuto: "Automático",
@@ -642,13 +626,10 @@ export const ptBR = {
         "Não foi possível ler o arquivo do tema. Verifique o formato .amby-theme.json.",
       themeAuthor: "Por {{author}}",
       glassEffects: "Efeitos de vidro",
-      glassHint: "Superfícies translúcidas deixam o fundo da janela aparecer.",
       glassStyle: "Estilo de vidro",
       glassStyles: { liquid: "Vidro líquido", frosted: "Fosco", clear: "Transparente" },
       themeEditor: {
         rowLabel: "Editor de temas",
-        rowHint:
-          "Crie um tema ou altere cores, fontes, cantos e estilos de plugins. Os temas integrados são copiados e nunca alterados.",
         newTheme: "Novo tema",
         edit: "Editar",
         duplicate: "Duplicar e editar",
@@ -839,9 +820,7 @@ export const ptBR = {
       },
       accent: "Cor de destaque",
       rainbowTree: "Coloração em gradiente da árvore",
-      rainbowTreeHint: "Os tons dos ícones seguem a cor de destaque e o nível de aninhamento",
       treeGuides: "Linhas-guia da árvore",
-      treeGuidesHint: "Mostrar linhas de aninhamento ao lado das pastas",
       fontFamily: "Fonte da interface",
       fontSystem: "Sistema",
       fontSans: "Inter / sem serifa",
@@ -857,21 +836,14 @@ export const ptBR = {
     },
     interface: {
       rightPanel: "Painel direito",
-      rightPanelHint:
-        "Quando desativado, o painel direito, seu dock e seu botão de alternância desaparecem, e todos os seus botões passam para o painel esquerdo.",
       noteWidth: "Largura das notas",
       databaseWidth: "Largura dos bancos de dados",
-      widthHint: "Padrão; cada página pode escolher a sua no menu ⋮.",
       tooltipDelay: "Atraso das dicas",
       tooltipNone: "Sem atraso",
       tooltipSeconds: "{{seconds}} s",
       tooltipDisabled: "Sem dicas",
       pinWorkspace: "Fixar o espaço de trabalho",
-      pinWorkspaceHint:
-        "O espaço de trabalho fica embaixo à esquerda em todas as seções, no próprio painel, abaixo de uma linha, em vez de em uma moldura.",
       bottomBar: "Barra inferior da nota",
-      bottomBarHint:
-        "Mostrar a barra flutuante com contagem de palavras, desfazer/refazer, bloqueio e modo do editor.",
     },
     editor: {
       defaultViewMode: "Modo padrão",
@@ -899,8 +871,6 @@ export const ptBR = {
       android: {
         heading: "Atualizações",
         autoCheck: "Procurar atualizações ao iniciar",
-        autoCheckHint:
-          "Procurar uma nova versão quando o Amby abrir. Nada é baixado até você tocar em “Atualizar”.",
         mobileData: "Baixar usando dados móveis",
         mobileDataHint: "As atualizações podem ser baixadas em uma rede limitada",
         updateTo: "Atualizar para {{version}}",
@@ -2265,7 +2235,6 @@ export const ptBR = {
     dailyFolderHint:
       "A nota de cada dia recebe o nome da data, como 2026-11-20. Um ponto é a raiz do cofre.",
     dailyTemplate: "Modelo para um novo dia",
-    dailyTemplateHint: "A nota de um dia que ainda não existe é criada a partir dele.",
     noTemplate: "Sem modelo",
     missingTemplate: "{{name}} (não está na pasta de modelos)",
     folderInvalid: "Escolha uma pasta dentro do cofre, sem “..” nem pastas ocultas.",
@@ -3794,10 +3763,7 @@ export const ptBR = {
   },
   favoritesPlacement: {
     inTree: "Mostrar na árvore de arquivos",
-    inTreeHint:
-      "Os favoritos aparecem como um bloco recolhível acima da árvore. Ele fica oculto enquanto não houver favoritos.",
     panel: "Seção separada",
-    panelHint: "Adiciona uma aba Favoritos ao dock.",
   },
   workspace: {
     name: "Espaço de trabalho",
@@ -4995,7 +4961,6 @@ export const ptBR = {
     allChanges: "Todas as mudanças no GitHub",
     openPlugins: "Abrir plugins",
     settingsLabel: "Mudanças nesta versão",
-    settingsHint: "Abre em uma nova aba",
     workshopHint: "Histórias, personagens e mundos",
     github: "Plugin do GitHub",
     githubHint: "Pelo endereço do repositório",

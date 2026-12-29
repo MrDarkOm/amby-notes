@@ -216,10 +216,7 @@ export function FolderClickSetting() {
   const setPrefs = useSettingsStore((s) => s.setPrefs)
 
   return (
-    <Row
-      label={t("settings.general.folderClickToggles")}
-      hint={t("settings.general.folderClickTogglesHint")}
-    >
+    <Row label={t("settings.general.folderClickToggles")}>
       <Switch
         checked={!files.folderClickToggles}
         onCheckedChange={(next) =>

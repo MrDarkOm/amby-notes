@@ -104,10 +104,7 @@ export function AndroidUpdateSettings() {
       <Row label={t("settings.updates.currentVersion")}>
         <span className="text-ui text-fg-muted">{currentVersion}</span>
       </Row>
-      <Row
-        label={t("settings.updates.android.autoCheck")}
-        hint={t("settings.updates.android.autoCheckHint")}
-      >
+      <Row label={t("settings.updates.android.autoCheck")}>
         <Switch
           aria-label={t("settings.updates.android.autoCheck")}
           checked={prefs.updates.autoUpdate}

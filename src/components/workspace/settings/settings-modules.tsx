@@ -149,7 +149,7 @@ function HistorySettings() {
   return (
     <div className="space-y-4">
       <div className="divide-y divide-line rounded-lg border border-line">
-        <Row label={t("settings.history.enabled")} hint={t("settings.history.enabledHint")}>
+        <Row label={t("settings.history.enabled")}>
           <Switch
             checked={enabled}
             onCheckedChange={(value) => {
@@ -237,13 +237,13 @@ function FavoritesSettings() {
   const setPrefs = useSettingsStore((s) => s.setPrefs)
   return (
     <div className="divide-y divide-line rounded-lg border border-line">
-      <Row label={t("favoritesPlacement.inTree")} hint={t("favoritesPlacement.inTreeHint")}>
+      <Row label={t("favoritesPlacement.inTree")}>
         <Switch
           checked={inTree}
           onCheckedChange={(value) => void setPrefs({ favoritesInTree: value })}
         />
       </Row>
-      <Row label={t("favoritesPlacement.panel")} hint={t("favoritesPlacement.panelHint")}>
+      <Row label={t("favoritesPlacement.panel")}>
         <Switch
           checked={panel}
           onCheckedChange={(value) => void setPrefs({ favoritesPanel: value })}
@@ -784,7 +784,7 @@ export function ModulesTab({
               />
             ) : selected.id === "links" && graphModule ? (
               <div className="divide-y divide-line rounded-lg border border-line">
-                <Row label={t(graphModule.labelKey)} hint={t(graphModule.descriptionKey)}>
+                <Row label={t(graphModule.labelKey)}>
                   <Switch
                     checked={activeModules.some((id) => toShortModuleId(id) === "graph")}
                     onCheckedChange={(next) => handleAttemptToggle(graphModule, next)}

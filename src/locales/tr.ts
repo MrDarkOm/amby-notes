@@ -120,8 +120,6 @@ export const tr = {
         permanent: "Dosyalar geri yüklenemeyecek şekilde silinir; onay her zaman açıktır",
       },
       folderClickToggles: "Klasörleri koleksiyon olarak göster",
-      folderClickTogglesHint:
-        "Klasöre tıklamak onu koleksiyon olarak açar. Kapalıyken tıklama klasörü yalnızca açar veya kapatır; koleksiyon bağlam menüsünden açılabilir",
       confirmFileDelete: "Dosyaları silmeden önce onay iste",
       confirmFileDeleteHint: "Bu ayar yalnızca geçerli kasa için geçerlidir",
       vaultSettingUnavailable: "Bu ayarı değiştirmek için bir kasa açın",
@@ -129,31 +127,20 @@ export const tr = {
     debug: {
       groupTitle: "Hata ayıklama ve günlükleme",
       enabled: "Hata ayıklama modu",
-      enabledHint:
-        "Ayrıntılı tanılama telemetrisi, geliştirici araçları ve olay günlüğü toplamayı açar",
       logLevel: "Günlük düzeyi",
-      logLevelHint: "Günlükte saklanan iletilerin en düşük önem düzeyi",
       logLevelDebug: "Hata ayıklama",
       logLevelInfo: "Bilgi",
       logLevelWarn: "Uyarı",
       logLevelError: "Hata",
       logToFile: "Günlükleri dosyaya yaz",
-      logToFileHint: "Olay günlüğünü diskteki amby-debug.jsonl dosyasına kaydet",
       logToFileBrowserHint: "Dosyaya günlükleme yalnızca masaüstü uygulamasında kullanılabilir",
       nativeOnly: "Yalnızca masaüstü uygulamasında kullanılabilir",
       systemContextMenu: "Sistem bağlam menüsü",
-      systemContextMenuHint:
-        "Amby’nin kendi menüsü olmayan yerlerde sistem menüsünü (İncele, Kopyala, Yeniden yükle) göster.",
       openDevTools: "DevTools'u aç",
-      openDevToolsHint: "Tarayıcı motorunun geliştirici araçları penceresini açar",
       viewLogs: "Günlükleri görüntüle",
       openViewer: "Olay günlüğünü aç",
-      openViewerHint:
-        "Olayları gerçek zamanlı görüntüleyin, hataları inceleyin ve tanılama raporları hazırlayın",
       devtoolsTitle: "Geliştirici araçları (DevTools)",
       designReference: "Tasarım başvurusu",
-      designReferenceHint:
-        "Her yerleşik temadaki tüm tasarım belirteçleri ve ortak bileşenler. Yalnızca geliştirme derlemelerinde.",
       openDesignReference: "Başvuruyu aç",
       openLogsFolder: "Günlük klasörünü aç",
       viewerTitle: "Hata ayıklama ve olay günlüğü",
@@ -301,7 +288,6 @@ export const tr = {
       maxCopies: "Not başına en fazla geçmiş kopyası",
       maxCopiesHint: "0 — sınırsız",
       enabled: "Sürüm geçmişi",
-      enabledHint: "Sürüm kaydetmeyi kapat",
       autoPrune: "Sürümleri otomatik temizle",
       autoPruneHint: "Sınırlar aşıldığında eski anlık görüntüleri temizle",
       maxAgeDays: "Saklama süresi (gün)",
@@ -598,14 +584,12 @@ export const tr = {
       theme: "Tema",
       themeStandard: "Standart",
       themeMode: "Tema modu",
-      themeModeHint: "Açık, koyu veya sistem renk düzenini seçin.",
       themeDark: "Koyu",
       themeLight: "Açık",
       themeSystem: "Sistem",
       themeCatppuccin: "Catppuccin",
       themeMaterialGruvbox: "Material Gruvbox",
       themeLibrary: "Tema kitaplığı",
-      themeLibraryHint: "Yerleşik veya içe aktarılmış temalar arasından bir görsel palet seçin.",
       appIcon: "Uygulama simgesi",
       appIconToneLabel: "Simge görünümü",
       appIconToneAuto: "Otomatik",
@@ -630,13 +614,10 @@ export const tr = {
       themeImportFailed: "Tema dosyası okunamadı. .amby-theme.json biçimini kontrol edin.",
       themeAuthor: "Yazar: {{author}}",
       glassEffects: "Cam efektleri",
-      glassHint: "Yarı saydam yüzeyler pencere arka planını gösterir.",
       glassStyle: "Cam stili",
       glassStyles: { liquid: "Sıvı cam", frosted: "Buzlu", clear: "Saydam" },
       themeEditor: {
         rowLabel: "Tema düzenleyici",
-        rowHint:
-          "Bir tema oluşturun veya renkleri, yazı tiplerini, köşeleri ve eklenti stillerini değiştirin. Yerleşik temalar kopyalanır, asla değiştirilmez.",
         newTheme: "Yeni tema",
         edit: "Düzenle",
         duplicate: "Çoğalt ve düzenle",
@@ -827,9 +808,7 @@ export const tr = {
       },
       accent: "Vurgu rengi",
       rainbowTree: "Gradyan ağaç renklendirme",
-      rainbowTreeHint: "Simge tonları vurgu rengini ve iç içe geçme düzeyini izler",
       treeGuides: "Ağaç kılavuz çizgileri",
-      treeGuidesHint: "Klasörlerin yanında iç içe geçme çizgilerini göster",
       fontFamily: "Arayüz yazı tipi",
       fontSystem: "Sistem",
       fontSans: "Inter / tırnaksız",
@@ -845,21 +824,14 @@ export const tr = {
     },
     interface: {
       rightPanel: "Sağ panel",
-      rightPanelHint:
-        "Kapalıyken sağ panel, dok'u ve anahtarı kaybolur; tüm düğmeleri sol panele taşınır.",
       noteWidth: "Not genişliği",
       databaseWidth: "Veritabanı genişliği",
-      widthHint: "Varsayılan; her sayfa ⋮ menüsünden kendi genişliğini seçebilir.",
       tooltipDelay: "İpucu gecikmesi",
       tooltipNone: "Gecikme yok",
       tooltipSeconds: "{{seconds}} sn",
       tooltipDisabled: "İpucu yok",
       pinWorkspace: "Çalışma alanını sabitle",
-      pinWorkspaceHint:
-        "Çalışma alanı her bölümde sol altta kalır; çerçeve yerine bir çizginin altında doğrudan panelin üzerinde durur.",
       bottomBar: "Not alt çubuğu",
-      bottomBarHint:
-        "Kelime sayısı, geri al/yinele, kilit ve düzenleyici modunu içeren yüzen çubuğu göster.",
     },
     editor: {
       defaultViewMode: "Varsayılan mod",
@@ -887,8 +859,6 @@ export const tr = {
       android: {
         heading: "Güncellemeler",
         autoCheck: "Açılışta güncellemeleri denetle",
-        autoCheckHint:
-          "Amby açılırken yeni sürüm ara. “Güncelle”ye basana kadar hiçbir şey indirilmez.",
         mobileData: "Mobil veriyle indir",
         mobileDataHint: "Güncellemeler sayaçlı ağda indirilebilir",
         updateTo: "{{version}} sürümüne güncelle",
@@ -2225,7 +2195,6 @@ export const tr = {
     dailyFolderHint:
       "Her günün notu tarihiyle adlandırılır, örneğin 2026-11-20. Nokta kasa kökü anlamına gelir.",
     dailyTemplate: "Yeni gün için şablon",
-    dailyTemplateHint: "Henüz var olmayan bir günün notu bundan oluşturulur.",
     noTemplate: "Şablon yok",
     missingTemplate: "{{name}} (şablonlar klasöründe değil)",
     folderInvalid: "Kasanın içinde, “..” veya gizli klasör içermeyen bir klasör seçin.",
@@ -3728,10 +3697,7 @@ export const tr = {
   },
   favoritesPlacement: {
     inTree: "Dosya ağacında göster",
-    inTreeHint:
-      "Yer imleri ağacın üstünde daraltılabilir bir blok olarak görünür. Hiç yer imi yokken gizli kalır.",
     panel: "Ayrı bölüm",
-    panelHint: "Dok’a Sık kullanılanlar sekmesini ekler.",
   },
   workspace: {
     name: "Çalışma alanı",
@@ -4898,7 +4864,6 @@ export const tr = {
     allChanges: "GitHub’daki tüm değişiklikler",
     openPlugins: "Eklentileri aç",
     settingsLabel: "Bu sürümdeki değişiklikler",
-    settingsHint: "Yeni sekmede açılır",
     workshopHint: "Hikâyeler, karakterler ve dünyalar",
     github: "GitHub’dan eklenti",
     githubHint: "Depo adresiyle",

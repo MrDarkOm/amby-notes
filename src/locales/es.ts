@@ -128,8 +128,6 @@ export const es = {
           "Los archivos se eliminan sin posibilidad de restaurarlos; la confirmación siempre está activa",
       },
       folderClickToggles: "Mostrar las carpetas como colecciones",
-      folderClickTogglesHint:
-        "Al hacer clic en una carpeta, se abre como colección. Si está desactivado, el clic solo expande o contrae la carpeta; la colección se puede abrir desde el menú contextual",
       confirmFileDelete: "Confirmar antes de eliminar archivos",
       confirmFileDeleteHint: "Este ajuste solo se aplica a la bóveda actual",
       vaultSettingUnavailable: "Abre una bóveda para cambiar este ajuste",
@@ -137,33 +135,21 @@ export const es = {
     debug: {
       groupTitle: "Depuración y registros",
       enabled: "Modo de depuración",
-      enabledHint:
-        "Activa la recopilación de telemetría de diagnóstico detallada, las herramientas para desarrolladores y el registro de eventos",
       logLevel: "Nivel de registro",
-      logLevelHint: "Nivel de gravedad mínimo de los mensajes que se guardan en el registro",
       logLevelDebug: "Depuración",
       logLevelInfo: "Información",
       logLevelWarn: "Advertencia",
       logLevelError: "Error",
       logToFile: "Escribir registros en un archivo",
-      logToFileHint: "Guardar el registro de eventos en amby-debug.jsonl en el disco",
       logToFileBrowserHint:
         "El registro en archivo solo está disponible en la aplicación de escritorio",
       nativeOnly: "Solo disponible en la aplicación de escritorio",
       systemContextMenu: "Menú contextual del sistema",
-      systemContextMenuHint:
-        "Muestra el menú del sistema (Inspeccionar, Copiar, Recargar) donde Amby no tiene un menú propio.",
       openDevTools: "Abrir DevTools",
-      openDevToolsHint:
-        "Abrir la ventana de herramientas para desarrolladores del motor del navegador",
       viewLogs: "Ver registros",
       openViewer: "Abrir registro de eventos",
-      openViewerHint:
-        "Ver eventos en tiempo real, analizar errores y preparar informes de diagnóstico",
       devtoolsTitle: "Herramientas para desarrolladores (DevTools)",
       designReference: "Referencia de diseño",
-      designReferenceHint:
-        "Todos los tokens de diseño y componentes compartidos en cada tema integrado. Solo en compilaciones de desarrollo.",
       openDesignReference: "Abrir referencia",
       openLogsFolder: "Abrir carpeta de registros",
       viewerTitle: "Depuración y registro de eventos",
@@ -312,7 +298,6 @@ export const es = {
       maxCopies: "Máximo de copias del historial por nota",
       maxCopiesHint: "0: sin límite",
       enabled: "Historial de versiones",
-      enabledHint: "Desactivar el guardado de versiones",
       autoPrune: "Poda automática de versiones",
       autoPruneHint: "Elimina las instantáneas antiguas al superar los límites",
       maxAgeDays: "Periodo de conservación (días)",
@@ -615,14 +600,12 @@ export const es = {
       theme: "Tema",
       themeStandard: "Estándar",
       themeMode: "Modo del tema",
-      themeModeHint: "Elige un esquema de colores claro, oscuro o el del sistema.",
       themeDark: "Oscuro",
       themeLight: "Claro",
       themeSystem: "Sistema",
       themeCatppuccin: "Catppuccin",
       themeMaterialGruvbox: "Material Gruvbox",
       themeLibrary: "Biblioteca de temas",
-      themeLibraryHint: "Elige una paleta visual entre los temas integrados o importados.",
       appIcon: "Icono de la app",
       appIconToneLabel: "Apariencia del icono",
       appIconToneAuto: "Auto",
@@ -647,13 +630,10 @@ export const es = {
       themeImportFailed: "No se pudo leer el archivo del tema. Revisa el formato .amby-theme.json.",
       themeAuthor: "De {{author}}",
       glassEffects: "Efectos de cristal",
-      glassHint: "Las superficies translúcidas dejan ver el fondo de la ventana.",
       glassStyle: "Estilo de cristal",
       glassStyles: { liquid: "Cristal líquido", frosted: "Esmerilado", clear: "Transparente" },
       themeEditor: {
         rowLabel: "Editor de temas",
-        rowHint:
-          "Cree un tema o cambie colores, tipografía, esquinas y estilos de plugins. Los temas integrados se copian y nunca se modifican.",
         newTheme: "Nuevo tema",
         edit: "Editar",
         duplicate: "Duplicar y editar",
@@ -845,9 +825,7 @@ export const es = {
       },
       accent: "Color de acento",
       rainbowTree: "Colores en degradado del árbol",
-      rainbowTreeHint: "Los tonos de los iconos siguen el color de acento y el nivel de anidación",
       treeGuides: "Líneas guía del árbol",
-      treeGuidesHint: "Mostrar líneas de anidación junto a las carpetas",
       fontFamily: "Fuente de la interfaz",
       fontSystem: "Sistema",
       fontSans: "Inter / sin serifa",
@@ -863,21 +841,14 @@ export const es = {
     },
     interface: {
       rightPanel: "Panel derecho",
-      rightPanelHint:
-        "Si está desactivado, el panel derecho, su dock y su interruptor desaparecen, y todos sus botones pasan al panel izquierdo.",
       noteWidth: "Ancho de las notas",
       databaseWidth: "Ancho de las bases de datos",
-      widthHint: "Predeterminado; cada página puede elegir el suyo en el menú ⋮.",
       tooltipDelay: "Retraso de las descripciones emergentes",
       tooltipNone: "Sin retraso",
       tooltipSeconds: "{{seconds}} s",
       tooltipDisabled: "Sin descripciones emergentes",
       pinWorkspace: "Fijar el espacio de trabajo",
-      pinWorkspaceHint:
-        "El espacio de trabajo se ve abajo a la izquierda en todas las secciones, sobre el panel y bajo una línea, en lugar de en un marco.",
       bottomBar: "Barra inferior de la nota",
-      bottomBarHint:
-        "Muestra la barra flotante con el recuento de palabras, deshacer/rehacer, bloqueo y modo del editor.",
     },
     editor: {
       defaultViewMode: "Modo predeterminado",
@@ -905,8 +876,6 @@ export const es = {
       android: {
         heading: "Actualizaciones",
         autoCheck: "Buscar actualizaciones al iniciar",
-        autoCheckHint:
-          "Buscar una versión nueva al abrir Amby. No se descarga nada hasta que pulses «Actualizar».",
         mobileData: "Descargar con datos móviles",
         mobileDataHint: "Las actualizaciones pueden descargarse en una red de uso medido",
         updateTo: "Actualizar a {{version}}",
@@ -2279,7 +2248,6 @@ export const es = {
     dailyFolderHint:
       "La nota de cada día se llama como su fecha, por ejemplo 2026-11-20. Un punto es la raíz de la bóveda.",
     dailyTemplate: "Plantilla para un día nuevo",
-    dailyTemplateHint: "La nota de un día que aún no existe se crea a partir de ella.",
     noTemplate: "Sin plantilla",
     missingTemplate: "{{name}} (no está en la carpeta de plantillas)",
     folderInvalid: "Elige una carpeta dentro de la bóveda, sin “..” ni carpetas ocultas.",
@@ -3812,10 +3780,7 @@ export const es = {
   },
   favoritesPlacement: {
     inTree: "Mostrar en el árbol de archivos",
-    inTreeHint:
-      "Los marcadores aparecen como un bloque plegable sobre el árbol. Permanece oculto mientras no haya ninguno.",
     panel: "Sección aparte",
-    panelHint: "Añade una pestaña Favoritos al dock.",
   },
   workspace: {
     name: "Espacio de trabajo",
@@ -5018,7 +4983,6 @@ export const es = {
     allChanges: "Todos los cambios en GitHub",
     openPlugins: "Abrir complementos",
     settingsLabel: "Cambios de esta versión",
-    settingsHint: "Se abre en una pestaña nueva",
     workshopHint: "Historias, personajes y mundos",
     github: "Complemento de GitHub",
     githubHint: "Por la dirección del repositorio",

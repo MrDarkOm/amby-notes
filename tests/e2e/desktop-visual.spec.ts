@@ -38,13 +38,15 @@ test("a settings row in a narrow window keeps its text readable beside wide cont
     name: ru.settings.appearance.themeEditor.rowLabel,
   })
   await expect(row).toBeVisible()
-  const hint = await row.getByText(ru.settings.appearance.themeEditor.rowHint).boundingBox()
+  const label = await row
+    .getByText(ru.settings.appearance.themeEditor.rowLabel, { exact: true })
+    .boundingBox()
   const button = await row
     .getByRole("button", { name: ru.settings.appearance.themeEditor.newTheme })
     .boundingBox()
-  expect(hint!.width).toBeGreaterThanOrEqual(120)
+  expect(label!.width).toBeGreaterThanOrEqual(120)
   // The buttons sit beside the text or below it, never over it.
-  const apart = button!.y >= hint!.y + hint!.height || button!.x >= hint!.x + hint!.width
+  const apart = button!.y >= label!.y + label!.height || button!.x >= label!.x + label!.width
   expect(apart).toBe(true)
 })
 

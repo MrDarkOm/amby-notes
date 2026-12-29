@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test"
+import { expect, type Locator } from "@playwright/test"
 import { ru } from "../../src/locales/ru"
 import { openInLive, seedVault, showCreateButton, test } from "./support"
 
@@ -18,6 +18,12 @@ test("the pinned workspace is a flat row across the foot of the panel", async ({
   const dialog = page.getByRole("dialog")
   await dialog.getByRole("tab", { name: ru.settings.groups.interface }).click()
   const pin = dialog.getByRole("switch", { name: ru.settings.interface.pinWorkspace })
+  const pinLabel = dialog.getByText(ru.settings.interface.pinWorkspace, { exact: true })
+  const middleOf = async (target: Locator) => {
+    const box = (await target.boundingBox())!
+    return box.y + box.height / 2
+  }
+  expect(Math.abs((await middleOf(pin)) - (await middleOf(pinLabel)))).toBeLessThanOrEqual(1)
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/pin-settings.png` })
   await pin.click()
   await page.keyboard.press("Escape")

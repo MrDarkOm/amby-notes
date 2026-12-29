@@ -221,7 +221,7 @@ export function ThemeLibrary({
 
   return (
     <>
-      <Row label={t("settings.appearance.theme")} hint={t("settings.appearance.themeLibraryHint")}>
+      <Row label={t("settings.appearance.theme")}>
         <div className="flex items-center gap-1.5">
           <Select
             value={
@@ -300,10 +300,7 @@ export function ThemeLibrary({
       </Row>
 
       {selectedFamily && selectedMode && Object.keys(selectedFamily.variants).length > 1 && (
-        <Row
-          label={t("settings.appearance.themeMode")}
-          hint={t("settings.appearance.themeModeHint")}
-        >
+        <Row label={t("settings.appearance.themeMode")}>
           <Select value={selectedMode} onValueChange={selectThemeMode}>
             <SelectTrigger className={selectTrigger}>
               <SelectValue />
@@ -363,10 +360,7 @@ export function ThemeLibrary({
         </NoticeShell>
       )}
       {importNotice && <NoticeLine text={importNotice} className="px-4 py-2" />}
-      <Row
-        label={t("settings.appearance.themeEditor.rowLabel")}
-        hint={t("settings.appearance.themeEditor.rowHint")}
-      >
+      <Row label={t("settings.appearance.themeEditor.rowLabel")}>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <Button
             type="button"

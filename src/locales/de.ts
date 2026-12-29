@@ -127,8 +127,6 @@ export const de = {
           "Dateien werden ohne Wiederherstellungsmöglichkeit gelöscht; die Bestätigung ist immer aktiv",
       },
       folderClickToggles: "Ordner als Sammlungen darstellen",
-      folderClickTogglesHint:
-        "Ein Klick auf einen Ordner öffnet ihn als Sammlung. Ist die Option aus, klappt ein Klick den Ordner nur auf oder zu; die Sammlung lässt sich über das Kontextmenü öffnen",
       confirmFileDelete: "Vor dem Löschen von Dateien bestätigen",
       confirmFileDeleteHint: "Diese Einstellung gilt nur für den aktuellen Vault",
       vaultSettingUnavailable: "Öffnen Sie einen Vault, um diese Einstellung zu ändern",
@@ -136,32 +134,21 @@ export const de = {
     debug: {
       groupTitle: "Debugging & Protokoll",
       enabled: "Debug-Modus",
-      enabledHint:
-        "Aktiviert die Erfassung detaillierter Diagnosedaten, Entwicklertools und die Ereignisprotokollierung",
       logLevel: "Protokollstufe",
-      logLevelHint: "Mindestschweregrad der Meldungen, die im Protokoll gespeichert werden",
       logLevelDebug: "Debug",
       logLevelInfo: "Info",
       logLevelWarn: "Warnung",
       logLevelError: "Fehler",
       logToFile: "Protokoll in Datei schreiben",
-      logToFileHint: "Das Ereignisprotokoll in amby-debug.jsonl auf dem Datenträger speichern",
       logToFileBrowserHint:
         "Die Protokollierung in eine Datei ist nur in der Desktop-App verfügbar",
       nativeOnly: "Nur in der Desktop-App verfügbar",
       systemContextMenu: "System-Kontextmenü",
-      systemContextMenuHint:
-        "Systemmenü (Untersuchen, Kopieren, Neu laden) anzeigen, wenn Amby kein eigenes Menü hat.",
       openDevTools: "DevTools öffnen",
-      openDevToolsHint: "Das Fenster mit den Entwicklertools der Browser-Engine öffnen",
       viewLogs: "Protokolle ansehen",
       openViewer: "Ereignisprotokoll öffnen",
-      openViewerHint:
-        "Ereignisse in Echtzeit ansehen, Fehler analysieren und Diagnoseberichte vorbereiten",
       devtoolsTitle: "Entwicklertools (DevTools)",
       designReference: "Design-Referenz",
-      designReferenceHint:
-        "Alle Design-Tokens und gemeinsamen Komponenten in jedem integrierten Theme. Nur in Entwicklungs-Builds.",
       openDesignReference: "Referenz öffnen",
       openLogsFolder: "Protokollordner öffnen",
       viewerTitle: "Debug- & Ereignisprotokoll",
@@ -310,7 +297,6 @@ export const de = {
       maxCopies: "Maximale Anzahl Verlaufskopien pro Notiz",
       maxCopiesHint: "0 — unbegrenzt",
       enabled: "Versionsverlauf",
-      enabledHint: "Das Speichern von Versionen deaktivieren",
       autoPrune: "Versionen automatisch bereinigen",
       autoPruneHint: "Ältere Schnappschüsse bereinigen, wenn Limits überschritten werden",
       maxAgeDays: "Aufbewahrungsdauer (Tage)",
@@ -615,15 +601,12 @@ export const de = {
       theme: "Design",
       themeStandard: "Standard",
       themeMode: "Designmodus",
-      themeModeHint: "Wählen Sie ein helles, dunkles oder das System-Farbschema.",
       themeDark: "Dunkel",
       themeLight: "Hell",
       themeSystem: "System",
       themeCatppuccin: "Catppuccin",
       themeMaterialGruvbox: "Material Gruvbox",
       themeLibrary: "Designbibliothek",
-      themeLibraryHint:
-        "Wählen Sie eine visuelle Palette aus den integrierten oder importierten Designs.",
       appIcon: "App-Symbol",
       appIconToneLabel: "Symbol-Design",
       appIconToneAuto: "Auto",
@@ -650,13 +633,10 @@ export const de = {
         "Die Designdatei konnte nicht gelesen werden. Prüfen Sie das Format .amby-theme.json.",
       themeAuthor: "Von {{author}}",
       glassEffects: "Glaseffekte",
-      glassHint: "Durchscheinende Flächen lassen den Fensterhintergrund durchscheinen.",
       glassStyle: "Glasstil",
       glassStyles: { liquid: "Flüssigglas", frosted: "Mattiert", clear: "Klar" },
       themeEditor: {
         rowLabel: "Theme-Editor",
-        rowHint:
-          "Erstellen Sie ein Theme oder ändern Sie Farben, Schriften, Rundungen und Plugin-Stile. Integrierte Themes werden kopiert, nie verändert.",
         newTheme: "Neues Theme",
         edit: "Bearbeiten",
         duplicate: "Duplizieren und bearbeiten",
@@ -848,9 +828,7 @@ export const de = {
       },
       accent: "Akzentfarbe",
       rainbowTree: "Farbverlauf im Dateibaum",
-      rainbowTreeHint: "Die Symboltöne folgen der Akzentfarbe und der Verschachtelungstiefe",
       treeGuides: "Führungslinien im Baum",
-      treeGuidesHint: "Verschachtelungslinien neben Ordnern anzeigen",
       fontFamily: "Oberflächenschrift",
       fontSystem: "System",
       fontSans: "Inter / Serifenlos",
@@ -866,21 +844,14 @@ export const de = {
     },
     interface: {
       rightPanel: "Rechter Bereich",
-      rightPanelHint:
-        "Ist die Option aus, verschwinden der rechte Bereich, sein Dock und sein Umschalter, und alle seine Schaltflächen wandern in den linken Bereich.",
       noteWidth: "Notizbreite",
       databaseWidth: "Datenbankbreite",
-      widthHint: "Standard; jede Seite kann im Menü ⋮ ihre eigene wählen.",
       tooltipDelay: "Verzögerung der Kurzinfos",
       tooltipNone: "Keine Verzögerung",
       tooltipSeconds: "{{seconds}} s",
       tooltipDisabled: "Keine Kurzinfos",
       pinWorkspace: "Arbeitsbereich anheften",
-      pinWorkspaceHint:
-        "Der Arbeitsbereich bleibt in jedem Bereich unten links, direkt auf der Leiste unter einer Linie statt in einem Rahmen.",
       bottomBar: "Untere Leiste der Notiz",
-      bottomBarHint:
-        "Die schwebende Leiste mit Wortanzahl, Rückgängig/Wiederholen, Sperre und Editor-Modus anzeigen.",
     },
     editor: {
       defaultViewMode: "Standardmodus",
@@ -908,8 +879,6 @@ export const de = {
       android: {
         heading: "Updates",
         autoCheck: "Beim Start nach Updates suchen",
-        autoCheckHint:
-          "Beim Start von Amby nach einer neuen Version suchen. Heruntergeladen wird erst, wenn du auf „Aktualisieren“ tippst.",
         mobileData: "Über mobile Daten herunterladen",
         mobileDataHint: "Updates dürfen in getakteten Netzwerken heruntergeladen werden",
         updateTo: "Auf {{version}} aktualisieren",
@@ -2298,7 +2267,6 @@ export const de = {
     dailyFolderHint:
       "Die Notiz eines Tages heißt nach ihrem Datum, zum Beispiel 2026-11-20. Ein Punkt steht für die Wurzel des Vaults.",
     dailyTemplate: "Vorlage für einen neuen Tag",
-    dailyTemplateHint: "Die Notiz eines Tages, die es noch nicht gibt, wird daraus erstellt.",
     noTemplate: "Keine Vorlage",
     missingTemplate: "{{name}} (nicht im Vorlagenordner)",
     folderInvalid:
@@ -3846,10 +3814,7 @@ export const de = {
   },
   favoritesPlacement: {
     inTree: "Im Dateibaum anzeigen",
-    inTreeHint:
-      "Lesezeichen erscheinen als einklappbarer Block über dem Baum. Solange es keine gibt, bleibt er verborgen.",
     panel: "Eigener Bereich",
-    panelHint: "Fügt dem Dock einen Tab „Favoriten“ hinzu.",
   },
   workspace: {
     name: "Arbeitsbereich",
@@ -5082,7 +5047,6 @@ export const de = {
     allChanges: "Alle Änderungen auf GitHub",
     openPlugins: "Plugins öffnen",
     settingsLabel: "Änderungen in dieser Version",
-    settingsHint: "Öffnet sich in einem neuen Tab",
     workshopHint: "Geschichten, Figuren und Welten",
     github: "Plugin von GitHub",
     githubHint: "Über die Adresse des Repositorys",
