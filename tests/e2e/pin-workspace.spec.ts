@@ -32,6 +32,18 @@ test("the pinned workspace is a flat row across the foot of the panel", async ({
   }
   expect(Math.abs((await middleOf(pin)) - (await middleOf(pinLabel)))).toBeLessThanOrEqual(1)
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/pin-settings.png` })
+  // An explanation is behind a question mark, not under the name.
+  // The icon of the app closes Appearance.
+  await dialog.getByRole("tab", { name: ru.settings.tabs.appearance }).click()
+  await expect(dialog.getByRole("tabpanel").locator("h3").last()).toHaveText(
+    ru.settings.appearance.appIcon,
+  )
+  await dialog.getByRole("tab", { name: ru.settings.tabs.general }).click()
+  const help = dialog.getByRole("img", { name: ru.settings.general.folderClickTogglesHint })
+  await help.hover()
+  await expect(page.getByRole("tooltip")).toHaveText(ru.settings.general.folderClickTogglesHint)
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/settings-help.png` })
+  await dialog.getByRole("tab", { name: ru.settings.groups.interface }).click()
   await pin.click()
   await page.keyboard.press("Escape")
   await expect(dialog).toHaveCount(0)

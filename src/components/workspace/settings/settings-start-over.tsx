@@ -142,29 +142,27 @@ export function StartOverSettings({
   return (
     <Row
       label={t("settings.about.startOver.label")}
+      help={t("settings.about.startOver.hint")}
       hint={
-        <>
-          <span>{t("settings.about.startOver.hint")}</span>
-          {noticeText ? (
-            <div className="mt-1.5 space-y-1.5">
-              <NoticeLine
-                level={testProfileResult ? "info" : "warning"}
-                role={isolatedResult ? undefined : "alert"}
-                text={noticeText}
-              />
-              {canRestart ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => void triggerRelaunch()}
-                >
-                  {t("settings.about.startOver.restartNow")}
-                </Button>
-              ) : null}
-            </div>
-          ) : null}
-        </>
+        noticeText ? (
+          <div className="mt-1.5 space-y-1.5">
+            <NoticeLine
+              level={testProfileResult ? "info" : "warning"}
+              role={isolatedResult ? undefined : "alert"}
+              text={noticeText}
+            />
+            {canRestart ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => void triggerRelaunch()}
+              >
+                {t("settings.about.startOver.restartNow")}
+              </Button>
+            ) : null}
+          </div>
+        ) : undefined
       }
     >
       <Button

@@ -1,14 +1,19 @@
+import { HelpHint } from "@/components/ui/help-hint"
 import * as React from "react"
 
 import { Badge } from "@/components/ui/primitives"
 
 export function Row({
   label,
+  help,
   hint,
   badge,
   children,
 }: {
   label: string
+  /** An explanation, behind a question mark beside the title. */
+  help?: string
+  /** What is going on now (a path, a status, an error), always in sight under the title. */
   hint?: React.ReactNode
   /** A short tag after the title, such as "Experimental". */
   badge?: string
@@ -24,9 +29,12 @@ export function Row({
     >
       {/* A control too wide to leave this much room for the text moves under it. */}
       <div className="min-w-0 flex-[1_1_13rem]">
-        <div id={labelId} className="flex items-center gap-2 text-ui text-fg">
-          {label}
-          {badge && <Badge className="shrink-0 rounded px-1.5 text-3xs">{badge}</Badge>}
+        <div className="flex items-center gap-1.5 text-ui text-fg">
+          <span id={labelId} className="flex min-w-0 items-center gap-2">
+            {label}
+            {badge && <Badge className="shrink-0 rounded px-1.5 text-3xs">{badge}</Badge>}
+          </span>
+          {help && <HelpHint text={help} />}
         </div>
         {hint && <div className="mt-0.5 text-2xs text-fg-muted">{hint}</div>}
       </div>

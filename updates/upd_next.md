@@ -96,7 +96,7 @@
 
 - **Emoji scrolling in menus** — the wheel scrolls the emoji grid opened from a context menu; the open menu used to cancel it.
 
-- **Quieter settings** — a description stays under a setting only where it warns (deletion, reset, mobile data, update channels) or says what to enter; those that repeated the name are gone. Rows share one minimum height.
+- **Quieter settings** — explanations of settings moved behind a question mark beside the name, shown at once on hover or a tap even with tooltips off; those that repeated the name are gone. Only live states (a path, a status, an error) stay under a name. Rows share one minimum height.
 
 - **Auto-reveal in the view options** — "Auto-reveal current file" has its icon and a check mark on the right, as in the context menu of the tree; shorter names in Russian and Ukrainian.
 

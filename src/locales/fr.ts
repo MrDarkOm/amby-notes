@@ -127,6 +127,8 @@ export const fr = {
           "Les fichiers sont supprimés sans possibilité de restauration ; la confirmation est toujours activée",
       },
       folderClickToggles: "Présenter les dossiers comme des collections",
+      folderClickTogglesHint:
+        "Un clic sur un dossier l’ouvre comme une collection. Désactivé, un clic ne fait que déplier ou replier le dossier ; la collection peut s’ouvrir depuis le menu contextuel",
       confirmFileDelete: "Confirmer avant de supprimer des fichiers",
       confirmFileDeleteHint: "Ce réglage ne s’applique qu’au coffre actuel",
       vaultSettingUnavailable: "Ouvrez un coffre pour modifier ce réglage",
@@ -368,8 +370,6 @@ export const fr = {
       },
     },
     shortcuts: {
-      description:
-        "Sélectionnez le raccourci à côté d’une commande, puis appuyez sur une nouvelle combinaison. Les raccourcis en double ne sont pas autorisés.",
       recording: "Appuyez sur un raccourci…",
       recordingHint:
         "Appuyez sur Échap pour annuler l’enregistrement. Les touches de lettre nécessitent un modificateur ; F1–F12 peuvent s’utiliser seules.",

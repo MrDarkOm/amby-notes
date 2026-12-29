@@ -121,6 +121,8 @@ export const pl = {
           "Pliki są usuwane bez możliwości przywrócenia; potwierdzenie jest zawsze włączone",
       },
       folderClickToggles: "Pokazuj foldery jako kolekcje",
+      folderClickTogglesHint:
+        "Kliknięcie folderu otwiera go jako kolekcję. Gdy wyłączone, kliknięcie tylko rozwija lub zwija folder; kolekcję można otworzyć z menu kontekstowego",
       confirmFileDelete: "Potwierdzaj przed usunięciem plików",
       confirmFileDeleteHint: "To ustawienie dotyczy tylko bieżącego sejfu",
       vaultSettingUnavailable: "Otwórz sejf, aby zmienić to ustawienie",
@@ -360,8 +362,6 @@ export const pl = {
       },
     },
     shortcuts: {
-      description:
-        "Wybierz skrót obok polecenia, a następnie naciśnij nową kombinację. Zduplikowane skróty są niedozwolone.",
       recording: "Naciśnij skrót…",
       recordingHint:
         "Naciśnij Escape, aby anulować nagrywanie. Klawisze liter wymagają modyfikatora; F1–F12 można użyć samodzielnie.",

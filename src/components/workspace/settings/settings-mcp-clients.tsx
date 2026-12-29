@@ -1,3 +1,4 @@
+import { HelpHint } from "@/components/ui/help-hint"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
@@ -157,12 +158,10 @@ export function McpClientsSettings({
       aria-describedby={isolationHintId}
       className="settings-row px-4 py-3"
     >
-      <div id={headingId} className="text-ui text-fg">
-        {t("settings.mcpClients.title")}
+      <div className="flex items-center gap-1.5 text-ui text-fg">
+        <span id={headingId}>{t("settings.mcpClients.title")}</span>
+        {!isolated && <HelpHint text={t("settings.mcpClients.hint")} />}
       </div>
-      {!isolated && (
-        <div className="mt-0.5 text-2xs text-fg-muted">{t("settings.mcpClients.hint")}</div>
-      )}
       <div className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-2">
         {clients.map((item) => {
           const name = CLIENT_NAMES[item.client]

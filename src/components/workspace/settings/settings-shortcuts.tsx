@@ -137,10 +137,7 @@ export function ShortcutsTab() {
 
   return (
     <div className="flex flex-col gap-4 py-1">
-      <div className="flex items-start justify-between gap-4">
-        <p className="max-w-2xl text-xs/[inherit] text-fg-muted">
-          {t("settings.shortcuts.description")}
-        </p>
+      <div className="flex justify-end">
         <Button
           type="button"
           variant="outline"

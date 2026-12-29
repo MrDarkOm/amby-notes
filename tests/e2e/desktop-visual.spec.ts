@@ -44,7 +44,8 @@ test("a settings row in a narrow window keeps its text readable beside wide cont
   const button = await row
     .getByRole("button", { name: ru.settings.appearance.themeEditor.newTheme })
     .boundingBox()
-  expect(label!.width).toBeGreaterThanOrEqual(120)
+  // One line, not a column of broken words.
+  expect(label!.height).toBeLessThanOrEqual(24)
   // The buttons sit beside the text or below it, never over it.
   const apart = button!.y >= label!.y + label!.height || button!.x >= label!.x + label!.width
   expect(apart).toBe(true)

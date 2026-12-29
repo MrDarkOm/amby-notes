@@ -124,6 +124,8 @@ export const it = {
           "I file vengono eliminati senza possibilità di ripristino; la conferma è sempre attiva",
       },
       folderClickToggles: "Mostra le cartelle come raccolte",
+      folderClickTogglesHint:
+        "Un clic su una cartella la apre come raccolta. Se disattivata, un clic espande o comprime soltanto la cartella; la raccolta si apre dal menu contestuale",
       confirmFileDelete: "Chiedi conferma prima di eliminare i file",
       confirmFileDeleteHint: "Questa impostazione vale solo per il vault corrente",
       vaultSettingUnavailable: "Apri un vault per modificare questa impostazione",
@@ -361,8 +363,6 @@ export const it = {
       },
     },
     shortcuts: {
-      description:
-        "Seleziona la scorciatoia accanto a un comando, poi premi una nuova combinazione. Non sono ammesse scorciatoie duplicate.",
       recording: "Premi una scorciatoia…",
       recordingHint:
         "Premi Escape per annullare la registrazione. I tasti lettera richiedono un modificatore; F1–F12 possono essere usati da soli.",

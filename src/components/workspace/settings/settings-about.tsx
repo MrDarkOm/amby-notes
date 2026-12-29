@@ -53,7 +53,7 @@ export function AboutSettings({
       </SettingsGroup>
       {children}
       <SettingsGroup title={t("settings.updates.licenses")} icon={Scale}>
-        <Row label={t("settings.updates.license")} hint={t("settings.updates.licenseHint")}>
+        <Row label={t("settings.updates.license")} help={t("settings.updates.licenseHint")}>
           <Button
             type="button"
             size="sm"

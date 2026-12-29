@@ -122,6 +122,8 @@ export const ja = {
         permanent: "ファイルは復元できない形で削除されます。確認は常に表示されます",
       },
       folderClickToggles: "フォルダーをコレクションとして表示",
+      folderClickTogglesHint:
+        "フォルダーをクリックすると、コレクションとして開きます。オフの場合、クリックはフォルダーの展開と折りたたみのみを行い、コレクションはコンテキストメニューから開けます",
       confirmFileDelete: "ファイルを削除する前に確認",
       confirmFileDeleteHint: "この設定は現在のボールトにのみ適用されます",
       vaultSettingUnavailable: "この設定を変更するにはボールトを開いてください",
@@ -359,8 +361,6 @@ export const ja = {
       },
     },
     shortcuts: {
-      description:
-        "コマンドの横にあるショートカットを選択し、新しい組み合わせを押してください。重複するショートカットは使えません。",
       recording: "ショートカットを押してください…",
       recordingHint:
         "Escape を押すと記録をキャンセルします。文字キーには修飾キーが必要です。F1〜F12 は単独で使えます。",

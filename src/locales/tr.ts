@@ -120,6 +120,8 @@ export const tr = {
         permanent: "Dosyalar geri yüklenemeyecek şekilde silinir; onay her zaman açıktır",
       },
       folderClickToggles: "Klasörleri koleksiyon olarak göster",
+      folderClickTogglesHint:
+        "Klasöre tıklamak onu koleksiyon olarak açar. Kapalıyken tıklama klasörü yalnızca açar veya kapatır; koleksiyon bağlam menüsünden açılabilir",
       confirmFileDelete: "Dosyaları silmeden önce onay iste",
       confirmFileDeleteHint: "Bu ayar yalnızca geçerli kasa için geçerlidir",
       vaultSettingUnavailable: "Bu ayarı değiştirmek için bir kasa açın",
@@ -356,8 +358,6 @@ export const tr = {
       },
     },
     shortcuts: {
-      description:
-        "Bir komutun yanındaki kısayolu seçin, sonra yeni bir tuş birleşimine basın. Aynı kısayol iki kez atanamaz.",
       recording: "Bir kısayola basın…",
       recordingHint:
         "Kaydı iptal etmek için Escape'e basın. Harf tuşları bir değiştirici tuş gerektirir; F1–F12 tek başına kullanılabilir.",

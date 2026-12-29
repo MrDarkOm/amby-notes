@@ -2,6 +2,8 @@
 
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
+import { useSettingsStore } from "@/components/workspace/use-settings-store"
+import { HelpHint } from "./help-hint"
 import { IconButton } from "./icon-button"
 import { TooltipProvider } from "./tooltip-provider"
 import { tooltipRepeatsVisibleText } from "./tooltip-text"
@@ -371,5 +373,30 @@ describe("TooltipProvider", () => {
     label.style.overflow = "visible"
     expect(tooltipRepeatsVisibleText(button, "Очень длинное название заметки")).toBe(true)
     button.remove()
+  })
+
+  it("answers a question mark at once and on a press, even with tooltips off", () => {
+    vi.useFakeTimers()
+    const before = useSettingsStore.getState().prefs
+    useSettingsStore.setState({ prefs: { ...before, tooltipDelayMs: -1 } })
+    try {
+      render(
+        <>
+          <HelpHint text="What it does" />
+          <IconButton label="Plain" />
+          <TooltipProvider />
+        </>,
+      )
+      const help = screen.getByRole("img", { name: "What it does" })
+      fireEvent.pointerOver(help)
+      act(() => vi.advanceTimersByTime(200))
+      expect(screen.getByRole("tooltip").textContent).toContain("What it does")
+      fireEvent.pointerDown(help)
+      fireEvent.click(help)
+      act(() => vi.advanceTimersByTime(200))
+      expect(screen.getAllByRole("tooltip").pop()!.textContent).toContain("What it does")
+    } finally {
+      useSettingsStore.setState({ prefs: before })
+    }
   })
 })

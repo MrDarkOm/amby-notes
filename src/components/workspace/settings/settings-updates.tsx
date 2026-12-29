@@ -48,7 +48,11 @@ export function UpdateChannelRow({
     dev: t("settings.updates.devChannelHint"),
   } satisfies Record<UpdateChannelPref, string>
   return (
-    <Row label={t("settings.updates.channel")} hint={channelHints[channel]}>
+    <Row
+      label={t("settings.updates.channel")}
+      // The Dev channel asks for a backup first: that stays in sight.
+      {...(channel === "dev" ? { hint: channelHints.dev } : { help: channelHints[channel] })}
+    >
       <AmbySelect
         aria-label={t("settings.updates.channel")}
         value={channel}
@@ -247,7 +251,7 @@ export function UpdateSettings() {
 
   return (
     <>
-      <Row label={t("settings.updates.autoUpdate")} hint={t("settings.updates.autoUpdateHint")}>
+      <Row label={t("settings.updates.autoUpdate")} help={t("settings.updates.autoUpdateHint")}>
         <Switch
           checked={prefs.updates.autoUpdate}
           onCheckedChange={(autoUpdate) => setPrefs({ updates: { ...prefs.updates, autoUpdate } })}

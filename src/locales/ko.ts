@@ -121,6 +121,8 @@ export const ko = {
         permanent: "파일이 복원할 수 없게 삭제됩니다. 확인 창은 항상 표시됩니다",
       },
       folderClickToggles: "폴더를 컬렉션으로 표시",
+      folderClickTogglesHint:
+        "폴더를 클릭하면 컬렉션으로 열립니다. 끄면 클릭 시 폴더만 펼치거나 접으며, 컬렉션은 컨텍스트 메뉴에서 열 수 있습니다",
       confirmFileDelete: "파일 삭제 전에 확인",
       confirmFileDeleteHint: "이 설정은 현재 보관함에만 적용됩니다",
       vaultSettingUnavailable: "이 설정을 변경하려면 보관함을 여세요",
@@ -352,8 +354,6 @@ export const ko = {
       },
     },
     shortcuts: {
-      description:
-        "명령 옆의 단축키를 선택한 뒤 새 조합을 누르세요. 중복된 단축키는 허용되지 않습니다.",
       recording: "단축키를 누르세요…",
       recordingHint:
         "Escape를 누르면 기록이 취소됩니다. 문자 키는 보조 키와 함께 눌러야 하며, F1–F12는 단독으로 사용할 수 있습니다.",

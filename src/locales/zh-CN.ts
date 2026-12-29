@@ -117,6 +117,8 @@ export const zhCN = {
         permanent: "文件将被永久删除且无法恢复；始终会要求确认",
       },
       folderClickToggles: "将文件夹显示为集合",
+      folderClickTogglesHint:
+        "点按文件夹会将其作为集合打开。关闭后，点按只会展开或折叠文件夹；可从上下文菜单打开集合",
       confirmFileDelete: "删除文件前确认",
       confirmFileDeleteHint: "此设置仅适用于当前库",
       vaultSettingUnavailable: "请先打开库，再更改此设置",
@@ -343,7 +345,6 @@ export const zhCN = {
       },
     },
     shortcuts: {
-      description: "选择命令旁的快捷键，然后按下新的组合键。不允许重复的快捷键。",
       recording: "请按下快捷键…",
       recordingHint: "按 Escape 取消录制。字母键需要搭配修饰键；F1–F12 可单独使用。",
       change: "更改“{{action}}”的快捷键",

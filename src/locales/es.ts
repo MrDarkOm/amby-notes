@@ -128,6 +128,8 @@ export const es = {
           "Los archivos se eliminan sin posibilidad de restaurarlos; la confirmación siempre está activa",
       },
       folderClickToggles: "Mostrar las carpetas como colecciones",
+      folderClickTogglesHint:
+        "Al hacer clic en una carpeta, se abre como colección. Si está desactivado, el clic solo expande o contrae la carpeta; la colección se puede abrir desde el menú contextual",
       confirmFileDelete: "Confirmar antes de eliminar archivos",
       confirmFileDeleteHint: "Este ajuste solo se aplica a la bóveda actual",
       vaultSettingUnavailable: "Abre una bóveda para cambiar este ajuste",
@@ -367,8 +369,6 @@ export const es = {
       },
     },
     shortcuts: {
-      description:
-        "Selecciona el atajo junto a un comando y pulsa una nueva combinación. No se permiten atajos duplicados.",
       recording: "Pulsa un atajo…",
       recordingHint:
         "Pulsa Escape para cancelar la grabación. Las teclas de letras requieren un modificador; F1–F12 se pueden usar solas.",

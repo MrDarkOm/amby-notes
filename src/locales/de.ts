@@ -127,6 +127,8 @@ export const de = {
           "Dateien werden ohne Wiederherstellungsmöglichkeit gelöscht; die Bestätigung ist immer aktiv",
       },
       folderClickToggles: "Ordner als Sammlungen darstellen",
+      folderClickTogglesHint:
+        "Ein Klick auf einen Ordner öffnet ihn als Sammlung. Ist die Option aus, klappt ein Klick den Ordner nur auf oder zu; die Sammlung lässt sich über das Kontextmenü öffnen",
       confirmFileDelete: "Vor dem Löschen von Dateien bestätigen",
       confirmFileDeleteHint: "Diese Einstellung gilt nur für den aktuellen Vault",
       vaultSettingUnavailable: "Öffnen Sie einen Vault, um diese Einstellung zu ändern",
@@ -366,8 +368,6 @@ export const de = {
       },
     },
     shortcuts: {
-      description:
-        "Wählen Sie das Kürzel neben einem Befehl aus und drücken Sie dann eine neue Tastenkombination. Doppelte Kürzel sind nicht erlaubt.",
       recording: "Kürzel drücken…",
       recordingHint:
         "Drücken Sie Escape, um die Aufnahme abzubrechen. Buchstabentasten benötigen eine Modifikatortaste; F1–F12 können allein verwendet werden.",

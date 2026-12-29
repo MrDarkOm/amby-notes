@@ -116,6 +116,8 @@ export const en = {
         permanent: "Files are deleted with no way to restore them; confirmation is always on",
       },
       folderClickToggles: "Present folders as collections",
+      folderClickTogglesHint:
+        "Clicking a folder opens it as a collection. When off, a click only expands or collapses the folder; the collection can be opened from the context menu",
       confirmFileDelete: "Confirm before deleting files",
       confirmFileDeleteHint: "This setting applies only to the current vault",
       vaultSettingUnavailable: "Open a vault to change this setting",
@@ -352,8 +354,6 @@ export const en = {
       },
     },
     shortcuts: {
-      description:
-        "Select the shortcut beside a command, then press a new combination. Duplicate shortcuts are not allowed.",
       recording: "Press a shortcut…",
       recordingHint:
         "Press Escape to cancel recording. Letter keys require a modifier; F1–F12 can be used alone.",

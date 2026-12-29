@@ -94,7 +94,7 @@ export function DataTab({ vault }: { vault: string | null }) {
           </Button>
         )}
       </Row>
-      <Row label={t("settings.data.reset")} hint={t("settings.data.resetHint")}>
+      <Row label={t("settings.data.reset")} help={t("settings.data.resetHint")}>
         <Button
           type="button"
           variant="outline"
@@ -109,7 +109,7 @@ export function DataTab({ vault }: { vault: string | null }) {
           {t("settings.data.resetAction")}
         </Button>
       </Row>
-      <Row label={t("settings.data.recent")} hint={t("settings.data.recentHint")}>
+      <Row label={t("settings.data.recent")} help={t("settings.data.recentHint")}>
         <Button
           type="button"
           variant="outline"
@@ -154,11 +154,8 @@ export function DeleteConfirmationSetting({ vault }: { vault: string | null }) {
   return (
     <Row
       label={t("settings.general.confirmFileDelete")}
-      hint={
-        vault
-          ? t("settings.general.confirmFileDeleteHint")
-          : t("settings.general.vaultSettingUnavailable")
-      }
+      help={vault ? t("settings.general.confirmFileDeleteHint") : undefined}
+      hint={vault ? undefined : t("settings.general.vaultSettingUnavailable")}
     >
       <Switch
         checked={enabled}
@@ -183,7 +180,7 @@ export function DeleteModeSetting() {
   return (
     <Row
       label={t("settings.general.deleteMode")}
-      hint={t(`settings.general.deleteModeHint.${mode}`)}
+      help={t(`settings.general.deleteModeHint.${mode}`)}
     >
       <Select
         value={mode}
@@ -216,7 +213,10 @@ export function FolderClickSetting() {
   const setPrefs = useSettingsStore((s) => s.setPrefs)
 
   return (
-    <Row label={t("settings.general.folderClickToggles")}>
+    <Row
+      label={t("settings.general.folderClickToggles")}
+      help={t("settings.general.folderClickTogglesHint")}
+    >
       <Switch
         checked={!files.folderClickToggles}
         onCheckedChange={(next) =>

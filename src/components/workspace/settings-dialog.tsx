@@ -222,7 +222,10 @@ export function SettingsDialog({
         className="min-h-0 flex-1 flex-row gap-0 bg-surface"
       >
         <div className="flex w-14 shrink-0 flex-col sm:w-60">
-          {searchInSidebar && <div className="hidden px-3 pb-3 sm:block">{searchField}</div>}
+          {/* The panel's own outline melts into a dark window: level with its fill, not with that. */}
+          {searchInSidebar && (
+            <div className="hidden px-3 pb-3 sm:block dark:pt-px">{searchField}</div>
+          )}
           <TabsList className="h-auto min-h-0 w-full flex-1 flex-col overflow-y-auto items-stretch justify-start gap-1 rounded-none bg-transparent p-2 pt-0 sm:p-3 sm:pt-0">
             {saveError && (
               <p role="alert" className="mb-2 hidden px-2 text-2xs text-danger sm:block">
@@ -330,9 +333,6 @@ export function SettingsDialog({
                     onSelect={(theme: ThemePref) => setPrefs({ theme })}
                     onThemesChange={setThemes}
                   />
-                </SettingsGroup>
-                <SettingsGroup title={t("settings.appearance.appIcon")} icon={Sparkles}>
-                  <AppIconSettings />
                 </SettingsGroup>
                 <SettingsGroup title={t("settings.groups.glass")} icon={GlassWater}>
                   <Row
@@ -448,6 +448,9 @@ export function SettingsDialog({
                       }
                     />
                   </Row>
+                </SettingsGroup>
+                <SettingsGroup title={t("settings.appearance.appIcon")} icon={Sparkles}>
+                  <AppIconSettings />
                 </SettingsGroup>
               </TabsContent>
 
@@ -586,7 +589,7 @@ export function SettingsDialog({
 
                   <Row
                     label={t("settings.editor.autosave")}
-                    hint={t("settings.editor.autosaveHint")}
+                    help={t("settings.editor.autosaveHint")}
                   >
                     <input
                       type="number"
@@ -605,7 +608,7 @@ export function SettingsDialog({
 
                   <Row
                     label={t("settings.editor.notePages")}
-                    hint={t("settings.editor.notePagesHint")}
+                    help={t("settings.editor.notePagesHint")}
                   >
                     <Select
                       value={prefs.editor.notePages}

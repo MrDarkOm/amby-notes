@@ -1,3 +1,4 @@
+import { HelpHint } from "@/components/ui/help-hint"
 import { PluginRoot } from "@/lib/modules/host/plugin-root"
 import {
   lazy,
@@ -11,16 +12,7 @@ import {
   type ComponentType,
 } from "react"
 import { useTranslation } from "react-i18next"
-import {
-  ArrowLeft,
-  Download,
-  ExternalLink,
-  Info,
-  RefreshCw,
-  Search,
-  Store,
-  Trash2,
-} from "lucide-react"
+import { ArrowLeft, Download, ExternalLink, RefreshCw, Search, Store, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge, Spinner } from "@/components/ui/primitives"
@@ -1281,14 +1273,7 @@ function SidebarSwitchRow({
         <span className="min-w-0 break-words text-xs text-fg">{label}</span>
         {hint && (
           <>
-            <span
-              tabIndex={0}
-              aria-describedby={hintId}
-              data-amby-tooltip={hint}
-              className="inline-flex shrink-0 rounded-sm text-fg-muted outline-none hover:text-fg focus-visible:ring-1 focus-visible:ring-fg/30"
-            >
-              <Info className="size-3.5" />
-            </span>
+            <HelpHint text={hint} />
             <span id={hintId} hidden>
               {hint}
             </span>

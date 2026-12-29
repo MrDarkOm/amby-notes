@@ -160,7 +160,7 @@ function HistorySettings() {
             }}
           />
         </Row>
-        <Row label={t("settings.history.autoPrune")} hint={t("settings.history.autoPruneHint")}>
+        <Row label={t("settings.history.autoPrune")} help={t("settings.history.autoPruneHint")}>
           <Switch
             checked={autoPrune}
             disabled={!enabled}
@@ -170,7 +170,7 @@ function HistorySettings() {
             }}
           />
         </Row>
-        <Row label={t("settings.history.maxCopies")} hint={t("settings.history.maxCopiesHint")}>
+        <Row label={t("settings.history.maxCopies")} help={t("settings.history.maxCopiesHint")}>
           <input
             type="number"
             min={0}
@@ -186,7 +186,7 @@ function HistorySettings() {
             className="amby-plain-number h-8 w-24 rounded-md border border-line bg-surface-raised px-2 text-right text-ui"
           />
         </Row>
-        <Row label={t("settings.history.maxAgeDays")} hint={t("settings.history.maxAgeDaysHint")}>
+        <Row label={t("settings.history.maxAgeDays")} help={t("settings.history.maxAgeDaysHint")}>
           <input
             type="number"
             min={0}

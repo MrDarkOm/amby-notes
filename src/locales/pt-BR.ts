@@ -125,6 +125,8 @@ export const ptBR = {
           "Os arquivos são excluídos sem possibilidade de restauração; a confirmação fica sempre ativada",
       },
       folderClickToggles: "Apresentar pastas como coleções",
+      folderClickTogglesHint:
+        "Clicar em uma pasta a abre como coleção. Quando desativado, o clique apenas expande ou recolhe a pasta; a coleção pode ser aberta pelo menu de contexto",
       confirmFileDelete: "Confirmar antes de excluir arquivos",
       confirmFileDeleteHint: "Esta configuração vale apenas para o cofre atual",
       vaultSettingUnavailable: "Abra um cofre para alterar esta configuração",
@@ -363,8 +365,6 @@ export const ptBR = {
       },
     },
     shortcuts: {
-      description:
-        "Selecione o atalho ao lado de um comando e pressione uma nova combinação. Atalhos duplicados não são permitidos.",
       recording: "Pressione um atalho…",
       recordingHint:
         "Pressione Escape para cancelar a gravação. Teclas de letra exigem um modificador; F1–F12 podem ser usadas sozinhas.",

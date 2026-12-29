@@ -113,7 +113,7 @@ export function AndroidUpdateSettings() {
       </Row>
       <Row
         label={t("settings.updates.android.mobileData")}
-        hint={t("settings.updates.android.mobileDataHint")}
+        help={t("settings.updates.android.mobileDataHint")}
       >
         <Switch
           aria-label={t("settings.updates.android.mobileData")}
