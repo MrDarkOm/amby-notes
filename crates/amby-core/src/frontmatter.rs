@@ -1376,13 +1376,19 @@ fn yaml_display(value: &Value) -> String {
 /// coerced into a narrower frontend type.
 pub fn note_properties(content: &str) -> NoteProperties {
     let parsed = parse_markdown(content);
+    note_properties_with_parsed(content, &parsed)
+}
+
+/// Builds `NoteProperties` reusing an already-parsed `ParsedMarkdown` so callers
+/// that also need the body or revision do not parse the note twice.
+pub fn note_properties_with_parsed(content: &str, parsed: &ParsedMarkdown) -> NoteProperties {
     let Some((yaml, _)) = split_frontmatter(content) else {
         return NoteProperties {
             has_frontmatter: parsed.has_frontmatter,
             frontmatter_status: parsed.frontmatter_status,
             body_read_only: false,
             properties: Vec::new(),
-            parse_error: parsed.parse_error,
+            parse_error: parsed.parse_error.clone(),
             custom_properties: Vec::new(),
         };
     };
@@ -1404,7 +1410,10 @@ pub fn note_properties(content: &str) -> NoteProperties {
         frontmatter_status: parsed.frontmatter_status,
         body_read_only: parsed.identity_error.is_some(),
         properties,
-        parse_error: parsed.parse_error.or(parsed.identity_error),
+        parse_error: parsed
+            .parse_error
+            .clone()
+            .or_else(|| parsed.identity_error.clone()),
         custom_properties: Vec::new(),
     }
 }

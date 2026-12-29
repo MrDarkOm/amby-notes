@@ -8,6 +8,7 @@ import type {
   LoadVaultResult,
   PathsRefresh,
   NoteReadOutcome,
+  NoteOpenOutcome,
   SearchResult,
   OpenVaultOptions,
   WriteNoteOutcome,
@@ -51,6 +52,11 @@ export const readFile = (path: string): Promise<string> =>
   traceOperation("storage.read_file", {}, () => notesRepository.readFile(path))
 export const searchNotes = (query: string): Promise<SearchResult[]> =>
   traceOperation("search.notes", {}, () => notesRepository.searchNotes(query))
+export const openNote = (vaultPath: string, noteId: string): Promise<NoteOpenOutcome> => {
+  return traceOperation("storage.read_note", { noteId }, (operationId) =>
+    notesRepository.openNote(vaultPath, noteId, operationId),
+  )
+}
 export const readNote = (vaultPath: string, noteId: string): Promise<NoteReadOutcome> => {
   return traceOperation("storage.read_note", { noteId }, (operationId) =>
     notesRepository.readNote(vaultPath, noteId, operationId),

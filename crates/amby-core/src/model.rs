@@ -78,6 +78,16 @@ pub struct NoteReadOutcome {
     pub source: String,
 }
 
+/// Everything needed to open a Markdown note in one disk read, one SQLite
+/// lookup, and one frontmatter parse.
+#[derive(Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct NoteOpenOutcome {
+    pub note: NoteReadOutcome,
+    pub metadata: NoteMetadata,
+    pub properties: NoteProperties,
+}
+
 /// A save failure that callers can distinguish from transport and filesystem
 /// failures. In particular, a stale renderer must never retry a CAS conflict
 /// with its old buffer.

@@ -220,6 +220,7 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             ai::claude_code::launch::ai_claude_login,
             ai::claude_code::launch::ai_claude_login_cancel,
             ai::claude_code::launch::ai_claude_logout,
+            commands::notes::open_note,
             commands::notes::read_note,
             commands::notes::write_note,
             commands::notes::restore_deleted_note,

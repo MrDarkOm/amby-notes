@@ -169,6 +169,14 @@ pub fn read_note(
 /// What the editor gets for the text of a note read from disk.
 fn note_read_outcome(note_id: &str, source: String) -> NoteReadOutcome {
     let parsed = frontmatter::parse_markdown(&source);
+    note_read_outcome_with_parsed(note_id, source, parsed)
+}
+
+fn note_read_outcome_with_parsed(
+    note_id: &str,
+    source: String,
+    parsed: frontmatter::ParsedMarkdown,
+) -> NoteReadOutcome {
     // Normalize CRLF → LF for the frontend.  The editor works exclusively
     // with LF; `preserve_text_format` converts back on write.  Without
     // this, the watcher reads CRLF from disk while the editor holds LF,
@@ -195,19 +203,19 @@ fn note_read_outcome(note_id: &str, source: String) -> NoteReadOutcome {
     }
 }
 
-pub fn note_properties(
+fn note_properties_with_parsed(
     conn: &Connection,
     vault: &Path,
     note_id: &str,
+    note_path: &str,
+    content: &str,
+    parsed: &frontmatter::ParsedMarkdown,
 ) -> Result<crate::model::NoteProperties, IndexError> {
-    let note = note_by_id(conn, vault, note_id)?;
-    let content = fs::read_to_string(&note.path)?;
-    let mut properties = frontmatter::note_properties(&content);
-    let parsed = frontmatter::parse_markdown(&content);
+    let mut properties = frontmatter::note_properties_with_parsed(content, parsed);
     if parsed.frontmatter_status.is_malformed() {
         properties.body_read_only = note_id
             != opaque_id(
-                &relative_path(vault, Path::new(&note.path))?,
+                &relative_path(vault, Path::new(note_path))?,
                 parsed.frontmatter_status,
             );
         return Ok(properties);
@@ -217,17 +225,61 @@ pub fn note_properties(
         properties.body_read_only = true;
         return Ok(properties);
     }
-    properties.custom_properties = if crate::property_groups::in_groups(vault) {
-        crate::property_groups::custom_properties(conn, vault, note_id)?
-    } else if !matches!(
-        crate::property_groups::storage_mode(vault),
-        Ok(crate::property_groups::StorageMode::Newer)
-    ) {
-        crate::property_store::list(conn, note_id)?
-    } else {
-        Vec::new()
+    properties.custom_properties = match crate::property_groups::storage_mode(vault) {
+        Ok(crate::property_groups::StorageMode::Groups) => {
+            crate::property_groups::custom_properties(conn, vault, note_id)?
+        }
+        Ok(crate::property_groups::StorageMode::Newer) => Vec::new(),
+        Ok(crate::property_groups::StorageMode::Legacy) | Err(_) => {
+            crate::property_store::list(conn, note_id)?
+        }
     };
     Ok(properties)
+}
+
+/// Opens a note's text, metadata, and properties in one SQLite lookup, one
+/// disk read, and one frontmatter parse.
+pub fn open_note_with_reason(
+    conn: &Connection,
+    vault: &Path,
+    note_id: &str,
+) -> Result<crate::model::NoteOpenOutcome, (IndexError, &'static str)> {
+    let note = note_by_id(conn, vault, note_id).map_err(|error| (error, "NoteNotIndexed"))?;
+    let source = fs::read_to_string(Path::new(&note.path)).map_err(|error| {
+        let code = match error.kind() {
+            std::io::ErrorKind::NotFound => "FileNotFound",
+            std::io::ErrorKind::InvalidData => "InvalidData",
+            std::io::ErrorKind::PermissionDenied => "PermissionDenied",
+            _ => "IoError",
+        };
+        (error.into(), code)
+    })?;
+    let created = note_created_at(conn, note_id).map_err(|error| (error, "IoError"))?;
+    let parsed = frontmatter::parse_markdown(&source);
+    let properties =
+        note_properties_with_parsed(conn, vault, note_id, &note.path, &source, &parsed)
+            .map_err(|error| (error, "IoError"))?;
+    let outcome = note_read_outcome_with_parsed(note_id, source, parsed);
+    Ok(crate::model::NoteOpenOutcome {
+        note: outcome,
+        metadata: crate::model::NoteMetadata {
+            created,
+            modified: note.modified,
+            word_count: note.word_count,
+        },
+        properties,
+    })
+}
+
+pub fn note_properties(
+    conn: &Connection,
+    vault: &Path,
+    note_id: &str,
+) -> Result<crate::model::NoteProperties, IndexError> {
+    let note = note_by_id(conn, vault, note_id)?;
+    let content = fs::read_to_string(&note.path)?;
+    let parsed = frontmatter::parse_markdown(&content);
+    note_properties_with_parsed(conn, vault, note_id, &note.path, &content, &parsed)
 }
 
 pub fn upsert_note_index(

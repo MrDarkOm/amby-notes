@@ -139,6 +139,7 @@ import type {
   PathsRefresh,
   MutationOutcome,
   NoteReadOutcome,
+  NoteOpenOutcome,
   NoteLayers,
   NoteProperties,
   SearchResult,
@@ -898,6 +899,15 @@ export class DesktopAdapter implements StoragePort {
 
   async readFile(path: string): Promise<string> {
     return unwrapCommand(commands.readFile(path))
+  }
+
+  async openNote(
+    _vaultPath: string,
+    noteId: string,
+    operationId?: string,
+  ): Promise<NoteOpenOutcome> {
+    await unwrapCommand(commands.applyNoteIdMigration(noteId))
+    return unwrapCommand(commands.openNote(noteId, operationId ?? null))
   }
 
   async readNote(

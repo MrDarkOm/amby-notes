@@ -7,6 +7,7 @@ import {
   createNote,
   getNoteMetadata,
   getNoteProperties,
+  openNote,
   readFile,
   readNote,
   writeNote,
@@ -215,12 +216,12 @@ export function useDocumentLoading({
           return document
         }
 
-        const [note, meta, noteProperties] = vault
-          ? await Promise.all([
-              readNote(vault, fileId),
-              getNoteMetadata(vault, fileId),
-              getNoteProperties(vault, fileId),
-            ])
+        const {
+          note,
+          metadata: meta,
+          properties: noteProperties,
+        } = vault
+          ? await openNote(vault, fileId)
           : await Promise.all([
               readFile(item?.path ?? fileId).then((content) => ({
                 content,
@@ -229,7 +230,7 @@ export function useDocumentLoading({
               })),
               getNoteMetadata("", fileId),
               getNoteProperties("", fileId),
-            ])
+            ]).then(([n, metadata, properties]) => ({ note: n, metadata, properties }))
         if (!isCurrent()) throw new StaleDocumentLoadError()
 
         const path = item?.path ?? fileId

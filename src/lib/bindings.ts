@@ -145,6 +145,7 @@ export const commands = {
 	aiClaudeLoginCancel: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("ai_claude_login_cancel", undefined, options),
 	/**  Removes the sign-in stored for Amby's own Claude Code directory. */
 	aiClaudeLogout: (options?: InvokeOptions) => typedError<null, AiChatError>(__TAURI_INVOKE("ai_claude_logout", undefined, options)),
+	openNote: (noteId: string, operationId: string | null, options?: InvokeOptions) => typedError<NoteOpenOutcome, StorageError>(__TAURI_INVOKE("open_note", { noteId, operationId }, options)),
 	readNote: (noteId: string, operationId: string | null, options?: InvokeOptions) => typedError<NoteReadOutcome, StorageError>(__TAURI_INVOKE("read_note", { noteId, operationId }, options)),
 	writeNote: (request: WriteNoteRequest, operationId: string | null, options?: InvokeOptions) => typedError<WriteNoteOutcome, WriteNoteError>(__TAURI_INVOKE("write_note", { request, operationId }, options)),
 	restoreDeletedNote: (request: RestoreDeletedNoteRequest, options?: InvokeOptions) => typedError<WriteNoteOutcome, WriteNoteError>(__TAURI_INVOKE("restore_deleted_note", { request }, options)),
@@ -2346,6 +2347,16 @@ export type NoteMetadata = {
 	created: number | null,
 	modified: number | null,
 	wordCount: number,
+};
+
+/**
+ *  Everything needed to open a Markdown note in one disk read, one SQLite
+ *  lookup, and one frontmatter parse.
+ */
+export type NoteOpenOutcome = {
+	note: NoteReadOutcome,
+	metadata: NoteMetadata,
+	properties: NoteProperties,
 };
 
 /**  The choice for one conflicting note of a group of note properties (З17, З69). */

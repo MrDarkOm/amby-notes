@@ -10,6 +10,7 @@ import type {
   LoadVaultResult,
   PathsRefresh,
   NoteReadOutcome,
+  NoteOpenOutcome,
   NoteProperties,
   SearchResult,
   OpenVaultOptions,
@@ -71,6 +72,14 @@ export class NotesRepository {
 
   async readFile(path: string): Promise<string> {
     return this.port().readFile(path)
+  }
+
+  async openNote(
+    vaultPath: string,
+    noteId: string,
+    operationId?: string,
+  ): Promise<NoteOpenOutcome> {
+    return this.port().openNote(vaultPath, noteId, operationId)
   }
 
   async readNote(

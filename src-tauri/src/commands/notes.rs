@@ -311,6 +311,42 @@ pub fn save_conflict_copy(
 
 #[tauri::command]
 #[specta::specta]
+pub async fn open_note(
+    app: tauri::AppHandle,
+    note_id: String,
+    operation_id: Option<String>,
+) -> Result<crate::model::NoteOpenOutcome, StorageError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        use tauri::Manager;
+        let db = app.state::<VaultContext>();
+        let telemetry =
+            crate::logging::OperationGuard::begin("note.read", operation_id, note_id.clone());
+        let operation_span =
+            tracing::error_span!("open_note", operation_id = tracing::field::Empty);
+        if let Some(operation_id) = telemetry.operation_id() {
+            operation_span.record("operation_id", operation_id);
+        }
+        let _operation_span = operation_span.enter();
+        let conn_guard = db.conn.lock_or_recover();
+        let conn = conn_guard.as_ref().ok_or("No vault open")?;
+        tracing::debug!(event = "open_note", note_id = %note_id);
+        match vault_index::open_note_with_reason(conn, &conn.root, &note_id) {
+            Ok(outcome) => {
+                telemetry.succeed();
+                Ok(outcome)
+            }
+            Err((error, code)) => {
+                telemetry.fail(code);
+                Err(error.into())
+            }
+        }
+    })
+    .await
+    .map_err(|error| StorageError::from(error.to_string()))?
+}
+
+#[tauri::command]
+#[specta::specta]
 pub fn read_note(
     db: tauri::State<'_, VaultContext>,
     note_id: String,

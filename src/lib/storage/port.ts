@@ -21,6 +21,7 @@ import type {
   LoadVaultResult,
   PathsRefresh,
   NoteReadOutcome,
+  NoteOpenOutcome,
   NoteLayers,
   NoteProperties,
   SearchResult,
@@ -74,6 +75,7 @@ export interface StoragePort
 
   // Notes & Text Files
   readFile(path: string): Promise<string>
+  openNote(vaultPath: string, noteId: string, operationId?: string): Promise<NoteOpenOutcome>
   readNote(vaultPath: string, noteId: string, operationId?: string): Promise<NoteReadOutcome>
   /** Returns the new revision. `expectedRevision` makes the write conditional. */
   /** `overwritesConflict`: the person chose to replace another program's version, which is always kept. */

@@ -8,6 +8,7 @@ import type {
   CustomProperty,
   FileMetadata,
   LinkGraph,
+  NoteOpenOutcome,
   NoteProperties,
   VaultTagEntry,
 } from "./types"
@@ -16,6 +17,15 @@ import { WebMutationsAdapter } from "./web-mutations-adapter"
 
 /** Metadata, note properties, links and tags. */
 export class WebPropertiesAdapter extends WebMutationsAdapter {
+  async openNote(vaultPath: string, noteId: string): Promise<NoteOpenOutcome> {
+    const [note, metadata, properties] = await Promise.all([
+      this.readNote(vaultPath, noteId),
+      this.getNoteMetadata(vaultPath, noteId),
+      this.getNoteProperties(vaultPath, noteId),
+    ])
+    return { note, metadata, properties }
+  }
+
   async getNoteMetadata(_vaultPath: string, noteId: string): Promise<FileMetadata> {
     const content = webGet(FILE_PREFIX + noteId) ?? ""
     return { word_count: content.split(/\s+/).filter(Boolean).length }
