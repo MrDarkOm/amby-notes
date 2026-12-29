@@ -140,7 +140,8 @@ export interface CreateSectionOption {
   hint?: string
   /** When matching a key in `dropdownGroups`, this option collapses into that dropdown tile. */
   group?: string
-  onSelect: () => void
+  /** `ctx` opens a panel or a tab, for a choice the plugin carries out there. */
+  onSelect: (ctx?: EmptyTabActionContext) => void
 }
 
 export interface CreateSectionDropdownGroup {

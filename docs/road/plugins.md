@@ -213,7 +213,7 @@ existed:
   and notes.
 - **Panel contributions (`api.panels`)**: dock panels (`register` with optional `legacyIds`,
   `isDockVisible`, `subscribeVisibility`), `registerFilesView` (deprecated: the file panel no longer
-  shows contributed views or a header button for them; use a dock panel), global "New item" dialog sections (`registerCreateSection`),
+  shows contributed views or a header button for them; use a dock panel), sections of the Create menu (`registerCreateSection`),
   and empty-tab action sections (`registerEmptyTabSection`). Default without plugin: no extra buttons,
   views, or create sections.
 - **Tab kinds & navigation (`api.tabKinds.register`)**: virtual or custom tab kinds with renderer

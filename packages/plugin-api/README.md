@@ -173,6 +173,34 @@ api.menus.register({
 - The selection menu is in Live Preview only, and not on touch screens. A plugin can have 20 items.
 - When `run` throws, Amby shows a notice with the title of the item.
 
+### The Create menu (`api.panels.registerCreateSection`)
+
+```tsx
+api.panels.registerCreateSection({
+  id: "reports",
+  titleKey: "my.plugin:create.title", // a key added with `api.i18n.addResources`
+  icon: FileText,
+  subscribe: (listener) => store.subscribe(listener), // when the list changes
+  getOptions: () => [
+    {
+      id: "report",
+      icon: FileText,
+      title: t("create.report"),
+      onSelect: (ctx) => {
+        ctx?.openTab({ kind: "report", fileId: "new", title: t("create.report") }, { newTab: true })
+      },
+    },
+  ],
+})
+```
+
+- Up to two options stand in the menu itself; more go into a submenu with the plugin's name.
+- Name an option by what appears ("Report"): the menu is already called "Create".
+- Answer `getOptions` from your data, not from a mounted panel: the menu opens with the panel closed too.
+- `ctx` has `activatePanel(id)` and `openTab(target, options)`. It is missing in Amby before
+  0.1.11-dev.2 and until the workspace is ready.
+- `dropdownGroups` puts the options of one `group` under a heading of their own.
+
 ### What happens in the workspace (`api.events.on`)
 
 ```ts

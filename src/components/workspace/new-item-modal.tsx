@@ -82,6 +82,8 @@ interface ResolvedCreateSection {
   totalCount: number
 }
 
+/** The action of the Workshop that creates nothing, only opens it. */
+const OPEN_WORKSHOP_ACTION = "workshop"
 const MAX_INLINE_PLUGIN_OPTIONS = 2
 const MAX_ROOT_PLUGIN_SUBMENUS = 3
 const MAX_MENU_TEMPLATES = 12
@@ -100,7 +102,10 @@ function resolvePluginSections(
 ): ResolvedCreateSection[] {
   const resolved: ResolvedCreateSection[] = []
   for (const section of sections) {
-    const own = section.getOptions()
+    const own = section.getOptions().map((option) => ({
+      ...option,
+      onSelect: () => option.onSelect(usePluginActionContextStore.getState().context ?? undefined),
+    }))
     const options = own.length > 0 ? own : standingOptions(section.id)
     if (options.length === 0) continue
     const dropdownGroups = section.dropdownGroups ?? {}
@@ -124,7 +129,7 @@ function resolvePluginSections(
 
 /**
  * The sections of the plugins. A plugin may know what it can create only while its panel is open
- * (the Workshop does); until then its section offers the actions it shows in an empty tab.
+ * (the Workshop did before 0.0.3); until then its section offers the actions it shows in an empty tab.
  */
 function usePluginSections(): ResolvedCreateSection[] {
   const { t } = useTranslation()
@@ -133,15 +138,17 @@ function usePluginSections(): ResolvedCreateSection[] {
   const ready = usePluginActionContextStore((state) => state.context !== null)
   return resolvePluginSections(sections, (sectionId) =>
     ready
-      ? (emptyTabSections.find((entry) => entry.id === sectionId)?.actions ?? []).map((action) => ({
-          id: action.id,
-          icon: action.icon,
-          title: t(action.labelKey),
-          onSelect: () => {
-            const { context } = usePluginActionContextStore.getState()
-            if (context) action.run(context)
-          },
-        }))
+      ? (emptyTabSections.find((entry) => entry.id === sectionId)?.actions ?? [])
+          .filter((action) => action.id !== OPEN_WORKSHOP_ACTION)
+          .map((action) => ({
+            id: action.id,
+            icon: action.icon,
+            title: t(action.labelKey),
+            onSelect: () => {
+              const { context } = usePluginActionContextStore.getState()
+              if (context) action.run(context)
+            },
+          }))
       : [],
   )
 }

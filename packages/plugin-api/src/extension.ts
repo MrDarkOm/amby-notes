@@ -347,7 +347,8 @@ export interface CreateSectionOption {
   title: string
   hint?: string
   group?: string
-  onSelect: () => void
+  /** `ctx` opens a panel or a tab, for a choice the plugin carries out there. */
+  onSelect: (ctx?: EmptyTabActionContext) => void
 }
 
 export interface CreateSectionDropdownGroup {

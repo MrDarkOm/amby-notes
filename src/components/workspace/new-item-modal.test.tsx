@@ -246,13 +246,33 @@ describe("NewItemMenu", () => {
     )
     openDropdown(screen.getByRole("button", { name: "Создать" }))
     const menu = await screen.findByRole("menu", { name: "Создать" })
-    const trigger = menu.querySelector<HTMLElement>('[data-new-item="section:creative"]')!
-    fireEvent.keyDown(trigger, { key: "ArrowRight" })
-    await waitFor(() =>
-      expect(document.querySelector('[data-new-item="creative:story"]')).toBeTruthy(),
-    )
-    fireEvent.click(document.querySelector('[data-new-item="creative:story"]')!)
+    // Two are few enough to stand in the menu itself; what only opens the plugin is left out.
+    expect(menu.querySelector('[data-new-item="creative:universe"]')).toBeTruthy()
+    expect(menu.querySelector('[data-new-item="creative:workshop"]')).toBeNull()
+    fireEvent.click(menu.querySelector('[data-new-item="creative:story"]')!)
     expect(run).toHaveBeenCalledWith(context)
+  })
+
+  it("lends a choice of a plugin the panels and tabs of the workspace", async () => {
+    const context = { activatePanel: vi.fn(), openTab: vi.fn() }
+    usePluginActionContextStore.setState({ context })
+    const section = makePluginSection("mini", "newItem.title", 1)
+    const [option] = section.getOptions()
+    mockCreateSections.mockReturnValue([section])
+    render(
+      <NewItemMenu
+        onCreateNote={vi.fn()}
+        onCreateFolder={vi.fn()}
+        onCreateCanvas={vi.fn()}
+        onCreateSketch={vi.fn()}
+      >
+        <button type="button">Создать</button>
+      </NewItemMenu>,
+    )
+    openDropdown(screen.getByRole("button", { name: "Создать" }))
+    const menu = await screen.findByRole("menu", { name: "Создать" })
+    fireEvent.click(menu.querySelector('[data-new-item="mini:opt-1"]')!)
+    expect(option.onSelect).toHaveBeenCalledWith(context)
   })
 
   it("folds overflow plugins into More plugins when more than three plugin sections exist", async () => {
