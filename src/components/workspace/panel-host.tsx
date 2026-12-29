@@ -58,9 +58,9 @@ export function PanelHost({
   const { t } = useTranslation()
   const workspacePinned = useSettingsStore((state) => state.prefs.pinWorkspace)
   const filesWorkspaceShown = useFilesWorkspaceShown(side)
-  // Pinned, the workspace closes every panel of the left side; on the right only the file panel.
+  // The workspace closes the file panel; pinned, every panel of the left side.
   const footShown =
-    workspacePinned && (side === "left" || (activeId === "files" && filesWorkspaceShown))
+    (activeId === "files" && filesWorkspaceShown) || (workspacePinned && side === "left")
   const foot = footShown ? props.workspaceSwitcher : null
   // Keep panels mounted after their first visit. History and properties both
   // own async data and scrollable content; remounting them on every activity

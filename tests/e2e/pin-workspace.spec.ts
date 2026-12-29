@@ -4,15 +4,25 @@ import { openInLive, seedVault, showCreateButton, test } from "./support"
 
 const SHOTS = process.env.AMBY_E2E_SHOTS
 
-test("the pinned workspace is a flat row across the foot of the panel", async ({ page }) => {
+test("the workspace is a flat row across the foot of the panel, pinned or not", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1200, height: 760 })
   await showCreateButton(page)
   await seedVault(page, { Plan: "# Plan\n" })
   await openInLive(page, "Plan")
   const row = page.locator("[data-workspace-switcher]")
   const button = row.getByRole("button")
-  await expect(button).toHaveCSS("border-top-width", "1px")
-  const framed = (await button.boundingBox())!
+  const create = page.getByRole("button", { name: ru.filesPanel.create, exact: true }).last()
+  const framed = (await create.boundingBox())!
+  await expect(button).toHaveCSS("border-top-width", "0px")
+  const unpinned = (await button.boundingBox())!
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/pin-off.png` })
+  // Not pinned, it belongs to the file panel only.
+  await page.locator('[data-activity-button="tags"]').click()
+  await expect(row).toHaveCount(0)
+  await page.locator('[data-activity-button="files"]').click()
+  await expect(row).toHaveCount(1)
 
   await page.locator('[data-activity-button="settings"]').click()
   const dialog = page.getByRole("dialog")
@@ -54,6 +64,7 @@ test("the pinned workspace is a flat row across the foot of the panel", async ({
   expect(line.width).toBeCloseTo(framed.width, 0)
   await expect(button).toHaveCSS("border-top-width", "0px")
   const flat = (await button.boundingBox())!
+  expect(flat).toEqual(unpinned)
   // Highlighted as a row of the file tree: the same edges and corners, a little taller.
   const file = page.getByRole("treeitem", { name: "Plan" })
   const fileBox = (await file.boundingBox())!
