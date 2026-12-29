@@ -217,6 +217,7 @@ export const TagsWikilinks = Extension.create<TagsWikilinksOptions>({
       const decorations: Decoration[] = []
       doc.nodesBetween(from, to, (node, pos) => {
         if (!node.isText || !node.text) return
+        if (!node.text.includes("#") && !node.text.includes("[[")) return
         INLINE_TOKEN_RE.lastIndex = 0
         let match: RegExpExecArray | null
         while ((match = INLINE_TOKEN_RE.exec(node.text)) !== null) {
