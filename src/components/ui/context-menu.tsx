@@ -17,6 +17,7 @@ import {
   menuSeparatorClassName,
   menuSubTriggerClassName,
 } from "./menu-styles"
+import { useSubmenuRest } from "./use-submenu-rest"
 import {
   floatingSurfaceAnimate,
   floatingSurfaceInitial,
@@ -86,6 +87,7 @@ function ContextMenuSubContent({
   children,
   ...props
 }: React.ComponentProps<typeof ContextMenuPrimitive.SubContent>) {
+  const rest = useSubmenuRest<HTMLDivElement>(props)
   // Portalled for the same reason as the dropdown submenu: a glass menu would clip it.
   return (
     <ContextMenuPortal>
@@ -97,6 +99,7 @@ function ContextMenuSubContent({
           className,
         )}
         {...props}
+        {...rest}
       >
         <motion.div
           initial={floatingSurfaceInitial}
@@ -115,6 +118,7 @@ function ContextMenuContent({
   children,
   ...props
 }: React.ComponentProps<typeof ContextMenuPrimitive.Content>) {
+  const rest = useSubmenuRest<HTMLDivElement>(props)
   return (
     <ContextMenuPortal>
       <ContextMenuPrimitive.Content
@@ -125,6 +129,7 @@ function ContextMenuContent({
           className,
         )}
         {...props}
+        {...rest}
       >
         <motion.div
           initial={floatingSurfaceInitial}

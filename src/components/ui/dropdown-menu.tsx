@@ -17,6 +17,7 @@ import {
   menuSeparatorClassName,
   menuSubTriggerClassName,
 } from "./menu-styles"
+import { useSubmenuRest } from "./use-submenu-rest"
 import {
   floatingSurfaceAnimate,
   floatingSurfaceInitial,
@@ -54,6 +55,7 @@ function DropdownMenuContent({
   children,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Content>) {
+  const rest = useSubmenuRest<HTMLDivElement>(props)
   return (
     <DropdownMenuPortal>
       <DropdownMenuPrimitive.Content
@@ -65,6 +67,7 @@ function DropdownMenuContent({
           className,
         )}
         {...props}
+        {...rest}
       >
         <motion.div
           initial={floatingSurfaceInitial}
@@ -183,6 +186,7 @@ function DropdownMenuSubContent({
   children,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.SubContent>) {
+  const rest = useSubmenuRest<HTMLDivElement>(props)
   // Portalled like the root menu: inside it, a glass menu (backdrop-filter) becomes the
   // containing block of the fixed submenu and its overflow clipping hides the submenu.
   return (
@@ -195,6 +199,7 @@ function DropdownMenuSubContent({
           className,
         )}
         {...props}
+        {...rest}
       >
         <motion.div
           initial={floatingSurfaceInitial}

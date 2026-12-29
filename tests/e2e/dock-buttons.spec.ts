@@ -219,3 +219,20 @@ test("a dock button with a menu can be dragged; only a click opens the menu", as
   await presets.press("Enter")
   await expect(menu).toBeVisible()
 })
+
+test("an open submenu gives way to the item the pointer rests on", async ({ page }) => {
+  await seedVault(page, { Note: "Text\n" })
+  const box = (await zone(page, "view").boundingBox())!
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height - 3, { button: "right" })
+  const sections = page.locator("[data-dock-zone-buttons='view']")
+  const actions = page.locator("[data-dock-zone-buttons='action']")
+  await actions.hover()
+  await expect(actions).toHaveAttribute("data-state", "open")
+  // Up and a little to the right, towards the submenu, and then no further movement.
+  const from = (await actions.boundingBox())!
+  const to = (await sections.boundingBox())!
+  await page.mouse.move(from.x + from.width / 2, from.y + 3)
+  await page.mouse.move(from.x + from.width / 2 + 6, to.y + to.height - 3, { steps: 2 })
+  await expect(sections).toHaveAttribute("data-state", "open")
+  await expect(actions).toHaveAttribute("data-state", "closed")
+})
