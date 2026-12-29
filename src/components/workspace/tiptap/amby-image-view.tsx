@@ -105,6 +105,8 @@ function AmbyImageContent({ node, selected, editor, updateAttributes }: NodeView
           key={resolved}
           src={resolved}
           alt={alt}
+          loading="lazy"
+          decoding="async"
           draggable={false}
           onPointerDown={(event) => {
             const wrapper = event.currentTarget.closest(".amby-image-wrap")

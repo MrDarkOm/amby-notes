@@ -31,7 +31,7 @@ import {
   sameExtensionList,
   type AppliedRuntimeExtension,
 } from "./plugin-extensions"
-import { markdownToDoc } from "./markdown"
+import { getOrParseMarkdownDoc } from "./parsed-doc-cache"
 import { keptSource, sameDocument } from "./markdown-block-source"
 import { useEditorSerialization, useEditorSerializationLifecycle } from "./use-editor-serialization"
 import { clamp, type EditorHandle } from "./constants"
@@ -394,7 +394,7 @@ export function TiptapEditor({
   }>(() => ({
     revision: 0,
     extensions: classifiedPluginExtensions.schemaExtensions,
-    content: markdownToDoc(value),
+    content: getOrParseMarkdownDoc({ vaultPath, noteId, revision: null, markdown: value }),
   }))
 
   const extensions = React.useMemo(
@@ -610,7 +610,12 @@ export function TiptapEditor({
         setSchemaState((prev) => ({
           revision: prev.revision + 1,
           extensions: nextSchemaExtensions,
-          content: markdownToDoc(serialization.currentValue()),
+          content: getOrParseMarkdownDoc({
+            vaultPath,
+            noteId,
+            revision: null,
+            markdown: serialization.currentValue(),
+          }),
         }))
         return
       }
@@ -648,10 +653,15 @@ export function TiptapEditor({
       setSchemaState((prev) => ({
         revision: prev.revision + 1,
         extensions: nextSchemaExtensions,
-        content: markdownToDoc(latestMarkdown),
+        content: getOrParseMarkdownDoc({
+          vaultPath,
+          noteId,
+          revision: null,
+          markdown: latestMarkdown,
+        }),
       }))
     },
-    [editor, serialization],
+    [editor, serialization, vaultPath, noteId],
   )
 
   React.useEffect(() => {
@@ -990,9 +1000,14 @@ export function TiptapEditor({
     (markdown: string) => {
       if (!editor || editor.isDestroyed) return
       setInlineUnlink(null)
-      applyExternalDoc(editor, editor.schema.nodeFromJSON(markdownToDoc(markdown)))
+      applyExternalDoc(
+        editor,
+        editor.schema.nodeFromJSON(
+          getOrParseMarkdownDoc({ vaultPath, noteId, revision: null, markdown }),
+        ),
+      )
     },
-    [editor],
+    [editor, vaultPath, noteId],
   )
   React.useEffect(() => {
     if (!editor || editor.isDestroyed) return

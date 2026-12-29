@@ -2,7 +2,7 @@
 
 ## What's new
 
-- **Faster note opening** — Opening a Markdown note now fetches its text, metadata and properties in one background request with a single disk read and frontmatter parse instead of three separate main-thread calls.
+- **Faster note opening** — Opening a Markdown note now fetches its text, metadata and properties in one background request with a single disk read and frontmatter parse instead of three separate main-thread calls. Reopening recently viewed notes reuses a bounded cache of parsed documents, and off-screen note images decode lazily.
 
 - **Dragging and scrolling** — Tabs, files and board cards follow the pointer without redrawing the whole view on every move. Split panes, database columns, side previews and images save their size on release. Scrolling a long note reuses its outline until the text changes. Moving a picture in the viewer or panning the graph updates only the moving content.
 
