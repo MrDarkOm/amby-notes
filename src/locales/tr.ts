@@ -3686,6 +3686,7 @@ export const tr = {
     viewFavorites: "Yalnızca yer işaretlerini göster",
     viewFiles: "Dosyaları göster",
     createButtonShown: "Altta “Oluştur” düğmesi",
+    workspaceShown: "Çalışma alanını göster",
     resetSectionOrder: "Bölümlerin varsayılan sırasını geri yükle",
     sectionMove: "“{{name}}” bölümünü taşı",
     sectionMoveHint: "Bölümü taşımak için sürükleyin. ↑ ve ↓ ok tuşları bölümü bir konum taşır.",

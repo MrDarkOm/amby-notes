@@ -3752,6 +3752,7 @@ export const ptBR = {
     viewFavorites: "Mostrar só os favoritos",
     viewFiles: "Mostrar arquivos",
     createButtonShown: "Botão “Criar” na parte inferior",
+    workspaceShown: "Mostrar o espaço de trabalho",
     resetSectionOrder: "Restaurar a ordem padrão das seções",
     sectionMove: "Mover a seção “{{name}}”",
     sectionMoveHint: "Arraste para mover a seção. As teclas ↑ e ↓ movem a seção uma posição.",

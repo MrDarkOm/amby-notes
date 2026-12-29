@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next"
 import { cn } from "@/lib/utils"
 import type { PanelDef, PanelId, PanelRenderProps, Side } from "./panel-registry"
 import { findPanelDef } from "./panel-definitions"
+import { PanelSideContext, useFilesWorkspaceShown } from "./panels/files-workspace-row"
 import { PanelFootLine } from "./panels/panel-foot-line"
 import { SurfaceErrorBoundary } from "./surface-error-boundary"
 import { useSettingsStore } from "./use-settings-store"
@@ -56,7 +57,11 @@ export function PanelHost({
 }: PanelHostProps) {
   const { t } = useTranslation()
   const workspacePinned = useSettingsStore((state) => state.prefs.pinWorkspace)
-  const foot = side === "left" && workspacePinned ? props.workspaceSwitcher : null
+  const filesWorkspaceShown = useFilesWorkspaceShown(side)
+  // Pinned, the workspace closes every panel of the left side; on the right only the file panel.
+  const footShown =
+    workspacePinned && (side === "left" || (activeId === "files" && filesWorkspaceShown))
+  const foot = footShown ? props.workspaceSwitcher : null
   // Keep panels mounted after their first visit. History and properties both
   // own async data and scrollable content; remounting them on every activity
   // button click makes the switch feel like a reload.
@@ -116,7 +121,9 @@ export function PanelHost({
                   }
                 >
                   <SurfaceErrorBoundary scope={`panel:${definition.id}`}>
-                    <PanelContent definition={definition} props={props} active={active} />
+                    <PanelSideContext.Provider value={side}>
+                      <PanelContent definition={definition} props={props} active={active} />
+                    </PanelSideContext.Provider>
                   </SurfaceErrorBoundary>
                 </div>
               )

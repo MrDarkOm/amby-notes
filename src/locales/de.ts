@@ -3802,6 +3802,7 @@ export const de = {
     viewFavorites: "Nur Lesezeichen anzeigen",
     viewFiles: "Dateien anzeigen",
     createButtonShown: "Schaltfläche „Erstellen“ unten",
+    workspaceShown: "Arbeitsbereich anzeigen",
     resetSectionOrder: "Standardreihenfolge der Bereiche wiederherstellen",
     sectionMove: "Abschnitt „{{name}}“ verschieben",
     sectionMoveHint:

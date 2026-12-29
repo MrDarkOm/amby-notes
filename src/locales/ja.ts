@@ -3711,6 +3711,7 @@ export const ja = {
     viewFavorites: "ブックマークのみ表示",
     viewFiles: "ファイルを表示",
     createButtonShown: "下部に「作成」ボタンを表示",
+    workspaceShown: "ワークスペースを表示",
     resetSectionOrder: "セクションを標準の順序に戻す",
     sectionMove: "セクション「{{name}}」を移動",
     sectionMoveHint: "ドラッグしてセクションを移動できます。↑ と ↓ キーでは 1 つずつ移動できます。",

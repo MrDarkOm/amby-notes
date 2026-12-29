@@ -3618,6 +3618,7 @@ export const ru = {
     viewFavorites: "Показать только избранное",
     viewFiles: "Показать файлы",
     createButtonShown: "Кнопка «Создать» внизу",
+    workspaceShown: "Показывать рабочую область",
     resetSectionOrder: "Вернуть обычный порядок разделов",
     sectionMove: "Переместить раздел «{{name}}»",
     sectionMoveHint:

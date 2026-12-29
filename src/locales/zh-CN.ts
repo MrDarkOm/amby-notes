@@ -3526,6 +3526,7 @@ export const zhCN = {
     viewFavorites: "仅显示书签",
     viewFiles: "显示文件",
     createButtonShown: "在底部显示“创建”按钮",
+    workspaceShown: "显示工作区",
     resetSectionOrder: "恢复分区的默认顺序",
     sectionMove: "移动“{{name}}”分区",
     sectionMoveHint: "拖动可移动分区。按 ↑ 或 ↓ 方向键可移动一个位置。",

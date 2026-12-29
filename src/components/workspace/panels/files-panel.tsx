@@ -107,6 +107,7 @@ import {
   useStackDrag,
   type PanelSectionFrame,
 } from "./panel-section-frame"
+import { PanelSideContext, useFilesWorkspaceShown } from "./files-workspace-row"
 import { PanelSettingsView } from "./panel-settings-view"
 import { StackRows } from "./panel-stack-rows"
 import { TreeMessage } from "../tree/tree-message"
@@ -364,9 +365,10 @@ export function FilesPanel(props: PanelRenderProps) {
   const sectionOrder = usePanelSectionsStore((state) => state.order)
   const hiddenSections = usePanelSectionsStore((state) => state.hidden)
   const createButtonShown = usePanelSectionsStore((state) => state.createButton)
-  // Pinned, it closes the whole left side (`PanelHost`), not this panel alone.
+  // Pinned, the workspace is drawn by `PanelHost` at the foot of the side.
   const workspacePinned = useSettingsStore((state) => state.prefs.pinWorkspace)
-  const ownSwitcher = workspacePinned ? null : workspaceSwitcher
+  const workspaceShown = useFilesWorkspaceShown(React.useContext(PanelSideContext))
+  const ownSwitcher = workspacePinned || !workspaceShown ? null : workspaceSwitcher
   const settingsOpen = usePanelSectionsStore((state) => state.settingsOpen)
   const storedView = usePanelSectionsStore((state) => state.view)
   const toggleView = usePanelSectionsStore((state) => state.toggleView)

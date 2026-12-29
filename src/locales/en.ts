@@ -3582,6 +3582,7 @@ export const en = {
     viewFiles: "Show files",
     viewOptions: "Sort, filter and tree view",
     createButtonShown: "“Create” button at the bottom",
+    workspaceShown: "Show the workspace",
     resetSectionOrder: "Restore the usual section order",
     sectionMove: "Move the “{{name}}” section",
     sectionMoveHint: "Drag to move the section. The ↑ ↓ arrow keys move it by one place.",

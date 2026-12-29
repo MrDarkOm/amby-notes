@@ -3732,6 +3732,7 @@ export const uk = {
     viewFavorites: "Показувати лише закладки",
     viewFiles: "Показувати файли",
     createButtonShown: "Кнопка «Створити» внизу",
+    workspaceShown: "Показувати робочий простір",
     resetSectionOrder: "Відновити звичний порядок розділів",
     sectionMove: "Перемістити розділ «{{name}}»",
     sectionMoveHint:

@@ -3748,6 +3748,7 @@ export const pl = {
     viewFavorites: "Pokaż tylko zakładki",
     viewFiles: "Pokaż pliki",
     createButtonShown: "Przycisk „Utwórz” na dole",
+    workspaceShown: "Pokaż obszar roboczy",
     resetSectionOrder: "Przywróć domyślną kolejność sekcji",
     sectionMove: "Przenieś sekcję „{{name}}”",
     sectionMoveHint:

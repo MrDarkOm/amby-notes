@@ -3770,6 +3770,7 @@ export const es = {
     viewFavorites: "Mostrar solo marcadores",
     viewFiles: "Mostrar archivos",
     createButtonShown: "Botón «Crear» abajo",
+    workspaceShown: "Mostrar el espacio de trabajo",
     resetSectionOrder: "Restaurar el orden habitual de las secciones",
     sectionMove: "Mover la sección «{{name}}»",
     sectionMoveHint: "Arrastra la sección para moverla. Las teclas ↑ y ↓ la mueven una posición.",
