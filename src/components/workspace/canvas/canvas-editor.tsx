@@ -1,5 +1,6 @@
 "use client"
 
+import { PointPanel } from "@/components/ui/fitted-panel"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { useTheme } from "next-themes"
@@ -1123,9 +1124,10 @@ function CanvasEditorInner({
         {connectDropMenu ? (
           <>
             <div className="fixed inset-0 z-20" onClick={() => setConnectDropMenu(null)} />
-            <div
+            <PointPanel
+              x={connectDropMenu.x}
+              y={connectDropMenu.y}
               className="fixed z-30 min-w-[200px] overflow-hidden rounded-xl border border-line/80 bg-surface-overlay/95 p-1.5 shadow-4 backdrop-blur-md"
-              style={{ left: connectDropMenu.x, top: connectDropMenu.y }}
             >
               <MenuItem
                 onClick={() => {
@@ -1157,7 +1159,7 @@ function CanvasEditorInner({
               >
                 {t("canvas.noteCard")}
               </MenuItem>
-            </div>
+            </PointPanel>
           </>
         ) : null}
 

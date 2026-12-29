@@ -1,5 +1,6 @@
 "use client"
 
+import { AnchoredPanel } from "@/components/ui/fitted-panel"
 import { IconButton } from "@/components/ui/icon-button"
 import * as React from "react"
 import type { Editor } from "@tiptap/react"
@@ -224,7 +225,10 @@ export function ImageToolbar({ editor, left, right, top, hidden = false }: Image
       </ToolbarButton>
 
       {panel && (
-        <div className="absolute left-0 top-[calc(100%+6px)] rounded-md border border-line bg-surface-overlay p-1 shadow-4">
+        <AnchoredPanel
+          gap={6}
+          className="absolute rounded-md border border-line bg-surface-overlay p-1 shadow-4"
+        >
           {panel === "caption" && (
             <div className="flex w-72 flex-col gap-1 p-1">
               <input
@@ -266,7 +270,7 @@ export function ImageToolbar({ editor, left, right, top, hidden = false }: Image
               ))}
             </div>
           )}
-        </div>
+        </AnchoredPanel>
       )}
     </div>
   )

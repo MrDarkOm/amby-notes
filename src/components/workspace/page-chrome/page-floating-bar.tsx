@@ -204,7 +204,7 @@ export function PageFloatingBar({
       className="pointer-events-none absolute bottom-3 right-3 z-10 select-none max-w-[calc(100%-1.5rem)]"
     >
       {peek}
-      <div className="pointer-events-auto relative z-10 flex items-center gap-0.5 rounded-xl border border-line/80 bg-surface-raised/90 p-1 shadow-2 backdrop-blur-md">
+      <div className="pointer-events-auto relative z-10 flex items-center gap-0.5 rounded-xl border border-line/80 bg-editor-bg/95 p-1 shadow-2 backdrop-blur-md">
         {sections.map((section, index) => (
           <React.Fragment key={index}>
             {index > 0 ? SEPARATOR : null}

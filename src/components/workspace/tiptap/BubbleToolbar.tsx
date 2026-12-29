@@ -1,5 +1,6 @@
 "use client"
 
+import { AnchoredPanel } from "@/components/ui/fitted-panel"
 import { Button } from "@/components/ui/button"
 import { IconButton } from "@/components/ui/icon-button"
 import * as React from "react"
@@ -34,7 +35,6 @@ import { wrapSelectionInCallout } from "./block-insert-items"
 import { aiChat, aiErrorMessage } from "@/lib/ai"
 import { activeModel, loadSettings, resolveAiConfig } from "../app-config"
 import { isEnterKey } from "@/lib/keyboard"
-import { cn } from "@/lib/utils"
 import { usePluginSelectionMenu } from "../plugins/plugin-menus"
 import { captureTiptapTarget } from "./insert-target"
 
@@ -501,12 +501,11 @@ export function BubbleToolbar({
       )}
 
       {panel && (
-        <div
-          className={cn(
-            "absolute top-[calc(100%+6px)] rounded-md border border-line bg-surface-overlay p-1 shadow-4",
-            // Its button is the last one of the toolbar.
-            panel === "plugins" ? "right-0" : "left-0",
-          )}
+        <AnchoredPanel
+          gap={6}
+          // The buttons of these two are the last ones of the toolbar.
+          align={panel === "plugins" || panel === "ai" ? "end" : "start"}
+          className="absolute w-max rounded-md border border-line bg-surface-overlay p-1 shadow-4"
         >
           {/* ── Heading picker ─────────────────────────────────────────────── */}
           {panel === "heading" && (
@@ -654,7 +653,7 @@ export function BubbleToolbar({
                   key={action.id}
                   type="button"
                   disabled={aiBusy}
-                  className="gap-2 rounded px-2 py-1.5 text-ui text-fg disabled:opacity-50 h-auto min-w-0 shrink text-left whitespace-normal font-normal"
+                  className="justify-start gap-2 rounded px-2 py-1.5 text-ui text-fg disabled:opacity-50 h-auto min-w-0 shrink text-left whitespace-normal font-normal"
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => void runAiAction(action)}
                 >
@@ -713,7 +712,7 @@ export function BubbleToolbar({
               <span className="text-3xs text-fg-muted">]]</span>
             </div>
           )}
-        </div>
+        </AnchoredPanel>
       )}
     </div>
   )

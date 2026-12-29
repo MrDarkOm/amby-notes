@@ -1,3 +1,4 @@
+import { AnchoredPanel } from "@/components/ui/fitted-panel"
 import { MotionIconButton } from "@/components/ui/icon-button"
 import * as React from "react"
 
@@ -69,7 +70,7 @@ export function DatabaseTitleHeader({
           />
         </MotionIconButton>
         {iconPickerOpen && (
-          <div className="absolute left-0 top-full z-dropdown mt-1">
+          <AnchoredPanel className="absolute z-dropdown">
             <EmojiPickerPanel
               triggerRef={iconTriggerRef}
               onSelect={(next) => {
@@ -84,7 +85,7 @@ export function DatabaseTitleHeader({
               }}
               onClose={() => setIconPickerOpen(false)}
             />
-          </div>
+          </AnchoredPanel>
         )}
       </div>
       <div className="relative flex min-w-0 flex-1 items-center">
