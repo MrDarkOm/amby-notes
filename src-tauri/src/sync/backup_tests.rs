@@ -418,6 +418,7 @@ fn backup_skips_held_vault_lock_files() {
         ".amby/operation.lock",
         ".amby/text-write.lock",
         ".amby/history/.lock",
+        ".amby/sync/lock",
         ".amby/sync/session.lock",
     ];
     let mut locks = Vec::new();

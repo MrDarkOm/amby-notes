@@ -70,6 +70,9 @@ fn open_regular_read_nofollow(path: &Path) -> std::io::Result<fs::File> {
 
 #[cfg(not(unix))]
 fn open_regular_read_nofollow(path: &Path) -> std::io::Result<fs::File> {
+    if !fs::symlink_metadata(path)?.is_file() {
+        return Err(std::io::Error::other("not a regular file"));
+    }
     let file = fs::File::open(path)?;
     if !file.metadata()?.is_file() {
         return Err(std::io::Error::other("not a regular file"));
@@ -535,49 +538,99 @@ fn fallback_copy_temp_new(
         )));
     }
 
-    let mut record_file = match retry_windows_io(|| {
-        fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&record_tmp)
-    }) {
-        Ok(file) => file,
-        Err(error) => {
-            if !source_is_owned_sibling {
-                let _ = fs::remove_file(&staging);
+    let record_file = {
+        let mut tmp_file = match retry_windows_io(|| {
+            fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&record_tmp)
+        }) {
+            Ok(file) => file,
+            Err(error) => {
+                if !source_is_owned_sibling {
+                    let _ = fs::remove_file(&staging);
+                }
+                return Err(atomic_create_error(error));
             }
-            return Err(atomic_create_error(error));
+        };
+        #[cfg(unix)]
+        match tmp_file.lock() {
+            Ok(()) => {}
+            Err(error) if flock_unsupported(&error) => {}
+            Err(error) => {
+                let _ = fs::remove_file(&record_tmp);
+                if !source_is_owned_sibling {
+                    let _ = fs::remove_file(&staging);
+                }
+                return Err(atomic_create_error(error));
+            }
         }
-    };
-    match record_file.lock() {
-        Ok(()) => {}
-        Err(error) if flock_unsupported(&error) => {}
-        Err(error) => {
-            drop(record_file);
+        let write_result = (|| -> Result<(), AtomicCreateError> {
+            tmp_file
+                .write_all(&record_bytes)
+                .map_err(atomic_create_error)?;
+            tmp_file.sync_all().map_err(atomic_create_error)
+        })();
+        if let Err(error) = write_result {
+            drop(tmp_file);
             let _ = fs::remove_file(&record_tmp);
             if !source_is_owned_sibling {
                 let _ = fs::remove_file(&staging);
             }
-            return Err(atomic_create_error(error));
+            return Err(error);
         }
-    }
-    let publish_record = (|| -> Result<(), AtomicCreateError> {
-        record_file
-            .write_all(&record_bytes)
-            .map_err(atomic_create_error)?;
-        record_file.sync_all().map_err(atomic_create_error)?;
-        rename_no_replace(&record_tmp, &record_path).map_err(atomic_create_error)?;
-        sync_parent_directory(parent).map_err(AtomicCreateError::Other)
-    })();
-    if let Err(error) = publish_record {
+        // On non-Unix (Windows exfat.sys / fastfat.sys), renaming an open file fails with
+        // ERROR_SHARING_VIOLATION. Close the temp handle before renaming, then lock the
+        // published record before reserving the target.
         #[cfg(not(unix))]
-        drop(record_file);
-        let _ = fs::remove_file(&record_tmp);
-        if !source_is_owned_sibling {
-            let _ = fs::remove_file(&staging);
+        drop(tmp_file);
+        let publish_result = (|| -> Result<(), AtomicCreateError> {
+            rename_no_replace(&record_tmp, &record_path).map_err(atomic_create_error)?;
+            sync_parent_directory(parent).map_err(AtomicCreateError::Other)
+        })();
+        if let Err(error) = publish_result {
+            #[cfg(unix)]
+            drop(tmp_file);
+            let _ = fs::remove_file(&record_tmp);
+            if !source_is_owned_sibling {
+                let _ = fs::remove_file(&staging);
+            }
+            return Err(error);
         }
-        return Err(error);
-    }
+        #[cfg(unix)]
+        let record_file = tmp_file;
+        #[cfg(not(unix))]
+        let record_file = match retry_windows_io(|| {
+            fs::OpenOptions::new()
+                .read(true)
+                .write(true)
+                .open(&record_path)
+        }) {
+            Ok(file) => {
+                match file.lock() {
+                    Ok(()) => {}
+                    Err(error) if flock_unsupported(&error) => {}
+                    Err(error) => {
+                        drop(file);
+                        let _ = fs::remove_file(&record_path);
+                        if !source_is_owned_sibling {
+                            let _ = fs::remove_file(&staging);
+                        }
+                        return Err(atomic_create_error(error));
+                    }
+                }
+                file
+            }
+            Err(error) => {
+                let _ = fs::remove_file(&record_path);
+                if !source_is_owned_sibling {
+                    let _ = fs::remove_file(&staging);
+                }
+                return Err(atomic_create_error(error));
+            }
+        };
+        record_file
+    };
 
     #[cfg(test)]
     maybe_abort_fallback(FallbackFault::BeforeReserve);
@@ -869,7 +922,11 @@ fn rename_flag_is_unsupported(error: &std::io::Error) -> bool {
     // ENOSYS, EINVAL (flag rejected by the filesystem), ENOTSUP / EOPNOTSUPP.
     matches!(
         error.raw_os_error(),
-        Some(code) if code == libc::ENOSYS || code == libc::EINVAL || code == libc::ENOTSUP
+        Some(code)
+            if code == libc::ENOSYS
+                || code == libc::EINVAL
+                || code == libc::ENOTSUP
+                || code == libc::EOPNOTSUPP
     )
 }
 

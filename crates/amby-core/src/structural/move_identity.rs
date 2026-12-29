@@ -422,8 +422,14 @@ fn directory_fingerprint_with_overrides(
     entries.sort_by(|left, right| left.0.split('/').cmp(right.0.split('/')));
     let mut digest = Sha256::new();
     for (relative, is_dir, content_hash) in entries {
-        digest.update((relative.len() as u64).to_le_bytes());
-        digest.update(relative.as_bytes());
+        // Match journal::fingerprint, which hashes platform-native path separators.
+        let hashed_rel = if cfg!(windows) {
+            relative.replace('/', "\\")
+        } else {
+            relative
+        };
+        digest.update((hashed_rel.len() as u64).to_le_bytes());
+        digest.update(hashed_rel.as_bytes());
         if is_dir {
             digest.update(b"d");
         } else if let Some(hash) = content_hash {

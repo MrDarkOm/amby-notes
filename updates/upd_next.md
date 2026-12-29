@@ -90,7 +90,7 @@
 
 ## Fixes
 
-- **Enabling sync on Windows** — Creating the safety copy before enabling sync no longer fails on an open vault: Amby skips its own lock files (`.amby/operation.lock`, `.amby/text-write.lock`, `.amby/history/.lock`, and `.amby/sync/session.lock`), which Windows holds with mandatory locks while the vault is open.
+- **Enabling sync on Windows** — Creating the safety copy before enabling sync no longer fails on an open vault: Amby skips its own lock files (`.amby/operation.lock`, `.amby/text-write.lock`, `.amby/history/.lock`, `.amby/sync/lock`, and `.amby/sync/session.lock`), which Windows holds with mandatory locks while the vault is open.
 
 - **Navigating folded notes** — Clicking a heading keeps the outline open while the pointer is over it. In Source, deleting the line of a folded heading opens the section first and leaves the text intact.
 

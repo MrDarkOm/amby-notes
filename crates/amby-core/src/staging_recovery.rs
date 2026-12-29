@@ -186,7 +186,6 @@ fn reconcile_one_publication(
         || !is_staging_name(&record.staging)
         || record.staging.starts_with(CLI_PREFIX)
         || record.target == record.staging
-        || record.staging.starts_with(CLI_PREFIX)
         || record_name != format!("{}{}", record.staging, atomic_fs::PUBLICATION_RECORD_SUFFIX)
         || !is_plain_filename(&record.target)
         || !durable::valid_revision(&record.sha256)
@@ -206,10 +205,6 @@ fn reconcile_one_publication(
     let staging_path = parent.join(&record.staging);
     let target_path = parent.join(&record.target);
     let staging_rel = durable::relative_string(root, &staging_path, "publication recovery").ok()?;
-    if crate::structural::journal_mentions(root, &staging_rel) {
-        return None;
-    }
-
     if crate::structural::journal_mentions(root, &staging_rel) {
         return None;
     }
