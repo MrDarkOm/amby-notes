@@ -1,56 +1,56 @@
 {
-  "version": "0.1.11-dev.1",
-  "notes": "> **Dev build: unfinished, for testing**\n\n## Download\n\n| Platform | Installer |\n| --- | --- |\n| macOS (Apple Silicon) | [ARM64 DMG](https://github.com/MrDarkOm/amby-notes/releases/download/v0.1.11-dev.1/Amby_0.1.11-dev.1_aarch64.dmg) |\n| macOS (Intel) | [Intel DMG](https://github.com/MrDarkOm/amby-notes/releases/download/v0.1.11-dev.1/Amby_0.1.11-dev.1_x64.dmg) |\n| Windows (x64) | [Setup](https://github.com/MrDarkOm/amby-notes/releases/download/v0.1.11-dev.1/Amby_0.1.11-dev.1_x64-setup.exe) |\n| Windows (ARM64) | [Setup](https://github.com/MrDarkOm/amby-notes/releases/download/v0.1.11-dev.1/Amby_0.1.11-dev.1_arm64-setup.exe) |\n| Linux (x86-64) | [AppImage](https://github.com/MrDarkOm/amby-notes/releases/download/v0.1.11-dev.1/Amby_0.1.11-dev.1_amd64.AppImage) |\n| Linux (ARM64) | [AppImage](https://github.com/MrDarkOm/amby-notes/releases/download/v0.1.11-dev.1/Amby_0.1.11-dev.1_aarch64.AppImage) |\n\nOr install from the terminal. macOS and Linux:\n\n```sh\ncurl -fsSL https://github.com/MrDarkOm/amby-notes/releases/download/v0.1.11-dev.1/install.sh | sh\n```\n\nWindows (PowerShell):\n\n```powershell\nirm https://github.com/MrDarkOm/amby-notes/releases/download/v0.1.11-dev.1/install.ps1 | iex\n```\n\nInstall your first Dev build manually. Launch Amby with --dev-updates, then select Dev in Settings to receive future Dev updates.\n\n---\n\nEverything changed since the last release: [full list](https://github.com/MrDarkOm/amby-notes/blob/v0.1.11-dev.1/updates/upd_next.md).",
-  "pub_date": "2026-12-28T15:47:38.393Z",
+  "version": "0.1.11-dev.2",
+  "notes": "> **Dev build: unfinished, for testing**\n\n## Download\n\n| Platform | Installer |\n| --- | --- |\n| macOS (Apple Silicon) | [ARM64 DMG](https://github.com/MrDarkOm/amby-notes/releases/download/v0.1.11-dev.2/Amby_0.1.11-dev.2_aarch64.dmg) |\n| macOS (Intel) | [Intel DMG](https://github.com/MrDarkOm/amby-notes/releases/download/v0.1.11-dev.2/Amby_0.1.11-dev.2_x64.dmg) |\n| Windows (x64) | [Setup](https://github.com/MrDarkOm/amby-notes/releases/download/v0.1.11-dev.2/Amby_0.1.11-dev.2_x64-setup.exe) |\n| Windows (ARM64) | [Setup](https://github.com/MrDarkOm/amby-notes/releases/download/v0.1.11-dev.2/Amby_0.1.11-dev.2_arm64-setup.exe) |\n| Linux (x86-64) | [AppImage](https://github.com/MrDarkOm/amby-notes/releases/download/v0.1.11-dev.2/Amby_0.1.11-dev.2_amd64.AppImage) |\n| Linux (ARM64) | [AppImage](https://github.com/MrDarkOm/amby-notes/releases/download/v0.1.11-dev.2/Amby_0.1.11-dev.2_aarch64.AppImage) |\n\nOr install from the terminal. macOS and Linux:\n\n```sh\ncurl -fsSL https://github.com/MrDarkOm/amby-notes/releases/download/v0.1.11-dev.2/install.sh | sh\n```\n\nWindows (PowerShell):\n\n```powershell\nirm https://github.com/MrDarkOm/amby-notes/releases/download/v0.1.11-dev.2/install.ps1 | iex\n```\n\nInstall your first Dev build manually. Launch Amby with --dev-updates, then select Dev in Settings to receive future Dev updates.\n\n---\n\nEverything changed since the last release: [full list](https://github.com/MrDarkOm/amby-notes/blob/v0.1.11-dev.2/updates/upd_next.md).",
+  "pub_date": "2026-12-29T19:02:22.611Z",
   "platforms": {
     "linux-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRRVdpb1BXeEJKV3hPNGQrZXFMeExmSldtUDFtMk1UTlMxcVUzQ25uTTFFdzlucWJRb09WME15eGFRUE5BYXlCUzIvUzRieEs3cXVIVmxIaUo3TkwvY1NzMXk5Y2x3dlFzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NDY4NTQ1CWZpbGU6QW1ieV8wLjEuMTEtZGV2LjFfYW1kNjQuQXBwSW1hZ2UJdmVyc2lvbjowLjEuMTEtZGV2LjEKY2UyODlSbFFrWlBNdlVFaXF3eGNiWXdUUXRRNm5udG5jelJEMjdBZUtibHQxOVgwdCtDcEhIQmh2cEZ5cTkwN0prYzI0a2VLczRyU3VCRTNpeDllREE9PQo=",
-      "url": "https://api.github.com/repos/MrDarkOm/amby-notes/releases/assets/958995764"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRRVdpb1BXeEJKVzlXeGljakREZTVwWC9BZXFrMERCNkxCdG1NNkNXY09hVURZUnJPdXhaTjRWL3N1MnJMLzBERTFOT3VSeXJtUmFENGhETE0zQlJEYjIwOHdSNzZwQ2dzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NTY4MjE0CWZpbGU6QW1ieV8wLjEuMTEtZGV2LjJfYW1kNjQuQXBwSW1hZ2UJdmVyc2lvbjowLjEuMTEtZGV2LjIKNHJkYlRvZForMGJTRkNYZG5ScDNoaWlpT3ZLNlhVUDBKcWx4NktxejhCOERNT0UxQWdkY1Vpb2VFTHNTbWFNYWNDdFRZRG5mQzlhMUJKTTMwVnJDRHc9PQo=",
+      "url": "https://api.github.com/repos/MrDarkOm/amby-notes/releases/assets/966707983"
     },
     "linux-x86_64-appimage": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRRVdpb1BXeEJKV3hPNGQrZXFMeExmSldtUDFtMk1UTlMxcVUzQ25uTTFFdzlucWJRb09WME15eGFRUE5BYXlCUzIvUzRieEs3cXVIVmxIaUo3TkwvY1NzMXk5Y2x3dlFzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NDY4NTQ1CWZpbGU6QW1ieV8wLjEuMTEtZGV2LjFfYW1kNjQuQXBwSW1hZ2UJdmVyc2lvbjowLjEuMTEtZGV2LjEKY2UyODlSbFFrWlBNdlVFaXF3eGNiWXdUUXRRNm5udG5jelJEMjdBZUtibHQxOVgwdCtDcEhIQmh2cEZ5cTkwN0prYzI0a2VLczRyU3VCRTNpeDllREE9PQo=",
-      "url": "https://api.github.com/repos/MrDarkOm/amby-notes/releases/assets/958995764"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRRVdpb1BXeEJKVzlXeGljakREZTVwWC9BZXFrMERCNkxCdG1NNkNXY09hVURZUnJPdXhaTjRWL3N1MnJMLzBERTFOT3VSeXJtUmFENGhETE0zQlJEYjIwOHdSNzZwQ2dzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NTY4MjE0CWZpbGU6QW1ieV8wLjEuMTEtZGV2LjJfYW1kNjQuQXBwSW1hZ2UJdmVyc2lvbjowLjEuMTEtZGV2LjIKNHJkYlRvZForMGJTRkNYZG5ScDNoaWlpT3ZLNlhVUDBKcWx4NktxejhCOERNT0UxQWdkY1Vpb2VFTHNTbWFNYWNDdFRZRG5mQzlhMUJKTTMwVnJDRHc9PQo=",
+      "url": "https://api.github.com/repos/MrDarkOm/amby-notes/releases/assets/966707983"
     },
     "linux-aarch64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRRVdpb1BXeEJKV3hsdjFjRDh5UGpEQVFzd1lvQUhDV01XaVFzWitVYTB2TldDVFU3QlhTMFpudElmZFppaU9aZlhlbHYreTRHZWNsUXZGYlJ6dEhpMURLN1dPUWxrWGdFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NDY4NDc2CWZpbGU6QW1ieV8wLjEuMTEtZGV2LjFfYWFyY2g2NC5BcHBJbWFnZQl2ZXJzaW9uOjAuMS4xMS1kZXYuMQpQdTVXRXpsd3dFc3dnOUM1UXA1ZkEwRjVWQWxrdVV5Z2U0UzBTSVYwRDRHSkdVc0U2eFlOVUFSS2R5V1pWQkNreXNKZmM5dko5VHgvdG42Rk5hQ2xDUT09Cg==",
-      "url": "https://api.github.com/repos/MrDarkOm/amby-notes/releases/assets/958988819"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRRVdpb1BXeEJKV3k0bVZZNGhiazlKbGsrVXBLV1NrU1VMN3hiS0FTSmgvUnpZNEMxQ3BXaENaVjRReHE1QTZtNDVBeVB4YTd0NXViQUVKM1ZMNlFYNm5pZzJUampjV2c4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NTY4MzQ5CWZpbGU6QW1ieV8wLjEuMTEtZGV2LjJfYWFyY2g2NC5BcHBJbWFnZQl2ZXJzaW9uOjAuMS4xMS1kZXYuMgprbGhIVE1NQjAzSXJxSDFUZXpWQlRwNDNWMVpxbTBOZ3RkZFNCUUltMGdBYjlpNnExNFJZbjZnbnlneWpsMFBCMmJoSmtWN3ZUb1RxUmxkMElhRUFDZz09Cg==",
+      "url": "https://api.github.com/repos/MrDarkOm/amby-notes/releases/assets/966719416"
     },
     "linux-aarch64-appimage": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRRVdpb1BXeEJKV3hsdjFjRDh5UGpEQVFzd1lvQUhDV01XaVFzWitVYTB2TldDVFU3QlhTMFpudElmZFppaU9aZlhlbHYreTRHZWNsUXZGYlJ6dEhpMURLN1dPUWxrWGdFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NDY4NDc2CWZpbGU6QW1ieV8wLjEuMTEtZGV2LjFfYWFyY2g2NC5BcHBJbWFnZQl2ZXJzaW9uOjAuMS4xMS1kZXYuMQpQdTVXRXpsd3dFc3dnOUM1UXA1ZkEwRjVWQWxrdVV5Z2U0UzBTSVYwRDRHSkdVc0U2eFlOVUFSS2R5V1pWQkNreXNKZmM5dko5VHgvdG42Rk5hQ2xDUT09Cg==",
-      "url": "https://api.github.com/repos/MrDarkOm/amby-notes/releases/assets/958988819"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRRVdpb1BXeEJKV3k0bVZZNGhiazlKbGsrVXBLV1NrU1VMN3hiS0FTSmgvUnpZNEMxQ3BXaENaVjRReHE1QTZtNDVBeVB4YTd0NXViQUVKM1ZMNlFYNm5pZzJUampjV2c4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NTY4MzQ5CWZpbGU6QW1ieV8wLjEuMTEtZGV2LjJfYWFyY2g2NC5BcHBJbWFnZQl2ZXJzaW9uOjAuMS4xMS1kZXYuMgprbGhIVE1NQjAzSXJxSDFUZXpWQlRwNDNWMVpxbTBOZ3RkZFNCUUltMGdBYjlpNnExNFJZbjZnbnlneWpsMFBCMmJoSmtWN3ZUb1RxUmxkMElhRUFDZz09Cg==",
+      "url": "https://api.github.com/repos/MrDarkOm/amby-notes/releases/assets/966719416"
     },
     "windows-aarch64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRRVdpb1BXeEJKVzQ5ZS9Cd05NTGpkcHA1VHZ1cldoclA1OUNzOEZpWVNsMUErR1VKeHRxYmNiQndqZ25rRCtDNDhVRVRUS1A5K21wRm9qeWNsMXV0S3RLMmFqNW16SUE0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NDY5NDU4CWZpbGU6QW1ieV8wLjEuMTEtZGV2LjFfYXJtNjQtc2V0dXAuZXhlCXZlcnNpb246MC4xLjExLWRldi4xCnF3T1RSY2NqWGZJa1B3VnNnWnFlTnFyZ1d3OERiSTNaSTJqa1c3ZFBZeURvN0dNM2NRaWI0T1ZoSkxwaGxQSEpOQis5UjdLWlA1WGc0Zmx3aGh4SUJ3PT0K",
-      "url": "https://api.github.com/repos/MrDarkOm/amby-notes/releases/assets/959071788"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRRVdpb1BXeEJKVzYxZnN3bGJ0d2Nvay9zRzNGbEowMXpmYkJjOWo5TW9vd3ZQWU41eWw4SzByRjdLV2J2QVJPNHFxQWpZaEMzcEpOTmo4QUJoV3RLM1JTdDV2SFkzbUFnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NTY4NzQ2CWZpbGU6QW1ieV8wLjEuMTEtZGV2LjJfYXJtNjQtc2V0dXAuZXhlCXZlcnNpb246MC4xLjExLWRldi4yCjhBVjFZUTFIelhvVTVyVDE4THhPQ0d2MlhOWHBFRmFrSytxMWkrc2RueFBUdFZNKzBXa1RRaGV3ajR1OUxmRHR2aWFocjl1bUZ6RzNEbXhNaG4zUUNRPT0K",
+      "url": "https://api.github.com/repos/MrDarkOm/amby-notes/releases/assets/966750563"
     },
     "windows-aarch64-nsis": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRRVdpb1BXeEJKVzQ5ZS9Cd05NTGpkcHA1VHZ1cldoclA1OUNzOEZpWVNsMUErR1VKeHRxYmNiQndqZ25rRCtDNDhVRVRUS1A5K21wRm9qeWNsMXV0S3RLMmFqNW16SUE0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NDY5NDU4CWZpbGU6QW1ieV8wLjEuMTEtZGV2LjFfYXJtNjQtc2V0dXAuZXhlCXZlcnNpb246MC4xLjExLWRldi4xCnF3T1RSY2NqWGZJa1B3VnNnWnFlTnFyZ1d3OERiSTNaSTJqa1c3ZFBZeURvN0dNM2NRaWI0T1ZoSkxwaGxQSEpOQis5UjdLWlA1WGc0Zmx3aGh4SUJ3PT0K",
-      "url": "https://api.github.com/repos/MrDarkOm/amby-notes/releases/assets/959071788"
-    },
-    "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRRVdpb1BXeEJKVzdabTVWa2xYQ1BXVXM1TGpoOUcydGxSbi8ycDBqam9MRXpUVmVJMTFZUkFBc0lNcmg4amd5MDIzd2V0SFRiekVlcjBDUEZEeHp1UHVQbGRMTEJ1dWdVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NDY5NTU0CWZpbGU6QW1ieV8wLjEuMTEtZGV2LjFfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMS4xMS1kZXYuMQpTU3V2WHZqRGgvWi8xYnpBRE13ZithYjhSWmF5c0w3VDAxY3k2QmJvZzZDVVFURGFBQXNmQy9hL0w3QlFTOGIxalJkbmMwN2VmQS9uRTV2eUR6a2dDUT09Cg==",
-      "url": "https://api.github.com/repos/MrDarkOm/amby-notes/releases/assets/959079985"
-    },
-    "windows-x86_64-nsis": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRRVdpb1BXeEJKVzdabTVWa2xYQ1BXVXM1TGpoOUcydGxSbi8ycDBqam9MRXpUVmVJMTFZUkFBc0lNcmg4amd5MDIzd2V0SFRiekVlcjBDUEZEeHp1UHVQbGRMTEJ1dWdVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NDY5NTU0CWZpbGU6QW1ieV8wLjEuMTEtZGV2LjFfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMS4xMS1kZXYuMQpTU3V2WHZqRGgvWi8xYnpBRE13ZithYjhSWmF5c0w3VDAxY3k2QmJvZzZDVVFURGFBQXNmQy9hL0w3QlFTOGIxalJkbmMwN2VmQS9uRTV2eUR6a2dDUT09Cg==",
-      "url": "https://api.github.com/repos/MrDarkOm/amby-notes/releases/assets/959079985"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRRVdpb1BXeEJKVzYxZnN3bGJ0d2Nvay9zRzNGbEowMXpmYkJjOWo5TW9vd3ZQWU41eWw4SzByRjdLV2J2QVJPNHFxQWpZaEMzcEpOTmo4QUJoV3RLM1JTdDV2SFkzbUFnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NTY4NzQ2CWZpbGU6QW1ieV8wLjEuMTEtZGV2LjJfYXJtNjQtc2V0dXAuZXhlCXZlcnNpb246MC4xLjExLWRldi4yCjhBVjFZUTFIelhvVTVyVDE4THhPQ0d2MlhOWHBFRmFrSytxMWkrc2RueFBUdFZNKzBXa1RRaGV3ajR1OUxmRHR2aWFocjl1bUZ6RzNEbXhNaG4zUUNRPT0K",
+      "url": "https://api.github.com/repos/MrDarkOm/amby-notes/releases/assets/966750563"
     },
     "darwin-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRRVdpb1BXeEJKVzkwc2Zsamp5dmZESm9Wb1hLWW1lV2RodVR5dzN4b2paZDFuM2UvR3phRVpUWnNrMXZOOUFKM09pczByc3BPN2x0Zm1LU21ZZUdmd3dueWhVbFoxUHd3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NDY5NzcxCWZpbGU6QW1ieS5hcHAudGFyLmd6CXZlcnNpb246MC4xLjExLWRldi4xCkxpQjBmMEs1dlRtZTF3UUJwaU5kblovTzc1aU1pekxpRit6SXJzQ01KdVhKcEdBSWV2cUl3bi9mUUl5YmFoYTZxZ1BLNWN6OTg5MVFDbDZna3grQkR3PT0K",
-      "url": "https://api.github.com/repos/MrDarkOm/amby-notes/releases/assets/959099930"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRRVdpb1BXeEJKVzBsMmtrWHpQM1VxdmJtY0pXVCtyU2tKZnhSMzBxTCtPVzd4SzZadjRDTEt4S0Vha0lGQWx5N1hHQWNyOC9MbUMycThOMHhLc1A1V3NmMDN3RnY4RkF3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NTY4ODM2CWZpbGU6QW1ieS5hcHAudGFyLmd6CXZlcnNpb246MC4xLjExLWRldi4yCjFCTXJmbzVXT3hrTUt6eFFHSjNyS2xrQWZPNWdPTTcrVFVBbGgrbWJLZXZ5d1laSEpxeFFGL3lJejVwZVlkblhLeGVzNjJTV205ZGZFUzh6ZDRJaEN3PT0K",
+      "url": "https://api.github.com/repos/MrDarkOm/amby-notes/releases/assets/966760255"
     },
     "darwin-x86_64-app": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRRVdpb1BXeEJKVzkwc2Zsamp5dmZESm9Wb1hLWW1lV2RodVR5dzN4b2paZDFuM2UvR3phRVpUWnNrMXZOOUFKM09pczByc3BPN2x0Zm1LU21ZZUdmd3dueWhVbFoxUHd3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NDY5NzcxCWZpbGU6QW1ieS5hcHAudGFyLmd6CXZlcnNpb246MC4xLjExLWRldi4xCkxpQjBmMEs1dlRtZTF3UUJwaU5kblovTzc1aU1pekxpRit6SXJzQ01KdVhKcEdBSWV2cUl3bi9mUUl5YmFoYTZxZ1BLNWN6OTg5MVFDbDZna3grQkR3PT0K",
-      "url": "https://api.github.com/repos/MrDarkOm/amby-notes/releases/assets/959099930"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRRVdpb1BXeEJKVzBsMmtrWHpQM1VxdmJtY0pXVCtyU2tKZnhSMzBxTCtPVzd4SzZadjRDTEt4S0Vha0lGQWx5N1hHQWNyOC9MbUMycThOMHhLc1A1V3NmMDN3RnY4RkF3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NTY4ODM2CWZpbGU6QW1ieS5hcHAudGFyLmd6CXZlcnNpb246MC4xLjExLWRldi4yCjFCTXJmbzVXT3hrTUt6eFFHSjNyS2xrQWZPNWdPTTcrVFVBbGgrbWJLZXZ5d1laSEpxeFFGL3lJejVwZVlkblhLeGVzNjJTV205ZGZFUzh6ZDRJaEN3PT0K",
+      "url": "https://api.github.com/repos/MrDarkOm/amby-notes/releases/assets/966760255"
+    },
+    "windows-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRRVdpb1BXeEJKVzlYVFJ1UnJSc3hNd1RTeHljeVF4ZlVaTUtScUE3K2NDUVptV2NPZmtXNW93SjlpR1ZVN09IL3dLc05YcStJamhEaDh2YlZsU1ROdE0wZVE5QXhHQ1FFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NTY5MDMyCWZpbGU6QW1ieV8wLjEuMTEtZGV2LjJfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMS4xMS1kZXYuMgp1MHZEY3lnOVZaRkRtTTlVaDRoZDlZREJDc25hNEZuMjVIdHpiZWZ1VzlNWjBSVG1IODNtU1o3QkM3MUV3dVEyWUc4ZGpNMEtnTWUyN0hOVmtlNERBUT09Cg==",
+      "url": "https://api.github.com/repos/MrDarkOm/amby-notes/releases/assets/966775239"
+    },
+    "windows-x86_64-nsis": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRRVdpb1BXeEJKVzlYVFJ1UnJSc3hNd1RTeHljeVF4ZlVaTUtScUE3K2NDUVptV2NPZmtXNW93SjlpR1ZVN09IL3dLc05YcStJamhEaDh2YlZsU1ROdE0wZVE5QXhHQ1FFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NTY5MDMyCWZpbGU6QW1ieV8wLjEuMTEtZGV2LjJfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMS4xMS1kZXYuMgp1MHZEY3lnOVZaRkRtTTlVaDRoZDlZREJDc25hNEZuMjVIdHpiZWZ1VzlNWjBSVG1IODNtU1o3QkM3MUV3dVEyWUc4ZGpNMEtnTWUyN0hOVmtlNERBUT09Cg==",
+      "url": "https://api.github.com/repos/MrDarkOm/amby-notes/releases/assets/966775239"
     },
     "darwin-aarch64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRRVdpb1BXeEJKVzRKMldMYW1sa0dsajQ0T2w0N0dtTjRBT3ZMejBBVnVoTGlDSFNTMDNZVTd4cldLdEk1U2w4Ry9mc01hSzBsRi93NHNkM2l1MlpockJrSlV6cklsdVFjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NDcyODE5CWZpbGU6QW1ieS5hcHAudGFyLmd6CXZlcnNpb246MC4xLjExLWRldi4xCmNWL1FZamVxRWJzbkNYeFNSakVPKzFyYUpzWFp2d1BKbDJQUUtiandMSXNlZ2NOVjdDYWxIUkhyRHArTndpUnhMbFZ5V01NQ092NE16Z0RDK0tBREJnPT0K",
-      "url": "https://api.github.com/repos/MrDarkOm/amby-notes/releases/assets/959359857"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRRVdpb1BXeEJKV3d2dGNtS0F2MDVGUzRFQUtsUEQ1b0lVYmQzRWxCS1drRlFidUd3bXpZYlV4OW00dlpiWFZqdTdscUluaXB3R2ZLbzJSTzNydXllb1RDcjBvWmRleGdJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NTcwOTMyCWZpbGU6QW1ieS5hcHAudGFyLmd6CXZlcnNpb246MC4xLjExLWRldi4yCjgwYWhhR3pJRXZ1eDM3UWNnNE4xcFZzbFQyOFBSNWtxSzNLNDZtOFlEVWgrWFhQdnVrcHZ5dU5MQjhQKytnRUlyMlZhdkpWNTBFTFdCRXB3TW52ZERBPT0K",
+      "url": "https://api.github.com/repos/MrDarkOm/amby-notes/releases/assets/966924428"
     },
     "darwin-aarch64-app": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRRVdpb1BXeEJKVzRKMldMYW1sa0dsajQ0T2w0N0dtTjRBT3ZMejBBVnVoTGlDSFNTMDNZVTd4cldLdEk1U2w4Ry9mc01hSzBsRi93NHNkM2l1MlpockJrSlV6cklsdVFjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NDcyODE5CWZpbGU6QW1ieS5hcHAudGFyLmd6CXZlcnNpb246MC4xLjExLWRldi4xCmNWL1FZamVxRWJzbkNYeFNSakVPKzFyYUpzWFp2d1BKbDJQUUtiandMSXNlZ2NOVjdDYWxIUkhyRHArTndpUnhMbFZ5V01NQ092NE16Z0RDK0tBREJnPT0K",
-      "url": "https://api.github.com/repos/MrDarkOm/amby-notes/releases/assets/959359857"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRRVdpb1BXeEJKV3d2dGNtS0F2MDVGUzRFQUtsUEQ1b0lVYmQzRWxCS1drRlFidUd3bXpZYlV4OW00dlpiWFZqdTdscUluaXB3R2ZLbzJSTzNydXllb1RDcjBvWmRleGdJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NTcwOTMyCWZpbGU6QW1ieS5hcHAudGFyLmd6CXZlcnNpb246MC4xLjExLWRldi4yCjgwYWhhR3pJRXZ1eDM3UWNnNE4xcFZzbFQyOFBSNWtxSzNLNDZtOFlEVWgrWFhQdnVrcHZ5dU5MQjhQKytnRUlyMlZhdkpWNTBFTFdCRXB3TW52ZERBPT0K",
+      "url": "https://api.github.com/repos/MrDarkOm/amby-notes/releases/assets/966924428"
     }
   },
-  "release_tag": "v0.1.11-dev.1"
+  "release_tag": "v0.1.11-dev.2"
 }
