@@ -549,7 +549,7 @@ export const ko = {
       links: "링크",
       graph: "링크 그래프",
       ai: "AI",
-      excalidraw: "그리기",
+      excalidraw: "Excalidraw",
       canvas: "캔버스",
       creative: "창작 공방",
       templates: "템플릿",

@@ -557,7 +557,7 @@ export const ru = {
       links: "Ссылки",
       graph: "Граф связей",
       ai: "AI",
-      excalidraw: "Набросок",
+      excalidraw: "Excalidraw",
       canvas: "Canvas",
       creative: "Творческая мастерская",
       templates: "Шаблоны",

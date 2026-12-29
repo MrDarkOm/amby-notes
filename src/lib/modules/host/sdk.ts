@@ -17,7 +17,7 @@ import type { PluginAttachmentsApi, PluginNotesApi } from "./plugin-notes"
 import type { PluginPackageApi } from "./plugin-package"
 import type { PluginSecretsApi } from "./plugin-secrets"
 import type { PluginPanel, PluginTab, PluginTabOpenOptions } from "./plugin-surfaces"
-import type { PluginSettingsApi } from "./plugin-settings"
+import type { PluginSettingField, PluginSettingsApi } from "./plugin-settings"
 import { PluginApiError } from "./plugin-error"
 
 export const AMBY_SDK_VERSION = "0.1.0"
@@ -432,6 +432,8 @@ export interface ModuleDefinition {
   dispose?: () => void | Promise<void>
   /** Optional settings component contributed by a plugin, rendered in Settings → Plugins. */
   settings?: React.ComponentType
+  /** Settings that Amby draws and saves itself, shown above `settings`. */
+  settingFields?: readonly PluginSettingField[]
   /** Optional language → bundle map used when rendering `settings` outside an active workspace. */
   resources?: Readonly<Record<string, Record<string, unknown>>>
 }

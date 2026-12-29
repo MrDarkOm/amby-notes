@@ -521,7 +521,7 @@ export const zhCN = {
       links: "链接",
       graph: "链接图谱",
       ai: "AI",
-      excalidraw: "绘图",
+      excalidraw: "Excalidraw",
       canvas: "画布",
       creative: "创作工坊",
       templates: "模板",

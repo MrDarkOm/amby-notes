@@ -42,7 +42,7 @@ export const BUILTIN_PLUGIN_REGISTRY_SNAPSHOT: readonly PluginRegistryEntry[] = 
   }),
   Object.freeze({
     id: "amby.excalidraw",
-    name: "Excalidraw (modified for Amby)",
+    name: "Excalidraw",
     author: "Amby",
     description:
       "Excalidraw, modified for Amby: hand-drawn sketches in .excalidraw files, with cards that show your notes.",

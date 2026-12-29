@@ -7,10 +7,14 @@ const mocks = vi.hoisted(() => ({
   isMobileShell: vi.fn(() => false),
   preload: vi.fn((_layer: string) => Promise.resolve()),
   loadDatabase: vi.fn(() => Promise.resolve()),
+  loadSettings: vi.fn(() => Promise.resolve()),
 }))
 const Editor = vi.hoisted(() => () => null)
 
 vi.mock("@/lib/platform", () => ({ isMobileShell: mocks.isMobileShell }))
+vi.mock("./orchestration/workspace-settings-overlay", () => ({
+  preloadSettingsDialog: mocks.loadSettings,
+}))
 vi.mock("./orchestration/lazy-surfaces", () => ({ preloadDatabaseWorkspace: mocks.loadDatabase }))
 vi.mock("@/lib/modules/host", () => ({
   moduleHost: {
@@ -40,6 +44,7 @@ describe("EditorWarmup", () => {
     mocks.isMobileShell.mockReturnValue(false)
     mocks.preload.mockClear()
     mocks.loadDatabase.mockClear()
+    mocks.loadSettings.mockClear()
   })
   afterEach(() => {
     cleanup()
@@ -73,6 +78,13 @@ describe("EditorWarmup", () => {
     expect(mocks.preload).not.toHaveBeenCalled()
     await pass(10_000)
     expect(mocks.preload.mock.calls).toEqual([["canvas"]])
+  })
+
+  it("loads the settings window in every vault", async () => {
+    render(<EditorWarmup items={[item("file")]} />)
+    expect(mocks.loadSettings).not.toHaveBeenCalled()
+    await pass(60_000)
+    expect(mocks.loadSettings).toHaveBeenCalledTimes(1)
   })
 
   it("does nothing on a phone", async () => {

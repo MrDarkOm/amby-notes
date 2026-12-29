@@ -147,11 +147,11 @@
     "id": "amby.excalidraw",
     "requires": [],
     "ru": {
-      "name": "Набросок",
+      "name": "Excalidraw",
       "description": "Быстрые зарисовки, схемы и скетчи от руки. Excalidraw, изменённый для Amby."
     },
     "en": {
-      "name": "Sketch",
+      "name": "Excalidraw",
       "description": "Hand-drawn diagrams, sketches, and visual notes. Excalidraw, modified for Amby."
     }
   }

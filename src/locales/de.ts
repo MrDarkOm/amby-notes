@@ -572,7 +572,7 @@ export const de = {
       links: "Links",
       graph: "Link-Graph",
       ai: "KI",
-      excalidraw: "Zeichnen",
+      excalidraw: "Excalidraw",
       canvas: "Canvas",
       creative: "Kreativwerkstatt",
       templates: "Vorlagen",

@@ -624,12 +624,34 @@ export type PluginEventName = keyof PluginEventMap
 export type PluginSettingsScope = "vault" | "device"
 export type PluginSettingsData = Record<string, unknown>
 
+interface PluginSettingFieldBase {
+  key: string
+  /** A translation key of the plugin's resources, or the text itself. */
+  label: string
+  /** The heading the field is shown under, resolved like the label. */
+  section?: string
+  /** A second line under the label, resolved like the label. */
+  description?: string
+  /** Where the value is kept; "vault" when left out. */
+  scope?: PluginSettingsScope
+}
+
+/** One setting that Amby draws and saves for the plugin. */
+export type PluginSettingField = PluginSettingFieldBase &
+  (
+    | { type: "toggle"; default: boolean }
+    | { type: "select"; default: string; options: readonly { value: string; label: string }[] }
+    | { type: "number"; default: number; min?: number; max?: number; step?: number }
+    | { type: "text"; default: string; placeholder?: string }
+  )
+
 export interface PluginSettingsApi {
   /** What the plugin saved, or an empty object. Check each value: the file can be edited by hand. */
   read: (scope: PluginSettingsScope) => Promise<PluginSettingsData>
   /** Replaces the given keys and keeps the others; `undefined` removes a key. */
   update: (scope: PluginSettingsScope, patch: PluginSettingsData) => Promise<void>
   /** Called after an `update` of this plugin in this window. */
+  values: (fields: readonly PluginSettingField[]) => Promise<PluginSettingsData>
   onChange: (listener: (scope: PluginSettingsScope) => void) => () => void
 }
 
@@ -928,6 +950,8 @@ export interface ModuleDefinition {
   deactivate?: () => void | Promise<void>
   dispose?: () => void | Promise<void>
   settings?: React.ComponentType
+  /** Settings that Amby draws and saves itself, shown above `settings`. */
+  settingFields?: readonly PluginSettingField[]
   /** Optional language → bundle map used when rendering `settings` outside an active workspace. */
   resources?: Readonly<Record<string, Record<string, unknown>>>
 }

@@ -557,7 +557,7 @@ export const uk = {
       links: "Посилання",
       graph: "Граф посилань",
       ai: "ШІ",
-      excalidraw: "Малювання",
+      excalidraw: "Excalidraw",
       canvas: "Полотно",
       creative: "Творча студія",
       templates: "Шаблони",

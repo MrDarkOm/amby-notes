@@ -562,7 +562,7 @@ export const pl = {
       links: "Linki",
       graph: "Graf linków",
       ai: "AI",
-      excalidraw: "Rysunek",
+      excalidraw: "Excalidraw",
       canvas: "Płótno",
       creative: "Studio twórcze",
       templates: "Szablony",

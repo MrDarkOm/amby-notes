@@ -5,12 +5,35 @@ import { PluginApiError } from "./plugin-error"
 export type PluginSettingsScope = "vault" | "device"
 export type PluginSettingsData = Record<string, unknown>
 
+interface PluginSettingFieldBase {
+  key: string
+  /** A translation key of the plugin's resources, or the text itself. */
+  label: string
+  /** The heading the field is shown under, resolved like the label. */
+  section?: string
+  /** A second line under the label, resolved like the label. */
+  description?: string
+  /** Where the value is kept; "vault" when left out. */
+  scope?: PluginSettingsScope
+}
+
+/** One setting that Amby draws and saves for the plugin. */
+export type PluginSettingField = PluginSettingFieldBase &
+  (
+    | { type: "toggle"; default: boolean }
+    | { type: "select"; default: string; options: readonly { value: string; label: string }[] }
+    | { type: "number"; default: number; min?: number; max?: number; step?: number }
+    | { type: "text"; default: string; placeholder?: string }
+  )
+
 export interface PluginSettingsApi {
   /** What the plugin saved, or an empty object. Check each value: the file can be edited by hand. */
   read: (scope: PluginSettingsScope) => Promise<PluginSettingsData>
   /** Replaces the given keys and keeps the others; `undefined` removes a key. */
   update: (scope: PluginSettingsScope, patch: PluginSettingsData) => Promise<void>
-  /** Called after an `update` of this plugin in this window. */
+  /** The value of every declared field: the saved one if it fits the field, else its default. */
+  values: (fields: readonly PluginSettingField[]) => Promise<PluginSettingsData>
+  /** Called after an `update` of this plugin in this window, from its code or from Settings. */
   onChange: (listener: (scope: PluginSettingsScope) => void) => () => void
 }
 
@@ -46,6 +69,43 @@ function jsonCopy(value: PluginSettingsData): PluginSettingsData {
   return JSON.parse(text) as PluginSettingsData
 }
 
+export function fitsSettingField(field: PluginSettingField, value: unknown): boolean {
+  switch (field.type) {
+    case "toggle":
+      return typeof value === "boolean"
+    case "text":
+      return typeof value === "string"
+    case "select":
+      return field.options.some((option) => option.value === value)
+    case "number":
+      return (
+        typeof value === "number" &&
+        Number.isFinite(value) &&
+        value >= (field.min ?? -Infinity) &&
+        value <= (field.max ?? Infinity)
+      )
+    default:
+      return false
+  }
+}
+
+/** Declarations come from plugin code: one that cannot be drawn is left out. */
+export function validSettingFields(fields: unknown): PluginSettingField[] {
+  if (!Array.isArray(fields)) return []
+  const keys = new Set<string>()
+  return (fields as PluginSettingField[]).filter((field) => {
+    if (!field || typeof field.key !== "string" || !field.key || keys.has(field.key)) return false
+    if (typeof field.label !== "string" || !field.label) return false
+    if (field.type === "select" && !Array.isArray(field.options)) return false
+    if (!fitsSettingField(field, field.default)) return false
+    keys.add(field.key)
+    return true
+  })
+}
+
+/** One plugin may hold several objects: its own and the one the Settings screen writes through. */
+const changeListeners = new Map<string, Set<(scope: PluginSettingsScope) => void>>()
+
 interface PluginSettingsGate {
   moduleId: string
   hasVault: boolean
@@ -55,8 +115,17 @@ interface PluginSettingsGate {
 }
 
 export function createPluginSettingsApi(gate: PluginSettingsGate): PluginSettingsApi {
-  const listeners = new Set<(scope: PluginSettingsScope) => void>()
-  gate.lifetime.addEventListener("abort", () => listeners.clear(), { once: true })
+  const own = new Set<(scope: PluginSettingsScope) => void>()
+  const listeners = () => {
+    let all = changeListeners.get(gate.moduleId)
+    if (!all) changeListeners.set(gate.moduleId, (all = new Set()))
+    return all
+  }
+  const drop = (listener: (scope: PluginSettingsScope) => void) => {
+    own.delete(listener)
+    listeners().delete(listener)
+  }
+  gate.lifetime.addEventListener("abort", () => own.forEach(drop), { once: true })
 
   const service = (scope: PluginSettingsScope): PluginSettingsService => {
     if (scope !== "vault" && scope !== "device") {
@@ -82,10 +151,26 @@ export function createPluginSettingsApi(gate: PluginSettingsGate): PluginSetting
     }
   }
 
+  const read = async (scope: PluginSettingsScope) => {
+    const current = service(scope)
+    return run(async () => structuredClone(asData(await current.read(scope, gate.moduleId))))
+  }
+
   return {
-    read: async (scope) => {
-      const current = service(scope)
-      return run(async () => structuredClone(asData(await current.read(scope, gate.moduleId))))
+    read,
+    values: async (fields) => {
+      const declared = validSettingFields(fields)
+      const saved: Partial<Record<PluginSettingsScope, PluginSettingsData>> = {}
+      for (const field of declared) {
+        const scope = field.scope ?? "vault"
+        saved[scope] ??= await read(scope)
+      }
+      return Object.fromEntries(
+        declared.map((field) => {
+          const value = saved[field.scope ?? "vault"]?.[field.key]
+          return [field.key, fitsSettingField(field, value) ? value : field.default]
+        }),
+      )
     },
     update: async (scope, patch) => {
       const current = service(scope)
@@ -96,11 +181,14 @@ export function createPluginSettingsApi(gate: PluginSettingsGate): PluginSetting
         current.update(scope, gate.moduleId, (saved) => jsonCopy({ ...asData(saved), ...patch })),
       )
       if (gate.lifetime.aborted) return
-      for (const listener of [...listeners]) listener(scope)
+      for (const listener of [...listeners()]) listener(scope)
     },
     onChange: (listener) => {
-      if (!gate.lifetime.aborted) listeners.add(listener)
-      return () => listeners.delete(listener)
+      if (!gate.lifetime.aborted) {
+        own.add(listener)
+        listeners().add(listener)
+      }
+      return () => drop(listener)
     },
   }
 }

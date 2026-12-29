@@ -79,6 +79,9 @@ import {
   DebugSettings,
 } from "./settings"
 import { useSettingsSaveError } from "./settings/settings-save-errors"
+import { moduleHost } from "@/lib/modules/host/module-host"
+import { buildPluginFieldEntries } from "./settings/plugin-field-search"
+import { revealSetting } from "./settings/settings-reveal"
 import { buildSettingsSearchEntries, searchSettings } from "./settings/settings-search-index"
 import { SettingsWindowFrame } from "./settings/settings-window-frame"
 import { SmoothSlider } from "./settings/smooth-slider"
@@ -142,6 +145,13 @@ export function SettingsDialog({
   )
   const [query, setQuery] = React.useState("")
   const sectionPanelRef = React.useRef<HTMLDivElement>(null)
+  // A new object each time, so that opening the same result again marks it again.
+  const [found, setFound] = React.useState<{ label: string } | null>(null)
+  React.useEffect(() => {
+    const panel = sectionPanelRef.current
+    if (!found || !panel) return
+    return revealSetting(panel, found.label)
+  }, [found])
   // All sections share one scrolling panel, so a new section starts at the top.
   React.useLayoutEffect(() => {
     sectionPanelRef.current?.scrollTo({ top: 0 })
@@ -188,9 +198,10 @@ export function SettingsDialog({
         description: t(module.descriptionKey),
         targetId: module.id,
       })),
+      ...buildPluginFieldEntries(t, activeModules, (id) => moduleHost.getModuleDefinition(id)),
     ]
     return searchSettings(entries, query)
-  }, [query, t])
+  }, [activeModules, query, t])
 
   // On macOS the title bar holds only the window buttons; search heads the list of sections.
   const searchInSidebar = isMacHost() && !isMobileShell()
@@ -256,7 +267,8 @@ export function SettingsDialog({
             <SearchResults
               query={query}
               results={searchResults}
-              onOpen={(section, targetId) => {
+              onOpen={(section, targetId, label) => {
+                setFound({ label })
                 setActiveSection(section)
                 if (targetId) setSelectedModuleId(targetId)
                 setQuery("")

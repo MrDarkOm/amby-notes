@@ -51,7 +51,11 @@ import {
 } from "@/lib/modules/types"
 import i18n from "@/lib/i18n"
 import { errorType, logger } from "@/lib/logger"
-import { moduleHost, useModuleSettingsComponent } from "@/lib/modules/host/module-host"
+import {
+  moduleHost,
+  useModuleSettingFields,
+  useModuleSettingsComponent,
+} from "@/lib/modules/host/module-host"
 import {
   DevelopmentPluginError,
   connectDevelopmentPlugin,
@@ -66,6 +70,8 @@ import {
   type DevelopmentPlugin,
 } from "@/lib/storage"
 import { loadWorkspaceConfig } from "../app-config"
+import { useVaultStore } from "../use-vault-store"
+import { DeclaredPluginSettings } from "./declared-plugin-settings"
 import { MODULE_REGISTRY, findModule, type ModuleDef } from "../modules"
 import { NoticeLine } from "../notices/notice-line"
 import { useSettingsStore } from "../use-settings-store"
@@ -182,6 +188,13 @@ export function PluginsTab({
     ? (communityEntries[selectedCanonicalId] ?? null)
     : null
   const registeredSettings = useModuleSettingsComponent(selectedCanonicalId)
+  const settingFields = useModuleSettingFields(selectedCanonicalId)
+  const hasVault = useVaultStore((state) => state.vault !== null)
+  const fieldsApi = useMemo(
+    () =>
+      selectedCanonicalId ? moduleHost.getScreenSettingsApi(selectedCanonicalId, hasVault) : null,
+    [selectedCanonicalId, hasVault],
+  )
   const selectedNeedsDownload = Boolean(
     selectedCanonicalId && needsDownload.has(selectedCanonicalId),
   )
@@ -1103,6 +1116,12 @@ export function PluginsTab({
         ) : (
           selected && (
             <div className="space-y-4">
+              {!selectedCommunity && selected.descriptionKey && (
+                <div className="space-y-1">
+                  <h3 className="text-sm font-medium text-fg">{t(selected.labelKey)}</h3>
+                  <p className="text-xs text-fg-muted">{t(selected.descriptionKey)}</p>
+                </div>
+              )}
               {selectedCommunity && (
                 <div className="space-y-1.5 rounded-lg border border-line p-3.5">
                   <div className="flex flex-wrap items-center gap-2">
@@ -1191,9 +1210,17 @@ export function PluginsTab({
                   </div>
                 </div>
               ) : selectedEnabled ? (
-                SelectedSettings && selectedCanonicalId ? (
+                (SelectedSettings || settingFields?.length) && selectedCanonicalId && fieldsApi ? (
                   <PluginRoot pluginId={selectedCanonicalId}>
-                    <SelectedSettings />
+                    {settingFields?.length ? (
+                      <DeclaredPluginSettings
+                        key={`${selectedCanonicalId}:${hasVault}`}
+                        namespace={selectedCanonicalId}
+                        api={fieldsApi}
+                        fields={settingFields}
+                      />
+                    ) : null}
+                    {SelectedSettings && <SelectedSettings />}
                   </PluginRoot>
                 ) : selectedCommunity ? (
                   <ModuleMessage

@@ -246,6 +246,45 @@ const stop = api.settings.onChange((scope) => reload(scope))
 - Codes: `unavailable` (no vault is open), `tooLarge`, `invalidArgument`, `cancelled` (the plugin was
   turned off), `failed`.
 
+### Settings that Amby draws (`settingFields`)
+
+Declare the fields and Amby draws them in **Settings → Plugins**, saves them and checks what it
+reads back. You write no component.
+
+```ts
+const settingFields: PluginSettingField[] = [
+  { key: "grid", type: "toggle", label: "settings.grid", default: false },
+  {
+    key: "theme",
+    type: "select",
+    label: "settings.theme",
+    default: "app",
+    scope: "device",
+    options: [
+      { value: "app", label: "settings.themeApp" },
+      { value: "dark", label: "settings.themeDark" },
+    ],
+  },
+  { key: "fontSize", type: "number", label: "settings.fontSize", default: 20, min: 8, max: 64 },
+  { key: "folder", type: "text", label: "settings.folder", default: "Drawings" },
+]
+
+export default { manifest, activate, settingFields } satisfies ModuleDefinition
+
+// in your code
+const { grid, theme } = await api.settings.values(settingFields)
+api.settings.onChange(() => reload()) // also fires when the person changes a field
+```
+
+- `label`, `description`, `section` and option labels are translation keys of your resources, or plain
+  text.
+- Fields with the same `section` are shown together under it, in the order each section first appears.
+- A value that does not fit its field (wrong type, outside `min`/`max`, not among the options) reads
+  as the default. A declaration that cannot be drawn is left out.
+- `settings` (your own component) may be used too; it is shown below the fields.
+- Amby versions without this feature ignore `settingFields` and have no `api.settings.values`, so set
+  `minAppVersion` to the first version that has it.
+
 ### Text at the cursor (`api.editor`)
 
 Take the place first, then do the slow work: the place follows the text while

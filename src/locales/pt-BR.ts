@@ -565,7 +565,7 @@ export const ptBR = {
       links: "Links",
       graph: "Grafo de links",
       ai: "IA",
-      excalidraw: "Desenho",
+      excalidraw: "Excalidraw",
       canvas: "Tela",
       creative: "Estúdio criativo",
       templates: "Modelos",

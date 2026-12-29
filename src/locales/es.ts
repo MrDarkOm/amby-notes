@@ -571,7 +571,7 @@ export const es = {
       links: "Enlaces",
       graph: "Grafo de enlaces",
       ai: "IA",
-      excalidraw: "Dibujo",
+      excalidraw: "Excalidraw",
       canvas: "Lienzo",
       creative: "Estudio creativo",
       templates: "Plantillas",

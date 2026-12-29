@@ -564,7 +564,7 @@ export const it = {
       links: "Link",
       graph: "Grafo dei link",
       ai: "IA",
-      excalidraw: "Disegno",
+      excalidraw: "Excalidraw",
       canvas: "Tela",
       creative: "Studio creativo",
       templates: "Modelli",

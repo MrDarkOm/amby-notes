@@ -4,6 +4,7 @@ import { moduleHost } from "@/lib/modules/host"
 import { isMobileShell } from "@/lib/platform"
 import type { TreeItem } from "@/lib/storage"
 import { preloadDatabaseWorkspace } from "./orchestration/lazy-surfaces"
+import { preloadSettingsDialog } from "./orchestration/workspace-settings-overlay"
 
 /** The vault settles first: its tree, tabs and the note that was open. */
 const START_DELAY_MS = 2000
@@ -12,6 +13,7 @@ const QUIET_MS = 1500
 const INPUT_EVENTS = ["keydown", "pointerdown", "wheel"] as const
 
 type Heavy = "canvas" | "sketch" | "database"
+type Task = Heavy | "settings"
 
 function heavyKinds(items: readonly TreeItem[], found = new Set<Heavy>()): Set<Heavy> {
   for (const item of items) {
@@ -34,8 +36,8 @@ function useHasEditor(layer: "canvas" | "sketch") {
 }
 
 /**
- * Loads the code of the heavy editors the open vault needs, one at a time, while the person is not
- * working, so the first drawing, board or database does not wait for it.
+ * Loads the code of the heavy editors the open vault needs and of the settings window, one at a
+ * time, while the person is not working, so their first opening does not wait for it.
  */
 export function EditorWarmup({ items }: { items: readonly TreeItem[] }) {
   const canvasEditor = useHasEditor("canvas")
@@ -46,11 +48,12 @@ export function EditorWarmup({ items }: { items: readonly TreeItem[] }) {
   const database = kinds.has("database")
 
   React.useEffect(() => {
-    if (isMobileShell() || !(canvas || sketch || database)) return
-    const tasks: [Heavy, () => Promise<void>][] = []
+    if (isMobileShell()) return
+    const tasks: [Task, () => Promise<void>][] = []
     if (sketch) tasks.push(["sketch", () => moduleHost.documentEditors.preload("sketch")])
     if (canvas) tasks.push(["canvas", () => moduleHost.documentEditors.preload("canvas")])
     if (database) tasks.push(["database", preloadDatabaseWorkspace])
+    tasks.push(["settings", preloadSettingsDialog])
 
     let cancelled = false
     let timer = 0

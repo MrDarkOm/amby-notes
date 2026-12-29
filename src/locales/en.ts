@@ -552,7 +552,7 @@ export const en = {
       links: "Links",
       graph: "Link graph",
       ai: "AI",
-      excalidraw: "Sketch",
+      excalidraw: "Excalidraw",
       canvas: "Canvas",
       creative: "Creative Studio",
       templates: "Templates",

@@ -563,7 +563,7 @@ export const ja = {
       links: "リンク",
       graph: "リンクグラフ",
       ai: "AI",
-      excalidraw: "描画",
+      excalidraw: "Excalidraw",
       canvas: "キャンバス",
       creative: "クリエイティブスタジオ",
       templates: "テンプレート",

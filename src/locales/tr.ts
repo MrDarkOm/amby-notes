@@ -555,7 +555,7 @@ export const tr = {
       links: "Bağlantılar",
       graph: "Bağlantı grafiği",
       ai: "Yapay zekâ",
-      excalidraw: "Çizim",
+      excalidraw: "Excalidraw",
       canvas: "Tuval",
       creative: "Yaratıcı stüdyo",
       templates: "Şablonlar",

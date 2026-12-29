@@ -93,7 +93,7 @@ Where things are. How they work, the rules and the traps: [details](details/MAP.
 - [property-options.ts](property-options.ts), [property-type-icons.ts](property-type-icons.ts) — Options and icons of property types
 - [markdown-tags.ts](markdown-tags.ts), [sidebar-tags.tsx](sidebar-tags.tsx) — Tags in a text, the tag list
 - [search-text.ts](search-text.ts), [text-style-palette.tsx](text-style-palette.tsx), [emoji-picker-warmup.tsx](emoji-picker-warmup.tsx) — Case-insensitive search, text colours, emoji preload
-- [editor-warmup.tsx](editor-warmup.tsx) — Loads Canvas, Excalidraw and database code in pauses, only when the vault holds them
+- [editor-warmup.tsx](editor-warmup.tsx) — Loads Canvas, Excalidraw and database code in pauses when the vault holds them, and the settings window
 
 **Help, search and crash isolation**
 

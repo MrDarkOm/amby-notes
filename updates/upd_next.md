@@ -497,3 +497,9 @@
 - **Design canvas export (tooling)** — `npm run design:canvas` copies the app's screens and dialogs into editable artboards for a design canvas and compares each copy with the app. See `scripts/design-canvas/README.md`.
 
 - **First drawing, board or database** — their code is now loaded in the background, in a pause of your work, when the vault holds such documents. In a test vault the first drawing appeared after 0.13 s instead of 0.44 s.
+
+- **Plugin settings** — a plugin can declare switches, lists, numbers and text fields, and Amby draws and saves them in Settings → Plugins (`settingFields`, `api.settings.values`).
+
+- **Settings search** — finds the fields of plugins, and a clicked result is highlighted for a moment where it is.
+- **Excalidraw** — the plugin is called Excalidraw in every language; Settings and the plugin store say that it is modified for Amby.
+- **First opening of Settings** — its code is loaded in the background, in a pause of your work.

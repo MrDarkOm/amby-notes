@@ -29,7 +29,11 @@ import {
 } from "./plugin-package"
 import { createPluginNotesApis, type PluginNotesService } from "./plugin-notes"
 import { createPluginSecretsApi } from "./plugin-secrets"
-import { createPluginSettingsApi, type PluginSettingsService } from "./plugin-settings"
+import {
+  createPluginSettingsApi,
+  type PluginSettingsService,
+  type PluginSettingsApi,
+} from "./plugin-settings"
 import { startSystemDictation, systemDictationAvailable } from "@/lib/ai"
 import type { ModuleManifest, PluginTokenDeclaration } from "../types"
 import { create } from "zustand"
@@ -245,6 +249,15 @@ export function useModuleSettingsComponent(
   return moduleHost.getModuleDefinition(moduleId)?.settings ?? null
 }
 
+/** The fields a module declares for Amby to draw. */
+export function useModuleSettingFields(
+  moduleId: string | null,
+): ModuleDefinition["settingFields"] | null {
+  useModuleHostFailedStore((state) => state.definitionsVersion)
+  if (!moduleId) return null
+  return moduleHost.getModuleDefinition(moduleId)?.settingFields ?? null
+}
+
 export class ModuleHost {
   public readonly files: FileHandlerRegistry
   public readonly panels: PanelContributionRegistry
@@ -322,6 +335,16 @@ export class ModuleHost {
   /** The workspace supplies AI access; `src/lib` does not read the AI connections itself. */
   setAiService(service: PluginAiService | null): void {
     this.aiService = service
+  }
+
+  /** What the Settings screen reads and saves a plugin's declared fields through. */
+  getScreenSettingsApi(moduleId: string, hasVault: boolean): PluginSettingsApi {
+    return createPluginSettingsApi({
+      moduleId: toCanonicalModuleId(moduleId),
+      hasVault,
+      getService: () => this.settingsService,
+      lifetime: new AbortController().signal,
+    })
   }
 
   /** The workspace owns the files plugin settings live in. */
