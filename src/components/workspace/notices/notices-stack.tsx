@@ -234,7 +234,7 @@ const stay = () => {}
  * The cards and the journal, without a frame of their own: the stack beside the bell draws them on the
  * desktop, a bottom sheet on the phone. `onLeave` is called before a card leads somewhere else.
  */
-export function NoticesList({
+function NoticesList({
   port,
   onLeave = stay,
   onOpenSync = openSyncSettings,
