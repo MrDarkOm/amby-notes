@@ -239,6 +239,7 @@ export function useDatabaseQuery({
       cachedHost?.loadedInvalidationSeq === invalidationSeq &&
       (cachedHost.status === "ready" || cachedHost.status === "error")
     ) {
+      useDatabaseStore.getState().touchHost(key)
       return
     }
 

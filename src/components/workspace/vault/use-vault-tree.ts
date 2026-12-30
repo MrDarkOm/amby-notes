@@ -33,13 +33,23 @@ export function useVaultTree(vault: string | null, switchRef: VaultSwitchRef) {
     treeQueueRef.current = run.catch(() => undefined)
     return run
   }, [])
-  const setTreeItems = React.useCallback<React.Dispatch<React.SetStateAction<TreeItem[]>>>(
+  // Changes made here while the backend is answering (a mutation result, an optimistic entry) do
+  // not go through the queue. An answer they overtook may predate them, so it is asked again.
+  const localRevisionRef = React.useRef(0)
+  const applyTree = React.useCallback<React.Dispatch<React.SetStateAction<TreeItem[]>>>(
     (action) => {
       const next = typeof action === "function" ? action(treeRef.current) : action
       treeRef.current = next
       setTreeItemsState(next)
     },
     [],
+  )
+  const setTreeItems = React.useCallback<React.Dispatch<React.SetStateAction<TreeItem[]>>>(
+    (action) => {
+      localRevisionRef.current += 1
+      applyTree(action)
+    },
+    [applyTree],
   )
   // The graph itself lives in `useLinkGraphStore`: the root never holds it, so a new graph does not
 
@@ -48,7 +58,16 @@ export function useVaultTree(vault: string | null, switchRef: VaultSwitchRef) {
       if (requestId !== switchRef.current.requestId || useVaultStore.getState().vault !== path) {
         return []
       }
-      const loaded = await loadActiveVaultData()
+      let loaded: Awaited<ReturnType<typeof loadActiveVaultData>>
+      let revision: number
+      do {
+        revision = localRevisionRef.current
+        loaded = await loadActiveVaultData()
+      } while (
+        revision !== localRevisionRef.current &&
+        requestId === switchRef.current.requestId &&
+        useVaultStore.getState().vault === path
+      )
       if (
         requestId !== switchRef.current.requestId ||
         useVaultStore.getState().vault !== path ||
@@ -58,11 +77,11 @@ export function useVaultTree(vault: string | null, switchRef: VaultSwitchRef) {
       }
       setBackendGeneration(loaded.generation)
       reportUnreadableFolders(loaded.sync?.warnings)
-      setTreeItems(loaded.tree)
+      applyTree(loaded.tree)
       setTabs((previous) => reconcileTreeBackedTabTitles(previous, loaded.tree))
       return loaded.tree
     },
-    [switchRef, setBackendGeneration, setTreeItems, setTabs],
+    [switchRef, setBackendGeneration, applyTree, setTabs],
   )
 
   const refreshTree = React.useCallback(
@@ -79,7 +98,7 @@ export function useVaultTree(vault: string | null, switchRef: VaultSwitchRef) {
    * dropping `vanishedPaths` (entries the mutation moved away or deleted). `false` when it does
    * not fit the tree, which is then left as it was: the caller reloads it.
    */
-  const patchTree = React.useCallback(
+  const applyPatch = React.useCallback(
     (patch: TreePatch, vanishedPaths: string[] = []): boolean => {
       const root = useVaultStore.getState().vault
       if (!root) return false
@@ -88,13 +107,20 @@ export function useVaultTree(vault: string | null, switchRef: VaultSwitchRef) {
       const next = applyTreePatchOps(base, patch, root)
       if (next === null) return false
       if (next !== treeRef.current) {
-        setTreeItems(next)
+        applyTree(next)
         const touched = patchedItems(patch)
         if (touched.length) setTabs((previous) => reconcileTreeBackedTabTitles(previous, touched))
       }
       return true
     },
-    [setTreeItems, setTabs],
+    [applyTree, setTabs],
+  )
+  const patchTree = React.useCallback(
+    (patch: TreePatch, vanishedPaths: string[] = []): boolean => {
+      localRevisionRef.current += 1
+      return applyPatch(patch, vanishedPaths)
+    },
+    [applyPatch],
   )
 
   /**
@@ -114,21 +140,30 @@ export function useVaultTree(vault: string | null, switchRef: VaultSwitchRef) {
         if (touchesUnreadableFolder(path, paths)) {
           return runFullRefresh(path, requestId)
         }
-        const refreshed = await refreshVaultPaths(paths)
+        let refreshed: Awaited<ReturnType<typeof refreshVaultPaths>>
+        let revision: number
+        do {
+          revision = localRevisionRef.current
+          refreshed = await refreshVaultPaths(paths)
+        } while (
+          revision !== localRevisionRef.current &&
+          requestId === switchRef.current.requestId &&
+          useVaultStore.getState().vault === path
+        )
         if (requestId !== switchRef.current.requestId || useVaultStore.getState().vault !== path) {
           return []
         }
         if (
           refreshed &&
           refreshed.generation === useVaultStore.getState().backendGeneration &&
-          patchTree(refreshed.patch)
+          applyPatch(refreshed.patch)
         ) {
           return treeRef.current
         }
         return runFullRefresh(path, requestId)
       })
     },
-    [vault, switchRef, enqueueTreeOp, patchTree, runFullRefresh],
+    [vault, switchRef, enqueueTreeOp, applyPatch, runFullRefresh],
   )
 
   function reindexTree(path: string | null = vault): Promise<TreeItem[]> {
@@ -138,6 +173,7 @@ export function useVaultTree(vault: string | null, switchRef: VaultSwitchRef) {
       if (requestId !== switchRef.current.requestId || useVaultStore.getState().vault !== path) {
         return []
       }
+      const revision = localRevisionRef.current
       const loaded = await reindexActiveVaultData()
       if (
         requestId !== switchRef.current.requestId ||
@@ -148,7 +184,9 @@ export function useVaultTree(vault: string | null, switchRef: VaultSwitchRef) {
       }
       setBackendGeneration(loaded.generation)
       reportUnreadableFolders(loaded.sync?.warnings)
-      setTreeItems(loaded.tree)
+      // The index is rebuilt either way; only an overtaken tree has to be read again.
+      if (revision !== localRevisionRef.current) return runFullRefresh(path, requestId)
+      applyTree(loaded.tree)
       setTabs((previous) => reconcileTreeBackedTabTitles(previous, loaded.tree))
       return loaded.tree
     })

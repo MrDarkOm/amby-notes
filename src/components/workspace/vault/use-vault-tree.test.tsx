@@ -169,3 +169,97 @@ describe("useVaultTree serialized queue ordering", () => {
     expect(result.current.treeItems.map((i) => i.id)).toEqual(["added", "existing"])
   })
 })
+
+describe("useVaultTree local changes during a slow snapshot", () => {
+  beforeEach(() => {
+    vi.resetAllMocks()
+    useVaultStore.setState({ vault: VAULT, backendGeneration: 1 })
+    useTabsStore.setState({ tabs: [] })
+  })
+
+  function setup() {
+    const switchRef = { current: { requestId: 1 } }
+    return renderHook(() => useVaultTree(VAULT, switchRef as never)).result
+  }
+
+  const ids = (items: TreeItem[]) => items.map((item) => item.id)
+
+  const changes = [
+    {
+      name: "creation",
+      apply: (tree: ReturnType<typeof useVaultTree>) => {
+        tree.patchTree(makePathPatch("added").patch)
+      },
+      after: ["added", "kept", "old"],
+    },
+    {
+      name: "removal",
+      apply: (tree: ReturnType<typeof useVaultTree>) => {
+        tree.setTreeItems((items) => items.filter((item) => item.id !== "old"))
+      },
+      after: ["kept"],
+    },
+    {
+      name: "rename",
+      apply: (tree: ReturnType<typeof useVaultTree>) => {
+        tree.setTreeItems((items) =>
+          items.map((item) => (item.id === "old" ? { ...item, id: "new" } : item)),
+        )
+      },
+      after: ["kept", "new"],
+    },
+  ]
+
+  describe.each(changes)("$name", ({ apply, after }) => {
+    it.each(["refreshTree", "reloadVaultData"] as const)(
+      "survives a stale %s answer",
+      async (operation) => {
+        const stale = deferred<LoadVaultResult>()
+        const slow =
+          operation === "refreshTree" ? storage.loadActiveVaultData : storage.reindexActiveVaultData
+        slow.mockReturnValueOnce(stale.promise)
+        const result = setup()
+        act(() => result.current.setTreeItems(makeLoad(["kept", "old"]).tree))
+
+        let pending!: Promise<unknown>
+        act(() => {
+          pending = result.current[operation]()
+        })
+        await Promise.resolve()
+        act(() => apply(result.current))
+        storage.loadActiveVaultData.mockResolvedValue(makeLoad(after))
+
+        await act(async () => {
+          stale.resolve(makeLoad(["kept", "old"]))
+          await pending
+        })
+        expect(ids(result.current.treeItems)).toEqual(after)
+      },
+    )
+  })
+
+  it("asks again for a path patch that a removal overtook", async () => {
+    const stale = deferred<PathsRefresh | null>()
+    storage.refreshVaultPaths.mockReturnValueOnce(stale.promise)
+    const result = setup()
+    act(() => result.current.setTreeItems(makeLoad(["kept", "old"]).tree))
+
+    let pending!: Promise<TreeItem[]>
+    act(() => {
+      pending = result.current.refreshTreePaths(["old.md"], VAULT)
+    })
+    await Promise.resolve()
+    act(() => result.current.setTreeItems((items) => items.filter((item) => item.id !== "old")))
+    storage.refreshVaultPaths.mockResolvedValueOnce({
+      ...makePathPatch("old"),
+      patch: { ops: [] },
+    })
+
+    await act(async () => {
+      stale.resolve(makePathPatch("old"))
+      await pending
+    })
+    expect(ids(result.current.treeItems)).toEqual(["kept"])
+    expect(storage.refreshVaultPaths).toHaveBeenCalledTimes(2)
+  })
+})

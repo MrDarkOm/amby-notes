@@ -389,19 +389,29 @@ export function WorkspaceOrchestration() {
     [],
   )
 
-  async function loadCanvas(path: string) {
-    if (openCanvases[path] === undefined) {
-      const content = await loadCanvasBuffer(path)
-      setOpenCanvases((p) => (p[path] !== undefined ? p : { ...p, [path]: content }))
-    }
-  }
+  const openCanvasesRef = React.useRef(openCanvases)
+  openCanvasesRef.current = openCanvases
+  const openSketchesRef = React.useRef(openSketches)
+  openSketchesRef.current = openSketches
+  const loadCanvas = React.useCallback(
+    async (path: string) => {
+      if (openCanvasesRef.current[path] === undefined) {
+        const content = await loadCanvasBuffer(path)
+        setOpenCanvases((p) => (p[path] !== undefined ? p : { ...p, [path]: content }))
+      }
+    },
+    [loadCanvasBuffer, setOpenCanvases],
+  )
 
-  async function loadSketch(path: string) {
-    if (openSketches[path] === undefined) {
-      const content = await loadSketchBuffer(path)
-      setOpenSketches((p) => (p[path] !== undefined ? p : { ...p, [path]: content }))
-    }
-  }
+  const loadSketch = React.useCallback(
+    async (path: string) => {
+      if (openSketchesRef.current[path] === undefined) {
+        const content = await loadSketchBuffer(path)
+        setOpenSketches((p) => (p[path] !== undefined ? p : { ...p, [path]: content }))
+      }
+    },
+    [loadSketchBuffer, setOpenSketches],
+  )
 
   async function refreshLocalVault() {
     try {

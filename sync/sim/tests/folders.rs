@@ -183,7 +183,48 @@ fn d50_local_files_left_in_a_renamed_folder_stay_and_become_new(_b: EngineBuilde
     w.finish(true);
 }
 
+fn case_only_empty_folder_rename_on_case_insensitive_fs_keeps_folder(_b: EngineBuilder) {
+    let w = World::new(
+        Engine::boxed,
+        WorldOptions::new(2).with_fs(vec![Vfs::macos(), Vfs::macos()]),
+    );
+    w.dev(0).fs.user_mkdir("Foo");
+    w.pass(0);
+    w.pass(1);
+    assert!(w.dev(1).fs.is_dir("Foo"));
+    w.dev(0).fs.user_rename("Foo", "foo");
+    w.pass(0);
+    w.pass(1);
+    assert!(
+        w.dev(1).fs.is_dir("foo"),
+        "case-only empty folder rename must not remove the empty folder on case-insensitive FS"
+    );
+}
+
+fn case_only_non_empty_folder_rename_is_not_reverted_on_next_push(_b: EngineBuilder) {
+    let w = World::new(
+        Engine::boxed,
+        WorldOptions::new(2).with_fs(vec![Vfs::macos(), Vfs::macos()]),
+    );
+    w.save(0, "Foo/a.md", "hello");
+    w.pass(0);
+    w.pass(1);
+    assert_eq!(w.read(1, "Foo/a.md").as_deref(), Some("hello"));
+    w.dev(0).fs.user_rename("Foo", "foo");
+    w.pass(0);
+    w.pass(1);
+    // Next push from device 1 must not revert `foo/a.md` back to `Foo/a.md`.
+    w.pass(1);
+    assert!(
+        w.server_files().contains_key("foo/a.md"),
+        "server files: {:?}",
+        w.server_files().keys().collect::<Vec<_>>()
+    );
+}
+
 real_only!(
+    case_only_empty_folder_rename_on_case_insensitive_fs_keeps_folder,
+    case_only_non_empty_folder_rename_is_not_reverted_on_next_push,
     r2_an_empty_folder_arrives,
     r2_a_folder_rename_is_one_atomic_commit,
     d13_equal_files_in_a_renamed_folder_are_paired_by_their_paths,

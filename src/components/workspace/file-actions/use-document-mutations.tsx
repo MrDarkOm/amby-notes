@@ -383,8 +383,44 @@ export function useDocumentMutations({
       for (const { source } of sourceEntries)
         useNoteNoticesStore.getState().setMoveRefused(source.id, null)
       const results: FsMutationResult[] = []
+      const releaseLayerSaves: ((newPathOf: (oldPath: string) => string) => void)[] = []
+      let newPathOf = (oldPath: string) => oldPath
+      const buildMergedResult = (moved: FsMutationResult[]): FsMutationResult => {
+        const last = moved[moved.length - 1]
+        const pathChanges = moved.flatMap((result, index) => {
+          const entry = sourceEntries[index]
+          if (
+            entry?.source.type !== "folder" ||
+            !result.primaryPath ||
+            result.pathChanges.some(
+              (change) => normalize(change.oldPath) === normalize(entry.sourceRoot),
+            )
+          ) {
+            return result.pathChanges
+          }
+          return [...result.pathChanges, { oldPath: entry.sourceRoot, newPath: result.primaryPath }]
+        })
+        return {
+          primaryId: last?.primaryId ?? null,
+          primaryPath: last?.primaryPath ?? null,
+          pathChanges,
+          deletedPaths: moved.flatMap((result) => result.deletedPaths),
+          deletedIds: moved.flatMap((result) => result.deletedIds ?? []),
+          // The moves ran one after another, so their patches apply in the same order.
+          treePatch: concatTreePatches(moved.map((result) => result.treePatch)),
+        }
+      }
       const finishLocalMutation = beginLocalTreeMutation()
       try {
+        // Queued saves of canvases or sketches inside moved sources must finish before the old path goes (SAVE-10).
+        // If the target itself is a file, moveItem turns it into a folder and moves it too.
+        const generation = useVaultStore.getState().generation
+        for (const { sourceRoot } of sourceEntries) {
+          releaseLayerSaves.push(await holdLayerAutosavesInside(generation, sourceRoot))
+        }
+        if (target?.type === "file") {
+          releaseLayerSaves.push(await holdLayerAutosavesInside(generation, targetPath))
+        }
         const source = sourceEntries.length === 1 ? sourceEntries[0].source : null
         // Read before the move; if that fails, the offer after the move reads again.
         const previousProperties: MigratingProperty[] | null =
@@ -403,6 +439,8 @@ export function useDocumentMutations({
         for (const { sourcePath } of sourceEntries) {
           const result = await moveItem(vault, sourcePath, currentTargetPath)
           results.push(result)
+          const partialResult = buildMergedResult(results)
+          newPathOf = (oldPath) => pathAfterMutation(partialResult, oldPath)
           if (target?.type === "file") {
             currentTargetPath =
               result.pathChanges.find(
@@ -412,28 +450,10 @@ export function useDocumentMutations({
         }
 
         const lastResult = results[results.length - 1]
-        const pathChanges = results.flatMap((result, index) => {
-          const entry = sourceEntries[index]
-          if (
-            entry?.source.type !== "folder" ||
-            !result.primaryPath ||
-            result.pathChanges.some(
-              (change) => normalize(change.oldPath) === normalize(entry.sourceRoot),
-            )
-          ) {
-            return result.pathChanges
-          }
-          return [...result.pathChanges, { oldPath: entry.sourceRoot, newPath: result.primaryPath }]
-        })
-        handleApplyMutation({
-          primaryId: lastResult?.primaryId ?? null,
-          primaryPath: lastResult?.primaryPath ?? null,
-          pathChanges,
-          deletedPaths: results.flatMap((result) => result.deletedPaths),
-          deletedIds: results.flatMap((result) => result.deletedIds ?? []),
-          // The moves ran one after another, so their patches apply in the same order.
-          treePatch: concatTreePatches(results.map((result) => result.treePatch)),
-        })
+        const mergedResult = buildMergedResult(results)
+        const pathChanges = mergedResult.pathChanges
+        newPathOf = (oldPath) => pathAfterMutation(mergedResult, oldPath)
+        handleApplyMutation(mergedResult)
         recordLocalTreePaths(sourceEntries.map((entry) => entry.sourceRoot))
         finishLocalMutation()
         logger.info("file.move", {
@@ -476,6 +496,7 @@ export function useDocumentMutations({
           error,
         })
         if (results.length) {
+          handleApplyMutation(buildMergedResult(results))
           await refreshTree()
         } else {
           restoreTree()
@@ -505,6 +526,7 @@ export function useDocumentMutations({
         return "failed"
       } finally {
         finishLocalMutation()
+        for (const release of releaseLayerSaves) release(newPathOf)
       }
     },
     [handleApplyMutation, offerPropertiesToDatabase, refreshTree, setTreeItems, treeItems, vault],

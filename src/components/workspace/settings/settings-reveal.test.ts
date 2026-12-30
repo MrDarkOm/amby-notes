@@ -58,4 +58,14 @@ describe("revealSetting", () => {
     expect(late.hasAttribute(FOUND)).toBe(false)
     expect(section.hasAttribute(FOUND)).toBe(true)
   })
+
+  it("clears the highlight timeout when stopped after finding the target", () => {
+    const wanted = row("Grid")
+    const stop = revealSetting(root, "Grid")
+    expect(wanted.hasAttribute(FOUND)).toBe(true)
+    stop()
+    wanted.setAttribute(FOUND, "")
+    vi.advanceTimersByTime(3000)
+    expect(wanted.hasAttribute(FOUND)).toBe(true)
+  })
 })

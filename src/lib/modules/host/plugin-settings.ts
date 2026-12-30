@@ -96,7 +96,43 @@ export function validSettingFields(fields: unknown): PluginSettingField[] {
   return (fields as PluginSettingField[]).filter((field) => {
     if (!field || typeof field.key !== "string" || !field.key || keys.has(field.key)) return false
     if (typeof field.label !== "string" || !field.label) return false
-    if (field.type === "select" && !Array.isArray(field.options)) return false
+    if (field.scope !== undefined && field.scope !== "vault" && field.scope !== "device") {
+      return false
+    }
+    if (
+      field.type === "select" &&
+      (!Array.isArray(field.options) ||
+        !field.options.every(
+          (option) =>
+            option !== null &&
+            typeof option === "object" &&
+            typeof option.value === "string" &&
+            typeof option.label === "string",
+        ))
+    ) {
+      return false
+    }
+    if (field.type === "number") {
+      if (
+        field.min !== undefined &&
+        (typeof field.min !== "number" || !Number.isFinite(field.min))
+      ) {
+        return false
+      }
+      if (
+        field.max !== undefined &&
+        (typeof field.max !== "number" || !Number.isFinite(field.max))
+      ) {
+        return false
+      }
+      if (
+        field.step !== undefined &&
+        (typeof field.step !== "number" || !Number.isFinite(field.step))
+      ) {
+        return false
+      }
+      if ((field.min ?? -Infinity) > (field.max ?? Infinity)) return false
+    }
     if (!fitsSettingField(field, field.default)) return false
     keys.add(field.key)
     return true

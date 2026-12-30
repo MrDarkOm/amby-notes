@@ -512,7 +512,11 @@ impl FileConflictStore {
 
     fn read_set(&self, dir: &str, name: &str, lenient: bool) -> Option<SetMeta> {
         let meta = decode_meta(&self.read_file(&format!("{dir}/meta.json"))?).ok()?;
-        if meta.id != name || !is_plain_name(&meta.other) || !is_safe_item_path(&meta.path) {
+        if meta.id != name
+            || !is_plain_name(&meta.other)
+            || !is_safe_item_path(&meta.path)
+            || is_excluded_path(&meta.path)
+        {
             return None;
         }
         let other = self.read_file(&format!("{dir}/{}", meta.other))?;
@@ -672,6 +676,9 @@ impl FileConflictStore {
 
     /// Writes `bytes` to `path` as an ordinary write with a snapshot of what it replaces (Г26).
     fn write_original(&self, path: &str, bytes: &[u8]) -> Result<(), ConflictError> {
+        if is_excluded_path(path) {
+            return Err(ConflictError::Storage("excluded path".to_string()));
+        }
         self.write_file(
             path,
             bytes,

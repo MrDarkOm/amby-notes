@@ -63,10 +63,31 @@ export function useVaultWatcher({
   React.useEffect(() => {
     if (!vault || !desktop) return
     let refreshTimer: ReturnType<typeof setTimeout> | null = null
+    let disposed = false
+    let flushInFlight = false
+    let flushAgain = false
     const pending = new Map<string, { kind: string; path: string; duringLocalMutation: boolean }>()
     const normalize = (path: string) => path.replace(/\\/g, "/")
 
+    const scheduleFlush = (delayMs = 300) => {
+      if (disposed) return
+      if (refreshTimer) clearTimeout(refreshTimer)
+      refreshTimer = setTimeout(() => void flushPendingChanges(), delayMs)
+    }
+
     const flushPendingChanges = async () => {
+      if (disposed) return
+      if (flushInFlight) {
+        flushAgain = true
+        refreshTimer = null
+        return
+      }
+      refreshTimer = null
+      if (hasActiveLocalTreeMutation()) {
+        scheduleFlush(50)
+        return
+      }
+      flushInFlight = true
       const requestId = switchRef.current.requestId
       const expectedGeneration = useVaultStore.getState().backendGeneration
       const recoveryScope = {
@@ -74,14 +95,10 @@ export function useVaultWatcher({
         generation: expectedGeneration,
       }
       const isCurrent = () =>
+        !disposed &&
         switchRef.current.requestId === requestId &&
         useVaultStore.getState().vault === vault &&
         useVaultStore.getState().backendGeneration === expectedGeneration
-      refreshTimer = null
-      if (hasActiveLocalTreeMutation()) {
-        refreshTimer = setTimeout(() => void flushPendingChanges(), 50)
-        return
-      }
       let operation: ReturnType<typeof beginOperation> | undefined
       let failed = false
       try {
@@ -146,6 +163,11 @@ export function useVaultWatcher({
         logger.warn("watcher.refresh_failed", { errorType: errorType(err) })
       } finally {
         if (!failed) operation?.succeed({ outcome: isCurrent() ? "success" : "cancelled" })
+        flushInFlight = false
+        if (!disposed && (flushAgain || pending.size > 0) && !refreshTimer) {
+          flushAgain = false
+          scheduleFlush(0)
+        }
       }
     }
 
@@ -257,7 +279,9 @@ export function useVaultWatcher({
     )
 
     return () => {
+      disposed = true
       if (refreshTimer) clearTimeout(refreshTimer)
+      refreshTimer = null
       pending.clear()
       cleanupListener()
       cleanupArchive()

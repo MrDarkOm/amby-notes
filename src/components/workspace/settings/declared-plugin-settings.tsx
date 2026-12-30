@@ -94,13 +94,18 @@ export function DeclaredPluginSettings({
     }
   }, [api, declared, report])
 
+  const saveSeqRef = React.useRef<Record<string, number>>({})
   const save = (field: PluginSettingField, value: unknown) => {
+    const seq = (saveSeqRef.current[field.key] ?? 0) + 1
+    saveSeqRef.current[field.key] = seq
     const previous = values?.[field.key]
     setFailed(false)
     setValues((now) => ({ ...now, [field.key]: value }))
     api.update(field.scope ?? "vault", { [field.key]: value }).catch((error: unknown) => {
-      setValues((now) => ({ ...now, [field.key]: previous }))
-      report(error)
+      if (saveSeqRef.current[field.key] === seq) {
+        setValues((now) => ({ ...now, [field.key]: previous }))
+        report(error)
+      }
     })
   }
 

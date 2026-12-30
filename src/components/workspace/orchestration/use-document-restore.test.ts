@@ -2,6 +2,7 @@
 import { act, cleanup, renderHook } from "@testing-library/react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { restoreDeletedNote } from "@/lib/storage"
+import { discardRecoveryDraft } from "@/lib/recovery-drafts"
 import { mountUnwrittenEditor } from "../tiptap/unwritten-editor.test-support"
 import { useDocStore } from "../use-doc-store"
 import { useRestoreDeletedNote } from "./use-document-restore"
@@ -11,8 +12,13 @@ vi.mock("@/lib/storage", async (importOriginal) => ({
   restoreDeletedNote: vi.fn(),
 }))
 
+vi.mock("@/lib/recovery-drafts", () => ({
+  discardRecoveryDraft: vi.fn(async () => {}),
+}))
+
 let editor: ReturnType<typeof mountUnwrittenEditor>
 beforeEach(() => {
+  vi.mocked(discardRecoveryDraft).mockReset()
   vi.mocked(restoreDeletedNote)
     .mockReset()
     .mockResolvedValue({ revision: "r2" } as never)
@@ -80,4 +86,13 @@ it("keeps the note unsaved when newer text became unwritable during the write (D
   await setup()()
   expect(useDocStore.getState().openDocs.n1.revision).toBe("r2")
   expect(useDocStore.getState().unsavedFileIds.has("n1")).toBe(true)
+  expect(discardRecoveryDraft).not.toHaveBeenCalled()
+})
+
+it("discards the recovery draft after restoring a deleted note with no newer edits", async () => {
+  editor.broken = false
+  await setup()()
+  const scope = { vault: "/v", generation: 1 }
+  expect(discardRecoveryDraft).toHaveBeenCalledWith("n1", scope)
+  expect(discardRecoveryDraft).toHaveBeenCalledWith("/v/Note.md", scope)
 })

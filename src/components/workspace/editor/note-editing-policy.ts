@@ -60,6 +60,11 @@ const recentInspections: Array<{
   result: MarkdownCompatibility
 }> = []
 
+/** Drops cached admission results so a vault switch releases previous-vault note text. */
+export function clearRecentInspections(): void {
+  recentInspections.length = 0
+}
+
 function inspect(body: string, source?: string): MarkdownCompatibility {
   if (hasMixedLineEndings(source ?? body) || hasMixedLineEndings(body)) {
     return { ok: false, reason: "mixed_line_endings" }

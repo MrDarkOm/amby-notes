@@ -103,7 +103,12 @@ export function ExternalConflictDialog() {
       const written = flushNoteText(activeConflict.fileId)
       const hasNewerEdits =
         useDocStore.getState().openDocs[activeConflict.fileId]?.content !== content
-      if (written && !hasNewerEdits) markSaved(activeConflict.fileId)
+      if (written && !hasNewerEdits) {
+        markSaved(activeConflict.fileId)
+        const scope = { vault, generation: backendGeneration }
+        void discardRecoveryDraft(activeConflict.fileId, scope)
+        void discardRecoveryDraft(document.path, scope)
+      }
       clearExternalConflict(activeConflict.fileId)
       emitAutosaveConflictResolution(activeConflict.fileId, hasNewerEdits ? "resume" : "discard")
     } catch (err) {

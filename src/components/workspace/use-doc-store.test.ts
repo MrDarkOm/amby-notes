@@ -251,4 +251,34 @@ describe("a deleted file asks for no dialog (К12)", () => {
     expect(useDocStore.getState().activeConflictDialogFileId).toBeNull()
     expect(useDocStore.getState().externalConflicts.gone).toBeDefined()
   })
+
+  it("moves activeConflictDialogFileId to another pending conflict or null when dropDocs removes it", () => {
+    useDocStore.setState({ openDocs: {}, externalConflicts: {}, activeConflictDialogFileId: null })
+    const store = useDocStore.getState()
+    store.setExternalConflict(conflict("first", "disk 1"))
+    store.setExternalConflict(conflict("gone", null))
+    store.setExternalConflict(conflict("second", "disk 2"))
+    expect(useDocStore.getState().activeConflictDialogFileId).toBe("first")
+
+    useDocStore.getState().dropDocs(["first"])
+    expect(useDocStore.getState().activeConflictDialogFileId).toBe("second")
+
+    useDocStore.getState().dropDocs(["second"])
+    expect(useDocStore.getState().activeConflictDialogFileId).toBeNull()
+  })
+
+  it("moves activeConflictDialogFileId to another pending conflict or null when applyMutation deletes it", () => {
+    useDocStore.setState({ openDocs: {}, externalConflicts: {}, activeConflictDialogFileId: null })
+    const store = useDocStore.getState()
+    store.setExternalConflict(conflict("first", "disk 1"))
+    store.setExternalConflict(conflict("gone", null))
+    store.setExternalConflict(conflict("second", "disk 2"))
+    expect(useDocStore.getState().activeConflictDialogFileId).toBe("first")
+
+    useDocStore.getState().applyMutation(["first"], (p) => p)
+    expect(useDocStore.getState().activeConflictDialogFileId).toBe("second")
+
+    useDocStore.getState().applyMutation(["/vault/second.md"], (p) => p)
+    expect(useDocStore.getState().activeConflictDialogFileId).toBeNull()
+  })
 })

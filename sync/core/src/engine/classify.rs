@@ -119,6 +119,10 @@ pub(super) fn classify(
             continue;
         }
         let Some((&target, file)) = new_files.get_key_value(to.as_str()) else {
+            if scan.blocked.contains(to.as_str()) {
+                out.insert(*record.item_id.as_bytes(), Lc::Blocked);
+                missing.remove(from.as_str());
+            }
             continue;
         };
         let edited = Some(file.hash) != record.content_hash;
@@ -302,10 +306,17 @@ pub(super) fn classify(
     }
 
     // 4. The rest is gone. Several live records can temporarily share a path (Д71),
-    // while `missing` is keyed by path. Classify every base, including any record hidden
-    // by another at that path, so an absent file is never mistaken for an unchanged one.
+    // while `missing` is keyed by path. A missing file matching the size of a blocked file
+    // may have been renamed to that unreadable/oversized path; hold it as Blocked rather than
+    // sending a deletion. Classify every base, including any record hidden by another at that
+    // path, so an absent file is never mistaken for an unchanged one.
     for record in &live {
-        out.entry(*record.item_id.as_bytes()).or_insert(Lc::Deleted);
+        let state = if record.kind == ItemKind::File && scan.blocked_sizes.contains(&record.size) {
+            Lc::Blocked
+        } else {
+            Lc::Deleted
+        };
+        out.entry(*record.item_id.as_bytes()).or_insert(state);
     }
     out
 }

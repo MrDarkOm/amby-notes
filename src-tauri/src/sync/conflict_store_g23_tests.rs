@@ -259,3 +259,25 @@ fn a_set_from_another_computer_whose_files_differ_from_its_meta_is_hidden_today(
         assert_eq!(store(&vault, &[ID]).list().unwrap().len(), 1, "{edited}");
     }
 }
+
+#[test]
+fn a_set_pointing_at_an_excluded_path_is_invisible_and_untouched() {
+    for path in [".amby/sync/state.json", ".git/config", ".GIT/config"] {
+        let vault = vault();
+        vault.put(path, b"original\n");
+        let meta = encode_meta(&SetMeta {
+            id: ID.to_string(),
+            kind: ConflictKind::BothEdited,
+            item_id: item(),
+            path: path.into(),
+            other: "other.md".into(),
+            other_hash: blake3_hash(OTHER),
+            other_size: OTHER.len() as u64,
+            base: None,
+            base_hash: None,
+        });
+        vault.put(&format!("{}/other.md", dir(ID)), OTHER);
+        vault.put(&format!("{}/meta.json", dir(ID)), &meta);
+        nothing_can_act_on(&vault, ID, ConflictError::Incomplete);
+    }
+}

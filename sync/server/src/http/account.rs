@@ -482,6 +482,9 @@ pub(crate) async fn keys_put(
     let now = state.clock.now_ms();
     let config = state.config.clone();
     let outcome = state.db.write(|tx| -> rusqlite::Result<ApiResult<i64>> {
+        if let Err(error) = super::spaces::recheck_auth(tx, &auth) {
+            return Ok(Err(error));
+        }
         if let Some(seconds) = throttle::locked_for(tx, &config, now, &auth.username, &addr)? {
             return Ok(Err(ApiError::rate_limited(seconds)));
         }
@@ -606,6 +609,9 @@ pub(crate) async fn username_rename(
     let now = state.clock.now_ms();
     let config = state.config.clone();
     let result = state.db.write(|tx| -> rusqlite::Result<ApiResult<()>> {
+        if let Err(error) = super::spaces::recheck_auth(tx, &auth) {
+            return Ok(Err(error));
+        }
         let current: String = tx.query_row(
             "SELECT username FROM users WHERE id = ?1",
             [auth.user_id],
@@ -696,7 +702,8 @@ pub(crate) async fn device_rename(
     if name_enc.first() != Some(&1) {
         return Err(ApiError::bad_request("`name_enc` is missing or malformed"));
     }
-    let changed = state.db.write(|tx| -> rusqlite::Result<bool> {
+    let changed = state.db.write(|tx| -> ApiResult<bool> {
+        super::spaces::recheck_auth(tx, &auth)?;
         let count = tx.execute(
             "UPDATE devices SET name_enc = ?1 WHERE device_id = ?2 AND user_id = ?3",
             params![name_enc, target.as_slice(), auth.user_id],
@@ -726,7 +733,8 @@ pub(crate) async fn device_delete(
         .get("device_id")
         .and_then(|text| unhex_array::<16>(text))
         .ok_or_else(ApiError::not_found)?;
-    let removed = state.db.write(|tx| -> rusqlite::Result<bool> {
+    let removed = state.db.write(|tx| -> ApiResult<bool> {
+        super::spaces::recheck_auth(tx, &auth)?;
         let token_hash: Option<Vec<u8>> = tx
             .query_row(
                 "SELECT token_hash FROM devices WHERE device_id = ?1 AND user_id = ?2",

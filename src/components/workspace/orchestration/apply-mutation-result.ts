@@ -70,11 +70,12 @@ export function applyMutationToWorkspace(
   if (vault) moduleHost.workspaceEvents.emitPathsMoved(vault, result.pathChanges)
 
   const deleted = new Set(deletedIds)
+  // Snapshot paths before applyMutation remaps them in place so recovery drafts follow moved notes.
+  const openDocs = useDocStore.getState().openDocs
   // Fan out to each store with the same deletedIds.
   applyMutation(deletedIds, remapFn) // doc store: remaps content paths + drops deleted
   applyViewMutation(deletedIds, remapFn)
 
-  const openDocs = useDocStore.getState().openDocs
   for (const [id, doc] of Object.entries(openDocs)) {
     if (!deleted.has(id)) {
       const nextPath = remapFn(doc.path)

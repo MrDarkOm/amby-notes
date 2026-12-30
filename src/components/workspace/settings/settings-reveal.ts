@@ -27,9 +27,11 @@ function find(root: HTMLElement, label: string): HTMLElement | null {
 export function revealSetting(root: HTMLElement, label: string): () => void {
   let waiting: MutationObserver | null = null
   let giveUp = 0
+  let clearFound = 0
   const stop = () => {
     waiting?.disconnect()
     window.clearTimeout(giveUp)
+    window.clearTimeout(clearFound)
   }
   const mark = () => {
     const target = find(root, label)
@@ -37,12 +39,17 @@ export function revealSetting(root: HTMLElement, label: string): () => void {
     stop()
     target.scrollIntoView({ block: "center" })
     target.setAttribute(FOUND, "")
-    window.setTimeout(() => target.removeAttribute(FOUND), SHOWN_MS)
+    clearFound = window.setTimeout(() => target.removeAttribute(FOUND), SHOWN_MS)
     return true
   }
   if (!mark()) {
     waiting = new MutationObserver(mark)
-    waiting.observe(root, { childList: true, subtree: true, attributes: true })
+    waiting.observe(root, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["hidden", "data-state"],
+    })
     giveUp = window.setTimeout(stop, WAIT_MS)
   }
   return stop

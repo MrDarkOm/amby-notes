@@ -96,6 +96,24 @@
 
 ## Fixes
 
+- **Old drafts no longer offered** — After keeping your version in a conflict or restoring a deleted note, the outdated recovery draft is removed.
+
+- **Outside changes in order** — Changes made by other programs are now applied one batch after another.
+
+- **Sync keeps renamed files** — A renamed file that cannot be read or is too large is no longer treated as deleted on other devices.
+
+- **Sync and folder names** — Changing only the letter case of a folder no longer removes an empty folder or gets undone.
+
+- **Sync retries** — While a problem persists, the pauses between retries now grow.
+
+- **Moving notes and sketches** — Recovery drafts follow moved notes, and a move waits for canvas and sketch saves.
+
+- **Switching vaults and conflicts** — A slow canvas or database load no longer lands in the next vault, and conflict dialogs keep opening after a note is removed.
+
+- **Titles and numbers** — A custom note title stays in lists after saving, and database minimum and maximum compare numbers as numbers.
+
+- **File tree during a slow reload** — A note created, renamed or deleted while the tree was still reloading is no longer undone by the older answer.
+
 - **Enabling sync on Windows** — Creating the safety copy before enabling sync no longer fails on an open vault: Amby skips its own lock files (`.amby/operation.lock`, `.amby/text-write.lock`, `.amby/history/.lock`, `.amby/sync/lock`, and `.amby/sync/session.lock`), which Windows holds with mandatory locks while the vault is open.
 
 - **Navigating folded notes** — Clicking a heading keeps the outline open while the pointer is over it. In Source, deleting the line of a folded heading opens the section first and leaves the text intact.
@@ -348,6 +366,10 @@
 
 ## For developers
 
+- **Server, release and smaller fixes** — Account writes recheck a revoked token, conflict sets cannot point at excluded files, releases run the sync checks with the pinned toolchain, plugin setting declarations are validated, and board queries and the database cache are bounded.
+
+- **Sync server and release checks** — Blob parts respect the large-body limit, the last `X-Forwarded-For` value is used, `sync/Cargo.lock` is audited, and only publishing jobs may write to the repository.
+
 - **Dependencies (Linux)** — `zbus` 5.19.1 fixes RUSTSEC-2026-0724. The unused half of keyring 3 is replaced by an empty crate, so the old `zbus` 4 is out of `Cargo.lock`.
 - **Dev builds** — the release page links to the list of changes instead of repeating it: the text of a whole cycle is too long for the Windows build.
 
@@ -503,6 +525,7 @@
 - **Settings search** — finds the fields of plugins, and a clicked result is highlighted for a moment where it is.
 - **Excalidraw** — the plugin is called Excalidraw in every language; Settings and the plugin store say that it is modified for Amby.
 - **First opening of Settings** — its code is loaded in the background, in a pause of your work.
+
 - **Safer failed save on drives without hard links** — a file that another program saved under the same name in that instant is no longer deleted.
 - **Opening notes and databases during a reindex** — the property panel, the database row header and the view settings are read away from the window thread.
 - **Before dev.2** — three diagnostic events and the note-opening event were missing from the journal list; the search highlight no longer fades.

@@ -3,6 +3,7 @@ import { resolve } from "node:path"
 import { describe, expect, it, vi } from "vitest"
 import type { NoteProperties } from "@/lib/storage"
 import {
+  clearRecentInspections,
   inspectMarkdownCompatibility,
   noteEditingPolicy,
   tooLargeForPhone,
@@ -239,5 +240,22 @@ describe("a note that the visual editor of a phone cannot hold", () => {
       sourceOnly: true,
       warningKey: "workspace.tooLargeForPhone",
     })
+  })
+})
+
+describe("clearRecentInspections", () => {
+  it("drops cached admission results so a vault switch forces fresh inspection", async () => {
+    vi.resetModules()
+    const roundTripCheck = vi.fn(() => ({ ok: true as const }))
+    vi.doMock("../tiptap/markdown", () => ({ roundTripCheck }))
+    const policy = await import("./note-editing-policy")
+    policy.inspectMarkdownCompatibility("cached body")
+    policy.inspectMarkdownCompatibility("cached body")
+    expect(roundTripCheck).toHaveBeenCalledTimes(1)
+    policy.clearRecentInspections()
+    policy.inspectMarkdownCompatibility("cached body")
+    expect(roundTripCheck).toHaveBeenCalledTimes(2)
+    vi.doUnmock("../tiptap/markdown")
+    clearRecentInspections()
   })
 })

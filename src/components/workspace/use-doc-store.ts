@@ -173,7 +173,11 @@ export const useDocStore = create<DocStore>((set) => ({
       for (const [id, conflict] of Object.entries(s.externalConflicts)) {
         if (!toDrop.has(id)) externalConflicts[id] = conflict
       }
-      return { openDocs, unsavedFileIds, externalConflicts }
+      const activeConflictDialogFileId = nextActiveConflictDialogFileId(
+        s.activeConflictDialogFileId,
+        externalConflicts,
+      )
+      return { openDocs, unsavedFileIds, externalConflicts, activeConflictDialogFileId }
     }),
 
   applyMutation: (deletedIds, remapPath) =>
@@ -200,9 +204,24 @@ export const useDocStore = create<DocStore>((set) => ({
           }
         }
       }
-      return { openDocs, unsavedFileIds, externalConflicts }
+      const activeConflictDialogFileId = nextActiveConflictDialogFileId(
+        s.activeConflictDialogFileId,
+        externalConflicts,
+      )
+      return { openDocs, unsavedFileIds, externalConflicts, activeConflictDialogFileId }
     }),
 }))
+
+function nextActiveConflictDialogFileId(
+  current: string | null,
+  externalConflicts: Record<string, ExternalConflict>,
+): string | null {
+  if (!current || externalConflicts[current]) return current
+  return (
+    Object.keys(externalConflicts).find((key) => externalConflicts[key].externalContent !== null) ??
+    null
+  )
+}
 
 function isDocDeleted(id: string, path: string, deleted: Set<string>): boolean {
   if (deleted.has(id) || deleted.has(path)) return true

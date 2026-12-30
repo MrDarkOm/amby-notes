@@ -97,6 +97,9 @@ struct Inner {
     disk_full: bool,
     /// Paths (as the engine names them) the system refuses access to (Э4).
     denied: BTreeSet<String>,
+    /// Exact `(from, to)` renames forced to fail with `AlreadyExists` (e.g. distinct directories
+    /// with case-only names on a case-sensitive volume).
+    rename_already_exists: BTreeSet<(String, String)>,
     not_utf8: Vec<String>,
     events: Vec<FsEvent>,
     batch_depth: i32,
@@ -160,6 +163,7 @@ impl Vfs {
             recovery_pending: false,
             disk_full: false,
             denied: BTreeSet::new(),
+            rename_already_exists: BTreeSet::new(),
             not_utf8: Vec::new(),
             events: Vec::new(),
             batch_depth: 0,
@@ -388,6 +392,14 @@ impl Vfs {
         inner.nodes.entry(stored).or_insert(Node::Dir);
     }
 
+    /// Inserts a directory at the exact spelling `path` without case-folding lookup (to simulate
+    /// a per-directory case-sensitive folder on a case-insensitive volume).
+    pub fn insert_raw_dir(&self, path: &str) {
+        let mut inner = self.0.borrow_mut();
+        Self::ensure_parents(&mut inner, path);
+        inner.nodes.entry(path.to_string()).or_insert(Node::Dir);
+    }
+
     /// A symbolic link appears (never synchronised, Р4).
     pub fn user_symlink(&self, path: &str) {
         let mut inner = self.0.borrow_mut();
@@ -425,6 +437,17 @@ impl Vfs {
             inner.denied.insert(key);
         } else {
             inner.denied.remove(&key);
+        }
+    }
+
+    /// Forces `rename(from, to)` to fail with `FsError::AlreadyExists` while `enabled` is true.
+    pub fn set_rename_already_exists(&self, from: &str, to: &str, enabled: bool) {
+        let mut inner = self.0.borrow_mut();
+        let pair = (from.to_string(), to.to_string());
+        if enabled {
+            inner.rename_already_exists.insert(pair);
+        } else {
+            inner.rename_already_exists.remove(&pair);
         }
     }
 
@@ -622,12 +645,69 @@ impl Vfs {
         }
     }
 
+    /// Rename any existing directory segment along `rel` whose spelling differs only by case/NFC
+    /// (on a case- or NFC-insensitive VFS) to match the requested spelling in `rel`, mirroring
+    /// `VaultFs::canonicalize_existing_case`. Stops at the first missing segment, if multiple
+    /// distinct entries share the collision key, or if a forced `AlreadyExists` blocks the rename.
+    fn canonicalize_existing_case(inner: &mut Inner, rel: &str) {
+        if !inner.rules.case_insensitive && !inner.nfc_insensitive {
+            return;
+        }
+        let mut cur_parent = String::new();
+        for segment in rel.split('/').filter(|s| !s.is_empty()) {
+            let cur_target = if cur_parent.is_empty() {
+                segment.to_string()
+            } else {
+                format!("{cur_parent}/{segment}")
+            };
+            let target_key = Self::key_of(inner, &cur_target);
+            let matching: Vec<String> = inner
+                .nodes
+                .keys()
+                .filter(|k| Self::key_of(inner, k) == target_key)
+                .cloned()
+                .collect();
+            if matching.len() != 1 {
+                break;
+            }
+            let stored = &matching[0];
+            if stored != &cur_target && inner.nodes.get(stored) == Some(&Node::Dir) {
+                if inner
+                    .rename_already_exists
+                    .contains(&(stored.clone(), cur_target.clone()))
+                {
+                    break;
+                }
+                let prefix = format!("{stored}/");
+                let moving: Vec<String> = inner
+                    .nodes
+                    .keys()
+                    .filter(|k| *k == stored || k.starts_with(&prefix))
+                    .cloned()
+                    .collect();
+                for old in moving {
+                    if let Some(node) = inner.nodes.remove(&old) {
+                        let new = format!("{cur_target}{}", &old[stored.len()..]);
+                        inner.nodes.insert(new, node);
+                    }
+                }
+            }
+            if !inner.nodes.contains_key(&cur_target) {
+                break;
+            }
+            cur_parent = cur_target;
+        }
+    }
+
     fn publish_inner(
         inner: &mut Inner,
         target: &str,
         bytes: Vec<u8>,
         snapshot: Option<SnapshotReason>,
     ) -> Result<(), FsError> {
+        if let Some(parent) = parent_of(target) {
+            Self::canonicalize_existing_case(inner, parent);
+        }
         let stored = Self::find(inner, target).unwrap_or_else(|| Self::resolve(inner, target));
         let old = match inner.nodes.get(&stored) {
             Some(Node::File { bytes, .. }) => Some(bytes.clone()),
@@ -843,9 +923,15 @@ impl LocalFs for Vfs {
         }
         if let Some(stored) = Self::find(&inner, path) {
             return match inner.nodes.get(&stored) {
-                Some(Node::Dir) => Ok(()),
+                Some(Node::Dir) => {
+                    Self::canonicalize_existing_case(&mut inner, path);
+                    Ok(())
+                }
                 _ => Err(FsError::AlreadyExists(path.into())),
             };
+        }
+        if let Some(parent) = parent_of(path) {
+            Self::canonicalize_existing_case(&mut inner, parent);
         }
         let stored = Self::resolve(&inner, path);
         Self::ensure_parents(&mut inner, &stored);
@@ -856,10 +942,16 @@ impl LocalFs for Vfs {
 
     fn rename(&mut self, from: &str, to: &str) -> Result<(), FsError> {
         let mut inner = self.0.borrow_mut();
-        let Some(stored) = Self::find(&inner, from) else {
+        let Some(mut stored) = Self::find(&inner, from) else {
             return Err(FsError::NotFound(from.into()));
         };
         Self::deny_check(&inner, &stored)?;
+        if inner
+            .rename_already_exists
+            .contains(&(from.to_string(), to.to_string()))
+        {
+            return Err(FsError::AlreadyExists(to.into()));
+        }
         if let Err(error) = Self::check_name(&inner, to) {
             inner.events.push(FsEvent::Refused { path: to.into() });
             return Err(error);
@@ -868,6 +960,12 @@ impl LocalFs for Vfs {
             // A change of case only is a rename of the same file.
             if existing != stored {
                 return Err(FsError::AlreadyExists(to.into()));
+            }
+        }
+        if let Some(parent) = parent_of(to) {
+            Self::canonicalize_existing_case(&mut inner, parent);
+            if let Some(updated) = Self::find(&inner, from) {
+                stored = updated;
             }
         }
         let target = {

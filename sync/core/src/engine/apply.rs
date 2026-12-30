@@ -264,7 +264,10 @@ impl Engine {
 
     fn remove_empty_folders(&mut self, plan: &mut Plan, ctx: &ApplyCtx<'_>) -> Res<()> {
         let mut todo: BTreeSet<String> = std::mem::take(&mut plan.cleanup);
-        // A folder that holds a live record is never removed (Р2).
+        // A folder that holds a live record is never removed (Р2). On case-insensitive
+        // filesystems compare with collision_key so a case-only rename (Foo -> foo) never
+        // deletes the renamed folder.
+        let rules = self.ports.fs.name_rules();
         let live_folders: BTreeSet<String> = self
             .ports
             .state
@@ -272,7 +275,7 @@ impl Engine {
             .items
             .values()
             .filter(|r| !r.deleted && r.kind == ItemKind::Folder)
-            .map(|r| r.path.clone())
+            .map(|r| super::names::collision_key(&r.path, &rules))
             .collect();
         let mut tried: BTreeSet<String> = BTreeSet::new();
         while let Some(path) = todo
@@ -281,7 +284,9 @@ impl Engine {
             .cloned()
         {
             todo.remove(&path);
-            if !tried.insert(path.clone()) || live_folders.contains(&path) {
+            if !tried.insert(path.clone())
+                || live_folders.contains(&super::names::collision_key(&path, &rules))
+            {
                 continue;
             }
             let disk = ctx
@@ -336,6 +341,73 @@ impl Engine {
 
     // ----- one action each -----
 
+    /// On a case-insensitive filesystem, moving or writing into `foo/...` while `Foo/` already
+    /// exists places the entry inside the existing `Foo/` directory without updating its spelling;
+    /// the next push would then see `Foo/...` and revert the rename. Fix differing ancestor
+    /// casing in place first (even when the source is at the root or in another directory).
+    /// If multiple distinct directories share a collision key (e.g. a case-sensitive subdirectory
+    /// on Windows), stop immediately without holding the cursor.
+    /// Returns `Ok(true)` to continue, or `Ok(false)` if an unexpected error was recorded.
+    fn fix_ancestor_case(
+        &mut self,
+        target: &str,
+        seq: Option<u64>,
+        srv: &Srv,
+        plan: &mut Plan,
+        ctx: &ApplyCtx<'_>,
+    ) -> Res<bool> {
+        let rules = self.ports.fs.name_rules();
+        if !rules.case_insensitive {
+            return Ok(true);
+        }
+        let parts: Vec<&str> = target.split('/').collect();
+        let mut new_dir = String::new();
+        let mut old_parent = String::new();
+        for new_seg in &parts[..parts.len().saturating_sub(1)] {
+            if !new_dir.is_empty() {
+                new_dir.push('/');
+            }
+            new_dir.push_str(new_seg);
+            let new_key = super::names::collision_key(&new_dir, &rules);
+            let matching: Vec<&str> = ctx
+                .scan
+                .dirs
+                .values()
+                .map(|d| d.disk.as_str())
+                .filter(|disk| super::names::collision_key(disk, &rules) == new_key)
+                .collect();
+            if matching.len() > 1 {
+                break;
+            }
+            if matching.contains(&new_dir.as_str()) {
+                old_parent = new_dir.clone();
+                continue;
+            }
+            let Some(found) = matching.first().copied() else {
+                break;
+            };
+            let found_name = found.rsplit('/').next().unwrap_or(found);
+            let old_dir = if old_parent.is_empty() {
+                found_name.to_string()
+            } else {
+                format!("{old_parent}/{found_name}")
+            };
+            if old_dir != new_dir {
+                match self.ports.fs.rename(&old_dir, &new_dir) {
+                    Ok(()) => {}
+                    Err(FsError::AlreadyExists(_) | FsError::NotFound(_)) => break,
+                    Err(error) => {
+                        plan.hold_before(seq);
+                        fail(plan, seq, srv, ItemErrorKind::Disk(error));
+                        return Ok(false);
+                    }
+                }
+            }
+            old_parent = new_dir.clone();
+        }
+        Ok(true)
+    }
+
     fn apply_move(
         &mut self,
         m: &MoveAct,
@@ -355,6 +427,9 @@ impl Engine {
                 return Ok(Step::Skipped);
             }
             Err(error) => return Err(error.into()),
+        }
+        if !self.fix_ancestor_case(&m.to, m.seq, &srv, plan, ctx)? {
+            return Ok(Step::Skipped);
         }
         let mut renamed = self.ports.fs.rename(&m.from_disk, &m.to);
         if matches!(renamed, Err(FsError::AlreadyExists(_))) {
@@ -560,6 +635,9 @@ impl Engine {
         // The server's edits are in the local file already (Г16): nothing is written.
         let already_there = merged.is_some() && merged.as_deref() == local_bytes.as_deref();
         if !already_there {
+            if !self.fix_ancestor_case(&write_path, put.seq, srv, plan, ctx)? {
+                return Ok(Step::Skipped);
+            }
             let mut staged = match self.ports.fs.begin_write(&write_path) {
                 Ok(staged) => staged,
                 Err(error @ (FsError::NoSpace | FsError::AccessDenied(_))) => {

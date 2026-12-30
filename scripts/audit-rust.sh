@@ -8,3 +8,5 @@ cargo audit --file Cargo.lock \
   --ignore RUSTSEC-2024-0370 \
   --ignore RUSTSEC-2024-0429 \
   --ignore RUSTSEC-2024-0436
+
+cargo audit --file sync/Cargo.lock

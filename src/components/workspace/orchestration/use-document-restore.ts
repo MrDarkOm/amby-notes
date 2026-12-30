@@ -1,5 +1,6 @@
 import * as React from "react"
 import { errorType, logger } from "@/lib/logger"
+import { discardRecoveryDraft } from "@/lib/recovery-drafts"
 import { readNote, restoreDeletedNote } from "@/lib/storage"
 import { isSketchPath } from "@/lib/sketch-format"
 import { emitAutosaveConflictResolution } from "../autosave/conflict-events"
@@ -58,7 +59,13 @@ export function useRestoreDeletedNote({
         // Text typed while the file was being written is still unsaved: autosave takes it up.
         const stillWritten = flushNoteText(fileId)
         const hasNewerEdits = useDocStore.getState().openDocs[fileId]?.content !== document.content
-        if (stillWritten && !hasNewerEdits) markSaved(fileId)
+        if (stillWritten && !hasNewerEdits) {
+          markSaved(fileId)
+          const scope = { vault, generation: backendGeneration }
+          void discardRecoveryDraft(fileId, scope)
+          void discardRecoveryDraft(notePath, scope)
+          if (noteId !== fileId) void discardRecoveryDraft(noteId, scope)
+        }
         clearExternalConflict(fileId)
         emitAutosaveConflictResolution(fileId, hasNewerEdits ? "resume" : "discard")
         await refreshTreePaths([notePath], vault)

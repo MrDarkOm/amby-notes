@@ -88,4 +88,59 @@ describe("DeclaredPluginSettings", () => {
     expect(api.update).not.toHaveBeenCalled()
     expect((screen.getByRole("spinbutton", { name: "Size" }) as HTMLInputElement).value).toBe("20")
   })
+
+  it("does not roll back a newer save when an earlier save for the same key rejects", async () => {
+    let rejectFirst!: (reason?: unknown) => void
+    const first = new Promise<void>((_, reject) => {
+      rejectFirst = reject
+    })
+    let call = 0
+    const api = {
+      values: vi.fn(async () => ({ grid: false, size: 20, font: "Hand" })),
+      update: vi.fn(() => (++call === 1 ? first : Promise.resolve())),
+    }
+    await act(async () => {
+      render(<DeclaredPluginSettings namespace="p.one" api={api} fields={fields} />)
+    })
+
+    const toggle = screen.getByRole("switch")
+    await act(async () => {
+      fireEvent.click(toggle) // 1: false -> true (will reject with previous=false)
+    })
+    await act(async () => {
+      fireEvent.click(toggle) // 2: true -> false (resolves)
+    })
+    await act(async () => {
+      fireEvent.click(toggle) // 3: false -> true (resolves)
+    })
+    expect(toggle.getAttribute("aria-checked")).toBe("true")
+    await act(async () => {
+      rejectFirst(new Error("late failure"))
+      await Promise.resolve()
+    })
+
+    // Must stay true, not roll back to the stale previous value (false) from save #1,
+    // and must not show the error banner for a superseded failure.
+    expect(toggle.getAttribute("aria-checked")).toBe("true")
+    expect(screen.queryByRole("alert")).toBeNull()
+  })
+
+  it("shows the error banner and rolls back when the latest save rejects", async () => {
+    const api = {
+      values: vi.fn(async () => ({ grid: false, size: 20, font: "Hand" })),
+      update: vi.fn(() => Promise.reject(new Error("save failed"))),
+    }
+    await act(async () => {
+      render(<DeclaredPluginSettings namespace="p.one" api={api} fields={fields} />)
+    })
+
+    const toggle = screen.getByRole("switch")
+    await act(async () => {
+      fireEvent.click(toggle)
+      await Promise.resolve()
+    })
+
+    expect(toggle.getAttribute("aria-checked")).toBe("false")
+    expect(screen.getByRole("alert")).toBeTruthy()
+  })
 })

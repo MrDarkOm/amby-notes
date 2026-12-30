@@ -7,7 +7,7 @@ Opening, switching and closing a vault, its watcher and session, the note window
 - [load-vault.ts](load-vault.ts) — Opens, reloads, switches or closes the vault
 - [use-vault-startup.ts](use-vault-startup.ts), [use-vault-session.ts](use-vault-session.ts), [use-session-persistence.ts](use-session-persistence.ts) — Start, session and its saving
 - [use-vault-watcher.ts](use-vault-watcher.ts), [reconcile-open-documents.ts](reconcile-open-documents.ts) — Changes on disk and the open notes
-- [use-vault-tree.ts](use-vault-tree.ts), [use-vault-link-graph.ts](use-vault-link-graph.ts) — Tree data and link graph
+- [use-vault-tree.ts](use-vault-tree.ts), [use-vault-link-graph.ts](use-vault-link-graph.ts) — Tree data and link graph. Backend answers are queued; a change made through `patchTree` or `setTreeItems` while one is pending makes the hook ask again
 - [use-note-written-sync.ts](use-note-written-sync.ts), [adopt-written-note.ts](adopt-written-note.ts) — A note written by another window or by a program
 - [use-leave-flush.ts](use-leave-flush.ts), [use-window-vault-events.ts](use-window-vault-events.ts) — Saving before the window hides, a switch made in another window
 - [unreadable-folders.ts](unreadable-folders.ts) — Notice about folders without access

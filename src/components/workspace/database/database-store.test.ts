@@ -83,3 +83,23 @@ describe("database view navigation requests", () => {
     expect(useDatabaseStore.getState().requestedView).toBeNull()
   })
 })
+
+describe("database host cache LRU eviction", () => {
+  beforeEach(() => useDatabaseStore.getState().reset(null))
+
+  it("evicts the least recently used non-loading host when exceeding the cache limit", () => {
+    const store = useDatabaseStore.getState()
+    for (let i = 0; i < 16; i++) {
+      store.setHost({ ...emptyDatabaseHost("tab", `db-${i}`), status: "ready" })
+    }
+    const firstKey = databaseHostKey("tab", "db-0")
+    const secondKey = databaseHostKey("tab", "db-1")
+    store.touchHost(firstKey)
+    store.setHost({ ...emptyDatabaseHost("tab", "db-16"), status: "ready" })
+
+    const hosts = useDatabaseStore.getState().hosts
+    expect(hosts[firstKey]).toBeDefined()
+    expect(hosts[secondKey]).toBeUndefined()
+    expect(hosts[databaseHostKey("tab", "db-16")]).toBeDefined()
+  })
+})

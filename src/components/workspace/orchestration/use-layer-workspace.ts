@@ -69,6 +69,8 @@ export function useLayerWorkspace(
   const unreadableRef = React.useRef(new Set<string>())
   const vaultGenerationRef = React.useRef({ generation })
   vaultGenerationRef.current.generation = generation
+  const recoveryScopeRef = React.useRef(recoveryScope)
+  recoveryScopeRef.current = recoveryScope
 
   /** Layers whose save waits because the person did not overwrite another program's version. */
   const conflictedRef = React.useRef(new Set<string>())
@@ -107,7 +109,7 @@ export function useLayerWorkspace(
           ) {
             conflictedRef.current.delete(value.path)
             useNoteNoticesStore.getState().clearLayerConflict(value.path)
-            void discardRecoveryDraft(value.path, recoveryScope)
+            void discardRecoveryDraft(value.path, recoveryScopeRef.current)
             const docStore = useDocStore.getState()
             docStore.markSaved(value.path)
             for (const docId of layerDocIds(value.path)) {

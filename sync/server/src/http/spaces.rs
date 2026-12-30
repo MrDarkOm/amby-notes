@@ -108,14 +108,9 @@ pub(crate) struct OwnedSpace {
     pub(crate) purged_seq: u64,
 }
 
-/// The check every write repeats inside its own transaction (Т1): the device token still
-/// exists and the space is still the user's. The row found before the body was read is never
-/// used for writing, because the space may have been removed and its row reused meanwhile.
-pub(crate) fn recheck(
-    conn: &Connection,
-    auth: &super::util::Auth,
-    space_id: &str,
-) -> ApiResult<OwnedSpace> {
+/// The check every authenticated write repeats inside its own transaction (Т1): the device token
+/// still exists and has not been revoked.
+pub(crate) fn recheck_auth(conn: &Connection, auth: &super::util::Auth) -> ApiResult<()> {
     let alive = conn
         .query_row(
             "SELECT 1 FROM devices WHERE token_hash = ?1",
@@ -143,6 +138,18 @@ pub(crate) fn recheck(
             ApiError::unauthorized()
         });
     }
+    Ok(())
+}
+
+/// The check every write repeats inside its own transaction (Т1): the device token still
+/// exists and the space is still the user's. The row found before the body was read is never
+/// used for writing, because the space may have been removed and its row reused meanwhile.
+pub(crate) fn recheck(
+    conn: &Connection,
+    auth: &super::util::Auth,
+    space_id: &str,
+) -> ApiResult<OwnedSpace> {
+    recheck_auth(conn, auth)?;
     owned_space(conn, auth.user_id, space_id)
 }
 
@@ -183,6 +190,7 @@ pub(crate) async fn create(State(state): State<AppState>, request: Request) -> A
     let wrapped_vk = field_hex_vec(&request, "wrapped_vk", WRAPPED_KEY_LEN)?;
     let now = state.clock.now_ms();
     let exists = state.db.write(|tx| -> ApiResult<bool> {
+        recheck_auth(tx, &auth)?;
         // Н4, Н5: a new space needs a subscription; first, in the transaction of the write.
         crate::quota::require_subscription(&state, tx, auth.user_id)?;
         // Х1: no room on the disk, no new space.

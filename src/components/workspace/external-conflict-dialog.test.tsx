@@ -10,6 +10,12 @@ vi.mock("@/lib/recovery-drafts", () => ({
   discardRecoveryDraft: (id: string, scope?: unknown) => discardRecoveryDraft(id, scope),
 }))
 
+const writeNote = vi.fn(async () => ({ revision: "r3" }))
+vi.mock("@/lib/storage", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/storage")>()),
+  writeNote: (...args: unknown[]) => writeNote(...(args as [])),
+}))
+
 import { ExternalConflictDialog } from "./external-conflict-dialog"
 import { useDocStore } from "./use-doc-store"
 import { useVaultStore } from "./use-vault-store"
@@ -148,5 +154,60 @@ describe("accepting the external version", () => {
     const scope = { vault: "/v", generation: 3 }
     expect(discardRecoveryDraft).toHaveBeenCalledWith("n1", scope)
     expect(discardRecoveryDraft).toHaveBeenCalledWith("/v/Note.md", scope)
+  })
+})
+
+describe("keeping the local version", () => {
+  beforeEach(async () => {
+    await i18n.changeLanguage("en")
+    discardRecoveryDraft.mockClear()
+    writeNote.mockReset().mockResolvedValue({ revision: "r3" })
+    useVaultStore.setState({ vault: "/v", backendGeneration: 3 } as never)
+    useDocStore.getState().setDoc("n1", {
+      id: "n1",
+      title: "Note",
+      content: "local",
+      created: "",
+      modified: "",
+      wordCount: 1,
+      path: "/v/Note.md",
+      source: "local",
+      noteId: "n1",
+    })
+    useDocStore.getState().markUnsaved("n1")
+    useDocStore.getState().setExternalConflict({
+      fileId: "n1",
+      path: "/v/Note.md",
+      localContent: "local",
+      externalContent: "external",
+      externalRevision: "r2",
+    })
+  })
+  afterEach(() => {
+    cleanup()
+    useDocStore.getState().clearDocs()
+  })
+
+  it("discards the recovery draft after saving the local version with no newer edits", async () => {
+    render(<ExternalConflictDialog />)
+    fireEvent.click(screen.getByRole("button", { name: "Save text from Amby" }))
+    await waitFor(() => expect(writeNote).toHaveBeenCalled())
+    const scope = { vault: "/v", generation: 3 }
+    await waitFor(() => {
+      expect(discardRecoveryDraft).toHaveBeenCalledWith("n1", scope)
+      expect(discardRecoveryDraft).toHaveBeenCalledWith("/v/Note.md", scope)
+    })
+  })
+
+  it("keeps the recovery draft when newer edits arrived during the write", async () => {
+    writeNote.mockImplementation(async () => {
+      useDocStore.getState().patchDoc("n1", { content: "local + newer" })
+      return { revision: "r3" }
+    })
+    render(<ExternalConflictDialog />)
+    fireEvent.click(screen.getByRole("button", { name: "Save text from Amby" }))
+    await waitFor(() => expect(writeNote).toHaveBeenCalled())
+    await waitFor(() => expect(useDocStore.getState().externalConflicts.n1).toBeUndefined())
+    expect(discardRecoveryDraft).not.toHaveBeenCalled()
   })
 })

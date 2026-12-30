@@ -389,7 +389,7 @@ type CommittedNoteWrite = (
     std::path::PathBuf,
     String,
     String,
-    (Vec<String>, Vec<(String, String, String)>),
+    (Vec<String>, Vec<(String, String, String)>, Option<String>),
 );
 
 /// Resolves the note's current path and commits the write. The resolution (generation
@@ -472,6 +472,7 @@ fn commit_note_write_locked(
     let index_data = (
         prepared_note.frontmatter_tags.clone(),
         prepared_note.links.clone(),
+        prepared_note.display_title.clone(),
     );
     match vault_index::commit_prepared_note_write(vault_root, prepared_note, history_reason) {
         Ok((path, body, revision)) => {
@@ -487,6 +488,29 @@ fn commit_note_write_locked(
             Err(error)
         }
     }
+}
+
+fn prepare_note_index_keeping_display_title(
+    vault: &std::path::Path,
+    note_id: &str,
+    body: &str,
+    path: &std::path::Path,
+    frontmatter_tags: Vec<String>,
+    links: Vec<(String, String, String)>,
+    display_title: Option<String>,
+) -> Result<vault_index::PreparedNoteIndex, vault_index::IndexError> {
+    let mut prepared = vault_index::prepare_note_index_from_parts(
+        vault,
+        note_id,
+        body,
+        path,
+        frontmatter_tags,
+        links,
+    )?;
+    if let Some(display_title) = display_title {
+        prepared.title = display_title;
+    }
+    Ok(prepared)
 }
 
 #[tauri::command]
@@ -544,13 +568,14 @@ fn write_note_blocking(
         if conn.generation != generation {
             return Err(WriteNoteError::failed("Vault changed while saving note"));
         }
-        vault_index::prepare_note_index_from_parts(
+        prepare_note_index_keeping_display_title(
             &conn.root,
             &request.note_id,
             &body,
             &path,
             prepared_index_data.0,
             prepared_index_data.1,
+            prepared_index_data.2,
         )
         .and_then(|prepared| vault_index::upsert_prepared_note_index(conn, &prepared))
     };
@@ -1039,6 +1064,49 @@ mod tests {
         let saved = std::fs::read_to_string(&new_path).expect("renamed file");
         assert!(saved.contains("body edited"), "got: {saved}");
         assert!(!old_path.exists(), "nothing may reappear at the old path");
+        let _ = std::fs::remove_dir_all(&vault);
+    }
+
+    #[test]
+    fn write_note_index_update_preserves_amby_title() {
+        let vault = std::env::temp_dir().join(format!("amby_title_{}", ulid::Ulid::generate()));
+        std::fs::create_dir_all(&vault).expect("create vault");
+        let vault = vault.canonicalize().expect("canonical vault");
+        let id = "01ARZ3NDEKTSV4RRFFQ69G5FAX";
+        let note_path = vault.join("filename.md");
+        std::fs::write(
+            &note_path,
+            format!("---\namby-id: {id}\namby-title: Display Title\n---\nold body\n"),
+        )
+        .expect("write note");
+        let request = WriteNoteRequest {
+            expected_generation: 1,
+            note_id: id.to_string(),
+            content: "new body\n".to_string(),
+            expected_revision: crate::vault_index::body_revision("old body\n"),
+            origin_window: "main".to_string(),
+            rewrites_source: false,
+        };
+        let watcher_state = WatcherState::new();
+        let (path, body, _revision, index_data) = super::commit_note_write_locked(
+            &watcher_state,
+            &vault,
+            &note_path,
+            &request,
+            "note-save",
+        )
+        .expect("commit note");
+        let prepared = super::prepare_note_index_keeping_display_title(
+            &vault,
+            id,
+            &body,
+            &path,
+            index_data.0,
+            index_data.1,
+            index_data.2,
+        )
+        .expect("prepare index");
+        assert_eq!(prepared.title, "Display Title");
         let _ = std::fs::remove_dir_all(&vault);
     }
 }

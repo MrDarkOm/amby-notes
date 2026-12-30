@@ -139,9 +139,11 @@ export function useDocumentLoading({
           if (isCanvas) {
             const canvasPath = path.endsWith(".canvas") ? path : canvasLayerPath(path)
             await loadCanvas(canvasPath)
+            if (!isCurrent()) throw new StaleDocumentLoadError()
           } else if (isSketch) {
             const sketchPath = isSketchPath(path) ? path : sketchLayerPath(path)
             await loadSketch(sketchPath)
+            if (!isCurrent()) throw new StaleDocumentLoadError()
           }
           let noteContent = ""
           let noteSource = ""
@@ -159,26 +161,31 @@ export function useDocumentLoading({
           if (vault && layerItem) {
             try {
               const note = await readNote(vault, layerItem.id)
+              if (!isCurrent()) throw new StaleDocumentLoadError()
               noteId = layerItem.id
               noteContent = note.content
               noteSource = note.source
               revision = note.revision
-            } catch {
+            } catch (error) {
+              if (error instanceof StaleDocumentLoadError) throw error
               // The layer can exist briefly before the index sees it; it stays read only.
             }
           }
           if (!revision) {
             try {
               const source = await readFile(mdPath)
+              if (!isCurrent()) throw new StaleDocumentLoadError()
               noteSource = source
               noteContent = splitWebFrontmatter(source)?.body ?? source
-            } catch {
+            } catch (error) {
+              if (error instanceof StaleDocumentLoadError) throw error
               // No markdown layer yet
             }
             // Saving needs the backend's revision; without it nothing is written. The browser
             // adapter has no vault and writes the file itself.
             if (vault) noteProperties = LAYER_UNRESOLVED_PROPERTIES
           }
+          if (!isCurrent()) throw new StaleDocumentLoadError()
           const document: Document = {
             id: fileId,
             title: itemName,
