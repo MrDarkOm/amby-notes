@@ -19,15 +19,9 @@ import { canUndo } from "../file-actions/undo-operation"
 import type { CentreEntry } from "../notices/centre-entries"
 import { requestOpenNote } from "../notices/note-open-request"
 import { NoticeLine } from "../notices/notice-line"
-import {
-  entryWords,
-  EntryCard,
-  formatWhen,
-  journalWords,
-  JournalRow,
-  useNoticeCardContext,
-  type RowContext,
-} from "../notices/notices-stack"
+import { entryWords, formatWhen, journalWords } from "../notices/notice-words"
+import { EntryCard, JournalRow } from "../notices/notices-stack"
+import { useNoticeCardContext, type RowContext } from "../notices/use-notice-card-context"
 import { canRestore } from "../notices/restore-from-journal"
 import { useNoticesCentre } from "../notices/use-notices-centre"
 import { appDataConflictKind } from "../sync/app-data-conflict"

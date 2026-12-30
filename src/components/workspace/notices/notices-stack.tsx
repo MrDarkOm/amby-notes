@@ -1,5 +1,4 @@
 import * as React from "react"
-import type { TFunction } from "i18next"
 import { useTranslation } from "react-i18next"
 
 import { cn } from "@/lib/utils"
@@ -7,14 +6,7 @@ import { Button } from "@/components/ui/button"
 import type { JournalEntry } from "@/lib/notices/notice-journal"
 import { useNoticeJournalStore } from "@/lib/notices/use-notice-journal-store"
 import { isMobileShell } from "@/lib/platform"
-import { formatSize } from "@/lib/sync/format-size"
-import { syncErrorMessage } from "@/lib/sync/sync-errors"
-import {
-  resolveSyncPort,
-  type ConflictChoice,
-  type NotePick,
-  type SyncPort,
-} from "@/lib/sync/sync-port"
+import { resolveSyncPort, type SyncPort } from "@/lib/sync/sync-port"
 import { ManualDownloadLink } from "../manual-download-link"
 import { OPEN_SETTINGS_REQUEST_EVENT } from "../settings-navigation"
 import { appDataConflictKind } from "../sync/app-data-conflict"
@@ -27,108 +19,19 @@ import { NOTICE_CALM_CLASS } from "./notice-look"
 import { requestOpenNote } from "./note-open-request"
 import { canRestore, restoreFromJournal, type RestoreOutcome } from "./restore-from-journal"
 import { canUndo, undoFromJournal } from "../file-actions/undo-operation"
-import { stopTitle } from "./stop-words"
 import { useAppNoticesStore } from "./use-app-notices-store"
 import { useNoticesCentre } from "./use-notices-centre"
 import { useBellAnchor } from "./use-bell-anchor"
 import { useNoticesCentreStore } from "./use-notices-centre-store"
 import { useNoticesStackStore } from "./use-notices-stack-store"
 import { NoticeLine } from "@/components/workspace/notices/notice-line"
+import { entryWords, journalWords, formatWhen } from "./notice-words"
+import { useNoticeCardContext, type RowContext } from "./use-notice-card-context"
 
 function openSyncSettings(): void {
   window.dispatchEvent(
     new CustomEvent(OPEN_SETTINGS_REQUEST_EVENT, { detail: { section: "sync" } }),
   )
-}
-
-/** The title, the one line under it and the main button of a record (docs/notices.md, section 10). */
-export function entryWords(
-  entry: CentreEntry,
-  t: TFunction,
-  language: string,
-): { title: string; line: string; button: string | null } {
-  const name = entry.name ?? ""
-  switch (entry.kind) {
-    case "sync-stop": {
-      const { key, params } = entry.stop
-        ? stopTitle(entry.stop)
-        : { key: "notices.centre.stopUnknown", params: { count: 0 } }
-      return {
-        title: t(key, params ?? {}),
-        line: t("notices.centre.stopLine"),
-        button: t("notices.centre.openSyncSettings"),
-      }
-    }
-    case "sync-conflict":
-      return {
-        title: t(
-          entry.conflict?.kind === "bothCreated"
-            ? "sync.vault.conflicts.createdTitle"
-            : "sync.vault.conflicts.editedTitle",
-          { name },
-        ),
-        line: t("sync.vault.conflicts.bothSafe"),
-        button: t("sync.notices.compare"),
-      }
-    case "note-card":
-      return {
-        title: t(`notices.centre.note.${entry.card}.title`, { name }),
-        line: t(`notices.centre.note.${entry.card}.line`),
-        button: t("notices.centre.openNote"),
-      }
-    case "closed-save-failed":
-      return {
-        title: t("notices.centre.closedSaveFailed", { name }),
-        line: t("notices.centre.closedSaveFailedLine"),
-        button: t("notices.centre.open"),
-      }
-    case "limit-too-large":
-      return {
-        title: t("notices.centre.tooLarge", { count: entry.count ?? 0 }),
-        line: t("notices.centre.tooLargeLine", {
-          limit: formatSize(entry.maxBytes ?? 0, language),
-        }),
-        button: t("notices.centre.show"),
-      }
-    case "limit-quota-full":
-      return {
-        title: t("notices.centre.quotaFull"),
-        line: t("notices.centre.quotaFullLine"),
-        button: null,
-      }
-    case "limit-subscription-required":
-      return {
-        title: t("notices.centre.subscriptionRequired"),
-        line: t("notices.centre.subscriptionRequiredLine"),
-        button: null,
-      }
-    case "item-errors":
-      return {
-        title: t("notices.centre.itemErrors", { count: entry.count ?? 0 }),
-        line: t("notices.centre.itemErrorsLine"),
-        button: t("notices.centre.show"),
-      }
-    case "app-notice":
-      return {
-        title: entry.appNotice ? t(entry.appNotice.titleKey, entry.appNotice.params ?? {}) : "",
-        line: entry.appNotice ? t(entry.appNotice.lineKey) : "",
-        button: entry.appNotice?.action ? t(entry.appNotice.action.labelKey) : null,
-      }
-    default:
-      return { title: "", line: "", button: null }
-  }
-}
-
-export interface RowContext {
-  leave: () => void
-  openSync: () => void
-  busy: boolean
-  resolve: (id: string, choice: ConflictChoice) => void
-  groups: {
-    read: (id: string) => ReturnType<SyncPort["readGroupConflict"]>
-    resolve: (id: string, picks: Record<string, NotePick>, stamp: string) => Promise<void>
-    onError: (caught: unknown) => void
-  }
 }
 
 /** One card of "Needs a decision" or "Attention": a title, one line, one main button (docs/notices.md, section 10). */
@@ -220,55 +123,6 @@ export function EntryCard({ entry, context }: { entry: CentreEntry; context: Row
       </div>
     </NoticeShell>
   )
-}
-
-/** What an entry of the journal says, in the language of the person now. */
-export function journalWords(entry: JournalEntry, t: TFunction): string {
-  const name = entry.params.name ?? ""
-  switch (entry.kind) {
-    case "restored":
-      return t("sync.notices.restoredAfterDeletion", { name })
-    case "conflictOutcome":
-      return t(`sync.notices.outcome.${entry.params.choice ?? "keepBoth"}`, { name })
-    case "merged":
-      return t("notices.journal.merged", { name })
-    case "backupReady":
-      return entry.params.what === "properties"
-        ? t("notices.journal.propertiesBackup", { name })
-        : t("notices.journal.backupReady")
-    case "renamedWithLinks":
-    case "movedWithLinks":
-      return t(`notices.journal.${entry.kind}`, { name, count: Number(entry.params.count ?? 0) })
-    case "movedManyWithLinks":
-      return t("notices.journal.movedManyWithLinks", {
-        items: entry.params.items ?? "",
-        count: Number(entry.params.count ?? 0),
-      })
-    case "notesMerged":
-      return t("notices.journal.notesMerged", {
-        source: entry.params.source ?? "",
-        target: entry.params.target ?? "",
-      })
-    case "updateFailed":
-      // With a version, the update was found and could not be installed; without one, the check failed.
-      return entry.params.version
-        ? t("notices.journal.updateInstallFailed", { version: entry.params.version })
-        : t("notices.journal.updateFailed")
-    default:
-      return t("notices.journal.unknown")
-  }
-}
-
-export function formatWhen(at: number, language: string): string {
-  const date = new Date(at)
-  const today = new Date()
-  const sameDay = date.toDateString() === today.toDateString()
-  return new Intl.DateTimeFormat(
-    language,
-    sameDay
-      ? { hour: "2-digit", minute: "2-digit" }
-      : { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" },
-  ).format(date)
 }
 
 export function JournalRow({ entry, leave }: { entry: JournalEntry; leave: () => void }) {
@@ -375,41 +229,6 @@ function Heading({ children }: { children: React.ReactNode }) {
 }
 
 const stay = () => {}
-
-/** What a card needs to act: where it leads and how a conflict is decided. */
-export function useNoticeCardContext(
-  port: SyncPort,
-  onLeave: () => void,
-  onOpenSync: () => void,
-): { context: RowContext; error: string | null } {
-  const { t } = useTranslation()
-  const [resolving, setResolving] = React.useState<string | null>(null)
-  const [error, setError] = React.useState<string | null>(null)
-  const context: RowContext = {
-    leave: onLeave,
-    openSync: onOpenSync,
-    busy: resolving !== null,
-    resolve: (id, choice) => {
-      if (resolving !== null) return
-      setResolving(id)
-      setError(null)
-      port
-        .resolveConflict(id, choice)
-        .catch((caught) => setError(syncErrorMessage(caught, t)))
-        .finally(() => setResolving(null))
-    },
-    // З69: a conflict of a group of note properties is chosen by notes here as in the settings.
-    groups: {
-      read: (id) => port.readGroupConflict(id),
-      resolve: (id, picks, stamp) => {
-        setError(null)
-        return port.resolveGroupConflict(id, picks, stamp)
-      },
-      onError: (caught) => setError(syncErrorMessage(caught, t)),
-    },
-  }
-  return { context, error }
-}
 
 /**
  * The cards and the journal, without a frame of their own: the stack beside the bell draws them on the
