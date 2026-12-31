@@ -345,6 +345,8 @@ export const pl = {
           workspaces: "lista obszarów roboczych",
           noticeJournal: "dziennik powiadomień",
           cliConfig: "wybór sejfu dla CLI",
+          browserHistory: "historia przeglądania",
+          browserData: "pliki cookie i pamięć podręczna kart internetowych",
           logs: "dzienniki debugowania",
           syncConnection: "połączenie synchronizacji",
           syncKeychain: "klucze synchronizacji w pęku kluczy systemu",
@@ -936,6 +938,22 @@ export const pl = {
     },
   },
   confirmations: {
+    clearWebSiteData: {
+      title: "Wyczyścić pliki cookie i dane witryn?",
+      description:
+        "Karty internetowe wylogują się z witryn i zapomną zapisane dane. Notatki pozostaną bez zmian.",
+      confirm: "Wyczyść cookie i dane",
+    },
+    clearWebCache: {
+      title: "Wyczyścić pamięć podręczną?",
+      description: "Strony zostaną ponownie pobrane z sieci. Pozostaniesz zalogowany.",
+      confirm: "Wyczyść pamięć podręczną",
+    },
+    clearWebHistory: {
+      title: "Wyczyścić historię przeglądania?",
+      description: "Lista odwiedzonych stron zostanie usunięta z tego komputera.",
+      confirm: "Wyczyść historię",
+    },
     removePlugin: {
       title: "Usunąć wtyczkę „{{name}}”?",
       description:
@@ -998,7 +1016,7 @@ export const pl = {
       description:
         "Amby usunie dane lokalne spoza Twoich sejfów i uruchomi się jak po świeżej instalacji:",
       alwaysSettings:
-        "Ustawienia i preferencje, lista obszarów roboczych, stan okien, dziennik powiadomień, logi i wybór sejfu dla CLI.",
+        "Ustawienia i preferencje, lista obszarów roboczych, stan okien, dziennik powiadomień, logi i wybór sejfu dla CLI; historia przeglądania, pliki cookie i pamięć podręczna kart internetowych.",
       alwaysIntegrations:
         "Polecenie amby w PATH i wpisy Amby w klientach MCP (Claude Code, Codex, Cursor, Antigravity).",
       syncLabel: "Konto synchronizacji na tym urządzeniu",
@@ -5000,6 +5018,28 @@ export const pl = {
     },
   },
   webTab: {
+    settings: {
+      searchEngine: "Wyszukiwarka",
+      searchEngineHint: "Używana przez „Szukaj w przeglądarce” w oknie wyszukiwania.",
+      siteData: "Pliki cookie i dane witryn",
+      siteDataHint:
+        "Logowania i wszystko, co witryny przechowują na tym komputerze dla kart internetowych.",
+      clearSiteData: "Wyczyść pliki cookie i dane witryn",
+      cache: "Pamięć podręczna",
+      cacheHint: "Kopie stron i obrazów, aby witryny ładowały się szybciej.",
+      clearCache: "Wyczyść pamięć podręczną",
+      cleared: "Wyczyszczono",
+      clearFailed: "Nie udało się wyczyścić. Spróbuj ponownie.",
+      recordHistory: "Zapisuj historię przeglądania",
+      recordHistoryHint:
+        "Przechowywana tylko na tym komputerze: nigdy w sejfie i nigdy synchronizowana.",
+      history: "Historia",
+      historyEmpty: "Nie ma jeszcze odwiedzonych stron.",
+      clearHistory: "Wyczyść historię",
+      removeEntry: "Usuń „{{title}}” z historii",
+      historyFailed: "Nie udało się odczytać historii. Wyczyszczenie rozpocznie nową.",
+      saveFailed: "Nie zapisano zmiany. Spróbuj ponownie.",
+    },
     tab: "Strona internetowa",
     address: "Adres",
     addressPlaceholder: "Wpisz adres strony",

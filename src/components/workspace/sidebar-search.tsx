@@ -35,7 +35,8 @@ import { TreeItemIcon } from "./tree/tree-icons"
 import { formatShortcut } from "./keyboard-shortcuts"
 import { caseInsensitiveRange } from "./search-text"
 import { isInSearchScope, type SearchScope } from "./search-scope"
-import { searchedAddress } from "./web-tab/web-tab"
+import { searchedAddress, webSearchAddress } from "./web-tab/web-tab"
+import { useSettingsStore } from "./use-settings-store"
 import { rankQuickOpenFiles } from "./quick-open-utils"
 import { spotlightResizeTransition } from "./spotlight-motion"
 import { isEnterKey } from "@/lib/keyboard"
@@ -142,6 +143,7 @@ export function SidebarSearch({
   onOpenAddress,
 }: SidebarSearchProps) {
   const { t } = useTranslation()
+  const searchEngine = useSettingsStore((state) => state.prefs.webSearchEngine)
   const browsing = Boolean(onCreateNote)
   const [query, setQuery] = React.useState("")
   const [kind, setKind] = React.useState<SearchKind>("all")
@@ -254,7 +256,7 @@ export function SidebarSearch({
           pluginName: typed,
           icon: Globe,
           shortcut: null,
-          run: () => onOpenAddress(`https://www.google.com/search?q=${encodeURIComponent(typed)}`),
+          run: () => onOpenAddress(webSearchAddress(searchEngine, typed)),
         }
       : null
   const searchIndex = searchCommand ? listCount : -1

@@ -27,8 +27,32 @@ const MAX_ADDRESS_LEN: usize = 65_536;
 /// Built-in browser views exist on macOS and Windows desktop builds only.
 pub const ENABLED: bool = cfg!(any(target_os = "macos", target_os = "windows"));
 
+pub mod history;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 pub mod host;
+
+/// What of the web tabs' own store is cleared. The application's store is never touched.
+#[derive(Debug, Clone, Copy, PartialEq, serde::Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum WebData {
+    /// Cookies and everything a site keeps.
+    SiteData,
+    Cache,
+    All,
+}
+
+impl WebData {
+    /// Whether a macOS website data type (by its name) belongs to this.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub fn includes_type(self, name: &str) -> bool {
+        match self {
+            Self::All => true,
+            // WebKit ends the name of every kind of cache with "Cache".
+            Self::Cache => name.ends_with("Cache"),
+            Self::SiteData => !name.ends_with("Cache"),
+        }
+    }
+}
 
 /// A loopback origin the native harness serves its test page from. Not present in any other build.
 #[cfg(all(feature = "native-contract", debug_assertions))]
@@ -123,6 +147,30 @@ impl PopupGate {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cache_is_told_apart_from_cookies_and_site_data() {
+        for kind in [
+            "WKWebsiteDataTypeDiskCache",
+            "WKWebsiteDataTypeMemoryCache",
+            "WKWebsiteDataTypeFetchCache",
+            "WKWebsiteDataTypeOfflineWebApplicationCache",
+        ] {
+            assert!(WebData::Cache.includes_type(kind), "{kind}");
+            assert!(!WebData::SiteData.includes_type(kind), "{kind}");
+            assert!(WebData::All.includes_type(kind), "{kind}");
+        }
+        for kind in [
+            "WKWebsiteDataTypeCookies",
+            "WKWebsiteDataTypeLocalStorage",
+            "WKWebsiteDataTypeIndexedDBDatabases",
+            "WKWebsiteDataTypeServiceWorkerRegistrations",
+        ] {
+            assert!(!WebData::Cache.includes_type(kind), "{kind}");
+            assert!(WebData::SiteData.includes_type(kind), "{kind}");
+            assert!(WebData::All.includes_type(kind), "{kind}");
+        }
+    }
 
     #[test]
     fn public_web_pages_and_long_urls_are_allowed() {

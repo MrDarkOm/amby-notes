@@ -1,15 +1,19 @@
 //! Commands of the built-in browser module. They carry only a tab id, an address that is checked
 //! here, and the rectangle of the page. Only the main window on macOS and Windows may call them,
 //! and creating or using a view requires the `amby.browser` module to be enabled in the open vault.
+//! Looking at, clearing and switching off what the module keeps works whether it is enabled or not.
 
 // Elsewhere the commands only refuse, so much of what they describe is never used.
 #![cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
 
 use amby_core::vault_tools::modules::{Module, Modules};
 use serde::{Deserialize, Serialize};
+use tauri::Manager;
 
 use crate::state::MAIN_WINDOW_LABEL;
 use crate::vault_context::VaultContext;
+use crate::web_view::history::{self, WebHistory};
+use crate::web_view::WebData;
 
 pub const ERR_UNAVAILABLE: &str = "WebViewUnavailable";
 
@@ -54,7 +58,7 @@ fn check_module_enabled(db: &VaultContext) -> Result<(), String> {
 
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 mod desktop {
-    use super::{WebViewBounds, ERR_UNAVAILABLE};
+    use super::{WebData, WebViewBounds, ERR_UNAVAILABLE};
     use crate::web_view::host;
     pub use host::{back, close, load, open, place, reload, status};
     use tauri::Manager;
@@ -86,6 +90,34 @@ mod desktop {
         rx.await.map_err(|_| ERR_UNAVAILABLE.to_string())
     }
 
+    /// How long the engine may take to forget what it keeps.
+    const CLEAR_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(20);
+
+    pub async fn clear(window: &tauri::WebviewWindow, what: WebData) -> Result<(), String> {
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        let done: host::Cleared = Box::new(move |cleared| {
+            let _ = tx.send(cleared);
+        });
+        let ticket = on_main(window, move |window| host::clear_data(window, what, done))
+            .await?
+            .map_err(str::to_string)?;
+        let cleared = tokio::time::timeout(CLEAR_TIMEOUT, rx).await;
+        on_main(window, move |_| host::release(ticket)).await?;
+        match cleared {
+            Ok(Ok(true)) => Ok(()),
+            _ => Err(host::ERR_FAILED.into()),
+        }
+    }
+
+    /// For "Start over": every page is destroyed first. Tells whether there was a store to clear.
+    pub async fn close_and_clear_all(window: &tauri::WebviewWindow) -> Result<bool, String> {
+        on_main(window, |_| host::close(None)).await?;
+        if !host::has_data(window) {
+            return Ok(false);
+        }
+        clear(window, WebData::All).await.map(|()| true)
+    }
+
     /// A hidden or destroyed page must not keep the keyboard: hand it back to the application.
     /// Only the first responder moves; the window is not activated.
     pub fn focus_application(window: &tauri::WebviewWindow) {
@@ -93,6 +125,69 @@ mod desktop {
         if let Err(error) = webview.set_focus() {
             tracing::warn!(event = "web_view_focus_return_failed", error = %error);
         }
+    }
+}
+
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+pub(crate) use desktop::close_and_clear_all;
+
+fn app_data(window: &tauri::WebviewWindow) -> Result<std::path::PathBuf, String> {
+    crate::app_data::app_root(window.app_handle()).map_err(|_| history::ERR_HISTORY.into())
+}
+
+fn record_visit(window: &tauri::WebviewWindow, visit: &history::Visit) {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0.0, |since| since.as_millis() as f64);
+    let recorded = app_data(window)
+        .and_then(|root| history::record(&root, visit, now).map_err(str::to_string));
+    if let Err(code) = recorded {
+        // Never the address or the title.
+        tracing::warn!(event = "web_history_write_failed", code = %code);
+    }
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn web_history_list(window: tauri::WebviewWindow) -> Result<WebHistory, String> {
+    check_caller(&window)?;
+    history::list(&app_data(&window)?).map_err(str::to_string)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn web_history_set_recording(
+    window: tauri::WebviewWindow,
+    record: bool,
+) -> Result<(), String> {
+    check_caller(&window)?;
+    history::set_recording(&app_data(&window)?, record).map_err(str::to_string)
+}
+
+/// Removes one entry of the history, or all of it.
+#[tauri::command]
+#[specta::specta]
+pub async fn web_history_remove(
+    window: tauri::WebviewWindow,
+    entry_id: Option<String>,
+) -> Result<(), String> {
+    check_caller(&window)?;
+    history::remove(&app_data(&window)?, entry_id.as_deref()).map_err(str::to_string)
+}
+
+/// Clears what web tabs keep in their own store. No tab has to be open.
+#[tauri::command]
+#[specta::specta]
+pub async fn web_data_clear(window: tauri::WebviewWindow, what: WebData) -> Result<(), String> {
+    check_caller(&window)?;
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    {
+        desktop::clear(&window, what).await
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    {
+        let _ = what;
+        Err(ERR_UNAVAILABLE.into())
     }
 }
 
@@ -200,15 +295,18 @@ pub async fn web_view_status(
     check_module_enabled(&db)?;
     #[cfg(any(target_os = "macos", target_os = "windows"))]
     {
-        desktop::on_main(&window, move |_| {
-            desktop::status(&tab_id).map(|s| WebViewStatus {
+        let status = desktop::on_main(&window, move |_| desktop::status(&tab_id)).await?;
+        Ok(status.map(|s| {
+            if let Some(visit) = &s.visit {
+                record_visit(&window, visit);
+            }
+            WebViewStatus {
                 address: s.address,
                 loading: s.loading,
                 failed: s.failed,
                 can_go_back: s.can_go_back,
-            })
-        })
-        .await
+            }
+        }))
     }
     #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     {

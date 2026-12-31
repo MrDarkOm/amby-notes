@@ -4,10 +4,17 @@
  * fails there.
  */
 import { commands, type WebViewBounds, type WebViewNavigation } from "@/lib/bindings"
-import type { WebViewStatus } from "@/lib/bindings"
+import type { WebData, WebHistory, WebHistoryEntry, WebViewStatus } from "@/lib/bindings"
 import { unwrapCommand } from "./ipc-result"
 
-export type { WebViewBounds, WebViewNavigation, WebViewStatus }
+export type {
+  WebData,
+  WebHistory,
+  WebHistoryEntry,
+  WebViewBounds,
+  WebViewNavigation,
+  WebViewStatus,
+}
 
 export const openWebView = (
   tabId: string,
@@ -29,3 +36,16 @@ export const readWebViewStatus = (tabId: string): Promise<WebViewStatus | null> 
 /** Without a tab id every page is destroyed. */
 export const closeWebView = (tabId: string | null): Promise<void> =>
   unwrapCommand(commands.webViewClose(tabId))
+
+/** Clears the web tabs' own store; the application's is never touched. */
+export const clearWebData = (what: WebData): Promise<void> =>
+  unwrapCommand(commands.webDataClear(what))
+
+export const listWebHistory = (): Promise<WebHistory> => unwrapCommand(commands.webHistoryList())
+
+export const setWebHistoryRecording = (record: boolean): Promise<void> =>
+  unwrapCommand(commands.webHistorySetRecording(record))
+
+/** Without an id the whole history is cleared. */
+export const removeWebHistory = (entryId: string | null): Promise<void> =>
+  unwrapCommand(commands.webHistoryRemove(entryId))

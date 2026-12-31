@@ -502,6 +502,10 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::web_view::web_view_navigate,
             commands::web_view::web_view_status,
             commands::web_view::web_view_close,
+            commands::web_view::web_data_clear,
+            commands::web_view::web_history_list,
+            commands::web_view::web_history_set_recording,
+            commands::web_view::web_history_remove,
         ])
 }
 

@@ -36,3 +36,17 @@ export function searchedAddress(text: string): string | null {
     /^https?:\/\//iu.test(value) || /^(localhost|[^/?#:]+\.\p{L}{2,})([:/?#]|$)/iu.test(value)
   return plain ? address : null
 }
+
+/** The engines the search window can search the web with; the first one is the default. */
+export const WEB_SEARCH_ENGINES = [
+  { id: "google", name: "Google", search: "https://www.google.com/search?q=" },
+  { id: "duckduckgo", name: "DuckDuckGo", search: "https://duckduckgo.com/?q=" },
+  { id: "bing", name: "Bing", search: "https://www.bing.com/search?q=" },
+] as const
+
+export type WebSearchEngine = (typeof WEB_SEARCH_ENGINES)[number]["id"]
+
+export function webSearchAddress(engine: WebSearchEngine, query: string): string {
+  const { search } = WEB_SEARCH_ENGINES.find((item) => item.id === engine) ?? WEB_SEARCH_ENGINES[0]
+  return `${search}${encodeURIComponent(query)}`
+}

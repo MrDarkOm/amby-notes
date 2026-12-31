@@ -114,6 +114,7 @@ dependencies = [
  "amby-sync-proto",
  "android-native-keyring-store",
  "base64 0.22.1",
+ "block2",
  "crc32fast",
  "flate2",
  "futures-util",

@@ -346,6 +346,8 @@ export const it = {
           workspaces: "elenco degli spazi di lavoro",
           noticeJournal: "registro delle notifiche",
           cliConfig: "scelta del vault per la CLI",
+          browserHistory: "cronologia di navigazione",
+          browserData: "cookie e cache delle schede web",
           logs: "registri di debug",
           syncConnection: "connessione di sincronizzazione",
           syncKeychain: "chiavi di sincronizzazione nel portachiavi di sistema",
@@ -942,6 +944,22 @@ export const it = {
     },
   },
   confirmations: {
+    clearWebSiteData: {
+      title: "Cancellare cookie e dati dei siti?",
+      description:
+        "Le schede web usciranno dai siti e dimenticheranno ciò che hanno salvato. Le tue note non cambiano.",
+      confirm: "Cancella cookie e dati",
+    },
+    clearWebCache: {
+      title: "Svuotare la cache web?",
+      description: "Le pagine verranno ricaricate dalla rete. Resti connesso ai siti.",
+      confirm: "Svuota cache",
+    },
+    clearWebHistory: {
+      title: "Cancellare la cronologia di navigazione?",
+      description: "L’elenco delle pagine visitate viene eliminato da questo computer.",
+      confirm: "Cancella cronologia",
+    },
     removePlugin: {
       title: "Rimuovere il plugin «{{name}}»?",
       description: "I tuoi file restano nel vault e riappaiono nel plugin quando lo reinstalli.",
@@ -1004,7 +1022,7 @@ export const it = {
       description:
         "Amby rimuoverà i dati locali al di fuori dei tuoi vault e si riavvierà come dopo una nuova installazione:",
       alwaysSettings:
-        "Impostazioni e preferenze, elenco delle aree di lavoro, stato delle finestre, registro delle notifiche, log e scelta del vault per la CLI.",
+        "Impostazioni e preferenze, elenco delle aree di lavoro, stato delle finestre, registro delle notifiche, log e scelta del vault per la CLI; cronologia di navigazione, cookie e cache delle schede web.",
       alwaysIntegrations:
         "Il comando amby nel PATH e le voci di Amby nei client MCP (Claude Code, Codex, Cursor, Antigravity).",
       syncLabel: "Account di sincronizzazione su questo dispositivo",
@@ -5047,6 +5065,27 @@ export const it = {
     },
   },
   webTab: {
+    settings: {
+      searchEngine: "Motore di ricerca",
+      searchEngineHint: "Usato da «Cerca nel browser» nella finestra di ricerca.",
+      siteData: "Cookie e dati dei siti",
+      siteDataHint:
+        "Accessi e tutto ciò che i siti conservano su questo computer per le schede web.",
+      clearSiteData: "Cancella cookie e dati dei siti",
+      cache: "Cache",
+      cacheHint: "Copie di pagine e immagini per caricare i siti più in fretta.",
+      clearCache: "Svuota cache",
+      cleared: "Cancellato",
+      clearFailed: "Impossibile cancellare. Riprova.",
+      recordHistory: "Salva la cronologia di navigazione",
+      recordHistoryHint: "Conservata solo su questo computer: mai nel vault, mai sincronizzata.",
+      history: "Cronologia",
+      historyEmpty: "Nessuna pagina visitata finora.",
+      clearHistory: "Cancella cronologia",
+      removeEntry: "Rimuovi «{{title}}» dalla cronologia",
+      historyFailed: "Impossibile leggere la cronologia. Cancellandola ne inizia una nuova.",
+      saveFailed: "La modifica non è stata salvata. Riprova.",
+    },
     tab: "Pagina web",
     address: "Indirizzo",
     addressPlaceholder: "Inserisci un indirizzo web",

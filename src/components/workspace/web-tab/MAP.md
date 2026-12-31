@@ -14,6 +14,14 @@ valid address is submitted and the page has room to appear.
   the tab is away and destroys it on close, vault switch or module disable. Disabling also closes
   pinned web tabs. Web tabs are excluded from the saved session and the reopen-closed-tab stack.
 
+Settings → Modules → Browser is [web-tab-settings.tsx](web-tab-settings.tsx): the search engine
+(`prefs.webSearchEngine`), clearing the web tabs' own store and the browsing history, through the
+[web-view port](../../../lib/storage/web-view.ts). The history is a file of its own in the app data
+folder ([web_view/history.rs](../../../../src-tauri/src/web_view/history.rs): 500 entries, never in a
+vault, synced or logged). It is recorded from the status poll of a shown tab, so a page left before
+it arrives is not listed. Clearing works with no tab open: `removeDataOfTypes` on the named macOS
+store; on Windows a hidden temporary view calls WebView2 `ClearBrowsingData`. "Start over" removes both.
+
 Native side: [web_view.rs](../../../../src-tauri/src/web_view.rs) (what a page may open, popup gate),
 [web_view/host.rs](../../../../src-tauri/src/web_view/host.rs) (the `wry` views and their refusals),
 [commands/web_view.rs](../../../../src-tauri/src/commands/web_view.rs) checks the main window and

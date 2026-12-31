@@ -9,11 +9,15 @@ use std::time::Instant;
 use wry::dpi::{LogicalPosition, LogicalSize};
 use wry::{PageLoadEvent, PermissionResponse, Rect, WebView, WebViewBuilder};
 
-use super::{allowed_navigation, PopupGate};
+use super::history::{Seen, Visit};
+use super::{allowed_navigation, PopupGate, WebData};
 #[cfg(not(feature = "native-contract"))]
 use crate::system_open;
 
 pub const ERR_FAILED: &str = "WebViewFailed";
+
+/// Called once, on the main thread, with whether the data is gone.
+pub type Cleared = Box<dyn FnOnce(bool) + Send>;
 
 struct Page {
     /// Dropped BEFORE `host`: on Windows `wry::WebView`'s `Drop` calls `dettach_parent_subclass`
@@ -26,6 +30,8 @@ struct Page {
     committed: Rc<Cell<bool>>,
     /// Between the start and the end of a load, as the page load events tell it.
     loading: Rc<Cell<bool>>,
+    /// What this view has already told the history.
+    seen: RefCell<Seen>,
 }
 
 thread_local! {
@@ -89,6 +95,8 @@ pub struct Status {
     pub loading: bool,
     pub failed: bool,
     pub can_go_back: bool,
+    /// Set when the page shown is news to the history.
+    pub visit: Option<Visit>,
 }
 
 // Cookies, storage and cache of web tabs are kept between launches, in a store of their own: never
@@ -193,6 +201,7 @@ pub fn open(
                 visible: page_visible,
                 committed,
                 loading,
+                seen: RefCell::default(),
             },
         )
     });
@@ -242,14 +251,48 @@ pub fn back(id: &str) -> Result<(), &'static str> {
 pub fn status(id: &str) -> Option<Status> {
     PAGES.with_borrow(|pages| {
         let page = pages.get(id)?;
-        let (address, loading, can_go_back) = platform::facts(&page.view, page.loading.get());
+        let facts = platform::facts(&page.view, page.loading.get());
+        let arrived = !facts.loading && page.committed.get();
+        let visit = facts
+            .address
+            .as_deref()
+            .filter(|_| arrived)
+            .and_then(|address| page.seen.borrow_mut().note(address, &facts.title));
         Some(Status {
-            address,
-            loading,
-            failed: !loading && !page.committed.get(),
-            can_go_back,
+            address: facts.address,
+            loading: facts.loading,
+            failed: !facts.loading && !page.committed.get(),
+            can_go_back: facts.can_go_back,
+            visit,
         })
     })
+}
+
+/// What the engine says about a page.
+struct Facts {
+    address: Option<String>,
+    title: String,
+    loading: bool,
+    can_go_back: bool,
+}
+
+/// Clears `what` in the web tabs' own store, with or without an open page. The returned ticket
+/// goes to `release` once `done` was called, or was given up on.
+pub fn clear_data(
+    window: &tauri::WebviewWindow,
+    what: WebData,
+    done: Cleared,
+) -> Result<u64, &'static str> {
+    platform::clear_data(window, what, done)
+}
+
+pub fn release(ticket: u64) {
+    platform::release(ticket);
+}
+
+/// Whether there can be anything in the store.
+pub fn has_data(window: &tauri::WebviewWindow) -> bool {
+    platform::has_data(window)
 }
 
 /// Destroys one page, or all of them.
@@ -274,18 +317,21 @@ mod platform {
     use std::cell::Cell;
     use std::rc::Rc;
 
+    use block2::RcBlock;
     use objc2::rc::Retained;
     use objc2::runtime::{AnyObject, NSObject};
     use objc2::{
         define_class, msg_send, sel, ClassType, DeclaredClass, MainThreadMarker, MainThreadOnly,
     };
-    use objc2_foundation::{NSString, NSURL, NSUUID};
+    use objc2_foundation::{NSDate, NSSet, NSString, NSURL, NSUUID};
     use objc2_web_kit::{WKWebViewConfiguration, WKWebsiteDataStore};
     use wry::{WebView, WebViewBuilder, WebViewBuilderExtMacos, WebViewExtMacOS};
 
     use tauri::Manager;
 
-    use super::{configure_builder, handle_popup, profile_id, Bounds, ERR_FAILED};
+    use super::{
+        configure_builder, handle_popup, profile_id, Bounds, Cleared, Facts, WebData, ERR_FAILED,
+    };
 
     /// `WKNavigationTypeLinkActivated` (0) and `WKNavigationTypeFormSubmitted` (1).
     const WK_NAVIGATION_TYPE_LINK_ACTIVATED: isize = 0;
@@ -421,6 +467,60 @@ mod platform {
             .then(|| WKWebsiteDataStore::dataStoreForIdentifier(&NSUUID::from_bytes(profile), mtm))
     }
 
+    fn profile(window: &tauri::WebviewWindow) -> Option<[u8; 16]> {
+        crate::app_data::app_root(window.app_handle())
+            .ok()
+            .map(|root| profile_id(&root))
+    }
+
+    /// Without named stores (before macOS 14) nothing is kept, so there is nothing to clear.
+    pub fn has_data(_window: &tauri::WebviewWindow) -> bool {
+        // SAFETY: asks the class whether it has a selector.
+        unsafe {
+            msg_send![
+                WKWebsiteDataStore::class(),
+                respondsToSelector: sel!(dataStoreForIdentifier:)
+            ]
+        }
+    }
+
+    pub fn clear_data(
+        window: &tauri::WebviewWindow,
+        what: WebData,
+        done: Cleared,
+    ) -> Result<u64, &'static str> {
+        let mtm = MainThreadMarker::new().ok_or(ERR_FAILED)?;
+        let profile = profile(window).ok_or(ERR_FAILED)?;
+        // SAFETY: public main-thread WebKit APIs. The block keeps the store alive until WebKit
+        // has called it.
+        unsafe {
+            let Some(store) = named_store(profile, mtm) else {
+                done(true);
+                return Ok(0);
+            };
+            let kinds: Vec<Retained<NSString>> = WKWebsiteDataStore::allWebsiteDataTypes(mtm)
+                .iter()
+                .filter(|kind| what.includes_type(&kind.to_string()))
+                .collect();
+            let done = Cell::new(Some(done));
+            let kept = store.clone();
+            let finished = RcBlock::new(move || {
+                let _store = &kept;
+                if let Some(done) = done.take() {
+                    done(true);
+                }
+            });
+            store.removeDataOfTypes_modifiedSince_completionHandler(
+                &NSSet::from_retained_slice(&kinds),
+                &NSDate::distantPast(),
+                &finished,
+            );
+        }
+        Ok(0)
+    }
+
+    pub fn release(_ticket: u64) {}
+
     /// Builds the `WKWebViewConfiguration` before `WKWebView` initialization so preferences and
     /// the website data store are locked in before any navigation begins.
     pub(super) fn make_configuration(
@@ -461,10 +561,7 @@ mod platform {
         loading: Rc<Cell<bool>>,
     ) -> Result<(WebView, Host), &'static str> {
         let mtm = MainThreadMarker::new().ok_or(ERR_FAILED)?;
-        let profile = crate::app_data::app_root(window.app_handle())
-            .ok()
-            .map(|root| profile_id(&root));
-        let configuration = make_configuration(mtm, profile);
+        let configuration = make_configuration(mtm, profile(window));
         let view = configure_builder(WebViewBuilder::new(), committed, loading)
             .with_webview_configuration(configuration)
             .with_bounds(bounds.rect())
@@ -522,7 +619,7 @@ mod platform {
     }
 
     /// Read from `WKWebView` itself: `wry::WebView::url` panics while there is no address yet.
-    pub fn facts(view: &WebView, _loading: bool) -> (Option<String>, bool, bool) {
+    pub fn facts(view: &WebView, _loading: bool) -> Facts {
         let native = view.webview();
         // SAFETY: plain `WKWebView` properties, read on the main thread.
         unsafe {
@@ -531,7 +628,13 @@ mod platform {
                 url.and_then(|url| msg_send![&*url, absoluteString]);
             let loading: bool = msg_send![&*native, isLoading];
             let can_go_back: bool = msg_send![&*native, canGoBack];
-            (address.map(|a| a.to_string()), loading, can_go_back)
+            let title: Option<Retained<NSString>> = msg_send![&*native, title];
+            Facts {
+                address: address.map(|a| a.to_string()),
+                title: title.map(|t| t.to_string()).unwrap_or_default(),
+                loading,
+                can_go_back,
+            }
         }
     }
 }
@@ -539,12 +642,21 @@ mod platform {
 #[cfg(target_os = "windows")]
 mod platform {
     use std::cell::{Cell, RefCell};
+    use std::collections::HashMap;
     use std::num::NonZeroIsize;
     use std::path::PathBuf;
     use std::rc::Rc;
 
-    use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2;
-    use webview2_com::{NavigationStartingEventHandler, NewWindowRequestedEventHandler};
+    use webview2_com::Microsoft::Web::WebView2::Win32::{
+        ICoreWebView2, ICoreWebView2Profile2, ICoreWebView2_13, COREWEBVIEW2_BROWSING_DATA_KINDS,
+        COREWEBVIEW2_BROWSING_DATA_KINDS_ALL_PROFILE, COREWEBVIEW2_BROWSING_DATA_KINDS_ALL_SITE,
+        COREWEBVIEW2_BROWSING_DATA_KINDS_CACHE_STORAGE,
+        COREWEBVIEW2_BROWSING_DATA_KINDS_DISK_CACHE,
+    };
+    use webview2_com::{
+        ClearBrowsingDataCompletedHandler, NavigationStartingEventHandler,
+        NewWindowRequestedEventHandler,
+    };
     use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, WPARAM};
     use windows::Win32::Graphics::Gdi::HBRUSH;
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -557,7 +669,7 @@ mod platform {
         WINDOW_EX_STYLE, WM_SETFOCUS, WNDCLASSEXW, WS_CHILD, WS_CLIPCHILDREN, WS_CLIPSIBLINGS,
         WS_VISIBLE,
     };
-    use windows_core::{w, BOOL, PCWSTR, PWSTR};
+    use windows_core::{w, Interface, BOOL, PCWSTR, PWSTR};
     use wry::raw_window_handle::{
         HandleError, HasWindowHandle, RawWindowHandle, Win32WindowHandle, WindowHandle,
     };
@@ -565,7 +677,10 @@ mod platform {
 
     use tauri::Manager;
 
-    use super::{allowed_navigation, configure_builder, handle_popup, Bounds, ERR_FAILED};
+    use super::{
+        allowed_navigation, configure_builder, handle_popup, Bounds, Cleared, Facts, WebData,
+        ERR_FAILED,
+    };
 
     /// Keep Edge's mini-menus off (as wry does) while leaving `msSmartScreenProtection` enabled
     /// for untrusted remote pages. Requires our own `WebContext` data directory so WebView2 does
@@ -574,6 +689,9 @@ mod platform {
 
     thread_local! {
         static WEB_CONTEXT: RefCell<Option<WebContext>> = const { RefCell::new(None) };
+        /// Hidden views whose profile is being cleared, the view before its container.
+        static CLEARING: RefCell<HashMap<u64, (WebView, Host)>> = RefCell::new(HashMap::new());
+        static NEXT_TICKET: Cell<u64> = const { Cell::new(0) };
     }
 
     fn hwnd_scale(hwnd: HWND) -> f64 {
@@ -792,20 +910,23 @@ mod platform {
         Ok(())
     }
 
-    pub fn create(
+    /// WebView2 keeps the profile of web tabs here; its own folder, apart from the application's.
+    fn data_dir(window: &tauri::WebviewWindow) -> Result<PathBuf, &'static str> {
+        Ok(crate::app_data::app_root(window.app_handle())
+            .map_err(|_| ERR_FAILED)?
+            .join("web-view"))
+    }
+
+    /// A view on the web tabs' profile, in a container of its own.
+    fn build(
         window: &tauri::WebviewWindow,
-        address: &str,
         bounds: Bounds,
         visible: bool,
-        page_visible: Rc<Cell<bool>>,
         committed: Rc<Cell<bool>>,
         loading: Rc<Cell<bool>>,
-    ) -> Result<(WebView, Host), &'static str> {
+    ) -> Result<(WebView, ContainerWindow), &'static str> {
         let parent = main_hwnd(window)?;
-        // WebView2 keeps its profile here; its own folder, apart from the application's.
-        let data_dir = crate::app_data::app_root(window.app_handle())
-            .map_err(|_| ERR_FAILED)?
-            .join("web-view");
+        let data_dir = data_dir(window)?;
         let container = ContainerWindow::create(parent, bounds, visible)?;
         let view = WEB_CONTEXT
             .with_borrow_mut(|slot| {
@@ -826,6 +947,85 @@ mod platform {
                 tracing::warn!(event = "web_view_create_failed", error = %error);
                 ERR_FAILED
             })?;
+        Ok((view, container))
+    }
+
+    pub fn has_data(window: &tauri::WebviewWindow) -> bool {
+        data_dir(window).is_ok_and(|dir| dir.exists())
+    }
+
+    /// WebView2 clears a profile through a view of it, so a hidden one is made for the time of
+    /// the call; it works with no tab open. `release` destroys it, never from its own callback.
+    pub fn clear_data(
+        window: &tauri::WebviewWindow,
+        what: WebData,
+        done: Cleared,
+    ) -> Result<u64, &'static str> {
+        if !has_data(window) {
+            done(true);
+            return Ok(0);
+        }
+        let nowhere = Bounds {
+            x: 0.0,
+            y: 0.0,
+            width: 1.0,
+            height: 1.0,
+        };
+        let (view, container) = build(window, nowhere, false, Rc::default(), Rc::default())?;
+        let kinds = match what {
+            WebData::SiteData => COREWEBVIEW2_BROWSING_DATA_KINDS_ALL_SITE,
+            WebData::Cache => COREWEBVIEW2_BROWSING_DATA_KINDS(
+                COREWEBVIEW2_BROWSING_DATA_KINDS_DISK_CACHE.0
+                    | COREWEBVIEW2_BROWSING_DATA_KINDS_CACHE_STORAGE.0,
+            ),
+            WebData::All => COREWEBVIEW2_BROWSING_DATA_KINDS_ALL_PROFILE,
+        };
+        start_clearing(&view, kinds, done).map_err(|error| {
+            tracing::warn!(event = "web_view_clear_failed", error = %error);
+            ERR_FAILED
+        })?;
+        let ticket = NEXT_TICKET.with(|next| {
+            next.set(next.get() + 1);
+            next.get()
+        });
+        CLEARING.with_borrow_mut(|clearing| clearing.insert(ticket, (view, Host { container })));
+        Ok(ticket)
+    }
+
+    fn start_clearing(
+        view: &WebView,
+        kinds: COREWEBVIEW2_BROWSING_DATA_KINDS,
+        done: Cleared,
+    ) -> windows_core::Result<()> {
+        // SAFETY: COM calls on the profile of a live view, on the main thread.
+        unsafe {
+            let profile: ICoreWebView2Profile2 =
+                core(view)?.cast::<ICoreWebView2_13>()?.Profile()?.cast()?;
+            profile.ClearBrowsingData(
+                kinds,
+                &ClearBrowsingDataCompletedHandler::create(Box::new(move |result| {
+                    done(result.is_ok());
+                    Ok(())
+                })),
+            )
+        }
+    }
+
+    pub fn release(ticket: u64) {
+        let finished = CLEARING.with_borrow_mut(|clearing| clearing.remove(&ticket));
+        drop(finished);
+    }
+
+    pub fn create(
+        window: &tauri::WebviewWindow,
+        address: &str,
+        bounds: Bounds,
+        visible: bool,
+        page_visible: Rc<Cell<bool>>,
+        committed: Rc<Cell<bool>>,
+        loading: Rc<Cell<bool>>,
+    ) -> Result<(WebView, Host), &'static str> {
+        let (view, container) = build(window, bounds, visible, committed, loading)?;
         if let Err(error) = attach_security_handlers(&view, page_visible) {
             tracing::warn!(event = "web_view_create_failed", error = %error);
             drop(view);
@@ -869,13 +1069,26 @@ mod platform {
         Ok(())
     }
 
-    pub fn facts(view: &WebView, loading: bool) -> (Option<String>, bool, bool) {
+    pub fn facts(view: &WebView, loading: bool) -> Facts {
         let mut can_go_back = BOOL::default();
+        let mut title = String::new();
         if let Ok(core) = core(view) {
-            // SAFETY: as above; the pointer is to a local.
-            let _ = unsafe { core.CanGoBack(&mut can_go_back) };
+            // SAFETY: as above; the pointers are to locals, and the string is freed by
+            // `take_pwstr`.
+            unsafe {
+                let _ = core.CanGoBack(&mut can_go_back);
+                let mut text = PWSTR::null();
+                if core.DocumentTitle(&mut text).is_ok() {
+                    title = webview2_com::take_pwstr(text);
+                }
+            }
         }
-        (view.url().ok(), loading, can_go_back.as_bool())
+        Facts {
+            address: view.url().ok(),
+            title,
+            loading,
+            can_go_back: can_go_back.as_bool(),
+        }
     }
 }
 

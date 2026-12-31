@@ -24,6 +24,10 @@ export const confirmations = {
   deleteVersion: () => ask("deleteVersion", {}, true),
   cleanHistory: (params: { count: number; size: string }) => ask("cleanHistory", params, true),
   clearHistory: (params: { count: number; size: string }) => ask("clearHistory", params, true),
+  // What web tabs keep on this computer
+  clearWebSiteData: () => ask("clearWebSiteData", {}, true),
+  clearWebCache: () => ask("clearWebCache"),
+  clearWebHistory: () => ask("clearWebHistory", {}, true),
   // Archive, themes, settings, debugging
   deleteArchived: (params: { name: string }) => ask("deleteArchived", params, true),
   deleteStagingRecovery: (params: { name: string }) => ask("deleteStagingRecovery", params, true),

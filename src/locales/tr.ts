@@ -341,6 +341,8 @@ export const tr = {
           workspaces: "çalışma alanı listesi",
           noticeJournal: "bildirim günlüğü",
           cliConfig: "CLI kasa seçimi",
+          browserHistory: "tarama geçmişi",
+          browserData: "web sekmesi çerezleri ve önbelleği",
           logs: "hata ayıklama günlükleri",
           syncConnection: "eşitleme bağlantısı",
           syncKeychain: "sistem anahtar zincirindeki eşitleme anahtarları",
@@ -927,6 +929,22 @@ export const tr = {
     },
   },
   confirmations: {
+    clearWebSiteData: {
+      title: "Çerezler ve site verileri temizlensin mi?",
+      description:
+        "Web sekmeleri sitelerden çıkış yapar ve sakladıklarını unutur. Notlarınıza dokunulmaz.",
+      confirm: "Çerezleri ve verileri temizle",
+    },
+    clearWebCache: {
+      title: "Web önbelleği temizlensin mi?",
+      description: "Sayfalar yeniden ağdan yüklenir. Oturumlarınız açık kalır.",
+      confirm: "Önbelleği temizle",
+    },
+    clearWebHistory: {
+      title: "Tarama geçmişi temizlensin mi?",
+      description: "Ziyaret edilen sayfaların listesi bu bilgisayardan silinir.",
+      confirm: "Geçmişi temizle",
+    },
     removePlugin: {
       title: "“{{name}}” eklentisi kaldırılsın mı?",
       description: "Dosyalarınız kasada kalır ve eklentiyi yeniden yüklediğinizde tekrar görünür.",
@@ -985,7 +1003,7 @@ export const tr = {
       description:
         "Amby, kasalarınızın dışındaki yerel verileri silip yeni kurulmuş gibi yeniden başlatılacak:",
       alwaysSettings:
-        "Ayarlar ve tercihler, çalışma alanı listesi, pencere durumu, bildirim günlüğü, günlükler ve CLI kasa seçimi.",
+        "Ayarlar ve tercihler, çalışma alanı listesi, pencere durumu, bildirim günlüğü, günlükler ve CLI kasa seçimi; tarama geçmişi, web sekmelerinin çerezleri ve önbelleği.",
       alwaysIntegrations:
         "PATH üzerindeki amby komutu ve MCP istemcilerindeki Amby kayıtları (Claude Code, Codex, Cursor, Antigravity).",
       syncLabel: "Bu cihazdaki eşitleme hesabı",
@@ -4926,6 +4944,27 @@ export const tr = {
     },
   },
   webTab: {
+    settings: {
+      searchEngine: "Arama motoru",
+      searchEngineHint: "Arama penceresindeki “Tarayıcıda ara” bunu kullanır.",
+      siteData: "Çerezler ve site verileri",
+      siteDataHint:
+        "Oturum açmalar ve sitelerin web sekmeleri için bu bilgisayarda sakladığı her şey.",
+      clearSiteData: "Çerezleri ve site verilerini temizle",
+      cache: "Önbellek",
+      cacheHint: "Siteler daha hızlı yüklensin diye tutulan sayfa ve resim kopyaları.",
+      clearCache: "Önbelleği temizle",
+      cleared: "Temizlendi",
+      clearFailed: "Temizlenemedi. Yeniden deneyin.",
+      recordHistory: "Tarama geçmişini kaydet",
+      recordHistoryHint: "Yalnızca bu bilgisayarda tutulur: kasanıza yazılmaz, eşitlenmez.",
+      history: "Geçmiş",
+      historyEmpty: "Henüz ziyaret edilen sayfa yok.",
+      clearHistory: "Geçmişi temizle",
+      removeEntry: "“{{title}}” sayfasını geçmişten kaldır",
+      historyFailed: "Geçmiş okunamadı. Temizlemek yeni bir geçmiş başlatır.",
+      saveFailed: "Değişiklik kaydedilmedi. Yeniden deneyin.",
+    },
     tab: "Web sayfası",
     address: "Adres",
     addressPlaceholder: "Web adresi girin",

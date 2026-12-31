@@ -29,6 +29,41 @@ impl SecretStore for SharedSecrets {
     }
 }
 
+#[test]
+fn browsing_history_and_web_data_are_always_removed() {
+    let base = temp_dir("web");
+    let (app_root, log_dir) = seed_full_app_root(&base);
+    write_file(&app_root.join("web-history.json"), "{}");
+    let (mut deps, _) = FakeDeps::new(&app_root);
+    let options = StartOverOptions {
+        remove_sync_account: false,
+        remove_ai_connections: false,
+        remove_ai_chat_history: false,
+        remove_pre_sync_backups: false,
+    };
+    // A test profile has a web store of its own, so it is cleared there too.
+    let report = execute_in_roots(&app_root, &log_dir, true, None, &options, &deps);
+    assert!(!app_root.join("web-history.json").exists());
+    assert_eq!(*deps.web_cleared.lock().unwrap(), 1);
+    assert_eq!(
+        item_status(&report, StartOverItemKind::BrowserHistory),
+        StartOverItemStatus::Removed
+    );
+    assert_eq!(
+        item_status(&report, StartOverItemKind::BrowserData),
+        StartOverItemStatus::Removed
+    );
+
+    deps.fail_web_data = true;
+    let report = execute_in_roots(&app_root, &log_dir, false, None, &options, &deps);
+    assert!(report.had_failures);
+    assert_eq!(
+        item_status(&report, StartOverItemKind::BrowserData),
+        StartOverItemStatus::Failed
+    );
+    let _ = fs::remove_dir_all(base);
+}
+
 fn temp_dir(label: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("amby-start-over-{label}-{}", Ulid::generate()));
     fs::create_dir_all(&dir).unwrap();
@@ -56,6 +91,8 @@ struct FakeDeps {
     mcp_connected: HashSet<McpClient>,
     fail_mcp: HashSet<McpClient>,
     mcp_disconnected: Mutex<Vec<McpClient>>,
+    web_cleared: Mutex<usize>,
+    fail_web_data: bool,
 }
 
 impl FakeDeps {
@@ -80,6 +117,8 @@ impl FakeDeps {
                 mcp_connected: HashSet::from([McpClient::ClaudeCode, McpClient::Cursor]),
                 fail_mcp: HashSet::new(),
                 mcp_disconnected: Mutex::new(Vec::new()),
+                web_cleared: Mutex::new(0),
+                fail_web_data: false,
             },
             raw_secrets,
         )
@@ -87,6 +126,15 @@ impl FakeDeps {
 }
 
 impl StartOverDeps for FakeDeps {
+    fn clear_web_data(&self) -> Result<bool, ()> {
+        *self.web_cleared.lock().unwrap() += 1;
+        if self.fail_web_data {
+            Err(())
+        } else {
+            Ok(true)
+        }
+    }
+
     fn clear_sync_keychain(&self) -> Result<bool, ()> {
         self.global_calls
             .lock()

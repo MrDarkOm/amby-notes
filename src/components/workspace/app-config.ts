@@ -63,6 +63,7 @@ import {
 } from "@/lib/modules"
 import { isPackagedPluginInstall } from "@/lib/modules/package-manager/controls"
 import { findModule } from "./modules"
+import { WEB_SEARCH_ENGINES, type WebSearchEngine } from "./web-tab/web-tab"
 import { sanitizeViewPositions, type ViewPosition } from "./editor/view-position"
 import type { DebugConfig } from "@/lib/debug/types"
 import {
@@ -430,6 +431,8 @@ export interface AppPreferences {
   /** Global switch for unsigned third-party community plugins (Obsidian restricted mode). */
   thirdPartyPluginsEnabled: boolean
   pluginAutoUpdate: boolean
+  /** The engine of "Search in browser" in the search window. */
+  webSearchEngine: WebSearchEngine
   /** Safe mode: every plugin stays installed but none runs. */
   pluginSafeMode: boolean
   pluginDeveloperMode: boolean
@@ -472,6 +475,7 @@ export const DEFAULT_PREFS: AppPreferences = {
   favoritesPanel: false,
   systemContextMenu: false,
   thirdPartyPluginsEnabled: false,
+  webSearchEngine: "google",
   pluginAutoUpdate: false,
   pluginSafeMode: false,
   pluginDeveloperMode: false,
@@ -593,6 +597,11 @@ export function normalizeAppPreferences(
     favoritesPanel: typeof d.favoritesPanel === "boolean" ? d.favoritesPanel : false,
     systemContextMenu: typeof d.systemContextMenu === "boolean" ? d.systemContextMenu : false,
     thirdPartyPluginsEnabled: d.thirdPartyPluginsEnabled === true,
+    webSearchEngine: oneOf<WebSearchEngine>(
+      d.webSearchEngine,
+      WEB_SEARCH_ENGINES.map((engine) => engine.id),
+      DEFAULT_PREFS.webSearchEngine,
+    ),
     pluginAutoUpdate: d.pluginAutoUpdate === true,
     pluginSafeMode: d.pluginSafeMode === true,
     pluginDeveloperMode: d.pluginDeveloperMode === true,

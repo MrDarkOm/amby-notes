@@ -353,6 +353,8 @@ export const fr = {
           workspaces: "liste des espaces de travail",
           noticeJournal: "journal des notifications",
           cliConfig: "coffre sélectionné pour la CLI",
+          browserHistory: "historique de navigation",
+          browserData: "cookies et cache des onglets web",
           logs: "journaux de débogage",
           syncConnection: "connexion de synchronisation",
           syncKeychain: "clés de synchronisation dans le trousseau système",
@@ -950,6 +952,22 @@ export const fr = {
     },
   },
   confirmations: {
+    clearWebSiteData: {
+      title: "Effacer les cookies et données des sites ?",
+      description:
+        "Les onglets web seront déconnectés des sites et oublieront ce qu’ils ont conservé. Vos notes ne changent pas.",
+      confirm: "Effacer les cookies et données",
+    },
+    clearWebCache: {
+      title: "Vider le cache web ?",
+      description: "Les pages seront de nouveau chargées depuis le réseau. Vous restez connecté.",
+      confirm: "Vider le cache",
+    },
+    clearWebHistory: {
+      title: "Effacer l’historique de navigation ?",
+      description: "La liste des pages visitées est supprimée de cet ordinateur.",
+      confirm: "Effacer l’historique",
+    },
     removePlugin: {
       title: "Supprimer le plugin « {{name}} » ?",
       description:
@@ -1013,7 +1031,7 @@ export const fr = {
       description:
         "Amby supprimera ses données locales hors de vos coffres et redémarrera comme après une nouvelle installation :",
       alwaysSettings:
-        "Réglages et préférences, liste des espaces de travail, état des fenêtres, journal des notifications, journaux et choix du coffre pour la CLI.",
+        "Réglages et préférences, liste des espaces de travail, état des fenêtres, journal des notifications, journaux et choix du coffre pour la CLI ; historique de navigation, cookies et cache des onglets web.",
       alwaysIntegrations:
         "La commande amby dans le PATH et les entrées Amby dans les clients MCP (Claude Code, Codex, Cursor, Antigravity).",
       syncLabel: "Compte de synchronisation sur cet appareil",
@@ -5082,6 +5100,29 @@ export const fr = {
     },
   },
   webTab: {
+    settings: {
+      searchEngine: "Moteur de recherche",
+      searchEngineHint:
+        "Utilisé par « Rechercher dans le navigateur » dans la fenêtre de recherche.",
+      siteData: "Cookies et données des sites",
+      siteDataHint:
+        "Les connexions et tout ce que les sites conservent sur cet ordinateur pour les onglets web.",
+      clearSiteData: "Effacer les cookies et données des sites",
+      cache: "Cache",
+      cacheHint: "Copies de pages et d’images pour charger les sites plus vite.",
+      clearCache: "Vider le cache",
+      cleared: "Effacé",
+      clearFailed: "Impossible d’effacer. Réessayez.",
+      recordHistory: "Enregistrer l’historique de navigation",
+      recordHistoryHint:
+        "Conservé sur cet ordinateur uniquement : jamais dans votre coffre, jamais synchronisé.",
+      history: "Historique",
+      historyEmpty: "Aucune page visitée pour l’instant.",
+      clearHistory: "Effacer l’historique",
+      removeEntry: "Retirer « {{title}} » de l’historique",
+      historyFailed: "L’historique n’a pas pu être lu. L’effacer en commence un nouveau.",
+      saveFailed: "La modification n’a pas été enregistrée. Réessayez.",
+    },
     tab: "Page web",
     address: "Adresse",
     addressPlaceholder: "Saisir une adresse web",

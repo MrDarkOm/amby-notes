@@ -328,6 +328,8 @@ export const zhCN = {
           workspaces: "工作区列表",
           noticeJournal: "通知日志",
           cliConfig: "CLI 库选择",
+          browserHistory: "浏览历史",
+          browserData: "网页标签页的 Cookie 和缓存",
           logs: "调试日志",
           syncConnection: "同步连接",
           syncKeychain: "系统钥匙串中的同步密钥",
@@ -878,6 +880,21 @@ export const zhCN = {
     },
   },
   confirmations: {
+    clearWebSiteData: {
+      title: "清除 Cookie 和网站数据？",
+      description: "网页标签页会退出各网站的登录并忘记已保存的内容。笔记不受影响。",
+      confirm: "清除 Cookie 和数据",
+    },
+    clearWebCache: {
+      title: "清除网页缓存？",
+      description: "网页将重新从网络加载。登录状态保留。",
+      confirm: "清除缓存",
+    },
+    clearWebHistory: {
+      title: "清除浏览历史？",
+      description: "访问过的网页列表将从此电脑删除。",
+      confirm: "清除历史记录",
+    },
     removePlugin: {
       title: "移除插件“{{name}}”？",
       description: "文件会保留在库中，重新安装插件后会再次显示。",
@@ -934,7 +951,8 @@ export const zhCN = {
     startOver: {
       title: "重新开始？",
       description: "Amby 会删除库之外的本地数据，然后像全新安装一样重启：",
-      alwaysSettings: "设置与偏好、工作区列表、窗口状态、通知日志、运行日志和 CLI 库选择。",
+      alwaysSettings:
+        "设置与偏好、工作区列表、窗口状态、通知日志、运行日志和 CLI 库选择；浏览历史、网页标签页的 Cookie 和缓存。",
       alwaysIntegrations:
         "PATH 中的 amby 命令，以及 MCP 客户端（Claude Code、Codex、Cursor、Antigravity）中的 Amby 条目。",
       syncLabel: "此设备上的同步账号",
@@ -4686,6 +4704,26 @@ export const zhCN = {
     },
   },
   webTab: {
+    settings: {
+      searchEngine: "搜索引擎",
+      searchEngineHint: "搜索窗口中的“在浏览器中搜索”使用此引擎。",
+      siteData: "Cookie 和网站数据",
+      siteDataHint: "登录状态以及网站为网页标签页保存在此电脑上的所有内容。",
+      clearSiteData: "清除 Cookie 和网站数据",
+      cache: "缓存",
+      cacheHint: "为加快网站加载而保存的网页和图片副本。",
+      clearCache: "清除缓存",
+      cleared: "已清除",
+      clearFailed: "无法清除。请重试。",
+      recordHistory: "保存浏览历史",
+      recordHistoryHint: "仅保存在此电脑上：不写入库，也不同步。",
+      history: "历史记录",
+      historyEmpty: "还没有访问过的网页。",
+      clearHistory: "清除历史记录",
+      removeEntry: "从历史记录中移除“{{title}}”",
+      historyFailed: "无法读取历史记录。清除后将重新开始记录。",
+      saveFailed: "更改未保存。请重试。",
+    },
     tab: "网页",
     address: "地址",
     addressPlaceholder: "输入网址",

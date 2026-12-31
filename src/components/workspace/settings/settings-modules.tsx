@@ -39,6 +39,7 @@ import { onWorkspaceConfigChanged } from "../workspace-config-events"
 import { useOverlaysStore } from "../use-overlays-store"
 import { useSettingsStore } from "../use-settings-store"
 import { DailyModuleSettings, TemplatesModuleSettings } from "../note-modules/note-modules-settings"
+import { BrowserModuleSettings } from "../web-tab/web-tab-settings"
 import { Row } from "./settings-common"
 import { AmbySelect } from "@/components/ui/amby-select"
 import type { Preset } from "../presets"
@@ -841,6 +842,8 @@ export function ModulesTab({
               <TemplatesModuleSettings />
             ) : selected.id === "daily" ? (
               <DailyModuleSettings />
+            ) : selected.id === "browser" ? (
+              <BrowserModuleSettings />
             ) : (
               <ModuleMessage
                 title={t("settings.modules.readyTitle")}

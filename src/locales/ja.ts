@@ -344,6 +344,8 @@ export const ja = {
           workspaces: "ワークスペースの一覧",
           noticeJournal: "お知らせ履歴",
           cliConfig: "CLI のボールト選択",
+          browserHistory: "閲覧履歴",
+          browserData: "ウェブタブの Cookie とキャッシュ",
           logs: "デバッグログ",
           syncConnection: "同期接続",
           syncKeychain: "OS のキーチェーンにある同期キー",
@@ -937,6 +939,22 @@ export const ja = {
     },
   },
   confirmations: {
+    clearWebSiteData: {
+      title: "Cookie とサイトデータを消去しますか？",
+      description:
+        "ウェブタブはサイトからログアウトし、保存内容を忘れます。ノートは変更されません。",
+      confirm: "Cookie とデータを消去",
+    },
+    clearWebCache: {
+      title: "ウェブキャッシュを消去しますか？",
+      description: "ページはネットワークから読み込み直されます。ログイン状態は保たれます。",
+      confirm: "キャッシュを消去",
+    },
+    clearWebHistory: {
+      title: "閲覧履歴を消去しますか？",
+      description: "閲覧したページの一覧がこのコンピューターから削除されます。",
+      confirm: "履歴を消去",
+    },
     removePlugin: {
       title: "プラグイン「{{name}}」を削除しますか？",
       description: "ファイルはボールトに残り、プラグインを再インストールすると再び表示されます。",
@@ -995,7 +1013,7 @@ export const ja = {
       description:
         "Amby はボールトの外にあるローカルデータを削除し、新規インストール時の状態で再起動します。",
       alwaysSettings:
-        "設定、ワークスペースの一覧、ウィンドウの状態、お知らせ履歴、ログ、CLI のボールト選択。",
+        "設定、ワークスペースの一覧、ウィンドウの状態、お知らせ履歴、ログ、CLI のボールト選択。閲覧履歴、ウェブタブの Cookie とキャッシュ。",
       alwaysIntegrations:
         "PATH 上の amby コマンドと MCP クライアント（Claude Code、Codex、Cursor、Antigravity）の Amby エントリ。",
       syncLabel: "このデバイスの同期アカウント",
@@ -4978,6 +4996,28 @@ export const ja = {
     },
   },
   webTab: {
+    settings: {
+      searchEngine: "検索エンジン",
+      searchEngineHint: "検索ウィンドウの「ブラウザーで検索」で使用します。",
+      siteData: "Cookie とサイトデータ",
+      siteDataHint:
+        "ログイン状態など、ウェブタブ用にサイトがこのコンピューターに保存するものです。",
+      clearSiteData: "Cookie とサイトデータを消去",
+      cache: "キャッシュ",
+      cacheHint: "サイトを速く表示するために保存されるページと画像の複製です。",
+      clearCache: "キャッシュを消去",
+      cleared: "消去しました",
+      clearFailed: "消去できませんでした。もう一度お試しください。",
+      recordHistory: "閲覧履歴を保存",
+      recordHistoryHint:
+        "このコンピューターにのみ保存されます。ボールトには入らず、同期もされません。",
+      history: "履歴",
+      historyEmpty: "閲覧したページはまだありません。",
+      clearHistory: "履歴を消去",
+      removeEntry: "「{{title}}」を履歴から削除",
+      historyFailed: "履歴を読み込めませんでした。消去すると新しい履歴が始まります。",
+      saveFailed: "変更は保存されませんでした。もう一度お試しください。",
+    },
     tab: "ウェブページ",
     address: "アドレス",
     addressPlaceholder: "ウェブアドレスを入力",

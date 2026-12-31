@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import i18n from "@/lib/i18n"
+import { useSettingsStore } from "./use-settings-store"
 import { SidebarSearch } from "./sidebar-search"
 import type { TreeItem } from "./sidebar-tree"
 
@@ -168,6 +169,21 @@ describe("SidebarSearch web search row", () => {
       />,
     )
   const searched = (text: string) => `https://www.google.com/search?q=${encodeURIComponent(text)}`
+
+  it.each([
+    ["duckduckgo", "https://duckduckgo.com/?q=a%20%26%20b"],
+    ["bing", "https://www.bing.com/search?q=a%20%26%20b"],
+  ] as const)("searches with the chosen engine, %s", (webSearchEngine, address) => {
+    const before = useSettingsStore.getState().prefs
+    useSettingsStore.setState({ prefs: { ...before, webSearchEngine } })
+    const onOpenAddress = vi.fn()
+    show(onOpenAddress)
+    const input = screen.getByRole("combobox")
+    fireEvent.change(input, { target: { value: "a & b" } })
+    fireEvent.keyDown(input, { key: "Enter" })
+    expect(onOpenAddress).toHaveBeenCalledWith(address)
+    useSettingsStore.setState({ prefs: before })
+  })
 
   it("offers to search the web for any query, and Enter does so when nothing is found", () => {
     const onOpenAddress = vi.fn()

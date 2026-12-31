@@ -95,10 +95,11 @@ keyring-core = "1"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 security-framework = "3.7"
+block2 = "0.6"
 objc2 = "0.6"
 objc2-app-kit = { version = "0.3", default-features = false, features = ["NSApplication", "NSImage", "NSWorkspace"] }
-objc2-foundation = { version = "0.3", default-features = false, features = ["NSBundle", "NSData", "NSError", "NSFileManager", "NSString", "NSURL", "NSUUID"] }
-objc2-web-kit = { version = "0.3", default-features = false, features = ["WKPreferences", "WKWebViewConfiguration", "WKWebsiteDataStore"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["NSBundle", "NSData", "NSDate", "NSEnumerator", "NSError", "NSFileManager", "NSSet", "NSString", "NSURL", "NSUUID"] }
+objc2-web-kit = { version = "0.3", default-features = false, features = ["block2", "WKPreferences", "WKWebViewConfiguration", "WKWebsiteDataStore"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 webview2-com = "0.39"

@@ -351,6 +351,8 @@ export const de = {
           workspaces: "Liste der Arbeitsbereiche",
           noticeJournal: "Hinweisverlauf",
           cliConfig: "Vault-Auswahl für die CLI",
+          browserHistory: "Browserverlauf",
+          browserData: "Cookies und Cache der Web-Tabs",
           logs: "Debug-Protokolle",
           syncConnection: "Synchronisierungsverbindung",
           syncKeychain: "Synchronisierungsschlüssel im System-Schlüsselbund",
@@ -952,6 +954,22 @@ export const de = {
     },
   },
   confirmations: {
+    clearWebSiteData: {
+      title: "Cookies und Websitedaten löschen?",
+      description:
+        "Web-Tabs werden auf Websites abgemeldet und vergessen Gespeichertes. Ihre Notizen bleiben unverändert.",
+      confirm: "Cookies und Daten löschen",
+    },
+    clearWebCache: {
+      title: "Web-Cache leeren?",
+      description: "Seiten werden wieder aus dem Netz geladen. Sie bleiben angemeldet.",
+      confirm: "Cache leeren",
+    },
+    clearWebHistory: {
+      title: "Browserverlauf löschen?",
+      description: "Die Liste der besuchten Seiten wird von diesem Computer gelöscht.",
+      confirm: "Verlauf löschen",
+    },
     removePlugin: {
       title: "Plugin „{{name}}“ entfernen?",
       description:
@@ -1016,7 +1034,7 @@ export const de = {
       description:
         "Amby entfernt seine lokalen Daten außerhalb Ihrer Vaults und startet wie frisch installiert neu:",
       alwaysSettings:
-        "Einstellungen und Präferenzen, Arbeitsbereichsliste, Fensterzustand, Hinweisverlauf, Protokolle und CLI-Vault-Auswahl.",
+        "Einstellungen und Präferenzen, Arbeitsbereichsliste, Fensterzustand, Hinweisverlauf, Protokolle und CLI-Vault-Auswahl; Browserverlauf, Cookies und Cache der Web-Tabs.",
       alwaysIntegrations:
         "Der Befehl amby im PATH und Amby-Einträge in MCP-Clients (Claude Code, Codex, Cursor, Antigravity).",
       syncLabel: "Synchronisierungskonto auf diesem Gerät",
@@ -5110,6 +5128,27 @@ export const de = {
     },
   },
   webTab: {
+    settings: {
+      searchEngine: "Suchmaschine",
+      searchEngineHint: "Wird von „Im Browser suchen“ im Suchfenster verwendet.",
+      siteData: "Cookies und Websitedaten",
+      siteDataHint:
+        "Anmeldungen und alles, was Websites für Web-Tabs auf diesem Computer speichern.",
+      clearSiteData: "Cookies und Websitedaten löschen",
+      cache: "Cache",
+      cacheHint: "Kopien von Seiten und Bildern, damit Websites schneller laden.",
+      clearCache: "Cache leeren",
+      cleared: "Gelöscht",
+      clearFailed: "Löschen nicht möglich. Versuchen Sie es erneut.",
+      recordHistory: "Browserverlauf speichern",
+      recordHistoryHint: "Bleibt nur auf diesem Computer: nie in Ihrem Vault, nie synchronisiert.",
+      history: "Verlauf",
+      historyEmpty: "Noch keine besuchten Seiten.",
+      clearHistory: "Verlauf löschen",
+      removeEntry: "„{{title}}“ aus dem Verlauf entfernen",
+      historyFailed: "Der Verlauf konnte nicht gelesen werden. Beim Löschen beginnt ein neuer.",
+      saveFailed: "Die Änderung wurde nicht gespeichert. Versuchen Sie es erneut.",
+    },
     tab: "Webseite",
     address: "Adresse",
     addressPlaceholder: "Webadresse eingeben",

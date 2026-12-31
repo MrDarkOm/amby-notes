@@ -352,6 +352,8 @@ export const es = {
           workspaces: "lista de espacios de trabajo",
           noticeJournal: "registro de avisos",
           cliConfig: "bóveda elegida para la CLI",
+          browserHistory: "historial de navegación",
+          browserData: "cookies y caché de las pestañas web",
           logs: "registros de depuración",
           syncConnection: "conexión de sincronización",
           syncKeychain: "claves de sincronización en el llavero del sistema",
@@ -947,6 +949,23 @@ export const es = {
     },
   },
   confirmations: {
+    clearWebSiteData: {
+      title: "¿Borrar cookies y datos de sitios?",
+      description:
+        "Las pestañas web cerrarán sesión en los sitios y olvidarán lo guardado. Tus notas no cambian.",
+      confirm: "Borrar cookies y datos",
+    },
+    clearWebCache: {
+      title: "¿Vaciar la caché web?",
+      description:
+        "Las páginas se cargarán de nuevo desde la red. Seguirás con la sesión iniciada.",
+      confirm: "Vaciar caché",
+    },
+    clearWebHistory: {
+      title: "¿Borrar el historial de navegación?",
+      description: "La lista de páginas visitadas se elimina de este equipo.",
+      confirm: "Borrar historial",
+    },
     removePlugin: {
       title: "¿Eliminar el complemento «{{name}}»?",
       description:
@@ -1007,7 +1026,7 @@ export const es = {
       description:
         "Amby borrará sus datos locales fuera de tus bóvedas y se reiniciará como recién instalado:",
       alwaysSettings:
-        "Ajustes y preferencias, lista de espacios de trabajo, estado de las ventanas, registro de avisos, registros y selección de bóveda para la CLI.",
+        "Ajustes y preferencias, lista de espacios de trabajo, estado de las ventanas, registro de avisos, registros y selección de bóveda para la CLI; historial de navegación, cookies y caché de las pestañas web.",
       alwaysIntegrations:
         "El comando amby en PATH y las entradas de Amby en clientes de MCP (Claude Code, Codex, Cursor, Antigravity).",
       syncLabel: "Cuenta de sincronización en este dispositivo",
@@ -5045,6 +5064,27 @@ export const es = {
     },
   },
   webTab: {
+    settings: {
+      searchEngine: "Motor de búsqueda",
+      searchEngineHint: "Lo usa «Buscar en el navegador» en la ventana de búsqueda.",
+      siteData: "Cookies y datos de sitios",
+      siteDataHint:
+        "Inicios de sesión y todo lo que los sitios guardan en este equipo para las pestañas web.",
+      clearSiteData: "Borrar cookies y datos de sitios",
+      cache: "Caché",
+      cacheHint: "Copias de páginas e imágenes para que los sitios carguen más rápido.",
+      clearCache: "Vaciar caché",
+      cleared: "Borrado",
+      clearFailed: "No se pudo borrar. Inténtalo de nuevo.",
+      recordHistory: "Guardar el historial de navegación",
+      recordHistoryHint: "Se guarda solo en este equipo: nunca en tu bóveda ni se sincroniza.",
+      history: "Historial",
+      historyEmpty: "Aún no hay páginas visitadas.",
+      clearHistory: "Borrar historial",
+      removeEntry: "Quitar «{{title}}» del historial",
+      historyFailed: "No se pudo leer el historial. Al borrarlo se empieza uno nuevo.",
+      saveFailed: "El cambio no se guardó. Inténtalo de nuevo.",
+    },
     tab: "Página web",
     address: "Dirección",
     addressPlaceholder: "Introduce una dirección web",

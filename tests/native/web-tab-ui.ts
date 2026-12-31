@@ -4,7 +4,7 @@ import "../../src/main"
 import { emit, listen } from "@tauri-apps/api/event"
 import i18n from "@/lib/i18n"
 import { readFile, writeFile } from "@/lib/storage"
-import { openWebView } from "@/lib/storage/web-view"
+import { clearWebData, listWebHistory, openWebView } from "@/lib/storage/web-view"
 import { useVaultStore } from "@/components/workspace/use-vault-store"
 import { useTabsStore } from "@/components/workspace/use-tabs-store"
 import { useWebTabStore } from "../../src/components/workspace/web-tab/web-tab-store"
@@ -275,7 +275,7 @@ async function scenario() {
     first.mainIsWebviewWindow && first.quitPlan === 'CloseWindows(["main"])',
     first,
   )
-  check("page store is not persistent", view.persistentStore === false, view)
+  check("page store is persistent and its own", view.persistentStore === true, view)
   await mark("page-open")
   await mark("memory-1-page")
 
@@ -686,6 +686,55 @@ async function scenario() {
     await until("none", async () => Object.keys((await facts()).pages).length === 0),
   )
   await mark("memory-closed")
+
+  // ── History, and clearing with no tab open ───────────────────────────────────
+  const visited = (await listWebHistory()).entries
+  check(
+    "visited pages are recorded with their titles",
+    visited.some((e) => e.address === `${origin}/second` && e.title === "Second page") &&
+      visited.some((e) => e.title === "Heavy /heavy?5"),
+    visited.map((e) => [e.address, e.title]),
+  )
+  useOverlaysStore.getState().openSettings({ section: "modules", moduleId: "browser" })
+  await sleep(1500)
+  await mark("browser-settings")
+  useOverlaysStore.getState().setSettingsOpen(false)
+  await sleep(500)
+  const stored = async () => {
+    await openWebTab(`${origin}/`)
+    const opened = tabKey()
+    await until(
+      "loaded",
+      async () => (await run<string>(opened, "document.readyState")) === "complete",
+    )
+    const value = await run<string>(opened, "document.cookie + '|' + localStorage.getItem('kept')")
+    useTabsStore.getState().closeTab(opened)
+    await until("none", async () => Object.keys((await facts()).pages).length === 0)
+    return value
+  }
+  const cleared = (what: "cache" | "siteData") =>
+    clearWebData(what).then(
+      () => "cleared",
+      (error: unknown) => String(error),
+    )
+  const cacheResult = await cleared("cache")
+  const afterCache = await stored()
+  check(
+    "clearing the cache keeps cookies and storage",
+    cacheResult === "cleared" && afterCache === "kept=1|1",
+    { cacheResult, afterCache },
+  )
+  const siteResult = await cleared("siteData")
+  const afterSite = await stored()
+  check(
+    "clearing site data removes cookies and storage",
+    siteResult === "cleared" && afterSite === "|null",
+    { siteResult, afterSite },
+  )
+  check(
+    "clearing the web store keeps the application's own",
+    Boolean(useVaultStore.getState().vault) && Boolean(moduleHost.tabKinds.get("web")),
+  )
 
   // ── Disabling the browser closes its open and pinned tabs ────────────────────
   await openWebTab(`${origin}/`)
