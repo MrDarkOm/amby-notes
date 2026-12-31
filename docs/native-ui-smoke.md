@@ -6,6 +6,9 @@ isolated WebView profile. The opt-in `native-contract` feature is never enabled
 by normal development or production builds. The runner refuses to reuse a path
 without its exact marker. It does not read existing Amby settings or vaults.
 
+The command is for a person: it runs no steps and checks nothing by itself, and it ends only when the
+test window is closed, so an unattended run that stays quiet after startup has not hung.
+
 The command prints the generated profile path. Reopen the same profile with
 `npm run test:native:ui -- "<printed path>"` to test full process restart.
 Generated profiles live under ignored `.release-evidence/` and remain available
@@ -55,7 +58,8 @@ vault) and Redo (the same bytes come back); "Copy instructions for an agent" in
 the page menu (the clipboard must equal what `amby db guide` prints; the run replaces the clipboard of the
 computer); dark; the smallest window (720 × 480, the
 `minWidth` of the main window); search opened from a row of the tree (Escape returns the focus to the row, a choice does not). The script takes a screenshot after each step into
-`<profile>/screens` (needs an unlocked screen; on a locked one it says `NO SHOT` and goes on). Not
+`<profile>/screens` (needs an unlocked screen; on a locked one it says `NO SHOT` and goes on;
+screenshots are taken on macOS only, on Windows the steps and checks run without them). Not
 covered: keyboard-only creation (a page cannot press real keys), focus after Escape (a page cannot press real keys; the
 focus return is checked in `src/components/ui/dialog-focus.test.tsx`), narrower windows than 720.
 

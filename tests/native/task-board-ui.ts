@@ -55,6 +55,14 @@ function type(input: HTMLInputElement, text: string) {
   input.dispatchEvent(new Event("input", { bubbles: true }))
 }
 
+/** A menu button opens on a pointer press or a key, not on `click()`. */
+function openMenu(trigger: HTMLElement) {
+  trigger.focus()
+  trigger.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
+  )
+}
+
 let step = 0
 /** Tells the runner to take a screenshot (and maybe do its part), and waits for its answer. */
 async function shot(name: string) {
@@ -120,7 +128,9 @@ async function scenario() {
         : "To Do|In Progress|Review|Done"),
     `the column names are real words, not ${names.join("|")}`,
   )
-  click(await waitFor("the Create button", () => query('[data-help-target="create"]')))
+  openMenu(
+    await waitFor("the Create button", () => query<HTMLElement>('[data-help-target="create"]')),
+  )
   await waitFor("the Create menu", () => query('[role="menu"] [data-new-item="database"]'))
   await shot("new-dialog")
   click(query('[data-new-item="database"]')!)
@@ -132,7 +142,9 @@ async function scenario() {
   )
   await shot("kind-list")
   click(query('[data-database-kind="taskBoard"]')!)
-  const name = await waitFor("the name field", () => query<HTMLInputElement>("#new-database-name"))
+  const name = await waitFor("the name field", () =>
+    query<HTMLInputElement>("#global-new-database-name"),
+  )
   await waitFor("the board chosen", () => name.value === t("databaseKinds.defaultName"))
   await shot("board-chosen")
   click(query('[role="dialog"] button[type="submit"]')!)
@@ -331,10 +343,7 @@ async function scenario() {
   const trigger = await waitFor("the page menu button", () =>
     query<HTMLElement>(`button[aria-label="${t("docEditor.moreActions")}"]`),
   )
-  trigger.focus()
-  trigger.dispatchEvent(
-    new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
-  )
+  openMenu(trigger)
   const guideItem = await waitFor("the menu item", () =>
     Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(
       (item) => item.textContent?.trim() === t("docEditor.copyAgentGuide"),

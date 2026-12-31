@@ -9,7 +9,8 @@ import { setTimeout } from "node:timers"
 // fixed steps of tests/native/task-board-ui.ts (New -> Database -> Task board, a card, a drag, a
 // change from the command line, dark, the smallest window). The page asks this script to take a
 // screenshot after each step; this script makes the one change from the command line. Nothing is
-// read from a file and run. It needs an unlocked screen for the screenshots.
+// read from a file and run. It needs an unlocked screen for the screenshots, which are taken on
+// macOS only; elsewhere the steps and their checks run without them.
 // Usage: node scripts/run-native-task-board.mjs [en|ru]
 const language = process.argv[2] === "ru" ? "ru" : "en"
 const root = path.resolve(`.release-evidence/native-task-board-${language}-${Date.now()}`)
@@ -98,6 +99,7 @@ function descendants(pid) {
   return children.flatMap((child) => [child, ...descendants(child)])
 }
 function capture(file) {
+  if (process.platform !== "darwin") return false
   // Only processes this script started: the signing wrapper, then the application.
   const pids = [String(app.pid), ...descendants(app.pid)]
   for (const pid of pids) {
@@ -114,6 +116,34 @@ function cli(args) {
     env: { ...process.env, AMBY_APP_DATA_DIR: path.join(root, ".app-data") },
     encoding: "utf8",
   })
+}
+
+function clipboard() {
+  const [command, args] =
+    process.platform === "win32"
+      ? [
+          "powershell",
+          [
+            "-NoProfile",
+            "-Command",
+            "[Console]::OutputEncoding = [Text.Encoding]::UTF8; Get-Clipboard -Raw",
+          ],
+        ]
+      : ["pbpaste", []]
+  const result = spawnSync(command, args, {
+    env: { ...process.env, LC_CTYPE: "UTF-8" },
+    encoding: "utf8",
+  })
+  return result.stdout ?? ""
+}
+// Only the processes this script started. On Windows, ending `cargo` leaves the application open.
+function stopApp() {
+  if (process.platform === "win32") {
+    if (app.exitCode === null) spawnSync("taskkill", ["/pid", String(app.pid), "/t", "/f"])
+    return
+  }
+  spawnSync("pkill", ["-P", String(app.pid)])
+  app.kill()
 }
 
 const outsideRow = path.join(vault, names.folder, "Outside row.md")
@@ -150,9 +180,11 @@ while (!finished && Date.now() < deadline) {
   await new Promise((resolve) => setTimeout(resolve, 400))
   const file = path.join(screens, `${String(state.step).padStart(2, "0")}-${state.name}.png`)
   const shotTaken = capture(file)
-  console.log(
-    `${shotTaken ? "shot" : "NO SHOT (is the screen locked?)"} ${state.step} ${state.name}`,
-  )
+  const noShot =
+    process.platform === "darwin"
+      ? "NO SHOT (is the screen locked?)"
+      : "no screenshot on this system"
+  console.log(`${shotTaken ? "shot" : noShot} ${state.step} ${state.name}`)
   if (state.name === "cli-set") {
     const result = cli([
       "--json",
@@ -184,20 +216,18 @@ while (!finished && Date.now() < deadline) {
   outsideSeen ||= state.name === "outside-row"
   if (state.name === "guide-copied") {
     const printed = cli(["db", "guide", names.folder]).stdout
-    const copied = spawnSync("pbpaste", [], {
-      env: { ...process.env, LC_CTYPE: "UTF-8" },
-      encoding: "utf8",
-    }).stdout
+    const copied = clipboard()
     console.log(`clipboard: ${copied.length} characters, db guide: ${printed.length}`)
-    if (printed.length === 0 || copied.trim() !== printed.trim()) {
+    // The Windows clipboard holds CRLF line ends.
+    const lines = (text) => text.replaceAll("\r\n", "\n").trim()
+    if (printed.length === 0 || lines(copied) !== lines(printed)) {
       failure = "the clipboard is not what amby db guide prints"
       break
     }
   }
   await writeFile(path.join(vault, "shot-ack.json"), JSON.stringify({ step: state.step }))
 }
-spawnSync("pkill", ["-P", String(app.pid)])
-app.kill()
+stopApp()
 if (failure || !done) {
   console.error(`Native task board check FAILED: ${failure ?? "timed out"}`)
   process.exit(1)
