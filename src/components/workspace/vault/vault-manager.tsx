@@ -1,14 +1,24 @@
 "use client"
 
 import { mobileVaultList } from "../mobile/mobile-vault-list"
-import { isMobileShell } from "@/lib/platform"
+import { useSavedVaultSelection } from "../mobile/use-saved-vault-selection"
+import { AndroidVaultFolder } from "../mobile/android-vault-folder"
+import { isAndroidShell, isMobileShell } from "@/lib/platform"
 import { Badge } from "@/components/ui/primitives"
 import { IconButton } from "@/components/ui/icon-button"
 import { Button } from "@/components/ui/button"
 import * as React from "react"
 import { fileManagerPlace } from "../show-in-file-manager"
 import { useTranslation } from "react-i18next"
-import { Check, FolderOpen, FolderTree, MoreHorizontal, PenLine, Unlink } from "lucide-react"
+import {
+  ArrowLeft,
+  Check,
+  FolderOpen,
+  FolderTree,
+  MoreHorizontal,
+  PenLine,
+  Unlink,
+} from "lucide-react"
 
 import {
   Dialog,
@@ -53,6 +63,11 @@ export interface VaultManagerProps {
   onRevealVault: (id: string) => Promise<void>
 }
 
+/** The folder a person would recognise; the app's own private path is not shown. */
+function sharedFolder(path: string): string | null {
+  return path.match(/^\/(?:storage\/emulated\/\d+|sdcard)\/(.+)$/)?.[1] ?? null
+}
+
 const MENU_ITEM = "flex items-center gap-2 text-ui focus:bg-surface-hover focus:text-fg"
 
 /** Known vaults with their actions, the vault chooser and the language switch. */
@@ -67,6 +82,7 @@ export function VaultManager({
   onRevealVault,
 }: VaultManagerProps) {
   const { t } = useTranslation()
+  const { select, denied, pending } = useSavedVaultSelection(onSelect)
   const mobile = isMobileShell()
   const visibleVaults = mobile ? mobileVaultList(vaults, currentPath) : vaults
   const language = useSettingsStore((s) => s.prefs.language)
@@ -119,9 +135,18 @@ export function VaultManager({
                     isCurrent && "bg-surface-hover/60",
                   )}
                 >
-                  <div className="flex size-4 shrink-0 items-center justify-center">
-                    {isCurrent && <Check className="size-3 text-fg" />}
-                  </div>
+                  {mobile ? (
+                    <span
+                      className={cn("amby-mobile-vault-icon", isCurrent && "is-active")}
+                      aria-hidden="true"
+                    >
+                      <FolderOpen className="size-5" />
+                    </span>
+                  ) : (
+                    <div className="flex size-4 shrink-0 items-center justify-center">
+                      {isCurrent && <Check className="size-3 text-fg" />}
+                    </div>
+                  )}
                   {renamingId === vault.id ? (
                     <input
                       ref={renameInputRef}
@@ -140,7 +165,8 @@ export function VaultManager({
                     <button
                       type="button"
                       title={vault.path}
-                      onClick={() => onSelect(vault.path)}
+                      disabled={pending}
+                      onClick={() => void select(vault.path)}
                       className="min-w-0 flex-1 rounded-md text-left outline-hidden focus-visible:bg-surface-hover/70"
                     >
                       <span className="flex min-w-0 items-center gap-2">
@@ -151,10 +177,19 @@ export function VaultManager({
                           </Badge>
                         )}
                       </span>
-                      {!mobile && (
+                      {mobile ? (
+                        sharedFolder(vault.path) && (
+                          <span className="amby-mobile-row-meta block truncate">
+                            {sharedFolder(vault.path)}
+                          </span>
+                        )
+                      ) : (
                         <span className="block truncate text-3xs text-fg">{vault.path}</span>
                       )}
                     </button>
+                  )}
+                  {mobile && isCurrent && (
+                    <Check className="size-5 shrink-0 text-accent-fg" aria-hidden="true" />
                   )}
                   <DropdownMenu modal={false}>
                     <DropdownMenuTrigger asChild>
@@ -221,6 +256,8 @@ export function VaultManager({
         )}
       </div>
 
+      {denied && <NoticeLine text={t("operationErrors.permissionDenied")} />}
+      {isAndroidShell() && <AndroidVaultFolder onSelect={onSelect} />}
       {(!mobile || !currentPath) && (
         <Button
           variant="outline"
@@ -230,11 +267,11 @@ export function VaultManager({
           className="h-auto min-w-0 shrink rounded-lg border-line bg-surface-raised px-4 py-2 text-left font-normal whitespace-normal text-fg shadow-none focus-visible:ring-focus dark:border-line dark:bg-surface-raised dark:hover:bg-surface-hover"
         >
           <FolderOpen className="size-4" />
-          {t("vaultPicker.choose")}
+          {isAndroidShell() ? t("mobile.vaults.privateFolder") : t("vaultPicker.choose")}
         </Button>
       )}
 
-      <div className="flex flex-col gap-1.5">
+      <div className="flex flex-col gap-1.5" data-vault-language="">
         <span className="text-xs/[inherit] font-medium text-fg">
           {t("settings.appearance.language")}
         </span>
@@ -271,8 +308,25 @@ export function VaultManagerDialog({
   const { t } = useTranslation()
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="gap-4 border-line bg-surface p-5 sm:max-w-md">
+      <DialogContent
+        positioned={isMobileShell()}
+        className={cn(
+          "gap-4 border-line bg-surface p-5 sm:max-w-md",
+          isMobileShell() && "amby-mobile-vaults-screen",
+        )}
+      >
         <DialogHeader>
+          {isMobileShell() && (
+            <Button
+              variant="custom"
+              type="button"
+              className="amby-mobile-panel-round"
+              aria-label={t("databaseSettings.back")}
+              onClick={() => onOpenChange(false)}
+            >
+              <ArrowLeft aria-hidden="true" />
+            </Button>
+          )}
           <DialogTitle className="text-base">{t("vaultPicker.manage")}</DialogTitle>
           <DialogDescription className="sr-only">{t("vaultPicker.manage")}</DialogDescription>
         </DialogHeader>

@@ -835,6 +835,14 @@ export class DesktopAdapter implements StoragePort {
     return unwrapDatabaseCommand(await commands.getDatabaseHistoryStatus(databaseId))
   }
 
+  async androidVaultAccess(request: boolean): Promise<boolean> {
+    return unwrapCommand(commands.androidVaultAccess(request))
+  }
+
+  async pickAndroidVault(): Promise<string | null> {
+    return unwrapCommand(commands.pickAndroidVault())
+  }
+
   async openVault(): Promise<string | null> {
     return unwrapCommand(commands.openVault())
   }

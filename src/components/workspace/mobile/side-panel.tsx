@@ -1,6 +1,6 @@
 import * as React from "react"
 import { useTranslation } from "react-i18next"
-import { ChevronsUpDown, Network, Settings, X } from "lucide-react"
+import { ChevronsUpDown, Network, Settings, Settings2, X } from "lucide-react"
 import { AnimatePresence, motion, useReducedMotion, useTransform } from "motion/react"
 import * as Primitive from "@radix-ui/react-dialog"
 import { dialogOverlayClassName } from "@/components/ui/dialog-styles"
@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/context-menu"
 import { mobileTransition } from "@/lib/motion-config"
 import { MobileVaultPicker } from "./mobile-vault-picker"
+import { SectionToolsContext } from "./section-tools"
 import { MobileSearchScreen } from "./mobile-search-screen"
 import { searchNotes } from "@/lib/storage"
 import { useMobileShellStore } from "./use-mobile-shell-store"
@@ -39,6 +40,8 @@ export function SidePanel({
   const { t } = useTranslation()
   const [choosing, setChoosing] = React.useState(false)
   const [searching, setSearching] = React.useState(false)
+  // A section's own controls (search, sorting, tabs) are put away until asked for.
+  const [toolsFor, setToolsFor] = React.useState<string | null>(null)
   const reduced = useReducedMotion()
   const [optionsSlot, setOptionsSlot] = React.useState<HTMLDivElement | null>(null)
   const sections = sectionsFor(panels, side)
@@ -95,7 +98,7 @@ export function SidePanel({
             className={`amby-mobile-panel fixed inset-y-0 z-dialog flex flex-col overflow-hidden bg-panel-bg shadow-3 ${side === "left" ? "left-0 rounded-r-xl border-r" : "right-0 rounded-l-xl border-l"}`}
           >
             <DialogTitle className="sr-only">{buttonLabel(current, t)}</DialogTitle>
-            {current.id === "files" && (
+            {side === "left" && (
               <div className="amby-mobile-panel-head">
                 <MobileVaultPicker close={close} />
                 <Button
@@ -110,36 +113,45 @@ export function SidePanel({
                 </Button>
               </div>
             )}
-            <div inert={choosing} className="min-h-0 flex-1" data-current-section={current.id}>
-              <PanelHost
-                side={side}
-                activeId={current.id}
-                flush
-                props={{
-                  ...props,
-                  workspaceSwitcher: null,
-                  mobileOptionsSlot: optionsSlot,
-                  onMobileSearch: () => setSearching(true),
-                  onSelect: navigate(props.onSelect),
-                  onOpenInNewTab: props.onOpenInNewTab && navigate(props.onOpenInNewTab),
-                  onOpenTab: props.onOpenTab && navigate(props.onOpenTab),
-                  onSelectLink: props.onSelectLink && navigate(props.onSelectLink),
-                  onOpenDatabase: props.onOpenDatabase && navigate(props.onOpenDatabase),
-                  onNewFile: props.onNewFile && navigate(props.onNewFile),
-                  onOpenSettings: props.onOpenSettings && navigate(props.onOpenSettings),
-                  onOpenSplitRight: undefined,
-                  onOpenSplitDown: undefined,
-                  onOpenInExplorer: undefined,
-                  onOpenInNewWindow: undefined,
-                  // Canvases, sketches, databases and note layers are made on the computer.
-                  onNewCanvas: undefined,
-                  onNewSketch: undefined,
-                  onNewDatabase: undefined,
-                  onAttachCanvas: undefined,
-                  onAttachSketch: undefined,
-                  onAttachLayer: undefined,
-                }}
-              />
+            <div
+              inert={choosing}
+              className="min-h-0 flex-1"
+              data-current-section={current.id}
+              data-tools={toolsFor === current.id ? "" : undefined}
+            >
+              <SectionToolsContext.Provider
+                value={{ open: toolsFor === current.id, close: () => setToolsFor(null) }}
+              >
+                <PanelHost
+                  side={side}
+                  activeId={current.id}
+                  flush
+                  props={{
+                    ...props,
+                    workspaceSwitcher: null,
+                    mobileOptionsSlot: optionsSlot,
+                    onMobileSearch: () => setSearching(true),
+                    onSelect: navigate(props.onSelect),
+                    onOpenInNewTab: props.onOpenInNewTab && navigate(props.onOpenInNewTab),
+                    onOpenTab: props.onOpenTab && navigate(props.onOpenTab),
+                    onSelectLink: props.onSelectLink && navigate(props.onSelectLink),
+                    onOpenDatabase: props.onOpenDatabase && navigate(props.onOpenDatabase),
+                    onNewFile: props.onNewFile && navigate(props.onNewFile),
+                    onOpenSettings: props.onOpenSettings && navigate(props.onOpenSettings),
+                    onOpenSplitRight: undefined,
+                    onOpenSplitDown: undefined,
+                    onOpenInExplorer: undefined,
+                    onOpenInNewWindow: undefined,
+                    // Canvases, sketches, databases and note layers are made on the computer.
+                    onNewCanvas: undefined,
+                    onNewSketch: undefined,
+                    onNewDatabase: undefined,
+                    onAttachCanvas: undefined,
+                    onAttachSketch: undefined,
+                    onAttachLayer: undefined,
+                  }}
+                />
+              </SectionToolsContext.Provider>
             </div>
             <AnimatePresence>
               {choosing && (
@@ -225,8 +237,20 @@ export function SidePanel({
                   <ChevronsUpDown className="ml-auto size-4" />
                 )}
               </Button>
-              {current.id === "files" && (
+              {current.id === "files" ? (
                 <div ref={setOptionsSlot} className="contents" data-dimmed={choosing} />
+              ) : (
+                <Button
+                  variant="custom"
+                  type="button"
+                  className="amby-mobile-panel-round"
+                  data-mobile-action="section-tools"
+                  aria-label={t("filesPanel.viewOptions")}
+                  aria-pressed={toolsFor === current.id}
+                  onClick={() => setToolsFor(toolsFor === current.id ? null : current.id)}
+                >
+                  <Settings2 aria-hidden="true" />
+                </Button>
               )}
             </div>
             {searching && (

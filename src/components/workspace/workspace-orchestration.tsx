@@ -1311,6 +1311,8 @@ export function WorkspaceOrchestration() {
           handleExitFocusMode={handleExitFocusMode}
           handleEnterFocusMode={handleEnterFocusMode}
           setModuleEnabled={setModuleEnabled}
+          activeModules={activeModules}
+          adoptPreset={adoptPreset}
           creativeEnabled={creativeEnabled}
           renderContributedTab={renderContributedTab}
           activeFolder={activeFolder}

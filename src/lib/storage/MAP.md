@@ -13,6 +13,7 @@ Where things are. How they work, the rules and the traps: [details](details/MAP.
 - **Templates and daily notes boundary** — [note-modules-port.ts](note-modules-port.ts) (Rust `src-tauri/src/commands/note_templates.rs`; the browser adapter refuses)
 - **Exact undo of rename / move / merge** — [undo-port.ts](undo-port.ts) (Rust `src-tauri/src/commands/undo.rs`; the browser adapter keeps no versions and offers no undo)
 - **Note opening** — [note-open-port.ts](note-open-port.ts): text, metadata and properties in one command.
+- **Android vault access and tree picker** — [android-vault-port.ts](android-vault-port.ts) (native calls the Rust commands; the browser adapter returns `false` / refuses)
 - **Creative workshop boundary** — [project-port.ts](project-port.ts), [project-types.ts](project-types.ts) (generated types, `ProjectOperationError`)
 - **Errors, IPC results, path representation** — [operation-error.ts](operation-error.ts), [ipc-result.ts](ipc-result.ts), [storage-path.ts](storage-path.ts), [web-storage-error.ts](web-storage-error.ts)
 - **Debug operations** — [debug-repository.ts](debug-repository.ts)
@@ -24,7 +25,7 @@ By area: `web-*-adapter.ts`, `facade-*.ts`.
 ## Facade by area
 
 - [adapter-instance.ts](adapter-instance.ts) — Which adapter is in use, desktop or browser
-- [facade-notes.ts](facade-notes.ts) — Vault, notes, the watcher
+- [facade-notes.ts](facade-notes.ts) — Vault, Android tree selection (native only), notes, the watcher
 - [facade-mutations.ts](facade-mutations.ts) — Create, rename, move, delete, canvases and layers
 - [facade-history.ts](facade-history.ts) — Versions, archive and trash
 - [facade-assets-settings.ts](facade-assets-settings.ts) — Attachments, system dialogs, settings

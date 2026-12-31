@@ -879,7 +879,6 @@ export const de = {
     },
     updates: {
       android: {
-        heading: "Updates",
         autoCheck: "Beim Start nach Updates suchen",
         mobileData: "Über mobile Daten herunterladen",
         mobileDataHint: "Updates dürfen in getakteten Netzwerken heruntergeladen werden",
@@ -4896,6 +4895,36 @@ export const de = {
     retry: "Erneut versuchen",
   },
   mobile: {
+    empty: {
+      tagsTitle: "Noch keine Tags",
+      tagsHint: "Schreibe # und ein Wort in eine Notiz, z. B. #idee",
+      favoritesTitle: "Noch keine Favoriten",
+      favoritesHint: "Halte eine Notiz gedrückt und wähle „Zu Favoriten“",
+      databasesTitle: "Noch keine Datenbanken",
+      databasesHint: "Datenbanken werden am Computer erstellt",
+      archiveTitle: "Das Archiv ist leer",
+      archiveHint: "Halte eine Notiz gedrückt und wähle „Archivieren“",
+      attachmentsTitle: "Noch keine Anhänge",
+      attachmentsHint: "Hier erscheinen Dateien und Bilder aus deinen Notizen",
+      historyTitle: "Noch keine Versionen",
+      historyHint:
+        "Versionen entstehen vor dem Speichern von Änderungen, vom Server bei aktiver Synchronisierung. Der Verlauf ersetzt keine Sicherung",
+      linksTitle: "Noch keine Links",
+      linksHint: "Tippe [[ in einer Notiz, um auf eine andere zu verweisen",
+    },
+    modules: {
+      tags: "Tag-Liste aus den Notizen",
+      favorites: "Schneller Zugriff auf Notizen",
+      databases: "Tabellen und Boards aus Notizen",
+      history: "Frühere Versionen von Notizen",
+      links: "Verbindungen zwischen Notizen",
+      ai: "Chat über deine Notizen",
+      canvas: "Flächen mit Karten",
+      supernotes: "Tabs in einer Notiz",
+      templates: "Vorlagen für neue Notizen",
+      daily: "Eine Notiz pro Tag",
+      graph: "Karte der Verbindungen",
+    },
     tree: {
       autoReveal: "Datei anzeigen",
       sort: "Sortierung",
@@ -4906,7 +4935,6 @@ export const de = {
     },
     hints: {
       favorites: "Halten Sie eine Notiz gedrückt und wählen Sie „Zu Lesezeichen hinzufügen“",
-      databases: "Datenbanken werden auf dem Computer erstellt.",
     },
     navigation: {
       label: "Untere Navigation",
@@ -5036,14 +5064,22 @@ export const de = {
       versionFooter: "Amby Notes · Lokaler Markdown-Speicher",
     },
     vaults: {
-      title: "Vaults",
-      chooseHeading: "Vault auswählen",
-      pickFolder: "Ordner auswählen…",
+      workspace: "Arbeitsbereich",
+      androidHint:
+        "Leeren Ordner auswählen oder erstellen. Dafür ist Zugriff auf alle Dateien nötig.",
+      notEmpty: "Dieser Ordner ist nicht leer. Wähle einen anderen oder erstelle einen neuen.",
+      unavailable:
+        "Wähle einen beschreibbaren Ordner auf dem Gerät oder der SD-Karte. Android 11 oder neuer erforderlich.",
+      privateFolder: "Privaten Amby-Ordner öffnen",
       pickFolderHint: "Vault öffnen oder erstellen",
       manageHint: "Umbenennen, Pfad und Liste",
     },
     settings: {
+      clearRecent: "Zuletzt genutzte Vaults leeren",
+      clearRecentHint: "Die Vaults selbst bleiben, wo sie sind",
+      resetHint: "Notizen bleiben unberührt",
       searchPlaceholder: "Einstellungen suchen…",
+      fileTree: "Dateibaum",
       themeTitle: "Design",
       themeSystem: "System",
       themeLight: "Hell",
@@ -5052,16 +5088,8 @@ export const de = {
       textPreview: "Beispieltext einer Notiz. Auf dem Handy bequem mit einer Hand lesbar.",
       editorMeta: "Tastaturleiste und Bearbeitung",
       keyboardBarHeading: "Tastaturleiste",
-      languageTitle: "Sprache der Oberfläche",
-      storageAndFiles: "Speicher und Dateien",
       modulesMeta: "Tagesnotizen, Vorlagen, Graph",
-      modulesHeading: "Mobil verfügbar",
-      modulesDesktopNote: "Canvas, Skizzen und Plugins werden auf dem Desktop eingerichtet.",
-      diagnostics: "Diagnose",
-      diagnosticsMeta: "Protokolle und Zurücksetzen des sicheren Speichers",
       interfaceMeta: "Inseln, Bereiche, Anzeige",
-      interfaceNote:
-        "Schwebende Inseln, Seitenbereiche und Wischgesten passen sich automatisch an Handy-Bildschirme an.",
       uiScaleHeading: "Skalierung der Oberfläche",
       appIconHeading: "App-Symbol",
       appIconHint:

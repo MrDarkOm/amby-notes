@@ -191,7 +191,8 @@ test("phone menus and settings fit a small screen in every language", async ({ p
   for (const language of SUPPORTED_LANGUAGES) {
     await settings()
     await page.locator('[data-mobile-settings-item="general"]').tap()
-    await page.getByRole("button", { name: language.nativeName, exact: true }).tap()
+    await page.locator(".amby-mobile-settings-body section").first().getByRole("combobox").tap()
+    await page.getByRole("option", { name: language.nativeName, exact: true }).tap()
     await expect(page.locator("html")).toHaveAttribute("lang", language.code)
     const check = async (screen: string) => {
       // One frame for the fade that reduced motion keeps.

@@ -1,5 +1,6 @@
 import { HelpHint } from "@/components/ui/help-hint"
 import * as React from "react"
+import { isMobileShell } from "@/lib/platform"
 
 import { Badge } from "@/components/ui/primitives"
 
@@ -21,6 +22,9 @@ export function Row({
 }) {
   // The row title names its control (select, switch) for screen readers.
   const labelId = React.useId()
+  // A phone has no hover: the explanation stands under the title instead of behind a question mark.
+  const phone = isMobileShell()
+  const note = hint ?? (phone ? help : undefined)
   return (
     <div
       role="group"
@@ -34,9 +38,9 @@ export function Row({
             {label}
             {badge && <Badge className="shrink-0 rounded px-1.5 text-3xs">{badge}</Badge>}
           </span>
-          {help && <HelpHint text={help} />}
+          {help && !phone && <HelpHint text={help} />}
         </div>
-        {hint && <div className="mt-0.5 text-2xs text-fg-muted">{hint}</div>}
+        {note && <div className="settings-row-note mt-0.5 text-2xs text-fg-muted">{note}</div>}
       </div>
       {/* A switch is inline: as a flex box it leaves no line gap and stands level with the title. */}
       <div className="max-w-full shrink-0 *:data-[slot=switch]:flex">{children}</div>

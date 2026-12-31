@@ -293,6 +293,8 @@ function AiTab() {
 }
 
 export interface ModulesTabProps {
+  /** Only the built-in switches (the phone). */
+  compact?: boolean
   activeModules: string[]
   onModuleEnabledChange: (id: string, enabled: boolean) => void
   /** Called once a chosen or edited preset is saved, so the app runs the same one. */
@@ -332,6 +334,7 @@ export function ModulesTab({
   onPresetChange,
   selectedId,
   onSelectedChange,
+  compact = false,
 }: ModulesTabProps) {
   const { t } = useTranslation()
   const experimental = useSettingsStore((state) => state.experimental)
@@ -619,6 +622,31 @@ export function ModulesTab({
     }
 
     setPresetToDelete(null)
+  }
+
+  // The phone lists the built-in modules as switches; presets are managed on the computer.
+  if (compact) {
+    const enabled = new Set(activeModules.map(toShortModuleId))
+    return (
+      <div className="amby-mobile-card">
+        {MODULE_REGISTRY.filter((module) => !module.plugin).map((module) => (
+          <Row
+            key={module.id}
+            label={t(module.labelKey)}
+            help={t(`mobile.modules.${module.id}`, t(module.descriptionKey))}
+          >
+            <Switch
+              aria-label={t(module.labelKey)}
+              data-mobile-module={module.id}
+              checked={enabled.has(toShortModuleId(module.id))}
+              // The switch waits for the preset it is saved into.
+              disabled={!activePresetId}
+              onCheckedChange={(next) => handleAttemptToggle(module, next)}
+            />
+          </Row>
+        ))}
+      </div>
+    )
   }
 
   if (!selected) return null

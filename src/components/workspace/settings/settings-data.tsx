@@ -16,6 +16,7 @@ import { confirm } from "@/lib/confirm"
 import { confirmations } from "@/lib/confirmations"
 import { errorType, logger } from "@/lib/logger"
 import { isTauri, revealAppDataFolder } from "@/lib/storage"
+import { isMobileShell } from "@/lib/platform"
 import { cn } from "@/lib/utils"
 import {
   DEFAULT_PREFS,
@@ -65,6 +66,45 @@ export function DataTab({ vault }: { vault: string | null }) {
 
   const path = dir || (isTauri() ? "…" : "localStorage (web)")
 
+  const reset = async () => {
+    if (await confirm(confirmations.resetSettings()))
+      setPrefs({ ...DEFAULT_PREFS, language: systemLanguage() })
+  }
+  const clearRecent = () => {
+    setVaults([])
+    void saveWorkspaces({
+      schemaVersion: WORKSPACES_SCHEMA_VERSION,
+      recent: [],
+      lastOpened: vault,
+    })
+  }
+
+  // On a phone the folder cannot be opened, and each action is its whole row.
+  if (isMobileShell()) {
+    return (
+      <>
+        <Button
+          type="button"
+          variant="custom"
+          className="amby-mobile-action-row"
+          onClick={clearRecent}
+        >
+          <span>{t("mobile.settings.clearRecent")}</span>
+          <span className="amby-mobile-row-meta">{t("mobile.settings.clearRecentHint")}</span>
+        </Button>
+        <Button
+          type="button"
+          variant="custom"
+          className="amby-mobile-action-row text-accent-fg"
+          onClick={() => void reset()}
+        >
+          <span>{t("settings.data.reset")}</span>
+          <span className="amby-mobile-row-meta">{t("mobile.settings.resetHint")}</span>
+        </Button>
+      </>
+    )
+  }
+
   return (
     <>
       <Row
@@ -100,10 +140,7 @@ export function DataTab({ vault }: { vault: string | null }) {
           variant="outline"
           size="sm"
           className={actionButton}
-          onClick={async () => {
-            if (await confirm(confirmations.resetSettings()))
-              setPrefs({ ...DEFAULT_PREFS, language: systemLanguage() })
-          }}
+          onClick={() => void reset()}
         >
           <RotateCcw />
           {t("settings.data.resetAction")}
@@ -115,14 +152,7 @@ export function DataTab({ vault }: { vault: string | null }) {
           variant="outline"
           size="sm"
           className={cn(actionButton, "text-danger hover:text-danger")}
-          onClick={() => {
-            setVaults([])
-            void saveWorkspaces({
-              schemaVersion: WORKSPACES_SCHEMA_VERSION,
-              recent: [],
-              lastOpened: vault,
-            })
-          }}
+          onClick={clearRecent}
         >
           <Trash2 />
           {t("settings.data.clearRecent")}

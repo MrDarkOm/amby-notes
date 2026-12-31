@@ -231,10 +231,18 @@ test("the native workspace menu opens management above the drawer", async ({ pag
   await expect(page.locator("[data-mobile-cloud]")).toHaveCount(1)
   await page.locator('[data-mobile-action="menu"]').tap()
   await page.locator('[data-mobile-action="open-left"]').tap()
-  // The vault trigger is a button that closes the drawer and opens the custom vaults sheet.
+  // The vault button opens its card over the drawer.
   await page.locator("[data-mobile-vault]").tap()
-  await expect(page.locator("[data-mobile-panel]")).toHaveCount(0)
+  await expect(page.locator("[data-mobile-panel]")).toHaveCount(1)
+  const picker = page.locator('[data-mobile-action="pick-vault-folder"]')
+  await expect(picker).toContainText("Выбрать хранилище")
+  // The browser has no native tree provider. Refusal leaves this vault and the sheet intact.
+  await picker.tap()
+  await expect(page.getByTestId("notice-line")).toContainText("Android 11")
   await page.locator('[data-mobile-action="manage-vaults"]').tap()
+  await expect(
+    page.locator("[data-vault-manager]").locator('[data-mobile-action="pick-vault-folder"]'),
+  ).toBeVisible()
   await expect(page.locator('[data-slot="dialog-content"]')).toBeVisible()
   expect(
     await page

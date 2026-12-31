@@ -7,7 +7,7 @@ Everything else of the desktop backend: [backend map](../MAP.md). The interface 
 | File | Commands |
 | --- | --- |
 | [mod.rs](mod.rs) | Shared folder picker |
-| [vault.rs](vault.rs), [mobile_vault.rs](mobile_vault.rs) | Opening, closing and migrating a vault; the one vault of a mobile build |
+| [vault.rs](vault.rs), [mobile_vault.rs](mobile_vault.rs) | Opening, closing and migrating a vault; the private mobile default |
 | [notes.rs](notes.rs), [properties.rs](properties.rs) | Reading and writing notes and files; properties of notes |
 | [mutations.rs](mutations.rs), [mutations/removal.rs](mutations/removal.rs), [undo.rs](undo.rs) | Create, rename, move; delete and archive; exact undo |
 | [database.rs](database.rs), [database_row_history.rs](database_row_history.rs) | Databases; undo and redo of a created row |
@@ -28,7 +28,7 @@ Everything else of the desktop backend: [backend map](../MAP.md). The interface 
 - **Open with the system (attachment, address, vault folder by id)** — [commands/external.rs](external.rs) (rules), [system_open.rs](../system_open.rs) (one place that starts the system program)
 - **Title of a web page for a bookmark (the only outgoing request of a note)** — [page_info.rs](../page_info.rs), command in [commands/external.rs](external.rs)
 - **Desktop vault lease** — [commands/vault.rs](vault.rs) reserves the vault before activation or ID migration. [The core vault context](../../../crates/amby-core/src/vault_context.rs) keeps the lease for the process and shares recovery with the CLI.
-- **Platform folder picker** — [commands/mod.rs](mod.rs) shares desktop folder selection; mobile rejects filesystem paths and `open_vault` opens one app-private vault ([mobile_vault.rs](mobile_vault.rs)). Desktop-only dialogs and menus are guarded in [state.rs](../state.rs) and [lib.rs](../lib.rs).
+- **Platform folder picker** — [commands/mod.rs](mod.rs) shares desktop folder selection; [android_vault.rs](android_vault.rs) grants empty local folders returned by Android’s tree picker. Each shared path also requires a private picker receipt and current all-files access before activation or migration. Other mobile folder dialogs remain unavailable. Mobile `open_vault` opens the private default ([mobile_vault.rs](mobile_vault.rs)). Desktop-only dialogs and menus are guarded in [state.rs](../state.rs) and [lib.rs](../lib.rs).
 - **Android document imports** — [asset and text commands](assets.rs) pass picker URIs to [mobile_import.rs](mobile_import.rs). Provider reads stay outside the mutation gate; [path grants](../path_grants.rs) are one-use, generation-bound handles. [Tests](mobile_import_tests.rs).
 - **Android foreground refresh** — [lib.rs](../lib.rs) forwards main window resume to [resume_vault](vault.rs). [WatcherState](../watcher.rs) queues a root invalidation for the active generation only and honors sync batches.
 - **Bundled CLI entry point** — [main.rs](../main.rs) forwards AppImage's `--amby-cli` argument to the sibling executable. [Packaging](../../../scripts/prepare-cli-sidecar.mjs) prepares the target-matched binary.

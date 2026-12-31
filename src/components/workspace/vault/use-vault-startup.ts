@@ -1,4 +1,6 @@
 import * as React from "react"
+import { androidVaultAccess } from "@/lib/storage"
+import { isAndroidShell } from "@/lib/platform"
 import { errorType, logger } from "@/lib/logger"
 import { useVaultStore } from "../use-vault-store"
 import { deduplicateVaultRecords } from "../vault-records"
@@ -52,8 +54,15 @@ export function useVaultStartup({
         reopenLastVault: reopen,
         hasRecentVaults: file.recent.length > 0,
       })
-      if (startup.kind === "activate") void loadVault(startup.path).finally(resolved)
-      else if (startup.kind === "attach-active") void loadVault(null, false).finally(resolved)
+      if (startup.kind === "activate") {
+        // Only a deliberate tap on a saved workspace can open permission settings.
+        if (isAndroidShell() && startup.path.startsWith("/storage/")) {
+          const granted = await androidVaultAccess(false)
+          if (cancelled) return
+          if (!granted) return resolved()
+        }
+        void loadVault(startup.path).finally(resolved)
+      } else if (startup.kind === "attach-active") void loadVault(null, false).finally(resolved)
       else resolved()
     })().catch((error) => {
       // A failed startup must not leave the loader up over the list of vaults.

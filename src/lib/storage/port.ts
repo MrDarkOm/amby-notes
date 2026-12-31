@@ -40,6 +40,7 @@ import type { DatabasePort } from "./database-port"
 import type { ProjectPort } from "./project-port"
 import type { NoteModulesPort } from "./note-modules-port"
 import type { UndoPort } from "./undo-port"
+import type { AndroidVaultPort } from "./android-vault-port"
 
 export interface WriteNoteOptions {
   /**
@@ -50,7 +51,13 @@ export interface WriteNoteOptions {
 }
 
 export interface StoragePort
-  extends DatabasePort, ProjectPort, NoteModulesPort, UndoPort, StagingRecoveryPort {
+  extends
+    DatabasePort,
+    ProjectPort,
+    NoteModulesPort,
+    UndoPort,
+    StagingRecoveryPort,
+    AndroidVaultPort {
   // Vault Lifecycle & Index
   openVault(): Promise<string | null>
   startVaultWatcher(vaultPath: string): Promise<void>

@@ -1,7 +1,9 @@
 "use client"
 
+import { isMobileShell } from "@/lib/platform"
+import { PanelEmpty } from "./panel-empty"
 import * as React from "react"
-import { ArrowRight, Link as LinkIcon, List } from "lucide-react"
+import { ArrowRight, Link as LinkIcon, List, Link2 } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import { cn } from "@/lib/utils"
@@ -201,8 +203,20 @@ export function LinksPanel({ currentDocId, onSelectLink, onOpenInNewTab }: Panel
           </Button>
         }
       />
+      {isMobileShell() && outgoing.length + backlinks.length === 0 && (
+        <PanelEmpty
+          icon={Link2}
+          title={t("mobile.empty.linksTitle")}
+          hint={t("mobile.empty.linksHint")}
+        />
+      )}
       <PanelSearch value={query} onChange={setQuery} placeholder={t("linksPanel.search")} />
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="min-h-0 flex-1 gap-0">
+      <Tabs
+        data-empty={outgoing.length + backlinks.length === 0 ? "" : undefined}
+        value={activeTab}
+        onValueChange={setActiveTab}
+        className="min-h-0 flex-1 gap-0"
+      >
         <TabsList className="mx-4 mb-3 grid h-8 w-[calc(100%-2rem)] grid-cols-2">
           <TabsTrigger
             value="outgoing"

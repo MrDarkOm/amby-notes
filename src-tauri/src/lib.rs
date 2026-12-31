@@ -119,6 +119,8 @@ pub(crate) fn manage_profile_services(app: &tauri::App) -> Result<(), String> {
     use tauri::Manager;
 
     let (root, isolated) = app_data::app_root_with_isolation(app.handle())?;
+    #[cfg(target_os = "android")]
+    amby_core::paths::set_android_lock_home(root.join("vault-locks"));
     app.manage(credentials::AiCredentials::for_profile(isolated));
     app.manage(plugin_secrets::PluginSecrets::for_profile(isolated));
 
@@ -282,6 +284,8 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::undo::finish_merge,
             commands::notes::get_file_metadata,
             commands::vault::open_vault,
+            commands::android_vault::android_vault_access,
+            commands::android_vault::pick_android_vault,
             commands::vault::start_vault_watcher,
             commands::vault::stop_vault_watcher,
             commands::database::get_database_module_state,
@@ -503,6 +507,7 @@ pub fn run() {
     let result = result
         .plugin(tauri_plugin_fs::init())
         .plugin(commands::mobile_import::display_info_plugin())
+        .plugin(commands::android_vault::plugin())
         .on_window_event(|window, event| {
             use tauri::Manager;
             if window.label() == state::MAIN_WINDOW_LABEL

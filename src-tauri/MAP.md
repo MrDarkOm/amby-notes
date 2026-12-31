@@ -51,6 +51,8 @@ build (or a recorded reason it could not run), not only a Vite build.
 Never commit `target/` or generated bundles. Ordinary work does not bump versions.
 
 
+The [Android vault picker](gen/android/app/src/main/java/local/amby/spike/VaultFolderPlugin.kt) requests optional all-files access on Android 11+ for direct SQLite and filesystem operations. [Rust](src/commands/android_vault.rs) grants only the selected empty local folder. The private default needs no permission.
+
 Android [MainActivity](gen/android/app/src/main/java/local/amby/spike/MainActivity.kt) owns keyboard insets and the native Back fallback. The [display info plugin](gen/android/app/src/main/java/local/amby/spike/DisplayInfoPlugin.kt) supplies optional document names and MIME types to the [Rust importer](src/commands/mobile_import.rs). Only the main Android window has permission to register and remove app listeners through [main-mobile.json](capabilities/main-mobile.json).
 The [app update plugin](gen/android/app/src/main/java/local/amby/spike/AppUpdatePlugin.kt) installs a checked APK and reports whether the network is metered; only [Rust](src/android_update/device.rs) calls it. The installed application ID (`io.github.mrdarkom.amby`) differs from the Gradle namespace; the [signing certificate fingerprint](android-signing-certificate.sha256) is read by the release command.
 

@@ -32,7 +32,7 @@ read the [vault format](../../../docs/vault-format.md) and
 
 - [lib.rs](lib.rs) — Modules of the library
 - [vault_context.rs](vault_context.rs) — The open vault: opening, refresh, lease → [structural](structural/MAP.md)
-- [paths.rs](paths.rs) — Path guards, the text lock → [security](../../../docs/filesystem-security.md)
+- [paths.rs](paths.rs) — Path guards, the text lock, app-private advisory locks for Android shared storage → [security](../../../docs/filesystem-security.md)
 - [vault_index.rs](vault_index.rs) — Old entry point, passes on to `index/` and `vault/` → [index](index/MAP.md)
 
 **Notes**

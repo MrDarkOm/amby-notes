@@ -61,7 +61,7 @@ function useStatus(state: AndroidUpdateState, version: string): React.ReactNode 
 }
 
 /** Updates of the Android app: the preferences of the desktop, and the steps Android needs. */
-export function AndroidUpdateSettings() {
+export function AndroidUpdateSettings({ showVersion = true }: { showVersion?: boolean }) {
   const { t } = useTranslation()
   const prefs = useSettingsStore((state) => state.prefs)
   const setPrefs = useSettingsStore((state) => state.setPrefs)
@@ -101,9 +101,11 @@ export function AndroidUpdateSettings() {
 
   return (
     <div className="amby-mobile-card" data-android-updates="">
-      <Row label={t("settings.updates.currentVersion")}>
-        <span className="text-ui text-fg-muted">{currentVersion}</span>
-      </Row>
+      {showVersion && (
+        <Row label={t("settings.updates.currentVersion")}>
+          <span className="text-ui text-fg-muted">{currentVersion}</span>
+        </Row>
+      )}
       <Row label={t("settings.updates.android.autoCheck")}>
         <Switch
           aria-label={t("settings.updates.android.autoCheck")}

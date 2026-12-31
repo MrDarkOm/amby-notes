@@ -158,8 +158,48 @@ pub(crate) fn lock_vault_file(vault: &Path, relative: &str) -> Result<fs::File, 
     Ok(file)
 }
 
+// Android shared storage uses FUSE, which can return ENOSYS for flock.
+// Keep advisory locks in the app sandbox across all opens of the same volume path.
+#[cfg(target_os = "android")]
+static ANDROID_LOCK_HOME: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+
+#[cfg(target_os = "android")]
+pub fn set_android_lock_home(home: PathBuf) {
+    ANDROID_LOCK_HOME.get_or_init(|| home);
+}
+
+#[cfg(any(test, target_os = "android"))]
+fn shared_lock_path(home: &Path, vault: &Path, relative: &str) -> PathBuf {
+    use sha2::{Digest, Sha256};
+    let mut digest = Sha256::new();
+    digest.update(vault.as_os_str().as_encoded_bytes());
+    digest.update([0]);
+    digest.update(relative.as_bytes());
+    home.join(format!("{:x}.lock", digest.finalize()))
+}
+
+#[cfg(test)]
+#[test]
+fn shared_storage_locks_separate_vaults_and_operations() {
+    let locks = Path::new("private");
+    let path = |name: &str, action: &str| shared_lock_path(locks, Path::new(name), action);
+    let first = path("/storage/0/Notes", "text");
+    assert_eq!(first.parent(), Some(locks));
+    assert_ne!(first, path("/storage/1/Notes", "text"));
+    assert_ne!(first, path("/storage/0/Notes", "history"));
+}
+
 pub(crate) fn open_vault_lock(vault: &Path, relative: &str) -> Result<fs::File, FileError> {
     let path = confine_rel_no_symlinks(vault, relative)?;
+    #[cfg(target_os = "android")]
+    let path = if path.starts_with("/storage") {
+        let home = ANDROID_LOCK_HOME
+            .get()
+            .ok_or_else(|| FileError::failed("Missing lock directory"))?;
+        shared_lock_path(home, &vault.canonicalize()?, relative)
+    } else {
+        path
+    };
     let parent = path
         .parent()
         .ok_or_else(|| FileError::failed("Lock path has no parent"))?;

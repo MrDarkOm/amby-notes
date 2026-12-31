@@ -18,6 +18,9 @@ never duplicates orchestration, autosave, or watcher reconciliation.
 - **Panel gestures and selection** — [panel-swipe.ts](panel-swipe.ts), [mobile-panels.ts](mobile-panels.ts), [side-panel.tsx](side-panel.tsx)
 - **Full-screen search, files start screen** — [mobile-search-screen.tsx](mobile-search-screen.tsx), [mobile-files-start.tsx](mobile-files-start.tsx)
 - **Mobile Help and Settings** — [mobile-help-sheet.tsx](mobile-help-sheet.tsx), [mobile-settings-screen.tsx](mobile-settings-screen.tsx), [note-text-size.ts](note-text-size.ts)
+- **Settings pages (General, Appearance, Interface, Editor)** — [mobile-settings-sections.tsx](mobile-settings-sections.tsx)
+- **Drawer section controls, properties menu** — [section-tools.ts](section-tools.ts), [properties-menu.tsx](properties-menu.tsx), [panel-empty.tsx](../panels/panel-empty.tsx)
+- **Vault card actions** — [vault-actions-context.ts](vault-actions-context.ts)
 - **Bottom sheet primitive** — [mobile-sheet.tsx](mobile-sheet.tsx); [notice pills](mobile-notices-overlay.tsx)
 - **Keyboard state and toolbar** — [keyboard-store.ts](keyboard-store.ts), [keyboard-viewport.ts](keyboard-viewport.ts), [keyboard-toolbar.tsx](keyboard-toolbar.tsx), [keyboard-toolbar-config.ts](keyboard-toolbar-config.ts), [bottom-chrome.tsx](bottom-chrome.tsx)
 - **Scroll-hide visibility** — [use-island-visibility.ts](use-island-visibility.ts)
@@ -27,7 +30,7 @@ never duplicates orchestration, autosave, or watcher reconciliation.
 - **Styles and geometry tokens** — [mobile.css](../../../themes/areas/mobile.css), [space.css](../../../themes/tokens/space.css), [elevation.css](../../../themes/tokens/elevation.css)
 
 - [native-insets.ts](native-insets.ts) — Heights of the system bars from Android
-- [mobile-vault-picker.tsx](mobile-vault-picker.tsx), [mobile-vault-list.ts](mobile-vault-list.ts) — Choice of the vault
+- [mobile-vault-picker.tsx](mobile-vault-picker.tsx), [mobile-vault-list.ts](mobile-vault-list.ts), [android-vault-folder.tsx](android-vault-folder.tsx), [use-saved-vault-selection.ts](use-saved-vault-selection.ts) — Workspace selection and Android folder setup
 
 Desktop-only actions are absent and databases are read only; see the
 [screen inventory](../../../../docs/road/android-screen-inventory.md).

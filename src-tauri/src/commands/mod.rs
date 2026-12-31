@@ -1,4 +1,5 @@
 pub mod ai_chats;
+pub mod android_vault;
 pub mod app_icon;
 pub mod assets;
 pub mod backups;

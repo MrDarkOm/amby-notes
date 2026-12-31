@@ -26,6 +26,14 @@ import { WebProjectAdapter } from "./web-project-adapter"
 
 /** Opening the vault, reading and writing notes. */
 export class WebNotesAdapter extends WebProjectAdapter {
+  async androidVaultAccess(): Promise<boolean> {
+    return false
+  }
+
+  async pickAndroidVault(): Promise<string | null> {
+    throw new StorageOperationError("invalidPath", "Native picker unavailable")
+  }
+
   async openVault(): Promise<string | null> {
     return WEB_VAULT
   }

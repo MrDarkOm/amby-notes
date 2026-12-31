@@ -33,8 +33,7 @@ distance use the same 86% viewport width capped at 320 CSS pixels.
 [The display list](../mobile-vault-list.ts) groups owner-profile aliases of the same private
 vault without modifying saved records. The sheet resolves IDs against that list before calling
 the shared vault loader. Management opens the
-[existing dialog](../../vault/vault-manager.tsx). The Android folder command always resolves the
-private default vault, so it only runs during initial setup. Bottom sheets allow a downward pull
+[existing dialog](../../vault/vault-manager.tsx). The sheet, start screen and manager share the [Android folder button](../android-vault-folder.tsx). Only an accepted empty folder goes to the shared loader. Startup silently skips a shared workspace after permission revocation. A deliberate selection of a saved shared folder can request access again. The start screen also offers the private default without shared storage access. Bottom sheets allow a downward pull
 from the header or from the top of the scroll area.
 
 The phone layout follows the "Android" page of the owner's Claude Design canvas "Amby — интерфейс".

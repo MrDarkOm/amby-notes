@@ -26,3 +26,4 @@
 -keep class local.amby.spike.AppUpdateInstallArgs { *; }
 # The certificate verifier (org/rustls/platformverifier); only Rust calls it, through JNI.
 -keep, includedescriptorclasses class org.rustls.platformverifier.** { *; }
+-keep class local.amby.spike.VaultFolderPlugin { *; }

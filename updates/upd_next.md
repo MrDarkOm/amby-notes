@@ -2,6 +2,10 @@
 
 ## What's new
 
+- **Android look follows the new design** — Settings pages are redrawn as grouped cards with large rows, and floating buttons lost their borders. Drawer lists use large rows and every empty section says how to fill it. A section's search, sorting and tabs open from the round button beside the section switcher. Note properties are cards, with their own menu for metadata, hidden properties and adding one. Choosing a vault is a card over the drawer, and "Manage vaults" is a full screen.
+
+- **Android workspace folders** — On Android 11 and later, choose or create an empty local folder in the system file picker. Amby works directly in that folder with all-files access. After access is revoked, startup skips the shared workspace. Tap its saved entry to restore access. The private Amby folder remains available without this permission.
+
 - **Faster note opening** — Opening a Markdown note now fetches its text, metadata and properties in one background request with a single disk read and frontmatter parse instead of three separate main-thread calls. Reopening recently viewed notes reuses a bounded cache of parsed documents, and off-screen note images decode lazily.
 
 - **Smoother UI during indexing and search** — Vault reindexing, active-vault refreshes, watcher path refreshes, tag listing, and note search now run on background threads instead of blocking the main window thread, eliminating UI and typing stalls while a vault reindexes.

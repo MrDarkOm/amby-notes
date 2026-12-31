@@ -1,4 +1,6 @@
 import { IconButton } from "@/components/ui/icon-button"
+import { MobilePropertiesMenu } from "../mobile/properties-menu"
+import { SectionToolsContext } from "../mobile/section-tools"
 import {
   type DatabaseSummary,
   createDatabaseProperty,
@@ -273,6 +275,10 @@ export function InfoPanelBody({
       else await onSetPropertyValue?.(at, draft.value)
     }
   }
+  const phone = isMobileShell()
+  const tools = React.useContext(SectionToolsContext)
+  const [metadataShown, setMetadataShown] = React.useState(false)
+
   return (
     <div ref={panelRef} className="flex h-full min-h-0 flex-col">
       <PanelHeader
@@ -578,6 +584,7 @@ export function InfoPanelBody({
               size={null}
               type="button"
               className="h-auto min-w-0 shrink justify-start gap-2 rounded px-1.5 py-1 text-left text-xs font-normal whitespace-normal hover:bg-transparent active:bg-transparent disabled:cursor-not-allowed disabled:pointer-events-auto"
+              data-add-property=""
               title={t("infoPanel.addProperty")}
               onClick={() => openInsertDatabasePropertyEditor(undefined)}
             >
@@ -626,7 +633,21 @@ export function InfoPanelBody({
           )}
         </div>
       </ScrollArea>
-      {metadata}
+      {(!phone || metadataShown) && metadata}
+      {phone && tools.open && (
+        <MobilePropertiesMenu
+          hidden={hiddenNoteDatabaseProperties.map((p) => ({ id: p.propertyId, name: p.name }))}
+          metadataShown={metadataShown}
+          onToggleMetadata={() => setMetadataShown((shown) => !shown)}
+          onShow={(id) => showProperty(id)}
+          onAdd={
+            properties.frontmatter.parseError
+              ? undefined
+              : () => openInsertDatabasePropertyEditor(undefined)
+          }
+          onClose={tools.close}
+        />
+      )}
       <PropertyEditor
         property={editingProperty}
         open={propertyEditorOpen}

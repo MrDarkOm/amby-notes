@@ -292,6 +292,34 @@ export function screens(add) {
   )
   add(
     "android",
+    "AndroidRight",
+    "Android: правая панель",
+    M,
+    then(mnote, m("menu"), (p) =>
+      p.getByRole("button", { name: "Правая панель", exact: true }).tap(),
+    ),
+  )
+  // Every other section of the two side panels, reached through the section switcher.
+  for (const [, button, sections] of [
+    ["Left", "Левая панель", ["tags", "favorites", "databases", "archive", "creative", "daily"]],
+    ["Right", "Правая панель", ["attachments", "history", "links"]],
+  ])
+    for (const id of sections)
+      add(
+        "android",
+        `AndroidSec${id[0].toUpperCase()}${id.slice(1)}`,
+        `Android: ${id}`,
+        M,
+        then(
+          mnote,
+          m("menu"),
+          (p) => p.getByRole("button", { name: button, exact: true }).tap(),
+          (p) => p.locator("[data-panel-switch]").tap(),
+          (p) => p.locator(`[data-section="${id}"]`).tap({ timeout: 3000 }),
+        ),
+      )
+  add(
+    "android",
     "AndroidSwipe",
     "Android: заголовок и уведомления",
     M,
@@ -302,6 +330,47 @@ export function screens(add) {
         .tap(),
     ),
   )
+  const left = then(mnote, m("menu"), (p) =>
+    p.getByRole("button", { name: "Левая панель", exact: true }).tap(),
+  )
+  const vaultCard = then(left, (p) => p.locator("[data-mobile-vault]").tap())
+  add("android", "AndroidWorkspace", "Android: выбор хранилища", M, vaultCard)
+  add(
+    "android",
+    "AndroidVaults",
+    "Android: управление хранилищем",
+    M,
+    then(vaultCard, (p) => p.locator('[data-mobile-action="manage-vaults"]').tap()),
+  )
+  add(
+    "android",
+    "AndroidRightMenu",
+    "Android: меню свойств",
+    M,
+    then(
+      mnote,
+      m("menu"),
+      (p) => p.getByRole("button", { name: "Правая панель", exact: true }).tap(),
+      (p) => p.locator('[data-mobile-action="section-tools"]').tap(),
+    ),
+  )
+  for (const id of ["general", "interface", "editor", "modules", "about"])
+    add(
+      "android",
+      `AndroidSettings${id[0].toUpperCase()}${id.slice(1)}`,
+      `Android: настройки, ${id}`,
+      M,
+      then(
+        mnote,
+        m("menu"),
+        async (p) => {
+          await p.waitForTimeout(600)
+          await p.getByRole("button", { name: "Настройки", exact: true }).last().tap()
+          await p.waitForTimeout(1200)
+        },
+        (p) => p.locator(`[data-mobile-settings-item="${id}"]`).tap(),
+      ),
+    )
   add("android", "AndroidDark", "Android: тёмная тема", { ...M, theme: "dark" }, mnote)
   add("system", "DesignSystem", "Дизайн-система", { env: "dev", h: 8000 }, async (p) => {
     await p.goto("/?ambyView=design-reference")

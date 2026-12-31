@@ -1,6 +1,6 @@
 import { create } from "zustand"
 
-export type MobileSheetKind = "create" | "templates" | "menu" | "notices" | "help" | "vaults"
+export type MobileSheetKind = "create" | "templates" | "menu" | "notices" | "help"
 
 export type MobileSettingsSection =
   | "root"

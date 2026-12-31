@@ -1,7 +1,13 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import "@/lib/i18n"
+import { androidVaultAccess, pickAndroidVault, StorageOperationError } from "@/lib/storage"
+vi.mock("@/lib/storage", async (original) => ({
+  ...(await original<typeof import("@/lib/storage")>()),
+  androidVaultAccess: vi.fn(),
+  pickAndroidVault: vi.fn(),
+}))
 import { useOverlaysStore } from "../use-overlays-store"
 import { useVaultStore } from "../use-vault-store"
 import { MobileVaultPicker, MobileVaultsSheetContent } from "./mobile-vault-picker"
@@ -30,13 +36,13 @@ describe("MobileVaultPicker", () => {
 
   afterEach(() => cleanup())
 
-  it("opens the custom vaults sheet when tapped", () => {
+  it("opens the vault card over the drawer when tapped", () => {
     render(<MobileVaultPicker close={close} />)
     const trigger = document.querySelector<HTMLButtonElement>("[data-mobile-vault]")!
     expect(trigger.textContent).toContain("Current vault")
     fireEvent.click(trigger)
-    expect(close).toHaveBeenCalledOnce()
-    expect(useMobileShellStore.getState().activeSheet).toBe("vaults")
+    expect(close).not.toHaveBeenCalled()
+    expect(screen.getByRole("button", { name: "Other vault" })).toBeTruthy()
   })
 
   it("displays the active Android private vault once across path aliases", () => {
@@ -86,6 +92,68 @@ describe("MobileVaultPicker", () => {
 
     expect(close).not.toHaveBeenCalled()
     expect(loadVault).not.toHaveBeenCalled()
+  })
+
+  it("requests access only on a deliberate tap and retries a saved shared folder after denial", async () => {
+    vi.stubGlobal("navigator", { userAgent: "Android" })
+    try {
+      const path = "/storage/emulated/0/Documents/Work"
+      useVaultStore.setState({ vaults: [{ id: "shared", path, name: "Work" }] })
+      vi.mocked(androidVaultAccess).mockResolvedValueOnce(false).mockResolvedValueOnce(true)
+      render(
+        <MobileVaultsSheetContent
+          loadVault={loadVault}
+          onOpenVault={onOpenVault}
+          onClose={close}
+        />,
+      )
+      expect(androidVaultAccess).not.toHaveBeenCalled()
+      const button = screen.getByRole("button", { name: "Work" })
+      fireEvent.click(button)
+      await screen.findByTestId("notice-line")
+      expect(androidVaultAccess).toHaveBeenCalledWith(true)
+      expect(loadVault).not.toHaveBeenCalled()
+      expect(close).not.toHaveBeenCalled()
+      fireEvent.click(button)
+      await waitFor(() => expect(loadVault).toHaveBeenCalledWith(path))
+      expect(close).toHaveBeenCalledOnce()
+      expect(pickAndroidVault).not.toHaveBeenCalled()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it("keeps the Android sheet open on refusal or cancellation and loads only the accepted folder", async () => {
+    vi.stubGlobal("navigator", { userAgent: "Android" })
+    try {
+      vi.mocked(pickAndroidVault)
+        .mockRejectedValueOnce(new StorageOperationError("alreadyExists", "private detail"))
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce("/storage/emulated/0/Notes")
+      render(
+        <MobileVaultsSheetContent
+          loadVault={loadVault}
+          onOpenVault={onOpenVault}
+          onClose={close}
+        />,
+      )
+      const button = document.querySelector<HTMLButtonElement>(
+        "[data-mobile-action='pick-vault-folder']",
+      )!
+      fireEvent.click(button)
+      expect((await screen.findByTestId("notice-line")).textContent).not.toContain("private detail")
+      fireEvent.click(button)
+      await waitFor(() => expect(button.disabled).toBe(false))
+      expect(screen.queryByTestId("notice-line")).toBeNull()
+      expect(close).not.toHaveBeenCalled()
+      expect(loadVault).not.toHaveBeenCalled()
+      fireEvent.click(button)
+      await waitFor(() => expect(loadVault).toHaveBeenCalledWith("/storage/emulated/0/Notes"))
+      expect(close).toHaveBeenCalledOnce()
+      expect(onOpenVault).not.toHaveBeenCalled()
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it("closes the sheet and opens vault management or folder picker", () => {

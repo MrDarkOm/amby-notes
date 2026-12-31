@@ -1,4 +1,4 @@
-//! The one app-private vault of a mobile build, created without a folder picker.
+//! The default app-private vault of a mobile build, created without a folder picker.
 //!
 //! Compiled on every target so the host test suite covers it; only the mobile `open_vault`
 //! calls it. It never replaces, empties or deletes anything: a missing folder is created with
@@ -7,7 +7,7 @@
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-/// Folder name of the single mobile vault inside the vaults base directory.
+/// Folder name of the private mobile vault inside the vaults base directory.
 pub const MOBILE_VAULT_NAME: &str = "Amby";
 
 /// Resolve the mobile vault under `base`, creating it when missing, and return its canonical path.

@@ -3,7 +3,8 @@
 import { isMobileShell } from "@/lib/platform"
 import { MotionIconButton } from "@/components/ui/icon-button"
 import * as React from "react"
-import { Bookmark } from "lucide-react"
+import { Bookmark, Star } from "lucide-react"
+import { PanelEmpty } from "./panel-empty"
 import { useTranslation } from "react-i18next"
 import { motion } from "motion/react"
 
@@ -53,13 +54,17 @@ export function FavoritesPanel({
           placeholder={t("favoritesPanel.search")}
         />
       )}
-      {favItems.length === 0 ? (
+      {favItems.length === 0 && isMobileShell() ? (
+        <PanelEmpty
+          icon={Star}
+          title={t("mobile.empty.favoritesTitle")}
+          hint={t("mobile.empty.favoritesHint")}
+        />
+      ) : favItems.length === 0 ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 px-4 text-center">
           <Bookmark className="size-8 text-fg-muted" />
           <p className="text-xs/[inherit] text-fg-muted">{t("favoritesPanel.empty")}</p>
-          <p className="text-2xs text-fg-muted">
-            {t(isMobileShell() ? "mobile.hints.favorites" : "favoritesPanel.emptyHint")}
-          </p>
+          <p className="text-2xs text-fg-muted">{t("favoritesPanel.emptyHint")}</p>
         </div>
       ) : visibleItems.length === 0 ? (
         <div className="flex flex-1 items-center justify-center px-4 text-center">

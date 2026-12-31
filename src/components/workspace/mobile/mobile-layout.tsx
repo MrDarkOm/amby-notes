@@ -36,7 +36,7 @@ import { MobileNotices } from "./mobile-notices-overlay"
 import { FloatingLayer } from "./floating-layer"
 import { MobileCreateActions, MobileTemplateActions } from "./mobile-create-overlay"
 import { MobileMenu } from "./mobile-menu-overlay"
-import { MobileVaultsSheetContent } from "./mobile-vault-picker"
+import { MobileVaultActionsContext } from "./vault-actions-context"
 import { MobileSettingsScreen } from "./mobile-settings-screen"
 import { MobileTabsOverview } from "./mobile-tabs-overview"
 import { useNoteTextSize } from "./note-text-size"
@@ -80,6 +80,8 @@ export interface WorkspaceMobileLayoutProps {
     rememberInPreset?: boolean,
   ) => Promise<boolean>
   creativeEnabled: boolean
+  activeModules: string[]
+  adoptPreset: (id: string) => Promise<unknown> | unknown
   renderContributedTab: (targetTab?: Tab | null, paneId?: string) => React.ReactNode
   activeFolder: TreeItem | null
   activeFolderMissing: boolean
@@ -136,6 +138,8 @@ export function WorkspaceMobileLayout({
   handleExitFocusMode,
   handleEnterFocusMode,
   setModuleEnabled,
+  activeModules,
+  adoptPreset,
   creativeEnabled,
   renderContributedTab,
   activeFolder,
@@ -332,13 +336,6 @@ export function WorkspaceMobileLayout({
     canGoBack,
     goBack: () => void handleBack(),
   })
-  const sheetTitle =
-    activeSheet === "help"
-      ? t("actions.help")
-      : activeSheet === "vaults"
-        ? t("mobile.vaults.title")
-        : ""
-
   return (
     <div
       data-mobile-shell=""
@@ -471,6 +468,9 @@ export function WorkspaceMobileLayout({
             section={settingsSection}
             syncState={refreshSync.state}
             vaultName={vaultName}
+            activeModules={activeModules}
+            onModuleEnabledChange={(id, enabled) => void setModuleEnabled(id, enabled, { vault })}
+            onPresetChange={(id) => void adoptPreset(id)}
             onClose={closeMobileSettings}
           />
         )}
@@ -546,22 +546,15 @@ export function WorkspaceMobileLayout({
         />
       </FloatingLayer>
 
-      <MobileSheet
-        open={activeSheet === "help" || activeSheet === "vaults"}
-        title={sheetTitle}
-        onClose={closeSheet}
-      >
+      <MobileSheet open={activeSheet === "help"} title={t("actions.help")} onClose={closeSheet}>
         {activeSheet === "help" ? <MobileHelpSheetContent onClose={closeSheet} /> : null}
-        {activeSheet === "vaults" ? (
-          <MobileVaultsSheetContent
-            loadVault={loadVault}
-            onOpenVault={handleOpenVault}
-            onClose={closeSheet}
-          />
-        ) : null}
       </MobileSheet>
 
-      {side && <SidePanel panels={panels} side={side} swipe={swipe} graphEnabled={graphEnabled} />}
+      {side && (
+        <MobileVaultActionsContext.Provider value={{ loadVault, onOpenVault: handleOpenVault }}>
+          <SidePanel panels={panels} side={side} swipe={swipe} graphEnabled={graphEnabled} />
+        </MobileVaultActionsContext.Provider>
+      )}
       <WorkspaceOverlays
         mobile
         displayTreeItems={displayTreeItems}

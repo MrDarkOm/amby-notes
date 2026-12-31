@@ -37,6 +37,8 @@ fn trusted_vault_folder(
     let canonical = Path::new(vault_path)
         .canonicalize()
         .map_err(|error| format!("Vault not accessible: {error}"))?;
+    #[cfg(target_os = "android")]
+    super::android_vault::check_shared_folder(app, &canonical)?;
     let active_root = context
         .conn
         .lock_or_recover()
@@ -58,7 +60,7 @@ fn trusted_vault_folder(
 pub async fn open_vault(app: tauri::AppHandle) -> Result<Option<String>, StorageError> {
     #[cfg(mobile)]
     {
-        // No folder picker on mobile: the one app-private vault is granted like a picked folder.
+        // The private default remains available without shared storage permission.
         let real = super::mobile_vault::ensure_mobile_vault(&mobile_vault_base(&app)?)?;
         app.state::<PathGrants>().grant_folder(&real);
         Ok(Some(real.to_string_lossy().into_owned()))
@@ -395,7 +397,7 @@ pub(super) fn migrate_note_id_locked(
 
 #[tauri::command]
 #[specta::specta]
-pub fn inspect_id_migrations(
+pub async fn inspect_id_migrations(
     app: tauri::AppHandle,
     context: tauri::State<'_, vault_context::VaultContext>,
     grants: tauri::State<'_, PathGrants>,

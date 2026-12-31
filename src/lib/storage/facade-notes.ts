@@ -12,9 +12,12 @@ import type {
   OpenVaultOptions,
   WriteNoteOutcome,
 } from "./types"
-import { notesRepository } from "./adapter-instance"
+import { getAdapter, notesRepository } from "./adapter-instance"
 
 // Vault & Notes
+export const androidVaultAccess = (request: boolean): Promise<boolean> =>
+  getAdapter().androidVaultAccess(request)
+export const pickAndroidVault = (): Promise<string | null> => getAdapter().pickAndroidVault()
 export const openVault = (): Promise<string | null> => notesRepository.openVault()
 export const startVaultWatcher = (vaultPath: string): Promise<void> =>
   traceOperation("watcher.start", {}, () => notesRepository.startVaultWatcher(vaultPath))
