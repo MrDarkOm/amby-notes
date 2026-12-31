@@ -79,6 +79,7 @@ pub enum Module {
     Templates,
     Supernotes,
     Daily,
+    Browser,
 }
 
 pub struct Modules(BTreeSet<String>);
@@ -205,6 +206,7 @@ impl Modules {
             Module::Templates => "amby.templates",
             Module::Supernotes => "amby.supernotes",
             Module::Daily => "amby.daily",
+            Module::Browser => "amby.browser",
         })
     }
 
@@ -709,5 +711,31 @@ mod tests {
             Modules::read(&broken.0).err(),
             Some("moduleSettingsUnavailable")
         );
+    }
+
+    #[test]
+    fn browser_module_is_opt_in_in_catalog_and_required_when_enabled() {
+        assert!(find_module("amby.browser").is_some());
+        assert!(find_module("browser").is_some());
+
+        let default_vault = vault_with(r#"{"schemaVersion": 1}"#);
+        assert!(!Modules::read(&default_vault.0)
+            .unwrap()
+            .includes(Module::Browser));
+        assert_eq!(
+            Modules::require(&default_vault.0, Module::Browser),
+            Err("moduleDisabled")
+        );
+
+        let enabled = vault_with(
+            r#"{"schemaVersion": 1, "presetMigrationVersion": 1, "enabledModules": ["amby.browser"]}"#,
+        );
+        assert!(Modules::read(&enabled.0).unwrap().includes(Module::Browser));
+        assert_eq!(Modules::require(&enabled.0, Module::Browser), Ok(()));
+
+        let short_enabled = vault_with(
+            r#"{"schemaVersion": 1, "presetMigrationVersion": 1, "enabledModules": ["browser"]}"#,
+        );
+        assert_eq!(Modules::require(&short_enabled.0, Module::Browser), Ok(()));
     }
 }

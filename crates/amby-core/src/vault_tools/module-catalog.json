@@ -132,6 +132,18 @@
     }
   },
   {
+    "id": "amby.browser",
+    "requires": [],
+    "ru": {
+      "name": "Браузер",
+      "description": "Открывает веб-страницы во вкладках внутри Amby. Страницы изолированы от хранилища и не сохраняют данные после закрытия."
+    },
+    "en": {
+      "name": "Browser",
+      "description": "Opens web pages in tabs inside Amby. Pages are isolated from your vault and keep no data after closing."
+    }
+  },
+  {
     "id": "amby.creative",
     "requires": ["amby.databases"],
     "ru": {

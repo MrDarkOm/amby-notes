@@ -527,7 +527,9 @@ export const zhCN = {
       templates: "模板",
       supernotes: "合集",
       daily: "每日笔记",
+      browser: "浏览器",
       descriptions: {
+        browser: "在 Amby 中打开网页。关闭标签页时会清除网站数据。",
         supernotes:
           "将文本、嵌套笔记、画布、草图和数据库集中在一个合集中。可将文件夹转换为合集。模块关闭时，合集会显示为文件夹。可逐个删除关联的文件，也可使用文件夹来重命名或移动整组内容。",
         tags: "汇集笔记中的标签，并在边栏中添加标签导航。",
@@ -4686,6 +4688,7 @@ export const zhCN = {
   webTab: {
     tab: "网页",
     address: "地址",
+    addressPlaceholder: "输入网址",
     back: "后退",
     reload: "重新加载",
     openInBrowser: "在浏览器中打开",

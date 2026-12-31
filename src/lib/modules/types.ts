@@ -148,6 +148,7 @@ export const MODULE_ID_MAP: Record<string, string> = {
   templates: "amby.templates",
   supernotes: "amby.supernotes",
   daily: "amby.daily",
+  browser: "amby.browser",
 }
 
 /** Built-in app module canonical IDs (ship inside the app; never packaged, downloaded, or removed). */
@@ -163,6 +164,7 @@ export const BUILTIN_MODULE_IDS = [
   "amby.supernotes",
   "amby.templates",
   "amby.daily",
+  "amby.browser",
 ] as const
 
 /** Former built-in module IDs kept reserved so legacy packages cannot be staged under them. */

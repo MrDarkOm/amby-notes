@@ -88,10 +88,13 @@ describe("Reading the workspace module configuration", () => {
     expect(minimal.enabledModules).toEqual([])
   })
 
-  it("lists Templates in the Standard set, keeps Daily notes opt-in and maps their IDs", () => {
+  it("lists Templates in the Standard set, keeps Daily notes and Browser opt-in and maps their IDs", () => {
     expect(STANDARD_MODULES).toContain("amby.templates")
     expect(STANDARD_MODULES).not.toContain("amby.daily")
+    expect(STANDARD_MODULES).not.toContain("amby.browser")
     expect(toCanonicalModuleId("daily")).toBe("amby.daily")
+    expect(toCanonicalModuleId("browser")).toBe("amby.browser")
+    expect(toShortModuleId("amby.browser")).toBe("browser")
     expect(toShortModuleId("amby.templates")).toBe("templates")
   })
 

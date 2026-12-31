@@ -3,6 +3,16 @@ export const WEB_TAB_PREFIX = "__web__:"
 
 export const webTabAddress = (fileId: string): string => fileId.slice(WEB_TAB_PREFIX.length)
 
+/** Title shown on a web tab: the host of the loaded page, or `fallback` while empty. */
+export function webTabTitle(address: string, fallback: string): string {
+  if (!address) return fallback
+  try {
+    return new URL(address).host || fallback
+  } catch {
+    return fallback
+  }
+}
+
 /** What a person types in the address bar; `null` when it cannot be a web page. */
 export function typedAddress(text: string): string | null {
   const value = text.trim()
@@ -15,9 +25,4 @@ export function typedAddress(text: string): string | null {
   } catch {
     return null
   }
-}
-
-/** The prototype: development builds, the main window, macOS and Windows. */
-export function webTabSupported(platform: string): boolean {
-  return /Mac|Win/u.test(platform)
 }

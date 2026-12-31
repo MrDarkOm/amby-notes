@@ -570,7 +570,10 @@ export const it = {
       templates: "Modelli",
       supernotes: "Multinote",
       daily: "Note giornaliere",
+      browser: "Browser",
       descriptions: {
+        browser:
+          "Apre pagine web in Amby. I dati del sito vengono eliminati alla chiusura della scheda.",
         supernotes:
           "Raggruppa testo, note annidate, una tela, uno schizzo e un database in una multinota. Converti le cartelle in multinote. Quando il modulo è disattivato, le multinote appaiono come cartelle. Elimina i file collegati singolarmente, oppure usa la cartella per rinominare o spostare il gruppo.",
         tags: "Raccoglie i tag dalle note e aggiunge la navigazione per tag alla barra laterale.",
@@ -5046,6 +5049,7 @@ export const it = {
   webTab: {
     tab: "Pagina web",
     address: "Indirizzo",
+    addressPlaceholder: "Inserisci un indirizzo web",
     back: "Indietro",
     reload: "Ricarica",
     openInBrowser: "Apri nel browser",

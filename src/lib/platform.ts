@@ -21,6 +21,17 @@ export function isMacHost(): boolean {
   return typeof navigator !== "undefined" && /Mac/i.test(navigator.platform ?? "")
 }
 
+/** Native browser support on desktop operating systems. */
+export function isWebTabPlatformSupported(): boolean {
+  const target = import.meta.env.AMBY_SHELL_PLATFORM
+  if (target) return target === "macos" || target === "windows"
+  return (
+    typeof navigator !== "undefined" &&
+    !isMobileShell() &&
+    /Mac|Win/u.test(navigator.platform ?? "")
+  )
+}
+
 /**
  * A press that opens the context menu: the right button, or Ctrl and a click on macOS only.
  * Elsewhere Ctrl and a click is what Cmd and a click is on macOS (open a link).

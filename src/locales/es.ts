@@ -577,7 +577,9 @@ export const es = {
       templates: "Plantillas",
       supernotes: "Paquetes",
       daily: "Notas diarias",
+      browser: "Navegador",
       descriptions: {
+        browser: "Abre páginas web en Amby. Los datos del sitio se eliminan al cerrar la pestaña.",
         supernotes:
           "Agrupa texto, notas anidadas, un lienzo, un boceto y una base de datos en un paquete. Convierte carpetas en paquetes. Con el módulo desactivado, los paquetes aparecen como carpetas. Elimina los archivos vinculados uno a uno, o usa la carpeta para renombrar o mover el grupo.",
         tags: "Reúne las etiquetas de las notas y añade navegación por etiquetas a la barra lateral.",
@@ -5044,6 +5046,7 @@ export const es = {
   webTab: {
     tab: "Página web",
     address: "Dirección",
+    addressPlaceholder: "Introduce una dirección web",
     back: "Atrás",
     reload: "Recargar",
     openInBrowser: "Abrir en el navegador",

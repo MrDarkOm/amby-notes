@@ -1,4 +1,5 @@
-//! Prototype of a web page tab (card 36): a remote page in its own native view over the main window.
+//! Built-in browser module (card 36): a remote web page in its own native view over the main
+//! window.
 //!
 //! The view is made directly with `wry`, not with Tauri's child webview. Tauri does not know about
 //! it, so the page gets no IPC bridge, no `asset:` or `tauri:` protocol and no Tauri scripts, and the
@@ -23,11 +24,8 @@ pub const ERR_ADDRESS_NOT_ALLOWED: &str = "AddressNotAllowed";
 /// navigation uses a wider ceiling than bookmark/external-open links while still bounding memory.
 const MAX_ADDRESS_LEN: usize = 65_536;
 
-/// The prototype exists in development builds on macOS and Windows only.
-pub const ENABLED: bool = cfg!(all(
-    debug_assertions,
-    any(target_os = "macos", target_os = "windows")
-));
+/// Built-in browser views exist on macOS and Windows desktop builds only.
+pub const ENABLED: bool = cfg!(any(target_os = "macos", target_os = "windows"));
 
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 pub mod host;

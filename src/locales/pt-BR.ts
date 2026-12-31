@@ -571,7 +571,9 @@ export const ptBR = {
       templates: "Modelos",
       supernotes: "Multinotas",
       daily: "Notas diárias",
+      browser: "Navegador",
       descriptions: {
+        browser: "Abre páginas da web no Amby. Os dados do site são descartados ao fechar a aba.",
         supernotes:
           "Reúna texto, notas aninhadas, uma tela, um esboço e um banco de dados em uma multinota. Converta pastas em multinotas. Com o módulo desativado, as multinotas aparecem como pastas. Exclua os arquivos vinculados individualmente ou use a pasta para renomear ou mover o grupo.",
         tags: "Reúne as tags das notas e adiciona a navegação por tags à barra lateral.",
@@ -5022,6 +5024,7 @@ export const ptBR = {
   webTab: {
     tab: "Página da web",
     address: "Endereço",
+    addressPlaceholder: "Digite um endereço da web",
     back: "Voltar",
     reload: "Recarregar",
     openInBrowser: "Abrir no navegador",

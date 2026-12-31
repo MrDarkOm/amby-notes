@@ -1,12 +1,15 @@
-//! Commands of the web page tab prototype. They carry only a tab id, an address that is checked
-//! here, and the rectangle of the page. Only the main window of a development build may call them.
+//! Commands of the built-in browser module. They carry only a tab id, an address that is checked
+//! here, and the rectangle of the page. Only the main window on macOS and Windows may call them,
+//! and creating or using a view requires the `amby.browser` module to be enabled in the open vault.
 
 // Elsewhere the commands only refuse, so much of what they describe is never used.
 #![cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
 
+use amby_core::vault_tools::modules::{Module, Modules};
 use serde::{Deserialize, Serialize};
 
 use crate::state::MAIN_WINDOW_LABEL;
+use crate::vault_context::VaultContext;
 
 pub const ERR_UNAVAILABLE: &str = "WebViewUnavailable";
 
@@ -42,6 +45,11 @@ fn check_caller(window: &tauri::WebviewWindow) -> Result<(), String> {
     } else {
         Err(ERR_UNAVAILABLE.into())
     }
+}
+
+fn check_module_enabled(db: &VaultContext) -> Result<(), String> {
+    let root = db.root().map_err(|_| ERR_UNAVAILABLE.to_string())?;
+    Modules::require(&root, Module::Browser).map_err(str::to_string)
 }
 
 #[cfg(any(target_os = "macos", target_os = "windows"))]
@@ -92,12 +100,14 @@ mod desktop {
 #[specta::specta]
 pub async fn web_view_open(
     window: tauri::WebviewWindow,
+    db: tauri::State<'_, VaultContext>,
     tab_id: String,
     address: String,
     bounds: WebViewBounds,
     visible: bool,
 ) -> Result<(), String> {
     check_caller(&window)?;
+    check_module_enabled(&db)?;
     let address = crate::web_view::allowed_address(&address).map_err(str::to_string)?;
     #[cfg(any(target_os = "macos", target_os = "windows"))]
     {
@@ -119,10 +129,14 @@ pub async fn web_view_open(
 #[specta::specta]
 pub async fn web_view_place(
     window: tauri::WebviewWindow,
+    db: tauri::State<'_, VaultContext>,
     tab_id: String,
     bounds: Option<WebViewBounds>,
 ) -> Result<(), String> {
     check_caller(&window)?;
+    if bounds.is_some() {
+        check_module_enabled(&db)?;
+    }
     #[cfg(any(target_os = "macos", target_os = "windows"))]
     {
         desktop::on_main(&window, move |window| {
@@ -146,10 +160,12 @@ pub async fn web_view_place(
 #[specta::specta]
 pub async fn web_view_navigate(
     window: tauri::WebviewWindow,
+    db: tauri::State<'_, VaultContext>,
     tab_id: String,
     navigation: WebViewNavigation,
 ) -> Result<(), String> {
     check_caller(&window)?;
+    check_module_enabled(&db)?;
     let navigation = match navigation {
         WebViewNavigation::Load { address } => WebViewNavigation::Load {
             address: crate::web_view::allowed_address(&address).map_err(str::to_string)?,
@@ -177,9 +193,11 @@ pub async fn web_view_navigate(
 #[specta::specta]
 pub async fn web_view_status(
     window: tauri::WebviewWindow,
+    db: tauri::State<'_, VaultContext>,
     tab_id: String,
 ) -> Result<Option<WebViewStatus>, String> {
     check_caller(&window)?;
+    check_module_enabled(&db)?;
     #[cfg(any(target_os = "macos", target_os = "windows"))]
     {
         desktop::on_main(&window, move |_| {
@@ -219,5 +237,70 @@ pub async fn web_view_close(
     {
         let _ = tab_id;
         Err(ERR_UNAVAILABLE.into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::vault_context::VaultContext;
+    use std::fs;
+    use std::path::PathBuf;
+    use ulid::Ulid;
+
+    struct TempVault(PathBuf);
+
+    impl TempVault {
+        fn new(workspace: Option<&str>) -> Self {
+            let root = std::env::temp_dir().join(format!("amby-web-view-cmd-{}", Ulid::generate()));
+            fs::create_dir_all(&root).unwrap();
+            if let Some(workspace) = workspace {
+                fs::create_dir_all(root.join(".amby")).unwrap();
+                fs::write(root.join(".amby/workspace.json"), workspace).unwrap();
+            }
+            Self(root.canonicalize().unwrap())
+        }
+    }
+
+    impl Drop for TempVault {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn activate(vault: &TempVault) -> VaultContext {
+        let context = VaultContext::new();
+        context
+            .activate(vault.0.to_str().unwrap(), |_| Ok(()), |_, _| ())
+            .unwrap();
+        context
+    }
+
+    #[test]
+    fn backend_refuses_web_views_without_vault_or_when_browser_module_is_off() {
+        let empty = VaultContext::new();
+        assert_eq!(check_module_enabled(&empty), Err(ERR_UNAVAILABLE.into()));
+
+        let default_vault = TempVault::new(None);
+        let ctx = activate(&default_vault);
+        assert_eq!(check_module_enabled(&ctx), Err("moduleDisabled".into()));
+
+        let off_vault = TempVault::new(Some(
+            r#"{"schemaVersion":1,"presetMigrationVersion":1,"enabledModules":["amby.tags"]}"#,
+        ));
+        let ctx = activate(&off_vault);
+        assert_eq!(check_module_enabled(&ctx), Err("moduleDisabled".into()));
+
+        let on_vault = TempVault::new(Some(
+            r#"{"schemaVersion":1,"presetMigrationVersion":1,"enabledModules":["amby.browser"]}"#,
+        ));
+        let ctx = activate(&on_vault);
+        assert_eq!(check_module_enabled(&ctx), Ok(()));
+    }
+
+    #[test]
+    fn browser_is_registered_as_a_builtin_module_id() {
+        assert!(crate::package_manager::is_builtin_module_id("amby.browser"));
+        assert!(crate::package_manager::is_builtin_module_id("browser"));
     }
 }

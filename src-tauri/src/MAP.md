@@ -33,7 +33,7 @@ part works is in the map beside its code. Notes, index, databases, bundles, hist
 | Opening outside | [system_open.rs](system_open.rs) | Starts the system program for a file, folder or address | [details](commands/MAP.md) |
 |  | [external_error.rs](external_error.rs) | Why something outside was not opened, with its codes | [details](commands/MAP.md) |
 |  | [page_info.rs](page_info.rs) | Title of a web page for a bookmark | [details](commands/MAP.md) |
-|  | [web_view.rs](web_view.rs) | Web page tab rules and popup gate | [web tab](../../src/components/workspace/web-tab/MAP.md) |
+|  | [web_view.rs](web_view.rs) | Browser module address rules and popup gate | [web tab](../../src/components/workspace/web-tab/MAP.md) |
 | CLI and AI clients | [cli_structural.rs](cli_structural.rs) | Requests of the `amby` CLI and MCP to the open app | [details](commands/MAP.md) |
 |  | [cli_path.rs](cli_path.rs) | `amby` on the PATH | [details](commands/MAP.md) |
 |  | [mcp_clients.rs](mcp_clients.rs) | Connecting Claude Code, Codex, Cursor and Antigravity | [details](commands/MAP.md) |

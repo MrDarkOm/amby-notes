@@ -18,7 +18,7 @@ vi.mock("@/lib/storage/web-view", () => {
 
 import { useTabsStore, type Tab } from "../use-tabs-store"
 import { useVaultStore } from "../use-vault-store"
-import { typedAddress, webTabSupported } from "./web-tab"
+import { typedAddress } from "./web-tab"
 import {
   destroyAllWebViews,
   hasWebView,
@@ -107,12 +107,5 @@ describe("web tab addresses", () => {
       "https://user:secret@example.com",
     ])
       expect(typedAddress(text), text).toBeNull()
-  })
-
-  it("is offered on macOS and Windows only", () => {
-    expect(webTabSupported("MacIntel")).toBe(true)
-    expect(webTabSupported("Win32")).toBe(true)
-    expect(webTabSupported("Linux x86_64")).toBe(false)
-    expect(webTabSupported("Linux armv8l")).toBe(false)
   })
 })

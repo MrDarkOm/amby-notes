@@ -1,6 +1,7 @@
 /**
- * The native page view of the web tab prototype (card 36). Desktop development builds only: the
- * browser adapter has nothing to stand in for a native view, so every call fails there.
+ * Native page views for the built-in browser module (card 36). Desktop main window on macOS and
+ * Windows only: the browser adapter has nothing to stand in for a native view, so every call
+ * fails there.
  */
 import { commands, type WebViewBounds, type WebViewNavigation } from "@/lib/bindings"
 import type { WebViewStatus } from "@/lib/bindings"

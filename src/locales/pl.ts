@@ -568,7 +568,9 @@ export const pl = {
       templates: "Szablony",
       supernotes: "Multinotatki",
       daily: "Notatki dzienne",
+      browser: "Przeglądarka",
       descriptions: {
+        browser: "Otwiera strony internetowe w Amby. Zamknięcie karty usuwa dane witryny.",
         supernotes:
           "Łączy tekst, notatki zagnieżdżone, płótno, szkic i bazę danych w jednej multinotatce. Zamieniaj foldery w multinotatki. Gdy moduł jest wyłączony, multinotatki wyglądają jak foldery. Powiązane pliki usuwaj pojedynczo albo użyj folderu, aby zmienić nazwę lub przenieść całą grupę.",
         tags: "Zbiera tagi z notatek i dodaje nawigację po tagach na pasku bocznym.",
@@ -4999,6 +5001,7 @@ export const pl = {
   webTab: {
     tab: "Strona internetowa",
     address: "Adres",
+    addressPlaceholder: "Wpisz adres strony",
     back: "Wstecz",
     reload: "Odśwież",
     openInBrowser: "Otwórz w przeglądarce",

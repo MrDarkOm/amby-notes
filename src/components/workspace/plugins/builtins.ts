@@ -11,6 +11,7 @@ import {
   TEMPLATES_MODULE_DEFINITION,
 } from "@/components/workspace/note-modules/note-modules"
 import { SUPERNOTES_MODULE_DEFINITION } from "@/components/workspace/supernotes-module"
+import { BROWSER_MODULE_DEFINITION } from "@/components/workspace/web-tab/browser-module"
 import { moduleHost } from "@/lib/modules/host/module-host"
 import { pluginAiService } from "./plugin-ai-service"
 import { pluginNotesService } from "./plugin-notes-service"
@@ -29,6 +30,7 @@ function registerBuiltinModules(): void {
   moduleHost.registerModule(SUPERNOTES_MODULE_DEFINITION)
   moduleHost.registerModule(TEMPLATES_MODULE_DEFINITION)
   moduleHost.registerModule(DAILY_MODULE_DEFINITION)
+  moduleHost.registerModule(BROWSER_MODULE_DEFINITION)
 }
 
 // Auto-register built-in module definitions

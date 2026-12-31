@@ -68,7 +68,7 @@ unicode-normalization = "0.1"
 tauri-plugin-single-instance = "2"
 rfd = { version = "0.17", default-features = false, features = ["gtk3"] }
 
-# The web page tab prototype makes its native view with wry itself (card 36). Keep the version in
+# The built-in browser makes its native view with wry itself (card 36). Keep the version in
 # step with the one Tauri locks: Cargo.lock must hold a single copy.
 [target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
 wry = { version = "0.57", default-features = false, features = ["os-webview"] }

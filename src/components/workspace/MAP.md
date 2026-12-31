@@ -45,7 +45,7 @@ Where things are. How they work, the rules and the traps: [details](details/MAP.
 - [plugins/](plugins/) — Workspace side of the plugin API and the built-in modules
 - [icons/](icons/) — Names and data of the Lucide icons
 - [backup/](backup/MAP.md), [notices/](notices/MAP.md), [mobile/](mobile/MAP.md), [whats-new/](whats-new/MAP.md) — Backups, notification centre, phone, "What's new"
-- [web-tab/](web-tab/MAP.md) — Web page tab prototype (development builds only)
+- [web-tab/](web-tab/MAP.md) — Optional Browser module and native web page tabs
 
 ## Files of this folder by name
 

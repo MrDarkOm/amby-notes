@@ -15,7 +15,7 @@ Everything else of the desktop backend: [backend map](../MAP.md). The interface 
 | [history.rs](history.rs) | Versions of a note and recovery drafts |
 | [assets.rs](assets.rs), [import_files.rs](import_files.rs), [mobile_import.rs](mobile_import.rs) | Attachments; files dropped onto the tree; the Android document picker |
 | [external.rs](external.rs) | Opening an attachment, address or folder; title of a page |
-| [web_view.rs](web_view.rs) | Web page tab commands (prototype, development builds) |
+| [web_view.rs](web_view.rs) | Browser module commands for web page tabs |
 | [note_templates.rs](note_templates.rs), [project.rs](project.rs) | Templates and daily notes; the creative workshop |
 | [icons_favorites.rs](icons_favorites.rs), [app_icon.rs](app_icon.rs) | Icons and favorites of a vault, the device session; icon of the app |
 | [ai_chats.rs](ai_chats.rs) | AI chats and consents, see [AI](../ai/MAP.md) |

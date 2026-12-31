@@ -577,7 +577,10 @@ export const fr = {
       templates: "Modèles",
       supernotes: "Multinotes",
       daily: "Notes quotidiennes",
+      browser: "Navigateur",
       descriptions: {
+        browser:
+          "Ouvre des pages web dans Amby. Les données du site sont effacées à la fermeture de l’onglet.",
         supernotes:
           "Regroupez du texte, des notes imbriquées, un canevas, un croquis et une base de données dans une seule multinote. Convertissez des dossiers en multinotes. Lorsque le module est désactivé, les multinotes apparaissent comme des dossiers. Supprimez les fichiers liés un par un, ou utilisez le dossier pour renommer ou déplacer le groupe.",
         tags: "Rassemble les tags des notes et ajoute une navigation par tags à la barre latérale.",
@@ -5081,6 +5084,7 @@ export const fr = {
   webTab: {
     tab: "Page web",
     address: "Adresse",
+    addressPlaceholder: "Saisir une adresse web",
     back: "Retour",
     reload: "Actualiser",
     openInBrowser: "Ouvrir dans le navigateur",

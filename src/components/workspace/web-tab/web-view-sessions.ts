@@ -16,6 +16,7 @@ import { useVaultStore } from "../use-vault-store"
 
 interface Session {
   fileId: string
+  address: string
   /** The last placement sent, so that an unchanged frame sends nothing. */
   placed: string
   opened: boolean
@@ -24,6 +25,7 @@ interface Session {
 }
 
 const sessions = new Map<string, Session>()
+let closingAll = Promise.resolve()
 
 /** A lost move or close changes nothing of the person's data; the next frame or load retries it. */
 const lost = () => {
@@ -51,7 +53,7 @@ export function showWebView(
   if (!session) {
     // There is nothing to create for a page that may not be seen yet.
     if (!bounds) return Promise.resolve()
-    session = { fileId: tab.fileId, placed: "", opened: false, queue: Promise.resolve() }
+    session = { fileId: tab.fileId, address, placed: "", opened: false, queue: closingAll }
     sessions.set(tab.key, session)
   }
   const placed = JSON.stringify(bounds)
@@ -61,7 +63,7 @@ export function showWebView(
   if (!current.opened && bounds) {
     current.opened = true
     return run(current, () => openWebView(tab.key, address, bounds, true)).catch((error) => {
-      sessions.delete(tab.key)
+      if (sessions.get(tab.key) === current) sessions.delete(tab.key)
       throw error
     })
   }
@@ -72,11 +74,16 @@ export const hideWebView = (tab: { key: string; fileId: string }): void => {
   if (sessions.has(tab.key)) void showWebView(tab, "", null).catch(lost)
 }
 
+export const rememberedWebAddress = (tabKey: string): string | undefined =>
+  sessions.get(tabKey)?.address
+
 export const hasWebView = (tabKey: string): boolean => sessions.has(tabKey)
 
 export function commandWebView(tabKey: string, navigation: WebViewNavigation): Promise<void> {
   const session = sessions.get(tabKey)
-  return session ? run(session, () => navigateWebView(tabKey, navigation)) : Promise.resolve()
+  if (!session) return Promise.resolve()
+  if (navigation.action === "load") session.address = navigation.address
+  return run(session, () => navigateWebView(tabKey, navigation))
 }
 
 export function destroyWebView(tabKey: string): Promise<void> {
@@ -89,9 +96,10 @@ export function destroyWebView(tabKey: string): Promise<void> {
 export function destroyAllWebViews(): Promise<void> {
   const pending = Array.from(sessions.values(), (session) => session.queue)
   sessions.clear()
-  return Promise.all(pending)
+  closingAll = Promise.all([closingAll, ...pending])
     .then(() => closeWebView(null))
     .catch(lost)
+  return closingAll
 }
 
 /** Watches the tabs and the vault for the events that destroy views. */

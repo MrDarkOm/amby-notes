@@ -1,14 +1,16 @@
-// Native check of the web tab prototype (card 36): the real application in a real window, driven by
+// Native check of the built-in browser module (card 36): the real application in a real window, driven by
 // a fixed list of steps (scripts/run-native-web-tab.mjs). Nothing is read from a file and run.
 import "../../src/main"
 import { emit, listen } from "@tauri-apps/api/event"
+import i18n from "@/lib/i18n"
 import { readFile, writeFile } from "@/lib/storage"
+import { openWebView } from "@/lib/storage/web-view"
 import { useVaultStore } from "@/components/workspace/use-vault-store"
 import { useTabsStore } from "@/components/workspace/use-tabs-store"
 import { useOverlaysStore } from "@/components/workspace/use-overlays-store"
 import { usePanelSectionsStore } from "@/components/workspace/panels/panel-sections-store"
 import { findCovering } from "@/components/workspace/web-tab/overlay-occlusion"
-import { installWebTabPrototype, openWebTab } from "@/components/workspace/web-tab/web-tab-tab"
+import { moduleHost } from "@/lib/modules/host/module-host"
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 const file = (relative: string) => `${useVaultStore.getState().vault}/${relative}`
@@ -135,6 +137,99 @@ const escape = () => {
 
 const notice = () => document.querySelector(".amby-web-tab-frame [role='alert']")
 
+const input = () => document.querySelector<HTMLInputElement>(".amby-web-tab-address")!
+const type = (value: string) => {
+  const element = input()
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(element, value)
+  element.dispatchEvent(new Event("input", { bubbles: true }))
+}
+const enter = () =>
+  input().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))
+
+function openCreateMenu() {
+  const trigger = document.querySelector<HTMLElement>('[data-help-target="create"]')!
+  trigger.dispatchEvent(
+    new PointerEvent("pointerdown", {
+      bubbles: true,
+      cancelable: true,
+      button: 0,
+      ctrlKey: false,
+      pointerType: "mouse",
+    }),
+  )
+  trigger.click()
+}
+
+const createWebPage = () => document.querySelector<HTMLElement>('[data-new-item="web"]')
+
+async function openWebTab(address: string) {
+  const previousKey = tabKey()
+  openCreateMenu()
+  const item = await waitFor("Web page menu item", createWebPage)
+  item.click()
+  const field = await waitFor("empty web tab address field", () =>
+    tabKey() !== previousKey ? input() : null,
+  )
+  await waitFor("address focus", () => document.activeElement === field)
+  check("create menu opens an empty, focused web tab", field.value === "")
+  type(address)
+  enter()
+}
+
+async function setBrowserEnabled(enabled: boolean) {
+  const overlays = useOverlaysStore.getState()
+  overlays.openSettings({ section: "modules", moduleId: "browser" })
+  const label = i18n.t("settings.modules.browser")
+  const toggle = await waitFor("Browser module switch", () =>
+    Array.from(document.querySelectorAll<HTMLButtonElement>('[role="switch"]')).find(
+      (element) => element.getAttribute("aria-label") === label && !element.disabled,
+    ),
+  )
+  check(
+    `Browser switch starts ${enabled ? "off" : "on"}`,
+    toggle.getAttribute("aria-checked") === String(!enabled),
+  )
+  toggle.click()
+  await waitFor(
+    "Browser switch state",
+    () => toggle.getAttribute("aria-checked") === String(enabled),
+  )
+  await waitFor(
+    "Browser module contributions",
+    () => Boolean(moduleHost.tabKinds.get("web")) === enabled,
+  )
+  overlays.setSettingsOpen(false)
+  await waitFor("Settings to close", () => !toggle.isConnected)
+}
+
+async function disabledBrowserCheck(address: string) {
+  check("disabled browser has no registered tab kind", !moduleHost.tabKinds.get("web"))
+  check(
+    "disabled browser has no native views",
+    await until(
+      "native views destroyed",
+      async () => Object.keys((await facts()).pages).length === 0,
+    ),
+  )
+  const result = await openWebView(
+    "disabled-browser",
+    address,
+    { x: 0, y: 0, width: 20, height: 20 },
+    false,
+  ).then(
+    () => "opened",
+    (error: unknown) => (error instanceof Error ? error.message : String(error)),
+  )
+  check("disabled browser refuses native view creation", result === "moduleDisabled", result)
+  openCreateMenu()
+  const menu = await waitFor("create menu", () =>
+    document.querySelector<HTMLElement>('[role="menu"] [data-new-item="note"]'),
+  )
+  check("disabled browser has no create action", !createWebPage())
+  await escape()
+  await waitFor("create menu to close", () => !menu.isConnected)
+}
+
 async function scenario() {
   await listen<{ number: number; value: unknown }>("amby:web-probe-reply", (event) => {
     pending.get(event.payload.number)?.(event.payload.value)
@@ -147,11 +242,12 @@ async function scenario() {
   const { origin } = config
   const vaultPath = useVaultStore.getState().vault!
   await sleep(1500)
-  installWebTabPrototype()
+  await disabledBrowserCheck(`${origin}/`)
+  await setBrowserEnabled(true)
   await mark("memory-0-pages")
 
-  // ── Spike: create, bounds, main window unchanged ─────────────────────────────
-  openWebTab(`${origin}/`)
+  // ── Create, bounds, main window unchanged ─────────────────────────────
+  await openWebTab(`${origin}/`)
   const key = tabKey()
   await waitFor("the frame", () => frames()[0])
   check("view created", await until("created", async () => Boolean(await page(key))))
@@ -318,25 +414,9 @@ async function scenario() {
   )
   // Header "Create" is a Radix DropdownMenuTrigger (`NewItemMenu`), which opens on primary
   // `pointerdown` (not a bare synthetic `.click()`).
-  await overlay(
-    "new-dialog",
-    () => {
-      const trigger = document.querySelector<HTMLElement>('[data-help-target="create"]')!
-      trigger.dispatchEvent(
-        new PointerEvent("pointerdown", {
-          bubbles: true,
-          cancelable: true,
-          button: 0,
-          ctrlKey: false,
-          pointerType: "mouse",
-        }),
-      )
-      trigger.click()
-    },
-    async () => {
-      escape()
-    },
-  )
+  await overlay("new-dialog", openCreateMenu, async () => {
+    escape()
+  })
   // Also verify the fallback centered `NewItemModal` dialog (`requestCreate("dialog")`).
   await overlay(
     "new-item-modal",
@@ -518,7 +598,6 @@ async function scenario() {
   )
 
   // ── Address bar, back ────────────────────────────────────────────────────────
-  const input = () => document.querySelector<HTMLInputElement>(".amby-web-tab-address")!
   const before = await run<number>(webKey, "history.length")
   const button = () => document.querySelector<HTMLButtonElement>(".amby-web-tab-bar button")!
   const backBefore = !button().disabled
@@ -544,13 +623,6 @@ async function scenario() {
   })
 
   // ── Offline ──────────────────────────────────────────────────────────────────
-  const type = (value: string) => {
-    const element = input()
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(element, value)
-    element.dispatchEvent(new Event("input", { bubbles: true }))
-  }
-  const enter = () =>
-    input().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))
   // A name that does not resolve fails the way a missing connection does.
   for (const [name, url] of [["unknown host", "https://offline-check.invalid/"]]) {
     input().focus()
@@ -595,7 +667,7 @@ async function scenario() {
   useTabsStore.getState().closeTab(webKey)
   const keys: string[] = []
   for (let i = 1; i <= 5; i += 1) {
-    openWebTab(`${origin}/heavy?${i}`)
+    await openWebTab(`${origin}/heavy?${i}`)
     keys.push(tabKey())
     await until(
       `heavy ${i}`,
@@ -617,8 +689,36 @@ async function scenario() {
   )
   await mark("memory-closed")
 
+  // ── The centered create dialog leaves the focus in the address bar too ───────
+  const fromDialog = tabKey()
+  usePanelSectionsStore.getState().requestCreate("dialog")
+  const item = await waitFor("Web page in the create dialog", () =>
+    document.querySelector<HTMLElement>('[role="dialog"] [data-new-item="web"]'),
+  )
+  item.click()
+  await waitFor("the dialog to close", () => !item.isConnected)
+  await sleep(500)
+  check(
+    "create dialog opens an empty, focused web tab",
+    tabKey() !== fromDialog && document.activeElement === input() && input().value === "",
+    document.activeElement?.outerHTML.slice(0, 200),
+  )
+  useTabsStore.getState().closeTab(tabKey())
+
+  // ── Disabling the browser closes its open and pinned tabs ────────────────────
+  await openWebTab(`${origin}/`)
+  await waitForAsync(async () => Boolean(await page()))
+  useTabsStore.getState().setTabPinned(tabKey(), true)
+  await setBrowserEnabled(false)
+  check(
+    "disabling closes pinned web tabs",
+    useTabsStore.getState().tabs.every((tab) => tab.kind !== "web"),
+  )
+  await disabledBrowserCheck(`${origin}/`)
+  await setBrowserEnabled(true)
+
   // ── Vault switch destroys ────────────────────────────────────────────────────
-  openWebTab(`${origin}/`)
+  await openWebTab(`${origin}/`)
   await until("opened", async () => Object.keys((await facts()).pages).length === 1)
   // The flag every vault switch raises first (use-vault-data.ts); a real switch needs the picker.
   useVaultStore.setState({ switching: true })

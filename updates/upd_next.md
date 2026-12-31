@@ -2,6 +2,8 @@
 
 ## What's new
 
+- **Web page tabs on macOS and Windows** — Turn on Browser in Settings → Modules, then choose “Web page” from the create menu. The address bar is ready to type in. Closing a tab clears its site data, and turning off the module closes all its tabs.
+
 - **Android look follows the new design** — Settings pages are redrawn as grouped cards with large rows, and floating buttons lost their borders. Drawer lists use large rows and every empty section says how to fill it. A section's search, sorting and tabs open from the round button beside the section switcher. Note properties are cards, with their own menu for metadata, hidden properties and adding one. Choosing a vault is a card over the drawer, and "Manage vaults" is a full screen.
 
 - **Android workspace folders** — On Android 11 and later, choose or create an empty local folder in the system file picker. Amby works directly in that folder with all-files access. After access is revoked, startup skips the shared workspace. Tap its saved entry to restore access. The private Amby folder remains available without this permission.

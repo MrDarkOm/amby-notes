@@ -21,6 +21,7 @@ pub const BUILTIN_MODULE_IDS: &[&str] = &[
     "amby.supernotes",
     "amby.templates",
     "amby.daily",
+    "amby.browser",
 ];
 
 pub fn is_builtin_module_id(module_id: &str) -> bool {

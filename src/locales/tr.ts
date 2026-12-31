@@ -561,7 +561,9 @@ export const tr = {
       templates: "Şablonlar",
       supernotes: "Çoklu notlar",
       daily: "Günlük notlar",
+      browser: "Tarayıcı",
       descriptions: {
+        browser: "Web sayfalarını Amby içinde açar. Sekme kapatılınca site verileri silinir.",
         supernotes:
           "Metni, iç içe notları, bir tuvali, bir eskizi ve bir veritabanını tek bir çoklu notta toplar. Klasörleri çoklu nota dönüştürün. Modül kapalıyken çoklu notlar klasör olarak görünür. Bağlı dosyaları tek tek silin; grubu yeniden adlandırmak veya taşımak için klasörü kullanın.",
         tags: "Notlardaki etiketleri toplar ve kenar çubuğuna etiket gezintisi ekler.",
@@ -4925,6 +4927,7 @@ export const tr = {
   webTab: {
     tab: "Web sayfası",
     address: "Adres",
+    addressPlaceholder: "Web adresi girin",
     back: "Geri",
     reload: "Yeniden yükle",
     openInBrowser: "Tarayıcıda aç",

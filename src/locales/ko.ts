@@ -555,7 +555,9 @@ export const ko = {
       templates: "템플릿",
       supernotes: "묶음 노트",
       daily: "데일리 노트",
+      browser: "브라우저",
       descriptions: {
+        browser: "Amby에서 웹 페이지를 엽니다. 탭을 닫으면 사이트 데이터가 삭제됩니다.",
         supernotes:
           "텍스트, 하위 노트, 캔버스, 스케치, 데이터베이스를 하나의 묶음으로 모읍니다. 폴더를 묶음 노트로 변환할 수 있습니다. 모듈을 끄면 묶음 노트가 폴더로 표시됩니다. 연결된 파일은 각각 삭제하거나, 폴더를 사용해 그룹의 이름을 바꾸거나 이동하세요.",
         tags: "노트의 태그를 모아 사이드바에 태그 탐색을 추가합니다.",
@@ -4893,6 +4895,7 @@ export const ko = {
   webTab: {
     tab: "웹 페이지",
     address: "주소",
+    addressPlaceholder: "웹 주소 입력",
     back: "뒤로",
     reload: "새로 고침",
     openInBrowser: "브라우저에서 열기",

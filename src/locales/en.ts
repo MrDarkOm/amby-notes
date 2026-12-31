@@ -558,7 +558,10 @@ export const en = {
       templates: "Templates",
       supernotes: "Bundles",
       daily: "Daily notes",
+      browser: "Browser",
       descriptions: {
+        browser:
+          "Opens web pages in tabs inside Amby. Pages are isolated from your vault and keep no data after closing.",
         supernotes:
           "Group text, nested notes, a canvas, a sketch, and a database in one bundle. Convert folders into bundles. When the module is off, bundles appear as folders. Delete linked files individually, or use the folder to rename or move the group.",
         tags: "Collects tags from notes and adds tag navigation to the sidebar.",
@@ -4817,6 +4820,7 @@ export const en = {
   webTab: {
     tab: "Web page",
     address: "Address",
+    addressPlaceholder: "Enter a web address",
     back: "Back",
     reload: "Reload",
     openInBrowser: "Open in browser",

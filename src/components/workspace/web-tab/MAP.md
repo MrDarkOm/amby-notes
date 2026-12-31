@@ -1,21 +1,24 @@
-# Web tab map (prototype, card 36)
+# Web tabs
 
-A web page inside a tab, in a native view over the main window. Development builds only, macOS and
-Windows, no button or menu item: run `window.ambyOpenWebTab("example.com")` in the developer tools
-of the main window.
+On macOS and Windows, turn on Browser in Settings → Modules in the main window, then choose
+“Web page” from a shared Create menu. The module is off in starter presets. Custom presets
+remember the switch. An empty tab focuses the address bar and creates its native view after a
+valid address is submitted and the page has room to appear.
 
-- [web-tab-tab.tsx](web-tab-tab.tsx): the tab kind, `openWebTab` and the installation.
-  [use-web-tab-prototype.ts](use-web-tab-prototype.ts) loads it in development builds only.
-- [web-tab-page.tsx](web-tab-page.tsx): toolbar and the empty rectangle the page is laid over.
-- [overlay-occlusion.ts](overlay-occlusion.ts): the only place that decides whether something is
-  drawn over the page (geometric overlap plus modal `pointer-events: none` locks). New menus and
-  dialogs need nothing.
-- [web-view-sessions.ts](web-view-sessions.ts): one view per tab; when it is hidden and destroyed.
-- [web-tab.ts](web-tab.ts): the address as the tab's file id (memory only, never in the session).
+- [browser-module.ts](browser-module.ts) lazy-loads [web-tab-tab.tsx](web-tab-tab.tsx) on activation.
+  The tab kind is virtual. The [create action store](web-tab-store.ts) makes the action available
+  to the [shared Create menus](../new-item-modal.tsx) while the module is active.
+- [web-tab-page.tsx](web-tab-page.tsx) owns the toolbar and the rectangle under the native view.
+  [overlay-occlusion.ts](overlay-occlusion.ts) checks geometric overlap and modal pointer locks.
+- [web-view-sessions.ts](web-view-sessions.ts) keeps one view per loaded tab. It hides the view while
+  the tab is away and destroys it on close, vault switch or module disable. Disabling also closes
+  pinned web tabs. Web tabs are excluded from the saved session and the reopen-closed-tab stack.
 
 Native side: [web_view.rs](../../../../src-tauri/src/web_view.rs) (what a page may open, popup gate),
 [web_view/host.rs](../../../../src-tauri/src/web_view/host.rs) (the `wry` views and their refusals),
-[commands/web_view.rs](../../../../src-tauri/src/commands/web_view.rs). The view is made with `wry`
+[commands/web_view.rs](../../../../src-tauri/src/commands/web_view.rs) checks the main window and
+active vault module before opening, showing or navigating a view. Cleanup stays available after
+module disable. The view is made with `wry`
 directly; do not replace it with Tauri's `add_child`, which stops the main window being a webview
 window (quit would not save) and gives the page Tauri's protocols. On Windows each view sits inside
 its own Win32 child container HWND (so `wry`'s `Drop` cannot remove Tauri's main-window subclass),

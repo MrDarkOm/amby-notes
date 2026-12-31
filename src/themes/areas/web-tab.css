@@ -1,4 +1,4 @@
-/* The web tab prototype: a toolbar and the rectangle the native page is laid over. */
+/* The built-in browser: a toolbar and the rectangle the native page is laid over. */
 @layer components {
   .amby-web-tab {
     display: flex;
