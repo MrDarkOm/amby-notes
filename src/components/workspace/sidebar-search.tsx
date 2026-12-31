@@ -226,25 +226,25 @@ export function SidebarSearch({
     }
   }, [nameResults, indexResults, indexWanted])
   const results = React.useMemo(() => [...nameGroup, ...textGroup], [nameGroup, textGroup])
+  // An address is offered after the files it names and above what only mentions it.
   const address = onOpenAddress && kind === "all" ? searchedAddress(typed) : null
-  const shownCommands: SpotlightCommand[] = [
-    ...(address
-      ? [
-          {
-            key: "open-address",
-            title: t("webTab.openInBrowser"),
-            pluginName: address,
-            icon: Globe,
-            shortcut: null,
-            run: () => onOpenAddress?.(address),
-          },
-        ]
-      : []),
-    ...(kind === "all" && !activeScope && nameQuery
+  const addressCommand: SpotlightCommand | null = address
+    ? {
+        key: "open-address",
+        title: t("webTab.openInBrowser"),
+        pluginName: address,
+        icon: Globe,
+        shortcut: null,
+        run: () => onOpenAddress?.(address),
+      }
+    : null
+  const addressIndex = addressCommand ? nameGroup.length : -1
+  const extraRows = addressCommand ? 1 : 0
+  const shownCommands =
+    kind === "all" && !activeScope && nameQuery
       ? commands.filter(({ title }) => caseInsensitiveRange(title, nameQuery))
-      : []),
-  ]
-  const rowCount = results.length + shownCommands.length
+      : []
+  const rowCount = results.length + extraRows + shownCommands.length
   const createIndex = browsing ? rowCount : -1
   const lastIndex = browsing ? rowCount : rowCount - 1
 
@@ -307,8 +307,12 @@ export function SidebarSearch({
 
   function activate(index: number) {
     if (index === createIndex) onCreateNote?.()
-    else if (results[index]) onSelect(results[index].item.id)
-    else shownCommands[index - results.length]?.run()
+    else if (index === addressIndex) addressCommand?.run()
+    else {
+      const at = addressCommand && index > addressIndex ? index - 1 : index
+      if (results[at]) onSelect(results[at].item.id)
+      else shownCommands[at - results.length]?.run()
+    }
   }
 
   function handleKeyDown(e: React.KeyboardEvent) {
@@ -640,16 +644,21 @@ export function SidebarSearch({
                       <div className={groupHeadingClass}>{t("search.namesHeading")}</div>
                     )}
                     {nameGroup.map((result, i) => renderResult(result, i))}
+                    {addressCommand && renderCommand(addressCommand, addressIndex)}
                     {textGroup.length > 0 && (
                       <div className={groupHeadingClass}>
                         {tagSearch ? t("search.tagsHeading") : t("search.textHeading")}
                       </div>
                     )}
-                    {textGroup.map((result, i) => renderResult(result, nameGroup.length + i))}
+                    {textGroup.map((result, i) =>
+                      renderResult(result, nameGroup.length + extraRows + i),
+                    )}
                     {shownCommands.length > 0 && (
                       <div className={groupHeadingClass}>{t("search.commandsHeading")}</div>
                     )}
-                    {shownCommands.map((command, i) => renderCommand(command, results.length + i))}
+                    {shownCommands.map((command, i) =>
+                      renderCommand(command, results.length + extraRows + i),
+                    )}
                   </div>
                 )}
               </div>

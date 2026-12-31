@@ -125,3 +125,32 @@ describe("SidebarSearch with the built-in browser", () => {
     expect(onOpenAddress).toHaveBeenCalledWith("https://example.com/")
   })
 })
+
+describe("SidebarSearch address row among text matches", () => {
+  it("stands above matches found inside notes, and Enter opens the address", async () => {
+    const onOpenAddress = vi.fn()
+    const searchNotes = vi.fn().mockResolvedValue([
+      {
+        note: { id: "root-note", path: "/vault/road-summary.md", title: "road-summary" },
+        matchType: "content",
+        snippet: "see example.com",
+      },
+    ])
+    render(
+      <SidebarSearch
+        items={TREE}
+        vault="/vault"
+        onSelect={vi.fn()}
+        onCreateNote={vi.fn()}
+        searchNotes={searchNotes}
+        onOpenAddress={onOpenAddress}
+      />,
+    )
+    const input = screen.getByRole("combobox")
+    fireEvent.change(input, { target: { value: "example.com" } })
+    await screen.findByText("road-summary.md")
+    expect(screen.getAllByRole("option")[0].textContent).toContain("https://example.com/")
+    fireEvent.keyDown(input, { key: "Enter" })
+    expect(onOpenAddress).toHaveBeenCalledWith("https://example.com/")
+  })
+})
