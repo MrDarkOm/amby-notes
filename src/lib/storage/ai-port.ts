@@ -4,7 +4,7 @@
 
 import { isTauri, resolveAiChatRepository } from "../storage"
 import i18n from "../i18n"
-import { commands } from "../bindings"
+import { commands } from "./ordered-commands"
 import type {
   AiChatError as GeneratedAiChatError,
   AiConfig as GeneratedAiConfig,

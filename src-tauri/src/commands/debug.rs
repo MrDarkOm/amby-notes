@@ -117,7 +117,20 @@ pub fn open_log_folder(app: tauri::AppHandle) -> Result<(), String> {
 
 #[tauri::command]
 #[specta::specta]
-pub fn toggle_devtools(app: tauri::AppHandle, window: tauri::WebviewWindow) -> Result<(), String> {
+pub fn toggle_devtools(
+    _app: tauri::AppHandle,
+    _window: tauri::WebviewWindow,
+) -> Result<(), String> {
+    #[cfg(desktop)]
+    if crate::devtools::enabled(&_app) {
+        toggle_window_devtools(&_app, _window);
+        return Ok(());
+    }
+    Err("DevtoolsDisabled".into())
+}
+
+#[cfg(desktop)]
+fn toggle_window_devtools(app: &tauri::AppHandle, window: tauri::WebviewWindow) {
     use tauri::Manager;
     let target = app
         .get_webview_window(crate::state::MAIN_WINDOW_LABEL)
@@ -127,7 +140,6 @@ pub fn toggle_devtools(app: tauri::AppHandle, window: tauri::WebviewWindow) -> R
     } else {
         target.open_devtools();
     }
-    Ok(())
 }
 
 #[cfg(test)]

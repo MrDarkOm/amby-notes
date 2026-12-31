@@ -1,6 +1,7 @@
 import { isTauri } from "@tauri-apps/api/core"
 import { listen } from "@tauri-apps/api/event"
-import { commands, type PluginPackageError } from "../bindings"
+import { type PluginPackageError } from "../bindings"
+import { commands } from "./ordered-commands"
 import type { Result } from "./ipc-result"
 
 export type { DevelopmentPlugin } from "../bindings"

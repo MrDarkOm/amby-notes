@@ -313,5 +313,7 @@ fn start_over_blocking(
         &options,
         &deps,
     );
+    #[cfg(desktop)]
+    crate::devtools::refresh_windows(app);
     Ok(report)
 }

@@ -26,6 +26,7 @@ By area: `web-*-adapter.ts`, `facade-*.ts`.
 
 - [adapter-instance.ts](adapter-instance.ts) — Which adapter is in use, desktop or browser
 - [facade-notes.ts](facade-notes.ts) — Vault, Android tree selection (native only), notes, the watcher
+- [index.ts](index.ts) — The detached note window command, which uses the native WebView builder
 - [facade-mutations.ts](facade-mutations.ts) — Create, rename, move, delete, canvases and layers
 - [facade-history.ts](facade-history.ts) — Versions, archive and trash
 - [facade-assets-settings.ts](facade-assets-settings.ts) — Attachments, system dialogs, settings
@@ -69,3 +70,5 @@ By area: `web-*-adapter.ts`, `facade-*.ts`.
 Read [vault format](../../../docs/vault-format.md) and
 [native storage contract](../../../docs/native-storage-contract.md) for I/O changes.
 Command and type changes need regenerated bindings (`npm run rust:test`).
+
+[ordered-commands.ts](ordered-commands.ts) wraps the generated commands: ports import `commands` from it, so vault writes are sent one at a time, in order.

@@ -30,6 +30,7 @@ pub mod sync;
 pub mod undo;
 pub mod vault;
 mod whole_vault_reads;
+pub mod windows;
 
 #[cfg(test)]
 mod main_thread_guard_tests;

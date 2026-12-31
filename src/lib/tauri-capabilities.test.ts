@@ -35,6 +35,7 @@ describe("Tauri window capabilities", () => {
     expect(desktopMain).toContain("core:window:allow-unminimize")
     for (const permissions of [desktopMain, noteWindowCapability.permissions]) {
       expect(permissions).not.toContain("core:webview:allow-print")
+      expect(permissions).not.toContain("core:webview:allow-create-webview-window")
     }
     expect(desktopMain).toContain("core:resources:allow-close")
     expect(desktopMain).toContain("process:allow-restart")

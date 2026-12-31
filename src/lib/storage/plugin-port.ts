@@ -1,4 +1,4 @@
-import { commands } from "../bindings"
+import { commands } from "./ordered-commands"
 
 export type {
   CommunityInstallResult,

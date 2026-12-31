@@ -1212,3 +1212,10 @@ it("keeps the workspace in its frame until it is pinned", () => {
   expect(normalizeAppPreferences({}).pinWorkspace).toBe(false)
   expect(normalizeAppPreferences({ pinWorkspace: true }).pinWorkspace).toBe(true)
 })
+
+it("requires a boolean opt-in for developer tools", () => {
+  expect(DEFAULT_PREFS.devtools).toBe(false)
+  expect(normalizeAppPreferences({}).devtools).toBe(false)
+  expect(normalizeAppPreferences({ devtools: "true" }).devtools).toBe(false)
+  expect(normalizeAppPreferences({ devtools: true }).devtools).toBe(true)
+})

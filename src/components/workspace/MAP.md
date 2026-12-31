@@ -24,7 +24,7 @@ Where things are. How they work, the rules and the traps: [details](details/MAP.
 - **Creative workshop (amby.creative)** — `MrDarkOm/AmbyNotes-CreativeWorkshop` (external plugin repository) (loaded via [modules](../../lib/modules/MAP.md))
 - **Search, tags, wiki navigation, graph** — [search](search-modal.tsx), [sidebar](sidebar-search.tsx), [quick](quick-open-modal.tsx), [scope](search-scope.ts), [anim](spotlight-motion.ts), [new](spotlight-create-actions.ts), [wiki](wiki-links.ts), [tags](tags/tag-focus-store.ts), [graph](graph-tab-view.tsx)
 - **Settings UI** — [Settings map](settings/MAP.md)
-- **Separate note windows** — [windows/use-note-windows.ts](windows/use-note-windows.ts), [windows/vault-window-lifecycle.ts](windows/vault-window-lifecycle.ts)
+- **Separate note windows** — [windows/use-note-windows.ts](windows/use-note-windows.ts) calls the [native window command](../../../src-tauri/src/commands/windows.rs), [windows/vault-window-lifecycle.ts](windows/vault-window-lifecycle.ts) owns the renderer session.
 - **Sync settings and connect screen** — [sync map](sync/MAP.md)
 - **Optional feature registration/profiles** — [module host map](../../lib/modules/MAP.md), [modules/](modules/), feature `*-module.tsx` files
 

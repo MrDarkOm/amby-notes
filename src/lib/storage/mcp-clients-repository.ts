@@ -1,4 +1,5 @@
-import { commands, type McpClient, type McpClientError, type McpClientStatus } from "../bindings"
+import { type McpClient, type McpClientError, type McpClientStatus } from "../bindings"
+import { commands } from "./ordered-commands"
 import { callCommand, type Result } from "./ipc-result"
 export type { McpClient, McpClientStatus }
 

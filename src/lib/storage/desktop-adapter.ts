@@ -1,6 +1,7 @@
 import { listen } from "@tauri-apps/api/event"
 import { errorType, logger } from "@/lib/logger"
-import { commands, type DatabaseSummary as BindingDatabaseSummary } from "@/lib/bindings"
+import { type DatabaseSummary as BindingDatabaseSummary } from "@/lib/bindings"
+import { commands } from "./ordered-commands"
 import { externalOpenError } from "./external-error"
 import { callCommand, unwrapCommand } from "./ipc-result"
 import { isValidItemName } from "./item-name"

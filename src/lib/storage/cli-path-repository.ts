@@ -1,9 +1,5 @@
-import {
-  commands,
-  type CliPathError,
-  type CliPathSettingsStatus,
-  type CliPathStatus,
-} from "../bindings"
+import { type CliPathError, type CliPathSettingsStatus, type CliPathStatus } from "../bindings"
+import { commands } from "./ordered-commands"
 import { callCommand, type Result } from "./ipc-result"
 export type { CliPathSettingsStatus, CliPathStatus }
 

@@ -1,5 +1,6 @@
 import { Channel } from "@tauri-apps/api/core"
-import { commands, type AndroidDownloadProgress } from "../bindings"
+import { type AndroidDownloadProgress } from "../bindings"
+import { commands } from "./ordered-commands"
 
 export const appReleaseVersion = (...args: Parameters<typeof commands.appReleaseVersion>) =>
   commands.appReleaseVersion(...args)

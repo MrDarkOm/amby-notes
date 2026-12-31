@@ -15,7 +15,7 @@ describe("platform main window configuration", () => {
   ])("preserves the main window when replacing the window list", (config, platformOnly) => {
     const [{ dataDirectory: _dataDirectory, ...baseWindow }] = mainConfig.app.windows
     // Only Windows needs a transparent window, so the glass effect can show the Mica material.
-    expect(config.app.windows).toEqual([{ ...baseWindow, ...platformOnly }])
+    expect(config.app.windows).toEqual([{ ...baseWindow, ...platformOnly, devtools: false }])
     expect(config.app.windows[0]).not.toHaveProperty("dataDirectory")
   })
 
@@ -36,6 +36,13 @@ describe("platform main window configuration", () => {
       minHeight: 480,
     })
   })
+
+  it.each([macosConfig, windowsConfig, linuxConfig])(
+    "starts desktop WebViews with developer tools disabled",
+    (config) => {
+      expect(config.app.windows[0].devtools).toBe(false)
+    },
+  )
 
   it("keeps 1280x800 as the default expanded main window size", () => {
     expect(DEFAULT_PREFS.window.width).toBe(1280)

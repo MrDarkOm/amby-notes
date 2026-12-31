@@ -127,7 +127,8 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
     // A store that has not read the file yet holds defaults, and writing those back would reset
     // every setting the author made (the theme, the tree colours) on the next panel drag.
     if (!get().hydrated) await get().hydrate()
-    const prefs = { ...get().prefs, ...patch }
+    const previousPrefs = get().prefs
+    const prefs = { ...previousPrefs, ...patch }
     if (prefs.debug) {
       configureLogger(prefs.debug)
     }
@@ -137,7 +138,13 @@ export const useSettingsStore = create<SettingsStore>((set, get) => ({
       await saveSettingsPatch({ prefs })
       broadcastPreferences({ prefs })
     } catch (err) {
-      set({ lastSaveError: asError(err) })
+      set((state) => ({
+        prefs:
+          patch.devtools !== undefined && state.prefs.devtools === prefs.devtools
+            ? { ...state.prefs, devtools: previousPrefs.devtools }
+            : state.prefs,
+        lastSaveError: asError(err),
+      }))
       throw err
     }
   },

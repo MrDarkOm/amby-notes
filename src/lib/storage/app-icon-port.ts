@@ -1,10 +1,10 @@
 import {
-  commands,
   type AppIconAppearance,
   type AppIconId,
   type AppIconState,
   type ResolvedThemeTone,
 } from "../bindings"
+import { commands } from "./ordered-commands"
 import { callCommand } from "./ipc-result"
 
 export type { AppIconAppearance, AppIconId, AppIconState, ResolvedThemeTone }

@@ -23,7 +23,13 @@ IPC arrival order. Reads that walk the whole vault (`list_databases`, `database_
 [whole_vault_reads.rs](src/commands/whole_vault_reads.rs). `load_vault` runs there too: one pass over the
 notes that refuses with `vaultNeedsIds` before any write when a note has no ID (the renderer then runs the ID
 migration, [open-vault.ts](../src/components/workspace/open-vault.ts)), and tells its stage by `amby:vault-opening`. The main
-window lifecycle (restore or recreate on a Dock click, a second launch or a Settings request from a detached note) lives in `src/state.rs`. The isolated
+window lifecycle (startup, restore or recreate on a Dock click, a second launch or a Settings request from a detached note) lives in `src/state.rs`.
+[devtools.rs](src/devtools.rs) builds every desktop WebView with developer tools disabled before navigation,
+then applies the saved device opt-in to the native WebView. Both global settings write commands
+refresh open windows when the opt-in changes. On WebView2 the native context menu guard also filters
+Inspect immediately, since browser settings can take effect at the next navigation. [windows.rs](src/commands/windows.rs) creates detached
+note windows through the same builder, and [debug.rs](src/commands/debug.rs) checks the saved preference
+before opening the inspector. The isolated
 native UI harness in `src/native_contract.rs` uses the same `handle_run_event` and restore path. On Windows both install `webview_accelerators_plugin`
 (`src/state.rs`) to disable Edge WebView2's built-in browser accelerator keys (`Ctrl+P` print, etc.). On macOS both also install `app_menu`: the default menu with
 Amby's own Quit item (`QUIT_MENU_ID`, Cmd+Q). `request_quit` asks every editing window to close, so

@@ -262,6 +262,7 @@ notices.restore_failed
 notices.snapshot_lookup_failed
 open_main_settings_failed
 open_note
+open_note_window_failed
 operation.failed
 plugin_notes.flush_failed
 plugin_notes.reload_failed
@@ -476,7 +477,11 @@ watcher.start_failed
 watcher.stop
 watcher.stop_failed
 webview_access_failed
-webview_disable_browser_accelerators_failed
+webview_devtools_access_failed
+webview_devtools_close_failed
+webview_devtools_update_failed
+webview_inspect_menu_filter_failed
+webview_install_browser_guards_failed
 window_close.autosave_flush_failed
 window_close.autosave_recovery_retained
 window_close.failed

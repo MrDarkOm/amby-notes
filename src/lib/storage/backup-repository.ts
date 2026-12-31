@@ -1,10 +1,10 @@
 import {
-  commands,
   type BackupCatalog,
   type BackupInfo,
   type RestoredBackup,
   type SyncError,
 } from "../bindings"
+import { commands } from "./ordered-commands"
 import { callCommand, type Result } from "./ipc-result"
 export type { BackupCatalog, BackupInfo }
 

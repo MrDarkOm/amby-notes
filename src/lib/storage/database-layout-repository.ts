@@ -1,4 +1,5 @@
-import { commands, type LayoutStatus } from "../bindings"
+import { type LayoutStatus } from "../bindings"
+import { commands } from "./ordered-commands"
 
 export function createDatabaseLayoutPort(native: boolean) {
   const call = async (upgrade: boolean, generation: number): Promise<LayoutStatus> => {

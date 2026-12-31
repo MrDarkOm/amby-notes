@@ -427,6 +427,7 @@ export interface AppPreferences {
   favoritesPanel: boolean
   /** Debug: show the system (webview) context menu where Amby has no menu of its own. */
   systemContextMenu: boolean
+  devtools: boolean
   /** Global switch for unsigned third-party community plugins (Obsidian restricted mode). */
   thirdPartyPluginsEnabled: boolean
   pluginAutoUpdate: boolean
@@ -471,6 +472,7 @@ export const DEFAULT_PREFS: AppPreferences = {
   favoritesInTree: true,
   favoritesPanel: false,
   systemContextMenu: false,
+  devtools: false,
   thirdPartyPluginsEnabled: false,
   pluginAutoUpdate: false,
   pluginSafeMode: false,
@@ -592,6 +594,7 @@ export function normalizeAppPreferences(
     favoritesInTree: typeof d.favoritesInTree === "boolean" ? d.favoritesInTree : true,
     favoritesPanel: typeof d.favoritesPanel === "boolean" ? d.favoritesPanel : false,
     systemContextMenu: typeof d.systemContextMenu === "boolean" ? d.systemContextMenu : false,
+    devtools: d.devtools === true,
     thirdPartyPluginsEnabled: d.thirdPartyPluginsEnabled === true,
     pluginAutoUpdate: d.pluginAutoUpdate === true,
     pluginSafeMode: d.pluginSafeMode === true,

@@ -106,6 +106,14 @@ describe("settings store writes", () => {
     await expect(useSettingsStore.getState().setPrefs({ accent: "teal" })).rejects.toThrow()
     expect(saveSettingsPatch).not.toHaveBeenCalled()
   })
+
+  it("restores the saved developer tools setting when a change fails", async () => {
+    loadSettings.mockResolvedValue({ ...saved, prefs: { ...saved.prefs, devtools: true } })
+    saveSettingsPatch.mockRejectedValue(new Error("unwritable"))
+
+    await expect(useSettingsStore.getState().setPrefs({ devtools: false })).rejects.toThrow()
+    expect(useSettingsStore.getState().prefs.devtools).toBe(true)
+  })
 })
 
 describe("useWindowStatePersistence in a mobile shell", () => {

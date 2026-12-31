@@ -4,7 +4,7 @@
 // The desktop port calls the generated commands; in the browser there is no such storage and
 // every function answers `null`.
 
-import { commands } from "@/lib/bindings"
+import { commands } from "./ordered-commands"
 import type {
   OpenPropertiesView,
   OldVersionReport,

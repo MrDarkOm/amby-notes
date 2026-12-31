@@ -7,6 +7,8 @@ mod cli_path;
 mod cli_structural;
 mod commands;
 mod credentials;
+#[cfg(desktop)]
+mod devtools;
 mod dictation;
 mod external_error;
 mod keychain_access;
@@ -110,7 +112,19 @@ fn remember_window_dropped_paths<R: tauri::Runtime>(
 /// types can't drift from the Rust signatures).
 // A single expansion embeds the macOS debug Info.plist once, including in harness builds.
 fn desktop_context() -> tauri::Context<tauri::Wry> {
-    tauri::generate_context!()
+    let context = tauri::generate_context!();
+    #[cfg(desktop)]
+    let context = {
+        let mut context = context;
+        // Use the same native inspector policy at first creation and on reopen.
+        for window in &mut context.config_mut().app.windows {
+            if window.label == state::MAIN_WINDOW_LABEL {
+                window.create = false;
+            }
+        }
+        context
+    };
+    context
 }
 
 /// Register the same profile-scoped services in the desktop app and both native harnesses.
@@ -477,6 +491,7 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::modules::verify_module_signature,
             commands::debug::open_log_folder,
             commands::debug::toggle_devtools,
+            commands::windows::open_note_window,
             commands::debug::configure_debug,
             commands::debug::get_debug_status,
             commands::debug::append_debug_events,
@@ -591,9 +606,6 @@ pub fn run() {
                     .allow_directory(&modules_dir, true);
             }
 
-            // Tauri creates this window from the configuration before calling
-            // `setup`. Keeping creation declarative avoids a dev-only window
-            // lifecycle and guarantees exactly one `main` window per process.
             // SAVE-04: Cmd+Q must reach the close handlers that save the last edits.
             #[cfg(target_os = "macos")]
             app.set_menu(app_menu(app.handle())?)?;

@@ -51,7 +51,11 @@ fn show_main_window<R: tauri::Runtime>(
                     .finish();
                 config.url = tauri::WebviewUrl::App(format!("index.html?{query}").into());
             }
-            let window = tauri::WebviewWindowBuilder::from_config(app, &config)?.build()?;
+            let builder = tauri::WebviewWindowBuilder::from_config(app, &config)?;
+            #[cfg(desktop)]
+            let window = crate::devtools::build_window(builder)?;
+            #[cfg(not(desktop))]
+            let window = builder.build()?;
             #[cfg(all(desktop, not(target_os = "macos")))]
             crate::app_icon::apply_saved_icon_to_window(app, &window);
             window
@@ -186,22 +190,27 @@ pub fn handle_menu_event<R: tauri::Runtime>(
 /// keydown events remain active.
 #[cfg(target_os = "windows")]
 pub fn webview_accelerators_plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
+    use tauri::Manager;
     use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Settings3;
     use windows_core::Interface;
 
     tauri::plugin::Builder::new("amby-webview-accelerators")
         .on_webview_ready(|webview| {
             let label = webview.label().to_owned();
+            let root = crate::app_data::app_root_with_isolation(webview.app_handle())
+                .ok()
+                .map(|(root, _)| root);
             if let Err(error) = webview.with_webview(move |platform_webview| {
                 let result: windows_core::Result<()> = (|| unsafe {
                     let core = platform_webview.controller().CoreWebView2()?;
                     let settings = core.Settings()?;
                     let settings3: ICoreWebView2Settings3 = settings.cast()?;
-                    settings3.SetAreBrowserAcceleratorKeysEnabled(false)
+                    settings3.SetAreBrowserAcceleratorKeysEnabled(false)?;
+                    crate::devtools::guard_windows_context_menu(&core, root)
                 })();
                 if let Err(error) = result {
                     tracing::warn!(
-                        event = "webview_disable_browser_accelerators_failed",
+                        event = "webview_install_browser_guards_failed",
                         label = %label,
                         error = %error,
                     );
@@ -279,7 +288,7 @@ mod tests {
     }
 
     #[test]
-    fn main_window_is_created_by_tauri_configuration() {
+    fn base_main_window_keeps_its_configured_webview_profile() {
         let config: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json"))
             .expect("tauri.conf.json must contain valid JSON");
         let windows = config["app"]["windows"]
@@ -290,8 +299,16 @@ mod tests {
             .find(|window| window["label"] == MAIN_WINDOW_LABEL)
             .expect("the main window must be configured");
 
-        assert_ne!(main_window["create"], false);
         assert_eq!(main_window["dataDirectory"], "WebView");
+    }
+
+    #[cfg(desktop)]
+    #[test]
+    fn desktop_bootstrap_creates_main_through_the_native_window_policy() {
+        let context = crate::desktop_context();
+        let main =
+            main_window_config(&context.config().app.windows).expect("main window configuration");
+        assert!(!main.create);
     }
 
     #[test]

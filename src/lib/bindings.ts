@@ -540,6 +540,11 @@ export const commands = {
 	verifyModuleSignature: (publicKeyHex: string, messageHex: string, signatureStr: string, options?: InvokeOptions) => typedError<boolean, PluginPackageError>(__TAURI_INVOKE("verify_module_signature", { publicKeyHex, messageHex, signatureStr }, options)),
 	openLogFolder: (options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("open_log_folder", undefined, options)),
 	toggleDevtools: (options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("toggle_devtools", undefined, options)),
+	/**
+	 *  Open the renderer's detached note view. Like the previous window capability,
+	 *  only the desktop main window can create one.
+	 */
+	openNoteWindow: (fileId: string, title: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("open_note_window", { fileId, title }, options)),
 	configureDebug: (config: DebugConfig, options?: InvokeOptions) => typedError<DebugBackendStatus, string>(__TAURI_INVOKE("configure_debug", { config }, options)),
 	getDebugStatus: (options?: InvokeOptions) => typedError<DebugBackendStatus, string>(__TAURI_INVOKE("get_debug_status", undefined, options)),
 	appendDebugEvents: (events: DebugEvent[], options?: InvokeOptions) => typedError<DebugEvent[], string>(__TAURI_INVOKE("append_debug_events", { events }, options)),

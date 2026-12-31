@@ -1,4 +1,5 @@
-import { commands, type RecoveryEntry } from "@/lib/bindings"
+import { type RecoveryEntry } from "@/lib/bindings"
+import { commands } from "./ordered-commands"
 import { errorType, logger } from "@/lib/logger"
 import { isMobileShell } from "@/lib/platform"
 import { unwrapCommand } from "@/lib/storage/ipc-result"

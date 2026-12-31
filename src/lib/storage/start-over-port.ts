@@ -1,9 +1,5 @@
-import {
-  commands,
-  type StartOverOptions,
-  type StartOverRefusal,
-  type StartOverReport,
-} from "../bindings"
+import { type StartOverOptions, type StartOverRefusal, type StartOverReport } from "../bindings"
+import { commands } from "./ordered-commands"
 import { callCommand, type Result } from "./ipc-result"
 
 export type { StartOverOptions, StartOverRefusal, StartOverReport }

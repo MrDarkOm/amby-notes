@@ -1,4 +1,6 @@
 import type { TFunction } from "i18next"
+import { isMobileShell } from "@/lib/platform"
+import { isTauri } from "@/lib/storage"
 import type { SettingsSectionId } from "../settings-navigation"
 import type { SearchResultItem } from "./settings-search"
 
@@ -159,13 +161,16 @@ export function buildSettingsSearchEntries(
   t: TFunction | Translate,
   exists: (key: string) => boolean,
 ): SearchResultItem[] {
+  const nativeDesktop = isTauri() && !isMobileShell()
   return SETTINGS_SEARCH_KEYS.flatMap(({ section, keys, targetId }) =>
-    keys.map((key) => ({
-      section,
-      label: texts((t as Translate)(key)).join(" "),
-      description: settingHint(key, t as Translate, exists),
-      ...(targetId ? { targetId } : {}),
-    })),
+    keys
+      .filter((key) => nativeDesktop || key !== "settings.debug.devtoolsTitle")
+      .map((key) => ({
+        section,
+        label: texts((t as Translate)(key)).join(" "),
+        description: settingHint(key, t as Translate, exists),
+        ...(targetId ? { targetId } : {}),
+      })),
   )
 }
 

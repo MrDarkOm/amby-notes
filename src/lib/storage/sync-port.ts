@@ -3,7 +3,7 @@
 // generated commands, the browser port refuses. Every failure is a `SyncPortError` with the
 // machine code of the Rust side — the UI translates the code (sync-errors.ts), never a text.
 
-import { commands } from "@/lib/bindings"
+import { commands } from "./ordered-commands"
 import { isTauri } from "@/lib/storage"
 import { callCommand, type Result } from "@/lib/storage/ipc-result"
 import type {

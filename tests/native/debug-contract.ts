@@ -2,11 +2,15 @@ import {
   appendDebugEvents,
   clearDebugLogs,
   configureDebug,
+  compareWriteGlobalRaw,
   flushDebugLogs,
   getDebugEvents,
   getDebugHistory,
   getDebugStatus,
+  readGlobalRaw,
+  writeGlobalRaw,
 } from "../../src/lib/storage"
+import { commands } from "../../src/lib/bindings"
 import { joinStoragePath } from "../../src/lib/storage/storage-path"
 import type { DebugEvent } from "../../src/lib/debug/types"
 import type { StorageContractContext } from "../../src/lib/storage/storage-contract"
@@ -37,6 +41,36 @@ export const nativeDebugCases: Array<{
   name: string
   run: (context: StorageContractContext) => Promise<void>
 }> = [
+  {
+    name: "native developer tools follow the saved device opt-in",
+    async run() {
+      const settings = "settings.json"
+      const original = await readGlobalRaw(settings)
+      const config = original ? JSON.parse(original) : {}
+      const withDevtools = (devtools: boolean) =>
+        JSON.stringify({ ...config, prefs: { ...config.prefs, devtools } })
+      const expectDisabled = async () => {
+        const result = await commands.toggleDevtools()
+        check(
+          result.status === "error" && result.error === "DevtoolsDisabled",
+          "The native toggle refuses while disabled",
+        )
+      }
+
+      try {
+        await expectDisabled()
+        check(
+          await compareWriteGlobalRaw(settings, original, withDevtools(true)),
+          "The normal settings save path enables developer tools",
+        )
+        check((await commands.toggleDevtools()).status === "ok", "The opted-in toggle succeeds")
+        await writeGlobalRaw(settings, withDevtools(false))
+        await expectDisabled()
+      } finally {
+        await writeGlobalRaw(settings, original ?? withDevtools(false))
+      }
+    },
+  },
   {
     name: "native Debug thresholds, privacy and duplicate acknowledgement",
     async run() {

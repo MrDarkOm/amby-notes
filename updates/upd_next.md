@@ -2,6 +2,8 @@
 
 ## What's new
 
+- **Developer tools are opt-in** — On desktop, enable Developer Tools in Settings → Debug to open the inspector. The setting is saved on this device. Turning it off disables the inspector in the main window and all detached notes.
+
 - **Android look follows the new design** — Settings pages are redrawn as grouped cards with large rows, and floating buttons lost their borders. Drawer lists use large rows and every empty section says how to fill it. A section's search, sorting and tabs open from the round button beside the section switcher. Note properties are cards, with their own menu for metadata, hidden properties and adding one. Choosing a vault is a card over the drawer, and "Manage vaults" is a full screen.
 
 - **Android workspace folders** — On Android 11 and later, choose or create an empty local folder in the system file picker. Amby works directly in that folder with all-files access. After access is revoked, startup skips the shared workspace. Tap its saved entry to restore access. The private Amby folder remains available without this permission.
@@ -106,7 +108,7 @@
 
 - **Outside changes in order** — Changes made by other programs are now applied one batch after another.
 
-- **Sync keeps renamed files** — A renamed file that cannot be read or is too large is no longer treated as deleted on other devices.
+- **Sync keeps renamed files** — Other devices keep their copy when a file is renamed and then becomes unreadable or grows past the sync limit. While a blocked file has no known original, sync waits before sending deletions that could belong to that rename.
 
 - **Sync and folder names** — Changing only the letter case of a folder no longer removes an empty folder or gets undone.
 
@@ -539,3 +541,6 @@
 - **Android redesign (owner's design canvas).** The bottom bar is a pill (tabs, search, more) with a round "+" beside it. "…", "+" and the bell open floating cards and pills instead of bottom sheets; templates are a second level of "+". New tab overview bar; the files drawer has the vault and Settings on top and the section switcher with search and view options below. The dark theme is true black on the phone. Undo/Redo are only on the keyboard toolbar, where Redo now follows Undo.
 - **Android keyboard toolbar.** A new pill (attach, commands, link, undo, redo, formatting, caret pad) with a close button. "Aa" and the pad open panels in the keyboard's place: headings, inline styles, lists and inserts; or caret arrows, line and note jumps, block move, select and delete.
 - **Android search and files drawer.** Search is a pill above the keyboard with kind buttons and a result card. The drawer lists sections as pills and has its own view menu (sort, filter, reveal, folders, favorites) and file search.
+- A recovery draft that differs from the note only in a JSON key is no longer discarded as an unchanged Canvas or Sketch.
+- A rename made while sync compares a conflict no longer freezes the app.
+- Quick edits are written in the order they were made, and an edit cannot cross into the vault opened after it.

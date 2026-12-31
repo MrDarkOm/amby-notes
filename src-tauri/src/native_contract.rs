@@ -39,7 +39,6 @@ fn run_native_ui(root: std::path::PathBuf) {
     // Keep the main configuration for the production restore/recreate path,
     // but use only the disposable WebView profile and create it in setup.
     for window in &mut context.config_mut().app.windows {
-        window.create = false;
         window.data_directory = Some(profile.clone());
         window.title = "Amby native UI smoke (isolated profile)".into();
     }
@@ -676,7 +675,10 @@ pub fn run_native_contract() {
     let result_code = exit_code.clone();
     let mut context = crate::desktop_context();
     context.config_mut().app.windows.clear();
-    let app = tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "windows")]
+    let builder = builder.plugin(crate::state::webview_accelerators_plugin());
+    let app = builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(NativeAppDataRoot(root.join(".app-data")))
@@ -719,15 +721,15 @@ pub fn run_native_contract() {
                     "spaceName": std::env::var("AMBY_NATIVE_SYNC_SPACE").ok(),
                 })
             );
-            tauri::WebviewWindowBuilder::new(
+            let builder = tauri::WebviewWindowBuilder::new(
                 app,
                 "main",
                 tauri::WebviewUrl::App(contract_page().into()),
             )
             .title("Amby native storage contract (disposable vault)")
             .data_directory(setup_root.join(".webview"))
-            .initialization_script(initialization)
-            .build()?;
+            .initialization_script(initialization);
+            crate::devtools::build_window(builder)?;
             if contract_page() == "tests/native/index.html" {
                 crate::cli_structural::start(app.handle());
                 if let Some(binary) = std::env::var_os("AMBY_NATIVE_CLI_BIN") {

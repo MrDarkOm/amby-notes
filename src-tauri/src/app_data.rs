@@ -98,16 +98,22 @@ fn vault_meta_root(context: &VaultContext) -> Result<PathBuf, String> {
     Ok(root)
 }
 
-/// Read plugin opt-ins from persisted global settings, failing closed.
-pub(crate) fn plugin_pref(root: &Path, key: &str) -> bool {
+/// Read an opt-in from persisted global settings, failing closed.
+pub(crate) fn read_bool_pref(root: &Path, key: &str) -> bool {
     let Ok(raw) = fs::read_to_string(root.join("settings.json")) else {
         return false;
     };
+    bool_pref(&raw, key)
+}
+
+fn bool_pref(raw: &str, key: &str) -> bool {
     serde_json::from_str::<serde_json::Value>(raw.trim_start_matches('\u{feff}'))
         .ok()
         .and_then(|value| value.get("prefs")?.get(key)?.as_bool())
         == Some(true)
 }
+
+pub(crate) use read_bool_pref as plugin_pref;
 
 /// Names the renderer may use in the app-data area. Everything else there (the
 /// sign-in files of Codex and Claude, for one) is out of reach of these commands.
@@ -231,12 +237,22 @@ pub fn write_app_data(
     let guard = lock_app_data_writes()?;
     let root = app_root(&app)?;
     let path = paths::confine_rel(&root, &rel)?;
-    if let Some(file) = ai_file(&root, &path)? {
+    let file = ai_file(&root, &path)?;
+    if let Some(file) = file {
         guard_ai_version(&path, &contents, file)?;
     }
+    let settings = matches!(file, Some(AiFile::Settings));
+    #[cfg(desktop)]
+    let devtools_changed = settings
+        && read_bool_pref(&root, crate::devtools::PREF)
+            != bool_pref(&contents, crate::devtools::PREF);
     write_all(&path, &contents)?;
     drop(guard);
-    if rel == "settings.json" {
+    #[cfg(desktop)]
+    if devtools_changed {
+        crate::devtools::refresh_windows(&app);
+    }
+    if settings {
         crate::plugin_development::refresh_watchers(&app);
     }
     Ok(())
@@ -259,12 +275,24 @@ pub fn compare_write_app_data(
     if read_opt(&path)? != expected {
         return Ok(false);
     }
-    if let Some(file) = ai_file(&root, &path)? {
+    let file = ai_file(&root, &path)?;
+    if let Some(file) = file {
         guard_ai_version(&path, &contents, file)?;
     }
+    let settings = matches!(file, Some(AiFile::Settings));
+    #[cfg(desktop)]
+    let devtools_changed = settings
+        && expected
+            .as_deref()
+            .is_some_and(|raw| bool_pref(raw, crate::devtools::PREF))
+            != bool_pref(&contents, crate::devtools::PREF);
     write_all(&path, &contents)?;
     drop(guard);
-    if rel == "settings.json" {
+    #[cfg(desktop)]
+    if devtools_changed {
+        crate::devtools::refresh_windows(&app);
+    }
+    if settings {
         crate::plugin_development::refresh_watchers(&app);
     }
     Ok(true)
@@ -518,6 +546,24 @@ fn delete_vault_meta_locked(
 mod tests {
     use super::*;
     use ulid::Ulid;
+
+    #[test]
+    fn device_preferences_require_a_persisted_boolean_opt_in() {
+        let root = tempfile::tempdir().unwrap();
+        let settings = root.path().join("settings.json");
+        assert!(!read_bool_pref(root.path(), "devtools"));
+        for raw in [
+            "malformed",
+            r#"{"prefs":{}}"#,
+            r#"{"prefs":{"devtools":false}}"#,
+            r#"{"prefs":{"devtools":"true"}}"#,
+        ] {
+            fs::write(&settings, raw).unwrap();
+            assert!(!read_bool_pref(root.path(), "devtools"), "{raw}");
+        }
+        fs::write(&settings, "\u{feff}{\"prefs\":{\"devtools\":true}}").unwrap();
+        assert!(read_bool_pref(root.path(), "devtools"));
+    }
 
     #[test]
     fn only_a_valid_override_marks_the_resolved_root_as_isolated() {

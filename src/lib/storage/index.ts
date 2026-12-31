@@ -3,8 +3,9 @@ import { createCliPathPort } from "./cli-path-repository"
 import { createMcpClientsPort } from "./mcp-clients-repository"
 import { createDatabaseLayoutPort } from "./database-layout-repository"
 import { createAiChatRepository } from "./ai-chat-repository"
-import { commands } from "../bindings"
+import { commands } from "./ordered-commands"
 import { isTauri } from "./adapter-instance"
+import { unwrapCommand } from "./ipc-result"
 export * from "./types"
 export * from "./port"
 export * from "./android-vault-port"
@@ -69,6 +70,9 @@ export const resolveAiChatRepository = () => createAiChatRepository(isTauri())
 
 /** Consume a native command-line request in the desktop main window. */
 export const takeCliOpen = () => commands.takeCliOpen()
+
+export const openNativeNoteWindow = (fileId: string, title: string): Promise<void> =>
+  unwrapCommand(commands.openNoteWindow(fileId, title))
 export type { CliOpenNote, CommunityInstallResult, CommunityPluginPreview } from "../bindings"
 
 export {

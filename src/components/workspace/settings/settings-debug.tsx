@@ -17,6 +17,7 @@ import { type LogLevelPref } from "../app-config"
 import { Row, selectTrigger } from "./settings-common"
 import { LazyLogViewerDialog } from "./lazy-log-viewer-dialog"
 import { isTauri, openDebugLogFolder, toggleDebugDevtools } from "@/lib/storage"
+import { isMobileShell } from "@/lib/platform"
 import { DESIGN_REFERENCE_RETURN_KEY } from "@/dev/design-reference-return"
 import { useDebugStore } from "./use-debug-store"
 
@@ -27,6 +28,7 @@ export function DebugSettings() {
   const status = useDebugStore((s) => s.status)
   const [viewerOpen, setViewerOpen] = React.useState(false)
   const [actionError, setActionError] = React.useState<string | null>(null)
+  const [savingDevtools, setSavingDevtools] = React.useState(false)
 
   React.useEffect(() => {
     void useDebugStore.getState().hydrate()
@@ -38,6 +40,18 @@ export function DebugSettings() {
       await action()
     } catch {
       setActionError(t("settings.debug.actionFailed"))
+    }
+  }
+
+  const changeDevtools = async (devtools: boolean) => {
+    setSavingDevtools(true)
+    setActionError(null)
+    try {
+      await setPrefs({ devtools })
+    } catch {
+      // The settings save-error listener already reports failed writes.
+    } finally {
+      setSavingDevtools(false)
     }
   }
 
@@ -128,18 +142,28 @@ export function DebugSettings() {
         />
       </Row>
 
-      {isTauri() && (
+      {isTauri() && !isMobileShell() && (
         <Row label={t("settings.debug.devtoolsTitle")}>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => void runAction(toggleDebugDevtools)}
-            className="gap-1.5"
-          >
-            <Terminal className="size-3.5" />
-            {t("settings.debug.openDevTools")}
-          </Button>
+          <div className="flex items-center gap-2">
+            {prefs.devtools && !savingDevtools && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void runAction(toggleDebugDevtools)}
+                className="gap-1.5"
+              >
+                <Terminal className="size-3.5" />
+                {t("settings.debug.openDevTools")}
+              </Button>
+            )}
+            <Switch
+              aria-label={t("settings.debug.devtoolsTitle")}
+              checked={prefs.devtools}
+              disabled={savingDevtools}
+              onCheckedChange={(enabled) => void changeDevtools(enabled)}
+            />
+          </div>
         </Row>
       )}
 

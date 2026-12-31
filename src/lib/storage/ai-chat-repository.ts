@@ -1,4 +1,5 @@
-import { commands, type AiConfig, type Chat, type ChatEntry, type LoadedChat } from "../bindings"
+import { type AiConfig, type Chat, type ChatEntry, type LoadedChat } from "../bindings"
+import { commands } from "./ordered-commands"
 import { unwrapCommand } from "./ipc-result"
 
 export type {

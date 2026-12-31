@@ -22,6 +22,7 @@ part works is in the map beside its code. Notes, index, databases, bundles, hist
 | Start and windows | [lib.rs](lib.rs) | App builder, state, windows, registration of every command, Specta export | [Tauri](../MAP.md) |
 |  | [main.rs](main.rs) | Executable; passes `--amby-cli` on to the bundled CLI | [details](commands/MAP.md) |
 |  | [state.rs](state.rs) | Main window, app menu, quit, shared state | [Tauri](../MAP.md) |
+|  | [devtools.rs](devtools.rs) | Desktop inspector defaults and platform settings for each WebView | [Tauri](../MAP.md) |
 |  | [terminate_gate.rs](terminate_gate.rs) | Quit from the Dock menu on macOS | [Tauri](../MAP.md) |
 |  | [cli_open.rs](cli_open.rs) | Launch arguments, queued note opens | [details](commands/MAP.md) |
 | Network | [tls.rs](tls.rs), [Android setup](tls/android.rs) | Certificate trust, set up for the Kotlin half; builds every HTTP client | [Tauri](../MAP.md) |

@@ -1,4 +1,5 @@
-import { commands, type StorageError } from "../bindings"
+import { type StorageError } from "../bindings"
+import { commands } from "./ordered-commands"
 import { unwrapCommand, type Result } from "./ipc-result"
 import { logger } from "../logger"
 import type {

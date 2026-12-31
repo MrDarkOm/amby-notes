@@ -1,4 +1,5 @@
-import { commands, type DebugEvent as WireDebugEvent } from "../bindings"
+import { type DebugEvent as WireDebugEvent } from "../bindings"
+import { commands } from "./ordered-commands"
 import type { DebugBackendStatus, DebugConfig, DebugEvent } from "../debug/types"
 
 type Result<T> = { status: "ok"; data: T } | { status: "error"; error: string }

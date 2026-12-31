@@ -43,4 +43,6 @@ Everything else of the desktop backend: [backend map](../MAP.md). The interface 
 - **Startup timing** — [native_contract.rs](../native_contract.rs) accepts measurement events only in the isolated native UI harness with `AMBY_NATIVE_TIMING`.
 - **Signed app update channels / release identity** — [updater.rs](../updater.rs), [updater/tests.rs](../updater/tests.rs), [release_identity.rs](../release_identity.rs) (shared with [build.rs](../../build.rs)); [update contract](../../../docs/update-system.md)
 - **Native logging / diagnostics** — [logging.rs](../logging.rs), [commands/debug.rs](debug.rs)
+- **Detached note windows** — [windows.rs](windows.rs) creates a local note view for the desktop main
+  window and applies the [device inspector preference](../devtools.rs).
 - **Global app data** — [app_data.rs](../app_data.rs). A debug build started with `AMBY_APP_DATA_DIR` keeps its workspace list, settings and AI sign-ins there (as the CLI does), and release builds ignore the variable. The native contract and native UI harnesses supply their own `NativeAppDataRoot`. `app_root_with_isolation` resolves the path and its isolation together. [Debug log paths](debug.rs) keep logs inside isolated roots.

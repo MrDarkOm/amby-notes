@@ -8,6 +8,7 @@
         "width": 720,
         "height": 560,
         "center": true,
+        "devtools": false,
         "decorations": false,
         "transparent": true,
         "minWidth": 720,
