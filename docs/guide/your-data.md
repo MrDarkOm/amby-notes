@@ -10,18 +10,28 @@ device, and what to do when something goes wrong.
 **On a computer**, a vault is an ordinary folder that you chose. Notes are Markdown files and
 attachments lie next to them. Removing or updating Amby does not touch this folder.
 
-**On Android**, a vault is kept in the private storage of the app. Other apps and the file manager
-cannot see it.
+**On Android**, a vault is kept in the private storage of the app by default. Other apps and the
+file manager cannot see it.
+
+On **Android 11 and later**, you can also choose or create an **empty** local folder (on internal
+storage or an SD card) in the system file picker. Amby works directly in that folder using
+Android's all-files access permission, so other apps and the file manager can see its files, and
+uninstalling Amby leaves that folder on the device. If you later revoke all-files access, Amby skips
+reopening the shared workspace at startup; tap its saved entry in the vault list to restore access.
+The private Amby folder stays available without this permission.
 
 > [!WARNING]
-> **Uninstalling Amby on Android, or clearing its data, deletes the notes kept there.** Android does
-> not include them in its own backup, and the phone version has no export yet. Before you uninstall:
+> **Uninstalling Amby on Android, or clearing its data, deletes any notes kept in the app's private
+> folder.** Android does not include them in its own backup, and the phone version has no export
+> yet. Files in a shared folder on Android 11+ remain on disk, though a fresh install cannot re-open
+> a non-empty folder through the picker. Before you uninstall:
 >
 > 1. Switch on synchronization and wait for "Everything is synchronised".
 > 2. That message does not cover every file. If the synchronization card has the list "Only on this
 >    computer", open it: the files there, for example those over 30 MB, exist only on the phone and will
->    be lost.
-> 3. Check your notes and attachments on another device. The version history of the phone is lost.
+>    be lost if they are in the private folder.
+> 3. Check your notes and attachments on another device. The version history of the phone is lost
+>    for private vaults.
 
 The hidden folder `.amby` in a vault holds the history, the archive, recovery copies and settings.
 Do not delete it: only the search index in it can be rebuilt.
@@ -40,8 +50,9 @@ what matters.
   copy is on the same computer, so it does not help if the disk fails.
 - **To restore that copy**, choose Restore… and a folder. Amby checks the files and creates a separate
   vault. The original vault and the copy stay where they are.
-- **On a phone** the copy made before synchronization cannot be restored yet, and uninstalling Amby
-  deletes it.
+- **On a phone**, if your vault is in a shared folder on Android 11+, you can close Amby and copy
+  that folder with a file manager. The pre-sync copy made inside the app cannot be restored on a
+  phone yet, and uninstalling Amby deletes it.
 
 ## 3. Updates
 
@@ -49,8 +60,8 @@ what matters.
 
 **On Android** Amby finds a new version and Android asks you to confirm the installation. Install the
 update over the app and do not uninstall the old version first. If Android refuses the update because
-of a different signature, stop: uninstalling would delete the notes on the phone. Synchronize them
-first.
+of a different signature, stop: uninstalling would delete notes kept in the app's private folder.
+Synchronize them first.
 
 If a notice says that the database format has been updated, choose Update data. Amby makes a copy
 first. Until then the databases are read-only and the notes work as usual.
@@ -70,7 +81,8 @@ the server cannot read them.
 
 **On the second device**
 
-1. On a computer, create or open an **empty** vault. A phone has one vault of its own.
+1. On a computer, create or open an **empty** vault. On Android, use the private vault or, on
+   Android 11+, choose or create an empty folder in the system file picker.
 2. Settings → Synchronization, sign in with the same account.
 3. Choose Connect an existing one, pick the same space, and switch on synchronization.
 
