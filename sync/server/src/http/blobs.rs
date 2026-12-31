@@ -276,20 +276,25 @@ pub(crate) async fn put_part(
     let length = data.len();
     let files = state.files.clone();
     let number32 = u32::try_from(number).map_err(|_| bad_part())?;
-    tokio::task::spawn_blocking(move || files.put_part(&key, number32, &data))
+    let staged = tokio::task::spawn_blocking(move || files.stage_part(&key, number32, &data))
         .await
         .map_err(ApiError::internal)??;
     let now = state.clock.now_ms();
-    // The part is on disk before the database hears of it; the activity restarts the 24 hours
-    // (П25). A body removed in the meantime is not found any more.
-    // Т1, Т2: the space is looked up again; a gone space is `404` and the file is swept.
+    // The part replaces nothing until the writing transaction has checked the token and the
+    // space again (Т1, Т2): a revoked device or a gone space leaves the files as they were.
+    // The database still hears of the part only once it is in place, and the activity restarts
+    // the 24 hours (П25). A body removed or completed in the meantime is not found any more.
     let space_text = space_param(&params).to_string();
     let touched = state.db.write(|tx| -> ApiResult<usize> {
         let space = recheck(tx, &auth, &space_text)?;
-        Ok(tx.execute(
+        let touched = tx.execute(
             "UPDATE blobs SET activity_ms = ?3 WHERE space = ?1 AND blob_id = ?2 AND complete = 0",
             params![space.row, blob_id.as_slice(), now],
-        )?)
+        )?;
+        if touched != 0 {
+            staged.publish()?;
+        }
+        Ok(touched)
     })?;
     if touched == 0 {
         return Err(ApiError::not_found());

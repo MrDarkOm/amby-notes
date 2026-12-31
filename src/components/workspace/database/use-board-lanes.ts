@@ -15,6 +15,23 @@ import { isStaleCursor } from "./is-stale-cursor"
 
 const LANE_PAGE_SIZE = 50
 const MAX_GROUPS = 256
+const LANE_QUERY_CONCURRENCY = 6
+
+/** Runs at most `limit` tasks at once; the others wait their turn. */
+function createQueryLimit(limit: number) {
+  let active = 0
+  const waiting: Array<() => void> = []
+  return async <T>(task: () => Promise<T>): Promise<T> => {
+    while (active >= limit) await new Promise<void>((resolve) => waiting.push(resolve))
+    active += 1
+    try {
+      return await task()
+    } finally {
+      active -= 1
+      waiting.shift()?.()
+    }
+  }
+}
 
 export interface BoardLaneState {
   key: string
@@ -95,6 +112,9 @@ export function useBoardLanes({
   const [error, setError] = React.useState<string | null>(null)
   const [retryTick, setRetryTick] = React.useState(0)
   const token = React.useRef(0)
+  // One limit for first pages and further pages, kept across reloads: queries of a replaced
+  // load are still running and count against it.
+  const [limitQueries] = React.useState(() => createQueryLimit(LANE_QUERY_CONCURRENCY))
   const stateRef = React.useRef({ counts, data })
   stateRef.current = { counts, data }
   const trimmedSearch = search.trim()
@@ -157,7 +177,6 @@ export function useBoardLanes({
         if (noValueLane) keys.add(EMPTY_BOARD_LANE)
         const keyList = [...keys]
         const loaded: Array<[string, LaneData]> = new Array(keyList.length)
-        const LANE_QUERY_CONCURRENCY = 6
         let nextIndex = 0
         const workerCount = Math.min(LANE_QUERY_CONCURRENCY, keyList.length)
         await Promise.all(
@@ -170,7 +189,11 @@ export function useBoardLanes({
                 continue
               }
               try {
-                const page = await fetchLane(groupPropertyId, generation, key, null)
+                const page = await limitQueries(async () =>
+                  // Replaced while it waited for its turn: nothing is asked any more.
+                  mine === token.current ? fetchLane(groupPropertyId, generation, key, null) : null,
+                )
+                if (!page) return
                 loaded[index] = [
                   key,
                   { rows: page.rows, cursor: page.nextCursor, status: "ready", error: null },
@@ -216,9 +239,12 @@ export function useBoardLanes({
       if (!lane || !lane.cursor || lane.status !== "ready") return
       const mine = token.current
       setData((current) => new Map(current).set(key, { ...lane, status: "loadingMore" }))
-      fetchLane(groupPropertyId, generation, key, lane.cursor).then(
+      const cursor = lane.cursor
+      limitQueries(async () =>
+        mine === token.current ? fetchLane(groupPropertyId, generation, key, cursor) : null,
+      ).then(
         (page) => {
-          if (mine !== token.current) return
+          if (!page || mine !== token.current) return
           setData((current) => {
             const previous = current.get(key) ?? lane
             const known = new Set(previous.rows.map((row) => row.noteId))
@@ -248,7 +274,7 @@ export function useBoardLanes({
         },
       )
     },
-    [enabled, fetchLane, generation, groupPropertyId],
+    [enabled, fetchLane, generation, groupPropertyId, limitQueries],
   )
 
   /** Moves a card between lanes right away; the caller persists and reloads on failure. */

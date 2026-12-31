@@ -11,8 +11,10 @@ import { emitPluginVaultChanged } from "../plugins/plugin-note-events"
 import {
   filterLocalTreeWatcherChanges,
   hasActiveLocalTreeMutation,
+  watcherChangeAffectsDocument,
 } from "../watcher-tree-reconciliation"
 import type { TreeItem } from "../sidebar-tree"
+import { markPendingNoteReads } from "../pending-note-reads"
 import {
   reconcileOpenDocumentTree,
   reloadChangedOpenDocuments,
@@ -113,7 +115,12 @@ export function useVaultWatcher({
       let operation: ReturnType<typeof beginOperation> | undefined
       let failed = false
       try {
-        const changes = filterLocalTreeWatcherChanges([...pending.values()])
+        const reported = [...pending.values()]
+        // Before any await: a load that finishes later is not in `openDocs` for the reload below.
+        markPendingNoteReads((read) =>
+          reported.some((change) => watcherChangeAffectsDocument(read.path, change.path)),
+        )
+        const changes = filterLocalTreeWatcherChanges(reported)
         pending.clear()
         if (!changes.length) return
         operation = beginOperation(
@@ -230,6 +237,7 @@ export function useVaultWatcher({
           if (event.payload.generation !== useVaultStore.getState().backendGeneration) return
           const paths = new Set(event.payload.paths)
           const affected = new Set(event.payload.noteIds)
+          markPendingNoteReads((read) => event.payload.allNotes || affected.has(read.noteId))
           for (const doc of Object.values(useDocStore.getState().openDocs)) {
             if (event.payload.allNotes || affected.has(doc.noteId ?? doc.id)) paths.add(doc.path)
           }

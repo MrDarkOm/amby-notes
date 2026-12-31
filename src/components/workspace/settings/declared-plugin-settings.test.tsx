@@ -143,4 +143,47 @@ describe("DeclaredPluginSettings", () => {
     expect(toggle.getAttribute("aria-checked")).toBe("false")
     expect(screen.getByRole("alert")).toBeTruthy()
   })
+
+  /** Each call of `update` waits until the test settles it. */
+  async function drawHeld() {
+    const calls: { resolve: () => void; reject: (reason: Error) => void }[] = []
+    const api = {
+      values: vi.fn(async () => ({ grid: false, size: 20, font: "Hand" })),
+      update: vi.fn(() => new Promise<void>((resolve, reject) => calls.push({ resolve, reject }))),
+    }
+    await act(async () => {
+      render(<DeclaredPluginSettings namespace="p.one" api={api} fields={fields} />)
+    })
+    return calls
+  }
+  const size = () => (screen.getByRole("spinbutton", { name: "Size" }) as HTMLInputElement).value
+  const changeSize = (value: string) =>
+    commit(screen.getByRole("spinbutton", { name: "Size" }), value)
+
+  it("goes back to the saved value when two quick saves both fail", async () => {
+    const calls = await drawHeld()
+    await changeSize("30")
+    await changeSize("40")
+    await act(async () => calls[0]!.reject(new Error("first")))
+    await act(async () => calls[1]!.reject(new Error("second")))
+    expect(size()).toBe("20")
+  })
+
+  it("goes back to the earlier save that succeeded, not to the value before it", async () => {
+    const calls = await drawHeld()
+    await changeSize("30")
+    await changeSize("40")
+    await act(async () => calls[0]!.resolve())
+    await act(async () => calls[1]!.reject(new Error("second")))
+    expect(size()).toBe("30")
+  })
+
+  it("shows an earlier save that succeeds after the latest one has failed", async () => {
+    const calls = await drawHeld()
+    await changeSize("30")
+    await changeSize("40")
+    await act(async () => calls[1]!.reject(new Error("second")))
+    await act(async () => calls[0]!.resolve())
+    expect(size()).toBe("30")
+  })
 })

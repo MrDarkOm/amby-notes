@@ -42,6 +42,7 @@ import { LayerUnreadableError } from "../orchestration/layer-draft"
 import { useTreeMessageStore } from "../tree/use-tree-message-store"
 import { reportTreeActionFailure } from "./action-failure"
 import { offerFoundDraft, useLeftDrafts } from "./found-draft"
+import { trackNoteRead } from "../pending-note-reads"
 
 /** The layer has no ID or revision from the backend: the text is shown, nothing is written. */
 const LAYER_UNRESOLVED_PROPERTIES: NoteProperties = {
@@ -145,10 +146,10 @@ export function useDocumentLoading({
             await loadSketch(sketchPath)
             if (!isCurrent()) throw new StaleDocumentLoadError()
           }
-          let noteContent = ""
-          let noteSource = ""
+          let noteContent: string
+          let noteSource: string
           let noteId: string | undefined
-          let revision = ""
+          let revision: string
           let noteProperties: NoteProperties | undefined
           const mdPath = noteLayerPath(path)
           // The ID and the revision of the note layer come from the backend only: the ID is the one
@@ -158,32 +159,48 @@ export function useDocumentLoading({
           // Skip reading as a markdown note when the file itself is an Obsidian `.excalidraw.md` sketch.
           const layerItem =
             vault && !path.endsWith(".excalidraw.md") ? findLayerItem(treeItems, mdPath) : null
-          if (vault && layerItem) {
-            try {
-              const note = await readNote(vault, layerItem.id)
-              if (!isCurrent()) throw new StaleDocumentLoadError()
-              noteId = layerItem.id
-              noteContent = note.content
-              noteSource = note.source
-              revision = note.revision
-            } catch (error) {
-              if (error instanceof StaleDocumentLoadError) throw error
-              // The layer can exist briefly before the index sees it; it stays read only.
-            }
-          }
-          if (!revision) {
-            try {
-              const source = await readFile(mdPath)
-              if (!isCurrent()) throw new StaleDocumentLoadError()
-              noteSource = source
-              noteContent = splitWebFrontmatter(source)?.body ?? source
-            } catch (error) {
-              if (error instanceof StaleDocumentLoadError) throw error
-              // No markdown layer yet
-            }
-            // Saving needs the backend's revision; without it nothing is written. The browser
-            // adapter has no vault and writes the file itself.
-            if (vault) noteProperties = LAYER_UNRESOLVED_PROPERTIES
+          // The watcher reloads open buffers only: a change that lands before this one is published
+          // is reported to the pending read, and the layer is read again.
+          const layerRead = trackNoteRead(layerItem?.id ?? mdPath, mdPath)
+          try {
+            do {
+              layerRead.changed = false
+              noteContent = ""
+              noteSource = ""
+              noteId = undefined
+              revision = ""
+              noteProperties = undefined
+              if (vault && layerItem) {
+                try {
+                  const note = await readNote(vault, layerItem.id)
+                  if (!isCurrent()) throw new StaleDocumentLoadError()
+                  noteId = layerItem.id
+                  noteContent = note.content
+                  noteSource = note.source
+                  revision = note.revision
+                } catch (error) {
+                  if (error instanceof StaleDocumentLoadError) throw error
+                  // The layer can exist briefly before the index sees it; it stays read only.
+                }
+              }
+              if (!revision) {
+                try {
+                  const source = await readFile(mdPath)
+                  if (!isCurrent()) throw new StaleDocumentLoadError()
+                  noteSource = source
+                  noteContent = splitWebFrontmatter(source)?.body ?? source
+                } catch (error) {
+                  if (error instanceof StaleDocumentLoadError) throw error
+                  // No markdown layer yet
+                }
+                // Saving needs the backend's revision; without it nothing is written. The browser
+                // adapter has no vault and writes the file itself.
+                if (vault) noteProperties = LAYER_UNRESOLVED_PROPERTIES
+              }
+            } while (layerRead.changed)
+          } finally {
+            // The buffer is set below without another wait, so no change can slip in between.
+            layerRead.done()
           }
           if (!isCurrent()) throw new StaleDocumentLoadError()
           const document: Document = {
@@ -223,32 +240,49 @@ export function useDocumentLoading({
           return document
         }
 
-        const {
-          note,
-          metadata: meta,
-          properties: noteProperties,
-        } = vault
-          ? await openNote(vault, fileId)
-          : await Promise.all([
-              readFile(item?.path ?? fileId).then((content) => ({
-                content,
-                revision: "",
-                source: content,
-              })),
-              getNoteMetadata("", fileId),
-              getNoteProperties("", fileId),
-            ]).then(([n, metadata, properties]) => ({ note: n, metadata, properties }))
-        if (!isCurrent()) throw new StaleDocumentLoadError()
-
         const path = item?.path ?? fileId
-        const recovery = await resolveMarkdownRecoveryLoad({
-          fileId,
-          path,
-          diskContent: note.content,
-          readDraft: (id) => readRecoveryDraft(id, recoveryScope),
-          isCurrent,
-        })
-        if (recovery.status === "stale") throw new StaleDocumentLoadError()
+        const diskRead = trackNoteRead(fileId, path)
+        const readFromDisk = async () => {
+          const {
+            note,
+            metadata: meta,
+            properties: noteProperties,
+          } = vault
+            ? await openNote(vault, fileId)
+            : await Promise.all([
+                readFile(item?.path ?? fileId).then((content) => ({
+                  content,
+                  revision: "",
+                  source: content,
+                })),
+                getNoteMetadata("", fileId),
+                getNoteProperties("", fileId),
+              ]).then(([n, metadata, properties]) => ({ note: n, metadata, properties }))
+          if (!isCurrent()) throw new StaleDocumentLoadError()
+
+          const recovery = await resolveMarkdownRecoveryLoad({
+            fileId,
+            path,
+            diskContent: note.content,
+            readDraft: (id) => readRecoveryDraft(id, recoveryScope),
+            isCurrent,
+          })
+          if (recovery.status === "stale") throw new StaleDocumentLoadError()
+          return { note, meta, noteProperties, recovery }
+        }
+        let loaded: Awaited<ReturnType<typeof readFromDisk>>
+        try {
+          // What was read is published only if no change was reported while the read or the draft
+          // was awaited; otherwise the watcher would never come back for it (39A).
+          do {
+            diskRead.changed = false
+            loaded = await readFromDisk()
+          } while (diskRead.changed)
+        } finally {
+          // The buffer is set below without another wait, so no change can slip in between.
+          diskRead.done()
+        }
+        const { note, meta, noteProperties, recovery } = loaded
 
         const document: Document = {
           id: fileId,

@@ -62,6 +62,7 @@ Where things are. How they work, the rules and the traps: [details](details/MAP.
 - [external-note-reconciliation.ts](external-note-reconciliation.ts), [reload-open-notes.ts](reload-open-notes.ts) — Open notes after a change from outside
 - [external-conflict-dialog.tsx](external-conflict-dialog.tsx), [held-drafts-store.ts](held-drafts-store.ts) — Question about a conflict, drafts that wait for an answer
 - [markdown-recovery-load.ts](markdown-recovery-load.ts), [recovery-restore.ts](recovery-restore.ts) — Draft found when a note opens
+- [pending-note-reads.ts](pending-note-reads.ts) — Notes read but not open yet: the watcher marks them so the load reads again
 - [note-mutation-queue.ts](note-mutation-queue.ts) — One order for saving the text and the properties
 - [layer-documents.ts](layer-documents.ts) — Which editor shows a file or a layer
 - [source-editor.tsx](source-editor.tsx), [source-folding.ts](source-folding.ts), [source-insert-target.ts](source-insert-target.ts) — Source mode, its folding and insertion places

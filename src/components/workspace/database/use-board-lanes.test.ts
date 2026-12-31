@@ -274,4 +274,83 @@ describe("useBoardLanes", () => {
     expect(maxActive).toBeLessThanOrEqual(6)
     expect(maxActive).toBeGreaterThan(0)
   })
+
+  /** Sixteen lanes with more than a page each; every query waits until the test answers it. */
+  function heldBackend() {
+    const many = Array.from({ length: 16 }, (_, i) => ({
+      optionId: `opt${i}`,
+      name: `Option ${i}`,
+      color: "#94a3b8",
+    }))
+    vi.spyOn(storage, "aggregateDatabase").mockResolvedValue({
+      databaseId: "db",
+      groups: many.map((o) => ({ key: o.optionId, count: 2, label: o.name, value: null })),
+      totalCount: 32,
+      warnings: [],
+    })
+    const held: Array<() => void> = []
+    const load = { active: 0, max: 0 }
+    const query = vi.spyOn(storage, "queryDatabase").mockImplementation(async (request) => {
+      load.max = Math.max(load.max, ++load.active)
+      await new Promise<void>((resolve) => held.push(resolve))
+      load.active -= 1
+      return {
+        database: {} as never,
+        projection: {} as never,
+        rows: [row(`r${request.search ?? ""}`)],
+        nextCursor: "1",
+        diagnostics: [],
+        totalCount: 2,
+      }
+    })
+    const answerAll = async () => {
+      for (let turn = 0; turn < 100; turn += 1) {
+        await act(async () => {
+          held.splice(0).forEach((answer) => answer())
+          await Promise.resolve()
+        })
+      }
+    }
+    return { many, held, load, query, answerAll }
+  }
+
+  const renderSearch = (many: typeof options) =>
+    renderHook(
+      ({ search }: { search: string }) =>
+        useBoardLanes({
+          databaseId: "db",
+          groupPropertyId: "s",
+          options: many,
+          search,
+          enabled: true,
+        }),
+      { initialProps: { search: "" } },
+    )
+
+  it("keeps six lane queries at most when the filter changes during a load", async () => {
+    const { many, held, load, query, answerAll } = heldBackend()
+    const { result, rerender } = renderSearch(many)
+    await waitFor(() => expect(held).toHaveLength(6))
+    await act(async () => rerender({ search: "new" }))
+    expect(load.max).toBe(6)
+    await answerAll()
+    await waitFor(() => expect(result.current.status).toBe("ready"))
+    expect(load.max).toBe(6)
+    // The replaced load asked for nothing after the change.
+    expect(query.mock.calls.filter(([request]) => !request.search)).toHaveLength(6)
+    expect(result.current.lanes[0].rows[0].noteId).toBe("rnew")
+  })
+
+  it("counts further pages against the same limit", async () => {
+    const { many, load, answerAll } = heldBackend()
+    const { result } = renderSearch(many)
+    await answerAll()
+    await waitFor(() => expect(result.current.status).toBe("ready"))
+    load.max = 0
+    act(() => many.forEach((option) => result.current.loadMore(option.optionId)))
+    expect(load.max).toBe(6)
+    await answerAll()
+    expect(load.max).toBe(6)
+    expect(result.current.lanes.slice(0, 16).every((lane) => lane.status === "ready")).toBe(true)
+  })
 })

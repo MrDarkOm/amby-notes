@@ -85,6 +85,7 @@ export function DeclaredPluginSettings({
 
   React.useEffect(() => {
     let current = true
+    savesRef.current = {}
     api.values(declared).then(
       (loaded) => current && setValues(loaded),
       (error: unknown) => current && report(error),
@@ -94,19 +95,37 @@ export function DeclaredPluginSettings({
     }
   }, [api, declared, report])
 
-  const saveSeqRef = React.useRef<Record<string, number>>({})
+  // Per key: what is known to be saved, the newest save asked for, and whether that one failed.
+  const savesRef = React.useRef<
+    Record<string, { saved: unknown; savedSeq: number; seq: number; failed: boolean }>
+  >({})
   const save = (field: PluginSettingField, value: unknown) => {
-    const seq = (saveSeqRef.current[field.key] ?? 0) + 1
-    saveSeqRef.current[field.key] = seq
-    const previous = values?.[field.key]
-    setFailed(false)
-    setValues((now) => ({ ...now, [field.key]: value }))
-    api.update(field.scope ?? "vault", { [field.key]: value }).catch((error: unknown) => {
-      if (saveSeqRef.current[field.key] === seq) {
-        setValues((now) => ({ ...now, [field.key]: previous }))
-        report(error)
-      }
+    const state = (savesRef.current[field.key] ??= {
+      saved: values?.[field.key],
+      savedSeq: 0,
+      seq: 0,
+      failed: false,
     })
+    const seq = ++state.seq
+    state.failed = false
+    const show = (shown: unknown) => setValues((now) => ({ ...now, [field.key]: shown }))
+    setFailed(false)
+    show(value)
+    api.update(field.scope ?? "vault", { [field.key]: value }).then(
+      () => {
+        if (seq < state.savedSeq) return
+        state.saved = value
+        state.savedSeq = seq
+        // The newest save has already failed: this one is what the plugin keeps.
+        if (state.failed) show(value)
+      },
+      (error: unknown) => {
+        if (state.seq !== seq) return
+        state.failed = true
+        show(state.saved)
+        report(error)
+      },
+    )
   }
 
   return (

@@ -68,4 +68,10 @@ describe("revealSetting", () => {
     vi.advanceTimersByTime(3000)
     expect(wanted.hasAttribute(FOUND)).toBe(true)
   })
+
+  it("takes the mark off when cancelled while the row is still there", () => {
+    const wanted = row("Grid")
+    revealSetting(root, "Grid")()
+    expect(wanted.hasAttribute(FOUND)).toBe(false)
+  })
 })

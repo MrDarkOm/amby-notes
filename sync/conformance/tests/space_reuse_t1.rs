@@ -369,3 +369,43 @@ fn a_token_revoked_while_the_body_is_in_flight_gets_401_and_nothing_is_written()
     assert_eq!(page["seq"], 0);
     assert_eq!(owner.overview()["usage"]["pending_bytes"], 0);
 }
+
+#[test]
+fn a_part_from_a_token_revoked_while_its_body_is_in_flight_does_not_replace_the_file_on_disk() {
+    // Т1: the check comes before the part is published, not only before the database row.
+    let target = Target::in_process();
+    let control = target.control().expect("in-process target");
+    let owner = enroll(&target, PASSWORD);
+    let space = owner.create_space_named("shared by two devices");
+    let second = owner.another_device("second device");
+    let blob = new_body();
+    space.init_blob(&blob, 200).expect(201);
+    space.put_part(&blob, 0, vec![0x11; 200]).expect(200);
+    let path = space
+        .with_token(&second.token)
+        .path(&format!("/blobs/{}/parts/0", hex16(blob.as_bytes())));
+    let inflight = Inflight::start(
+        owner.api.base(),
+        "PUT",
+        &path,
+        &second.token,
+        "application/octet-stream",
+        vec![0x42; 200],
+    );
+    owner
+        .delete(&format!("/v1/devices/{}", second.device_id))
+        .expect(204);
+    let (status, text) = inflight.finish();
+    assert_eq!(status, 401, "expected 401, got: {text}");
+    let id = hex16(blob.as_bytes());
+    let files: Vec<String> = files_of(control.data_dir())
+        .into_iter()
+        .filter(|path| path.contains(&id))
+        .collect();
+    assert_eq!(
+        files.len(),
+        1,
+        "only the part of the live device: {files:?}"
+    );
+    assert_eq!(std::fs::read(&files[0]).unwrap(), vec![0x11; 200]);
+}

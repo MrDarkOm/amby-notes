@@ -145,6 +145,26 @@ impl FsBlobStore {
         Ok(parts)
     }
 
+    /// Writes and syncs a part under a temporary name. It replaces nothing until
+    /// [`StagedPart::publish`], so the caller can check in between that the write is still allowed.
+    pub(crate) fn stage_part(
+        &self,
+        key: &BlobKey,
+        part: u32,
+        data: &[u8],
+    ) -> StoreResult<StagedPart> {
+        let dir = self.dir(key);
+        fs::create_dir_all(&dir)?;
+        let staged = StagedPart {
+            temporary: dir.join(temporary_name(&format!("part-{part}"))),
+            target: self.part_path(key, part),
+        };
+        let mut file = File::create(&staged.temporary)?;
+        file.write_all(data)?;
+        file.sync_all()?;
+        Ok(staged)
+    }
+
     /// Removes the part files of a body whose joined file is safely in place.
     pub fn remove_parts(&self, key: &BlobKey) -> StoreResult<()> {
         for part in self.list_parts(key)? {
@@ -182,6 +202,30 @@ impl FsBlobStore {
             }
         }
         Ok(keys)
+    }
+}
+
+/// A part that is on disk under its temporary name. Dropped without `publish`, it is removed.
+pub(crate) struct StagedPart {
+    temporary: PathBuf,
+    target: PathBuf,
+}
+
+impl StagedPart {
+    /// Puts the part in place of the one that was there.
+    pub(crate) fn publish(self) -> StoreResult<()> {
+        fs::rename(&self.temporary, &self.target)?;
+        if let Some(dir) = self.target.parent() {
+            sync_dir(dir);
+        }
+        Ok(())
+    }
+}
+
+impl Drop for StagedPart {
+    fn drop(&mut self) {
+        // After `publish` there is nothing under this name any more.
+        let _ = fs::remove_file(&self.temporary);
     }
 }
 
@@ -248,21 +292,7 @@ impl BlobStore for FsBlobStore {
     }
 
     fn put_part(&self, key: &BlobKey, part: u32, data: &[u8]) -> StoreResult<()> {
-        let dir = self.dir(key);
-        fs::create_dir_all(&dir)?;
-        let temporary = dir.join(temporary_name(&format!("part-{part}")));
-        let written = (|| -> io::Result<()> {
-            let mut file = File::create(&temporary)?;
-            file.write_all(data)?;
-            file.sync_all()?;
-            fs::rename(&temporary, self.part_path(key, part))
-        })();
-        if written.is_err() {
-            let _ = fs::remove_file(&temporary);
-        }
-        written?;
-        sync_dir(&dir);
-        Ok(())
+        self.stage_part(key, part, data)?.publish()
     }
 
     fn assemble(&self, key: &BlobKey, parts: u32) -> StoreResult<()> {
