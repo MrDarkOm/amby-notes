@@ -12,6 +12,8 @@
 
 - **Smoother UI during indexing and search** — Vault reindexing, active-vault refreshes, watcher path refreshes, tag listing, and note search now run on background threads instead of blocking the main window thread, eliminating UI and typing stalls while a vault reindexes.
 
+- **Drafts during Start over and vault switches** — A recovery draft can no longer be written between Start over checking the drafts and deleting them, and a vault switch waits for pending draft saves and removals.
+
 - **Smoother note and database reads during reindexing** — `read_note`, `get_note_metadata`, `get_note_properties`, `query_database`, and `aggregate_database` now run off the main window thread, eliminating UI freezes when they wait behind a vault reindex. Vault tree refreshes and path patches run in a single queue so no update is dropped or applied out of order.
 
 - **Dragging and scrolling** — Tabs, files and board cards follow the pointer without redrawing the whole view on every move. Split panes, database columns, side previews and images save their size on release. Scrolling a long note reuses its outline until the text changes. Moving a picture in the viewer or panning the graph updates only the moving content.
@@ -555,3 +557,14 @@
 - A rename made while sync compares a conflict no longer freezes the app.
 - Quick edits are written in the order they were made, and an edit cannot cross into the vault opened after it.
 - Developer tooling: the native task-board check opens the redesigned Create menu again and also runs on Windows (without screenshots).
+
+## Files readable through the asset protocol
+
+- **Only the open vault** — Pictures and other files of a vault you have closed or switched away from can no longer be loaded by the application window, and neither can Amby's own data in `.amby/` (images in the archive still show in its preview). Byte ranges for audio and video work as before.
+- **Archive preview pictures on Windows** — Local images are no longer dropped from archive and snapshot previews because of the `\\?\` form of the vault path.
+
+## Performance
+
+- **Saving and crash recovery during a reindex** — Full-vault reindexing now walks the disk and prepares the sidebar tree, property cache, and database projections outside the vault mutation queue and mutation gate, taking a queue turn only to publish after confirming no writes or vault switches intervened. Note saves proceed in order without waiting for the scan, and crash-recovery drafts run on their own queue so they never wait behind a reindex.
+
+- **Concurrent saves on Linux** — Checked note and sync replacements now verify the displaced file on Linux (and Android 11+) using `renameat2(RENAME_EXCHANGE)` where the filesystem supports it. An outside save that lands between Amby's comparison and replacement is put back in place, kept in version history (`external-save`, even when automatic history is off), and surfaced as a conflict. Windows saves as before.

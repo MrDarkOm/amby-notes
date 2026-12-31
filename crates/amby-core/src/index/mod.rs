@@ -13,7 +13,7 @@ pub mod snapshot;
 pub mod sync;
 pub(crate) use sync::{
     apply_prepared_sync, indexed_notes, load_vault_to_open, load_vault_with_policy,
-    prepare_full_sync, KnownNote,
+    prepare_full_sync, scan_for_full_sync, KnownNote,
 };
 pub mod sync_paths;
 pub mod tags;

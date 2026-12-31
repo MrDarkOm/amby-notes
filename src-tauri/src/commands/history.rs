@@ -221,7 +221,7 @@ pub async fn save_recovery(
     expected_vault: Option<String>,
     base_revision: Option<String>,
 ) -> Result<RecoveryEntry, StorageError> {
-    super::mutation_queue::vault_mutation_storage(app, move |app, _gen, _gate| {
+    super::mutation_queue::recovery_mutation_storage(app, move |app, _gen| {
         use tauri::Manager;
         let context = app.state::<VaultContext>();
         let (vault, generation) =
@@ -252,7 +252,6 @@ pub async fn read_recovery(
     super::blocking_storage(move || {
         use tauri::Manager;
         let context = app.state::<VaultContext>();
-        let _mutation_guard = context.mutation_gate.lock_or_recover();
         let (vault, _) =
             scoped_recovery_root(&context, expected_generation, expected_vault.as_deref())?;
         Ok(crate::recovery::read_recovery(
@@ -273,7 +272,7 @@ pub async fn delete_recovery(
     expected_generation: Option<u64>,
     expected_vault: Option<String>,
 ) -> Result<(), StorageError> {
-    super::mutation_queue::vault_mutation_storage(app, move |app, _gen, _gate| {
+    super::mutation_queue::recovery_mutation_storage(app, move |app, _gen| {
         use tauri::Manager;
         let context = app.state::<VaultContext>();
         let (vault, _) =
@@ -297,7 +296,6 @@ pub async fn list_recovery(
     super::blocking_storage(move || {
         use tauri::Manager;
         let context = app.state::<VaultContext>();
-        let _mutation_guard = context.mutation_gate.lock_or_recover();
         let (vault, _) =
             scoped_recovery_root(&context, expected_generation, expected_vault.as_deref())?;
         Ok(crate::recovery::list_recovery(&vault)?)

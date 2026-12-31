@@ -17,6 +17,25 @@ the path is accepted, so a traversal or symlink cannot escape the active vault.
 directories derived from the application data root. Vault deletion is a rename
 into `.amby/trash`, not a recursive deletion.
 
+## Files the window may load
+
+`asset://` addresses are answered by `src-tauri/src/asset_protocol.rs`, which replaces
+Tauri's handler and does not read Tauri's asset scope:
+
+- only the windows of the application (`main`, `note-*`) are answered, and only `GET` and
+  `HEAD` read anything;
+- a path that is not spelled below the open vault or the modules folder is refused before
+  any filesystem call, so network and device paths are never opened and outside files
+  cannot be probed;
+- the canonical file (symbolic links followed) is judged again; after the disk was asked,
+  every refusal is "not found";
+- nothing under `.amby/` is served, except images in `.amby/archive/` for its preview,
+  typed by their extension;
+- in the modules folder only files of a module are served, without dot names;
+- other dot names in the vault are refused on macOS, Linux and Android, and served on
+  Windows;
+- a file over 128 MiB is sent in byte ranges only.
+
 ## Opening files and addresses with the system
 
 A click on an attachment card or a bookmark card asks the backend (`open_attachment`,

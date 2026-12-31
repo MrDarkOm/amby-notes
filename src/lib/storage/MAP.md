@@ -71,4 +71,4 @@ Read [vault format](../../../docs/vault-format.md) and
 [native storage contract](../../../docs/native-storage-contract.md) for I/O changes.
 Command and type changes need regenerated bindings (`npm run rust:test`).
 
-[ordered-commands.ts](ordered-commands.ts) wraps the generated commands: ports import `commands` from it, so vault writes are sent one at a time, in order.
+[ordered-commands.ts](ordered-commands.ts) wraps the generated commands: ports import `commands` from it, so vault writes are sent one at a time in order, recovery drafts (`saveRecovery`, `deleteRecovery`) stay ordered on their own queue without waiting for vault writes or reindexing (only a vault switch waits for them, and start over holds them off with `VaultContext::recovery_gate`), and `reindexVault` runs outside the write queue so saves do not wait behind disk walks.

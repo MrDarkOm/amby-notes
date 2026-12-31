@@ -2,6 +2,7 @@ mod ai;
 mod android_update;
 mod app_data;
 mod app_icon;
+mod asset_protocol;
 mod cli_open;
 mod cli_path;
 mod cli_structural;
@@ -546,7 +547,7 @@ pub fn run() {
     }));
     #[cfg(target_os = "windows")]
     let result = result.plugin(state::webview_accelerators_plugin());
-    let result = result
+    let result = asset_protocol::register(result)
         .manage(vault_context::VaultContext::new())
         .manage(WatcherState::new())
         .manage(plugin_development::DevelopmentPluginState::default())
@@ -597,14 +598,6 @@ pub fn run() {
             cli_structural::start(app.handle());
 
             app_icon::apply_saved_icon_on_startup(app.handle());
-
-            if let Ok(modules_dir) = package_manager::modules_root(app.handle()) {
-                use tauri::Manager;
-                let _ = app
-                    .handle()
-                    .asset_protocol_scope()
-                    .allow_directory(&modules_dir, true);
-            }
 
             // SAVE-04: Cmd+Q must reach the close handlers that save the last edits.
             #[cfg(target_os = "macos")]

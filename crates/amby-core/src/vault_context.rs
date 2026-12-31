@@ -163,6 +163,73 @@ pub struct Opening<'a> {
     pub progress: &'a mut dyn FnMut(OpeningStage),
 }
 
+/// Serializes vault mutations and counts every gate acquisition so an unlocked background
+/// preparation (such as a full reindex) can detect whether any mutation ran before publishing.
+#[derive(Default)]
+pub struct MutationGate {
+    inner: Mutex<()>,
+    epoch: AtomicU64,
+}
+
+impl MutationGate {
+    pub fn lock(&self) -> std::sync::LockResult<std::sync::MutexGuard<'_, ()>> {
+        match self.inner.lock() {
+            Ok(guard) => {
+                self.epoch.fetch_add(1, Ordering::AcqRel);
+                Ok(guard)
+            }
+            Err(poisoned) => {
+                self.epoch.fetch_add(1, Ordering::AcqRel);
+                Err(poisoned)
+            }
+        }
+    }
+
+    pub fn try_lock(&self) -> std::sync::TryLockResult<std::sync::MutexGuard<'_, ()>> {
+        match self.inner.try_lock() {
+            Ok(guard) => {
+                self.epoch.fetch_add(1, Ordering::AcqRel);
+                Ok(guard)
+            }
+            Err(std::sync::TryLockError::Poisoned(poisoned)) => {
+                self.epoch.fetch_add(1, Ordering::AcqRel);
+                Err(std::sync::TryLockError::Poisoned(poisoned))
+            }
+            Err(std::sync::TryLockError::WouldBlock) => Err(std::sync::TryLockError::WouldBlock),
+        }
+    }
+
+    /// Current mutation epoch. Every acquisition via `lock`, `try_lock`, or `lock_or_recover`
+    /// advances this counter.
+    pub fn epoch(&self) -> u64 {
+        self.epoch.load(Ordering::Acquire)
+    }
+
+    /// Wait for any in-flight mutation to finish and capture the epoch at a quiescent point
+    /// without advancing it.
+    pub fn snapshot_quiescent_epoch(&self) -> u64 {
+        let _guard = self.inner.lock_or_recover();
+        self.epoch.load(Ordering::Acquire)
+    }
+
+    /// Acquire the gate for a staged publication, returning the guard together with the epoch
+    /// observed *before* this acquisition advances it.
+    pub fn lock_for_publish(&self) -> (std::sync::MutexGuard<'_, ()>, u64) {
+        let guard = self.inner.lock_or_recover();
+        let before = self.epoch.fetch_add(1, Ordering::AcqRel);
+        (guard, before)
+    }
+}
+
+impl LockExt<()> for MutationGate {
+    #[track_caller]
+    fn lock_or_recover(&self) -> std::sync::MutexGuard<'_, ()> {
+        let guard = self.inner.lock_or_recover();
+        self.epoch.fetch_add(1, Ordering::AcqRel);
+        guard
+    }
+}
+
 #[derive(Default)]
 pub struct VaultContext {
     /// Kept as `conn` during the transition so all database command call sites
@@ -170,7 +237,13 @@ pub struct VaultContext {
     pub conn: Mutex<Option<ActiveVault>>,
     /// Serializes filesystem mutations and vault activation without keeping
     /// the SQLite connection mutex across the disk-heavy phase.
-    pub mutation_gate: Mutex<()>,
+    pub mutation_gate: MutationGate,
+    /// Held by each recovery-draft write and by whatever deletes the drafts, since draft writes do
+    /// not take `mutation_gate`. Lock order: `mutation_gate` -> `recovery_gate` -> `conn`.
+    pub recovery_gate: Mutex<()>,
+    /// Serializes concurrent full-vault reindex preparations on this context without blocking
+    /// saves, recovery drafts, reads, or vault switches.
+    reindex_lock: Mutex<()>,
     /// Lock-free mirror of `ActiveVault::generation` (`0` when no vault is open).
     /// Updated only while holding `conn` in `commit_activation_locked` and `close_under_gate`.
     active_generation: AtomicU64,
@@ -431,6 +504,226 @@ impl VaultContext {
         previous
     }
 
+    /// Number of unlocked reindex attempts before falling back to a gated pass under continuous
+    /// concurrent writes so the reindex always terminates without livelock.
+    const MAX_FREE_REINDEX_ATTEMPTS: usize = 3;
+
+    /// Rebuild the full vault index, sidebar tree, property cache, and database projection with
+    /// disk walking and projection preparation running *outside* the caller's write queue,
+    /// `mutation_gate`, and `conn`.
+    ///
+    /// `acquire_publish_turn` is invoked only right before a short locked publication step (or
+    /// rare missing-ID assignment / bounded fallback) and returns a RAII guard (such as a FIFO
+    /// `WriteTicket`) that is dropped as soon as `mutation_gate` is released.
+    /// `on_published` runs once SQLite publication succeeds while `mutation_gate` is still held
+    /// and `conn` is unlocked so callers can publish `DatabaseRuntimeState` atomically.
+    pub fn reindex_staged<G>(
+        &self,
+        expected_generation: u64,
+        acquire_publish_turn: impl FnMut() -> G,
+        on_published: impl FnMut(u64),
+    ) -> Result<vault_index::LoadVaultResult, ReindexStagedError> {
+        self.reindex_staged_with_hooks(
+            expected_generation,
+            acquire_publish_turn,
+            on_published,
+            &mut |_| {},
+        )
+    }
+
+    /// Testable core of [`Self::reindex_staged`] with phase hooks fired during unlocked
+    /// preparation and right before publication.
+    pub fn reindex_staged_with_hooks<G>(
+        &self,
+        expected_generation: u64,
+        mut acquire_publish_turn: impl FnMut() -> G,
+        mut on_published: impl FnMut(u64),
+        on_phase: &mut dyn FnMut(ReindexPhase),
+    ) -> Result<vault_index::LoadVaultResult, ReindexStagedError> {
+        let _reindex_guard = self.reindex_lock.lock_or_recover();
+
+        for _attempt in 0..Self::MAX_FREE_REINDEX_ATTEMPTS {
+            if self.generation_fast() != Some(expected_generation) {
+                return Err(self.generation_mismatch_error());
+            }
+
+            // Capture a quiescent mutation epoch so every prior mutation has committed to both
+            // disk and SQLite before we snapshot `db_by_id` and walk disk.
+            let mut epoch_before = self.mutation_gate.snapshot_quiescent_epoch();
+            let (root, index_changes, db_by_id) = {
+                let guard = self.conn.lock_or_recover();
+                let active = guard.as_ref().ok_or(ReindexStagedError::NoVaultOpen)?;
+                if active.generation != expected_generation {
+                    return Err(ReindexStagedError::StaleGeneration);
+                }
+                let db_by_id = vault_index::db_snapshot(&active.connection)?.0;
+                (
+                    active.root.clone(),
+                    Arc::clone(&active.index_changes),
+                    db_by_id,
+                )
+            };
+
+            // Phase 1 (unlocked, unqueued): read-only disk walk and parallel Markdown parse.
+            let mut scanned = match crate::index::scan_for_full_sync(&root) {
+                Ok(scanned) => scanned,
+                Err(error) => {
+                    if self.generation_fast() == Some(expected_generation) {
+                        index_changes.lock_or_recover().insert(root);
+                    }
+                    return Err(ReindexStagedError::Index(error));
+                }
+            };
+            on_phase(ReindexPhase::DiskScan);
+
+            if self.generation_fast() != Some(expected_generation) {
+                return Err(self.generation_mismatch_error());
+            }
+            if self.mutation_gate.epoch() != epoch_before {
+                continue;
+            }
+
+            // Rare path: externally added files lacking `amby-id` are written only under the
+            // write queue and `mutation_gate`, never outside.
+            if scanned.has_missing_identities() {
+                let assigned = {
+                    let _turn = acquire_publish_turn();
+                    let (_gate, epoch_at_lock) = self.mutation_gate.lock_for_publish();
+                    if self.generation_fast() != Some(expected_generation) {
+                        return Err(self.generation_mismatch_error());
+                    }
+                    if epoch_at_lock != epoch_before {
+                        false
+                    } else {
+                        if let Err(error) = scanned.assign_missing_identities(&root) {
+                            if self.generation_fast() == Some(expected_generation) {
+                                index_changes.lock_or_recover().insert(root);
+                            }
+                            return Err(ReindexStagedError::Index(error));
+                        }
+                        epoch_before = self.mutation_gate.epoch();
+                        true
+                    }
+                };
+                if !assigned {
+                    continue;
+                }
+            }
+
+            // Phase 2 (unlocked, unqueued): build sidebar tree, property cache rows, and database
+            // projection from the scanned notes before taking the publication turn.
+            let (preserved_notes, preserved_known) = if scanned.unreadable().is_empty() {
+                (Vec::new(), HashMap::new())
+            } else {
+                let guard = self.conn.lock_or_recover();
+                let active = guard.as_ref().ok_or(ReindexStagedError::NoVaultOpen)?;
+                if active.generation != expected_generation {
+                    return Err(ReindexStagedError::StaleGeneration);
+                }
+                (
+                    vault_index::list_notes(&active.connection, &active.root)?,
+                    crate::index::indexed_notes(&active.connection)?,
+                )
+            };
+
+            let prepared_sync = scanned.finalize(&root, &db_by_id);
+            let (notes, known) =
+                prepared_sync.projected_notes_and_known(&root, &preserved_notes, &preserved_known);
+
+            on_phase(ReindexPhase::TreeAndProjectionPrepare);
+            let tree = crate::vault::tree::build_tree(&root, &notes).map_err(IndexError::from)?;
+            let prepared_props = property_groups::prepare_cache_any(&root, &notes);
+            let prepared_db =
+                crate::database::projection::prepare_database_projection(&root, Some(&known));
+
+            on_phase(ReindexPhase::BeforePublish);
+            if self.generation_fast() != Some(expected_generation) {
+                return Err(self.generation_mismatch_error());
+            }
+            if self.mutation_gate.epoch() != epoch_before {
+                continue;
+            }
+
+            // Phase 3 (queued + gated): validate generation and mutation epoch, then publish all
+            // prepared SQLite state in one turn.
+            let published = {
+                let _turn = acquire_publish_turn();
+                let (_gate, epoch_at_publish) = self.mutation_gate.lock_for_publish();
+                if self.generation_fast() != Some(expected_generation) {
+                    return Err(self.generation_mismatch_error());
+                }
+                if epoch_at_publish != epoch_before {
+                    None
+                } else {
+                    let sync = {
+                        let guard = self.conn.lock_or_recover();
+                        let active = guard.as_ref().ok_or(ReindexStagedError::NoVaultOpen)?;
+                        if active.generation != expected_generation {
+                            return Err(ReindexStagedError::StaleGeneration);
+                        }
+                        let sync = match crate::index::apply_prepared_sync(
+                            &active.connection,
+                            &active.root,
+                            prepared_sync,
+                        ) {
+                            Ok(sync) => sync,
+                            Err(error) => {
+                                active.index_changes.lock_or_recover().insert(root);
+                                return Err(ReindexStagedError::Index(error));
+                            }
+                        };
+                        if let Ok(prepared_props) = prepared_props {
+                            let _ = property_groups::apply_prepared_cache(
+                                &active.connection,
+                                prepared_props,
+                            );
+                        }
+                        if let Ok(prepared_db) = prepared_db {
+                            let _ =
+                                crate::database::projection::publish_prepared_database_projection(
+                                    &active.connection,
+                                    prepared_db,
+                                );
+                        }
+                        sync
+                    };
+                    on_published(expected_generation);
+                    Some(vault_index::LoadVaultResult {
+                        generation: expected_generation,
+                        vault_path: vault_index::path_string(&root),
+                        tree,
+                        notes,
+                        sync,
+                    })
+                }
+            };
+            if let Some(loaded) = published {
+                return Ok(loaded);
+            }
+        }
+
+        // Bounded fallback under continuous concurrent writes: hold the write queue and
+        // `mutation_gate` for one pass while still keeping `conn` unlocked during disk I/O so
+        // reads and recovery drafts never block.
+        on_phase(ReindexPhase::FallbackUnderGate);
+        let _turn = acquire_publish_turn();
+        let gate = self.mutation_gate.lock_or_recover();
+        if self.generation_fast() != Some(expected_generation) {
+            return Err(self.generation_mismatch_error());
+        }
+        let loaded = self.reindex_under_gate(&gate)?;
+        on_published(loaded.generation);
+        Ok(loaded)
+    }
+
+    fn generation_mismatch_error(&self) -> ReindexStagedError {
+        if self.generation_fast().is_none() {
+            ReindexStagedError::NoVaultOpen
+        } else {
+            ReindexStagedError::StaleGeneration
+        }
+    }
+
     /// Reindex the open vault while the caller holds `mutation_gate`.
     pub fn reindex_under_gate(
         &self,
@@ -599,9 +892,24 @@ impl VaultContext {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum ReindexPhase {
+pub enum ReindexPhase {
     DiskScan,
     TreeAndProjectionPrepare,
+    BeforePublish,
+    FallbackUnderGate,
+}
+
+#[derive(Debug)]
+pub enum ReindexStagedError {
+    NoVaultOpen,
+    StaleGeneration,
+    Index(IndexError),
+}
+
+impl From<IndexError> for ReindexStagedError {
+    fn from(error: IndexError) -> Self {
+        Self::Index(error)
+    }
 }
 
 /// Repair interrupted vault operations before opening or rebuilding the index.
@@ -1175,6 +1483,7 @@ mod tests {
                 match phase {
                     ReindexPhase::DiskScan => saw_disk_scan = true,
                     ReindexPhase::TreeAndProjectionPrepare => saw_tree_prepare = true,
+                    ReindexPhase::BeforePublish | ReindexPhase::FallbackUnderGate => {}
                 }
             })
             .unwrap();
@@ -1448,6 +1757,288 @@ mod tests {
             index_changes.lock_or_recover().contains(&missing_root),
             "failed reindex must re-queue the vault root in index_changes"
         );
+        let _ = fs::remove_dir_all(vault);
+    }
+
+    #[test]
+    fn reindex_staged_leaves_mutation_gate_and_conn_unlocked_during_prepare() {
+        let context = VaultContext::default();
+        let vault = temp_dir("reindex-staged-unlocked");
+        let db_dir = vault.join("Tasks");
+        fs::create_dir_all(&db_dir).unwrap();
+        fs::write(
+            db_dir.join("Tasks.json"),
+            r#"{"format":"amby-database","formatVersion":1,"databaseId":"01J00000000000000000000101","name":"Tasks","properties":[],"viewOrder":[],"templateOrder":[]}"#,
+        )
+        .unwrap();
+        fs::write(
+            db_dir.join("Task 1.md"),
+            "---\namby-id: 01J00000000000000000000102\n---\n# Task 1\nBody\n",
+        )
+        .unwrap();
+        let generation = context
+            .activate(vault.to_str().unwrap(), |_| Ok(()), |_, gen| gen)
+            .unwrap();
+
+        let publish_turns = Cell::new(0usize);
+        let mut published_gen = None;
+        let mut saw_phases = Vec::new();
+
+        let loaded = context
+            .reindex_staged_with_hooks(
+                generation,
+                || {
+                    publish_turns.set(publish_turns.get() + 1);
+                },
+                |gen| published_gen = Some(gen),
+                &mut |phase| {
+                    assert!(
+                        context.conn.try_lock().is_ok(),
+                        "conn must be unlocked during {phase:?}"
+                    );
+                    // Verify mutation_gate is NOT held without bumping its epoch.
+                    assert!(
+                        context.mutation_gate.inner.try_lock().is_ok(),
+                        "mutation_gate must be unlocked during {phase:?}"
+                    );
+                    assert_eq!(
+                        publish_turns.get(),
+                        0,
+                        "publish queue turn must not be taken before publication ({phase:?})"
+                    );
+                    saw_phases.push(phase);
+                },
+            )
+            .unwrap();
+
+        assert_eq!(
+            publish_turns.get(),
+            1,
+            "only publication holds the queue turn"
+        );
+        assert_eq!(published_gen, Some(generation));
+        assert_eq!(
+            saw_phases,
+            vec![
+                ReindexPhase::DiskScan,
+                ReindexPhase::TreeAndProjectionPrepare,
+                ReindexPhase::BeforePublish,
+            ]
+        );
+        assert_eq!(loaded.notes.len(), 2);
+        let _ = fs::remove_dir_all(vault);
+    }
+
+    #[test]
+    fn reindex_staged_discards_stale_scan_when_mutation_interleaves() {
+        let context = VaultContext::default();
+        let vault = temp_dir("reindex-staged-stale");
+        let note_id = "01J00000000000000000000103";
+        let note_path = vault.join("Note.md");
+        fs::write(&note_path, format!("---\namby-id: {note_id}\n---\n# v1\n")).unwrap();
+        let generation = context
+            .activate(vault.to_str().unwrap(), |_| Ok(()), |_, gen| gen)
+            .unwrap();
+        let canonical_note = note_path.canonicalize().unwrap();
+
+        let mut scan_count = 0usize;
+        let mut prepare_count = 0usize;
+        let mut before_publish_count = 0usize;
+
+        let loaded = context
+            .reindex_staged_with_hooks(generation, || (), |_| {}, &mut |phase| match phase {
+                ReindexPhase::DiskScan => {
+                    scan_count += 1;
+                    if scan_count == 1 {
+                        // A note save runs during DiskScan and commits v2.
+                        let _gate = context.mutation_gate.lock_or_recover();
+                        fs::write(
+                            &canonical_note,
+                            format!("---\namby-id: {note_id}\n---\n# v2 during scan\n"),
+                        )
+                        .unwrap();
+                        let conn = context.conn.lock_or_recover();
+                        let active = conn.as_ref().unwrap();
+                        vault_index::upsert_note_index(
+                            active,
+                            &active.root,
+                            note_id,
+                            "# v2 during scan\n",
+                            &canonical_note,
+                        )
+                        .unwrap();
+                    }
+                }
+                ReindexPhase::TreeAndProjectionPrepare => {
+                    prepare_count += 1;
+                }
+                ReindexPhase::BeforePublish => {
+                    before_publish_count += 1;
+                    if before_publish_count == 1 {
+                        // A second note save runs right before publish and commits v3.
+                        let _gate = context.mutation_gate.lock_or_recover();
+                        fs::write(
+                            &canonical_note,
+                            format!("---\namby-id: {note_id}\n---\n# v3 before publish\n"),
+                        )
+                        .unwrap();
+                        let conn = context.conn.lock_or_recover();
+                        let active = conn.as_ref().unwrap();
+                        vault_index::upsert_note_index(
+                            active,
+                            &active.root,
+                            note_id,
+                            "# v3 before publish\n",
+                            &canonical_note,
+                        )
+                        .unwrap();
+                    }
+                }
+                ReindexPhase::FallbackUnderGate => {
+                    panic!("two retries should suffice without falling back")
+                }
+            })
+            .unwrap();
+
+        assert_eq!(scan_count, 3);
+        assert_eq!(
+            prepare_count, 2,
+            "stale scan #1 skips projection prepare early"
+        );
+        assert_eq!(loaded.notes[0].title, "v3 before publish");
+        let indexed_title = context
+            .with_active(|active| {
+                vault_index::note_by_id(active, &active.root, note_id)
+                    .map(|n| n.title)
+                    .map_err(String::from)
+            })
+            .unwrap();
+        assert_eq!(indexed_title, "v3 before publish");
+        let _ = fs::remove_dir_all(vault);
+    }
+
+    #[test]
+    fn reindex_staged_refuses_after_vault_switch_and_never_touches_new_vault() {
+        let context = VaultContext::default();
+        let vault_a = temp_dir("reindex-staged-switch-a");
+        let vault_b = temp_dir("reindex-staged-switch-b");
+        fs::write(
+            vault_a.join("Note.md"),
+            "---\namby-id: 01J00000000000000000000104\n---\n# Vault A\n",
+        )
+        .unwrap();
+        fs::write(
+            vault_b.join("Note.md"),
+            "---\namby-id: 01J00000000000000000000105\n---\n# Vault B\n",
+        )
+        .unwrap();
+        let gen_a = context
+            .activate(vault_a.to_str().unwrap(), |_| Ok(()), |_, gen| gen)
+            .unwrap();
+
+        let mut publish_turns = 0usize;
+        let result = context.reindex_staged_with_hooks(
+            gen_a,
+            || {
+                publish_turns += 1;
+            },
+            |_| panic!("must not publish after vault switch"),
+            &mut |phase| {
+                if phase == ReindexPhase::DiskScan {
+                    context
+                        .activate(vault_b.to_str().unwrap(), |_| Ok(()), |_, _| ())
+                        .unwrap();
+                }
+            },
+        );
+        assert!(matches!(result, Err(ReindexStagedError::StaleGeneration)));
+        assert_eq!(publish_turns, 0);
+        let title_b = context
+            .with_active(|active| {
+                vault_index::note_by_id(active, &active.root, "01J00000000000000000000105")
+                    .map(|n| n.title)
+                    .map_err(String::from)
+            })
+            .unwrap();
+        assert_eq!(title_b, "Vault B");
+        let _ = fs::remove_dir_all(vault_a);
+        let _ = fs::remove_dir_all(vault_b);
+    }
+
+    #[test]
+    fn reindex_staged_assigns_missing_ids_under_gate_and_matches_sqlite_views() {
+        let context = VaultContext::default();
+        let vault = temp_dir("reindex-staged-missing-id");
+        let dup_id = "01J00000000000000000000106";
+        fs::write(
+            vault.join("Note.md"),
+            format!("---\namby-id: {dup_id}\n---\n# Primary\n"),
+        )
+        .unwrap();
+        let generation = context
+            .activate(vault.to_str().unwrap(), |_| Ok(()), |_, gen| gen)
+            .unwrap();
+        // Drop an external note without amby-id and a duplicate-ID copy.
+        fs::write(vault.join("External.md"), "# External\n#gamma\n").unwrap();
+        fs::write(
+            vault.join("Dup.md"),
+            format!("---\namby-id: {dup_id}\n---\n# Duplicate\n"),
+        )
+        .unwrap();
+
+        let loaded = context.reindex_staged(generation, || (), |_| {}).unwrap();
+
+        assert!(fs::read_to_string(vault.join("External.md"))
+            .unwrap()
+            .contains("amby-id:"));
+        let (sql_notes, sql_known) = context
+            .with_active(|active| {
+                Ok((
+                    vault_index::list_notes(&active.connection, &active.root).unwrap(),
+                    crate::index::indexed_notes(&active.connection).unwrap(),
+                ))
+            })
+            .unwrap();
+        assert_eq!(loaded.notes.len(), sql_notes.len());
+        for (projected, actual) in loaded.notes.iter().zip(sql_notes.iter()) {
+            assert_eq!(projected.id, actual.id);
+            assert_eq!(projected.path, actual.path);
+            assert_eq!(projected.title, actual.title);
+            assert_eq!(projected.word_count, actual.word_count);
+        }
+        // Duplicate ID causes primary note to be excluded from KnownNote cache just like SQLite.
+        assert!(!sql_known.contains_key("Note.md"));
+        assert!(sql_known.contains_key("External.md"));
+        let _ = fs::remove_dir_all(vault);
+    }
+
+    #[test]
+    fn reindex_staged_falls_back_under_gate_when_writes_keep_colliding() {
+        let context = VaultContext::default();
+        let vault = temp_dir("reindex-staged-fallback");
+        let note_id = "01J00000000000000000000107";
+        let note_path = vault.join("Note.md");
+        fs::write(&note_path, format!("---\namby-id: {note_id}\n---\n# v0\n")).unwrap();
+        let generation = context
+            .activate(vault.to_str().unwrap(), |_| Ok(()), |_, gen| gen)
+            .unwrap();
+
+        let mut saw_fallback = false;
+        let loaded = context
+            .reindex_staged_with_hooks(generation, || (), |_| {}, &mut |phase| match phase {
+                ReindexPhase::DiskScan => {
+                    // Simulate continuous concurrent writes invalidating every free attempt.
+                    let _gate = context.mutation_gate.lock_or_recover();
+                }
+                ReindexPhase::FallbackUnderGate => {
+                    saw_fallback = true;
+                }
+                _ => {}
+            })
+            .unwrap();
+
+        assert!(saw_fallback);
+        assert_eq!(loaded.notes.len(), 1);
         let _ = fs::remove_dir_all(vault);
     }
 }

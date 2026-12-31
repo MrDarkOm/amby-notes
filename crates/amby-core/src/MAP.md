@@ -52,6 +52,7 @@ read the [vault format](../../../docs/vault-format.md) and
 **Writing files**
 
 - [atomic_fs.rs](atomic_fs.rs) — Atomic writes, renames without replacing → [structural](structural/MAP.md)
+- [atomic_swap.rs](atomic_swap.rs) — Checked replacements on macOS and Linux/Android → [structural](structural/MAP.md)
 - [durable.rs](durable.rs) — Parts of a journal → [protocol](../../../docs/mutation-protocol.md)
 - [self_write.rs](self_write.rs) — Own writes told from foreign ones → [structural](structural/MAP.md)
 

@@ -2,6 +2,7 @@
 //! local data outside vaults so the app starts like a fresh install, while preserving every vault,
 //! installed modules, and unknown entries.
 
+use crate::lock_util::LockExt;
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
@@ -155,6 +156,14 @@ pub fn try_acquire_mutation_gate(
         Err(TryLockError::WouldBlock) => Err(StartOverRefusal::Busy),
         Err(TryLockError::Poisoned(poisoned)) => Ok(poisoned.into_inner()),
     }
+}
+
+/// Keeps recovery drafts from being written while they are checked and deleted. A draft that was
+/// waiting finds the vault closed and is refused.
+pub fn hold_recovery_writes(
+    context: &amby_core::vault_context::VaultContext,
+) -> MutexGuard<'_, ()> {
+    context.recovery_gate.lock_or_recover()
 }
 
 pub fn check_not_busy(

@@ -17,6 +17,8 @@ export function snapshotImagePaths(src: string, context?: SnapshotAssets): strin
   const vault = context.vaultPath.replace(/\\/gu, "/").replace(/\/$/u, "")
   const note = context.notePath.replace(/\\/gu, "/")
   const dir = note.slice(0, note.lastIndexOf("/"))
+  // A Windows verbatim vault path starts with `//?/`; splitting the parts would lose a slash.
+  const root = /^\/*/u.exec(vault)?.[0] ?? ""
   const paths = [`${dir}/${decoded}`]
   if (!decoded.includes("/")) paths.push(`${dir}/assets/${decoded}`, `${vault}/assets/${decoded}`)
   if (decoded.startsWith("assets/")) paths.push(`${vault}/${decoded}`)
@@ -28,7 +30,7 @@ export function snapshotImagePaths(src: string, context?: SnapshotAssets): strin
           if (part === "..") parts.pop()
           else if (part && part !== ".") parts.push(part)
         }
-        const normalized = `${vault.startsWith("/") ? "/" : ""}${parts.join("/")}`
+        const normalized = `${root}${parts.join("/")}`
         return normalized.startsWith(`${vault}/`) ? [normalized] : []
       }),
     ),

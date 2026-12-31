@@ -10,21 +10,6 @@ use crate::vault_context;
 use crate::vault_index;
 use crate::watcher::{self, WatcherState};
 
-/// Grant the active vault to the asset protocol. Filesystem access stays in
-/// backend commands; the renderer never receives a filesystem plugin scope.
-pub fn grant_vault_scopes(app: &tauri::AppHandle, vault: &Path) -> Result<(), String> {
-    use tauri::Manager;
-    app.asset_protocol_scope()
-        .allow_directory(vault, true)
-        .map_err(|error| error.to_string())?;
-    if let Ok(modules_dir) = crate::package_manager::modules_root(app) {
-        let _ = app
-            .asset_protocol_scope()
-            .allow_directory(&modules_dir, true);
-    }
-    Ok(())
-}
-
 /// The folder the webview names, in its real form, if and only if Rust itself vouches for it: the
 /// open vault, a folder the system dialog gave out, or a known vault (IPC-03, CORE-06). The webview
 /// can write any string, so a string alone is never enough to open, migrate or recover a folder.
@@ -162,7 +147,7 @@ fn load_vault_blocking(
             assign_ids,
             progress: &mut progress,
         },
-        |root| grant_vault_scopes(app, root),
+        |_| Ok(()),
         |mut loaded, generation| {
             if context
                 .active_desktop_lease()
@@ -280,26 +265,40 @@ pub async fn refresh_vault_paths(
     .await
 }
 
-/// Rebuild the vault index and database projections away from the main thread
-/// so typing, scrolling, and resizing stay responsive during reindexing.
+fn reindex_staged_error(error: vault_context::ReindexStagedError) -> StorageError {
+    match error {
+        vault_context::ReindexStagedError::NoVaultOpen => vault_context::NoVaultOpen.into(),
+        vault_context::ReindexStagedError::StaleGeneration => "vaultGenerationConflict".into(),
+        vault_context::ReindexStagedError::Index(error) => error.into(),
+    }
+}
+
+/// Rebuild the vault index and database projections away from the main thread and outside the
+/// vault mutation queue during disk walking and projection preparation. Only publication holds
+/// the queue and `mutation_gate`, after re-verifying generation and mutation epoch.
 #[tauri::command]
 #[specta::specta]
 pub async fn reindex_vault(
     app: tauri::AppHandle,
 ) -> Result<vault_index::LoadVaultResult, StorageError> {
-    super::mutation_queue::vault_mutation_storage(app, move |app, _gen, mutation_guard| {
-        let context = app.state::<vault_context::VaultContext>();
-        let runtime = app.state::<crate::database::runtime_state::DatabaseRuntimeState>();
-        let loaded = context.reindex_under_gate(&mutation_guard)?;
-        publish_database_state(&context, &runtime, loaded.generation);
-        drop(mutation_guard);
-        crate::shadow_check::note_full_tree(
-            Path::new(&loaded.vault_path),
-            loaded.generation,
-            &loaded.tree,
-        );
-        Ok(loaded)
-    })
+    super::mutation_queue::reindex_vault_staged(
+        app,
+        move |app, expected_generation, acquire_publish_turn| {
+            let context = app.state::<vault_context::VaultContext>();
+            let runtime = app.state::<crate::database::runtime_state::DatabaseRuntimeState>();
+            let loaded = context
+                .reindex_staged(expected_generation, acquire_publish_turn, |generation| {
+                    publish_database_state(&context, &runtime, generation);
+                })
+                .map_err(reindex_staged_error)?;
+            crate::shadow_check::note_full_tree(
+                Path::new(&loaded.vault_path),
+                loaded.generation,
+                &loaded.tree,
+            );
+            Ok(loaded)
+        },
+    )
     .await
 }
 

@@ -20,6 +20,11 @@ use crate::vault_context::{NoVaultOpen, VaultContext};
 /// transition (`load_vault`, ID migrations, watcher start/stop, and all writes).
 pub(crate) const VAULT_MUTATION_KEY: &str = "vault-mutation";
 
+/// Dedicated FIFO queue key for crash-recovery drafts (`.amby/recovery/*.json`).
+/// Kept inside [`write_sequencer()`] so `start_over`'s `has_pending()` still observes in-flight
+/// recovery writes, while recovery drafts never wait behind a full reindex or vault mutation.
+pub(crate) const RECOVERY_MUTATION_KEY: &str = "recovery-mutation";
+
 /// Why a vault-scoped mutation was refused before running its body.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum VaultMutationRefusal {
@@ -210,4 +215,139 @@ pub(crate) fn ordered_mutation_storage<T: Send + 'static>(
     work: impl FnOnce() -> Result<T, StorageError> + Send + 'static,
 ) -> impl Future<Output = Result<T, StorageError>> + Send {
     run_ordered_mutation_with(write_sequencer(), StorageError::from, work)
+}
+
+/// Core testable entry point for crash-recovery draft mutations (`save_recovery`, `delete_recovery`).
+///
+/// Captures the active vault generation lock-free and takes a FIFO ticket on
+/// [`RECOVERY_MUTATION_KEY`] synchronously at invocation time. Never waits behind
+/// [`VAULT_MUTATION_KEY`] or `VaultContext::mutation_gate`, so typing a recovery draft never
+/// stalls on a full reindex or note save while still preserving recovery-draft FIFO ordering,
+/// generation validation, and `start_over` busy detection.
+pub(crate) fn run_recovery_mutation_with<C, T, E>(
+    sequencer: &'static WriteSequencer,
+    context_owner: C,
+    get_context: impl Fn(&C) -> &VaultContext + Send + 'static,
+    on_join_error: impl FnOnce(String) -> E + Send + 'static,
+    on_refusal: impl FnOnce(VaultMutationRefusal) -> E + Send + 'static,
+    work: impl FnOnce(&C, u64) -> Result<T, E> + Send + 'static,
+) -> impl Future<Output = Result<T, E>> + Send
+where
+    C: Send + 'static,
+    T: Send + 'static,
+    E: Send + 'static,
+{
+    let captured = match get_context(&context_owner).generation_fast() {
+        Some(expected_generation) => Ok((
+            expected_generation,
+            sequencer.ticket(RECOVERY_MUTATION_KEY.to_owned()),
+            on_refusal,
+        )),
+        None => Err(on_refusal(VaultMutationRefusal::NoVaultOpen)),
+    };
+
+    async move {
+        let (expected_generation, mut ticket, on_refusal) = captured?;
+        tauri::async_runtime::spawn_blocking(move || {
+            ticket.wait();
+            let context = get_context(&context_owner);
+            // Start over takes this before it checks and deletes the drafts.
+            let _drafts = context.recovery_gate.lock_or_recover();
+            let actual = context.generation_fast();
+            if actual != Some(expected_generation) {
+                return Err(on_refusal(VaultMutationRefusal::StaleGeneration {
+                    expected: expected_generation,
+                    actual,
+                }));
+            }
+            work(&context_owner, expected_generation)
+        })
+        .await
+        .map_err(|error| on_join_error(error.to_string()))?
+    }
+}
+
+/// Shared recovery-draft mutation helper returning [`StorageError`].
+pub(crate) fn recovery_mutation_storage<T: Send + 'static>(
+    app: tauri::AppHandle,
+    work: impl FnOnce(&tauri::AppHandle, u64) -> Result<T, StorageError> + Send + 'static,
+) -> impl Future<Output = Result<T, StorageError>> + Send {
+    run_recovery_mutation_with(
+        write_sequencer(),
+        app,
+        |handle| handle.state::<VaultContext>().inner(),
+        StorageError::from,
+        |refusal| match refusal {
+            VaultMutationRefusal::NoVaultOpen => NoVaultOpen.into(),
+            VaultMutationRefusal::StaleGeneration { .. } => "vaultGenerationConflict".into(),
+        },
+        work,
+    )
+}
+
+/// Core testable entry point for staged vault reindexing: captures the active vault generation
+/// synchronously at invocation time without taking a `VAULT_MUTATION_KEY` ticket, then lets the
+/// caller run disk walking and projection preparation outside the queue and pass a closure that
+/// acquires a `VAULT_MUTATION_KEY` FIFO turn only for the publication step.
+pub(crate) fn run_staged_reindex_with<C, T, E>(
+    sequencer: &'static WriteSequencer,
+    context_owner: C,
+    get_context: impl Fn(&C) -> &VaultContext + Send + 'static,
+    on_join_error: impl FnOnce(String) -> E + Send + 'static,
+    on_refusal: impl FnOnce(VaultMutationRefusal) -> E + Send + 'static,
+    work: impl FnOnce(&C, u64, &mut dyn FnMut() -> crate::commands::notes::WriteTicket) -> Result<T, E>
+        + Send
+        + 'static,
+) -> impl Future<Output = Result<T, E>> + Send
+where
+    C: Send + 'static,
+    T: Send + 'static,
+    E: Send + 'static,
+{
+    let captured = match get_context(&context_owner).generation_fast() {
+        Some(expected_generation) => Ok(expected_generation),
+        None => Err(on_refusal(VaultMutationRefusal::NoVaultOpen)),
+    };
+
+    async move {
+        let expected_generation = captured?;
+        tauri::async_runtime::spawn_blocking(move || {
+            let mut acquire_publish_turn = || {
+                let mut ticket = sequencer.ticket(VAULT_MUTATION_KEY.to_owned());
+                ticket.wait();
+                ticket
+            };
+            work(
+                &context_owner,
+                expected_generation,
+                &mut acquire_publish_turn,
+            )
+        })
+        .await
+        .map_err(|error| on_join_error(error.to_string()))?
+    }
+}
+
+/// Shared staged-reindex helper for `reindex_vault` returning [`StorageError`].
+pub(crate) fn reindex_vault_staged<T: Send + 'static>(
+    app: tauri::AppHandle,
+    work: impl FnOnce(
+            &tauri::AppHandle,
+            u64,
+            &mut dyn FnMut() -> crate::commands::notes::WriteTicket,
+        ) -> Result<T, StorageError>
+        + Send
+        + 'static,
+) -> impl Future<Output = Result<T, StorageError>> + Send {
+    run_staged_reindex_with(
+        write_sequencer(),
+        app,
+        |handle| handle.state::<VaultContext>().inner(),
+        StorageError::from,
+        |refusal| match refusal {
+            VaultMutationRefusal::NoVaultOpen => NoVaultOpen.into(),
+            VaultMutationRefusal::StaleGeneration { .. } => "vaultGenerationConflict".into(),
+        },
+        work,
+    )
 }

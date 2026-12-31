@@ -125,7 +125,7 @@ For Markdown/editor changes, add a focused round-trip test or fixture and verify
 
 ## Security and Permissions
 
-Keep Tauri permissions narrow in `src-tauri/capabilities/default.json`. Vault access is granted dynamically for the selected canonical vault; do not add broad static filesystem scopes. Validate and canonicalize paths through the existing vault guards, and treat filesystem access, asset protocol scopes, imported themes, AI credentials, and external URL/path opening as security-sensitive.
+Keep Tauri permissions narrow in `src-tauri/capabilities/default.json`. Vault access is granted dynamically for the selected canonical vault; do not add broad static filesystem scopes. The asset protocol ignores Tauri's asset scope: `src-tauri/src/asset_protocol.rs` decides per request. Validate and canonicalize paths through the existing vault guards, and treat filesystem access, asset protocol scopes, imported themes, AI credentials, and external URL/path opening as security-sensitive.
 
 Capabilities restrict only core and plugin commands. App commands have no separate permission manifest, so every window, including detached note windows, can call every registered app command. Each command therefore validates its own input: vault paths through `paths::guard`, web addresses through `parse_web_address`, openable files through the attachment allowlist in `src-tauri/src/commands/external.rs`. Never pass a raw frontend string to `std::process::Command` or a system opener.
 

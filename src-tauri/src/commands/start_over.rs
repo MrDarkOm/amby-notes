@@ -277,6 +277,10 @@ fn start_over_blocking(
     // Verify every editing window still has zero dirty/unsaved buffers while `mutation_gate` is held.
     verify_editing_windows_clean(app)?;
 
+    // Recovery drafts do not take `mutation_gate`: hold them off from this check until the vault
+    // is closed. Taken after the windows answered, so none of them can be waiting on it.
+    let _drafts = start_over::hold_recovery_writes(&context);
+
     // Refuse if the active vault has any pending recovery draft in `.amby/recovery/`.
     let active_vault = context
         .conn

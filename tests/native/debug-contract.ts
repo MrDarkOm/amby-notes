@@ -46,7 +46,8 @@ export const nativeDebugCases: Array<{
     async run() {
       const settings = "settings.json"
       const original = await readGlobalRaw(settings)
-      const config = original ? JSON.parse(original) : {}
+      // An earlier check leaves settings.json with a BOM, which the application accepts.
+      const config = original ? JSON.parse(original.replace(/^\uFEFF/, "")) : {}
       const withDevtools = (devtools: boolean) =>
         JSON.stringify({ ...config, prefs: { ...config.prefs, devtools } })
       const expectDisabled = async () => {

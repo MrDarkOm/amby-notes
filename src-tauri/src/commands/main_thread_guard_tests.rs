@@ -255,6 +255,8 @@ fn every_moved_write_command_uses_the_shared_mutation_helper() {
                 || body.contains("vault_mutation_project(")
                 || body.contains("vault_mutation(")
                 || body.contains("ordered_mutation_storage(")
+                || body.contains("recovery_mutation_storage(")
+                || body.contains("reindex_vault_staged(")
                 || body.contains("with_notified_property_mutation!(")
                 || body.contains("run_id_migration(");
             if !uses_helper {
@@ -288,7 +290,7 @@ fn list_files_acquires_mutation_gate() {
 }
 
 #[test]
-fn reindex_vault_uses_shortened_lock_scope() {
+fn reindex_vault_prepares_outside_vault_mutation_queue() {
     let source = include_str!("vault.rs");
     let start = source
         .find("pub async fn reindex_vault(")
@@ -299,7 +301,43 @@ fn reindex_vault_uses_shortened_lock_scope() {
         .unwrap_or(body.len());
     let fn_body = &body[..end];
     assert!(
-        fn_body.contains("reindex_under_gate"),
-        "reindex_vault should use VaultContext::reindex_under_gate instead of holding conn across full reindex"
+        !fn_body.contains("vault_mutation_storage("),
+        "reindex_vault must not hold the vault mutation queue across the disk walk and projection preparation"
     );
+    assert!(
+        fn_body.contains("reindex_vault_staged"),
+        "reindex_vault must run disk walk and projection preparation outside the queue and hold the queue only for publication"
+    );
+}
+
+#[test]
+fn recovery_draft_commands_never_wait_for_vault_mutation_queue_or_gate() {
+    let source = include_str!("history.rs");
+    for (name, expected) in [
+        ("save_recovery", "recovery_mutation_storage("),
+        ("delete_recovery", "recovery_mutation_storage("),
+    ] {
+        let start = source
+            .find(&format!("pub async fn {name}("))
+            .unwrap_or_else(|| panic!("{name} command must exist"));
+        let rest = &source[start..];
+        let end = rest.find("#[tauri::command]").unwrap_or(rest.len());
+        let fn_body = &rest[..end];
+        assert!(
+            fn_body.contains(expected) && !fn_body.contains("vault_mutation_storage("),
+            "{name} must use {expected} so recovery drafts never wait behind reindex or vault mutations"
+        );
+    }
+    for name in ["read_recovery", "list_recovery"] {
+        let start = source
+            .find(&format!("pub async fn {name}("))
+            .unwrap_or_else(|| panic!("{name} command must exist"));
+        let rest = &source[start..];
+        let end = rest.find("#[tauri::command]").unwrap_or(rest.len());
+        let fn_body = &rest[..end];
+        assert!(
+            !fn_body.contains("mutation_gate"),
+            "{name} must not lock mutation_gate (RECOVERY_IO_LOCK and scoped_recovery_root guard recovery files)"
+        );
+    }
 }

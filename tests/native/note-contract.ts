@@ -165,6 +165,28 @@ export const nativeNoteCases: Array<{
     },
   },
   {
+    name: "native asset addresses load the open vault and not Amby's own data",
+    async run({ adapter, vaultPath }) {
+      // The renderer joins addresses with `/`, also onto a verbatim Windows vault path.
+      const vault = vaultPath.replace(/\\/g, "/")
+      const picture = '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>'
+      const loads = async (path: string) => {
+        const url = await adapter.toAssetUrl(path)
+        return new Promise<boolean>((resolve) => {
+          const image = new Image()
+          image.onload = () => resolve(true)
+          image.onerror = () => resolve(false)
+          image.src = url
+        })
+      }
+      for (const name of ["probe.svg", ".amby/archive/probe.svg", ".amby/probe.svg"])
+        await adapter.writeFile(joinStoragePath(vaultPath, name), picture)
+      check(await loads(`${vault}/probe.svg`), "A picture of the vault loads")
+      check(await loads(`${vault}/.amby/archive/probe.svg`), "An archived picture loads")
+      check(!(await loads(`${vault}/.amby/probe.svg`)), "Amby's own data is refused")
+    },
+  },
+  {
     name: "native database layout upgrade is explicit and preserves embedded templates and asset paths",
     async run({ adapter, vaultPath }) {
       const loaded = await adapter.loadActiveVaultData()

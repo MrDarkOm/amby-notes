@@ -1089,6 +1089,91 @@ fn sync_vault_inner(
     })
 }
 
+/// Read-only full-vault scan prepared away from the SQLite connection and `mutation_gate`:
+/// filesystem walking, Markdown parsing, and tag/link/search extraction have already run, while
+/// any missing `amby-id` writes wait until the caller holds `mutation_gate`.
+pub(crate) struct ScannedFullSync {
+    notes: Vec<ScannedNote>,
+    contents: Vec<NoteContent>,
+    unreadable: Vec<String>,
+    warnings: Vec<String>,
+}
+
+impl ScannedFullSync {
+    pub(crate) fn has_missing_identities(&self) -> bool {
+        self.notes.iter().any(needs_identity)
+    }
+
+    pub(crate) fn unreadable(&self) -> &[String] {
+        &self.unreadable
+    }
+
+    /// Assign missing `amby-id` headers on disk and refresh `NoteContent` for only those notes.
+    /// Caller must hold `mutation_gate` so file writes stay serialized with desktop/CLI mutations.
+    pub(crate) fn assign_missing_identities(&mut self, vault: &Path) -> Result<(), IndexError> {
+        let needs_id_flags: Vec<bool> = self.notes.iter().map(needs_identity).collect();
+        if needs_id_flags.iter().any(|&needed| needed) {
+            assign_missing_identities(vault, &mut self.notes)?;
+            for ((note, content), needed) in self
+                .notes
+                .iter()
+                .zip(self.contents.iter_mut())
+                .zip(needs_id_flags)
+            {
+                if needed {
+                    *content = NoteContent::of(note);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Resolve identities, detect external moves, and package SQLite rows in memory.
+    /// Requires no filesystem writes and no SQLite connection.
+    pub(crate) fn finalize(
+        self,
+        vault: &Path,
+        db_by_id: &HashMap<String, String>,
+    ) -> PreparedFullSync {
+        let ScannedFullSync {
+            notes,
+            contents,
+            unreadable,
+            mut warnings,
+        } = self;
+        let mut scanned: Vec<_> = notes.into_iter().zip(contents).collect();
+        // `paths` was already sorted by relative path; a stable sort preserves that tie-breaker.
+        scanned.sort_by_cached_key(|(note, _)| {
+            let previous_owner =
+                note.parsed_id.as_ref().and_then(|id| db_by_id.get(id)) == Some(&note.rel_path);
+            (is_sync_conflict_copy(&note.rel_path), !previous_owner)
+        });
+
+        let mut seen_ids = ids_out_of_reach(db_by_id, &unreadable);
+        let mut probes = Vec::with_capacity(scanned.len());
+        let mut entries = Vec::with_capacity(scanned.len());
+        let mut path_to_id = HashMap::with_capacity(scanned.len());
+
+        for (note, content) in scanned {
+            let (id, duplicate) = resolve_scanned_id(vault, &note, &seen_ids, &mut warnings);
+            probes.push(IdentityProbe::new(&note, &id, duplicate));
+            seen_ids.insert(id.clone());
+            path_to_id.insert(path_string(&note.path), id.clone());
+            entries.push(PreparedSyncEntry { id, note, content });
+        }
+
+        let moves = detect_moves(vault, db_by_id, &probes);
+
+        PreparedFullSync {
+            entries,
+            seen_ids,
+            moves,
+            warnings,
+            path_to_id,
+        }
+    }
+}
+
 /// Full-vault reindex prepared away from the SQLite connection lock: all filesystem walking,
 /// Markdown parsing, tag/link extraction, ID assignment and move detection have already run.
 pub(crate) struct PreparedFullSync {
@@ -1097,6 +1182,109 @@ pub(crate) struct PreparedFullSync {
     moves: Vec<(String, String)>,
     warnings: Vec<String>,
     path_to_id: HashMap<String, String>,
+}
+
+impl PreparedFullSync {
+    /// Compute the exact `(list_notes, indexed_notes)` views that SQLite will hold once
+    /// [`apply_prepared_sync`] commits, so tree building, property caching, and database
+    /// projection discovery can all run outside `mutation_gate` and `conn`.
+    pub(crate) fn projected_notes_and_known(
+        &self,
+        vault: &Path,
+        preserved_notes: &[IndexedNote],
+        preserved_known: &HashMap<String, KnownNote>,
+    ) -> (Vec<IndexedNote>, HashMap<String, KnownNote>) {
+        let entry_ids: HashSet<&str> = self.entries.iter().map(|e| e.id.as_str()).collect();
+        let entry_paths: HashSet<&str> = self
+            .entries
+            .iter()
+            .map(|e| e.note.rel_path.as_str())
+            .collect();
+
+        let mut rows: Vec<(String, IndexedNote)> =
+            Vec::with_capacity(self.entries.len() + preserved_notes.len());
+        let mut conflicted_ids: HashSet<String> = HashSet::new();
+
+        let mut record_conflict = |id: &str| {
+            if is_path_identity(id) {
+                if let Some((claimed, _)) = id
+                    .strip_prefix(CONFLICT_PREFIX)
+                    .and_then(|suffix| suffix.split_once(':'))
+                {
+                    conflicted_ids.insert(claimed.to_string());
+                }
+            }
+        };
+
+        for entry in &self.entries {
+            record_conflict(&entry.id);
+            rows.push((
+                entry.note.rel_path.clone(),
+                IndexedNote {
+                    id: entry.id.clone(),
+                    path: path_string(&abs_from_rel(vault, &entry.note.rel_path)),
+                    title: entry.content.title.clone(),
+                    modified: Some(entry.note.mtime as u64),
+                    word_count: entry.content.words as usize,
+                },
+            ));
+        }
+
+        let mut surviving_preserved_ids: HashSet<&str> = HashSet::new();
+        for note in preserved_notes {
+            if !self.seen_ids.contains(&note.id) || entry_ids.contains(note.id.as_str()) {
+                continue;
+            }
+            let Ok(rel) = Path::new(&note.path).strip_prefix(vault) else {
+                continue;
+            };
+            let rel_path = normalize_rel_path(rel);
+            if entry_paths.contains(rel_path.as_str()) {
+                continue;
+            }
+            record_conflict(&note.id);
+            surviving_preserved_ids.insert(note.id.as_str());
+            rows.push((rel_path, note.clone()));
+        }
+
+        rows.sort_by(|(a, _), (b, _)| a.cmp(b));
+        let notes: Vec<IndexedNote> = rows.into_iter().map(|(_, note)| note).collect();
+
+        let mut known: HashMap<String, KnownNote> =
+            HashMap::with_capacity(self.entries.len() + preserved_known.len());
+        for entry in &self.entries {
+            if !is_path_identity(&entry.id) && !conflicted_ids.contains(&entry.id) {
+                if let Some(mtime_ns) = entry.note.mtime_ns {
+                    known.insert(
+                        entry.note.rel_path.clone(),
+                        KnownNote {
+                            note_id: entry.id.clone(),
+                            title: entry.content.title.clone(),
+                            mtime_ns,
+                            size: entry.note.size,
+                        },
+                    );
+                }
+            }
+        }
+        for (rel_path, item) in preserved_known {
+            if surviving_preserved_ids.contains(item.note_id.as_str())
+                && !conflicted_ids.contains(&item.note_id)
+            {
+                known.insert(
+                    rel_path.clone(),
+                    KnownNote {
+                        note_id: item.note_id.clone(),
+                        title: item.title.clone(),
+                        mtime_ns: item.mtime_ns,
+                        size: item.size,
+                    },
+                );
+            }
+        }
+
+        (notes, known)
+    }
 }
 
 struct PreparedSyncEntry {
@@ -1116,13 +1304,9 @@ struct PreparedReadItem {
     warnings: Vec<String>,
 }
 
-/// Walk the vault, read and parse every note in parallel, assign missing `amby-id`s and compute
-/// index rows without holding the SQLite connection mutex. The caller must hold `mutation_gate`
-/// so no desktop mutation or vault switch can race between preparation and [`apply_prepared_sync`].
-pub(crate) fn prepare_full_sync(
-    vault: &Path,
-    db_by_id: &HashMap<String, String>,
-) -> Result<PreparedFullSync, IndexError> {
+/// Read-only full-vault walk and parallel Markdown parse without holding `conn` or `mutation_gate`.
+/// Writes nothing to the vault; missing `amby-id`s are deferred to [`ScannedFullSync::assign_missing_identities`].
+pub(crate) fn scan_for_full_sync(vault: &Path) -> Result<ScannedFullSync, IndexError> {
     if !vault.is_dir() {
         return Err(IndexError::Unscannable(format!(
             "Not a directory: {}",
@@ -1229,46 +1413,27 @@ pub(crate) fn prepare_full_sync(
         },
     )?;
 
-    // `paths` was already sorted by relative path; a stable sort preserves that tie-breaker.
-    scanned.sort_by_cached_key(|(note, _)| {
-        let previous_owner =
-            note.parsed_id.as_ref().and_then(|id| db_by_id.get(id)) == Some(&note.rel_path);
-        (is_sync_conflict_copy(&note.rel_path), !previous_owner)
-    });
-
-    let (mut notes, mut contents): (Vec<_>, Vec<_>) = scanned.into_iter().unzip();
-    let needs_id_flags: Vec<bool> = notes.iter().map(needs_identity).collect();
-    if needs_id_flags.iter().any(|&needed| needed) {
-        assign_missing_identities(vault, &mut notes)?;
-        for ((note, content), needed) in notes.iter().zip(contents.iter_mut()).zip(needs_id_flags) {
-            if needed {
-                *content = NoteContent::of(note);
-            }
-        }
-    }
-
-    let mut seen_ids = ids_out_of_reach(db_by_id, &unreadable);
-    let mut probes = Vec::with_capacity(notes.len());
-    let mut entries = Vec::with_capacity(notes.len());
-    let mut path_to_id = HashMap::with_capacity(notes.len());
-
-    for (note, content) in notes.into_iter().zip(contents) {
-        let (id, duplicate) = resolve_scanned_id(vault, &note, &seen_ids, &mut warnings);
-        probes.push(IdentityProbe::new(&note, &id, duplicate));
-        seen_ids.insert(id.clone());
-        path_to_id.insert(path_string(&note.path), id.clone());
-        entries.push(PreparedSyncEntry { id, note, content });
-    }
-
-    let moves = detect_moves(vault, db_by_id, &probes);
-
-    Ok(PreparedFullSync {
-        entries,
-        seen_ids,
-        moves,
+    let (notes, contents) = scanned.into_iter().unzip();
+    Ok(ScannedFullSync {
+        notes,
+        contents,
+        unreadable,
         warnings,
-        path_to_id,
     })
+}
+
+/// Walk the vault, read and parse every note in parallel, assign missing `amby-id`s and compute
+/// index rows without holding the SQLite connection mutex. The caller must hold `mutation_gate`
+/// so no desktop mutation or vault switch can race between preparation and [`apply_prepared_sync`].
+pub(crate) fn prepare_full_sync(
+    vault: &Path,
+    db_by_id: &HashMap<String, String>,
+) -> Result<PreparedFullSync, IndexError> {
+    let mut scanned = scan_for_full_sync(vault)?;
+    if scanned.has_missing_identities() {
+        scanned.assign_missing_identities(vault)?;
+    }
+    Ok(scanned.finalize(vault, db_by_id))
 }
 
 /// Apply a [`PreparedFullSync`] in a single SQLite transaction. Performs no vault file reading or

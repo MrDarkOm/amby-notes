@@ -28,6 +28,7 @@ part works is in the map beside its code. Notes, index, databases, bundles, hist
 | Network | [tls.rs](tls.rs), [Android setup](tls/android.rs) | Certificate trust, set up for the Kotlin half; builds every HTTP client | [Tauri](../MAP.md) |
 | Vault and files | [app_data.rs](app_data.rs) | Settings and app data on disk, workspace config | [details](commands/MAP.md) |
 |  | [path_grants.rs](path_grants.rs) | Paths that Rust itself gave out | [security](../../docs/filesystem-security.md) |
+|  | [asset_protocol.rs](asset_protocol.rs) | Asset protocol: which files a window may load | [security](../../docs/filesystem-security.md) |
 |  | [watcher.rs](watcher.rs) | File changes in the vault, events to the windows | [details](commands/MAP.md) |
 |  | [shadow_check.rs](shadow_check.rs) | Development check that a point update equals a full one | [core](../../crates/amby-core/src/MAP.md) |
 | Opening outside | [system_open.rs](system_open.rs) | Starts the system program for a file, folder or address | [details](commands/MAP.md) |

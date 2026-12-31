@@ -45,7 +45,6 @@ export const VAULT_MUTATION_COMMANDS: ReadonlySet<string> = new Set([
   "deleteItem",
   "deleteNoteProperty",
   "deleteOrphanProperties",
-  "deleteRecovery",
   "deleteSnapshot",
   "deleteStagingRecovery",
   "deleteVaultMeta",
@@ -77,7 +76,6 @@ export const VAULT_MUTATION_COMMANDS: ReadonlySet<string> = new Set([
   "refreshDatabaseChange",
   "refreshProjects",
   "refreshVaultPaths",
-  "reindexVault",
   "removeWorkshopSection",
   "renameDatabase",
   "renameDatabaseProperty",
@@ -100,7 +98,6 @@ export const VAULT_MUTATION_COMMANDS: ReadonlySet<string> = new Set([
   "rollbackArchiveMigration",
   "rollbackPropertiesMigration",
   "saveConflictCopy",
-  "saveRecovery",
   "setDatabaseModuleEnabled",
   "setDefaultDatabaseView",
   "setNotePagesFlag",
@@ -134,14 +131,40 @@ export const VAULT_MUTATION_COMMANDS: ReadonlySet<string> = new Set([
   "writeVaultSession",
 ])
 
+/**
+ * Crash-recovery draft commands keep their own FIFO order so a recovery draft never waits behind
+ * a full reindex or a vault mutation.
+ */
+export const RECOVERY_MUTATION_COMMANDS: ReadonlySet<string> = new Set([
+  "deleteRecovery",
+  "saveRecovery",
+])
+
 export function orderCommands<T extends object>(target: T): T {
   let tail: Promise<unknown> = Promise.resolve()
   let waiting = 0
   let switching = 0
+  let recoveryTail: Promise<unknown> = Promise.resolve()
+  let recoveryWaiting = 0
   return new Proxy(target, {
     get(source, key) {
       const command: unknown = Reflect.get(source, key)
-      if (typeof command !== "function" || !VAULT_MUTATION_COMMANDS.has(String(key))) return command
+      if (typeof command !== "function") return command
+      const name = String(key)
+      if (RECOVERY_MUTATION_COMMANDS.has(name)) {
+        return (...args: unknown[]) => {
+          const send = () => (command as (...values: unknown[]) => Promise<unknown>)(...args)
+          const result: Promise<unknown> =
+            recoveryWaiting === 0 ? Promise.resolve(send()) : recoveryTail.then(send)
+          recoveryWaiting += 1
+          const settled = () => {
+            recoveryWaiting -= 1
+          }
+          recoveryTail = result.then(settled, settled)
+          return result
+        }
+      }
+      if (!VAULT_MUTATION_COMMANDS.has(name)) return command
       return (...args: unknown[]) => {
         // During a switch a write is not held back: sent now, the backend refuses it; sent after
         // the new vault opened, it would be applied there.
@@ -149,7 +172,14 @@ export function orderCommands<T extends object>(target: T): T {
         const isSwitch = key === "loadVault"
         if (isSwitch) switching += 1
         const send = () => (command as (...values: unknown[]) => Promise<unknown>)(...args)
-        const result: Promise<unknown> = waiting === 0 ? Promise.resolve(send()) : tail.then(send)
+        // A switch also lets the draft commands land: the backend refuses them once it is done.
+        const earlier =
+          isSwitch && recoveryWaiting > 0
+            ? Promise.all([tail, recoveryTail])
+            : waiting > 0
+              ? tail
+              : null
+        const result: Promise<unknown> = earlier ? earlier.then(send) : Promise.resolve(send())
         waiting += 1
         const settled = () => {
           waiting -= 1

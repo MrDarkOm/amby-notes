@@ -45,8 +45,9 @@ export const commands = {
 	 */
 	refreshVaultPaths: (paths: string[], options?: InvokeOptions) => typedError<PathsRefresh | null, StorageError>(__TAURI_INVOKE("refresh_vault_paths", { paths }, options)),
 	/**
-	 *  Rebuild the vault index and database projections away from the main thread
-	 *  so typing, scrolling, and resizing stay responsive during reindexing.
+	 *  Rebuild the vault index and database projections away from the main thread and outside the
+	 *  vault mutation queue during disk walking and projection preparation. Only publication holds
+	 *  the queue and `mutation_gate`, after re-verifying generation and mutation epoch.
 	 */
 	reindexVault: (options?: InvokeOptions) => typedError<LoadVaultResult, StorageError>(__TAURI_INVOKE("reindex_vault", undefined, options)),
 	applyIdMigration: (vaultPath: string, options?: InvokeOptions) => typedError<IdMigrationResult, StorageError>(__TAURI_INVOKE("apply_id_migration", { vaultPath }, options)),
