@@ -1,4 +1,11 @@
-const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+/** `{}` and a Canvas with no nodes and no edges, with nothing else in it. */
+function isEmptyCanvas(value: unknown): boolean {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false
+  return Object.entries(value).every(
+    ([key, list]) =>
+      (key === "nodes" || key === "edges") && Array.isArray(list) && list.length === 0,
+  )
+}
 
 /**
  * Determines whether the recovered draft and the disk content are the same document, avoiding false
@@ -20,58 +27,11 @@ function isEffectivelyEmptyOrEquivalent(diskContent: string, recoveredContent: s
     (trimmedRec.startsWith("{") || trimmedRec.startsWith("["))
   ) {
     try {
-      const diskJson = JSON.parse(trimmedDisk)
-      const recJson = JSON.parse(trimmedRec)
-      if (
-        typeof diskJson === "object" &&
-        diskJson !== null &&
-        typeof recJson === "object" &&
-        recJson !== null &&
-        !Array.isArray(diskJson) &&
-        !Array.isArray(recJson)
-      ) {
-        // 1. Canvas document check
-        const isCanvas =
-          "nodes" in diskJson || "edges" in diskJson || "nodes" in recJson || "edges" in recJson
-        if (isCanvas) {
-          const diskNodes = Array.isArray(diskJson.nodes) ? diskJson.nodes : []
-          const diskEdges = Array.isArray(diskJson.edges) ? diskJson.edges : []
-          const recNodes = Array.isArray(recJson.nodes) ? recJson.nodes : []
-          const recEdges = Array.isArray(recJson.edges) ? recJson.edges : []
-          // If both have 0 nodes and 0 edges, both are empty canvases.
-          if (
-            diskNodes.length === 0 &&
-            diskEdges.length === 0 &&
-            recNodes.length === 0 &&
-            recEdges.length === 0
-          ) {
-            return true
-          }
-          if (
-            JSON.stringify(diskNodes) === JSON.stringify(recNodes) &&
-            JSON.stringify(diskEdges) === JSON.stringify(recEdges)
-          ) {
-            return true
-          }
-        }
-
-        // 2. Sketch (Excalidraw) document check
-        const isSketch =
-          diskJson.type === "excalidraw" ||
-          recJson.type === "excalidraw" ||
-          "elements" in diskJson ||
-          "elements" in recJson
-        if (isSketch) {
-          const diskElements = Array.isArray(diskJson.elements) ? diskJson.elements : []
-          const recElements = Array.isArray(recJson.elements) ? recJson.elements : []
-          // The view settings and embedded files are the person's too: they must match as well.
-          const sameSettings =
-            sameJson(diskJson.appState, recJson.appState) && sameJson(diskJson.files, recJson.files)
-          if (sameSettings && sameJson(diskElements, recElements)) {
-            return true
-          }
-        }
-      }
+      // The whole value must match: a note's own text can look like a Canvas or a Sketch, so no
+      // key may be ignored. Only the layout of the JSON and an omitted empty list are.
+      const canonical = (value: unknown) =>
+        isEmptyCanvas(value) ? "empty-canvas" : JSON.stringify(value)
+      return canonical(JSON.parse(trimmedDisk)) === canonical(JSON.parse(trimmedRec))
     } catch {
       // Not valid JSON; fall through to standard string comparison
     }

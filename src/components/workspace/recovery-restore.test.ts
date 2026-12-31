@@ -71,4 +71,14 @@ describe("recovery restore decisions", () => {
   it("treats a draft that differs only in line endings as equal", () => {
     expect(recoveryNeedsConfirmation("a\r\nb\r\n", "a\nb\n")).toBe(false)
   })
+
+  it("asks when JSON drafts differ in a key the Canvas and Sketch checks do not read", () => {
+    // A Markdown note whose whole text is JSON must never be mistaken for an unchanged Canvas.
+    expect(
+      recoveryNeedsConfirmation('{"nodes":[],"status":"old"}', '{"nodes":[],"status":"new"}'),
+    ).toBe(true)
+    expect(
+      recoveryNeedsConfirmation('{"elements":[],"title":"old"}', '{"elements":[],"title":"new"}'),
+    ).toBe(true)
+  })
 })
