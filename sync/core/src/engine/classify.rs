@@ -21,7 +21,7 @@ pub(super) enum Lc {
     Moved { to: String, edited: bool },
     /// Gone.
     Deleted,
-    /// The file is there but too big to look at (Д71): left alone.
+    /// The file or a possible rename destination could not be inspected: left alone.
     Blocked,
 }
 
@@ -305,13 +305,16 @@ pub(super) fn classify(
         }
     }
 
-    // 4. The rest is gone. Several live records can temporarily share a path (Д71),
-    // while `missing` is keyed by path. A missing file matching the size of a blocked file
-    // may have been renamed to that unreadable/oversized path; hold it as Blocked rather than
-    // sending a deletion. Classify every base, including any record hidden by another at that
-    // path, so an absent file is never mistaken for an unchanged one.
+    // 4. A blocked file without a base could be any still-unpaired missing file renamed and
+    // edited. Neither size nor name can rule that out. Wait for a later scan to account for the
+    // blocked path before publishing ambiguous file deletions. A blocked file with its own base
+    // does not hold other deletions. Classify every base, including records sharing a path (Д71).
+    let has_unknown_blocked_file = scan
+        .blocked
+        .iter()
+        .any(|path| !file_record_paths.contains(path.as_str()));
     for record in &live {
-        let state = if record.kind == ItemKind::File && scan.blocked_sizes.contains(&record.size) {
+        let state = if record.kind == ItemKind::File && has_unknown_blocked_file {
             Lc::Blocked
         } else {
             Lc::Deleted
@@ -319,4 +322,50 @@ pub(super) fn classify(
         out.entry(*record.item_id.as_bytes()).or_insert(state);
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::crypto::keys::ItemId;
+
+    #[test]
+    fn a_blocked_file_with_changed_size_only_holds_deletions_until_it_can_be_accounted_for() {
+        let id = [1; 16];
+        let base = ItemRecord {
+            item_id: ItemId::from_bytes(id),
+            kind: ItemKind::File,
+            path: "old.md".into(),
+            content_hash: Some([2; 32]),
+            size: 8,
+            mtime_ns: 1,
+            version: 1,
+            body_id: None,
+            deleted: false,
+            newer_format: false,
+            extra: BTreeMap::new(),
+        };
+        let mut records = BTreeMap::from([(id, base.clone())]);
+        let mut scan = Scan::default();
+        scan.blocked.insert("new.bin".into());
+
+        assert_eq!(classify(&records, &scan, &[]).get(&id), Some(&Lc::Blocked));
+
+        let unrelated = [3; 16];
+        records.insert(
+            unrelated,
+            ItemRecord {
+                item_id: ItemId::from_bytes(unrelated),
+                path: "new.bin".into(),
+                ..base
+            },
+        );
+        let classified = classify(&records, &scan, &[]);
+        assert_eq!(classified.get(&id), Some(&Lc::Deleted));
+        assert_eq!(classified.get(&unrelated), Some(&Lc::Blocked));
+
+        scan.blocked.clear();
+        records.remove(&unrelated);
+        assert_eq!(classify(&records, &scan, &[]).get(&id), Some(&Lc::Deleted));
+    }
 }

@@ -436,7 +436,6 @@ impl Engine {
             dirs: disk.dirs.clone(),
             unsynced: disk.unsynced.clone(),
             blocked: disk.blocked.clone(),
-            blocked_sizes: disk.blocked_sizes.clone(),
         };
         result.unsynced.extend(skipped);
         Ok(Some(result))

@@ -332,7 +332,63 @@ fn a_renamed_file_exceeding_max_file_bytes_does_not_delete_the_old_path(_b: Engi
     );
 }
 
+fn a_renamed_file_that_grows_past_max_file_bytes_keeps_the_other_devices_copy(_b: EngineBuilder) {
+    let w = pair_with_a(Engine::boxed);
+    w.save(0, "Old/big.md", "original");
+    w.pass(0);
+    w.pass(1);
+    *w.dev(0).config_tweak.borrow_mut() = Some(Box::new(|c| c.max_file_bytes = 1_000));
+
+    w.dev(0).fs.user_rename("Old/big.md", "New/big.md");
+    w.save(0, "New/big.md", &text_of(2_000));
+    w.pass(0);
+    w.pass(1);
+    assert_eq!(
+        w.server_files().get("Old/big.md"),
+        Some(&b"original".to_vec())
+    );
+    assert_eq!(w.read(1, "Old/big.md").as_deref(), Some("original"));
+    assert!(!w.server_files().contains_key("New/big.md"));
+
+    w.save(0, "New/big.md", "edited at the new path");
+    w.pass(0);
+    w.pass(1);
+    assert_eq!(
+        w.read(1, "New/big.md").as_deref(),
+        Some("edited at the new path")
+    );
+    assert_eq!(w.read(1, "Old/big.md"), None);
+}
+
+fn a_renamed_file_with_a_different_size_and_access_denied_keeps_the_other_devices_copy(
+    _b: EngineBuilder,
+) {
+    let w = pair_with_a(Engine::boxed);
+    w.save(0, "secret.md", "original");
+    w.pass(0);
+    w.pass(1);
+
+    w.dev(0).fs.user_rename("secret.md", "elsewhere.bin");
+    w.save(0, "elsewhere.bin", "longer version");
+    w.dev(0).fs.set_access_denied("elsewhere.bin", true);
+    w.pass(0);
+    w.pass(1);
+    assert_eq!(w.read(1, "secret.md").as_deref(), Some("original"));
+    assert!(!w.server_files().contains_key("elsewhere.bin"));
+
+    w.dev(0).fs.set_access_denied("elsewhere.bin", false);
+    w.pass(0);
+    w.pass(1);
+    assert_eq!(
+        w.read(1, "elsewhere.bin").as_deref(),
+        Some("longer version")
+    );
+    assert_eq!(w.read(1, "secret.md"), None);
+}
+
 real_only!(
+    a_renamed_file_that_grows_past_max_file_bytes_keeps_the_other_devices_copy,
+    a_renamed_file_with_a_different_size_and_access_denied_keeps_the_other_devices_copy,
     a_renamed_file_with_access_denied_does_not_delete_the_old_path,
     a_renamed_file_exceeding_max_file_bytes_does_not_delete_the_old_path,
     sv_d55_a_failing_listing_is_not_a_missing_vault_while_the_folder_is_there,

@@ -2,6 +2,11 @@
 
 The whole workspace, its commands and rules: [sync map](../../../MAP.md).
 
+[Local classification](classify.rs) holds unpaired file deletions while the [scan](scan.rs)
+contains a blocked file without a live local base. Its name and size can both have changed in
+a rename. The next scan reevaluates the hold. A blocked file at its own base path does not hold
+unrelated deletions.
+
 Stage Э4б (conflicts v2: the merge of a note and the conflict store; strict order, tests first). The rules are appendix Г of the
 plan (decisions Г1–Г36). The tests were written first (red run in the report), the code was written against them in another session.
 Report with the red run, the implementation and the open questions: `sync-e4b-report.md` (local archive).

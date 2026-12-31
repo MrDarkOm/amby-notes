@@ -43,11 +43,8 @@ pub(super) struct Scan {
     pub dirs: BTreeMap<String, LDir>,
     /// Files the engine does not synchronise for a local reason (Д64): links, names, sizes.
     pub unsynced: Vec<UnsyncedRecord>,
-    /// NFC paths of files that exist but are too big to read here (Д71, Д11).
+    /// NFC paths of files that exist but could not be inspected (size limits or access denied).
     pub blocked: BTreeSet<String>,
-    /// Sizes of files in `blocked`: a missing base of one of these sizes may have been renamed
-    /// to the blocked file, so it must not be treated as deleted while the file cannot be read.
-    pub blocked_sizes: BTreeSet<u64>,
 }
 
 /// Lists the vault and hashes what changed.
@@ -134,9 +131,6 @@ pub(super) fn scan(
                         path: path.clone(),
                         reason: UnsyncedReason::TooBigForMemory,
                     });
-                    if !by_path.contains_key(path.as_str()) {
-                        out.blocked_sizes.insert(entry.size);
-                    }
                     out.blocked.insert(path);
                     continue;
                 }
@@ -160,7 +154,6 @@ pub(super) fn scan(
                         },
                     });
                     out.blocked.insert(path);
-                    out.blocked_sizes.insert(entry.size);
                     continue;
                 }
                 let known = by_path.get(path.as_str()).and_then(|record| {
@@ -181,9 +174,6 @@ pub(super) fn scan(
                                 path: path.clone(),
                                 reason: UnsyncedReason::NoAccess,
                             });
-                            if !by_path.contains_key(path.as_str()) {
-                                out.blocked_sizes.insert(entry.size);
-                            }
                             out.blocked.insert(path);
                             continue;
                         }

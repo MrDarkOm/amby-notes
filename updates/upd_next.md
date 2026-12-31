@@ -102,6 +102,16 @@
 
 ## Fixes
 
+- **Opening a note that another program is saving** — A change that lands while Amby is still opening a note is read again, so the editor no longer shows the older text.
+
+- **Sync server: disconnected devices** — A part uploaded by a device that was disconnected during the upload no longer replaces the file on the server.
+
+- **Plugin settings** — When several quick changes to one setting cannot be saved, the field returns to the last saved value. A cancelled jump from the settings search no longer leaves the setting highlighted.
+
+- **Boards with many groups** — Changing a filter or loading more cards keeps at most six requests running.
+
+- **"What's new" fixes** — Releases skipped when updating from a version without the page are unfolded, the page also opens from Settings while no vault is open, closing the app on it no longer changes which note is selected at the next start, and its changelog button leads to the same notes as the site.
+
 - **Ordered background writes and vault-switch safety** — All vault-mutating desktop commands running on the blocking pool now share one FIFO ordering queue with vault open/switch transitions and capture the active vault generation at invocation time, refusing with a stale-generation error if the vault switches or closes while a write is queued. Watcher stop/start and database module toggles also serialize transitions on the frontend.
 
 - **Old drafts no longer offered** — After keeping your version in a conflict or restoring a deleted note, the outdated recovery draft is removed.
@@ -544,3 +554,4 @@
 - A recovery draft that differs from the note only in a JSON key is no longer discarded as an unchanged Canvas or Sketch.
 - A rename made while sync compares a conflict no longer freezes the app.
 - Quick edits are written in the order they were made, and an edit cannot cross into the vault opened after it.
+- Developer tooling: the native task-board check opens the redesigned Create menu again and also runs on Windows (without screenshots).
