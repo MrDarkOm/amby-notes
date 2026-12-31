@@ -1,6 +1,6 @@
 import * as semver from "semver"
 
-export const RELEASES_URL = "https://github.com/MrDarkOm/amby-notes/releases"
+const RELEASES_URL = "https://github.com/MrDarkOm/amby-notes/releases"
 
 /** The notes of every release: where the "what's new" link of the site leads too. */
 export const CHANGELOG_URL = "https://github.com/MrDarkOm/amby-notes/tree/main/updates"
