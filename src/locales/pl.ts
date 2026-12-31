@@ -570,7 +570,8 @@ export const pl = {
       daily: "Notatki dzienne",
       browser: "Przeglądarka",
       descriptions: {
-        browser: "Otwiera strony internetowe w Amby. Zamknięcie karty usuwa dane witryny.",
+        browser:
+          "Otwiera strony internetowe w Amby. Są odizolowane od sejfu; pliki cookie i pamięć podręczna zostają na tym urządzeniu.",
         supernotes:
           "Łączy tekst, notatki zagnieżdżone, płótno, szkic i bazę danych w jednej multinotatce. Zamieniaj foldery w multinotatki. Gdy moduł jest wyłączony, multinotatki wyglądają jak foldery. Powiązane pliki usuwaj pojedynczo albo użyj folderu, aby zmienić nazwę lub przenieść całą grupę.",
         tags: "Zbiera tagi z notatek i dodaje nawigację po tagach na pasku bocznym.",

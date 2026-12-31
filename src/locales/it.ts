@@ -573,7 +573,7 @@ export const it = {
       browser: "Browser",
       descriptions: {
         browser:
-          "Apre pagine web in Amby. I dati del sito vengono eliminati alla chiusura della scheda.",
+          "Apre pagine web in Amby. Sono isolate dal tuo vault; cookie e cache restano su questo dispositivo.",
         supernotes:
           "Raggruppa testo, note annidate, una tela, uno schizzo e un database in una multinota. Converti le cartelle in multinote. Quando il modulo è disattivato, le multinote appaiono come cartelle. Elimina i file collegati singolarmente, oppure usa la cartella per rinominare o spostare il gruppo.",
         tags: "Raccoglie i tag dalle note e aggiunge la navigazione per tag alla barra laterale.",

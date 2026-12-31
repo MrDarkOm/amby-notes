@@ -581,7 +581,7 @@ export const de = {
       browser: "Browser",
       descriptions: {
         browser:
-          "Öffnet Webseiten in Amby. Beim Schließen eines Tabs werden dessen Websitedaten verworfen.",
+          "Öffnet Webseiten in Amby. Seiten sind vom Vault getrennt; Cookies und Cache bleiben auf diesem Gerät.",
         supernotes:
           "Fasst Text, verschachtelte Notizen, ein Canvas, eine Skizze und eine Datenbank in einer Sammelnotiz zusammen. Wandelt Ordner in Sammelnotizen um. Ist das Modul aus, erscheinen Sammelnotizen als Ordner. Löschen Sie verknüpfte Dateien einzeln oder nutzen Sie den Ordner, um die Gruppe umzubenennen oder zu verschieben.",
         tags: "Sammelt Tags aus Notizen und ergänzt die Seitenleiste um eine Tag-Navigation.",

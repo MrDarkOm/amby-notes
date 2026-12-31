@@ -561,7 +561,7 @@ export const en = {
       browser: "Browser",
       descriptions: {
         browser:
-          "Opens web pages in tabs inside Amby. Pages are isolated from your vault and keep no data after closing.",
+          "Opens web pages in tabs inside Amby. Pages are isolated from your vault; cookies and cache are kept on this device.",
         supernotes:
           "Group text, nested notes, a canvas, a sketch, and a database in one bundle. Convert folders into bundles. When the module is off, bundles appear as folders. Delete linked files individually, or use the folder to rename or move the group.",
         tags: "Collects tags from notes and adds tag navigation to the sidebar.",

@@ -91,12 +91,22 @@ pub struct Status {
     pub can_go_back: bool,
 }
 
-/// Where a page keeps cookies and storage. Today nothing is kept: a non-persistent store, separate
-/// from the application's. Keeping sign-ins later is a change here only, and must stay separate
-/// from the application: a data store identifier on macOS 14 or newer (older systems would fall
-/// back to the application's default store, so they stay non-persistent) and a dedicated persistent
-/// `WebContext` data directory on Windows (instead of the session temp folder used today).
-const FORGET_ON_CLOSE: bool = true;
+// Cookies, storage and cache of web tabs are kept between launches, in a store of their own: never
+// the application's. It is tied to the app data folder, so another profile (a test one) has another.
+// macOS older than 14 has no named stores and keeps nothing.
+
+/// The name of the macOS website data store of one app data folder.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn profile_id(app_root: &std::path::Path) -> [u8; 16] {
+    use sha2::{Digest, Sha256};
+    let digest = Sha256::new()
+        .chain_update(b"amby-web-tab\0")
+        .chain_update(app_root.as_os_str().as_encoded_bytes())
+        .finalize();
+    let mut id = [0; 16];
+    id.copy_from_slice(&digest[..16]);
+    id
+}
 
 fn configure_builder<'a>(
     builder: WebViewBuilder<'a>,
@@ -110,7 +120,6 @@ fn configure_builder<'a>(
     // Both platforms attach their own security/popup handlers in `platform::create` before calling
     // `view.load_url(address)`.
     builder
-        .with_incognito(FORGET_ON_CLOSE)
         .with_devtools(false)
         .with_focused(false)
         .with_navigation_handler(|address| allowed_navigation(&address))
@@ -267,12 +276,16 @@ mod platform {
 
     use objc2::rc::Retained;
     use objc2::runtime::{AnyObject, NSObject};
-    use objc2::{define_class, msg_send, sel, DeclaredClass, MainThreadMarker, MainThreadOnly};
-    use objc2_foundation::{NSString, NSURL};
+    use objc2::{
+        define_class, msg_send, sel, ClassType, DeclaredClass, MainThreadMarker, MainThreadOnly,
+    };
+    use objc2_foundation::{NSString, NSURL, NSUUID};
     use objc2_web_kit::{WKWebViewConfiguration, WKWebsiteDataStore};
     use wry::{WebView, WebViewBuilder, WebViewBuilderExtMacos, WebViewExtMacOS};
 
-    use super::{configure_builder, handle_popup, Bounds, ERR_FAILED, FORGET_ON_CLOSE};
+    use tauri::Manager;
+
+    use super::{configure_builder, handle_popup, profile_id, Bounds, ERR_FAILED};
 
     /// `WKNavigationTypeLinkActivated` (0) and `WKNavigationTypeFormSubmitted` (1).
     const WK_NAVIGATION_TYPE_LINK_ACTIVATED: isize = 0;
@@ -392,19 +405,37 @@ mod platform {
         Some((address, user_initiated))
     }
 
+    /// The persistent store named `profile`, where the system has named stores (macOS 14).
+    ///
+    /// # Safety
+    /// Must be called on the main thread, which `mtm` proves.
+    unsafe fn named_store(
+        profile: [u8; 16],
+        mtm: MainThreadMarker,
+    ) -> Option<Retained<WKWebsiteDataStore>> {
+        let supported: bool = msg_send![
+            WKWebsiteDataStore::class(),
+            respondsToSelector: sel!(dataStoreForIdentifier:)
+        ];
+        supported
+            .then(|| WKWebsiteDataStore::dataStoreForIdentifier(&NSUUID::from_bytes(profile), mtm))
+    }
+
     /// Builds the `WKWebViewConfiguration` before `WKWebView` initialization so preferences and
-    /// the non-persistent website data store are locked in before any navigation begins.
-    pub(super) fn make_configuration(mtm: MainThreadMarker) -> Retained<WKWebViewConfiguration> {
+    /// the website data store are locked in before any navigation begins.
+    pub(super) fn make_configuration(
+        mtm: MainThreadMarker,
+        profile: Option<[u8; 16]>,
+    ) -> Retained<WKWebViewConfiguration> {
         // SAFETY: `WKWebViewConfiguration`, `WKWebsiteDataStore` and `WKPreferences` are public
         // main-thread WebKit APIs.
         unsafe {
             let configuration = WKWebViewConfiguration::new(mtm);
-            if FORGET_ON_CLOSE {
-                // `wry` skips `with_incognito` when given an existing configuration, so we attach
-                // the non-persistent store explicitly here.
-                let store = WKWebsiteDataStore::nonPersistentDataStore(mtm);
-                configuration.setWebsiteDataStore(&store);
-            }
+            // Never the default store, which is the application's own.
+            let store = profile
+                .and_then(|id| named_store(id, mtm))
+                .unwrap_or_else(|| WKWebsiteDataStore::nonPersistentDataStore(mtm));
+            configuration.setWebsiteDataStore(&store);
             // Must be set on the configuration before `WKWebView` creation (Apple documents that
             // `initWithFrame:configuration:` copies the configuration).
             configuration
@@ -430,7 +461,10 @@ mod platform {
         loading: Rc<Cell<bool>>,
     ) -> Result<(WebView, Host), &'static str> {
         let mtm = MainThreadMarker::new().ok_or(ERR_FAILED)?;
-        let configuration = make_configuration(mtm);
+        let profile = crate::app_data::app_root(window.app_handle())
+            .ok()
+            .map(|root| profile_id(&root));
+        let configuration = make_configuration(mtm, profile);
         let view = configure_builder(WebViewBuilder::new(), committed, loading)
             .with_webview_configuration(configuration)
             .with_bounds(bounds.rect())
@@ -529,9 +563,9 @@ mod platform {
     };
     use wry::{WebContext, WebView, WebViewBuilder, WebViewBuilderExtWindows, WebViewExtWindows};
 
-    use super::{
-        allowed_navigation, configure_builder, handle_popup, Bounds, ERR_FAILED, FORGET_ON_CLOSE,
-    };
+    use tauri::Manager;
+
+    use super::{allowed_navigation, configure_builder, handle_popup, Bounds, ERR_FAILED};
 
     /// Keep Edge's mini-menus off (as wry does) while leaving `msSmartScreenProtection` enabled
     /// for untrusted remote pages. Requires our own `WebContext` data directory so WebView2 does
@@ -540,14 +574,6 @@ mod platform {
 
     thread_local! {
         static WEB_CONTEXT: RefCell<Option<WebContext>> = const { RefCell::new(None) };
-    }
-
-    fn web_context_dir() -> PathBuf {
-        // While `FORGET_ON_CLOSE` is true, isolate WebView2's environment in a per-process temp
-        // folder (combined with `with_incognito(true)`). Keeping sign-ins later only needs a
-        // dedicated persistent folder under app data here and flipping `FORGET_ON_CLOSE`.
-        let _ = FORGET_ON_CLOSE;
-        std::env::temp_dir().join(format!("amby-web-tab-{}", std::process::id()))
     }
 
     fn hwnd_scale(hwnd: HWND) -> f64 {
@@ -776,10 +802,14 @@ mod platform {
         loading: Rc<Cell<bool>>,
     ) -> Result<(WebView, Host), &'static str> {
         let parent = main_hwnd(window)?;
+        // WebView2 keeps its profile here; its own folder, apart from the application's.
+        let data_dir = crate::app_data::app_root(window.app_handle())
+            .map_err(|_| ERR_FAILED)?
+            .join("web-view");
         let container = ContainerWindow::create(parent, bounds, visible)?;
         let view = WEB_CONTEXT
             .with_borrow_mut(|slot| {
-                let context = slot.get_or_insert_with(|| WebContext::new(Some(web_context_dir())));
+                let context = slot.get_or_insert_with(|| WebContext::new(Some(data_dir)));
                 configure_builder(
                     WebViewBuilder::new_with_web_context(context),
                     committed,
@@ -978,6 +1008,14 @@ mod tests {
         assert_eq!(negative.physical(f64::NAN), (-10, 0, 0, 100));
     }
 
+    #[test]
+    fn each_app_data_folder_has_its_own_lasting_web_profile() {
+        let real = profile_id(std::path::Path::new("/data/amby"));
+        assert_eq!(real, profile_id(std::path::Path::new("/data/amby")));
+        assert_ne!(real, profile_id(std::path::Path::new("/tmp/test-profile")));
+        assert_ne!(real, [0; 16]);
+    }
+
     #[cfg(target_os = "macos")]
     #[test]
     fn macos_popup_action_handles_null_without_window() {
@@ -988,13 +1026,13 @@ mod tests {
 
     #[cfg(target_os = "macos")]
     #[test]
-    fn macos_configuration_disables_automatic_popups_and_uses_ephemeral_store() {
+    fn macos_configuration_disables_automatic_popups_and_has_no_store_without_a_profile() {
         // Cargo runs tests on worker threads; `make_configuration` only needs a marker when on
         // main, so skip gracefully if the test runner placed this test off the main thread.
         let Some(mtm) = objc2::MainThreadMarker::new() else {
             return;
         };
-        let config = platform::make_configuration(mtm);
+        let config = platform::make_configuration(mtm, None);
         // SAFETY: read-only getters on the freshly created `WKWebViewConfiguration`.
         unsafe {
             assert!(!config.preferences().javaScriptCanOpenWindowsAutomatically());

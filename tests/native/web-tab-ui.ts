@@ -678,7 +678,7 @@ async function scenario() {
     keys[0],
     "document.cookie + '|' + localStorage.getItem('kept')",
   )
-  check("storage of a closed page is gone", isolated === "|null", isolated)
+  check("cookies and storage outlive a closed page", isolated === "kept=1|1", isolated)
   await mark("memory-5-pages")
   for (const k of keys) useTabsStore.getState().closeTab(k)
   check(

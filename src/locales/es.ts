@@ -579,7 +579,8 @@ export const es = {
       daily: "Notas diarias",
       browser: "Navegador",
       descriptions: {
-        browser: "Abre páginas web en Amby. Los datos del sitio se eliminan al cerrar la pestaña.",
+        browser:
+          "Abre páginas web en Amby. Están aisladas de tu bóveda; las cookies y la caché se guardan en este dispositivo.",
         supernotes:
           "Agrupa texto, notas anidadas, un lienzo, un boceto y una base de datos en un paquete. Convierte carpetas en paquetes. Con el módulo desactivado, los paquetes aparecen como carpetas. Elimina los archivos vinculados uno a uno, o usa la carpeta para renombrar o mover el grupo.",
         tags: "Reúne las etiquetas de las notas y añade navegación por etiquetas a la barra lateral.",

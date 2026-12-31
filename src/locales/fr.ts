@@ -580,7 +580,7 @@ export const fr = {
       browser: "Navigateur",
       descriptions: {
         browser:
-          "Ouvre des pages web dans Amby. Les données du site sont effacées à la fermeture de l’onglet.",
+          "Ouvre des pages web dans Amby. Elles sont isolées de votre coffre ; les cookies et le cache restent sur cet appareil.",
         supernotes:
           "Regroupez du texte, des notes imbriquées, un canevas, un croquis et une base de données dans une seule multinote. Convertissez des dossiers en multinotes. Lorsque le module est désactivé, les multinotes apparaissent comme des dossiers. Supprimez les fichiers liés un par un, ou utilisez le dossier pour renommer ou déplacer le groupe.",
         tags: "Rassemble les tags des notes et ajoute une navigation par tags à la barre latérale.",
