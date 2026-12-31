@@ -590,24 +590,30 @@ mod failure_tests {
 
 #[tauri::command]
 #[specta::specta]
-pub fn ensure_bundle(
+pub async fn ensure_bundle(
     app: tauri::AppHandle,
-    db: tauri::State<'_, VaultContext>,
-    watcher_state: tauri::State<'_, WatcherState>,
-    sync_runtime: tauri::State<'_, crate::sync::runtime::SyncRuntime>,
     path: String,
 ) -> Result<MutationOutcome, StorageError> {
-    let outcome = ensure_bundle_inner(
-        &db,
-        &watcher_state,
-        &|root, changes| sync_runtime.note_renames(root, changes),
-        path,
-    )?;
-    notify_structural_mutation(&app, &db, &outcome);
-    Ok(outcome)
+    super::mutation_queue::vault_mutation_storage(app, move |app, _gen, gate| {
+        use tauri::Manager;
+        let db = app.state::<VaultContext>();
+        let watcher_state = app.state::<WatcherState>();
+        let sync_runtime = app.state::<crate::sync::runtime::SyncRuntime>();
+        let outcome = ensure_bundle_locked(
+            &db,
+            &watcher_state,
+            &|root, changes| sync_runtime.note_renames(root, changes),
+            path,
+        )?;
+        drop(gate);
+        notify_structural_mutation(app, &db, &outcome);
+        Ok(outcome)
+    })
+    .await
 }
 
 /// The body of `ensure_bundle` without the Tauri state wrappers (see `rename_item_inner`).
+#[cfg(test)]
 pub(crate) fn ensure_bundle_inner(
     db: &VaultContext,
     watcher_state: &WatcherState,
@@ -615,6 +621,15 @@ pub(crate) fn ensure_bundle_inner(
     path: String,
 ) -> Result<MutationOutcome, StorageError> {
     let _mutation_guard = db.mutation_gate.lock_or_recover();
+    ensure_bundle_locked(db, watcher_state, note_renames, path)
+}
+
+fn ensure_bundle_locked(
+    db: &VaultContext,
+    watcher_state: &WatcherState,
+    note_renames: &dyn Fn(&Path, &[PathChange]),
+    path: String,
+) -> Result<MutationOutcome, StorageError> {
     Modules::require(&db.root()?, Module::Supernotes)?;
     let path = paths::guard(db, &path)?;
     // Synchronisation learns that this is a move, before the file moves (Д70а): a pass that starts
@@ -680,19 +695,25 @@ pub(crate) fn notify_structural_mutation(
 
 #[tauri::command]
 #[specta::specta]
-pub fn create_note(
+pub async fn create_note(
     app: tauri::AppHandle,
-    db: tauri::State<'_, VaultContext>,
-    watcher_state: tauri::State<'_, WatcherState>,
     parent_path: String,
     name: String,
 ) -> Result<MutationOutcome, StorageError> {
-    let outcome = create_note_inner(&db, &watcher_state, parent_path, name)?;
-    notify_structural_mutation(&app, &db, &outcome);
-    Ok(outcome)
+    super::mutation_queue::vault_mutation_storage(app, move |app, _gen, gate| {
+        use tauri::Manager;
+        let db = app.state::<VaultContext>();
+        let watcher_state = app.state::<WatcherState>();
+        let outcome = create_note_with_body_locked(&db, &watcher_state, parent_path, name, None)?;
+        drop(gate);
+        notify_structural_mutation(app, &db, &outcome);
+        Ok(outcome)
+    })
+    .await
 }
 
 /// The body of `create_note` without the Tauri state wrappers (see `rename_item_inner`).
+#[cfg(test)]
 pub(crate) fn create_note_inner(
     db: &VaultContext,
     watcher_state: &WatcherState,
@@ -704,6 +725,7 @@ pub(crate) fn create_note_inner(
 
 /// `create_note_inner` with the new note's text (Markdown without an `amby-id`, such as a
 /// rendered template); `None` creates an empty note.
+#[cfg(test)]
 pub(crate) fn create_note_with_body(
     db: &VaultContext,
     watcher_state: &WatcherState,
@@ -756,21 +778,29 @@ pub(crate) fn create_note_with_body_locked(
 
 #[tauri::command]
 #[specta::specta]
-pub fn create_layer(
+pub async fn create_layer(
     app: tauri::AppHandle,
-    scope: tauri::State<paths::VaultScope>,
-    db: tauri::State<'_, VaultContext>,
-    watcher_state: tauri::State<'_, WatcherState>,
-    runtime: tauri::State<'_, DatabaseRuntimeState>,
     note_path: String,
     kind: String,
 ) -> Result<LayerResult, StorageError> {
-    let note_path = paths::guard(&scope, &note_path)?;
-    let (result, paths) = create_layer_inner(&db, &watcher_state, &runtime, &note_path, &kind)?;
-    watcher::notify_published_files(&app, &scope.get()?, db.generation()?, &paths, None);
-    Ok(result)
+    super::mutation_queue::vault_mutation_storage(app, move |app, generation, gate| {
+        use tauri::Manager;
+        let scope = app.state::<paths::VaultScope>();
+        let db = app.state::<VaultContext>();
+        let watcher_state = app.state::<WatcherState>();
+        let runtime = app.state::<DatabaseRuntimeState>();
+        let note_path = paths::guard(&scope, &note_path)?;
+        let (result, paths) =
+            create_layer_locked(&db, &watcher_state, &runtime, &note_path, &kind)?;
+        let root = scope.get()?;
+        drop(gate);
+        watcher::notify_published_files(app, &root, generation, &paths, None);
+        Ok(result)
+    })
+    .await
 }
 
+#[cfg(test)]
 pub(crate) fn create_layer_inner(
     db: &VaultContext,
     watcher_state: &WatcherState,
@@ -779,6 +809,16 @@ pub(crate) fn create_layer_inner(
     kind: &str,
 ) -> Result<(LayerResult, Vec<PathBuf>), StorageError> {
     let _mutation_guard = db.mutation_gate.lock_or_recover();
+    create_layer_locked(db, watcher_state, runtime, note_path, kind)
+}
+
+fn create_layer_locked(
+    db: &VaultContext,
+    watcher_state: &WatcherState,
+    runtime: &DatabaseRuntimeState,
+    note_path: &Path,
+    kind: &str,
+) -> Result<(LayerResult, Vec<PathBuf>), StorageError> {
     let vault = db.root()?;
     let note_path = paths::confine(&vault, note_path)?;
     Modules::require(&vault, Module::Supernotes)?;
@@ -830,41 +870,40 @@ pub(crate) fn create_layer_inner(
     Ok((result, paths))
 }
 
-/// The body of `create_canvas` and `create_sketch`.
-fn create_drawing_file(
+/// The body of `create_canvas` and `create_sketch`. Caller holds `VaultContext::mutation_gate`.
+fn create_drawing_file_locked(
     app: &tauri::AppHandle,
-    db: &VaultContext,
-    watcher_state: &WatcherState,
+    generation: u64,
+    gate: std::sync::MutexGuard<'_, ()>,
     parent_path: &str,
     name: &str,
     create: impl FnOnce(&Path, &str) -> Result<PathBuf, ItemError>,
 ) -> Result<String, StorageError> {
-    let _mutation_guard = db.mutation_gate.lock_or_recover();
-    let parent_path = paths::guard(db, parent_path)?;
+    use tauri::Manager;
+    let db = app.state::<VaultContext>();
+    let watcher_state = app.state::<WatcherState>();
+    let parent_path = paths::guard(&db, parent_path)?;
     let path = create(&parent_path, name)?;
     watcher_state.self_writes.mark_write([path.as_path()]);
-    watcher::notify_published_files(
-        app,
-        &db.root()?,
-        db.generation()?,
-        std::slice::from_ref(&path),
-        None,
-    );
+    let root = db.root()?;
+    drop(gate);
+    watcher::notify_published_files(app, &root, generation, std::slice::from_ref(&path), None);
     Ok(path_string(&path))
 }
 
 /// The body of `attach_canvas_to_note` and `attach_sketch_to_note`; `title` names the drawing in
-/// the refusal of one that is already a layer.
-fn attach_drawing_to_note(
+/// the refusal of one that is already a layer. Caller holds `VaultContext::mutation_gate`.
+fn attach_drawing_to_note_locked(
     app: &tauri::AppHandle,
     db: &VaultContext,
     watcher_state: &WatcherState,
+    gate: std::sync::MutexGuard<'_, ()>,
     drawing_path: &str,
     title: &str,
     attach: impl FnOnce(&Path) -> Result<FsMutationResult, ItemError>,
 ) -> Result<MutationOutcome, StorageError> {
-    let _mutation_guard = db.mutation_gate.lock_or_recover();
     let outcome = attach_drawing_locked(db, watcher_state, drawing_path, title, attach)?;
+    drop(gate);
     notify_structural_mutation(app, db, &outcome);
     Ok(outcome)
 }
@@ -895,91 +934,107 @@ fn attach_drawing_locked(
 
 #[tauri::command]
 #[specta::specta]
-pub fn create_canvas(
+pub async fn create_canvas(
     app: tauri::AppHandle,
-    db: tauri::State<'_, VaultContext>,
-    watcher_state: tauri::State<'_, WatcherState>,
     parent_path: String,
     name: String,
 ) -> Result<String, StorageError> {
-    create_drawing_file(
-        &app,
-        &db,
-        &watcher_state,
-        &parent_path,
-        &name,
-        create_canvas_impl,
-    )
+    super::mutation_queue::vault_mutation_storage(app, move |app, generation, gate| {
+        create_drawing_file_locked(
+            app,
+            generation,
+            gate,
+            &parent_path,
+            &name,
+            create_canvas_impl,
+        )
+    })
+    .await
 }
 
 #[tauri::command]
 #[specta::specta]
-pub fn attach_canvas_to_note(
+pub async fn attach_canvas_to_note(
     app: tauri::AppHandle,
-    db: tauri::State<'_, VaultContext>,
-    watcher_state: tauri::State<'_, WatcherState>,
     canvas_path: String,
 ) -> Result<MutationOutcome, StorageError> {
-    attach_drawing_to_note(
-        &app,
-        &db,
-        &watcher_state,
-        &canvas_path,
-        "Canvas",
-        attach_canvas_impl,
-    )
+    super::mutation_queue::vault_mutation_storage(app, move |app, _gen, gate| {
+        use tauri::Manager;
+        let db = app.state::<VaultContext>();
+        let watcher_state = app.state::<WatcherState>();
+        attach_drawing_to_note_locked(
+            app,
+            &db,
+            &watcher_state,
+            gate,
+            &canvas_path,
+            "Canvas",
+            attach_canvas_impl,
+        )
+    })
+    .await
 }
 
 #[tauri::command]
 #[specta::specta]
-pub fn create_sketch(
+pub async fn create_sketch(
     app: tauri::AppHandle,
-    db: tauri::State<'_, VaultContext>,
-    watcher_state: tauri::State<'_, WatcherState>,
     parent_path: String,
     name: String,
 ) -> Result<String, StorageError> {
-    create_drawing_file(
-        &app,
-        &db,
-        &watcher_state,
-        &parent_path,
-        &name,
-        create_sketch_impl,
-    )
+    super::mutation_queue::vault_mutation_storage(app, move |app, generation, gate| {
+        create_drawing_file_locked(
+            app,
+            generation,
+            gate,
+            &parent_path,
+            &name,
+            create_sketch_impl,
+        )
+    })
+    .await
 }
 
 #[tauri::command]
 #[specta::specta]
-pub fn attach_sketch_to_note(
+pub async fn attach_sketch_to_note(
     app: tauri::AppHandle,
-    db: tauri::State<'_, VaultContext>,
-    watcher_state: tauri::State<'_, WatcherState>,
     sketch_path: String,
 ) -> Result<MutationOutcome, StorageError> {
-    attach_drawing_to_note(
-        &app,
-        &db,
-        &watcher_state,
-        &sketch_path,
-        "Sketch",
-        attach_sketch_impl,
-    )
+    super::mutation_queue::vault_mutation_storage(app, move |app, _gen, gate| {
+        use tauri::Manager;
+        let db = app.state::<VaultContext>();
+        let watcher_state = app.state::<WatcherState>();
+        attach_drawing_to_note_locked(
+            app,
+            &db,
+            &watcher_state,
+            gate,
+            &sketch_path,
+            "Sketch",
+            attach_sketch_impl,
+        )
+    })
+    .await
 }
 
 #[tauri::command]
 #[specta::specta]
-pub fn unlink_layer(
+pub async fn unlink_layer(
     app: tauri::AppHandle,
-    db: tauri::State<'_, VaultContext>,
-    watcher_state: tauri::State<'_, WatcherState>,
     note_path: String,
     kind: String,
 ) -> Result<MutationOutcome, StorageError> {
-    let _mutation_guard = db.mutation_gate.lock_or_recover();
-    let outcome = unlink_layer_locked(&db, &watcher_state, &note_path, &kind)?;
-    notify_structural_mutation(&app, &db, &outcome);
-    Ok(outcome)
+    super::mutation_queue::vault_mutation_storage(app, move |app, _gen, gate| {
+        use tauri::Manager;
+        let db = app.state::<VaultContext>();
+        let watcher_state = app.state::<WatcherState>();
+        let outcome = unlink_layer_locked(&db, &watcher_state, &note_path, &kind)?;
+        drop(gate);
+        notify_structural_mutation(app, &db, &outcome);
+        Ok(outcome)
+    })
+    .await
 }
 
 /// The body of `unlink_layer`, for a caller that holds the mutation gate.
@@ -1004,17 +1059,22 @@ fn unlink_layer_locked(
 
 #[tauri::command]
 #[specta::specta]
-pub fn delete_layer(
+pub async fn delete_layer(
     app: tauri::AppHandle,
-    db: tauri::State<'_, VaultContext>,
-    watcher_state: tauri::State<'_, WatcherState>,
     note_path: String,
     kind: String,
 ) -> Result<MutationOutcome, StorageError> {
-    let _mutation_guard = db.mutation_gate.lock_or_recover();
-    let outcome = delete_layer_locked(&db, &watcher_state, &note_path, &kind, delete_layer_impl)?;
-    notify_structural_mutation(&app, &db, &outcome);
-    Ok(outcome)
+    super::mutation_queue::vault_mutation_storage(app, move |app, _gen, gate| {
+        use tauri::Manager;
+        let db = app.state::<VaultContext>();
+        let watcher_state = app.state::<WatcherState>();
+        let outcome =
+            delete_layer_locked(&db, &watcher_state, &note_path, &kind, delete_layer_impl)?;
+        drop(gate);
+        notify_structural_mutation(app, &db, &outcome);
+        Ok(outcome)
+    })
+    .await
 }
 
 /// The body of `delete_layer`, for a caller that holds the mutation gate. `delete` moves the file to
@@ -1042,12 +1102,17 @@ fn delete_layer_locked(
 
 #[tauri::command]
 #[specta::specta]
-pub fn note_layers(
-    scope: tauri::State<paths::VaultScope>,
+pub async fn note_layers(
+    app: tauri::AppHandle,
     note_path: String,
 ) -> Result<NoteLayers, StorageError> {
-    let path = paths::guard(&scope, &note_path)?;
-    inspect_note_layers(&path)
+    super::blocking_storage(move || {
+        use tauri::Manager;
+        let scope = app.state::<paths::VaultScope>();
+        let path = paths::guard(&scope, &note_path)?;
+        inspect_note_layers(&path)
+    })
+    .await
 }
 
 #[cfg(test)]
@@ -1145,28 +1210,33 @@ pub(crate) fn emit_paths_moved(
 
 #[tauri::command]
 #[specta::specta]
-#[allow(clippy::too_many_arguments)]
-pub fn move_item(
+pub async fn move_item(
     app: tauri::AppHandle,
     window: tauri::WebviewWindow,
-    db: tauri::State<'_, VaultContext>,
-    runtime: tauri::State<'_, DatabaseRuntimeState>,
-    watcher_state: tauri::State<'_, WatcherState>,
-    sync_runtime: tauri::State<'_, crate::sync::runtime::SyncRuntime>,
     source_path: String,
     target_path: String,
 ) -> Result<MutationOutcome, StorageError> {
-    let outcome = move_item_inner(
-        &db,
-        &runtime,
-        &watcher_state,
-        &|root, changes| sync_runtime.note_renames(root, changes),
-        source_path,
-        target_path,
-    )?;
-    notify_moved_paths(&app, window.label(), &outcome);
-    notify_structural_mutation(&app, &db, &outcome);
-    Ok(outcome)
+    let origin_label = window.label().to_owned();
+    super::mutation_queue::vault_mutation_storage(app, move |app, _gen, gate| {
+        use tauri::Manager;
+        let db = app.state::<VaultContext>();
+        let runtime = app.state::<DatabaseRuntimeState>();
+        let watcher_state = app.state::<WatcherState>();
+        let sync_runtime = app.state::<crate::sync::runtime::SyncRuntime>();
+        let outcome = move_item_locked(
+            &db,
+            &runtime,
+            &watcher_state,
+            &|root, changes| sync_runtime.note_renames(root, changes),
+            source_path,
+            target_path,
+        )?;
+        drop(gate);
+        notify_moved_paths(app, &origin_label, &outcome);
+        notify_structural_mutation(app, &db, &outcome);
+        Ok(outcome)
+    })
+    .await
 }
 
 pub(crate) fn require_supernotes_move_target(
@@ -1233,6 +1303,7 @@ fn reject_blocked_layer_paths(vault: &Path, note_path: &Path) -> Result<(), Stor
 }
 
 /// The body of `move_item` without the Tauri state wrappers (see `rename_item_inner`).
+#[cfg(test)]
 pub(crate) fn move_item_inner(
     db: &VaultContext,
     runtime: &DatabaseRuntimeState,
@@ -1242,6 +1313,24 @@ pub(crate) fn move_item_inner(
     target_path: String,
 ) -> Result<MutationOutcome, StorageError> {
     let _mutation_guard = db.mutation_gate.lock_or_recover();
+    move_item_locked(
+        db,
+        runtime,
+        watcher_state,
+        note_renames,
+        source_path,
+        target_path,
+    )
+}
+
+fn move_item_locked(
+    db: &VaultContext,
+    runtime: &DatabaseRuntimeState,
+    watcher_state: &WatcherState,
+    note_renames: &dyn Fn(&Path, &[PathChange]),
+    source_path: String,
+    target_path: String,
+) -> Result<MutationOutcome, StorageError> {
     let source_path = paths::guard(db, &source_path)?;
     let target_path = paths::guard(db, &target_path)?;
     let vault = db.root()?;
@@ -1583,94 +1672,92 @@ fn refresh_database_projection(
 
 #[tauri::command]
 #[specta::specta]
-pub fn create_file(
-    app: tauri::AppHandle,
-    scope: tauri::State<paths::VaultScope>,
-    db: tauri::State<'_, VaultContext>,
-    watcher_state: tauri::State<'_, WatcherState>,
-    path: String,
-) -> Result<(), StorageError> {
-    let _mutation_guard = db.mutation_gate.lock_or_recover();
-    let path = paths::guard(&scope, &path)?;
-    if path.exists() {
-        return Err(StorageError::new(
-            StorageErrorCode::AlreadyExists,
-            format!("File already exists: {}", path.display()),
-        ));
-    }
-    let prepared = watcher_state
-        .self_writes
-        .prepare_write([(&path, watcher::fingerprint_for_bytes(b""))]);
-    match frontmatter::atomic_write_new(&path, "") {
-        Ok(()) => watcher_state.self_writes.confirm_prepared_write(&prepared),
-        Err(frontmatter::AtomicCreateError::AlreadyExists) => {
-            watcher_state.self_writes.cancel_prepared_write(&prepared);
+pub async fn create_file(app: tauri::AppHandle, path: String) -> Result<(), StorageError> {
+    super::mutation_queue::vault_mutation_storage(app, move |app, generation, gate| {
+        use tauri::Manager;
+        let scope = app.state::<paths::VaultScope>();
+        let db = app.state::<VaultContext>();
+        let watcher_state = app.state::<WatcherState>();
+        let path = paths::guard(&scope, &path)?;
+        if path.exists() {
             return Err(StorageError::new(
                 StorageErrorCode::AlreadyExists,
                 format!("File already exists: {}", path.display()),
             ));
         }
-        Err(frontmatter::AtomicCreateError::Other(error)) => {
-            watcher_state.self_writes.cancel_prepared_write(&prepared);
-            return Err(error.into());
+        let prepared = watcher_state
+            .self_writes
+            .prepare_write([(&path, watcher::fingerprint_for_bytes(b""))]);
+        match frontmatter::atomic_write_new(&path, "") {
+            Ok(()) => watcher_state.self_writes.confirm_prepared_write(&prepared),
+            Err(frontmatter::AtomicCreateError::AlreadyExists) => {
+                watcher_state.self_writes.cancel_prepared_write(&prepared);
+                return Err(StorageError::new(
+                    StorageErrorCode::AlreadyExists,
+                    format!("File already exists: {}", path.display()),
+                ));
+            }
+            Err(frontmatter::AtomicCreateError::Other(error)) => {
+                watcher_state.self_writes.cancel_prepared_write(&prepared);
+                return Err(error.into());
+            }
         }
-    }
-    watcher::notify_published_files(
-        &app,
-        &db.root()?,
-        db.generation()?,
-        std::slice::from_ref(&path),
-        None,
-    );
-    Ok(())
+        let root = db.root()?;
+        drop(gate);
+        watcher::notify_published_files(app, &root, generation, std::slice::from_ref(&path), None);
+        Ok(())
+    })
+    .await
 }
 
 #[tauri::command]
 #[specta::specta]
-pub fn create_folder(
-    app: tauri::AppHandle,
-    scope: tauri::State<paths::VaultScope>,
-    db: tauri::State<'_, VaultContext>,
-    watcher_state: tauri::State<'_, WatcherState>,
-    path: String,
-) -> Result<(), StorageError> {
-    let _mutation_guard = db.mutation_gate.lock_or_recover();
-    let path = paths::guard(&scope, &path)?;
-    if let Some(name) = path.file_name() {
-        let name = name.to_string_lossy();
-        // The caller names the full path, so a name that would be trimmed is refused here.
-        if crate::bundle::validate_item_name("folder", &name)? != name {
-            return Err("Invalid folder name: spaces at the edge".to_owned().into());
+pub async fn create_folder(app: tauri::AppHandle, path: String) -> Result<(), StorageError> {
+    super::mutation_queue::vault_mutation_storage(app, move |app, generation, gate| {
+        use tauri::Manager;
+        let scope = app.state::<paths::VaultScope>();
+        let db = app.state::<VaultContext>();
+        let watcher_state = app.state::<WatcherState>();
+        let path = paths::guard(&scope, &path)?;
+        if let Some(name) = path.file_name() {
+            let name = name.to_string_lossy();
+            // The caller names the full path, so a name that would be trimmed is refused here.
+            if crate::bundle::validate_item_name("folder", &name)? != name {
+                return Err("Invalid folder name: spaces at the edge".to_owned().into());
+            }
         }
-    }
-    if path.exists() {
-        return Err(StorageError::new(
-            StorageErrorCode::AlreadyExists,
-            format!("Folder already exists: {}", path.display()),
-        ));
-    }
-    let prepared = watcher_state
-        .self_writes
-        .prepare_write([(&path, PathFingerprint::Directory)]);
-    // Like a note, a folder is not created in a parent that is gone.
-    match fs::create_dir(&path) {
-        Ok(()) => {
-            watcher_state.self_writes.confirm_prepared_write(&prepared);
-            tracing::info!(event = "create_folder", path = %path.display());
-            watcher::notify_published_files(
-                &app,
-                &db.root()?,
-                db.generation()?,
-                std::slice::from_ref(&path),
-                None,
-            );
-            Ok(())
+        if path.exists() {
+            return Err(StorageError::new(
+                StorageErrorCode::AlreadyExists,
+                format!("Folder already exists: {}", path.display()),
+            ));
         }
-        Err(error) => {
-            watcher_state.self_writes.cancel_prepared_write(&prepared);
-            Err(StorageError::from_io(&error))
+        let prepared = watcher_state
+            .self_writes
+            .prepare_write([(&path, PathFingerprint::Directory)]);
+        // Like a note, a folder is not created in a parent that is gone.
+        match fs::create_dir(&path) {
+            Ok(()) => {
+                watcher_state.self_writes.confirm_prepared_write(&prepared);
+                tracing::info!(event = "create_folder", path = %path.display());
+                let root = db.root()?;
+                drop(gate);
+                watcher::notify_published_files(
+                    app,
+                    &root,
+                    generation,
+                    std::slice::from_ref(&path),
+                    None,
+                );
+                Ok(())
+            }
+            Err(error) => {
+                watcher_state.self_writes.cancel_prepared_write(&prepared);
+                Err(StorageError::from_io(&error))
+            }
         }
-    }
+    })
+    .await
 }
 
 /// A page renamed from the tree is renamed as a page. A note's explicit display title
@@ -1722,32 +1809,38 @@ fn retitle_renamed_note(
 
 #[tauri::command]
 #[specta::specta]
-#[allow(clippy::too_many_arguments)]
-pub fn rename_item(
+pub async fn rename_item(
     app: tauri::AppHandle,
     window: tauri::WebviewWindow,
-    db: tauri::State<'_, VaultContext>,
-    runtime: tauri::State<'_, DatabaseRuntimeState>,
-    watcher_state: tauri::State<'_, WatcherState>,
-    sync_runtime: tauri::State<'_, crate::sync::runtime::SyncRuntime>,
     path: String,
     new_name: String,
 ) -> Result<MutationOutcome, StorageError> {
-    let outcome = rename_item_inner(
-        &db,
-        &runtime,
-        &watcher_state,
-        &|root, changes| sync_runtime.note_renames(root, changes),
-        path,
-        new_name,
-    )?;
-    notify_moved_paths(&app, window.label(), &outcome);
-    notify_structural_mutation(&app, &db, &outcome);
-    Ok(outcome)
+    let origin_label = window.label().to_owned();
+    super::mutation_queue::vault_mutation_storage(app, move |app, _gen, gate| {
+        use tauri::Manager;
+        let db = app.state::<VaultContext>();
+        let runtime = app.state::<DatabaseRuntimeState>();
+        let watcher_state = app.state::<WatcherState>();
+        let sync_runtime = app.state::<crate::sync::runtime::SyncRuntime>();
+        let outcome = rename_item_locked(
+            &db,
+            &runtime,
+            &watcher_state,
+            &|root, changes| sync_runtime.note_renames(root, changes),
+            path,
+            new_name,
+        )?;
+        drop(gate);
+        notify_moved_paths(app, &origin_label, &outcome);
+        notify_structural_mutation(app, &db, &outcome);
+        Ok(outcome)
+    })
+    .await
 }
 
 /// The body of `rename_item` without the Tauri state wrappers, so the large-vault
 /// benchmark and the equivalence tests run the same code as the command.
+#[cfg(test)]
 pub(crate) fn rename_item_inner(
     db: &VaultContext,
     runtime: &DatabaseRuntimeState,
@@ -1757,6 +1850,18 @@ pub(crate) fn rename_item_inner(
     new_name: String,
 ) -> Result<MutationOutcome, StorageError> {
     let _mutation_guard = db.mutation_gate.lock_or_recover();
+    rename_item_locked(db, runtime, watcher_state, note_renames, path, new_name)
+}
+
+/// Caller holds `VaultContext::mutation_gate`.
+pub(crate) fn rename_item_locked(
+    db: &VaultContext,
+    runtime: &DatabaseRuntimeState,
+    watcher_state: &WatcherState,
+    note_renames: &dyn Fn(&Path, &[PathChange]),
+    path: String,
+    new_name: String,
+) -> Result<MutationOutcome, StorageError> {
     let path = paths::guard(db, &path)?;
     let vault = db.root()?;
     require_supernotes_item_root(&vault, &path)?;

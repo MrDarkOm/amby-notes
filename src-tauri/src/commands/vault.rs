@@ -114,9 +114,10 @@ pub async fn load_vault(
     vault_path: String,
     assign_ids: bool,
 ) -> Result<vault_index::LoadVaultResult, StorageError> {
-    tauri::async_runtime::spawn_blocking(move || load_vault_blocking(&app, &vault_path, assign_ids))
-        .await
-        .map_err(|error| StorageError::from(error.to_string()))?
+    super::mutation_queue::ordered_mutation_storage(move || {
+        load_vault_blocking(&app, &vault_path, assign_ids)
+    })
+    .await
 }
 
 fn load_vault_blocking(
@@ -219,10 +220,9 @@ fn publish_database_state(
 pub async fn load_active_vault(
     app: tauri::AppHandle,
 ) -> Result<vault_index::LoadVaultResult, StorageError> {
-    tauri::async_runtime::spawn_blocking(move || {
+    super::mutation_queue::vault_mutation_storage(app, move |app, _gen, _gate| {
         let context = app.state::<vault_context::VaultContext>();
         let runtime = app.state::<crate::database::runtime_state::DatabaseRuntimeState>();
-        let _mutation_guard = context.mutation_gate.lock_or_recover();
         let active = context.conn.lock_or_recover();
         let active = active.as_ref().ok_or("No vault open")?;
         let loaded = active.refresh()?;
@@ -238,7 +238,6 @@ pub async fn load_active_vault(
         Ok(loaded)
     })
     .await
-    .map_err(|error| StorageError::from(error.to_string()))?
 }
 
 /// Bring the index and the sidebar tree up to date for the paths the watcher reported, without
@@ -262,9 +261,8 @@ pub async fn refresh_vault_paths(
         }
         changed.insert(path);
     }
-    tauri::async_runtime::spawn_blocking(move || {
+    super::mutation_queue::vault_mutation_storage(app, move |app, _gen, _gate| {
         let context = app.state::<vault_context::VaultContext>();
-        let _mutation_guard = context.mutation_gate.lock_or_recover();
         let active = context.conn.lock_or_recover();
         let active = active.as_ref().ok_or("No vault open")?;
         let refreshed = active.refresh_paths(changed)?;
@@ -280,7 +278,6 @@ pub async fn refresh_vault_paths(
         Ok(refreshed)
     })
     .await
-    .map_err(|error| StorageError::from(error.to_string()))?
 }
 
 /// Rebuild the vault index and database projections away from the main thread
@@ -290,26 +287,20 @@ pub async fn refresh_vault_paths(
 pub async fn reindex_vault(
     app: tauri::AppHandle,
 ) -> Result<vault_index::LoadVaultResult, StorageError> {
-    tauri::async_runtime::spawn_blocking(move || {
+    super::mutation_queue::vault_mutation_storage(app, move |app, _gen, mutation_guard| {
         let context = app.state::<vault_context::VaultContext>();
         let runtime = app.state::<crate::database::runtime_state::DatabaseRuntimeState>();
-        let _mutation_guard = context.mutation_gate.lock_or_recover();
-        let active = context.conn.lock_or_recover();
-        let active = active.as_ref().ok_or("No vault open")?;
-        let loaded = active.reindex()?;
-        if let Ok(Some(projection)) =
-            crate::database::projection::cached_projection_version(&active.connection, &active.root)
-        {
-            runtime.set_enabled(loaded.generation, true);
-            runtime.set_projection(loaded.generation, Some(projection));
-        } else {
-            runtime.reset_for_generation(Some(loaded.generation));
-        }
-        crate::shadow_check::note_full_tree(&active.root, loaded.generation, &loaded.tree);
+        let loaded = context.reindex_under_gate(&mutation_guard)?;
+        publish_database_state(&context, &runtime, loaded.generation);
+        drop(mutation_guard);
+        crate::shadow_check::note_full_tree(
+            Path::new(&loaded.vault_path),
+            loaded.generation,
+            &loaded.tree,
+        );
         Ok(loaded)
     })
     .await
-    .map_err(|error| StorageError::from(error.to_string()))?
 }
 
 const ID_MIGRATION_PROGRESS_EVENT: &str = "amby:id-migration-progress";
@@ -329,7 +320,7 @@ async fn run_id_migration<T: Send + 'static>(
         + Send
         + 'static,
 ) -> Result<T, StorageError> {
-    tauri::async_runtime::spawn_blocking(move || {
+    super::mutation_queue::ordered_mutation_storage(move || {
         let context = app.state::<vault_context::VaultContext>();
         let _mutation_guard = context.mutation_gate.lock_or_recover();
         let canonical =
@@ -347,7 +338,6 @@ async fn run_id_migration<T: Send + 'static>(
         })?)
     })
     .await
-    .map_err(|error| StorageError::from(error.to_string()))?
 }
 
 #[tauri::command]
@@ -367,12 +357,15 @@ pub async fn apply_id_migration(
 /// Opening one note: gives it an `amby-id` if it has none, without walking the vault (CORE-04).
 #[tauri::command]
 #[specta::specta]
-pub fn apply_note_id_migration(
-    context: tauri::State<'_, vault_context::VaultContext>,
+pub async fn apply_note_id_migration(
+    app: tauri::AppHandle,
     note_id: String,
 ) -> Result<(), StorageError> {
-    let _mutation_guard = context.mutation_gate.lock_or_recover();
-    migrate_note_id_locked(&context, &note_id)
+    super::mutation_queue::vault_mutation_storage(app, move |app, _gen, _gate| {
+        let context = app.state::<vault_context::VaultContext>();
+        migrate_note_id_locked(&context, &note_id)
+    })
+    .await
 }
 
 /// Caller holds the vault mutation gate across identity assignment and the subsequent read.
@@ -423,15 +416,17 @@ pub async fn recover_id_migration(
 
 #[tauri::command]
 #[specta::specta]
-pub fn list_files(
-    db: tauri::State<'_, vault_context::VaultContext>,
-) -> Result<Vec<vault_index::TreeItem>, StorageError> {
-    let conn_guard = db.conn.lock_or_recover();
-    let conn = conn_guard.as_ref().ok_or("No vault open")?;
-    Ok(conn.refresh().map(|loaded| {
-        crate::shadow_check::note_full_tree(&conn.root, loaded.generation, &loaded.tree);
-        loaded.tree
-    })?)
+pub async fn list_files(app: tauri::AppHandle) -> Result<Vec<vault_index::TreeItem>, StorageError> {
+    super::mutation_queue::vault_mutation_storage(app, move |app, _gen, _gate| {
+        let db = app.state::<vault_context::VaultContext>();
+        let conn_guard = db.conn.lock_or_recover();
+        let conn = conn_guard.as_ref().ok_or("No vault open")?;
+        Ok(conn.refresh().map(|loaded| {
+            crate::shadow_check::note_full_tree(&conn.root, loaded.generation, &loaded.tree);
+            loaded.tree
+        })?)
+    })
+    .await
 }
 
 /// Capture the watcher identity on the event thread. Reading the vault connection
@@ -472,90 +467,91 @@ pub(crate) fn resume_vault(app: &tauri::AppHandle) {
 
 #[tauri::command]
 #[specta::specta]
-pub fn start_vault_watcher(
-    app: tauri::AppHandle,
-    state: tauri::State<'_, WatcherState>,
-    context: tauri::State<'_, vault_context::VaultContext>,
-) -> Result<(), StorageError> {
-    use notify::Watcher;
-    let _mutation_guard = context.mutation_gate.lock_or_recover();
-    let (vault, generation, index_changes) = {
-        let active = context.conn.lock_or_recover();
-        let active = active.as_ref().ok_or("No vault open")?;
-        (
-            active.root.clone(),
-            active.generation,
-            Arc::clone(&active.index_changes),
-        )
-    };
-    state
-        .self_writes
-        .active_generation
-        .store(generation, Ordering::Release);
-    let own_writes = Arc::clone(&state.self_writes.own_writes);
-    let active_generation = Arc::clone(&state.self_writes.active_generation);
-    let batch = Arc::clone(&state.batch);
-    let app_handle = app.clone();
-    let watched_vault = vault.clone();
+pub async fn start_vault_watcher(app: tauri::AppHandle) -> Result<(), StorageError> {
+    super::mutation_queue::vault_mutation_storage(app, move |app, _gen, _gate| {
+        use notify::Watcher;
+        let state = app.state::<WatcherState>();
+        let context = app.state::<vault_context::VaultContext>();
+        let (vault, generation, index_changes) = {
+            let active = context.conn.lock_or_recover();
+            let active = active.as_ref().ok_or("No vault open")?;
+            (
+                active.root.clone(),
+                active.generation,
+                Arc::clone(&active.index_changes),
+            )
+        };
+        state
+            .self_writes
+            .active_generation
+            .store(generation, Ordering::Release);
+        let own_writes = Arc::clone(&state.self_writes.own_writes);
+        let active_generation = Arc::clone(&state.self_writes.active_generation);
+        let batch = Arc::clone(&state.batch);
+        let app_handle = app.clone();
+        let watched_vault = vault.clone();
 
-    let mut watcher = notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
-        if active_generation.load(Ordering::Acquire) != generation {
-            return;
-        }
+        let mut watcher = notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
+            if active_generation.load(Ordering::Acquire) != generation {
+                return;
+            }
 
-        // Synchronisation hears about every change in the vault: also the ones Amby made itself
-        // (the self-write records below only keep the renderer from reloading its own saves) and
-        // the documented files in `.amby/` (docs/sync-plan.md, Р4, Р10).
-        crate::sync::notify_watch_event(&app_handle, &watched_vault, &res);
-        if watcher::workspace_config_changed(&res, &watched_vault, &own_writes, generation) {
-            watcher::emit_workspace_config_changed(&app_handle, generation);
-        }
-        let changes = watcher::queue_external_changes(
-            res,
-            &watched_vault,
-            &own_writes,
-            generation,
-            &index_changes,
-        );
-        // All renderer notifications, including database and project invalidation,
-        // are released together after a sync batch is complete.
-        for change in batch.push(changes) {
-            watcher::emit_external_change(&app_handle, &watched_vault, generation, change);
-        }
+            // Synchronisation hears about every change in the vault: also the ones Amby made itself
+            // (the self-write records below only keep the renderer from reloading its own saves) and
+            // the documented files in `.amby/` (docs/sync-plan.md, Р4, Р10).
+            crate::sync::notify_watch_event(&app_handle, &watched_vault, &res);
+            if watcher::workspace_config_changed(&res, &watched_vault, &own_writes, generation) {
+                watcher::emit_workspace_config_changed(&app_handle, generation);
+            }
+            let changes = watcher::queue_external_changes(
+                res,
+                &watched_vault,
+                &own_writes,
+                generation,
+                &index_changes,
+            );
+            // All renderer notifications, including database and project invalidation,
+            // are released together after a sync batch is complete.
+            for change in batch.push(changes) {
+                watcher::emit_external_change(&app_handle, &watched_vault, generation, change);
+            }
+        })
+        .map_err(|e| e.to_string())?;
+
+        watcher
+            .watch(&vault, notify::RecursiveMode::Recursive)
+            .map_err(|error| {
+                state
+                    .self_writes
+                    .active_generation
+                    .store(0, Ordering::Release);
+                error.to_string()
+            })?;
+
+        *state.watcher.lock_or_recover() = Some(watcher);
+        context.set_watcher_identity(Some(generation))?;
+        crate::sync::activate_for_open_vault(app, vault);
+        Ok(())
     })
-    .map_err(|e| e.to_string())?;
-
-    watcher
-        .watch(&vault, notify::RecursiveMode::Recursive)
-        .map_err(|error| {
-            state
-                .self_writes
-                .active_generation
-                .store(0, Ordering::Release);
-            error.to_string()
-        })?;
-
-    *state.watcher.lock_or_recover() = Some(watcher);
-    context.set_watcher_identity(Some(generation))?;
-    crate::sync::activate_for_open_vault(&app, vault);
-    Ok(())
+    .await
 }
 
 #[tauri::command]
 #[specta::specta]
-pub fn stop_vault_watcher(
-    app: tauri::AppHandle,
-    state: tauri::State<'_, WatcherState>,
-    context: tauri::State<'_, vault_context::VaultContext>,
-) -> Result<(), StorageError> {
-    crate::sync::deactivate_for_closed_vault(&app);
-    *state.watcher.lock_or_recover() = None;
-    state
-        .self_writes
-        .active_generation
-        .store(0, Ordering::Release);
-    context.set_watcher_identity(None)?;
-    Ok(())
+pub async fn stop_vault_watcher(app: tauri::AppHandle) -> Result<(), StorageError> {
+    super::mutation_queue::vault_mutation_storage(app, move |app, _gen, _gate| {
+        let state = app.state::<WatcherState>();
+        let context = app.state::<vault_context::VaultContext>();
+        crate::sync::deactivate_for_closed_vault(app);
+        *state.watcher.lock_or_recover() = None;
+        state
+            .self_writes
+            .active_generation
+            .store(0, Ordering::Release);
+        context.set_watcher_identity(None)?;
+        Ok(())
+    })
+    .await
 }
 
 #[cfg(test)]

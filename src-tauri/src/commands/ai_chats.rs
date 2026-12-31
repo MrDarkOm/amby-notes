@@ -5,30 +5,44 @@ use crate::vault_context::VaultContext;
 
 #[tauri::command]
 #[specta::specta]
-pub fn ai_search_consent(
-    context: tauri::State<'_, VaultContext>,
+pub async fn ai_search_consent(
+    app: tauri::AppHandle,
     generation: u64,
     config: crate::ai::AiConfig,
 ) -> Result<String, StorageError> {
-    let active = context.conn.lock().map_err(|_| unavailable())?;
-    Ok(crate::ai::consent::status(active_root(&active, generation)?, &config)?.to_owned())
+    super::blocking_storage(move || {
+        use tauri::Manager;
+        let context = app.state::<VaultContext>();
+        let active = context.conn.lock().map_err(|_| unavailable())?;
+        Ok(crate::ai::consent::status(active_root(&active, generation)?, &config)?.to_owned())
+    })
+    .await
 }
 
 #[tauri::command]
 #[specta::specta]
-pub fn ai_set_search_consent(
-    context: tauri::State<'_, VaultContext>,
+pub async fn ai_set_search_consent(
+    app: tauri::AppHandle,
     generation: u64,
     config: crate::ai::AiConfig,
     allowed: bool,
 ) -> Result<(), StorageError> {
-    let _gate = context.mutation_gate.lock().map_err(|_| unavailable())?;
-    let active = context.conn.lock().map_err(|_| unavailable())?;
-    Ok(crate::ai::consent::decide(
-        active_root(&active, generation)?,
-        &config,
-        allowed,
-    )?)
+    super::mutation_queue::vault_mutation(
+        app,
+        StorageError::from,
+        |_| AiStoreError::VaultChanged.into(),
+        move |app, _gen, _gate| {
+            use tauri::Manager;
+            let context = app.state::<VaultContext>();
+            let active = context.conn.lock().map_err(|_| unavailable())?;
+            Ok(crate::ai::consent::decide(
+                active_root(&active, generation)?,
+                &config,
+                allowed,
+            )?)
+        },
+    )
+    .await
 }
 
 fn unavailable() -> StorageError {
@@ -48,55 +62,83 @@ fn active_root(
 
 #[tauri::command]
 #[specta::specta]
-pub fn ai_list_chats(
-    context: tauri::State<'_, VaultContext>,
+pub async fn ai_list_chats(
+    app: tauri::AppHandle,
     generation: u64,
 ) -> Result<Vec<ChatEntry>, StorageError> {
-    let active = context.conn.lock().map_err(|_| unavailable())?;
-    Ok(chats::list(active_root(&active, generation)?)?)
+    super::blocking_storage(move || {
+        use tauri::Manager;
+        let context = app.state::<VaultContext>();
+        let active = context.conn.lock().map_err(|_| unavailable())?;
+        Ok(chats::list(active_root(&active, generation)?)?)
+    })
+    .await
 }
 
 #[tauri::command]
 #[specta::specta]
-pub fn ai_load_chat(
-    context: tauri::State<'_, VaultContext>,
+pub async fn ai_load_chat(
+    app: tauri::AppHandle,
     generation: u64,
     id: String,
 ) -> Result<LoadedChat, StorageError> {
-    let active = context.conn.lock().map_err(|_| unavailable())?;
-    Ok(chats::load(active_root(&active, generation)?, &id)?)
+    super::blocking_storage(move || {
+        use tauri::Manager;
+        let context = app.state::<VaultContext>();
+        let active = context.conn.lock().map_err(|_| unavailable())?;
+        Ok(chats::load(active_root(&active, generation)?, &id)?)
+    })
+    .await
 }
 
 #[tauri::command]
 #[specta::specta]
-pub fn ai_save_chat(
-    context: tauri::State<'_, VaultContext>,
+pub async fn ai_save_chat(
+    app: tauri::AppHandle,
     generation: u64,
     chat: Chat,
     expected_revision: Option<String>,
 ) -> Result<String, StorageError> {
-    let _gate = context.mutation_gate.lock().map_err(|_| unavailable())?;
-    let active = context.conn.lock().map_err(|_| unavailable())?;
-    Ok(chats::save(
-        active_root(&active, generation)?,
-        &chat,
-        expected_revision.as_deref(),
-    )?)
+    super::mutation_queue::vault_mutation(
+        app,
+        StorageError::from,
+        |_| AiStoreError::VaultChanged.into(),
+        move |app, _gen, _gate| {
+            use tauri::Manager;
+            let context = app.state::<VaultContext>();
+            let active = context.conn.lock().map_err(|_| unavailable())?;
+            Ok(chats::save(
+                active_root(&active, generation)?,
+                &chat,
+                expected_revision.as_deref(),
+            )?)
+        },
+    )
+    .await
 }
 
 #[tauri::command]
 #[specta::specta]
-pub fn ai_trash_chat(
-    context: tauri::State<'_, VaultContext>,
+pub async fn ai_trash_chat(
+    app: tauri::AppHandle,
     generation: u64,
     id: String,
     expected_revision: String,
 ) -> Result<(), StorageError> {
-    let _gate = context.mutation_gate.lock().map_err(|_| unavailable())?;
-    let active = context.conn.lock().map_err(|_| unavailable())?;
-    Ok(chats::trash(
-        active_root(&active, generation)?,
-        &id,
-        &expected_revision,
-    )?)
+    super::mutation_queue::vault_mutation(
+        app,
+        StorageError::from,
+        |_| AiStoreError::VaultChanged.into(),
+        move |app, _gen, _gate| {
+            use tauri::Manager;
+            let context = app.state::<VaultContext>();
+            let active = context.conn.lock().map_err(|_| unavailable())?;
+            Ok(chats::trash(
+                active_root(&active, generation)?,
+                &id,
+                &expected_revision,
+            )?)
+        },
+    )
+    .await
 }

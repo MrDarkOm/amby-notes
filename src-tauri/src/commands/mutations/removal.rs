@@ -19,18 +19,23 @@ use std::path::{Path, PathBuf};
 
 #[tauri::command]
 #[specta::specta]
-pub fn delete_item(
+pub async fn delete_item(
     app: tauri::AppHandle,
-    db: tauri::State<'_, VaultContext>,
-    runtime: tauri::State<'_, DatabaseRuntimeState>,
-    watcher_state: tauri::State<'_, WatcherState>,
     path: String,
     mode: recycle_bin::DeleteMode,
 ) -> Result<MutationOutcome, StorageError> {
-    let outcome = delete_item_inner(&db, &watcher_state, Some(&runtime), path, mode)?;
-    notify_structural_mutation(&app, &db, &outcome);
-    notify_project_removal(&app, &db, &outcome);
-    Ok(outcome)
+    crate::commands::mutation_queue::vault_mutation_storage(app, move |app, _gen, gate| {
+        use tauri::Manager;
+        let db = app.state::<VaultContext>();
+        let runtime = app.state::<DatabaseRuntimeState>();
+        let watcher_state = app.state::<WatcherState>();
+        let outcome = delete_item_locked(&db, &watcher_state, Some(&runtime), path, mode)?;
+        drop(gate);
+        notify_structural_mutation(app, &db, &outcome);
+        notify_project_removal(app, &db, &outcome);
+        Ok(outcome)
+    })
+    .await
 }
 
 fn removal_scope(vault: &Path, path: &Path) -> Result<recycle_bin::TrashScope, String> {
@@ -229,6 +234,7 @@ impl Removal {
 }
 
 /// The body of `delete_item` without the Tauri state wrappers (see `rename_item_inner`).
+#[cfg(test)]
 pub(crate) fn delete_item_inner(
     db: &VaultContext,
     watcher_state: &WatcherState,
@@ -290,21 +296,27 @@ pub(crate) fn delete_item_locked(
 
 #[tauri::command]
 #[specta::specta]
-pub fn archive_item(
+pub async fn archive_item(
     app: tauri::AppHandle,
-    db: tauri::State<'_, VaultContext>,
-    runtime: tauri::State<'_, DatabaseRuntimeState>,
-    watcher_state: tauri::State<'_, WatcherState>,
     path: String,
 ) -> Result<MutationOutcome, StorageError> {
-    let outcome = archive_item_inner(&db, &watcher_state, Some(&runtime), path)?;
-    notify_structural_mutation(&app, &db, &outcome);
-    notify_project_removal(&app, &db, &outcome);
-    Ok(outcome)
+    crate::commands::mutation_queue::vault_mutation_storage(app, move |app, _gen, gate| {
+        use tauri::Manager;
+        let db = app.state::<VaultContext>();
+        let runtime = app.state::<DatabaseRuntimeState>();
+        let watcher_state = app.state::<WatcherState>();
+        let outcome = archive_item_locked(&db, &watcher_state, Some(&runtime), &path)?.outcome;
+        drop(gate);
+        notify_structural_mutation(app, &db, &outcome);
+        notify_project_removal(app, &db, &outcome);
+        Ok(outcome)
+    })
+    .await
 }
 
 /// The body of `archive_item` without the Tauri state wrappers (see `delete_item_inner`): «В архив»
 /// (docs/sync-plan.md, К1).
+#[cfg(test)]
 pub(crate) fn archive_item_inner(
     db: &VaultContext,
     watcher_state: &WatcherState,

@@ -100,6 +100,8 @@
 
 ## Fixes
 
+- **Ordered background writes and vault-switch safety** — All vault-mutating desktop commands running on the blocking pool now share one FIFO ordering queue with vault open/switch transitions and capture the active vault generation at invocation time, refusing with a stale-generation error if the vault switches or closes while a write is queued. Watcher stop/start and database module toggles also serialize transitions on the frontend.
+
 - **Old drafts no longer offered** — After keeping your version in a conflict or restoring a deleted note, the outdated recovery draft is removed.
 
 - **Outside changes in order** — Changes made by other programs are now applied one batch after another.

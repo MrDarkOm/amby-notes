@@ -71,6 +71,28 @@ pub(crate) fn rebuild_after_index_sync(
     rebuild_indexed(conn, vault)
 }
 
+/// Prepared full-vault database projection built without holding the SQLite connection lock.
+pub(crate) use rebuild::PreparedDatabaseProjection;
+
+/// Walk disk, read manifests, parse record shards/views/templates and compute the source stamp
+/// without touching SQLite. Pass `indexed` when the note index was just refreshed to avoid
+/// re-reading non-database notes.
+pub(crate) fn prepare_database_projection(
+    vault: &Path,
+    indexed: Option<&HashMap<String, crate::index::KnownNote>>,
+) -> Result<PreparedDatabaseProjection, Refusal> {
+    prepare_projection(vault, indexed)
+}
+
+/// Publish a [`PreparedDatabaseProjection`] in a single SQLite transaction without doing any
+/// vault filesystem I/O while the connection is locked.
+pub(crate) fn publish_prepared_database_projection(
+    conn: &Connection,
+    prepared: PreparedDatabaseProjection,
+) -> Result<ProjectionReport, Refusal> {
+    publish_prepared(conn, prepared)
+}
+
 /// Rebuild only the databases in `changed` and the databases tied to them by relations
 /// (a rollup reads the related database), keeping every other database's published rows.
 /// Whenever that cannot be proven safe (a frozen database, a database added or removed, a

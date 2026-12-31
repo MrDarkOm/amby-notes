@@ -21,6 +21,13 @@ import {
 import type { VaultSwitchRef } from "./load-vault"
 import type { UseVaultDataOptions } from "../use-vault-data"
 
+/** Serializes process-wide watcher stop/start transitions so a vault switch cannot interleave them. */
+let watcherLifecycleQueue: Promise<unknown> = Promise.resolve()
+
+function enqueueWatcherLifecycle(step: () => Promise<unknown>): void {
+  watcherLifecycleQueue = watcherLifecycleQueue.then(step, step)
+}
+
 /** Owns the Rust file watcher and applies what it, and other writers, report. */
 export function useVaultWatcher({
   vault,
@@ -47,12 +54,16 @@ export function useVaultWatcher({
   // detached note windows subscribe to the same emitted events below.
   React.useEffect(() => {
     if (!vault || !ownsWatcher) return
-    void startVaultWatcher(vault).catch((error) =>
-      logger.warn("watcher.start_failed", { errorType: errorType(error) }),
+    enqueueWatcherLifecycle(() =>
+      startVaultWatcher(vault).catch((error) =>
+        logger.warn("watcher.start_failed", { errorType: errorType(error) }),
+      ),
     )
     return () => {
-      void stopVaultWatcher().catch((error) =>
-        logger.warn("watcher.stop_failed", { errorType: errorType(error) }),
+      enqueueWatcherLifecycle(() =>
+        stopVaultWatcher().catch((error) =>
+          logger.warn("watcher.stop_failed", { errorType: errorType(error) }),
+        ),
       )
     }
   }, [ownsWatcher, vault])

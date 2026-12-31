@@ -13,7 +13,6 @@ use serde::Serialize;
 
 use crate::bundle::MAX_ATTACHMENT_FILE_SIZE;
 use crate::frontmatter::{self, AtomicCreateError};
-use crate::lock_util::LockExt;
 use crate::paths;
 use crate::vault_context::VaultContext;
 
@@ -39,34 +38,38 @@ pub struct ImportSkipped {
 
 #[tauri::command]
 #[specta::specta]
-pub fn import_files(
-    context: tauri::State<'_, VaultContext>,
-    grants: tauri::State<'_, crate::path_grants::PathGrants>,
+pub async fn import_files(
+    app: tauri::AppHandle,
     target_dir: Option<String>,
     sources: Vec<String>,
 ) -> Result<ImportFilesResult, StorageError> {
-    let _mutation_guard = context.mutation_gate.lock_or_recover();
-    let vault = context.root()?;
-    // IPC-03: the webview names the sources, but only what the person dropped is copied.
-    if sources
-        .iter()
-        .any(|source| !grants.source_granted(Path::new(source)))
-    {
-        return Err(crate::path_grants::ERR_PATH_NOT_GRANTED.into());
-    }
-    let dir = match target_dir {
-        Some(path) => paths::guard(&context, &path)?,
-        None => vault.clone(),
-    };
-    if !dir.is_dir() {
-        return Err(format!("Not a folder: {}", dir.display()).into());
-    }
-    // The tree never shows `.amby`, `.obsidian` and the like, so nothing may be dropped there.
-    if is_hidden_inside(&vault, &dir) {
-        return Err("The target folder is not part of the notes".into());
-    }
-    let sources: Vec<PathBuf> = sources.into_iter().map(PathBuf::from).collect();
-    Ok(import_into(&vault, &dir, &sources))
+    super::mutation_queue::vault_mutation_storage(app, move |app, _gen, _gate| {
+        use tauri::Manager;
+        let context = app.state::<VaultContext>();
+        let grants = app.state::<crate::path_grants::PathGrants>();
+        let vault = context.root()?;
+        // IPC-03: the webview names the sources, but only what the person dropped is copied.
+        if sources
+            .iter()
+            .any(|source| !grants.source_granted(Path::new(source)))
+        {
+            return Err(crate::path_grants::ERR_PATH_NOT_GRANTED.into());
+        }
+        let dir = match target_dir {
+            Some(path) => paths::guard(&context, &path)?,
+            None => vault.clone(),
+        };
+        if !dir.is_dir() {
+            return Err(format!("Not a folder: {}", dir.display()).into());
+        }
+        // The tree never shows `.amby`, `.obsidian` and the like, so nothing may be dropped there.
+        if is_hidden_inside(&vault, &dir) {
+            return Err("The target folder is not part of the notes".into());
+        }
+        let sources: Vec<PathBuf> = sources.into_iter().map(PathBuf::from).collect();
+        Ok(import_into(&vault, &dir, &sources))
+    })
+    .await
 }
 
 fn is_hidden_inside(vault: &Path, dir: &Path) -> bool {

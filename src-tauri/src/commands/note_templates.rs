@@ -12,9 +12,10 @@ use amby_core::vault_tools::modules::{Module, Modules};
 use serde::Serialize;
 
 use super::mutations::{
-    create_note_with_body, mutation_paths, notify_structural_mutation, tree_patch_for,
+    create_note_with_body_locked, mutation_paths, notify_structural_mutation, tree_patch_for,
 };
 use crate::bundle::path_string;
+#[cfg(test)]
 use crate::lock_util::LockExt;
 use crate::model::MutationOutcome;
 use crate::storage_error::{StorageError, StorageErrorCode};
@@ -60,24 +61,32 @@ fn rendered(
 
 #[tauri::command]
 #[specta::specta]
-pub fn list_note_templates(
-    db: tauri::State<'_, VaultContext>,
-) -> Result<Vec<NoteTemplate>, StorageError> {
-    let root = db.root()?;
-    let settings = settings(&root, Module::Templates)?;
-    note_templates::list(&root, &settings.templates_folder).map_err(refused)
+pub async fn list_note_templates(app: tauri::AppHandle) -> Result<Vec<NoteTemplate>, StorageError> {
+    super::blocking_storage(move || {
+        use tauri::Manager;
+        let db = app.state::<VaultContext>();
+        let root = db.root()?;
+        let settings = settings(&root, Module::Templates)?;
+        note_templates::list(&root, &settings.templates_folder).map_err(refused)
+    })
+    .await
 }
 
 /// A template's text for a page of an open note: filled in like a new note, without the
 /// template's properties. Nothing is written; the editor adds the page.
 #[tauri::command]
 #[specta::specta]
-pub fn read_note_template(
-    db: tauri::State<'_, VaultContext>,
+pub async fn read_note_template(
+    app: tauri::AppHandle,
     template: String,
     title: String,
 ) -> Result<String, StorageError> {
-    read_template_inner(&db, &template, &title, &Moment::now())
+    super::blocking_storage(move || {
+        use tauri::Manager;
+        let db = app.state::<VaultContext>();
+        read_template_inner(&db, &template, &title, &Moment::now())
+    })
+    .await
 }
 
 pub(crate) fn read_template_inner(
@@ -95,20 +104,38 @@ pub(crate) fn read_template_inner(
 
 #[tauri::command]
 #[specta::specta]
-pub fn create_note_from_template(
+pub async fn create_note_from_template(
     app: tauri::AppHandle,
-    db: tauri::State<'_, VaultContext>,
-    watcher_state: tauri::State<'_, WatcherState>,
     parent_path: String,
     name: String,
     template: String,
 ) -> Result<MutationOutcome, StorageError> {
-    let outcome = create_from_template_inner(&db, &watcher_state, parent_path, name, &template)?;
-    notify_structural_mutation(&app, &db, &outcome);
-    Ok(outcome)
+    super::mutation_queue::vault_mutation_storage(app, move |app, _gen, gate| {
+        use tauri::Manager;
+        let db = app.state::<VaultContext>();
+        let watcher_state = app.state::<WatcherState>();
+        let outcome =
+            create_from_template_locked(&db, &watcher_state, parent_path, name, &template)?;
+        drop(gate);
+        notify_structural_mutation(app, &db, &outcome);
+        Ok(outcome)
+    })
+    .await
 }
 
+#[cfg(test)]
 pub(crate) fn create_from_template_inner(
+    db: &VaultContext,
+    watcher_state: &WatcherState,
+    parent_path: String,
+    name: String,
+    template: &str,
+) -> Result<MutationOutcome, StorageError> {
+    let _mutation_guard = db.mutation_gate.lock_or_recover();
+    create_from_template_locked(db, watcher_state, parent_path, name, template)
+}
+
+fn create_from_template_locked(
     db: &VaultContext,
     watcher_state: &WatcherState,
     parent_path: String,
@@ -118,38 +145,28 @@ pub(crate) fn create_from_template_inner(
     let root = db.root()?;
     let settings = settings(&root, Module::Templates)?;
     let body = rendered(&root, &settings, template, name.trim(), &Moment::now())?;
-    create_note_with_body(db, watcher_state, parent_path, name, Some(&body))
+    create_note_with_body_locked(db, watcher_state, parent_path, name, Some(&body))
 }
 
 #[tauri::command]
 #[specta::specta]
-pub fn open_daily_note(
-    app: tauri::AppHandle,
-    db: tauri::State<'_, VaultContext>,
-    watcher_state: tauri::State<'_, WatcherState>,
-) -> Result<DailyNoteOutcome, StorageError> {
-    let (outcome, new_folder) = open_daily_inner(&db, &watcher_state, &Moment::now())?;
-    if let Some(folder) = new_folder {
-        watcher::notify_published_files(&app, &db.root()?, db.generation()?, &[folder], None);
-    }
-    if let Some(mutation) = &outcome.mutation {
-        notify_structural_mutation(&app, &db, mutation);
-    }
-    Ok(outcome)
-}
-
-/// A note in a module's folder (vault-relative, empty for the root), made with the folder when
-/// it is missing. Returns the creation and the highest folder it had to make.
-pub(super) fn create_in_folder(
-    db: &VaultContext,
-    watcher_state: &WatcherState,
-    root: &Path,
-    relative: &str,
-    name: String,
-    body: &str,
-) -> Result<(MutationOutcome, Option<std::path::PathBuf>), StorageError> {
-    let _mutation_guard = db.mutation_gate.lock_or_recover();
-    create_in_folder_locked(db, watcher_state, root, relative, name, body)
+pub async fn open_daily_note(app: tauri::AppHandle) -> Result<DailyNoteOutcome, StorageError> {
+    super::mutation_queue::vault_mutation_storage(app, move |app, generation, gate| {
+        use tauri::Manager;
+        let db = app.state::<VaultContext>();
+        let watcher_state = app.state::<WatcherState>();
+        let (outcome, new_folder) = open_daily_locked(&db, &watcher_state, &Moment::now())?;
+        let root = db.root()?;
+        drop(gate);
+        if let Some(folder) = new_folder {
+            watcher::notify_published_files(app, &root, generation, &[folder], None);
+        }
+        if let Some(mutation) = &outcome.mutation {
+            notify_structural_mutation(app, &db, mutation);
+        }
+        Ok(outcome)
+    })
+    .await
 }
 
 /// Caller holds the vault mutation gate.
@@ -214,29 +231,45 @@ const NEW_TEMPLATE_BODY: &str = "# {{title}}\n\n{{date}}\n";
 
 #[tauri::command]
 #[specta::specta]
-pub fn create_note_template(
+pub async fn create_note_template(
     app: tauri::AppHandle,
-    db: tauri::State<'_, VaultContext>,
-    watcher_state: tauri::State<'_, WatcherState>,
     name: String,
 ) -> Result<MutationOutcome, StorageError> {
-    let (outcome, new_folder) = create_template_inner(&db, &watcher_state, name)?;
-    if let Some(folder) = new_folder {
-        watcher::notify_published_files(&app, &db.root()?, db.generation()?, &[folder], None);
-    }
-    notify_structural_mutation(&app, &db, &outcome);
-    Ok(outcome)
+    super::mutation_queue::vault_mutation_storage(app, move |app, generation, gate| {
+        use tauri::Manager;
+        let db = app.state::<VaultContext>();
+        let watcher_state = app.state::<WatcherState>();
+        let (outcome, new_folder) = create_template_locked(&db, &watcher_state, name)?;
+        let root = db.root()?;
+        drop(gate);
+        if let Some(folder) = new_folder {
+            watcher::notify_published_files(app, &root, generation, &[folder], None);
+        }
+        notify_structural_mutation(app, &db, &outcome);
+        Ok(outcome)
+    })
+    .await
 }
 
 /// A new template in the templates folder (made when missing); an existing one is never replaced.
+#[cfg(test)]
 pub(crate) fn create_template_inner(
+    db: &VaultContext,
+    watcher_state: &WatcherState,
+    name: String,
+) -> Result<(MutationOutcome, Option<std::path::PathBuf>), StorageError> {
+    let _mutation_guard = db.mutation_gate.lock_or_recover();
+    create_template_locked(db, watcher_state, name)
+}
+
+fn create_template_locked(
     db: &VaultContext,
     watcher_state: &WatcherState,
     name: String,
 ) -> Result<(MutationOutcome, Option<std::path::PathBuf>), StorageError> {
     let root = db.root()?;
     let settings = settings(&root, Module::Templates)?;
-    create_in_folder(
+    create_in_folder_locked(
         db,
         watcher_state,
         &root,
@@ -247,7 +280,17 @@ pub(crate) fn create_template_inner(
 }
 
 /// Today's note, created (with its folder) when missing. Also returns a folder it had to make.
+#[cfg(test)]
 pub(crate) fn open_daily_inner(
+    db: &VaultContext,
+    watcher_state: &WatcherState,
+    moment: &Moment,
+) -> Result<(DailyNoteOutcome, Option<std::path::PathBuf>), StorageError> {
+    let _mutation_guard = db.mutation_gate.lock_or_recover();
+    open_daily_locked(db, watcher_state, moment)
+}
+
+fn open_daily_locked(
     db: &VaultContext,
     watcher_state: &WatcherState,
     moment: &Moment,
@@ -268,7 +311,7 @@ pub(crate) fn open_daily_inner(
         Some(template) => rendered(&root, &settings, template, &moment.date, moment)?,
         None => String::new(),
     };
-    let (mutation, new_folder) = create_in_folder(
+    let (mutation, new_folder) = create_in_folder_locked(
         db,
         watcher_state,
         &root,

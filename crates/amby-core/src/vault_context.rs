@@ -5,6 +5,7 @@ use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::ops::Deref;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 
 use rusqlite::Connection;
@@ -170,6 +171,12 @@ pub struct VaultContext {
     /// Serializes filesystem mutations and vault activation without keeping
     /// the SQLite connection mutex across the disk-heavy phase.
     pub mutation_gate: Mutex<()>,
+    /// Lock-free mirror of `ActiveVault::generation` (`0` when no vault is open).
+    /// Updated only while holding `conn` in `commit_activation_locked` and `close_under_gate`.
+    active_generation: AtomicU64,
+    /// Highest generation ever committed on this context, so closing and reopening a vault
+    /// never reuses a prior generation number.
+    last_committed_generation: AtomicU64,
     // The active vault and in-flight work own their reservations. Keep only
     // weak references here so a reactivation can reuse a reservation while
     // other work finishes, without keeping inactive vaults locked.
@@ -219,6 +226,15 @@ impl VaultContext {
             .as_ref()
             .map(|active| active.generation)
             .ok_or(NoVaultOpen)
+    }
+
+    /// Lock-free read of the currently active vault generation (`None` when no vault is open).
+    /// Safe to call from the UI/event-loop thread before spawning blocking work.
+    pub fn generation_fast(&self) -> Option<u64> {
+        match self.active_generation.load(Ordering::Acquire) {
+            0 => None,
+            generation => Some(generation),
+        }
     }
 
     pub fn root(&self) -> Result<PathBuf, NoVaultOpen> {
@@ -329,10 +345,12 @@ impl VaultContext {
         after_commit: impl FnOnce(&ActiveVault) -> Result<(), String>,
     ) -> Result<(vault_index::LoadVaultResult, u64), IndexError> {
         let mut active = self.conn.lock_or_recover();
-        let generation = active
-            .as_ref()
-            .map(|current| current.generation.saturating_add(1))
-            .unwrap_or(1);
+        let current = active.as_ref().map_or(0, |current| current.generation);
+        let floor = self
+            .last_committed_generation
+            .load(Ordering::Acquire)
+            .max(current);
+        let generation = floor.saturating_add(1);
         let previous = active.take();
         *active = Some(ActiveVault {
             root: prepared.root,
@@ -346,6 +364,9 @@ impl VaultContext {
             *active = previous;
             return Err(error.into());
         }
+        self.last_committed_generation
+            .store(generation, Ordering::Release);
+        self.active_generation.store(generation, Ordering::Release);
         Ok((prepared.loaded, generation))
     }
 
@@ -402,10 +423,185 @@ impl VaultContext {
     /// Closes the active vault and drops its desktop lease while the caller already holds
     /// `mutation_gate`, so no window or CLI write can run between the final flush and close.
     pub fn close_under_gate(&self, _gate: &std::sync::MutexGuard<'_, ()>) -> Option<PathBuf> {
-        let previous = self.conn.lock_or_recover().take().map(|active| active.root);
+        let mut active = self.conn.lock_or_recover();
+        let previous = active.take().map(|active| active.root);
+        self.active_generation.store(0, Ordering::Release);
+        drop(active);
         *self.active_desktop_lease.lock_or_recover() = None;
         previous
     }
+
+    /// Reindex the open vault while the caller holds `mutation_gate`.
+    pub fn reindex_under_gate(
+        &self,
+        gate: &std::sync::MutexGuard<'_, ()>,
+    ) -> Result<vault_index::LoadVaultResult, IndexError> {
+        self.reindex_under_gate_with_hooks(gate, &mut |_| {})
+    }
+
+    /// Reindex with a test hook invoked during disk-prepare phases so concurrency tests can assert
+    /// that `conn` is unlocked while `mutation_gate` stays held.
+    ///
+    /// Safety: the caller holds `mutation_gate` across the entire reindex, so no desktop write,
+    /// vault switch, close, or CLI mutation can interleave between preparation and SQLite apply.
+    /// `index_changes` is cleared *before* scanning disk (and restored with `root` on failure), so
+    /// external editor or encrypted sync changes arriving during the scan remain pending for the
+    /// next refresh. `conn` is locked only for short SQLite reads/transactions so concurrent read
+    /// commands do not wait behind disk walking, Markdown parsing, tree building, or database
+    /// shard discovery.
+    pub(crate) fn reindex_under_gate_with_hooks(
+        &self,
+        _gate: &std::sync::MutexGuard<'_, ()>,
+        on_phase: &mut dyn FnMut(ReindexPhase),
+    ) -> Result<vault_index::LoadVaultResult, IndexError> {
+        // Phase 1 (short conn lock): snapshot active root/generation/db_by_id and clear pending
+        // watcher queue before scanning disk so later external/sync events are preserved.
+        let (root, generation, index_changes, db_by_id) = {
+            let guard = self.conn.lock_or_recover();
+            let active = guard
+                .as_ref()
+                .ok_or_else(|| IndexError::from("No vault open".to_owned()))?;
+            let db_by_id = vault_index::db_snapshot(&active.connection)?.0;
+            active.index_changes.lock_or_recover().clear();
+            (
+                active.root.clone(),
+                active.generation,
+                Arc::clone(&active.index_changes),
+                db_by_id,
+            )
+        };
+
+        // Phase 2 (unlocked): walk disk, read and parse notes in parallel, assign missing IDs,
+        // compute tags/links/searchable text, and detect moves without holding `conn`.
+        let prepared_sync = match crate::index::prepare_full_sync(&root, &db_by_id) {
+            Ok(prepared) => prepared,
+            Err(error) => {
+                index_changes.lock_or_recover().insert(root);
+                return Err(error);
+            }
+        };
+        on_phase(ReindexPhase::DiskScan);
+
+        // Phase 3 (short conn lock): apply prepared note rows in one SQLite transaction and read
+        // back the indexed note list for tree building and database discovery.
+        let (sync, notes, indexed) = {
+            let guard = self.conn.lock_or_recover();
+            let active = guard
+                .as_ref()
+                .ok_or_else(|| IndexError::from("No vault open".to_owned()))?;
+            if active.generation != generation {
+                return Err(IndexError::from(
+                    "Vault changed while reindexing".to_owned(),
+                ));
+            }
+            let sync = match crate::index::apply_prepared_sync(
+                &active.connection,
+                &active.root,
+                prepared_sync,
+            ) {
+                Ok(sync) => sync,
+                Err(error) => {
+                    index_changes.lock_or_recover().insert(root);
+                    return Err(error);
+                }
+            };
+            let notes = vault_index::list_notes(&active.connection, &active.root)?;
+            let indexed = crate::index::indexed_notes(&active.connection)?;
+            (sync, notes, indexed)
+        };
+
+        // Phase 4 (unlocked): build sidebar tree, prepare property cache rows, and discover/parse
+        // database manifests, shards, views and templates without holding `conn`.
+        on_phase(ReindexPhase::TreeAndProjectionPrepare);
+        let tree = crate::vault::tree::build_tree(&root, &notes)?;
+        let prepared_props = property_groups::prepare_cache_any(&root, &notes);
+        let prepared_db =
+            crate::database::projection::prepare_database_projection(&root, Some(&indexed));
+
+        // Phase 5 (short conn lock): publish pre-parsed property cache and database projection.
+        {
+            let guard = self.conn.lock_or_recover();
+            let active = guard
+                .as_ref()
+                .ok_or_else(|| IndexError::from("No vault open".to_owned()))?;
+            if active.generation != generation {
+                return Err(IndexError::from(
+                    "Vault changed while reindexing".to_owned(),
+                ));
+            }
+            if let Ok(prepared_props) = prepared_props {
+                let _ = property_groups::apply_prepared_cache(&active.connection, prepared_props);
+            }
+            if let Ok(prepared_db) = prepared_db {
+                let _ = crate::database::projection::publish_prepared_database_projection(
+                    &active.connection,
+                    prepared_db,
+                );
+            }
+        }
+
+        Ok(vault_index::LoadVaultResult {
+            generation,
+            vault_path: vault_index::path_string(&root),
+            tree,
+            notes,
+            sync,
+        })
+    }
+
+    /// Rebuild the database projection while the caller holds `mutation_gate`.
+    pub fn rebuild_database_projection_under_gate(
+        &self,
+        gate: &std::sync::MutexGuard<'_, ()>,
+    ) -> Result<crate::database::projection::ProjectionReport, crate::database::failure::Refusal>
+    {
+        self.rebuild_database_projection_under_gate_with_hook(gate, &mut || {})
+    }
+
+    pub(crate) fn rebuild_database_projection_under_gate_with_hook(
+        &self,
+        _gate: &std::sync::MutexGuard<'_, ()>,
+        on_prepare: &mut dyn FnMut(),
+    ) -> Result<crate::database::projection::ProjectionReport, crate::database::failure::Refusal>
+    {
+        // Reconcile pending note-index watcher changes first, then release `conn` before walking
+        // database containers and parsing shards/views/templates on disk.
+        let (root, generation, indexed) = {
+            let guard = self.conn.lock_or_recover();
+            let active = guard.as_ref().ok_or_else(|| {
+                crate::database::failure::Refusal::from(IndexError::from(
+                    "No vault open".to_owned(),
+                ))
+            })?;
+            active.refresh_pending_index()?;
+            let indexed = crate::index::indexed_notes(&active.connection)?;
+            (active.root.clone(), active.generation, indexed)
+        };
+
+        on_prepare();
+        let prepared =
+            crate::database::projection::prepare_database_projection(&root, Some(&indexed))?;
+
+        let guard = self.conn.lock_or_recover();
+        let active = guard.as_ref().ok_or_else(|| {
+            crate::database::failure::Refusal::from(IndexError::from("No vault open".to_owned()))
+        })?;
+        if active.generation != generation {
+            return Err(crate::database::failure::Refusal::from(IndexError::from(
+                "Vault changed while rebuilding projection".to_owned(),
+            )));
+        }
+        crate::database::projection::publish_prepared_database_projection(
+            &active.connection,
+            prepared,
+        )
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ReindexPhase {
+    DiskScan,
+    TreeAndProjectionPrepare,
 }
 
 /// Repair interrupted vault operations before opening or rebuilding the index.
@@ -941,5 +1137,315 @@ mod tests {
         drop(in_flight);
         assert!(!context.holds_desktop_lease(&second));
         assert!(crate::structural::try_lease(&second).is_ok());
+    }
+
+    #[test]
+    fn reindex_leaves_connection_unlocked_during_disk_prepare() {
+        let context = VaultContext::default();
+        let vault = temp_dir("reindex-short-lock");
+        let db_dir = vault.join("Tasks");
+        fs::create_dir_all(&db_dir).unwrap();
+        fs::write(
+            db_dir.join("Tasks.json"),
+            r#"{"format":"amby-database","formatVersion":1,"databaseId":"01J00000000000000000000091","name":"Tasks","properties":[],"viewOrder":[],"templateOrder":[]}"#,
+        )
+        .unwrap();
+        fs::write(
+            db_dir.join("Task 1.md"),
+            "---\namby-id: 01J00000000000000000000092\n---\n# Task 1\nBody\n",
+        )
+        .unwrap();
+        context
+            .activate(vault.to_str().unwrap(), |_| Ok(()), |_, _| ())
+            .unwrap();
+
+        let mut saw_disk_scan = false;
+        let mut saw_tree_prepare = false;
+        let gate = context.mutation_gate.lock_or_recover();
+        let loaded = context
+            .reindex_under_gate_with_hooks(&gate, &mut |phase| {
+                assert!(
+                    context.mutation_gate.try_lock().is_err(),
+                    "mutation_gate must stay held so writes remain serialized"
+                );
+                assert!(
+                    context.conn.try_lock().is_ok(),
+                    "conn must be free for read commands during {phase:?}"
+                );
+                match phase {
+                    ReindexPhase::DiskScan => saw_disk_scan = true,
+                    ReindexPhase::TreeAndProjectionPrepare => saw_tree_prepare = true,
+                }
+            })
+            .unwrap();
+        drop(gate);
+        assert!(saw_disk_scan && saw_tree_prepare);
+        assert_eq!(loaded.notes.len(), 2);
+        let _ = fs::remove_dir_all(vault);
+    }
+
+    #[test]
+    fn reindex_preserves_watcher_and_sync_changes_arriving_during_scan() {
+        let context = VaultContext::default();
+        let vault = temp_dir("reindex-watcher-race");
+        let note_path = vault.join("Note.md");
+        fs::write(
+            &note_path,
+            "---\namby-id: 01J00000000000000000000093\n---\n# v1\n",
+        )
+        .unwrap();
+        context
+            .activate(vault.to_str().unwrap(), |_| Ok(()), |_, _| ())
+            .unwrap();
+        let index_changes = {
+            let active = context.conn.lock_or_recover();
+            Arc::clone(&active.as_ref().unwrap().index_changes)
+        };
+        let canonical_note = note_path.canonicalize().unwrap();
+
+        let gate = context.mutation_gate.lock_or_recover();
+        context
+            .reindex_under_gate_with_hooks(&gate, &mut |phase| {
+                if phase == ReindexPhase::DiskScan {
+                    // Simulate an external editor or encrypted sync writing after the disk scan
+                    // read the old bytes and the watcher queuing the path into index_changes.
+                    fs::write(
+                        &canonical_note,
+                        "---\namby-id: 01J00000000000000000000093\n---\n# v2 from sync\n",
+                    )
+                    .unwrap();
+                    index_changes
+                        .lock_or_recover()
+                        .insert(canonical_note.clone());
+                }
+            })
+            .unwrap();
+        drop(gate);
+
+        assert!(
+            index_changes.lock_or_recover().contains(&canonical_note),
+            "watcher/sync change queued during scan must remain pending for the next refresh"
+        );
+        // Subsequent refresh_paths picks up the v2 content.
+        let mut changed = HashSet::new();
+        changed.insert(canonical_note);
+        context
+            .with_active(|active| active.refresh_paths(changed).map_err(String::from))
+            .unwrap();
+        let note = context
+            .with_active(|active| {
+                vault_index::note_by_id(active, &active.root, "01J00000000000000000000093")
+                    .map_err(String::from)
+            })
+            .unwrap();
+        assert_eq!(note.title, "v2 from sync");
+        let _ = fs::remove_dir_all(vault);
+    }
+
+    #[test]
+    fn reindex_allows_concurrent_reads_while_serializing_writes() {
+        use std::sync::Barrier;
+
+        let context = Arc::new(VaultContext::default());
+        let vault = temp_dir("reindex-concurrent");
+        let note_path = vault.join("Note.md");
+        let note_id = "01J00000000000000000000094";
+        fs::write(&note_path, format!("---\namby-id: {note_id}\n---\n# v1\n")).unwrap();
+        context
+            .activate(vault.to_str().unwrap(), |_| Ok(()), |_, _| ())
+            .unwrap();
+        let canonical_note = note_path.canonicalize().unwrap();
+
+        let in_scan = Arc::new(Barrier::new(2));
+        let release_scan = Arc::new(Barrier::new(2));
+
+        let reindex_ctx = Arc::clone(&context);
+        let in_scan_tx = Arc::clone(&in_scan);
+        let release_rx = Arc::clone(&release_scan);
+        let reindex_thread = std::thread::spawn(move || {
+            let gate = reindex_ctx.mutation_gate.lock_or_recover();
+            reindex_ctx
+                .reindex_under_gate_with_hooks(&gate, &mut |phase| {
+                    if phase == ReindexPhase::DiskScan {
+                        in_scan_tx.wait();
+                        release_rx.wait();
+                    }
+                })
+                .unwrap()
+        });
+
+        // Wait until reindex is paused inside DiskScan.
+        in_scan.wait();
+
+        // A concurrent reader must acquire `conn` immediately without waiting for reindex.
+        if context.conn.try_lock().is_err() {
+            release_scan.wait();
+            let _ = reindex_thread.join();
+            panic!("conn was still locked during reindex DiskScan; concurrent reads would block");
+        }
+        let read_title = context
+            .with_active(|active| {
+                vault_index::note_by_id(active, &active.root, note_id)
+                    .map(|note| note.title)
+                    .map_err(String::from)
+            })
+            .unwrap();
+        assert_eq!(read_title, "v1");
+
+        // A concurrent writer waiting on mutation_gate must not lose its update.
+        let writer_ctx = Arc::clone(&context);
+        let writer_note = canonical_note.clone();
+        let writer_thread = std::thread::spawn(move || {
+            let _gate = writer_ctx.mutation_gate.lock_or_recover();
+            fs::write(
+                &writer_note,
+                format!("---\namby-id: {note_id}\n---\n# v2 from writer\n"),
+            )
+            .unwrap();
+            let conn = writer_ctx.conn.lock_or_recover();
+            let active = conn.as_ref().unwrap();
+            vault_index::upsert_note_index(
+                active,
+                &active.root,
+                note_id,
+                "# v2 from writer\n",
+                &writer_note,
+            )
+            .unwrap();
+        });
+
+        release_scan.wait();
+        reindex_thread.join().unwrap();
+        writer_thread.join().unwrap();
+
+        let final_title = context
+            .with_active(|active| {
+                vault_index::note_by_id(active, &active.root, note_id)
+                    .map(|note| note.title)
+                    .map_err(String::from)
+            })
+            .unwrap();
+        assert_eq!(final_title, "v2 from writer");
+        let _ = fs::remove_dir_all(vault);
+    }
+
+    #[test]
+    fn rebuild_database_projection_leaves_connection_unlocked_during_prepare() {
+        let context = VaultContext::default();
+        let vault = temp_dir("db-proj-short-lock");
+        let db_dir = vault.join("Projects");
+        fs::create_dir_all(&db_dir).unwrap();
+        fs::write(
+            db_dir.join("Projects.json"),
+            r#"{"format":"amby-database","formatVersion":1,"databaseId":"01J00000000000000000000095","name":"Projects","properties":[],"viewOrder":[],"templateOrder":[]}"#,
+        )
+        .unwrap();
+        fs::write(
+            db_dir.join("Alpha.md"),
+            "---\namby-id: 01J00000000000000000000096\n---\n# Alpha\n",
+        )
+        .unwrap();
+        context
+            .activate(vault.to_str().unwrap(), |_| Ok(()), |_, _| ())
+            .unwrap();
+
+        let mut saw_prepare = false;
+        let gate = context.mutation_gate.lock_or_recover();
+        let report = context
+            .rebuild_database_projection_under_gate_with_hook(&gate, &mut || {
+                assert!(context.mutation_gate.try_lock().is_err());
+                assert!(
+                    context.conn.try_lock().is_ok(),
+                    "conn must be free for read commands during database projection discovery"
+                );
+                saw_prepare = true;
+            })
+            .unwrap();
+        drop(gate);
+        assert!(saw_prepare);
+        assert!(report.published);
+        let _ = fs::remove_dir_all(vault);
+    }
+
+    #[test]
+    fn reindex_under_gate_rebuilds_notes_properties_and_databases() {
+        let context = VaultContext::default();
+        let vault = temp_dir("reindex-full-parity");
+        // Add a note without an amby-id, a legacy properties.json, and a standalone database.
+        fs::write(vault.join("Fresh.md"), "# Fresh\nBody #alpha [[Note]]\n").unwrap();
+        let db_dir = vault.join("Board");
+        fs::create_dir_all(&db_dir).unwrap();
+        fs::write(
+            db_dir.join("Board.json"),
+            r#"{"format":"amby-database","formatVersion":1,"databaseId":"01J00000000000000000000097","name":"Board","properties":[],"viewOrder":[],"templateOrder":[]}"#,
+        )
+        .unwrap();
+        fs::write(
+            db_dir.join("Card.md"),
+            "---\namby-id: 01J00000000000000000000098\n---\n# Card\n",
+        )
+        .unwrap();
+        context
+            .activate(vault.to_str().unwrap(), |_| Ok(()), |_, _| ())
+            .unwrap();
+        // Add an external note without amby-id after activation, plus a legacy properties.json.
+        fs::write(vault.join("External.md"), "# External\n#beta\n").unwrap();
+        fs::write(
+            vault.join(".amby/properties.json"),
+            r#"{"version":1,"notes":{"01J00000000000000000000098":[{"id":"p1","name":"Priority","icon":"tag","propertyType":"text","value":"High","settings":""}]}}"#,
+        )
+        .unwrap();
+
+        let gate = context.mutation_gate.lock_or_recover();
+        let loaded = context.reindex_under_gate(&gate).unwrap();
+        drop(gate);
+
+        assert_eq!(loaded.notes.len(), 4);
+        assert!(fs::read_to_string(vault.join("External.md"))
+            .unwrap()
+            .contains("amby-id:"));
+        context
+            .with_active(|active| {
+                let tags = vault_index::list_tags(active, &active.root).unwrap();
+                assert!(tags.iter().any(|t| t.tag == "beta"));
+                let props =
+                    crate::property_store::list(active, "01J00000000000000000000098").unwrap();
+                assert_eq!(props.len(), 1);
+                assert_eq!(props[0].value, "High");
+                let cached = crate::database::projection::cached_projection_version(
+                    &active.connection,
+                    &active.root,
+                )
+                .unwrap();
+                assert!(cached.is_some());
+                Ok(())
+            })
+            .unwrap();
+        let _ = fs::remove_dir_all(vault);
+    }
+
+    #[test]
+    fn reindex_restores_pending_root_change_on_failure() {
+        let context = VaultContext::default();
+        let vault = temp_dir("reindex-failure-restore");
+        context
+            .activate(vault.to_str().unwrap(), |_| Ok(()), |_, _| ())
+            .unwrap();
+        let (canonical_root, index_changes) = {
+            let guard = context.conn.lock_or_recover();
+            let active = guard.as_ref().unwrap();
+            (active.root.clone(), Arc::clone(&active.index_changes))
+        };
+        // Remove the vault directory before reindex so `prepare_full_sync` fails.
+        fs::remove_dir_all(&canonical_root).unwrap();
+
+        let gate = context.mutation_gate.lock_or_recover();
+        assert!(context.reindex_under_gate(&gate).is_err());
+        drop(gate);
+
+        assert!(
+            index_changes.lock_or_recover().contains(&canonical_root),
+            "failed reindex must re-queue the vault root in index_changes"
+        );
     }
 }

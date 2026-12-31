@@ -59,6 +59,47 @@ pub fn restore_cache_any(conn: &Connection, vault: &Path) -> Result<(), Property
     }
 }
 
+pub(crate) struct PreparedPropertyCache(PreparedPropertyCacheKind);
+
+enum PreparedPropertyCacheKind {
+    Groups(Vec<super::panel::PreparedPropertyRow>),
+    Legacy(std::collections::HashMap<String, Vec<CustomProperty>>),
+    Newer,
+}
+
+/// Prepare the SQLite property cache away from the SQLite connection lock.
+pub(crate) fn prepare_cache_any(
+    vault: &Path,
+    notes: &[crate::index::IndexedNote],
+) -> Result<PreparedPropertyCache, PropertyError> {
+    let kind = match storage_mode(vault)? {
+        StorageMode::Groups => {
+            PreparedPropertyCacheKind::Groups(super::panel::prepare_cache(vault, notes)?)
+        }
+        StorageMode::Legacy => {
+            PreparedPropertyCacheKind::Legacy(crate::property_store::read_legacy_cache(vault)?)
+        }
+        StorageMode::Newer => PreparedPropertyCacheKind::Newer,
+    };
+    Ok(PreparedPropertyCache(kind))
+}
+
+/// Apply a [`PreparedPropertyCache`] in one SQLite transaction with no disk reads.
+pub(crate) fn apply_prepared_cache(
+    conn: &Connection,
+    prepared: PreparedPropertyCache,
+) -> Result<(), PropertyError> {
+    match prepared.0 {
+        PreparedPropertyCacheKind::Groups(rows) => {
+            super::panel::apply_prepared_group_cache(conn, &rows)
+        }
+        PreparedPropertyCacheKind::Legacy(notes) => {
+            crate::property_store::apply_legacy_cache(conn, &notes)
+        }
+        PreparedPropertyCacheKind::Newer => Ok(()),
+    }
+}
+
 static PENDING_OLD_VERSION: std::sync::Mutex<Option<super::legacy::LegacyReport>> =
     std::sync::Mutex::new(None);
 

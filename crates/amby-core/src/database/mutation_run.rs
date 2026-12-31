@@ -193,11 +193,7 @@ impl DatabaseScope<'_> {
 }
 
 pub fn active_generation(context: &VaultContext) -> Option<u64> {
-    context
-        .conn
-        .lock_or_recover()
-        .as_ref()
-        .map(|active| active.generation)
+    context.generation().ok()
 }
 
 /// Generation (when the caller passes the one it saw), module switch, then the locked vault.
@@ -245,7 +241,18 @@ pub fn run_database_exclusive<T>(
     expected_generation: Option<u64>,
     body: impl FnOnce(&DatabaseScope) -> Result<T, DatabaseError>,
 ) -> Result<T, DatabaseError> {
-    let _mutation_guard = context.mutation_gate.lock_or_recover();
+    let gate = context.mutation_gate.lock_or_recover();
+    run_database_exclusive_under_gate(context, &gate, runtime, expected_generation, body)
+}
+
+/// [`run_database_exclusive`] for a caller that already holds `VaultContext::mutation_gate`.
+pub fn run_database_exclusive_under_gate<T>(
+    context: &VaultContext,
+    _gate: &std::sync::MutexGuard<'_, ()>,
+    runtime: &DatabaseRuntimeState,
+    expected_generation: Option<u64>,
+    body: impl FnOnce(&DatabaseScope) -> Result<T, DatabaseError>,
+) -> Result<T, DatabaseError> {
     run_database_read(context, runtime, expected_generation, body)
 }
 
@@ -259,10 +266,22 @@ pub fn run_database_mutation<T>(
     notify: &dyn Fn(u64, &T),
     body: impl FnOnce(&DatabaseScope) -> Result<T, DatabaseError>,
 ) -> Result<T, DatabaseError> {
-    let (generation, result) = {
-        let _mutation_guard = context.mutation_gate.lock_or_recover();
-        run_scoped(context, runtime, expected_generation, body)?
-    };
+    let gate = context.mutation_gate.lock_or_recover();
+    run_database_mutation_under_gate(context, gate, runtime, expected_generation, notify, body)
+}
+
+/// [`run_database_mutation`] for a caller that already holds `VaultContext::mutation_gate`.
+/// Releases `gate` before invoking `notify`.
+pub fn run_database_mutation_under_gate<T>(
+    context: &VaultContext,
+    gate: std::sync::MutexGuard<'_, ()>,
+    runtime: &DatabaseRuntimeState,
+    expected_generation: Option<u64>,
+    notify: &dyn Fn(u64, &T),
+    body: impl FnOnce(&DatabaseScope) -> Result<T, DatabaseError>,
+) -> Result<T, DatabaseError> {
+    let (generation, result) = run_scoped(context, runtime, expected_generation, body)?;
+    drop(gate);
     notify(generation, &result);
     Ok(result)
 }

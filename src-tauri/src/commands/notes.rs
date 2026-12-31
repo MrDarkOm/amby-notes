@@ -14,30 +14,37 @@ use crate::watcher::{self, WatcherState};
 
 #[tauri::command]
 #[specta::specta]
-pub fn read_file(
-    scope: tauri::State<paths::VaultScope>,
-    path: String,
-) -> Result<String, StorageError> {
-    let path = paths::guard(&scope, &path)?;
-    let content = fs::read_to_string(path).map_err(|error| StorageError::from_io(&error))?;
-    // Normalize CRLF → LF for the frontend; write path restores original endings.
-    Ok(if content.contains("\r\n") {
-        content.replace("\r\n", "\n")
-    } else {
-        content
+pub async fn read_file(app: tauri::AppHandle, path: String) -> Result<String, StorageError> {
+    super::blocking_storage(move || {
+        use tauri::Manager;
+        let scope = app.state::<paths::VaultScope>();
+        let path = paths::guard(&scope, &path)?;
+        let content = fs::read_to_string(path).map_err(|error| StorageError::from_io(&error))?;
+        // Normalize CRLF → LF for the frontend; write path restores original endings.
+        Ok(if content.contains("\r\n") {
+            content.replace("\r\n", "\n")
+        } else {
+            content
+        })
     })
+    .await
 }
 
 /// Revision of a non-note file: the SHA-256 of its raw bytes, or an empty
 /// string when the file does not exist. Notes use `read_note` revisions.
 #[tauri::command]
 #[specta::specta]
-pub fn get_file_revision(
-    scope: tauri::State<paths::VaultScope>,
+pub async fn get_file_revision(
+    app: tauri::AppHandle,
     path: String,
 ) -> Result<String, StorageError> {
-    let path = paths::guard(&scope, &path)?;
-    Ok(file_revision(&path)?)
+    super::blocking_storage(move || {
+        use tauri::Manager;
+        let scope = app.state::<paths::VaultScope>();
+        let path = paths::guard(&scope, &path)?;
+        Ok(file_revision(&path)?)
+    })
+    .await
 }
 
 fn file_revision(path: &std::path::Path) -> Result<String, amby_core::file_error::FileError> {
@@ -74,11 +81,16 @@ pub(crate) struct WriteTicket {
 }
 
 impl WriteSequencer {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             state: std::sync::Mutex::new(std::collections::HashMap::new()),
             turn: std::sync::Condvar::new(),
         }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn new_for_test() -> Self {
+        Self::new()
     }
 
     pub(crate) fn ticket(&'static self, key: String) -> WriteTicket {
@@ -151,27 +163,49 @@ pub async fn write_file(
     expected_revision: Option<String>,
     overwrites_conflict: Option<bool>,
 ) -> Result<String, crate::model::WriteFileError> {
-    // The write is a fsync plus a history snapshot: off the main thread, strictly
-    // in arrival order per path (see `WriteSequencer`).
-    let ticket = write_sequencer().ticket(format!("file:{path}"));
-    tauri::async_runtime::spawn_blocking(move || {
-        let mut ticket = ticket;
-        ticket.wait();
-        // The person chose to replace what another program wrote: that version is kept whatever
-        // the settings of the history say.
-        let reason = if overwrites_conflict == Some(true) {
-            history::SOURCE_REWRITE_REASON
-        } else {
-            "file-save"
-        };
-        write_file_blocking(&window, path, content, expected_revision, reason)
-    })
+    use crate::commands::mutation_queue::VaultMutationRefusal;
+    use crate::model::WriteFileError;
+    use tauri::Manager;
+    let app = window.app_handle().clone();
+    let origin_label = window.label().to_owned();
+    super::mutation_queue::vault_mutation(
+        app,
+        |error| WriteFileError::failed(format!("write task failed: {error}")),
+        |refusal| match refusal {
+            VaultMutationRefusal::NoVaultOpen => WriteFileError::failed("No vault is open"),
+            VaultMutationRefusal::StaleGeneration { .. } => {
+                WriteFileError::failed("vaultGenerationConflict")
+            }
+        },
+        move |app, generation, gate| {
+            // The person chose to replace what another program wrote: that version is kept whatever
+            // the settings of the history say.
+            let reason = if overwrites_conflict == Some(true) {
+                history::SOURCE_REWRITE_REASON
+            } else {
+                "file-save"
+            };
+            write_file_blocking(
+                app,
+                &origin_label,
+                generation,
+                gate,
+                path,
+                content,
+                expected_revision,
+                reason,
+            )
+        },
+    )
     .await
-    .map_err(|error| crate::model::WriteFileError::failed(format!("write task failed: {error}")))?
 }
 
+#[allow(clippy::too_many_arguments)]
 fn write_file_blocking(
-    window: &tauri::WebviewWindow,
+    app: &tauri::AppHandle,
+    origin_label: &str,
+    generation: u64,
+    gate: std::sync::MutexGuard<'_, ()>,
     path: String,
     content: String,
     expected_revision: Option<String>,
@@ -179,13 +213,10 @@ fn write_file_blocking(
 ) -> Result<String, crate::model::WriteFileError> {
     use crate::model::WriteFileError;
     use tauri::Manager;
-    let scope = window.state::<paths::VaultScope>();
-    let db = window.state::<VaultContext>();
-    let watcher_state = window.state::<WatcherState>();
-    let _mutation_guard = db.mutation_gate.lock_or_recover();
+    let scope = app.state::<paths::VaultScope>();
+    let watcher_state = app.state::<WatcherState>();
     let path = paths::guard(&scope, &path).map_err(WriteFileError::failed)?;
     let vault = scope.get().map_err(WriteFileError::failed)?;
-    let generation = db.generation().map_err(WriteFileError::failed)?;
     let _text_write = paths::lock_text_write(&vault).map_err(WriteFileError::failed)?;
     amby_core::structural::ensure_clean_for_text_edit(&vault).map_err(WriteFileError::failed)?;
     // The bytes this save replaces, and nothing else; `None`: the file is new.
@@ -235,12 +266,13 @@ fn write_file_blocking(
     match result {
         Ok(()) => {
             watcher_state.self_writes.confirm_prepared_write(&prepared);
+            drop(gate);
             watcher::notify_published_files(
-                window.app_handle(),
+                app,
                 &vault,
                 generation,
                 std::slice::from_ref(&path),
-                Some(window.label()),
+                Some(origin_label),
             );
             Ok(crate::database::format::raw_revision(&bytes))
         }
@@ -253,60 +285,62 @@ fn write_file_blocking(
 
 #[tauri::command]
 #[specta::specta]
-pub fn save_conflict_copy(
+pub async fn save_conflict_copy(
     app: tauri::AppHandle,
-    scope: tauri::State<paths::VaultScope>,
-    db: tauri::State<'_, VaultContext>,
-    watcher_state: tauri::State<'_, WatcherState>,
     path: String,
     content: String,
 ) -> Result<String, StorageError> {
-    let _mutation_guard = db.mutation_gate.lock_or_recover();
-    let original = paths::guard(&scope, &path)?;
-    let vault = scope.get()?;
-    let generation = db.generation()?;
-    let parent = original
-        .parent()
-        .ok_or_else(|| "Cannot create a copy without a parent directory".to_string())?;
-    let stem = original
-        .file_stem()
-        .ok_or_else(|| "Cannot create a copy without a filename".to_string())?
-        .to_string_lossy();
-    let extension = original
-        .extension()
-        .map(|extension| format!(".{}", extension.to_string_lossy()))
-        .unwrap_or_default();
+    super::mutation_queue::vault_mutation_storage(app, move |app, generation, gate| {
+        use tauri::Manager;
+        let scope = app.state::<paths::VaultScope>();
+        let watcher_state = app.state::<WatcherState>();
+        let original = paths::guard(&scope, &path)?;
+        let vault = scope.get()?;
+        let parent = original
+            .parent()
+            .ok_or_else(|| "Cannot create a copy without a parent directory".to_string())?;
+        let stem = original
+            .file_stem()
+            .ok_or_else(|| "Cannot create a copy without a filename".to_string())?
+            .to_string_lossy();
+        let extension = original
+            .extension()
+            .map(|extension| format!(".{}", extension.to_string_lossy()))
+            .unwrap_or_default();
 
-    for _ in 0..1_000 {
-        let conflict_id = ulid::Ulid::generate();
-        let candidate = parent.join(format!("{stem}.{conflict_id}-conflict{extension}"));
-        let prepared = watcher_state.self_writes.prepare_write([(
-            &candidate,
-            watcher::fingerprint_for_bytes(content.as_bytes()),
-        )]);
-        match frontmatter::atomic_write_new(&candidate, &content) {
-            Ok(()) => {
-                watcher_state.self_writes.confirm_prepared_write(&prepared);
-                watcher::notify_published_files(
-                    &app,
-                    &vault,
-                    generation,
-                    std::slice::from_ref(&candidate),
-                    None,
-                );
-                return Ok(candidate.to_string_lossy().to_string());
-            }
-            Err(frontmatter::AtomicCreateError::AlreadyExists) => {
-                watcher_state.self_writes.cancel_prepared_write(&prepared);
-                continue;
-            }
-            Err(frontmatter::AtomicCreateError::Other(error)) => {
-                watcher_state.self_writes.cancel_prepared_write(&prepared);
-                return Err(error.into());
+        for _ in 0..1_000 {
+            let conflict_id = ulid::Ulid::generate();
+            let candidate = parent.join(format!("{stem}.{conflict_id}-conflict{extension}"));
+            let prepared = watcher_state.self_writes.prepare_write([(
+                &candidate,
+                watcher::fingerprint_for_bytes(content.as_bytes()),
+            )]);
+            match frontmatter::atomic_write_new(&candidate, &content) {
+                Ok(()) => {
+                    watcher_state.self_writes.confirm_prepared_write(&prepared);
+                    drop(gate);
+                    watcher::notify_published_files(
+                        app,
+                        &vault,
+                        generation,
+                        std::slice::from_ref(&candidate),
+                        None,
+                    );
+                    return Ok(candidate.to_string_lossy().to_string());
+                }
+                Err(frontmatter::AtomicCreateError::AlreadyExists) => {
+                    watcher_state.self_writes.cancel_prepared_write(&prepared);
+                    continue;
+                }
+                Err(frontmatter::AtomicCreateError::Other(error)) => {
+                    watcher_state.self_writes.cancel_prepared_write(&prepared);
+                    return Err(error.into());
+                }
             }
         }
-    }
-    Err("Could not allocate a unique random conflict-copy filename".into())
+        Err("Could not allocate a unique random conflict-copy filename".into())
+    })
+    .await
 }
 
 #[tauri::command]
@@ -520,21 +554,29 @@ pub async fn write_note(
     request: WriteNoteRequest,
     operation_id: Option<String>,
 ) -> Result<WriteNoteOutcome, WriteNoteError> {
+    use crate::commands::mutation_queue::VaultMutationRefusal;
     // fsync, the history snapshot and SQLite run on the blocking pool, not on the
     // main thread that also delivers WebView keyboard input. Tickets are taken here,
-    // in arrival order, so writes to one note still commit strictly in that order.
-    let ticket = write_sequencer().ticket(format!("note:{}", request.note_id));
-    tauri::async_runtime::spawn_blocking(move || {
-        let mut ticket = ticket;
-        ticket.wait();
-        write_note_blocking(&app, request, operation_id)
-    })
+    // in arrival order, so writes commit strictly in invocation order.
+    super::mutation_queue::vault_mutation(
+        app,
+        |error| WriteNoteError::failed(format!("write task failed: {error}")),
+        |refusal| match refusal {
+            VaultMutationRefusal::NoVaultOpen => WriteNoteError::failed("No vault open"),
+            VaultMutationRefusal::StaleGeneration { .. } => {
+                WriteNoteError::failed("Vault changed before note save")
+            }
+        },
+        move |app, _gen, mutation_guard| {
+            write_note_blocking(app, mutation_guard, request, operation_id)
+        },
+    )
     .await
-    .map_err(|error| WriteNoteError::failed(format!("write task failed: {error}")))?
 }
 
 fn write_note_blocking(
     app: &tauri::AppHandle,
+    mutation_guard: std::sync::MutexGuard<'_, ()>,
     request: WriteNoteRequest,
     operation_id: Option<String>,
 ) -> Result<WriteNoteOutcome, WriteNoteError> {
@@ -557,7 +599,6 @@ fn write_note_blocking(
     };
     // A structural mutation may change the path and refresh the index as
     // soon as this gate opens. Publish the saved index row before that.
-    let mutation_guard = db.mutation_gate.lock_or_recover();
     let (generation, destination_path, (path, body, revision, prepared_index_data)) =
         resolve_and_commit_note_write(&db, &watcher_state, &request, history_reason)?;
     let index_result = {
@@ -621,141 +662,155 @@ fn write_note_blocking(
 
 #[tauri::command]
 #[specta::specta]
-pub fn restore_deleted_note(
+pub async fn restore_deleted_note(
     app: tauri::AppHandle,
-    db: tauri::State<'_, VaultContext>,
-    watcher_state: tauri::State<'_, WatcherState>,
     request: RestoreDeletedNoteRequest,
 ) -> Result<WriteNoteOutcome, WriteNoteError> {
-    use tauri::Emitter;
-
-    let _mutation_guard = db.mutation_gate.lock_or_recover();
-    let conn_guard = db.conn.lock_or_recover();
-    let conn = conn_guard
-        .as_ref()
-        .ok_or_else(|| WriteNoteError::failed("No vault open"))?;
-    if request.expected_generation != conn.generation {
-        return Err(WriteNoteError::failed(
-            "Vault changed before deleted note restoration",
-        ));
-    }
-    let opaque = request
-        .note_id
-        .starts_with(crate::index::identity::OPAQUE_PREFIX);
-    if !opaque {
-        crate::index::identity::ensure_unique_identity(conn, &request.note_id)
-            .map_err(WriteNoteError::failed)?;
-    }
-    let path = paths::confine(&conn.root, std::path::Path::new(&request.path))
-        .map_err(WriteNoteError::failed)?;
-    if path.exists() {
-        return Err(WriteNoteError::failed(
-            "The deleted note path reappeared; refusing to overwrite it",
-        ));
-    }
-
-    // The complete source captured by read_note is the only safe place to get
-    // opaque YAML and the deleted file's original text convention. The body is
-    // replaced independently so the user's latest local editor text wins.
-    let next = if opaque {
-        vault_index::prepare_opaque_note_text(
-            &conn.root,
-            &path,
-            &request.note_id,
-            &request.source_template,
-            &request.content,
-        )
-        .map_err(String::from)
-    } else {
-        frontmatter::replace_body_preserving_id(
-            &request.source_template,
-            &request.content,
-            &request.note_id,
-        )
-        .map_err(String::from)
-    }
-    .map_err(WriteNoteError::failed)?;
-    let bytes = if opaque {
-        next.as_bytes().to_vec()
-    } else {
-        frontmatter::text_bytes_from_template(&request.source_template, &next)
-            .map_err(WriteNoteError::failed)?
-    };
-    let prepared_write = watcher_state
-        .self_writes
-        .prepare_write([(&path, watcher::fingerprint_for_bytes(&bytes))]);
-    match frontmatter::atomic_write_bytes_new(&path, &bytes) {
-        Ok(()) => watcher_state
-            .self_writes
-            .confirm_prepared_write(&prepared_write),
-        Err(frontmatter::AtomicCreateError::AlreadyExists) => {
-            watcher_state
-                .self_writes
-                .cancel_prepared_write(&prepared_write);
-            return Err(WriteNoteError::failed(
-                "The deleted note path reappeared; refusing to overwrite it",
-            ));
-        }
-        Err(frontmatter::AtomicCreateError::Other(error)) => {
-            watcher_state
-                .self_writes
-                .cancel_prepared_write(&prepared_write);
-            return Err(WriteNoteError::failed(error));
-        }
-    }
-
-    let persisted =
-        fs::read_to_string(&path).map_err(|error| WriteNoteError::failed(error.to_string()))?;
-    let body = frontmatter::parse_markdown(&persisted).body;
-    let revision = vault_index::body_revision(if opaque { &persisted } else { &body });
-    let index_result =
-        vault_index::upsert_note_index(conn, &conn.root, &request.note_id, &body, &path)
-            .map_err(String::from)
-            .and_then(|_| Ok(property_groups::restore_cache_any(conn, &conn.root)?));
-    let path_string = path.to_string_lossy().to_string();
-    drop(conn_guard);
-
-    let outcome = match index_result {
-        Ok(()) => WriteNoteOutcome {
-            path: path_string.clone(),
-            revision: revision.clone(),
-            index_state: IndexState::Healthy,
-            warnings: Vec::new(),
-        },
-        Err(error) => {
-            tracing::warn!(event = "deleted_note_restore_index_failed", error = %error);
-            db.mark_index_rebuild_required()
-                .map_err(WriteNoteError::failed)?;
-            WriteNoteOutcome {
-                path: path_string.clone(),
-                revision: revision.clone(),
-                index_state: IndexState::RebuildRequired,
-                warnings: vec![OperationWarning::IndexRebuildRequired],
+    use crate::commands::mutation_queue::VaultMutationRefusal;
+    super::mutation_queue::vault_mutation(
+        app,
+        WriteNoteError::failed,
+        |refusal| match refusal {
+            VaultMutationRefusal::NoVaultOpen => WriteNoteError::failed("No vault open"),
+            VaultMutationRefusal::StaleGeneration { .. } => {
+                WriteNoteError::failed("Vault changed before deleted note restoration")
             }
-        }
-    };
+        },
+        move |app, _gen, mutation_guard| {
+            use tauri::{Emitter, Manager};
+            let db = app.state::<VaultContext>();
+            let watcher_state = app.state::<WatcherState>();
 
-    if let Err(error) = app.emit(
-        "amby:note-written",
-        NoteWrittenPayload {
-            note_id: request.note_id,
-            revision,
-            origin_window: request.origin_window,
+            let conn_guard = db.conn.lock_or_recover();
+            let conn = conn_guard
+                .as_ref()
+                .ok_or_else(|| WriteNoteError::failed("No vault open"))?;
+            if request.expected_generation != conn.generation {
+                return Err(WriteNoteError::failed(
+                    "Vault changed before deleted note restoration",
+                ));
+            }
+            let opaque = request
+                .note_id
+                .starts_with(crate::index::identity::OPAQUE_PREFIX);
+            if !opaque {
+                crate::index::identity::ensure_unique_identity(conn, &request.note_id)
+                    .map_err(WriteNoteError::failed)?;
+            }
+            let path = paths::confine(&conn.root, std::path::Path::new(&request.path))
+                .map_err(WriteNoteError::failed)?;
+            if path.exists() {
+                return Err(WriteNoteError::failed(
+                    "The deleted note path reappeared; refusing to overwrite it",
+                ));
+            }
+
+            // The complete source captured by read_note is the only safe place to get
+            // opaque YAML and the deleted file's original text convention. The body is
+            // replaced independently so the user's latest local editor text wins.
+            let next = if opaque {
+                vault_index::prepare_opaque_note_text(
+                    &conn.root,
+                    &path,
+                    &request.note_id,
+                    &request.source_template,
+                    &request.content,
+                )
+                .map_err(String::from)
+            } else {
+                frontmatter::replace_body_preserving_id(
+                    &request.source_template,
+                    &request.content,
+                    &request.note_id,
+                )
+                .map_err(String::from)
+            }
+            .map_err(WriteNoteError::failed)?;
+            let bytes = if opaque {
+                next.as_bytes().to_vec()
+            } else {
+                frontmatter::text_bytes_from_template(&request.source_template, &next)
+                    .map_err(WriteNoteError::failed)?
+            };
+            let prepared_write = watcher_state
+                .self_writes
+                .prepare_write([(&path, watcher::fingerprint_for_bytes(&bytes))]);
+            match frontmatter::atomic_write_bytes_new(&path, &bytes) {
+                Ok(()) => watcher_state
+                    .self_writes
+                    .confirm_prepared_write(&prepared_write),
+                Err(frontmatter::AtomicCreateError::AlreadyExists) => {
+                    watcher_state
+                        .self_writes
+                        .cancel_prepared_write(&prepared_write);
+                    return Err(WriteNoteError::failed(
+                        "The deleted note path reappeared; refusing to overwrite it",
+                    ));
+                }
+                Err(frontmatter::AtomicCreateError::Other(error)) => {
+                    watcher_state
+                        .self_writes
+                        .cancel_prepared_write(&prepared_write);
+                    return Err(WriteNoteError::failed(error));
+                }
+            }
+
+            let persisted = fs::read_to_string(&path)
+                .map_err(|error| WriteNoteError::failed(error.to_string()))?;
+            let body = frontmatter::parse_markdown(&persisted).body;
+            let revision = vault_index::body_revision(if opaque { &persisted } else { &body });
+            let index_result =
+                vault_index::upsert_note_index(conn, &conn.root, &request.note_id, &body, &path)
+                    .map_err(String::from)
+                    .and_then(|_| Ok(property_groups::restore_cache_any(conn, &conn.root)?));
+            let path_string = path.to_string_lossy().to_string();
+            drop(conn_guard);
+            drop(mutation_guard);
+
+            let outcome = match index_result {
+                Ok(()) => WriteNoteOutcome {
+                    path: path_string.clone(),
+                    revision: revision.clone(),
+                    index_state: IndexState::Healthy,
+                    warnings: Vec::new(),
+                },
+                Err(error) => {
+                    tracing::warn!(event = "deleted_note_restore_index_failed", error = %error);
+                    db.mark_index_rebuild_required()
+                        .map_err(WriteNoteError::failed)?;
+                    WriteNoteOutcome {
+                        path: path_string.clone(),
+                        revision: revision.clone(),
+                        index_state: IndexState::RebuildRequired,
+                        warnings: vec![OperationWarning::IndexRebuildRequired],
+                    }
+                }
+            };
+
+            if let Err(error) = app.emit(
+                "amby:note-written",
+                NoteWrittenPayload {
+                    note_id: request.note_id,
+                    revision,
+                    origin_window: request.origin_window,
+                },
+            ) {
+                tracing::warn!(event = "note_write_event_failed", error = %error);
+            }
+            if let Err(error) = app.emit(
+                "vault-file-changed",
+                watcher::VaultFileChangedPayload {
+                    kind: "create".to_string(),
+                    path: path_string,
+                    generation: request.expected_generation,
+                },
+            ) {
+                tracing::warn!(event = "restored_note_tree_event_failed", error = %error);
+            }
+            Ok(outcome)
         },
-    ) {
-        tracing::warn!(event = "note_write_event_failed", error = %error);
-    }
-    if let Err(error) = app.emit(
-        "vault-file-changed",
-        watcher::VaultFileChangedPayload {
-            kind: "create".to_string(),
-            path: path_string,
-            generation: request.expected_generation,
-        },
-    ) {
-        tracing::warn!(event = "restored_note_tree_event_failed", error = %error);
-    }
-    Ok(outcome)
+    )
+    .await
 }
 
 #[tauri::command]
@@ -782,31 +837,36 @@ pub async fn get_note_metadata(
 
 #[tauri::command]
 #[specta::specta]
-pub fn get_file_metadata(
-    scope: tauri::State<paths::VaultScope>,
+pub async fn get_file_metadata(
+    app: tauri::AppHandle,
     path: String,
 ) -> Result<FileMetadata, StorageError> {
-    let path = paths::guard(&scope, &path)?;
-    let meta = fs::metadata(&path).map_err(|error| StorageError::from_io(&error))?;
-    let content = fs::read_to_string(&path).map_err(|error| StorageError::from_io(&error))?;
+    super::blocking_storage(move || {
+        use tauri::Manager;
+        let scope = app.state::<paths::VaultScope>();
+        let path = paths::guard(&scope, &path)?;
+        let meta = fs::metadata(&path).map_err(|error| StorageError::from_io(&error))?;
+        let content = fs::read_to_string(&path).map_err(|error| StorageError::from_io(&error))?;
 
-    let created = meta
-        .created()
-        .ok()
-        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-        .map(|d| d.as_secs());
+        let created = meta
+            .created()
+            .ok()
+            .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+            .map(|d| d.as_secs());
 
-    let modified = meta
-        .modified()
-        .ok()
-        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-        .map(|d| d.as_secs());
+        let modified = meta
+            .modified()
+            .ok()
+            .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+            .map(|d| d.as_secs());
 
-    Ok(FileMetadata {
-        created,
-        modified,
-        word_count: content.split_whitespace().count(),
+        Ok(FileMetadata {
+            created,
+            modified,
+            word_count: content.split_whitespace().count(),
+        })
     })
+    .await
 }
 
 #[tauri::command]
@@ -828,14 +888,18 @@ pub async fn get_note_properties(
 
 #[tauri::command]
 #[specta::specta]
-pub fn backup_custom_properties(
-    db: tauri::State<'_, VaultContext>,
+pub async fn backup_custom_properties(
+    app: tauri::AppHandle,
     note_id: String,
 ) -> Result<String, StorageError> {
-    let _mutation_guard = db.mutation_gate.lock_or_recover();
-    let conn_guard = db.conn.lock_or_recover();
-    let conn = conn_guard.as_ref().ok_or("No vault open")?;
-    Ok(property_groups::backup_if_any(conn, &conn.root, &note_id)?)
+    super::mutation_queue::vault_mutation_storage(app, move |app, _gen, _gate| {
+        use tauri::Manager;
+        let db = app.state::<VaultContext>();
+        let conn_guard = db.conn.lock_or_recover();
+        let conn = conn_guard.as_ref().ok_or("No vault open")?;
+        Ok(property_groups::backup_if_any(conn, &conn.root, &note_id)?)
+    })
+    .await
 }
 
 #[tauri::command]

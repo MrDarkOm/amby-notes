@@ -301,8 +301,24 @@ pub async fn sync_enable_vault(
 /// Switches sync off for the open vault; the link with the space stays.
 #[tauri::command]
 #[specta::specta]
-pub fn sync_disable_vault(runtime: State<'_, SyncRuntime>) -> Result<VaultSyncStatus, SyncError> {
-    runtime.disable()
+pub async fn sync_disable_vault(app: tauri::AppHandle) -> Result<VaultSyncStatus, SyncError> {
+    super::mutation_queue::vault_mutation(
+        app,
+        storage_error,
+        |refusal| match refusal {
+            super::mutation_queue::VaultMutationRefusal::NoVaultOpen => {
+                SyncError::new("no_vault_open")
+            }
+            super::mutation_queue::VaultMutationRefusal::StaleGeneration { .. } => {
+                SyncError::new("sync_not_running")
+            }
+        },
+        move |app, _gen, _gate| {
+            use tauri::Manager;
+            app.state::<SyncRuntime>().disable()
+        },
+    )
+    .await
 }
 
 /// A pass now.
@@ -322,57 +338,94 @@ pub fn sync_approve(runtime: State<'_, SyncRuntime>, kind: ApprovalKind) -> Resu
 /// Resolves a conflict of the list (Р7).
 #[tauri::command]
 #[specta::specta]
-pub fn sync_resolve_conflict(
-    runtime: State<'_, SyncRuntime>,
+pub async fn sync_resolve_conflict(
+    app: tauri::AppHandle,
     id: String,
     choice: ConflictChoice,
 ) -> Result<(), SyncError> {
-    runtime.resolve_conflict(&id, choice)
+    super::mutation_queue::vault_mutation(
+        app,
+        storage_error,
+        |_| SyncError::new("sync_not_running"),
+        move |app, _gen, _gate| {
+            use tauri::Manager;
+            app.state::<SyncRuntime>().resolve_conflict(&id, choice)
+        },
+    )
+    .await
 }
 
 /// The two versions of a conflict as text, for the comparison (stage Э4б).
 #[tauri::command]
 #[specta::specta]
-pub fn sync_read_conflict_versions(
-    runtime: State<'_, SyncRuntime>,
+pub async fn sync_read_conflict_versions(
+    app: tauri::AppHandle,
     id: String,
 ) -> Result<ConflictVersions, SyncError> {
-    runtime.read_conflict_versions(&id)
+    super::run_blocking(storage_error, move || {
+        use tauri::Manager;
+        app.state::<SyncRuntime>().read_conflict_versions(&id)
+    })
+    .await
 }
 
 /// The conflicting notes of a conflict of a group of note properties (З69).
 #[tauri::command]
 #[specta::specta]
-pub fn sync_read_group_conflict(
-    runtime: State<'_, SyncRuntime>,
+pub async fn sync_read_group_conflict(
+    app: tauri::AppHandle,
     id: String,
 ) -> Result<GroupConflictVersions, SyncError> {
-    runtime.read_group_conflict(&id)
+    super::run_blocking(storage_error, move || {
+        use tauri::Manager;
+        app.state::<SyncRuntime>().read_group_conflict(&id)
+    })
+    .await
 }
 
 /// Resolves a conflict of a group of note properties by notes (З69): a pick for every
 /// conflicting note; refused with `conflict_changed` when a file changed since it was read.
 #[tauri::command]
 #[specta::specta]
-pub fn sync_resolve_group_conflict(
-    runtime: State<'_, SyncRuntime>,
+pub async fn sync_resolve_group_conflict(
+    app: tauri::AppHandle,
     id: String,
     picks: std::collections::BTreeMap<String, NotePick>,
     stamp: String,
 ) -> Result<(), SyncError> {
-    runtime.resolve_group_conflict(&id, picks, &stamp)
+    super::mutation_queue::vault_mutation(
+        app,
+        storage_error,
+        |_| SyncError::new("sync_not_running"),
+        move |app, _gen, _gate| {
+            use tauri::Manager;
+            app.state::<SyncRuntime>()
+                .resolve_group_conflict(&id, picks, &stamp)
+        },
+    )
+    .await
 }
 
 /// Resolves a conflict with a text put together by the comparison (stage Э4б).
 #[tauri::command]
 #[specta::specta]
-pub fn sync_resolve_conflict_with_text(
-    runtime: State<'_, SyncRuntime>,
+pub async fn sync_resolve_conflict_with_text(
+    app: tauri::AppHandle,
     id: String,
     text: String,
     stamp: String,
 ) -> Result<(), SyncError> {
-    runtime.resolve_conflict_with_text(&id, &text, &stamp)
+    super::mutation_queue::vault_mutation(
+        app,
+        storage_error,
+        |_| SyncError::new("sync_not_running"),
+        move |app, _gen, _gate| {
+            use tauri::Manager;
+            app.state::<SyncRuntime>()
+                .resolve_conflict_with_text(&id, &text, &stamp)
+        },
+    )
+    .await
 }
 
 // ----- earlier versions and deleted files from the server (appendix И, Э5) -----

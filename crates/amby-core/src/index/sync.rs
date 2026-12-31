@@ -501,6 +501,15 @@ pub(super) fn upsert_scanned_note(
     id: &str,
     note: &ScannedNote,
 ) -> Result<bool, IndexError> {
+    upsert_scanned_note_with_content(tx, id, note, &NoteContent::of(note))
+}
+
+fn upsert_scanned_note_with_content(
+    tx: &rusqlite::Transaction<'_>,
+    id: &str,
+    note: &ScannedNote,
+    content: &NoteContent,
+) -> Result<bool, IndexError> {
     // Cached statements: compiling these per note (the foreign keys and FTS triggers are part
     // of the plan) costs more than running them.
     let existed: Option<String> = tx
@@ -517,7 +526,7 @@ pub(super) fn upsert_scanned_note(
         tx.prepare_cached(sql)
             .and_then(|mut statement| statement.execute([id]))?;
     }
-    write_note_rows(tx, id, note, &NoteContent::of(note))?;
+    write_note_rows(tx, id, note, content)?;
     Ok(existed.is_some())
 }
 
@@ -1077,6 +1086,227 @@ fn sync_vault_inner(
         deleted,
         warnings,
         path_to_id,
+    })
+}
+
+/// Full-vault reindex prepared away from the SQLite connection lock: all filesystem walking,
+/// Markdown parsing, tag/link extraction, ID assignment and move detection have already run.
+pub(crate) struct PreparedFullSync {
+    entries: Vec<PreparedSyncEntry>,
+    seen_ids: HashSet<String>,
+    moves: Vec<(String, String)>,
+    warnings: Vec<String>,
+    path_to_id: HashMap<String, String>,
+}
+
+struct PreparedSyncEntry {
+    id: String,
+    note: ScannedNote,
+    content: NoteContent,
+}
+
+enum PreparedReadOutcome {
+    Parsed(Box<(ScannedNote, NoteContent)>),
+    UnreachableStamp { rel_path: String, error: IndexError },
+    UnreadableNote { rel_path: String, error: IndexError },
+}
+
+struct PreparedReadItem {
+    outcome: PreparedReadOutcome,
+    warnings: Vec<String>,
+}
+
+/// Walk the vault, read and parse every note in parallel, assign missing `amby-id`s and compute
+/// index rows without holding the SQLite connection mutex. The caller must hold `mutation_gate`
+/// so no desktop mutation or vault switch can race between preparation and [`apply_prepared_sync`].
+pub(crate) fn prepare_full_sync(
+    vault: &Path,
+    db_by_id: &HashMap<String, String>,
+) -> Result<PreparedFullSync, IndexError> {
+    if !vault.is_dir() {
+        return Err(IndexError::Unscannable(format!(
+            "Not a directory: {}",
+            path_string(vault)
+        )));
+    }
+    let entries = WalkDir::new(vault).into_iter().filter_entry(should_descend);
+    let mut warnings = Vec::new();
+    let mut unreadable = Vec::new();
+    let mut paths = Vec::new();
+    for found in found_in(vault, entries) {
+        match found? {
+            Found::Note(path, rel_path) => paths.push((path, rel_path)),
+            Found::ClosedFolder(folder) => {
+                warnings.push(format!("{CLOSED_FOLDER_WARNING}{folder}"));
+                unreadable.push(folder);
+            }
+        }
+    }
+    paths.sort_by(|(_, a), (_, b)| a.cmp(b));
+
+    let limits = Limits {
+        workers: std::thread::available_parallelism().map_or(1, |count| count.get().min(4)),
+        ahead: 512,
+        cost: 32 * 1024 * 1024,
+    };
+    let mut scanned = Vec::with_capacity(paths.len());
+    read_in_order(
+        paths.len(),
+        limits,
+        |index| {
+            let stamp = stamp_of_listed(&paths[index].0);
+            let size = match &stamp {
+                Ok(Ok(stamp)) => stamp.size,
+                _ => 0,
+            };
+            (usize::try_from(size).unwrap_or(0), stamp)
+        },
+        |index, stamp| {
+            let (path, rel_path) = &paths[index];
+            let FileStamp {
+                mtime,
+                mtime_ns,
+                size,
+            } = match stamp? {
+                Ok(stamp) => stamp,
+                Err(error) => {
+                    return Ok(PreparedReadItem {
+                        outcome: PreparedReadOutcome::UnreachableStamp {
+                            rel_path: rel_path.clone(),
+                            error,
+                        },
+                        warnings: Vec::new(),
+                    });
+                }
+            };
+            let mut note_warnings = Vec::new();
+            let outcome = match read_scanned_note(
+                path,
+                rel_path.clone(),
+                mtime,
+                mtime_ns,
+                size,
+                &mut note_warnings,
+            ) {
+                Ok(note) => {
+                    let content = NoteContent::of(&note);
+                    PreparedReadOutcome::Parsed(Box::new((note, content)))
+                }
+                Err(error) => PreparedReadOutcome::UnreadableNote {
+                    rel_path: rel_path.clone(),
+                    error,
+                },
+            };
+            Ok(PreparedReadItem {
+                outcome,
+                warnings: note_warnings,
+            })
+        },
+        |item: Result<PreparedReadItem, IndexError>| {
+            let item = item?;
+            warnings.extend(item.warnings);
+            match item.outcome {
+                PreparedReadOutcome::Parsed(parsed) => scanned.push(*parsed),
+                PreparedReadOutcome::UnreachableStamp { rel_path, error } => {
+                    let folder = rel_path.rsplit_once('/').map_or("", |(folder, _)| folder);
+                    let closed = format!("{CLOSED_FOLDER_WARNING}{folder}");
+                    if !warnings.contains(&closed) {
+                        warnings.push(closed);
+                    }
+                    warnings.push(format!(
+                        "{error}; the note is left out until it can be read"
+                    ));
+                    unreadable.push(rel_path);
+                }
+                PreparedReadOutcome::UnreadableNote { rel_path, error } => {
+                    warnings.push(format!(
+                        "{error}; the note is left out until it can be read"
+                    ));
+                    unreadable.push(rel_path);
+                }
+            }
+            Ok(true)
+        },
+    )?;
+
+    // `paths` was already sorted by relative path; a stable sort preserves that tie-breaker.
+    scanned.sort_by_cached_key(|(note, _)| {
+        let previous_owner =
+            note.parsed_id.as_ref().and_then(|id| db_by_id.get(id)) == Some(&note.rel_path);
+        (is_sync_conflict_copy(&note.rel_path), !previous_owner)
+    });
+
+    let (mut notes, mut contents): (Vec<_>, Vec<_>) = scanned.into_iter().unzip();
+    let needs_id_flags: Vec<bool> = notes.iter().map(needs_identity).collect();
+    if needs_id_flags.iter().any(|&needed| needed) {
+        assign_missing_identities(vault, &mut notes)?;
+        for ((note, content), needed) in notes.iter().zip(contents.iter_mut()).zip(needs_id_flags) {
+            if needed {
+                *content = NoteContent::of(note);
+            }
+        }
+    }
+
+    let mut seen_ids = ids_out_of_reach(db_by_id, &unreadable);
+    let mut probes = Vec::with_capacity(notes.len());
+    let mut entries = Vec::with_capacity(notes.len());
+    let mut path_to_id = HashMap::with_capacity(notes.len());
+
+    for (note, content) in notes.into_iter().zip(contents) {
+        let (id, duplicate) = resolve_scanned_id(vault, &note, &seen_ids, &mut warnings);
+        probes.push(IdentityProbe::new(&note, &id, duplicate));
+        seen_ids.insert(id.clone());
+        path_to_id.insert(path_string(&note.path), id.clone());
+        entries.push(PreparedSyncEntry { id, note, content });
+    }
+
+    let moves = detect_moves(vault, db_by_id, &probes);
+
+    Ok(PreparedFullSync {
+        entries,
+        seen_ids,
+        moves,
+        warnings,
+        path_to_id,
+    })
+}
+
+/// Apply a [`PreparedFullSync`] in a single SQLite transaction. Performs no vault file reading or
+/// Markdown parsing so `VaultContext::conn` stays locked only for SQLite writes.
+pub(crate) fn apply_prepared_sync(
+    conn: &Connection,
+    vault: &Path,
+    prepared: PreparedFullSync,
+) -> Result<SyncReport, IndexError> {
+    let tx = conn.unchecked_transaction()?;
+    let mut inserted = 0;
+    let mut updated = 0;
+
+    for entry in &prepared.entries {
+        if upsert_scanned_note_with_content(&tx, &entry.id, &entry.note, &entry.content)? {
+            updated += 1;
+        } else {
+            inserted += 1;
+        }
+    }
+
+    let deleted = delete_unseen_notes(&tx, &prepared.seen_ids)?;
+
+    if inserted > 0 || updated > 0 || deleted > 0 {
+        resolve_links(&tx)?;
+    }
+    mark_identity_version(&tx)?;
+    if !prepared.moves.is_empty() {
+        relink_history(vault, &prepared.moves);
+    }
+    tx.commit()?;
+
+    Ok(SyncReport {
+        inserted,
+        updated,
+        deleted,
+        warnings: prepared.warnings,
+        path_to_id: prepared.path_to_id,
     })
 }
 

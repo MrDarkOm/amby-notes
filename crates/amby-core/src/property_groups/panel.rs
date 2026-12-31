@@ -435,6 +435,105 @@ pub(super) fn refresh_cache(
     store_rows(conn, note_id, &shown)
 }
 
+/// One row prepared for `note_custom_properties` away from the SQLite connection lock.
+pub(super) struct PreparedPropertyRow {
+    note_id: String,
+    name: String,
+    icon: String,
+    property_type: String,
+    value: String,
+    settings: String,
+    position: i64,
+}
+
+/// Reads group files and note headers without holding the SQLite connection lock.
+pub(super) fn prepare_cache(
+    vault: &Path,
+    notes: &[crate::index::IndexedNote],
+) -> Result<Vec<PreparedPropertyRow>, PropertyError> {
+    if storage_mode(vault)? != StorageMode::Groups {
+        return Ok(Vec::new());
+    }
+    let path_by_id: std::collections::HashMap<&str, &Path> = notes
+        .iter()
+        .map(|note| (note.id.as_str(), Path::new(note.path.as_str())))
+        .collect();
+    let mut done: BTreeSet<String> = BTreeSet::new();
+    let mut rows = Vec::new();
+    for (entries, _bad) in all_groups(vault)? {
+        for entry in entries {
+            let Some(note_path) = path_by_id.get(entry.id.as_str()) else {
+                continue;
+            };
+            if !done.insert(entry.id.clone()) {
+                continue;
+            }
+            let Ok(text) = std::fs::read_to_string(note_path) else {
+                continue;
+            };
+            let keys = match frontmatter::header_keys(&text) {
+                frontmatter::HeaderKeys::Absent => Vec::new(),
+                frontmatter::HeaderKeys::Keys(keys) => keys,
+                frontmatter::HeaderKeys::Unreadable => continue,
+            };
+            let resolved = resolve_note(&keys, Some(&entry), false);
+            for (at, property) in resolved.active.into_iter().enumerate() {
+                rows.push(PreparedPropertyRow {
+                    note_id: entry.id.clone(),
+                    name: property.name,
+                    icon: property.icon,
+                    property_type: property.property_type,
+                    value: property.value,
+                    settings: property.settings,
+                    position: at as i64,
+                });
+            }
+            for dormant in resolved.dormant {
+                let look = look_of(&dormant.name, Some(&dormant.diff));
+                rows.push(PreparedPropertyRow {
+                    note_id: entry.id.clone(),
+                    name: dormant.name,
+                    icon: look.icon,
+                    property_type: look.property_type,
+                    value: String::new(),
+                    settings: look.settings,
+                    position: DORMANT_POSITION,
+                });
+            }
+        }
+    }
+    Ok(rows)
+}
+
+/// Replaces `note_custom_properties` in one SQLite transaction from pre-parsed rows.
+pub(super) fn apply_prepared_group_cache(
+    conn: &Connection,
+    rows: &[PreparedPropertyRow],
+) -> Result<(), PropertyError> {
+    let tx = conn.unchecked_transaction()?;
+    tx.execute("DELETE FROM note_custom_properties", [])?;
+    {
+        let mut insert = tx.prepare_cached(
+            r#"INSERT OR REPLACE INTO note_custom_properties
+               (id, note_id, name, icon, property_type, value, settings, position)
+               VALUES (?1, ?2, ?1, ?3, ?4, ?5, ?6, ?7)"#,
+        )?;
+        for row in rows {
+            insert.execute(params![
+                row.name,
+                row.note_id,
+                row.icon,
+                row.property_type,
+                row.value,
+                row.settings,
+                row.position,
+            ])?;
+        }
+    }
+    tx.commit()?;
+    Ok(())
+}
+
 /// Rebuilds the SQLite table `note_custom_properties` from the files, the template and the
 /// headers; `value` is the one of the header. Migrates and deletes nothing (З23).
 pub fn rebuild_cache(conn: &Connection, vault: &Path) -> Result<(), PropertyError> {

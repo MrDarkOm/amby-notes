@@ -12,6 +12,7 @@ use crate::database::model::DatabaseError;
 use crate::database::mutation_run::{active_generation, DatabaseScope};
 use crate::database::row_history::{check_row_undo, redo_row};
 use crate::database::runtime_state::DatabaseRuntimeState;
+#[cfg(test)]
 use crate::lock_util::LockExt;
 use crate::model::MutationOutcome;
 use crate::recycle_bin::DeleteMode;
@@ -30,6 +31,7 @@ fn restorable(mode: DeleteMode) -> DeleteMode {
 /// Undoes the creation `row` on top of the database's undo stack. Returns the result and, when
 /// the file was removed, the removal outcome (for the tree and index notifications). A refusal
 /// changes nothing and is part of the result; see [`crate::database::history::RowUndoRefusal::keeps_entry`].
+#[cfg(test)]
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn undo_created_row(
     context: &VaultContext,
@@ -54,7 +56,33 @@ pub(crate) fn undo_created_row(
     )
 }
 
+/// [`undo_created_row`] for a caller that already holds `VaultContext::mutation_gate`.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn undo_created_row_locked(
+    context: &VaultContext,
+    runtime: &DatabaseRuntimeState,
+    watcher: &WatcherState,
+    history: &DatabaseHistoryState,
+    database_id: &str,
+    row: &DatabaseCreatedRow,
+    mode: DeleteMode,
+    unsaved_paths: &[String],
+) -> Result<(DatabaseUndoRedoResult, Option<MutationOutcome>), DatabaseError> {
+    undo_created_row_locked_with(
+        context,
+        runtime,
+        watcher,
+        history,
+        database_id,
+        row,
+        mode,
+        unsaved_paths,
+        &|| {},
+    )
+}
+
 /// [`undo_created_row`] with a hook that runs between the two looks at the file.
+#[cfg(test)]
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn undo_created_row_with(
     context: &VaultContext,
@@ -70,6 +98,31 @@ pub(crate) fn undo_created_row_with(
     // The mutation gate is the vault lease of the desktop: every desktop write, and every CLI
     // write it takes over, waits here. The text-write lock covers the saves of other processes.
     let _gate = context.mutation_gate.lock_or_recover();
+    undo_created_row_locked_with(
+        context,
+        runtime,
+        watcher,
+        history,
+        database_id,
+        row,
+        mode,
+        unsaved_paths,
+        between,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn undo_created_row_locked_with(
+    context: &VaultContext,
+    runtime: &DatabaseRuntimeState,
+    watcher: &WatcherState,
+    history: &DatabaseHistoryState,
+    database_id: &str,
+    row: &DatabaseCreatedRow,
+    mode: DeleteMode,
+    unsaved_paths: &[String],
+    between: &dyn Fn(),
+) -> Result<(DatabaseUndoRedoResult, Option<MutationOutcome>), DatabaseError> {
     let generation = active_generation(context).ok_or(DatabaseError::VaultNotOpen)?;
     if !runtime.state(Some(generation)).enabled {
         return Err(DatabaseError::ModuleDisabled);

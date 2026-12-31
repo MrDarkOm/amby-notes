@@ -6,7 +6,7 @@ Everything else of the desktop backend: [backend map](../MAP.md). The interface 
 
 | File | Commands |
 | --- | --- |
-| [mod.rs](mod.rs) | Shared folder picker |
+| [mod.rs](mod.rs), [mutation_queue.rs](mutation_queue.rs) | Shared folder picker, blocking pool helper, FIFO mutation queue and generation guard |
 | [vault.rs](vault.rs), [mobile_vault.rs](mobile_vault.rs) | Opening, closing and migrating a vault; the private mobile default |
 | [notes.rs](notes.rs), [properties.rs](properties.rs) | Reading and writing notes and files; properties of notes |
 | [mutations.rs](mutations.rs), [mutations/removal.rs](mutations/removal.rs), [undo.rs](undo.rs) | Create, rename, move; delete and archive; exact undo |
@@ -24,7 +24,8 @@ Everything else of the desktop backend: [backend map](../MAP.md). The interface 
 
 ## Details
 
-- **Narrow IPC boundaries** — [commands/](./): notes, vault, mutations (deletion, archive: [removal.rs](mutations/removal.rs)), history, assets, database, project, modules, debug; [commands/undo.rs](undo.rs) undoes a rename or move that rewrote links, and a merge, exactly (records from `FsMutationResult.undo`, codes `undoItemMoved` / `undoNoteChanged` / `undoUnavailable`)
+- **Narrow IPC boundaries** — [commands/](./): notes, vault, mutations (deletion, archive: [removal.rs](mutations/removal.rs)), history, assets, database, project, modules, debug; [commands/undo.rs](undo.rs) undoes a rename or move that rewrote links, and a merge, exactly (records from `FsMutationResult.undo`, codes `undoItemMoved` / `undoNoteChanged` / `undoUnavailable`).
+- **Ordered blocking mutations** — [mutation_queue.rs](mutation_queue.rs) routes every vault-mutating async command (and vault open/switch/ID-migration lifecycle commands) through one global FIFO queue inside `write_sequencer()`, capturing `VaultContext::generation_fast()` lock-free at invocation time and refusing with the area's stale-generation error under `mutation_gate` if the vault switched or closed while queued. `main_thread_guard_tests.rs` guards both off-main-thread execution and shared-helper coverage.
 - **Open with the system (attachment, address, vault folder by id)** — [commands/external.rs](external.rs) (rules), [system_open.rs](../system_open.rs) (one place that starts the system program)
 - **Title of a web page for a bookmark (the only outgoing request of a note)** — [page_info.rs](../page_info.rs), command in [commands/external.rs](external.rs)
 - **Desktop vault lease** — [commands/vault.rs](vault.rs) reserves the vault before activation or ID migration. [The core vault context](../../../crates/amby-core/src/vault_context.rs) keeps the lease for the process and shares recovery with the CLI.

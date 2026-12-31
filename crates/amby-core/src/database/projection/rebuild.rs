@@ -28,6 +28,60 @@ impl Drop for RebuildCache<'_> {
     }
 }
 
+pub(crate) struct PreparedDatabaseProjection {
+    discovery: DiscoveryResult,
+    manifests: Vec<ParsedJson<DatabaseManifest>>,
+    inputs: Vec<DatabaseInput>,
+    source_stamp: String,
+}
+
+pub(super) fn prepare_projection(
+    vault: &Path,
+    indexed: Option<&HashMap<String, crate::index::KnownNote>>,
+) -> Result<PreparedDatabaseProjection, Refusal> {
+    let (discovery, manifests, inputs) = if let Some(indexed) = indexed {
+        let discovery = discover_indexed_vault(vault, indexed)?;
+        let manifests = read_manifests(&discovery)?;
+        let inputs = load_inputs(&discovery, manifests.clone(), &HashSet::new())?;
+        if every_member_has_a_record(&discovery, &inputs) {
+            (discovery, manifests, inputs)
+        } else {
+            let discovery = discover_readable_vault(vault)?;
+            let manifests = read_manifests(&discovery)?;
+            let inputs = load_inputs(&discovery, manifests.clone(), &HashSet::new())?;
+            (discovery, manifests, inputs)
+        }
+    } else {
+        let discovery = discover_readable_vault(vault)?;
+        let manifests = read_manifests(&discovery)?;
+        let inputs = load_inputs(&discovery, manifests.clone(), &HashSet::new())?;
+        (discovery, manifests, inputs)
+    };
+    let source_stamp = database_source_stamp(vault)?;
+    Ok(PreparedDatabaseProjection {
+        discovery,
+        manifests,
+        inputs,
+        source_stamp,
+    })
+}
+
+pub(super) fn publish_prepared(
+    conn: &Connection,
+    prepared: PreparedDatabaseProjection,
+) -> Result<ProjectionReport, Refusal> {
+    init_schema(conn)?;
+    publish_discovery_with_stamp(
+        conn,
+        None,
+        prepared.discovery,
+        prepared.manifests,
+        Some(prepared.inputs),
+        None,
+        Some(prepared.source_stamp),
+    )
+}
+
 pub(super) fn rebuild_projection(
     conn: &Connection,
     vault: &Path,
@@ -86,6 +140,26 @@ fn publish_discovery(
     loaded: Option<Vec<DatabaseInput>>,
     changed: Option<&[&str]>,
 ) -> Result<ProjectionReport, Refusal> {
+    publish_discovery_with_stamp(
+        conn,
+        Some(vault),
+        discovery,
+        manifests,
+        loaded,
+        changed,
+        None,
+    )
+}
+
+fn publish_discovery_with_stamp(
+    conn: &Connection,
+    vault: Option<&Path>,
+    discovery: DiscoveryResult,
+    manifests: Vec<ParsedJson<DatabaseManifest>>,
+    loaded: Option<Vec<DatabaseInput>>,
+    changed: Option<&[&str]>,
+    precomputed_stamp: Option<String>,
+) -> Result<ProjectionReport, Refusal> {
     // An error freezes only the database whose container holds the faulty file.
     // Errors outside every database container (an unreadable note elsewhere in
     // the vault) never block publishing: they are still stored as diagnostics.
@@ -141,7 +215,12 @@ fn publish_discovery(
     } else {
         0
     };
-    let source_stamp = database_source_stamp(vault)?;
+    let source_stamp = match precomputed_stamp {
+        Some(stamp) => stamp,
+        None => database_source_stamp(
+            vault.expect("vault path is required when source stamp was not precomputed"),
+        )?,
+    };
     // `state` is what databases that are not frozen get; the vault-wide status
     // is stale as soon as any database is frozen.
     let state = if inputs.iter().any(|input| input.database.read_only) {

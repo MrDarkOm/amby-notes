@@ -68,13 +68,28 @@ fn replace_note_cache(
     Ok(())
 }
 
-pub fn restore_cache(conn: &Connection, vault: &Path) -> Result<(), PropertyError> {
-    let file = read(vault)?;
-    conn.execute("DELETE FROM note_custom_properties", [])?;
-    for (note_id, properties) in file.notes {
-        replace_note_cache(conn, &note_id, &properties)?;
+pub(crate) fn read_legacy_cache(
+    vault: &Path,
+) -> Result<HashMap<String, Vec<CustomProperty>>, PropertyError> {
+    Ok(read(vault)?.notes)
+}
+
+pub(crate) fn apply_legacy_cache(
+    conn: &Connection,
+    notes: &HashMap<String, Vec<CustomProperty>>,
+) -> Result<(), PropertyError> {
+    let tx = conn.unchecked_transaction()?;
+    tx.execute("DELETE FROM note_custom_properties", [])?;
+    for (note_id, properties) in notes {
+        replace_note_cache(&tx, note_id, properties)?;
     }
+    tx.commit()?;
     Ok(())
+}
+
+pub fn restore_cache(conn: &Connection, vault: &Path) -> Result<(), PropertyError> {
+    let notes = read_legacy_cache(vault)?;
+    apply_legacy_cache(conn, &notes)
 }
 
 pub fn list(conn: &Connection, note_id: &str) -> Result<Vec<CustomProperty>, PropertyError> {

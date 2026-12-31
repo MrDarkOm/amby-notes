@@ -24,6 +24,15 @@ function errorMessage(error: unknown): string {
   return reportOperationError(error)
 }
 
+let moduleToggleQueue: Promise<unknown> = Promise.resolve()
+
+function enqueueModuleToggle<T>(step: () => Promise<T>): Promise<T> {
+  const next = moduleToggleQueue.then(step, step)
+  // The caller gets the failure from `next`; the queue itself only has to keep going.
+  moduleToggleQueue = next.catch(() => undefined)
+  return next
+}
+
 /** Owns runtime lifecycle and catalog invalidation; table hosts fetch on demand. */
 export function useDatabaseController({ enabled, vaultGeneration }: DatabaseControllerOptions) {
   const previousEnabled = React.useRef(false)
@@ -57,10 +66,14 @@ export function useDatabaseController({ enabled, vaultGeneration }: DatabaseCont
 
     if (!enabled || vaultGeneration === null) {
       if (wasEnabled && vaultGeneration !== null) {
-        void setDatabaseModuleEnabled(false, vaultGeneration).catch((error: unknown) => {
-          // The screen is already switched off; the backend learns it again on the next open.
-          logger.debug("database.module_disable_failed", { failureCode: operationErrorCode(error) })
-        })
+        void enqueueModuleToggle(() => setDatabaseModuleEnabled(false, vaultGeneration)).catch(
+          (error: unknown) => {
+            // The screen is already switched off; the backend learns it again on the next open.
+            logger.debug("database.module_disable_failed", {
+              failureCode: operationErrorCode(error),
+            })
+          },
+        )
       }
       if (!enabled) setCatalogDisabled()
       return
@@ -69,11 +82,14 @@ export function useDatabaseController({ enabled, vaultGeneration }: DatabaseCont
     const signal = { cancelled: false }
     const registration = (async () => {
       try {
-        let runtime = await getDatabaseModuleState()
-        if (signal.cancelled) return undefined
-        if (!runtime.enabled || runtime.vaultGeneration !== vaultGeneration) {
-          runtime = await setDatabaseModuleEnabled(true, vaultGeneration)
-        }
+        const runtime = await enqueueModuleToggle(async () => {
+          let state = await getDatabaseModuleState()
+          if (signal.cancelled) return state
+          if (!state.enabled || state.vaultGeneration !== vaultGeneration) {
+            state = await setDatabaseModuleEnabled(true, vaultGeneration)
+          }
+          return state
+        })
         if (signal.cancelled) return undefined
         setRuntime(runtime)
         await trackBackgroundLoad("databases", refreshCatalog(signal))

@@ -11,7 +11,10 @@ pub mod refactor;
 pub mod schema;
 pub mod snapshot;
 pub mod sync;
-pub(crate) use sync::{indexed_notes, load_vault_to_open, load_vault_with_policy, KnownNote};
+pub(crate) use sync::{
+    apply_prepared_sync, indexed_notes, load_vault_to_open, load_vault_with_policy,
+    prepare_full_sync, KnownNote,
+};
 pub mod sync_paths;
 pub mod tags;
 

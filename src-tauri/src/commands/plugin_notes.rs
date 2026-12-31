@@ -85,22 +85,40 @@ pub struct PluginNoteRead {
     pub path: String,
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 #[specta::specta]
-pub fn plugin_read_note(
-    db: tauri::State<'_, VaultContext>,
+pub async fn plugin_read_note(
+    app: tauri::AppHandle,
     note_id: String,
     expected_generation: u64,
 ) -> Result<PluginNoteRead, StorageError> {
-    read_inner(&db, &note_id, expected_generation)
+    super::mutation_queue::vault_mutation(
+        app,
+        StorageError::from,
+        |_| error(StorageErrorCode::Failed, "vaultChanged"),
+        move |app, generation, _gate| {
+            use tauri::Manager;
+            if generation != expected_generation {
+                return Err(error(StorageErrorCode::Failed, "vaultChanged"));
+            }
+            let db = app.state::<VaultContext>();
+            read_locked(&db, &note_id)
+        },
+    )
+    .await
 }
 
+#[cfg(test)]
 pub(crate) fn read_inner(
     db: &VaultContext,
     note_id: &str,
     expected_generation: u64,
 ) -> Result<PluginNoteRead, StorageError> {
     let _gate = lock_activation(db, expected_generation)?;
+    read_locked(db, note_id)
+}
+
+fn read_locked(db: &VaultContext, note_id: &str) -> Result<PluginNoteRead, StorageError> {
     super::vault::migrate_note_id_locked(db, note_id)?;
     let guard = db.conn.lock_or_recover();
     let conn = guard.as_ref().ok_or("No vault open")?;
@@ -114,14 +132,19 @@ pub(crate) fn read_inner(
     })
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 #[specta::specta]
-pub fn plugin_list_notes(
-    db: tauri::State<'_, VaultContext>,
+pub async fn plugin_list_notes(
+    app: tauri::AppHandle,
     expected_generation: u64,
 ) -> Result<Vec<PluginNote>, StorageError> {
-    let _gate = lock_activation(&db, expected_generation)?;
-    list_inner(&db)
+    super::blocking_storage(move || {
+        use tauri::Manager;
+        let db = app.state::<VaultContext>();
+        let _gate = lock_activation(&db, expected_generation)?;
+        list_inner(&db)
+    })
+    .await
 }
 
 pub(crate) fn list_inner(db: &VaultContext) -> Result<Vec<PluginNote>, StorageError> {
@@ -147,22 +170,35 @@ pub(crate) fn list_inner(db: &VaultContext) -> Result<Vec<PluginNote>, StorageEr
     read().map_err(|failure| error(StorageErrorCode::Failed, failure.to_string()))
 }
 
-#[tauri::command(async)]
+#[tauri::command]
 #[specta::specta]
-pub fn plugin_create_note(
+pub async fn plugin_create_note(
     app: tauri::AppHandle,
-    db: tauri::State<'_, VaultContext>,
-    watcher_state: tauri::State<'_, WatcherState>,
     folder: String,
     title: String,
     markdown: String,
     expected_generation: u64,
 ) -> Result<PluginNote, StorageError> {
-    let _gate = lock_activation(&db, expected_generation)?;
-    let (note, paths) = create_inner(&db, &watcher_state, &folder, title, &markdown)?;
-    // Every window, the plugin's own included, brings its tree up to date from this event.
-    watcher::notify_published_files(&app, &db.root()?, db.generation()?, &paths, None);
-    Ok(note)
+    super::mutation_queue::vault_mutation(
+        app,
+        StorageError::from,
+        |_| error(StorageErrorCode::Failed, "vaultChanged"),
+        move |app, generation, gate| {
+            use tauri::Manager;
+            if generation != expected_generation {
+                return Err(error(StorageErrorCode::Failed, "vaultChanged"));
+            }
+            let db = app.state::<VaultContext>();
+            let watcher_state = app.state::<WatcherState>();
+            let (note, paths) = create_inner(&db, &watcher_state, &folder, title, &markdown)?;
+            let root = db.root()?;
+            drop(gate);
+            // Every window, the plugin's own included, brings its tree up to date from this event.
+            watcher::notify_published_files(app, &root, generation, &paths, None);
+            Ok(note)
+        },
+    )
+    .await
 }
 
 /// Caller holds the mutation gate.
@@ -215,15 +251,20 @@ fn has_note_extension(name: &str) -> bool {
 }
 
 /// The bytes of a visible file that is not a note, as Base64.
-#[tauri::command(async)]
+#[tauri::command]
 #[specta::specta]
-pub fn plugin_read_attachment(
-    db: tauri::State<'_, VaultContext>,
+pub async fn plugin_read_attachment(
+    app: tauri::AppHandle,
     path: String,
     expected_generation: u64,
 ) -> Result<String, StorageError> {
-    let _gate = lock_activation(&db, expected_generation)?;
-    read_attachment_inner(&db.root()?, &path)
+    super::blocking_storage(move || {
+        use tauri::Manager;
+        let db = app.state::<VaultContext>();
+        let _gate = lock_activation(&db, expected_generation)?;
+        read_attachment_inner(&db.root()?, &path)
+    })
+    .await
 }
 
 pub(crate) fn read_attachment_inner(root: &Path, path: &str) -> Result<String, StorageError> {
@@ -252,18 +293,30 @@ pub(crate) fn read_attachment_inner(root: &Path, path: &str) -> Result<String, S
 }
 
 /// Puts a new file where attachments of the note live, under a name that is free.
-#[tauri::command(async)]
+#[tauri::command]
 #[specta::specta]
-pub fn plugin_add_attachment(
-    db: tauri::State<'_, VaultContext>,
-    watcher_state: tauri::State<'_, WatcherState>,
+pub async fn plugin_add_attachment(
+    app: tauri::AppHandle,
     note_id: String,
     name: String,
     data: String,
     expected_generation: u64,
 ) -> Result<PluginAttachment, StorageError> {
-    let _gate = lock_activation(&db, expected_generation)?;
-    add_attachment_inner(&db, &watcher_state, &note_id, &name, &data)
+    super::mutation_queue::vault_mutation(
+        app,
+        StorageError::from,
+        |_| error(StorageErrorCode::Failed, "vaultChanged"),
+        move |app, generation, _gate| {
+            use tauri::Manager;
+            if generation != expected_generation {
+                return Err(error(StorageErrorCode::Failed, "vaultChanged"));
+            }
+            let db = app.state::<VaultContext>();
+            let watcher_state = app.state::<WatcherState>();
+            add_attachment_inner(&db, &watcher_state, &note_id, &name, &data)
+        },
+    )
+    .await
 }
 
 /// Caller holds the mutation gate.

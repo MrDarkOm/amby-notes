@@ -16,6 +16,7 @@ pub mod mcp_clients;
 pub(crate) mod mobile_import;
 pub mod mobile_vault;
 pub mod modules;
+pub(crate) mod mutation_queue;
 pub mod mutations;
 pub mod note_templates;
 pub mod notes;
@@ -29,6 +30,32 @@ pub mod sync;
 pub mod undo;
 pub mod vault;
 mod whole_vault_reads;
+
+#[cfg(test)]
+mod main_thread_guard_tests;
+#[cfg(test)]
+mod mutation_queue_tests;
+
+/// Run a vault/filesystem/SQLite command on Tokio's blocking pool so it never stalls the window
+/// event loop while a reindex or another mutation holds `mutation_gate` or `conn`.
+pub(crate) async fn run_blocking<T, E>(
+    on_join_error: impl FnOnce(String) -> E,
+    work: impl FnOnce() -> Result<T, E> + Send + 'static,
+) -> Result<T, E>
+where
+    T: Send + 'static,
+    E: Send + 'static,
+{
+    tauri::async_runtime::spawn_blocking(work)
+        .await
+        .map_err(|error| on_join_error(error.to_string()))?
+}
+
+pub(crate) async fn blocking_storage<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, crate::storage_error::StorageError> + Send + 'static,
+) -> Result<T, crate::storage_error::StorageError> {
+    run_blocking(crate::storage_error::StorageError::from, work).await
+}
 
 #[cfg(desktop)]
 async fn pick_folder(

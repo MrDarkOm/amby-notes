@@ -32,6 +32,7 @@ pub(crate) fn try_lock_app_data_writes() -> Result<Option<MutexGuard<'static, ()
 use tauri::Manager;
 
 use crate::frontmatter;
+#[cfg(test)]
 use crate::lock_util::LockExt;
 use crate::paths;
 use crate::storage_error::{StorageError, StorageErrorCode};
@@ -323,79 +324,98 @@ fn guard_ai_version(path: &Path, next: &str, file: AiFile) -> Result<(), Storage
 
 #[tauri::command]
 #[specta::specta]
-pub fn read_vault_meta(
-    context: tauri::State<VaultContext>,
+pub async fn read_vault_meta(
+    app: tauri::AppHandle,
     rel: String,
 ) -> Result<Option<String>, StorageError> {
-    refuse_unknown(vault_meta_name_allowed(&rel))?;
-    let path = paths::confine_rel(&vault_meta_root(&context)?, &rel)?;
-    read_opt(&path)
+    crate::commands::blocking_storage(move || {
+        use tauri::Manager;
+        let context = app.state::<VaultContext>();
+        refuse_unknown(vault_meta_name_allowed(&rel))?;
+        let path = paths::confine_rel(&vault_meta_root(&context)?, &rel)?;
+        read_opt(&path)
+    })
+    .await
 }
 
 #[tauri::command]
 #[specta::specta]
-pub fn write_vault_meta(
-    context: tauri::State<VaultContext>,
-    watcher: tauri::State<crate::watcher::WatcherState>,
+pub async fn write_vault_meta(
+    app: tauri::AppHandle,
     rel: String,
     contents: String,
     expected_generation: Option<u64>,
 ) -> Result<(), StorageError> {
-    write_vault_meta_under_gate(
-        &context.mutation_gate,
-        || vault_meta_root(&context),
-        || context.generation(),
-        expected_generation,
-        &rel,
-        &contents,
-        Some(&watcher),
-    )
+    crate::commands::mutation_queue::vault_mutation_storage(app, move |app, _gen, _gate| {
+        use tauri::Manager;
+        let context = app.state::<VaultContext>();
+        let watcher = app.state::<crate::watcher::WatcherState>();
+        write_vault_meta_locked(
+            || vault_meta_root(&context),
+            || context.generation(),
+            expected_generation,
+            &rel,
+            &contents,
+            Some(&watcher),
+        )
+    })
+    .await
 }
 
 #[tauri::command]
 #[specta::specta]
-pub fn compare_write_workspace_config(
-    context: tauri::State<VaultContext>,
-    watcher: tauri::State<crate::watcher::WatcherState>,
+pub async fn compare_write_workspace_config(
+    app: tauri::AppHandle,
     expected: Option<String>,
     contents: String,
     expected_generation: Option<u64>,
 ) -> Result<bool, StorageError> {
-    let _guard = context.mutation_gate.lock_or_recover();
-    refuse_stale_generation(|| context.generation(), expected_generation)?;
-    let root = context.root()?;
-    let path = root.join(".amby/workspace.json");
-    let own_write = watcher.self_writes.prepare_write([(
-        &path,
-        crate::watcher::fingerprint_for_bytes(contents.as_bytes()),
-    )]);
-    let result = amby_core::vault_tools::modules::compare_write_workspace(
-        &root,
-        expected.as_deref(),
-        &contents,
-    );
-    if matches!(result, Ok(true)) {
-        watcher.self_writes.confirm_prepared_write(&own_write);
-    } else {
-        watcher.self_writes.cancel_prepared_write(&own_write);
-    }
-    result.map_err(StorageError::from)
+    crate::commands::mutation_queue::vault_mutation_storage(app, move |app, _gen, _gate| {
+        use tauri::Manager;
+        let context = app.state::<VaultContext>();
+        let watcher = app.state::<crate::watcher::WatcherState>();
+        refuse_stale_generation(|| context.generation(), expected_generation)?;
+        let root = context.root()?;
+        let path = root.join(".amby/workspace.json");
+        let own_write = watcher.self_writes.prepare_write([(
+            &path,
+            crate::watcher::fingerprint_for_bytes(contents.as_bytes()),
+        )]);
+        let result = amby_core::vault_tools::modules::compare_write_workspace(
+            &root,
+            expected.as_deref(),
+            &contents,
+        );
+        if matches!(result, Ok(true)) {
+            watcher.self_writes.confirm_prepared_write(&own_write);
+        } else {
+            watcher.self_writes.cancel_prepared_write(&own_write);
+        }
+        result.map_err(StorageError::from)
+    })
+    .await
 }
 
 #[tauri::command]
 #[specta::specta]
-pub fn delete_vault_meta(
-    context: tauri::State<VaultContext>,
+pub async fn delete_vault_meta(
+    app: tauri::AppHandle,
     rel: String,
     expected_generation: Option<u64>,
 ) -> Result<(), StorageError> {
-    delete_vault_meta_under_gate(
-        &context.mutation_gate,
-        || vault_meta_root(&context),
-        || context.generation(),
-        expected_generation,
-        &rel,
-    )
+    refuse_unknown(vault_meta_name_allowed(&rel))?;
+    let expected_generation = expected_generation.ok_or("vaultGenerationConflict")?;
+    crate::commands::mutation_queue::vault_mutation_storage(app, move |app, _gen, _gate| {
+        use tauri::Manager;
+        let context = app.state::<VaultContext>();
+        delete_vault_meta_locked(
+            || vault_meta_root(&context),
+            || context.generation(),
+            Some(expected_generation),
+            &rel,
+        )
+    })
+    .await
 }
 
 /// A write that names the vault generation it was made for is refused when another vault
@@ -414,6 +434,7 @@ fn refuse_stale_generation(
 
 /// Writes under `mutation_gate`, as every other write into the vault does, and
 /// only for the names the renderer really keeps in `.amby/`.
+#[cfg(test)]
 fn write_vault_meta_under_gate(
     gate: &Mutex<()>,
     root: impl FnOnce() -> Result<PathBuf, String>,
@@ -425,6 +446,25 @@ fn write_vault_meta_under_gate(
 ) -> Result<(), StorageError> {
     refuse_unknown(vault_meta_name_allowed(rel))?;
     let _guard = gate.lock_or_recover();
+    write_vault_meta_locked(
+        root,
+        current_generation,
+        expected_generation,
+        rel,
+        contents,
+        watcher,
+    )
+}
+
+fn write_vault_meta_locked(
+    root: impl FnOnce() -> Result<PathBuf, String>,
+    current_generation: impl FnOnce() -> Result<u64, NoVaultOpen>,
+    expected_generation: Option<u64>,
+    rel: &str,
+    contents: &str,
+    watcher: Option<&crate::watcher::WatcherState>,
+) -> Result<(), StorageError> {
+    refuse_unknown(vault_meta_name_allowed(rel))?;
     refuse_stale_generation(current_generation, expected_generation)?;
     let path = paths::confine_rel(&root()?, rel)?;
     let Some(watcher) = watcher.filter(|_| rel == "workspace.json") else {
@@ -443,6 +483,7 @@ fn write_vault_meta_under_gate(
     result
 }
 
+#[cfg(test)]
 fn delete_vault_meta_under_gate(
     gate: &Mutex<()>,
     root: impl FnOnce() -> Result<PathBuf, String>,
@@ -453,6 +494,17 @@ fn delete_vault_meta_under_gate(
     refuse_unknown(vault_meta_name_allowed(rel))?;
     let expected_generation = expected_generation.ok_or("vaultGenerationConflict")?;
     let _guard = gate.lock_or_recover();
+    delete_vault_meta_locked(root, current_generation, Some(expected_generation), rel)
+}
+
+fn delete_vault_meta_locked(
+    root: impl FnOnce() -> Result<PathBuf, String>,
+    current_generation: impl FnOnce() -> Result<u64, NoVaultOpen>,
+    expected_generation: Option<u64>,
+    rel: &str,
+) -> Result<(), StorageError> {
+    refuse_unknown(vault_meta_name_allowed(rel))?;
+    let expected_generation = expected_generation.ok_or("vaultGenerationConflict")?;
     refuse_stale_generation(current_generation, Some(expected_generation))?;
     let path = paths::confine_rel(&root()?, rel)?;
     match fs::remove_file(&path) {

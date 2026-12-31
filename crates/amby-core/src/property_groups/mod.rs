@@ -318,6 +318,7 @@ pub use header::look_for_view;
 pub use header::match_key;
 pub use identity::*;
 pub use lifecycle::*;
+pub(crate) use lifecycle::{apply_prepared_cache, prepare_cache_any};
 pub use panel::*;
 
 #[cfg(any(test, feature = "test-support"))]

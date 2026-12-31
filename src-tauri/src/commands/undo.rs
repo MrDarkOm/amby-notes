@@ -22,68 +22,88 @@ use amby_core::undo::{self as core_undo, confined};
 
 #[tauri::command]
 #[specta::specta]
-#[allow(clippy::too_many_arguments)]
-pub fn undo_mutation(
+pub async fn undo_mutation(
     app: tauri::AppHandle,
     window: tauri::WebviewWindow,
-    db: tauri::State<'_, VaultContext>,
-    runtime: tauri::State<'_, DatabaseRuntimeState>,
-    watcher_state: tauri::State<'_, WatcherState>,
-    sync_runtime: tauri::State<'_, crate::sync::runtime::SyncRuntime>,
     record: UndoRecord,
 ) -> Result<MutationOutcome, StorageError> {
-    let outcome = undo_mutation_inner(
-        &db,
-        &runtime,
-        &watcher_state,
-        &|root, changes| sync_runtime.note_renames(root, changes),
-        record,
-    )?;
-    notify_moved_paths(&app, window.label(), &outcome);
-    notify_structural_mutation(&app, &db, &outcome);
-    Ok(outcome)
+    let origin_label = window.label().to_owned();
+    super::mutation_queue::vault_mutation_storage(app, move |app, _gen, gate| {
+        use tauri::Manager;
+        let db = app.state::<VaultContext>();
+        let runtime = app.state::<DatabaseRuntimeState>();
+        let watcher_state = app.state::<WatcherState>();
+        let sync_runtime = app.state::<crate::sync::runtime::SyncRuntime>();
+        let outcome = undo_mutation_locked(
+            &db,
+            &runtime,
+            &watcher_state,
+            &|root, changes| sync_runtime.note_renames(root, changes),
+            record,
+        )?;
+        drop(gate);
+        notify_moved_paths(app, &origin_label, &outcome);
+        notify_structural_mutation(app, &db, &outcome);
+        Ok(outcome)
+    })
+    .await
 }
 
 /// The merge keeps the target's text as a version before the renderer writes the merged text.
 #[tauri::command]
 #[specta::specta]
-pub fn begin_merge(
-    db: tauri::State<'_, VaultContext>,
+pub async fn begin_merge(
+    app: tauri::AppHandle,
     target_path: String,
 ) -> Result<String, StorageError> {
-    begin_merge_inner(&db, target_path)
+    super::mutation_queue::vault_mutation_storage(app, move |app, _gen, _gate| {
+        use tauri::Manager;
+        let db = app.state::<VaultContext>();
+        begin_merge_locked(&db, target_path)
+    })
+    .await
 }
 
 /// After the merged text is saved: the merged note goes to the archive, and the result carries
 /// the record that undoes the merge.
 #[tauri::command]
 #[specta::specta]
-pub fn finish_merge(
+pub async fn finish_merge(
     app: tauri::AppHandle,
-    db: tauri::State<'_, VaultContext>,
-    runtime: tauri::State<'_, DatabaseRuntimeState>,
-    watcher_state: tauri::State<'_, WatcherState>,
     source_path: String,
     target_path: String,
     snapshot_id: String,
 ) -> Result<MutationOutcome, StorageError> {
-    let outcome = finish_merge_inner(
-        &db,
-        &runtime,
-        &watcher_state,
-        source_path,
-        target_path,
-        snapshot_id,
-    )?;
-    notify_structural_mutation(&app, &db, &outcome);
-    Ok(outcome)
+    super::mutation_queue::vault_mutation_storage(app, move |app, _gen, gate| {
+        use tauri::Manager;
+        let db = app.state::<VaultContext>();
+        let runtime = app.state::<DatabaseRuntimeState>();
+        let watcher_state = app.state::<WatcherState>();
+        let outcome = finish_merge_locked(
+            &db,
+            &runtime,
+            &watcher_state,
+            source_path,
+            target_path,
+            snapshot_id,
+        )?;
+        drop(gate);
+        notify_structural_mutation(app, &db, &outcome);
+        Ok(outcome)
+    })
+    .await
 }
 
+#[cfg(test)]
 pub(crate) fn begin_merge_inner(
     db: &VaultContext,
     target_path: String,
 ) -> Result<String, StorageError> {
     let _mutation_guard = db.mutation_gate.lock_or_recover();
+    begin_merge_locked(db, target_path)
+}
+
+fn begin_merge_locked(db: &VaultContext, target_path: String) -> Result<String, StorageError> {
     let target = paths::guard(db, &target_path)?;
     let vault = db.root()?;
     Ok(crate::history::snapshot_current(
@@ -93,6 +113,7 @@ pub(crate) fn begin_merge_inner(
     )?)
 }
 
+#[cfg(test)]
 pub(crate) fn finish_merge_inner(
     db: &VaultContext,
     runtime: &DatabaseRuntimeState,
@@ -102,6 +123,24 @@ pub(crate) fn finish_merge_inner(
     snapshot_id: String,
 ) -> Result<MutationOutcome, StorageError> {
     let _mutation_guard = db.mutation_gate.lock_or_recover();
+    finish_merge_locked(
+        db,
+        runtime,
+        watcher_state,
+        source_path,
+        target_path,
+        snapshot_id,
+    )
+}
+
+fn finish_merge_locked(
+    db: &VaultContext,
+    runtime: &DatabaseRuntimeState,
+    watcher_state: &WatcherState,
+    source_path: String,
+    target_path: String,
+    snapshot_id: String,
+) -> Result<MutationOutcome, StorageError> {
     let source = paths::guard(db, &source_path)?;
     let target = paths::guard(db, &target_path)?;
     let vault = db.root()?;
@@ -142,6 +181,7 @@ pub(crate) fn finish_merge_inner(
     Ok(outcome)
 }
 
+#[cfg(test)]
 pub(crate) fn undo_mutation_inner(
     db: &VaultContext,
     runtime: &DatabaseRuntimeState,
@@ -150,6 +190,16 @@ pub(crate) fn undo_mutation_inner(
     record: UndoRecord,
 ) -> Result<MutationOutcome, StorageError> {
     let _mutation_guard = db.mutation_gate.lock_or_recover();
+    undo_mutation_locked(db, runtime, watcher_state, note_renames, record)
+}
+
+fn undo_mutation_locked(
+    db: &VaultContext,
+    runtime: &DatabaseRuntimeState,
+    watcher_state: &WatcherState,
+    note_renames: &dyn Fn(&Path, &[PathChange]),
+    record: UndoRecord,
+) -> Result<MutationOutcome, StorageError> {
     let vault = db.root()?;
     let outcome = match &record {
         UndoRecord::Merge {

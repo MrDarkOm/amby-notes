@@ -10,6 +10,14 @@ fn with_vault<T>(
     operation: impl FnOnce(&std::path::Path) -> Result<T, IconsError>,
 ) -> Result<T, StorageError> {
     let _guard = context.mutation_gate.lock_or_recover();
+    with_vault_locked(context, expected_generation, operation)
+}
+
+fn with_vault_locked<T>(
+    context: &VaultContext,
+    expected_generation: u64,
+    operation: impl FnOnce(&std::path::Path) -> Result<T, IconsError>,
+) -> Result<T, StorageError> {
     if context.generation().ok() != Some(expected_generation) {
         return Err("vaultGenerationConflict".into());
     }
@@ -23,49 +31,69 @@ fn with_vault<T>(
 
 #[tauri::command]
 #[specta::specta]
-pub fn load_icons_favorites(
-    context: tauri::State<VaultContext>,
+pub async fn load_icons_favorites(
+    app: tauri::AppHandle,
     expected_generation: u64,
 ) -> Result<IconsFavorites, StorageError> {
-    with_vault(&context, expected_generation, icons_favorites::load)
+    super::blocking_storage(move || {
+        use tauri::Manager;
+        let context = app.state::<VaultContext>();
+        with_vault(&context, expected_generation, icons_favorites::load)
+    })
+    .await
 }
 
 #[tauri::command]
 #[specta::specta]
-pub fn set_vault_icon(
-    context: tauri::State<VaultContext>,
+pub async fn set_vault_icon(
+    app: tauri::AppHandle,
     id: String,
     icon: String,
     expected_generation: u64,
 ) -> Result<(), StorageError> {
-    with_vault(&context, expected_generation, |root| {
-        icons_favorites::set_icon(root, &id, &icon)
+    super::mutation_queue::vault_mutation_storage(app, move |app, _gen, _gate| {
+        use tauri::Manager;
+        let context = app.state::<VaultContext>();
+        with_vault_locked(&context, expected_generation, |root| {
+            icons_favorites::set_icon(root, &id, &icon)
+        })
     })
+    .await
 }
 
 #[tauri::command]
 #[specta::specta]
-pub fn set_vault_favorite(
-    context: tauri::State<VaultContext>,
+pub async fn set_vault_favorite(
+    app: tauri::AppHandle,
     id: String,
     favorited: bool,
     expected_generation: u64,
 ) -> Result<(), StorageError> {
-    with_vault(&context, expected_generation, |root| {
-        icons_favorites::set_favorite(root, &id, favorited)
+    super::mutation_queue::vault_mutation_storage(app, move |app, _gen, _gate| {
+        use tauri::Manager;
+        let context = app.state::<VaultContext>();
+        with_vault_locked(&context, expected_generation, |root| {
+            icons_favorites::set_favorite(root, &id, favorited)
+        })
     })
+    .await
 }
 
 /// Save the renderer's device-local session while preserving unknown values.
 #[tauri::command]
 #[specta::specta]
-pub fn write_vault_session(
-    context: tauri::State<VaultContext>,
+pub async fn write_vault_session(
+    app: tauri::AppHandle,
     contents: String,
     expected_generation: Option<u64>,
 ) -> Result<(), StorageError> {
     let generation = expected_generation.ok_or("vaultGenerationConflict")?;
-    with_vault(&context, generation, |root| {
-        icons_favorites::write_session(root, &contents)
+    super::mutation_queue::vault_mutation_storage(app, move |app, _gen, _gate| {
+        use tauri::Manager;
+        let context = app.state::<VaultContext>();
+        with_vault_locked(&context, generation, |root| {
+            icons_favorites::write_session(root, &contents)
+        })
     })
+    .await
 }
