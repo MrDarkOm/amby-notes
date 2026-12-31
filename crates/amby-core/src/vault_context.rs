@@ -1431,21 +1431,23 @@ mod tests {
         context
             .activate(vault.to_str().unwrap(), |_| Ok(()), |_, _| ())
             .unwrap();
-        let (canonical_root, index_changes) = {
-            let guard = context.conn.lock_or_recover();
-            let active = guard.as_ref().unwrap();
+        // Point the vault at a missing folder so `prepare_full_sync` fails. Removing the
+        // real one is not portable: Windows refuses while the database file is open.
+        let (missing_root, index_changes) = {
+            let mut guard = context.conn.lock_or_recover();
+            let active = guard.as_mut().unwrap();
+            active.root = active.root.join("missing");
             (active.root.clone(), Arc::clone(&active.index_changes))
         };
-        // Remove the vault directory before reindex so `prepare_full_sync` fails.
-        fs::remove_dir_all(&canonical_root).unwrap();
 
         let gate = context.mutation_gate.lock_or_recover();
         assert!(context.reindex_under_gate(&gate).is_err());
         drop(gate);
 
         assert!(
-            index_changes.lock_or_recover().contains(&canonical_root),
+            index_changes.lock_or_recover().contains(&missing_root),
             "failed reindex must re-queue the vault root in index_changes"
         );
+        let _ = fs::remove_dir_all(vault);
     }
 }
