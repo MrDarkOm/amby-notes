@@ -73,7 +73,7 @@ export async function imageSourceBlob(
 }
 
 /** The picture shown by an image element, as a file of the given format. */
-export function imageElementBlob(image: HTMLImageElement, format: ImageFormat): Promise<Blob> {
+function imageElementBlob(image: HTMLImageElement, format: ImageFormat): Promise<Blob> {
   return imageSourceBlob(image.currentSrc || image.src, format)
 }
 

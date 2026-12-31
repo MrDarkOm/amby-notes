@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
 
-import { act, cleanup, render } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { Feather } from "lucide-react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import i18n from "@/lib/i18n"
 import type { TreeItem } from "@/lib/storage"
 import { moduleHost } from "@/lib/modules/host"
 import type { PanelRenderProps } from "../panel-registry"
@@ -80,5 +81,15 @@ describe("the file panel's tree view scrolls as one column", () => {
     const { container } = render(<FilesPanel {...props()} />)
     expect(container.querySelector('[data-help-target="workshop"]')).toBeNull()
     expect(container.querySelector('[role="tree"]')).not.toBeNull()
+  })
+
+  it("opens the vault menu on the empty room below the last row", () => {
+    const { container } = render(<FilesPanel {...props()} />)
+    const room = container.querySelector('[data-testid="tree-empty-room"]') as HTMLElement
+    expect(room).not.toBeNull()
+    fireEvent.contextMenu(room)
+    expect(screen.getAllByRole("menu")).toHaveLength(1)
+    expect(screen.getByRole("menuitem", { name: i18n.t("filesPanel.newNote") })).toBeTruthy()
+    expect(screen.getByRole("menuitem", { name: i18n.t("filesPanel.newFolder") })).toBeTruthy()
   })
 })

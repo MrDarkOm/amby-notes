@@ -1,8 +1,41 @@
 import * as pluginPort from "@/lib/storage/plugin-port"
 import { validatePluginTokens } from "@/themes/plugin-tokens"
 import { removePluginPortal } from "./plugin-portals"
-import { scopePluginEditor, scopePluginRender, scopePluginTab } from "./plugin-contributions"
-import type { PluginTokenDeclaration } from "../types"
+import {
+  scopePluginDocumentEditor,
+  scopePluginEditor,
+  scopePluginRender,
+  scopePluginTab,
+} from "./plugin-contributions"
+import { createPluginAiApi, type PluginAiService } from "./plugin-ai"
+import { createPluginEditorApi } from "./editor-targets"
+import { PluginCommandRegistry } from "./plugin-commands"
+import { PluginEventRegistry } from "./plugin-events"
+import { PluginMenuRegistry } from "./plugin-menus"
+import {
+  openPluginPanel,
+  openPluginTab,
+  registerPluginPanel,
+  registerPluginTab,
+  type PluginSurfaceGate,
+  type PluginWorkspaceService,
+} from "./plugin-surfaces"
+import { createPluginNetworkApi } from "./plugin-network"
+import {
+  createPluginPackageApi,
+  importModuleText,
+  PluginPackageParts,
+  type PluginPartReader,
+} from "./plugin-package"
+import { createPluginNotesApis, type PluginNotesService } from "./plugin-notes"
+import { createPluginSecretsApi } from "./plugin-secrets"
+import {
+  createPluginSettingsApi,
+  type PluginSettingsService,
+  type PluginSettingsApi,
+} from "./plugin-settings"
+import { startSystemDictation, systemDictationAvailable } from "@/lib/ai"
+import type { ModuleManifest, PluginTokenDeclaration } from "../types"
 import { create } from "zustand"
 import packageJson from "../../../../package.json"
 import { findModule } from "@/lib/modules/catalog"
@@ -15,6 +48,7 @@ import {
   type VerifiedOfficialModuleBundle,
 } from "@/lib/storage/plugin-port"
 import i18n from "@/lib/i18n"
+import { isMobileShell } from "@/lib/platform"
 import { errorType, logger } from "@/lib/logger"
 import { OFFICIAL_TRUST_ANCHOR, type OfficialTrustAnchor } from "../package-manager/validator"
 import {
@@ -24,9 +58,10 @@ import {
   isTrustedOfficialRendererModule,
 } from "./execution-policy"
 import { isBuiltinModuleId, isReservedCommunityPluginId, toCanonicalModuleId } from "../types"
-import { CapabilityBroker } from "./capability-broker"
+import { getVaultFileRevision, readVaultFile, writeVaultFile } from "./capability-broker"
 import {
   CommandContributionRegistry,
+  DocumentEditorRegistry,
   EditorExtensionRegistry,
   FileHandlerRegistry,
   PanelContributionRegistry,
@@ -63,6 +98,7 @@ export interface ModuleHostOptions {
   trustAnchor?: OfficialTrustAnchor
   readOfficialBundle?: OfficialBundleReader
   readCommunityBundle?: CommunityBundleReader
+  readModulePart?: PluginPartReader
   isThirdPartyPluginsEnabled?: () => boolean
   importBlobModule?: BlobModuleImporter
 }
@@ -83,6 +119,11 @@ function pluginDisplayName(canonicalId: string): string {
   const mod = findModule(canonicalId)
   if (mod) return i18n.t(mod.labelKey)
   return canonicalId
+}
+
+/** Android keeps no plugin keys yet. */
+function hasPluginSecrets(): boolean {
+  return isTauri() && !isMobileShell()
 }
 
 function postPluginFailureNotice(canonicalId: string, developmentName?: string): void {
@@ -208,6 +249,15 @@ export function useModuleSettingsComponent(
   return moduleHost.getModuleDefinition(moduleId)?.settings ?? null
 }
 
+/** The fields a module declares for Amby to draw. */
+export function useModuleSettingFields(
+  moduleId: string | null,
+): ModuleDefinition["settingFields"] | null {
+  useModuleHostFailedStore((state) => state.definitionsVersion)
+  if (!moduleId) return null
+  return moduleHost.getModuleDefinition(moduleId)?.settingFields ?? null
+}
+
 export class ModuleHost {
   public readonly files: FileHandlerRegistry
   public readonly panels: PanelContributionRegistry
@@ -216,6 +266,10 @@ export class ModuleHost {
   public readonly treeDecorations: TreeDecorationRegistry
   public readonly tabKinds: TabKindRegistry
   public readonly editorExtensions: EditorExtensionRegistry
+  public readonly documentEditors = new DocumentEditorRegistry()
+  public readonly pluginCommands = new PluginCommandRegistry()
+  public readonly pluginMenus = new PluginMenuRegistry()
+  public readonly pluginEvents = new PluginEventRegistry()
   public readonly workspaceEvents: WorkspaceEventRegistry
   public readonly quarantine: QuarantineManager
   public readonly safeMode: SafeModeState
@@ -231,7 +285,13 @@ export class ModuleHost {
   private failedModules = new Set<string>()
   private activeContexts = new Map<string, ModuleHostContext>()
   private registeredI18nLangs = new Map<string, Set<string>>()
+  private aiService: PluginAiService | null = null
+  private settingsService: PluginSettingsService | null = null
+  private workspaceService: PluginWorkspaceService | null = null
+  private notesService: PluginNotesService | null = null
+  private moduleLifetimes = new Map<string, AbortController>()
   private developmentPlugins = new Map<string, DevelopmentPlugin>()
+  private packageParts = new Map<string, PluginPackageParts>()
   private readDevelopmentBundle: CommunityBundleReader | null = null
   private attemptedDevelopmentIds = new Set<string>()
   private workspaceEnabled: string[] | null = null
@@ -244,6 +304,7 @@ export class ModuleHost {
   private readonly thirdPartySwitchReader: (() => boolean) | null
   private thirdPartyPluginsEnabled = false
   private readonly importBlobModule: BlobModuleImporter
+  private readonly readModulePart: PluginPartReader
 
   constructor(options?: ModuleHostOptions) {
     this.files = options?.files ?? new FileHandlerRegistry()
@@ -261,6 +322,7 @@ export class ModuleHost {
     this.readOfficialBundle = options?.readOfficialBundle ?? null
     this.readCommunityBundle = options?.readCommunityBundle ?? null
     this.thirdPartySwitchReader = options?.isThirdPartyPluginsEnabled ?? null
+    this.readModulePart = options?.readModulePart ?? pluginPort.readModulePart
     this.importBlobModule =
       options?.importBlobModule ?? ((blobUrl) => import(/* @vite-ignore */ blobUrl))
   }
@@ -268,6 +330,36 @@ export class ModuleHost {
   /** Mirrors the "Safe mode" preference; the next workspace sync stops or restarts plugins. */
   setSafeMode(enabled: boolean): void {
     if (this.safeMode.isEnabled() !== enabled) this.safeMode.setEnabled(enabled)
+  }
+
+  /** The workspace supplies AI access; `src/lib` does not read the AI connections itself. */
+  setAiService(service: PluginAiService | null): void {
+    this.aiService = service
+  }
+
+  /** What the Settings screen reads and saves a plugin's declared fields through. */
+  getScreenSettingsApi(moduleId: string, hasVault: boolean): PluginSettingsApi {
+    return createPluginSettingsApi({
+      moduleId: toCanonicalModuleId(moduleId),
+      hasVault,
+      getService: () => this.settingsService,
+      lifetime: new AbortController().signal,
+    })
+  }
+
+  /** The workspace owns the files plugin settings live in. */
+  setSettingsService(service: PluginSettingsService | null): void {
+    this.settingsService = service
+  }
+
+  /** The workspace opens the tabs and panels plugins ask for. */
+  setWorkspaceService(service: PluginWorkspaceService | null): void {
+    this.workspaceService = service
+  }
+
+  /** Reads and changes notes for plugins; set by the workspace. */
+  setNotesService(service: PluginNotesService | null): void {
+    this.notesService = service
   }
 
   /** Updates the in-memory mirror of the global "Third-party plugins" switch (default off). */
@@ -422,16 +514,45 @@ export class ModuleHost {
   }
 
   createExtensionApi(def: ModuleDefinition, context: ModuleHostContext): ExtensionApi {
-    const broker = new CapabilityBroker(def.manifest, context)
     const canonicalId = toCanonicalModuleId(def.manifest.id)
     const plugin = !isBuiltinModuleId(canonicalId)
+    this.moduleLifetimes.get(canonicalId)?.abort()
+    const lifetime = new AbortController()
+    this.moduleLifetimes.set(canonicalId, lifetime)
+    const surfaces: PluginSurfaceGate = {
+      moduleId: canonicalId,
+      panels: this.panels,
+      tabKinds: this.tabKinds,
+      getWorkspace: () => (context.vault === null ? null : this.workspaceService),
+      lifetime: lifetime.signal,
+    }
 
     return {
       context,
-      hasPermission: (p) => broker.hasPermission(p),
-      requirePermission: (p) => broker.requirePermission(p),
-      readFile: (relPath) => broker.readFile(relPath),
-      writeFile: (relPath, contents) => broker.writeFile(relPath, contents),
+      // Plugins run with the access of the app; the warning before the install says so.
+      hasPermission: () => true,
+      requirePermission: () => {},
+      supports: (capability) => {
+        if (capability === "dictation") return systemDictationAvailable()
+        if (capability === "network" || capability === "attachments") return isTauri()
+        if (capability === "package") return this.packageParts.has(canonicalId)
+        if (capability === "secrets") return hasPluginSecrets()
+        return [
+          "commands",
+          "editor",
+          "settings",
+          "ai",
+          "panels",
+          "tabs",
+          "menus",
+          "events",
+          "notes",
+        ].includes(capability)
+      },
+      readFile: (relPath) => readVaultFile(context, relPath),
+      getFileRevision: (relPath) => getVaultFileRevision(context, relPath),
+      writeFile: (relPath, contents, options) =>
+        writeVaultFile(context, relPath, contents, options),
       i18n: {
         addResources: (lang, bundle) => {
           i18n.addResourceBundle(lang, canonicalId, bundle, true, true)
@@ -465,6 +586,14 @@ export class ModuleHost {
               : panel,
             canonicalId,
           ),
+        registerPanel: (panel) =>
+          registerPluginPanel(
+            this.panels,
+            canonicalId,
+            panel,
+            scopePluginRender(canonicalId, (props) => panel.render(props)),
+          ),
+        open: (id) => openPluginPanel(surfaces, id),
         registerFilesView: (view) =>
           this.panels.registerFilesView(
             plugin
@@ -478,6 +607,7 @@ export class ModuleHost {
       },
       commands: {
         register: (action) => this.commands.register(action, canonicalId),
+        registerCommand: (command) => this.pluginCommands.register(command, canonicalId),
       },
       tasks: {
         register: (task) => this.tasks.register(task),
@@ -492,12 +622,89 @@ export class ModuleHost {
             canonicalId,
           ),
       },
+      tabs: {
+        register: (tab) =>
+          registerPluginTab(
+            this.tabKinds,
+            canonicalId,
+            tab,
+            scopePluginRender(canonicalId, (key, host) => tab.render(key, host)),
+          ),
+        open: (id, options) => openPluginTab(surfaces, id, options),
+      },
+      menus: {
+        register: (item) => this.pluginMenus.register(item, canonicalId, lifetime.signal),
+      },
+      events: {
+        on: (name, listener) => this.pluginEvents.on(name, listener, canonicalId),
+      },
       editorExtensions: {
         register: (contribution) =>
           this.editorExtensions.register(
             plugin ? scopePluginEditor(canonicalId, contribution) : contribution,
             canonicalId,
           ),
+      },
+      documentEditors: {
+        register: (contribution) =>
+          this.documentEditors.register(
+            plugin ? scopePluginDocumentEditor(canonicalId, contribution) : contribution,
+            canonicalId,
+          ),
+      },
+      editor: createPluginEditorApi(lifetime.signal),
+      settings: createPluginSettingsApi({
+        moduleId: canonicalId,
+        hasVault: context.vault !== null,
+        getService: () => this.settingsService,
+        lifetime: lifetime.signal,
+      }),
+      ...createPluginNotesApis({
+        moduleId: canonicalId,
+        // The browser build keeps its notes without opening a vault.
+        hasVault: context.vault !== null || !isTauri(),
+        getService: () => this.notesService,
+        lifetime: lifetime.signal,
+      }),
+      network: createPluginNetworkApi({
+        transport: isTauri()
+          ? { request: pluginPort.pluginHttpRequest, cancel: pluginPort.cancelPluginHttpRequest }
+          : null,
+        lifetime: lifetime.signal,
+      }),
+      package: createPluginPackageApi({
+        getParts: () => this.packageParts.get(canonicalId) ?? null,
+        lifetime: lifetime.signal,
+      }),
+      secrets: createPluginSecretsApi({
+        moduleId: canonicalId,
+        store: hasPluginSecrets()
+          ? {
+              get: pluginPort.getPluginSecret,
+              set: pluginPort.setPluginSecret,
+              remove: pluginPort.removePluginSecret,
+            }
+          : null,
+        lifetime: lifetime.signal,
+      }),
+      ai: createPluginAiApi({
+        isEnabled: () => this.activeModules.has("amby.ai"),
+        getService: () => this.aiService,
+        lifetime: lifetime.signal,
+      }),
+      dictation: {
+        isAvailable: systemDictationAvailable,
+        start: async () => {
+          try {
+            return (await startSystemDictation()) ? "started" : "unsupported"
+          } catch (error) {
+            logger.warn("module_host.dictation_failed", {
+              moduleId: canonicalId,
+              errorType: errorType(error),
+            })
+            return "failed"
+          }
+        },
       },
       workspaceEvents: {
         onPathsMoved: (listener) => this.workspaceEvents.onPathsMoved(listener, canonicalId),
@@ -574,7 +781,7 @@ export class ModuleHost {
     entrySource: string,
     styleSource: string | null,
     isCommunity: boolean,
-    tokens: Record<string, PluginTokenDeclaration> | undefined,
+    pkg: Pick<ModuleManifest, "version" | "tokens"> & { checksums: Record<string, string> },
   ): Promise<ModuleDefinition | null> {
     try {
       const { installSharedModulesRegistry } = await import("./shared-modules")
@@ -584,10 +791,8 @@ export class ModuleHost {
       return null
     }
 
-    const blob = new Blob([entrySource], { type: "text/javascript" })
-    const blobUrl = URL.createObjectURL(blob)
     try {
-      const imported = await this.importBlobModule(blobUrl)
+      const imported = await importModuleText(entrySource, this.importBlobModule)
       const def = extractModuleDefinition(imported, canonicalId)
       if (!def) {
         this.markPluginFailed(canonicalId, "invalid_module_export", undefined, isCommunity)
@@ -597,7 +802,14 @@ export class ModuleHost {
       if (isCommunity) {
         this.loadedCommunityIds.add(canonicalId)
       }
-      this.registerModule(def, styleSource, tokens ?? {})
+      // A folder in developer mode is not an installed package: Amby reads its two known files only.
+      if (!this.developmentPlugins.has(canonicalId)) {
+        this.packageParts.set(
+          canonicalId,
+          new PluginPackageParts(canonicalId, pkg, this.readModulePart, this.importBlobModule),
+        )
+      }
+      this.registerModule(def, styleSource, pkg.tokens ?? {})
       return def
     } catch (error) {
       if (!this.developmentPlugins.has(canonicalId)) {
@@ -605,8 +817,6 @@ export class ModuleHost {
       }
       this.markPluginFailed(canonicalId, "blob_import_failed", error, isCommunity)
       return null
-    } finally {
-      URL.revokeObjectURL(blobUrl)
     }
   }
 
@@ -664,7 +874,7 @@ export class ModuleHost {
       bundle.entrySource,
       bundle.styleSource,
       false,
-      normalizedManifest.tokens,
+      normalizedManifest,
     )
   }
 
@@ -733,7 +943,7 @@ export class ModuleHost {
       bundle.entrySource,
       bundle.styleSource,
       true,
-      normalizedManifest.tokens,
+      normalizedManifest,
     )
   }
 
@@ -868,9 +1078,15 @@ export class ModuleHost {
     this.files.unregisterAllForModule(canonicalId)
     this.panels.unregisterAllForModule(canonicalId)
     this.commands.unregisterAllForModule(canonicalId)
+    this.pluginCommands.unregisterAllForModule(canonicalId)
+    this.pluginMenus.unregisterAllForModule(canonicalId)
+    this.pluginEvents.unregisterAllForModule(canonicalId)
     this.treeDecorations.unregisterAllForModule(canonicalId)
     this.tabKinds.unregisterAllForModule(canonicalId)
     this.editorExtensions.unregisterAllForModule(canonicalId)
+    this.documentEditors.unregisterAllForModule(canonicalId)
+    this.moduleLifetimes.get(canonicalId)?.abort()
+    this.moduleLifetimes.delete(canonicalId)
     this.workspaceEvents.unregisterAllForModule(canonicalId)
     const langs = this.registeredI18nLangs.get(canonicalId)
     if (langs) {
@@ -904,6 +1120,7 @@ export class ModuleHost {
     this.moduleStyles.delete(canonicalId)
     this.removePluginPresentation(canonicalId)
     this.declaredTokens.delete(canonicalId)
+    this.packageParts.delete(canonicalId)
     this.loadedCommunityIds.delete(canonicalId)
     this.attemptedDevelopmentIds.delete(canonicalId)
     if (!keepFailureNotice) this.clearPluginFailure(canonicalId)
@@ -1044,7 +1261,10 @@ export class ModuleHost {
     this.treeDecorations.clear()
     this.tabKinds.clear()
     this.editorExtensions.clear()
+    this.documentEditors.clear()
     this.workspaceEvents.clear()
+    this.pluginMenus.clear()
+    this.pluginEvents.clear()
     this.quarantine.clear()
     this.failedModules.clear()
     this.loadedCommunityIds.clear()

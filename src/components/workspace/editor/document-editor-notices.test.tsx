@@ -118,4 +118,14 @@ describe("DocumentEditor notices", () => {
     act(() => useNoteNoticesStore.getState().clearDraftOffer(PATH))
     expect(rendered.bodies[rendered.bodies.length - 1]?.isLocked).toBe(false)
   })
+
+  it("keeps the text read only while another vault is being opened", () => {
+    render(<DocumentEditor document={note()} />)
+    const locked = () => rendered.bodies[rendered.bodies.length - 1]?.isLocked
+    expect(locked()).toBe(false)
+    act(() => useVaultStore.setState({ switching: true }))
+    expect(locked()).toBe(true)
+    act(() => useVaultStore.setState({ switching: false }))
+    expect(locked()).toBe(false)
+  })
 })

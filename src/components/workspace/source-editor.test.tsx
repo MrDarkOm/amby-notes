@@ -1,8 +1,11 @@
 // @vitest-environment happy-dom
 import * as React from "react"
 import { act, cleanup, render } from "@testing-library/react"
+import { undo } from "@codemirror/commands"
 import { EditorView } from "@codemirror/view"
 import { afterEach, expect, it, vi } from "vitest"
+import { editorTargets } from "@/lib/modules/host/editor-targets"
+import { outlineSourceIn } from "./outline/outline-registry"
 import { SourceEditor } from "./source-editor"
 import { flushAutosaveGeneration } from "./autosave/autosave-lifecycle"
 import type { EditorHandle } from "./tiptap/constants"
@@ -125,4 +128,64 @@ it("opens a find panel on Mod-F, in the language of the interface", () => {
   // Typing a query and stepping through matches is covered in the browser suite.
   // Searching is not an edit.
   expect(view.state.doc.toString()).toBe("one two\ntwo three")
+})
+
+it("offers plugins a place at the cursor that follows the Markdown", () => {
+  const open = (value: string) => (
+    <SourceEditor value={value} onChange={vi.fn()} noteId="n1" key="note" />
+  )
+  const { container, rerender, unmount } = render(open("one two"))
+  const view = EditorView.findFromDOM(container.querySelector(".cm-editor")!)!
+  expect(editorTargets.capture()).toBeNull()
+  act(() => {
+    view.contentDOM.dispatchEvent(new FocusEvent("focus"))
+    view.dispatch({ selection: { anchor: 3 } })
+  })
+  const target = editorTargets.capture()!
+  expect(target.noteId).toBe("n1")
+  act(() => view.dispatch({ changes: { from: 0, insert: "zero " } }))
+  expect(target.insertText(" A\nB")).toBe("inserted")
+  expect(view.state.doc.toString()).toBe("zero one A\nB two")
+  expect(view.state.selection.main.head).toBe("zero one A\nB".length)
+  act(() => void undo(view))
+  expect(view.state.doc.toString()).toBe("zero one two")
+
+  const gone = editorTargets.capture()!
+  act(() => view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: "new" } }))
+  expect(gone.insertText("x")).toBe("targetGone")
+  const late = editorTargets.capture()!
+  rerender(open("new"))
+  unmount()
+  expect(late.insertText("x")).toBe("targetGone")
+  expect(editorTargets.capture()).toBeNull()
+})
+
+it("follows a heading or block link to its line", () => {
+  const value = "# One\n\ntext ^mark\n\n## Two\n"
+  const { container } = render(<SourceEditor value={value} onChange={vi.fn()} />)
+  const element = container.querySelector<HTMLElement>(".amby-source-editor")!
+  const view = EditorView.findFromDOM(element.querySelector<HTMLElement>(".cm-editor")!)!
+  // happy-dom reports a selection change inside CodeMirror's own update once it has the focus.
+  const media = vi.spyOn(window, "matchMedia").mockReturnValue({ matches: false } as MediaQueryList)
+  const lineAfter = (anchor: string) => {
+    act(() => {
+      element.dispatchEvent(new CustomEvent("amby:navigate-markdown-anchor", { detail: anchor }))
+    })
+    return view.state.doc.lineAt(view.state.selection.main.head).text
+  }
+  expect(lineAfter("#two")).toBe("## Two")
+  expect(lineAfter("^mark")).toBe("text ^mark")
+  media.mockRestore()
+})
+
+it("reuses the source outline on scroll and refreshes it after edits", () => {
+  const { container } = render(<SourceEditor value={"# One\n\nbody"} onChange={vi.fn()} />)
+  const view = EditorView.findFromDOM(container.querySelector(".cm-editor")!)!
+  const outline = outlineSourceIn(container)!
+  const first = outline.headings()
+  expect(outline.tops()).toHaveLength(1)
+  expect(outline.headings()).toBe(first)
+  act(() => view.dispatch({ changes: { from: 0, insert: "## New\n\n" } }))
+  expect(outline.headings().map((h) => h.text)).toEqual(["New", "One"])
+  expect(outline.tops()).toHaveLength(2)
 })

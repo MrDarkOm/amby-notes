@@ -10,7 +10,6 @@
 //! confirms the migration (З38); until then the old store works and no group exists.
 //!
 //! Every function names the requirements it fulfils (`З…`).
-#![allow(dead_code)]
 
 use std::collections::BTreeMap;
 
@@ -18,6 +17,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 mod edits;
+mod error;
 mod files;
 mod header;
 mod identity;
@@ -56,6 +56,8 @@ mod tests_options;
 mod tests_pages_flag;
 #[cfg(test)]
 mod tests_polish;
+#[cfg(test)]
+mod tests_races;
 #[cfg(test)]
 mod tests_scale;
 #[cfg(test)]
@@ -309,6 +311,7 @@ pub struct Inspection {
 }
 
 pub use edits::*;
+pub use error::PropertyError;
 pub use files::*;
 pub use header::look_for_view;
 #[allow(unused_imports)]

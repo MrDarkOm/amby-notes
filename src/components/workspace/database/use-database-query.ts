@@ -6,19 +6,13 @@ import {
   useDatabaseStore,
   type DatabaseHostKind,
 } from "./database-store"
-import { reportOperationError } from "@/lib/operation-errors"
+import { isNotFoundError, reportOperationError } from "@/lib/operation-errors"
+import { isStaleCursor } from "./is-stale-cursor"
 
 const DEFAULT_PAGE_SIZE = 100
 
 function messageOf(error: unknown): string {
   return reportOperationError(error)
-}
-
-function isStaleCursor(error: unknown): boolean {
-  return (
-    error instanceof storage.DatabaseOperationError &&
-    (error.code === "staleCursor" || error.reason === "stale_cursor")
-  )
 }
 
 interface UseDatabaseQueryOptions {
@@ -44,12 +38,10 @@ interface UseDatabaseQueryOptions {
 const inFlightQueries = new Map<string, Promise<void>>()
 const querySequences = new Map<string, number>()
 
-export function clearInFlightQueries() {
+export function _clearInFlightQueriesForTesting() {
   inFlightQueries.clear()
   querySequences.clear()
 }
-
-export const _clearInFlightQueriesForTesting = clearInFlightQueries
 
 export function useDatabaseQuery({
   databaseId,
@@ -198,6 +190,7 @@ export function useDatabaseQuery({
               ...latest,
               status: "error",
               error: messageOf(error),
+              errorIsNotFound: isNotFoundError(error),
               loadedInvalidationSeq: currentInvalidationSeq,
             })
           }
@@ -246,6 +239,7 @@ export function useDatabaseQuery({
       cachedHost?.loadedInvalidationSeq === invalidationSeq &&
       (cachedHost.status === "ready" || cachedHost.status === "error")
     ) {
+      useDatabaseStore.getState().touchHost(key)
       return
     }
 
@@ -276,7 +270,7 @@ export function useDatabaseQuery({
 
   const retry = React.useCallback(async () => {
     const currentHost = useDatabaseStore.getState().hosts[key]
-    if (currentHost?.error?.includes("not found")) {
+    if (currentHost?.status === "error" && currentHost.errorIsNotFound) {
       try {
         await storage.rebuildDatabaseProjection()
       } catch {

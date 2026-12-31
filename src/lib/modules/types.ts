@@ -159,7 +159,6 @@ export const BUILTIN_MODULE_IDS = [
   "amby.links",
   "amby.graph",
   "amby.ai",
-  "amby.excalidraw",
   "amby.canvas",
   "amby.supernotes",
   "amby.templates",

@@ -1,3 +1,4 @@
+import type { DeleteOrigin } from "../file-actions/delete-refusal"
 import { MissingTabTarget } from "../missing-tab-target"
 import { findDocumentDatabaseLayer } from "../database/document-database-layer"
 import type { RenameOutcome } from "../file-actions/rename-outcome"
@@ -27,22 +28,24 @@ import { useDocStore, type Document } from "../use-doc-store"
 import type { DocumentEditorProps, DocumentViewMode } from "../document-editor"
 import type { HeaderTab } from "../header-tabs"
 import { cn } from "@/lib/utils"
+import { paneStyle } from "../split-style"
 import type { LayoutLeafItem } from "../split-tree"
 import { ConnectedPaneTabBar } from "./connected-tab-bars"
 import { canvasLayerPath, sketchLayerPath } from "../workspace-tree-utils"
 import { FolderView } from "../folder-view"
 import type { TreeItem } from "../sidebar-tree"
 import type { DatabaseRowActions } from "../database/use-row-menu"
-import {
-  CreativePluginRequiredFallback,
-  ModuleRequiredFallback,
-} from "../editor/module-required-fallback"
+import { PluginRequiredFallback, ModuleRequiredFallback } from "../editor/module-required-fallback"
 import { moduleHost, useIsModuleFailed, useTabKindsVersion } from "@/lib/modules/host"
+import { isPluginScopedId } from "@/lib/modules/host/plugin-ids"
+import { PluginTabUnavailable } from "../plugins/plugin-tab-unavailable"
 import type { DatabaseSummary } from "@/lib/storage/database-types"
 import { type DatabaseRow } from "@/lib/storage"
 import { showInFileManager } from "../show-in-file-manager"
 import { flushEditorSerializations } from "../tiptap/editor-serialization-lifecycle"
+import { documentEditorTabs } from "../mounted-editors"
 import { usePaneEditorProps } from "./use-pane-editor-props"
+import { useHeldTreeItems } from "../database/recovery-hold"
 import { useOverlaysStore } from "../use-overlays-store"
 import { useDocumentEditorRetention } from "./use-document-editor-retention"
 
@@ -110,7 +113,7 @@ interface UsePaneRenderersParams {
   handleNewFolderIn: (parentId: string | null, requestedName?: string) => Promise<void>
   handleConvertFolderToNote?: (folderId: string) => Promise<void>
   handleMergeFile: (sourceId: string, targetId: string) => Promise<void>
-  handleDeleteFile: (id: string, mode?: DeleteMode) => Promise<void>
+  handleDeleteFile: (id: string, mode?: DeleteMode, from?: DeleteOrigin) => Promise<unknown>
   handleSelect: (fileId: string, displayTitle?: string) => Promise<void>
   handleUnlinkLayer: (layer: LayerKind) => Promise<void>
   handleDeleteLayer: (layer: LayerKind) => Promise<void>
@@ -269,6 +272,8 @@ export function usePaneRenderers({
   const { t } = useTranslation()
   const { retention, generation } = useDocumentEditorRetention()
   useTabKindsVersion()
+  // Part of what makes cached editor props stale: the list of held databases arrives later.
+  const isHeld = useHeldTreeItems(treeItems)
   const creativeFailed = useIsModuleFailed("amby.creative")
   const { paneEditorProps } = usePaneEditorProps({
     treeItemById,
@@ -356,29 +361,10 @@ export function usePaneRenderers({
   const activeFolder =
     activeTab?.kind === "folder" ? (treeItemById.get(activeTab.fileId) ?? null) : null
   const activeFolderMissing = activeTab?.kind === "folder" && !activeFolder && treeItemById.size > 0
-  const documentTabs = React.useMemo(() => {
-    const openDocumentTabs = tabs.filter(
-      (tab) =>
-        tab.kind === "document" ||
-        tab.kind === "canvas" ||
-        tab.kind === "sketch" ||
-        tab.kind === "database",
-    )
-    if (isMultiPane) {
-      return openDocumentTabs
-    }
-    const representativeByFileId = new Map<string, Tab>()
-    for (const tab of openDocumentTabs) {
-      const current = representativeByFileId.get(tab.fileId)
-      if (!current || tab.key === activeTabKey) {
-        representativeByFileId.set(tab.fileId, tab)
-      }
-    }
-    // Preserve the header tab order. Moving the active editor wrapper to the
-    // front on every selection also moves its (potentially huge) DOM subtree,
-    // which forces style/layout work before the newly selected tab can paint.
-    return openDocumentTabs.filter((tab) => representativeByFileId.get(tab.fileId) === tab)
-  }, [activeTabKey, isMultiPane, tabs])
+  const documentTabs = React.useMemo(
+    () => documentEditorTabs(tabs, activeTabKey, isMultiPane),
+    [activeTabKey, isMultiPane, tabs],
+  )
 
   interface EditorPropsCacheEntry {
     props: DocumentEditorProps
@@ -535,6 +521,7 @@ export function usePaneRenderers({
             defaultDatabaseContentWidth,
             isMultiPane,
             leaf?.id,
+            treeItem ? isHeld(treeItem) : false,
           ] as const
           const cacheKey = `${tab.key}:${tab.fileId}`
           const cached = editorPropsCacheRef.current.get(cacheKey)
@@ -571,6 +558,7 @@ export function usePaneRenderers({
                   generation={generation}
                   markdownTab={tab.kind === "document" && !isCanvasOrSketch}
                   documentId={tab.fileId}
+                  tabKey={tab.key}
                   isFocusMode={isFocusMode}
                   hideNavigation={!showNav}
                   focusTabs={primary && visible ? headerTabs : []}
@@ -662,6 +650,8 @@ export function usePaneRenderers({
     const leafContributedTab = leafActiveTab
       ? moduleHost.tabKinds.get(leafActiveTab.kind)
       : undefined
+    const leafPluginTabUnavailable =
+      leafActiveTab !== null && !leafContributedTab && isPluginScopedId(leafActiveTab.kind)
     // A folder tab whose folder is gone once the tree is loaded: say so, not an empty start page.
     const leafMissingFolder =
       leafActiveTab?.kind === "folder" && !leafActiveFolder && treeItemById.size > 0
@@ -669,6 +659,7 @@ export function usePaneRenderers({
       leafActiveTab?.kind !== "graph" &&
       leafActiveTab?.kind !== "creative" &&
       !leafContributedTab &&
+      !leafPluginTabUnavailable &&
       !leafMissingFolder &&
       leafActiveFolder?.type !== "folder"
     const isPaneFocused = leaf.id === activePaneId
@@ -689,16 +680,7 @@ export function usePaneRenderers({
         key={leaf.id}
         data-pane-id={leaf.id}
         onPointerDownCapture={ensurePaneFocused}
-        style={
-          isMultiPane
-            ? {
-                left: `${rect.x}%`,
-                top: `${rect.y}%`,
-                width: `${rect.w}%`,
-                height: `${rect.h}%`,
-              }
-            : undefined
-        }
+        style={isMultiPane ? paneStyle(rect) : undefined}
         className={cn(
           "flex min-h-0 min-w-0 flex-col overflow-hidden",
           isMultiPane
@@ -804,11 +786,15 @@ export function usePaneRenderers({
                 {renderContributedTab(leafActiveTab, leaf.id)}
               </div>
             </SurfaceSuspense>
+          ) : leafPluginTabUnavailable && leafActiveTab ? (
+            <PluginTabUnavailable tab={leafActiveTab} />
           ) : leafActiveTab?.kind === "creative" ? (
             creativeEnabled && !creativeFailed ? (
               <LazyEditorFallback />
             ) : (
-              <CreativePluginRequiredFallback
+              <PluginRequiredFallback
+                moduleId="amby.creative"
+                moduleName={t("settings.modules.creative")}
                 vault={vault}
                 onEnableModule={() => setModuleEnabled("creative", true, { vault })}
               />

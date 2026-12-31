@@ -32,7 +32,6 @@ interface UseDatabaseViewActionsParams {
   databaseId: string
   isDatabaseLocked: boolean
   activeView: DatabaseViewSummary | undefined
-  initialPresentation: { layout: "gallery"; openMode: "fullPage" } | undefined
 }
 
 export function useDatabaseViewActions({
@@ -47,7 +46,6 @@ export function useDatabaseViewActions({
   databaseId,
   isDatabaseLocked,
   activeView,
-  initialPresentation,
 }: UseDatabaseViewActionsParams) {
   const { t } = useTranslation()
   const [viewDialogOpen, setViewDialogOpen] = React.useState(false)
@@ -174,73 +172,6 @@ export function useDatabaseViewActions({
       setMutationError,
     ],
   )
-
-  // The host's first-time presentation (see `initialPresentation`): one write to the view,
-  // through the same commands as the layout menu, and a mark so it is not repeated.
-  const presentedRef = React.useRef<string | null>(null)
-  React.useEffect(() => {
-    const currentGeneration = vaultGeneration
-    if (
-      !initialPresentation ||
-      currentGeneration === null ||
-      !database?.manifestRevision ||
-      isDatabaseLocked ||
-      mutationBusy ||
-      !activeView ||
-      presentedRef.current === databaseId
-    )
-      return
-    const markKey = `amby:database:initial-presentation:${databaseId}`
-    try {
-      if (window.localStorage.getItem(markKey)) {
-        presentedRef.current = databaseId
-        return
-      }
-    } catch {
-      // Without storage the mark cannot be kept, so nothing is rewritten at every opening.
-      return
-    }
-    presentedRef.current = databaseId
-    const view = activeView
-    void (async () => {
-      try {
-        const doc = await getDatabaseView({
-          expectedGeneration: currentGeneration,
-          databaseId,
-          viewId: view.viewId,
-          expectedViewRevision: view.revision,
-        })
-        const config = JSON.parse(doc.configJson) as Record<string, unknown>
-        const toGallery = view.layout === "table"
-        const toFullPage = typeof config.openMode !== "string"
-        if (toGallery) config.layout = initialPresentation.layout
-        if (toFullPage) config.openMode = initialPresentation.openMode
-        if (toGallery || toFullPage) {
-          await updateDatabaseViewConfig({
-            expectedGeneration: currentGeneration,
-            databaseId,
-            viewId: view.viewId,
-            expectedViewRevision: doc.revision,
-            configJson: JSON.stringify(config),
-          })
-          await refreshDatabaseViews(view.viewId)
-        }
-        window.localStorage.setItem(markKey, "1")
-      } catch {
-        // Left as it was; the next opening tries again.
-        presentedRef.current = null
-      }
-    })()
-  }, [
-    activeView,
-    database?.manifestRevision,
-    databaseId,
-    initialPresentation,
-    isDatabaseLocked,
-    mutationBusy,
-    refreshDatabaseViews,
-    vaultGeneration,
-  ])
 
   const copyLinkToView = React.useCallback(async () => {
     if (!activeView) return

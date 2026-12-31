@@ -1,4 +1,6 @@
-export type TabKind =
+import type { PluginScopedId } from "./plugin-ids"
+
+export type BuiltinTabKind =
   | "document"
   | "folder"
   | "graph"
@@ -9,6 +11,9 @@ export type TabKind =
   | "whatsNew"
   | "web"
 
+/** A kind the app knows, or one a plugin registered. */
+export type TabKind = BuiltinTabKind | PluginScopedId
+
 export interface Tab {
   key: string
   kind: TabKind
@@ -16,6 +21,8 @@ export interface Tab {
   title: string
   history: string[]
   historyIndex: number
+  /** Stands first in its pane as an icon and is left out of "close others" and "close all". */
+  pinned?: true
 }
 
 export type TabTarget = Pick<Tab, "fileId" | "title"> & {

@@ -452,7 +452,7 @@ describe("the sections of the centre", () => {
 })
 
 describe("the look of the cards of the centre (docs/notices.md, section 11)", () => {
-  it("is calm: no fill, no coloured frame, a stripe and the icon of the level, for every card and every line", async () => {
+  it("is calm: no fill, no coloured frame or stripe, only the icon of the level, for every card and every line", async () => {
     await mountHost(
       vaultStatus({
         conflicts: [conflict("aaaaaaaaaaaa")],
@@ -481,7 +481,7 @@ describe("the look of the cards of the centre (docs/notices.md, section 11)", ()
       const classes = card.getAttribute("class") ?? ""
       expect(classes, level).not.toMatch(/bg-(?:danger|decision|warning|info|success)-soft/)
       expect(classes, level).not.toMatch(/border-(?:danger|decision|warning|info|success)-line/)
-      expect(classes, level).toContain(`border-l-${level}-fg`)
+      expect(classes, level).not.toMatch(/\bborder-l-/)
       expect(card.querySelector("svg")?.getAttribute("class") ?? "", level).toContain(
         `text-${level}-fg`,
       )

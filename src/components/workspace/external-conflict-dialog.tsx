@@ -21,11 +21,13 @@ import {
 import { getCurrentWindow } from "@tauri-apps/api/window"
 import { useDocStore } from "./use-doc-store"
 import { useVaultStore } from "./use-vault-store"
+import { holdInputOutsideDialogs } from "./hold-input-outside-dialog"
 import { emitAutosaveConflictResolution } from "./autosave/conflict-events"
 import {
   pendingSourceRewriteSnapshot,
   settleSourceRewriteSnapshot,
 } from "./autosave/source-rewrite"
+import { discardEditorText, flushNoteText } from "./tiptap/editor-serialization-lifecycle"
 import { NoticeLine } from "@/components/workspace/notices/notice-line"
 
 /**
@@ -53,6 +55,10 @@ export function ExternalConflictDialog() {
     setError(null)
   }, [conflict?.fileId])
 
+  // The window opens by itself, often mid-sentence.
+  const shown = Boolean(conflict && currentDocument && conflict.externalContent !== null)
+  React.useEffect(() => (shown ? holdInputOutsideDialogs() : undefined), [shown])
+
   // A file that is gone has no window (К12): its card is in the notices of the note.
   if (!conflict || !currentDocument || conflict.externalContent === null) return null
   const document = currentDocument
@@ -60,7 +66,15 @@ export function ExternalConflictDialog() {
   const { patchDoc, markSaved, markUnsaved, clearExternalConflict } = useDocStore.getState()
   const originWindow = isTauri() ? getCurrentWindow().label : "web"
 
+  /** The buffer is older than text its editor cannot write: nothing may be made of it. */
+  function localTextIsReady(errorKey: "conflict.saveFailed" | "conflict.copyFailed") {
+    if (flushNoteText(activeConflict.fileId)) return true
+    setError(t(errorKey))
+    return false
+  }
+
   async function keepLocal() {
+    if (!localTextIsReady("conflict.saveFailed")) return
     setSaving(true)
     setError(null)
     try {
@@ -77,7 +91,8 @@ export function ExternalConflictDialog() {
           activeConflict.externalRevision ?? document.revision ?? "",
           originWindow,
           undefined,
-          rewriteSnapshot === null ? undefined : { rewritesSource: true },
+          // The version from outside is replaced: it is kept even with the history switched off.
+          { rewritesSource: true },
         )
         settleSourceRewriteSnapshot(activeConflict.fileId, rewriteSnapshot)
         patchDoc(activeConflict.fileId, {
@@ -85,9 +100,15 @@ export function ExternalConflictDialog() {
           source: activeConflict.sourceTemplate ?? document.source,
         })
       } else await writeFile(activeConflict.path, content)
+      const written = flushNoteText(activeConflict.fileId)
       const hasNewerEdits =
         useDocStore.getState().openDocs[activeConflict.fileId]?.content !== content
-      if (!hasNewerEdits) markSaved(activeConflict.fileId)
+      if (written && !hasNewerEdits) {
+        markSaved(activeConflict.fileId)
+        const scope = { vault, generation: backendGeneration }
+        void discardRecoveryDraft(activeConflict.fileId, scope)
+        void discardRecoveryDraft(document.path, scope)
+      }
       clearExternalConflict(activeConflict.fileId)
       emitAutosaveConflictResolution(activeConflict.fileId, hasNewerEdits ? "resume" : "discard")
     } catch (err) {
@@ -116,6 +137,8 @@ export function ExternalConflictDialog() {
 
   function acceptExternal() {
     if (activeConflict.externalContent !== null) {
+      // The buffer may already hold the disk text, and then its change would not reach the editor.
+      discardEditorText(activeConflict.fileId)
       patchDoc(activeConflict.fileId, {
         content: activeConflict.externalContent,
         revision: activeConflict.externalRevision,
@@ -133,8 +156,10 @@ export function ExternalConflictDialog() {
 
   function mergeManually() {
     if (activeConflict.externalContent === null) return
+    if (!localTextIsReady("conflict.saveFailed")) return
+    const local = useDocStore.getState().openDocs[activeConflict.fileId]?.content
     patchDoc(activeConflict.fileId, {
-      content: `<<<<<<< Local Amby\n${document.content}\n=======\n${activeConflict.externalContent}\n>>>>>>> External file\n`,
+      content: `<<<<<<< Local Amby\n${local ?? activeConflict.localContent}\n=======\n${activeConflict.externalContent}\n>>>>>>> External file\n`,
       revision: activeConflict.externalRevision,
       source: activeConflict.sourceTemplate ?? document.source,
     })
@@ -144,6 +169,7 @@ export function ExternalConflictDialog() {
   }
 
   async function saveLocalCopy() {
+    if (!localTextIsReady("conflict.copyFailed")) return
     setSaving(true)
     setError(null)
     try {
@@ -161,7 +187,9 @@ export function ExternalConflictDialog() {
   }
 
   return (
+    // Keyed by the note: the next conflict starts from the dialog itself, not from the last button.
     <Dialog
+      key={activeConflict.fileId}
       open
       onOpenChange={(open) => {
         if (!open && !saving) closeConflictDialog()
@@ -169,6 +197,11 @@ export function ExternalConflictDialog() {
     >
       <DialogContent
         showCloseButton={!saving}
+        // Never a button: a Space or Enter already on its way would decide for the person.
+        onOpenAutoFocus={(event) => {
+          event.preventDefault()
+          ;(event.target as HTMLElement).focus({ preventScroll: true })
+        }}
         className="max-h-[calc(100vh-3rem)] overflow-y-auto sm:max-w-3xl"
       >
         <DialogHeader>

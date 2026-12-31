@@ -194,6 +194,20 @@ export function formatRedoShortcut(
   return formatShortcut(mac ? "Mod+Shift+Z" : "Mod+Y", mac)
 }
 
+/** Whether the binding is one people can record: with a modifier, or a function key alone. */
+export function isCommandShortcut(binding: string): boolean {
+  const parts = binding.split("+")
+  return parts.length > 1 || /^F(?:[1-9]|1[0-2])$/u.test(binding)
+}
+
+/** Shortcuts of plugin commands by `<pluginId>:<commandId>`; those of missing plugins are kept. */
+export function normalizePluginShortcuts(raw: unknown): Record<string, string> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {}
+  return Object.fromEntries(
+    Object.entries(raw).filter((entry): entry is [string, string] => typeof entry[1] === "string"),
+  )
+}
+
 export function normalizeShortcutBindings(raw: unknown): ShortcutBindings {
   const stored = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {}
   return Object.fromEntries(

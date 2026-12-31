@@ -1,4 +1,6 @@
 use crate::ai::chats::{self, Chat, ChatEntry, LoadedChat};
+use crate::ai::store_error::AiStoreError;
+use crate::storage_error::{StorageError, StorageErrorCode};
 use crate::vault_context::VaultContext;
 
 #[tauri::command]
@@ -7,9 +9,9 @@ pub fn ai_search_consent(
     context: tauri::State<'_, VaultContext>,
     generation: u64,
     config: crate::ai::AiConfig,
-) -> Result<String, String> {
-    let active = context.conn.lock().map_err(|_| "Vault unavailable")?;
-    crate::ai::consent::status(active_root(&active, generation)?, &config).map(str::to_owned)
+) -> Result<String, StorageError> {
+    let active = context.conn.lock().map_err(|_| unavailable())?;
+    Ok(crate::ai::consent::status(active_root(&active, generation)?, &config)?.to_owned())
 }
 
 #[tauri::command]
@@ -19,22 +21,27 @@ pub fn ai_set_search_consent(
     generation: u64,
     config: crate::ai::AiConfig,
     allowed: bool,
-) -> Result<(), String> {
-    let _gate = context
-        .mutation_gate
-        .lock()
-        .map_err(|_| "Vault unavailable")?;
-    let active = context.conn.lock().map_err(|_| "Vault unavailable")?;
-    crate::ai::consent::decide(active_root(&active, generation)?, &config, allowed)
+) -> Result<(), StorageError> {
+    let _gate = context.mutation_gate.lock().map_err(|_| unavailable())?;
+    let active = context.conn.lock().map_err(|_| unavailable())?;
+    Ok(crate::ai::consent::decide(
+        active_root(&active, generation)?,
+        &config,
+        allowed,
+    )?)
+}
+
+fn unavailable() -> StorageError {
+    StorageError::new(StorageErrorCode::Failed, "Vault unavailable")
 }
 
 fn active_root(
     active: &Option<crate::vault_context::ActiveVault>,
     generation: u64,
-) -> Result<&std::path::Path, String> {
-    let active = active.as_ref().ok_or("No vault is open")?;
+) -> Result<&std::path::Path, AiStoreError> {
+    let active = active.as_ref().ok_or(AiStoreError::VaultChanged)?;
     if active.generation != generation {
-        return Err("Vault changed".into());
+        return Err(AiStoreError::VaultChanged);
     }
     Ok(&active.root)
 }
@@ -44,9 +51,9 @@ fn active_root(
 pub fn ai_list_chats(
     context: tauri::State<'_, VaultContext>,
     generation: u64,
-) -> Result<Vec<ChatEntry>, String> {
-    let active = context.conn.lock().map_err(|_| "Vault unavailable")?;
-    chats::list(active_root(&active, generation)?)
+) -> Result<Vec<ChatEntry>, StorageError> {
+    let active = context.conn.lock().map_err(|_| unavailable())?;
+    Ok(chats::list(active_root(&active, generation)?)?)
 }
 
 #[tauri::command]
@@ -55,9 +62,9 @@ pub fn ai_load_chat(
     context: tauri::State<'_, VaultContext>,
     generation: u64,
     id: String,
-) -> Result<LoadedChat, String> {
-    let active = context.conn.lock().map_err(|_| "Vault unavailable")?;
-    chats::load(active_root(&active, generation)?, &id)
+) -> Result<LoadedChat, StorageError> {
+    let active = context.conn.lock().map_err(|_| unavailable())?;
+    Ok(chats::load(active_root(&active, generation)?, &id)?)
 }
 
 #[tauri::command]
@@ -67,17 +74,14 @@ pub fn ai_save_chat(
     generation: u64,
     chat: Chat,
     expected_revision: Option<String>,
-) -> Result<String, String> {
-    let _gate = context
-        .mutation_gate
-        .lock()
-        .map_err(|_| "Vault unavailable")?;
-    let active = context.conn.lock().map_err(|_| "Vault unavailable")?;
-    chats::save(
+) -> Result<String, StorageError> {
+    let _gate = context.mutation_gate.lock().map_err(|_| unavailable())?;
+    let active = context.conn.lock().map_err(|_| unavailable())?;
+    Ok(chats::save(
         active_root(&active, generation)?,
         &chat,
         expected_revision.as_deref(),
-    )
+    )?)
 }
 
 #[tauri::command]
@@ -87,11 +91,12 @@ pub fn ai_trash_chat(
     generation: u64,
     id: String,
     expected_revision: String,
-) -> Result<(), String> {
-    let _gate = context
-        .mutation_gate
-        .lock()
-        .map_err(|_| "Vault unavailable")?;
-    let active = context.conn.lock().map_err(|_| "Vault unavailable")?;
-    chats::trash(active_root(&active, generation)?, &id, &expected_revision)
+) -> Result<(), StorageError> {
+    let _gate = context.mutation_gate.lock().map_err(|_| unavailable())?;
+    let active = context.conn.lock().map_err(|_| unavailable())?;
+    Ok(chats::trash(
+        active_root(&active, generation)?,
+        &id,
+        &expected_revision,
+    )?)
 }

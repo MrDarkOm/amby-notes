@@ -22,7 +22,7 @@ export function findInlineMath(doc: PMNode, from: number, to: number): InlineMat
   const found: InlineMath[] = []
   doc.nodesBetween(from, to, (node, pos, parent) => {
     if (parent?.type.spec.code) return false
-    if (!node.isText || !node.text) return
+    if (!node.isText || !node.text || !node.text.includes("$")) return
     if (node.marks.some((mark) => mark.type.spec.code)) return
     for (const part of splitInlineMath(node.text)) {
       if (!part.math) continue

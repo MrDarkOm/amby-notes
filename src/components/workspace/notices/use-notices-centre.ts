@@ -44,6 +44,7 @@ export function useNoticesCentre(): Centre {
   const tabs = useTabsStore((state) => state.tabs)
   const externalConflicts = useDocStore((state) => state.externalConflicts)
   const saveFailed = useNoteNoticesStore((state) => state.saveFailed)
+  const layerConflicts = useNoteNoticesStore((state) => state.layerConflicts)
   const propertyFailed = useNoteNoticesStore((state) => state.propertyFailed)
   const draftOffers = useNoteNoticesStore((state) => state.draftOffers)
   const closedSaveFailures = useNoteNoticesStore((state) => state.closedSaveFailed)
@@ -90,6 +91,7 @@ export function useNoticesCentre(): Centre {
       tabbedDocIds,
       externalConflicts,
       saveFailed,
+      layerConflicts,
       propertyFailed,
       draftOffers,
       remoteDeleted,
@@ -108,6 +110,7 @@ export function useNoticesCentre(): Centre {
       tabbedDocIds,
       externalConflicts,
       saveFailed,
+      layerConflicts,
       propertyFailed,
       draftOffers,
       remoteDeleted,

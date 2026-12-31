@@ -42,7 +42,7 @@ export interface PropertyMutationRow {
   rowRevision: string
 }
 
-export interface PropertyMutationResult {
+interface PropertyMutationResult {
   /** Revision of the row after the write, when the backend reported one. */
   revision: string | null
   warnings: string[]

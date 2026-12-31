@@ -488,7 +488,9 @@ pub async fn sync_restore_server_version(
             expected_hash.clone(),
         );
         move |access, _| {
-            let write = |target: &std::path::Path, bytes: &[u8]| -> Result<bool, String> {
+            let write = |target: &std::path::Path,
+                         bytes: &[u8]|
+             -> Result<Option<std::path::PathBuf>, String> {
                 // The gate is held only for the check and the write, not for the download.
                 let db = app.state::<VaultContext>();
                 let watcher_state = app.state::<WatcherState>();
@@ -497,9 +499,9 @@ pub async fn sync_restore_server_version(
                     .self_writes
                     .prepare_write([(target, watcher::fingerprint_for_bytes(bytes))]);
                 match server_history::plain_restore_write(&vault, target, bytes, &expected) {
-                    Ok(true) => {
+                    Ok(Some(path)) if path == target => {
                         watcher_state.self_writes.confirm_prepared_write(&prepared);
-                        Ok(true)
+                        Ok(Some(path))
                     }
                     other => {
                         watcher_state.self_writes.cancel_prepared_write(&prepared);
@@ -516,7 +518,13 @@ pub async fn sync_restore_server_version(
     if outcome.status == RestoreVersionStatus::Restored {
         let db = app.state::<VaultContext>();
         let _gate = db.mutation_gate.lock_or_recover();
-        publish_and_index(&app, &db, &vault, std::slice::from_ref(&note)).map_err(storage_error)?;
+        let destination = match outcome.copy_path.as_deref() {
+            Some(relative) => amby_core::paths::confine_rel_no_symlinks(&vault, relative)
+                .map_err(storage_error)?,
+            None => note,
+        };
+        publish_and_index(&app, &db, &vault, std::slice::from_ref(&destination))
+            .map_err(storage_error)?;
     }
     Ok(outcome)
 }

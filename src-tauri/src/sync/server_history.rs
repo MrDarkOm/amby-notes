@@ -157,6 +157,9 @@ pub enum RestoreVersionStatus {
 pub struct RestoreVersionOutcome {
     /// How it went.
     pub status: RestoreVersionStatus,
+    /// Vault-relative destination when the original was kept intact.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub copy_path: Option<String>,
 }
 
 /// A deleted file in the "on the server" part of the archive (И10, И12).
@@ -330,8 +333,8 @@ impl ServerHistoryCache {
 
 const DAY_MS: u64 = 86_400_000;
 
-/// Replaces a note with a version; `Ok(false)` when the note changed and nothing was written (И6).
-pub type RestoreFn<'a> = &'a dyn Fn(&Path, &[u8]) -> Result<bool, String>;
+/// Returns the actual destination of a restored version; `Ok(None)` when the note changed and nothing was written (И6).
+pub type RestoreFn<'a> = &'a dyn Fn(&Path, &[u8]) -> Result<Option<PathBuf>, String>;
 
 /// Creates a file that must not exist yet (the write of a restored file, И15).
 pub type CreateFn<'a> = &'a dyn Fn(&Path, &[u8]) -> Result<(), AtomicCreateError>;
@@ -469,25 +472,29 @@ pub fn file_matches(path: &Path, expected_hash: &str) -> bool {
 }
 
 /// The plain write of a version over a note: the `restore` snapshot, then the atomic write. The
-/// file is checked once more right before (the caller holds the gate): `Ok(false)` when it
+/// file is checked once more right before (the caller holds the gate): `Ok(None)` when it
 /// changed, nothing is written then.
 pub fn plain_restore_write(
     vault: &Path,
     note: &Path,
     bytes: &[u8],
     expected_hash: &str,
-) -> Result<bool, String> {
+) -> Result<Option<PathBuf>, String> {
+    // One hold of the lock for the look and the write.
+    let _text_write = crate::paths::hold_text_write(vault).map_err(|error| error.to_string())?;
+    amby_core::structural::ensure_clean_for_text_edit(vault).map_err(str::to_owned)?;
     if !file_matches(note, expected_hash) {
-        return Ok(false);
+        return Ok(None);
     }
-    crate::history::commit_snapshot_restore(
-        vault,
-        crate::history::PreparedSnapshotRestore {
-            path: note.to_path_buf(),
-            bytes: bytes.to_vec(),
-        },
-    )
-    .map(|_| true)
+    let prepared = crate::history::PreparedSnapshotRestore {
+        path: note.to_path_buf(),
+        bytes: bytes.to_vec(),
+    };
+    match crate::history::commit_snapshot_restore(vault, prepared) {
+        Ok(path) => Ok(Some(path)),
+        Err(amby_core::history_error::HistoryError::Changed) => Ok(None),
+        Err(error) => Err(error.into()),
+    }
 }
 
 fn plain_create_write(path: &Path, bytes: &[u8]) -> Result<(), AtomicCreateError> {
@@ -658,7 +665,7 @@ pub fn restore_server_version(
 }
 
 /// [`restore_server_version`] with the write supplied by the caller (the command takes the gate
-/// and adds the watcher's prepare / confirm around it). `write` answers `Ok(false)` when the file
+/// and adds the watcher's prepare / confirm around it). `write` answers `Ok(None)` when the file
 /// changed after all and nothing was written.
 pub fn restore_server_version_with(
     vault: &Path,
@@ -669,7 +676,12 @@ pub fn restore_server_version_with(
     expected_hash: &str,
     write: RestoreFn<'_>,
 ) -> Result<RestoreVersionOutcome, SyncError> {
-    let outcome = |status| Ok(RestoreVersionOutcome { status });
+    let outcome = |status| {
+        Ok(RestoreVersionOutcome {
+            status,
+            copy_path: None,
+        })
+    };
     let Some(access) = access else {
         return outcome(RestoreVersionStatus::SyncOff);
     };
@@ -700,13 +712,22 @@ pub fn restore_server_version_with(
     }
     let written = write(note, &bytes).map_err(|error| {
         tracing::warn!(event = "sync_history_restore_failed", error = %error);
-        SyncError::new("storage_error")
+        if error == "recoveryRequired" {
+            SyncError::new("recovery_required")
+        } else {
+            SyncError::new("storage_error")
+        }
     })?;
-    outcome(if written {
-        RestoreVersionStatus::Restored
-    } else {
-        RestoreVersionStatus::NoteChanged
-    })
+    match written {
+        None => outcome(RestoreVersionStatus::NoteChanged),
+        Some(path) if path == note => outcome(RestoreVersionStatus::Restored),
+        Some(path) => Ok(RestoreVersionOutcome {
+            status: RestoreVersionStatus::Restored,
+            copy_path: Some(
+                relative_of(vault, &path).ok_or_else(|| SyncError::new("storage_error"))?,
+            ),
+        }),
+    }
 }
 
 /// `versions` of every item, at most [`MAX_PARALLEL_VERSION_REQUESTS`] at the same time (И13).

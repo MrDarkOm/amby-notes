@@ -87,10 +87,26 @@ function visiblePart(element: Element, style: CSSStyleDeclaration, box: Box): Bo
   return part
 }
 
-/** The first painted element over `target`, or `null` when the rectangle is free. */
+/**
+ * Whether pointer interaction with `target` is blocked by itself or an ancestor (for example, when
+ * a modal Radix dialog, dropdown menu or context menu sets `pointer-events: none` on `document.body`).
+ * A native view floating above HTML ignores CSS `pointer-events`, so it must hide while the page
+ * is inert behind a modal overlay — even when the floating menu sits beside the rectangle.
+ */
+function pointerBlocked(target: Element): boolean {
+  for (let current: Element | null = target; current; current = current.parentElement) {
+    const pointerEvents = getComputedStyle(current).pointerEvents
+    if (pointerEvents === "none") return true
+    if (pointerEvents && pointerEvents !== "inherit") return false
+  }
+  return false
+}
+
+/** The first painted element over `target` (or `document.body` while modal-locked), or `null` when free. */
 export function findCovering(target: Element): Element | null {
   const area = target.getBoundingClientRect()
   if (!hasArea(area)) return null
+  if (pointerBlocked(target)) return document.body
   for (const element of document.body.getElementsByTagName("*")) {
     const shared = meet(element.getBoundingClientRect(), area)
     if (!hasArea(shared)) continue

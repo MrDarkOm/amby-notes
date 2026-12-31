@@ -29,6 +29,13 @@ describe("initFocusModality", () => {
     expect(document.documentElement.dataset.keyboardNav).toBeUndefined()
   })
 
+  it("keeps the mark while another application is in front", () => {
+    dispose = initFocusModality()
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab" }))
+    window.dispatchEvent(new Event("blur"))
+    expect(document.documentElement.dataset.keyboardNav).toBe("true")
+  })
+
   it.each([
     ["MacIntel", { altKey: true }, "true"],
     ["MacIntel", { altKey: true, shiftKey: true }, "true"],

@@ -25,10 +25,10 @@ import {
   undo,
 } from "@codemirror/commands"
 import { search, searchKeymap } from "@codemirror/search"
+import { endCompositionOnBlur } from "@/lib/composition"
 import i18n from "@/lib/i18n"
 import { CODE_EDITOR_THEME } from "@/lib/themes"
 import { HighlightStyle, indentUnit, syntaxHighlighting } from "@codemirror/language"
-import { markdown } from "@codemirror/lang-markdown"
 import { tags } from "@lezer/highlight"
 
 import { INLINE_TOKEN_RE, getWikiLinkParts, type EditorHandle } from "./tiptap/constants"
@@ -38,6 +38,11 @@ import { docToNormalizedMarkdown } from "./tiptap/markdown-serializer"
 import { getMarkdownParser } from "./tiptap/markdown-parser"
 import { missingHeadingNodes } from "./tiptap/missing-headings"
 import { useEditorExtensions } from "@/lib/modules/host"
+import { editorTargets } from "@/lib/modules/host/editor-targets"
+import { captureSourceTarget, sourceTargetTracking } from "./source-insert-target"
+import { notifyOutlineChanged, registerOutlineSource } from "./outline/outline-registry"
+import { markdownHeadings } from "./outline/markdown-headings"
+import { revealSourceLine, sourceFolding } from "./source-folding"
 import type { EditorViewSession } from "./editor/editor-view-session"
 
 interface SourceEditorProps {
@@ -52,6 +57,7 @@ interface SourceEditorProps {
   editable?: boolean
   onLocalEdit?: () => void
   viewSession?: EditorViewSession
+  noteId?: string
 }
 
 // Theme-aware source editor. The values intentionally come from the shared
@@ -79,6 +85,23 @@ const theme = EditorView.theme(
       backgroundColor: CODE_EDITOR_THEME.selectionBackground,
     },
     ".cm-line": { padding: "0" },
+    // The fold arrows stand in the margin, so the text stays where it was without them.
+    ".cm-gutters": { backgroundColor: "transparent", border: "none", width: "1.25rem" },
+    ".cm-foldGutter": { width: "1.25rem" },
+    ".cm-foldGutter .cm-gutterElement": { padding: "0", textAlign: "center" },
+    ".cm-foldGutter span": {
+      padding: "0",
+      color: "var(--color-fg-muted)",
+      cursor: "pointer",
+    },
+    ".cm-foldPlaceholder": {
+      margin: "0 0.25rem",
+      padding: "0 0.375rem",
+      border: "1px solid var(--color-line)",
+      borderRadius: "0.375rem",
+      backgroundColor: "transparent",
+      color: "var(--color-fg-muted)",
+    },
     // Find in note (Mod-F): the panel and the matches follow the application theme.
     ".cm-panels": {
       backgroundColor: "var(--color-surface-overlay)",
@@ -203,6 +226,11 @@ const searchPhrases = () => ({
   replace: i18n.t("editor.find.replace"),
   "replace all": i18n.t("editor.find.replaceAll"),
   close: i18n.t("editor.find.close"),
+  // Folding.
+  "Fold line": i18n.t("editor.fold.collapse"),
+  "Unfold line": i18n.t("editor.fold.expand"),
+  unfold: i18n.t("editor.fold.expand"),
+  "folded code": i18n.t("editor.fold.expand"),
 })
 
 const editableCompartment = new Compartment()
@@ -226,6 +254,7 @@ export function SourceEditor({
   editable = true,
   onLocalEdit,
   viewSession,
+  noteId,
 }: SourceEditorProps) {
   const [savedView] = React.useState(() => viewSession?.saved)
   const editorExtensionContributions = useEditorExtensions()
@@ -358,13 +387,14 @@ export function SourceEditor({
         search({ top: true }),
         EditorState.phrases.of(searchPhrases()),
         indentUnit.of("\t"),
-        markdown(),
+        sourceFolding(),
         editableCompartment.of(editableExtension(editable)),
         pluginExtensionsCompartment.of(pluginCodeMirrorExtensions),
         syntaxHighlighting(markdownHighlight),
         theme,
         tokenDecorations,
         clickHandler,
+        sourceTargetTracking,
         EditorView.lineWrapping,
         // Not a Tab stop: Tab moves between the app's buttons and never lands in the text,
         // where it would type a tab. The text is entered by a click or from the title (Enter).
@@ -376,6 +406,7 @@ export function SourceEditor({
             selectionRef.current = { from: range.from, to: range.to }
             onSelectionChangeRef.current?.(selectionRef.current)
           }
+          if (update.docChanged) notifyOutlineChanged()
           if (!update.docChanged || applyingExternalValueRef.current) return
           onLocalEditRef.current?.()
           scheduleChange(update.state.doc)
@@ -415,6 +446,7 @@ export function SourceEditor({
       parent,
       state,
     })
+    const stopBlurWatch = endCompositionOnBlur(view.contentDOM)
     viewRef.current = view
     const range = view.state.selection.main
     selectionRef.current = { from: range.from, to: range.to }
@@ -433,6 +465,43 @@ export function SourceEditor({
         history: view.state.toJSON({ history: historyField }).history,
       }),
     }
+    // CodeMirror replaces the immutable Text on edits. Scrolling only needs new coordinates.
+    let cachedDoc: Text | undefined
+    let cachedHeadings: ReturnType<typeof markdownHeadings> = []
+    const headings = () => {
+      const doc = view.state.doc
+      if (doc !== cachedDoc) {
+        cachedHeadings = markdownHeadings(doc.toString())
+        cachedDoc = doc
+      }
+      return cachedHeadings
+    }
+    const unregisterOutline = registerOutlineSource(parent, {
+      headings,
+      reveal: (index) => {
+        const heading = headings()[index]
+        if (heading) revealSourceLine(view, heading.line)
+      },
+      // The height map knows the lines that are not drawn too.
+      tops: () => {
+        const top = view.documentTop
+        return headings().map(
+          ({ line }) => top + view.lineBlockAt(view.state.doc.line(line + 1).from).top,
+        )
+      },
+    })
+    // Heading and block links, sent by anchor navigation.
+    const navigate = (event: Event) => {
+      const anchor = (event as CustomEvent<string>).detail.slice(1).trim().toLowerCase()
+      const block = (event as CustomEvent<string>).detail.startsWith("^")
+      const lines = view.state.doc.toString().split("\n")
+      const line = block
+        ? lines.findIndex((text) => text.trimEnd().toLowerCase().endsWith(`^${anchor}`))
+        : (headings().find((heading) => heading.text.toLowerCase() === anchor)?.line ?? -1)
+      if (line >= 0) revealSourceLine(view, line)
+    }
+    parent.addEventListener("amby:navigate-markdown-anchor", navigate)
+
     if (viewSession) {
       viewSession.mounted = mounted
       if (viewSession.saved === savedView) delete viewSession.saved
@@ -440,7 +509,10 @@ export function SourceEditor({
 
     return () => {
       if (viewSession?.mounted === mounted) delete viewSession.mounted
+      unregisterOutline()
+      parent.removeEventListener("amby:navigate-markdown-anchor", navigate)
       flushChange()
+      stopBlurWatch()
       view.destroy()
       viewRef.current = null
     }
@@ -449,7 +521,23 @@ export function SourceEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [flushChange, scheduleChange])
 
-  React.useEffect(() => registerEditorSerialization({ flush: flushChange }), [flushChange])
+  // Plugins put text at the cursor of the note editor used last (`api.editor`).
+  React.useEffect(() => {
+    const view = viewRef.current
+    if (!view || !noteId) return
+    const port = editorTargets.register({ capture: () => captureSourceTarget(view, noteId) })
+    if (view.hasFocus) port.used()
+    view.contentDOM.addEventListener("focus", port.used)
+    return () => {
+      view.contentDOM.removeEventListener("focus", port.used)
+      port.unregister()
+    }
+  }, [noteId])
+
+  React.useEffect(
+    () => registerEditorSerialization({ flush: flushChange, noteId: () => noteId }),
+    [flushChange, noteId],
+  )
 
   // A lock change keeps the editor, its history and its scroll position. The surface is
   // locked for an instant while a note is opened; building a second editor for that
@@ -541,5 +629,5 @@ export function SourceEditor({
     }
   }, [editorRef, flushChange])
 
-  return <div ref={containerRef} className="amby-source-editor relative min-h-[360px]" />
+  return <div ref={containerRef} className="amby-source-editor relative -ml-5 min-h-[360px]" />
 }

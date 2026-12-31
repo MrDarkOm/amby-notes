@@ -112,6 +112,10 @@ fn render_drops_the_template_id_and_fills_placeholders() {
     assert!(rendered.contains("kind: x\r\n"), "{rendered}");
     assert!(rendered.contains("# Plan\r\n2026-11-20 "), "{rendered}");
     assert!(!rendered.contains("{{"), "{rendered}");
+    assert_eq!(
+        render("{{title}} / {{date}}", "{{date}} {{time}}", &moment).unwrap(),
+        "{{date}} {{time}} / 2026-11-20"
+    );
     assert!(Moment::on("2026-02-30").is_none());
 }
 

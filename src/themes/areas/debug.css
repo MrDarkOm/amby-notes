@@ -347,12 +347,6 @@
   font-family: var(--font-mono);
   font-size: 11px;
 }
-.amby-debug-event.is-error {
-  border-left: 2px solid var(--color-debug-error);
-}
-.amby-debug-event.is-warn {
-  border-left: 2px solid var(--color-debug-warning-stripe);
-}
 .amby-debug-event-head {
   display: flex;
   width: 100%;

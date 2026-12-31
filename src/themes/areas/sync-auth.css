@@ -236,6 +236,9 @@
   color: var(--color-warning-fg);
 }
 @container (max-width: 480px) {
+  .sync-auth-fields > div:has(> .sync-auth-forgot) {
+    row-gap: 8px;
+  }
   .sync-auth-fields > div:has(> .sync-auth-forgot) > input {
     grid-row: 3;
   }
@@ -254,6 +257,10 @@
     flex-direction: column;
     gap: 8px;
     padding-block: 12px;
+  }
+  .sync-auth-card .settings-row > div:first-child {
+    flex: none;
+    width: 100%;
   }
   .sync-auth-card .settings-row > div:last-child,
   .sync-auth-tabs {

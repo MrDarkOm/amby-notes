@@ -463,13 +463,6 @@ impl DebugRuntime {
         self.status(false, false, false)
     }
 
-    pub fn is_recordable(&self, level: LogLevel) -> bool {
-        self.state
-            .lock()
-            .map(|s| level.rank() >= effective_minimum(&s.config).rank())
-            .unwrap_or(false)
-    }
-
     pub fn ingest(&self, mut event: DebugEvent) -> Result<DebugEvent, String> {
         let _linearization = self
             .linearization

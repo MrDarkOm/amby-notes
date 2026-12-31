@@ -98,7 +98,7 @@ describe("how a toast looks and where it leads", () => {
     ).toEqual(["Закрыть"])
   })
 
-  it("is the same calm card as in the stack: no fill, a stripe and the icon of the level", () => {
+  it("is the same calm card as in the stack: no fill, no stripe, the icon of the level", () => {
     render(<NoticeToastHost />)
     announce(saveToast("b"))
     announce(conflictToast("a"))
@@ -107,7 +107,7 @@ describe("how a toast looks and where it leads", () => {
       const classes = toast.getAttribute("class") ?? ""
       expect(classes).not.toMatch(/bg-(?:danger|decision|warning|info|success)-soft/)
       expect(classes).not.toMatch(/border-(?:danger|decision|warning|info|success)-line/)
-      expect(classes).toContain(`border-l-${level}-fg`)
+      expect(classes).not.toMatch(/\bborder-l-/)
       expect(toast.querySelector("svg")?.getAttribute("class") ?? "").toContain(`text-${level}-fg`)
     }
   })

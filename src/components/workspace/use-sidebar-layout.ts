@@ -167,9 +167,8 @@ export function useSidebarLayout({
     [clearHideTimer],
   )
 
-  // Resize drags update the CSS variables and the panel width state together.
-  // The frame guard keeps updates aligned with the browser's paint loop while
-  // Motion uses the state value for the panel's animated outer boundary.
+  // The panel and header both read this variable, including inside Motion's calc().
+  // Keep the live drag out of workspace state and commit the width on release.
   const setPanelWidthVariable = React.useCallback((side: "left" | "right", width: number) => {
     if (typeof document === "undefined") return
     document.documentElement.style.setProperty(`--amby-${side}-panel-width`, `${width}px`)
@@ -222,8 +221,12 @@ export function useSidebarLayout({
     return () => window.removeEventListener("resize", updateLayoutMode)
   }, [])
 
-  function startResize(side: "left" | "right") {
+  const stopResize = React.useRef<(() => void) | null>(null)
+  React.useEffect(() => () => stopResize.current?.(), [])
+
+  function startResize(side: Side) {
     return (e: React.MouseEvent) => {
+      if (e.button !== 0 || stopResize.current) return
       e.preventDefault()
       setResizingSide(side)
       const startX = e.clientX
@@ -236,55 +239,60 @@ export function useSidebarLayout({
         return side === "left" ? x < 48 + 20 : x > window.innerWidth - 48 - 20
       }
 
-      // Coalesce mousemove updates to one style write per animation frame so the
-      // drag remains in sync with the browser's paint loop.
+      // Overriding the inherited variable only on these subtrees keeps WebKit
+      // from recalculating styles across the entire document on every frame.
+      const targets = document.querySelectorAll<HTMLElement>(`[data-panel-resize="${side}"]`)
+      const property = `--amby-${side}-panel-width`
       let frame = 0
       let pendingW = startW
+      let paintedW = startW
+
+      function widthAt(x: number) {
+        return Math.max(PANEL_WIDTH_MIN, Math.min(PANEL_WIDTH_MAX, startW + sign * (x - startX)))
+      }
 
       function onMove(ev: MouseEvent) {
-        if (nearEdge(ev.clientX)) return
-        pendingW = Math.max(
-          PANEL_WIDTH_MIN,
-          Math.min(PANEL_WIDTH_MAX, startW + sign * (ev.clientX - startX)),
-        )
-        if (frame) return
+        pendingW = widthAt(ev.clientX)
+        if (frame || pendingW === paintedW) return
         frame = requestAnimationFrame(() => {
           frame = 0
-          setPanelWidthVariable(side, pendingW)
-          setWidth(pendingW)
+          if (pendingW === paintedW) return
+          targets.forEach((element) => element.style.setProperty(property, `${pendingW}px`))
+          paintedW = pendingW
         })
+      }
+
+      function stop() {
+        stopResize.current = null
+        window.removeEventListener("blur", cancel)
+        window.removeEventListener("mousemove", onMove)
+        window.removeEventListener("mouseup", onUp)
+        if (frame) cancelAnimationFrame(frame)
+        targets.forEach((element) => element.style.removeProperty(property))
+      }
+
+      function cancel() {
+        stop()
+        setResizingSide(null)
       }
 
       function onUp(ev: MouseEvent) {
-        if (frame) {
-          cancelAnimationFrame(frame)
-          frame = 0
-        }
-        if (nearEdge(ev.clientX)) {
-          setPanelWidthVariable(side, DEFAULT_PANEL_WIDTH)
-          setWidth(DEFAULT_PANEL_WIDTH)
-          onWindowPrefsChange({
-            [side === "left" ? "leftPanelWidth" : "rightPanelWidth"]: DEFAULT_PANEL_WIDTH,
-          })
+        const collapse = nearEdge(ev.clientX)
+        const width = collapse ? DEFAULT_PANEL_WIDTH : widthAt(ev.clientX)
+        stop()
+        setWidth(width)
+        setResizingSide(null)
+        onWindowPrefsChange({
+          [side === "left" ? "leftPanelWidth" : "rightPanelWidth"]: width,
+        })
+        if (collapse) {
           if (side === "left") setIsLeftSidebarOpen(false)
           else setIsRightSidebarOpen(false)
-        } else {
-          setPanelWidthVariable(side, pendingW)
-          setWidth(pendingW)
-          onWindowPrefsChange({
-            [side === "left" ? "leftPanelWidth" : "rightPanelWidth"]: pendingW,
-          })
         }
-        window.removeEventListener("mousemove", onMove)
-        window.removeEventListener("mouseup", onUp)
-        // Keep Motion's width transition disabled through the final resize
-        // render. Re-enabling it in the same mouseup batch lets the animated
-        // outer boundary lag behind the panel and exposes a wide empty strip.
-        requestAnimationFrame(() => {
-          setResizingSide((current) => (current === side ? null : current))
-        })
       }
 
+      stopResize.current = stop
+      window.addEventListener("blur", cancel)
       window.addEventListener("mousemove", onMove)
       window.addEventListener("mouseup", onUp)
     }
@@ -529,6 +537,8 @@ export function useSidebarLayout({
     closeOtherSidebarIfCompact(button.side)
     if (button.side === "left") setIsLeftSidebarOpen(true)
     else setIsRightSidebarOpen(true)
+    // Focus mode shows its panels from the edges and does not look at the open state above.
+    if (isFocusMode) (button.side === "left" ? setFocusShowLeft : setFocusShowRight)(true)
     if (!dockPrefs[button.side === "left" ? "leftPinned" : "rightPinned"])
       setSidebarHover(button.side, true)
     setActiveBySide((prev) => ({ ...prev, [button.side]: panelId }))

@@ -1,5 +1,6 @@
 "use client"
 
+import { motionValue, type MotionValue } from "motion/react"
 import * as React from "react"
 import { clearTreeDragPayload, getTreeDragPayload } from "@/lib/canvas-dnd"
 import { detectPaneDropZone, type PaneDropZone, type SplitDirection } from "./split-tree"
@@ -19,29 +20,22 @@ export interface ActivePaneHoverTarget {
 }
 
 export interface ActiveTabDragState extends TabDragPayload {
-  ghostX: number
-  ghostY: number
+  ghostX: MotionValue<number>
+  ghostY: MotionValue<number>
   active: boolean
 }
 
 let pendingTabDrag: TabDragPayload | null = null
-const listeners = new Set<() => void>()
 
 export function beginTabPointerDown(payload: TabDragPayload): void {
   pendingTabDrag = payload
-  for (const listener of listeners) listener()
 }
 
-export function subscribeTabDragStart(listener: () => void): () => void {
-  listeners.add(listener)
-  return () => listeners.delete(listener)
-}
-
-export function getPendingTabDrag(): TabDragPayload | null {
+function getPendingTabDrag(): TabDragPayload | null {
   return pendingTabDrag
 }
 
-export function clearPendingTabDrag(): void {
+function clearPendingTabDrag(): void {
   pendingTabDrag = null
 }
 
@@ -146,8 +140,8 @@ export function usePaneDnd({
           document.addEventListener("click", suppressClick, true)
           const started: ActiveTabDragState = {
             ...pending,
-            ghostX: e.clientX,
-            ghostY: e.clientY,
+            ghostX: motionValue(e.clientX),
+            ghostY: motionValue(e.clientY),
             active: true,
           }
           tabDragRef.current = started
@@ -159,15 +153,9 @@ export function usePaneDnd({
         return
       }
 
-      if (currentTabDrag) {
-        setTabDrag((prev) => (prev ? { ...prev, ghostX: e.clientX, ghostY: e.clientY } : null))
-        const target = resolveHoverTarget(e.clientX, e.clientY)
-        hoverTargetRef.current = target
-        setHoverTarget(target)
-        return
-      }
-
-      if (treePayload) {
+      if (currentTabDrag || treePayload) {
+        currentTabDrag?.ghostX.set(e.clientX)
+        currentTabDrag?.ghostY.set(e.clientY)
         const target = resolveHoverTarget(e.clientX, e.clientY)
         if (
           target?.paneId !== hoverTargetRef.current?.paneId ||
@@ -187,6 +175,7 @@ export function usePaneDnd({
       clearPendingTabDrag()
       const currentTabDrag = tabDragRef.current
       const treePayload = getTreeDragPayload()
+      if (!currentTabDrag && !treePayload && !hoverTargetRef.current) return
       const target = resolveHoverTarget(e.clientX, e.clientY) ?? hoverTargetRef.current
 
       if (currentTabDrag) {

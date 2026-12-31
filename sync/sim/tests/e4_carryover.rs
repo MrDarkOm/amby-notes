@@ -255,10 +255,286 @@ fn d71_the_copy_of_the_second_item_on_one_path_is_in_the_list_of_conflicts(_b: E
     assert!(w.dev(1).state.snapshot().conflicts.is_empty());
 }
 
+fn blocked_unrelated_file_does_not_hold_deletion_or_rename_edit(_b: EngineBuilder) {
+    let w = two(Engine::boxed);
+    w.save(0, "keep_other.md", "1234567");
+    w.save(0, "locked.md", "abcdefg");
+    w.save(0, "old.md", "7654321");
+    w.pass(0);
+    w.pass(1);
+
+    // `locked.md` has a base record; changing its mtime forces scan to read it and hit
+    // AccessDenied. Blocking it must not hold deletions or edits of unrelated files of the same
+    // byte size.
+    w.save(0, "locked.md", "ABCDEFG");
+    w.dev(0).fs.set_access_denied("locked.md", true);
+    w.dev(0).fs.user_delete("keep_other.md");
+    w.dev(0).fs.user_delete("old.md");
+    w.save(0, "new.md", "completely different content");
+
+    let report = w.pass(0);
+    assert!(
+        report.errors.is_empty(),
+        "unexpected errors: {:?}",
+        report.errors
+    );
+    let files = w.server_files();
+    assert!(
+        !files.contains_key("keep_other.md"),
+        "unrelated deletion must be pushed: {files:?}"
+    );
+    assert!(
+        !files.contains_key("old.md"),
+        "renamed+edited old path must be deleted: {files:?}"
+    );
+    assert!(files.contains_key("new.md"), "new path must be uploaded");
+    assert!(
+        files.contains_key("locked.md"),
+        "blocked file itself must remain"
+    );
+    w.dev(0).fs.set_access_denied("locked.md", false);
+    w.finish(false);
+}
+
+fn blocked_rename_target_still_holds_deletion(_b: EngineBuilder) {
+    let w = two(Engine::boxed);
+    w.save(0, "orig.md", "1234567");
+    w.pass(0);
+
+    // `moved.md` has NO base record and cannot be read: it may be `orig.md` renamed, so a
+    // deletion must never be sent for `orig.md`.
+    w.dev(0).fs.user_rename("orig.md", "moved.md");
+    w.dev(0).fs.set_access_denied("moved.md", true);
+    w.pass(0);
+    assert!(
+        w.server_files().contains_key("orig.md"),
+        "deletion must not be sent while rename target is unreadable"
+    );
+
+    w.dev(0).fs.set_access_denied("moved.md", false);
+    w.pass(0);
+    let files = w.server_files();
+    assert!(!files.contains_key("orig.md"));
+    assert!(files.contains_key("moved.md"));
+    w.finish(false);
+}
+
+fn case_only_ancestor_rename_works_across_depth_change(_b: EngineBuilder) {
+    let w = World::new(
+        Engine::boxed,
+        WorldOptions::new(2).with_fs(vec![Vfs::macos(), Vfs::macos()]),
+    );
+    w.save(0, "Foo/sub/a.md", "hello");
+    w.pass(0);
+    w.pass(1);
+
+    w.dev(0).fs.user_rename("Foo", "foo");
+    w.dev(0).fs.user_rename("foo/sub/a.md", "foo/a.md");
+    w.pass(0);
+    w.pass(1);
+    // Next pass on device 1 must not revert the server path back to `Foo/a.md`.
+    w.pass(1);
+    let files = w.server_files();
+    assert!(
+        files.contains_key("foo/a.md"),
+        "expected foo/a.md on server, got: {:?}",
+        files.keys().collect::<Vec<_>>()
+    );
+    assert!(!files.contains_key("Foo/a.md"));
+    w.finish(false);
+}
+
+fn case_only_ancestor_rename_error_does_not_record_success(_b: EngineBuilder) {
+    let w = World::new(
+        Engine::boxed,
+        WorldOptions::new(2).with_fs(vec![Vfs::macos(), Vfs::macos()]),
+    );
+    w.save(0, "Foo/a.md", "hello");
+    w.pass(0);
+    w.pass(1);
+
+    w.dev(0).fs.user_rename("Foo", "foo");
+    w.pass(0);
+
+    // Block renaming `Foo` on device 1.
+    w.dev(1).fs.set_access_denied("Foo", true);
+    let report = w.dev(1).sync().expect("pass should return report");
+    assert!(
+        !report.errors.is_empty(),
+        "failed ancestor case rename must record an error"
+    );
+
+    // Once allowed, it applies cleanly and keeps lowercase `foo/a.md`.
+    w.dev(1).fs.set_access_denied("Foo", false);
+    w.pass(1);
+    w.pass(1);
+    let files = w.server_files();
+    assert!(files.contains_key("foo/a.md"), "{files:?}");
+    w.finish(false);
+}
+
+fn case_only_move_from_root_into_renamed_folder_keeps_new_case(_b: EngineBuilder) {
+    let w = World::new(
+        Engine::boxed,
+        WorldOptions::new(2).with_fs(vec![Vfs::macos(), Vfs::macos()]),
+    );
+    w.save(0, "Foo/old.md", "old");
+    w.save(0, "root.md", "hello");
+    w.pass(0);
+    w.pass(1);
+
+    w.dev(0).fs.user_rename("Foo", "foo");
+    w.dev(0).fs.user_delete("foo/old.md");
+    w.dev(0).fs.user_rename("root.md", "foo/root.md");
+    w.pass(0);
+    w.pass(1);
+    // Next pass on device 1 must not revert `foo/root.md` back to `Foo/root.md`.
+    w.pass(1);
+    let files = w.server_files();
+    assert!(
+        files.contains_key("foo/root.md"),
+        "expected foo/root.md on server, got: {:?}",
+        files.keys().collect::<Vec<_>>()
+    );
+    assert!(!files.contains_key("Foo/root.md"));
+    w.finish(false);
+}
+
+fn case_only_ancestor_already_exists_as_distinct_entry_does_not_stall(_b: EngineBuilder) {
+    let w = World::new(
+        Engine::boxed,
+        WorldOptions::new(2).with_fs(vec![Vfs::macos(), Vfs::macos()]),
+    );
+    w.save(0, "Foo/a.md", "hello");
+    w.pass(0);
+    w.pass(1);
+
+    w.dev(0).fs.user_rename("Foo", "foo");
+    w.pass(0);
+
+    // Simulate a case-sensitive volume misdetected as case-insensitive where `Foo` and `foo`
+    // are two distinct entries so `rename("Foo", "foo")` returns `FsError::AlreadyExists`.
+    w.dev(1).fs.set_rename_already_exists("Foo", "foo", true);
+    let report = w.dev(1).sync().expect("pass should return report");
+    assert!(
+        report.errors.is_empty(),
+        "AlreadyExists on distinct ancestor must not stall sync or record error: {:?}",
+        report.errors
+    );
+    assert_eq!(report.renamed, 1);
+    w.finish(false);
+}
+
+fn case_only_empty_folder_rename_plus_new_note_keeps_new_case(_b: EngineBuilder) {
+    let w = World::new(
+        Engine::boxed,
+        WorldOptions::new(2).with_fs(vec![Vfs::macos(), Vfs::macos()]),
+    );
+    w.dev(0).fs.user_mkdir("Foo");
+    w.pass(0);
+    w.pass(1);
+    assert!(w.dev(1).fs.dirs().contains("Foo"));
+
+    w.dev(0).fs.user_rename("Foo", "foo");
+    w.save(0, "foo/note.md", "hello");
+    w.pass(0);
+    w.pass(1);
+    assert!(
+        w.dev(1).fs.dirs().contains("foo"),
+        "expected dir 'foo', got: {:?}",
+        w.dev(1).fs.dirs()
+    );
+    assert!(!w.dev(1).fs.dirs().contains("Foo"));
+    assert!(
+        w.dev(1).fs.files().contains_key("foo/note.md"),
+        "expected file 'foo/note.md', got: {:?}",
+        w.dev(1).fs.files().keys().collect::<Vec<_>>()
+    );
+
+    // Next pass on device 1 must not revert `foo/note.md` back to `Foo/note.md`.
+    w.pass(1);
+    let files = w.server_files();
+    assert!(
+        files.contains_key("foo/note.md"),
+        "expected foo/note.md on server, got: {:?}",
+        files.keys().collect::<Vec<_>>()
+    );
+    assert!(!files.contains_key("Foo/note.md"));
+    w.finish(false);
+}
+
+fn case_only_non_empty_folder_rename_delete_old_create_new_keeps_new_case(_b: EngineBuilder) {
+    let w = World::new(
+        Engine::boxed,
+        WorldOptions::new(2).with_fs(vec![Vfs::macos(), Vfs::macos()]),
+    );
+    w.save(0, "Foo/old.md", "old");
+    w.pass(0);
+    w.pass(1);
+
+    w.dev(0).fs.user_rename("Foo", "foo");
+    w.dev(0).fs.user_delete("foo/old.md");
+    w.save(0, "foo/new.md", "new");
+    w.pass(0);
+    w.pass(1);
+    assert!(
+        w.dev(1).fs.files().contains_key("foo/new.md"),
+        "expected file 'foo/new.md', got: {:?}",
+        w.dev(1).fs.files().keys().collect::<Vec<_>>()
+    );
+    assert!(!w.dev(1).fs.dirs().contains("Foo"));
+
+    w.pass(1);
+    let files = w.server_files();
+    assert!(
+        files.contains_key("foo/new.md"),
+        "expected foo/new.md on server, got: {:?}",
+        files.keys().collect::<Vec<_>>()
+    );
+    assert!(!files.contains_key("Foo/new.md"));
+    w.finish(false);
+}
+
+fn case_only_ancestor_loop_stops_when_multiple_entries_share_collision_key(_b: EngineBuilder) {
+    let w = World::new(
+        Engine::boxed,
+        WorldOptions::new(2).with_fs(vec![Vfs::windows(), Vfs::windows()]),
+    );
+    w.save(0, "sub/A/B/file.md", "hello");
+    w.pass(0);
+    w.pass(1);
+
+    // Simulate a per-directory case-sensitive `sub/` containing both `sub/A` (with child `B`)
+    // and `sub/a` (without `B`).
+    w.dev(1).fs.insert_raw_dir("sub/a");
+
+    w.dev(0).fs.user_rename("sub/A", "sub/a");
+    w.dev(0).fs.user_rename("sub/a/B", "sub/a/b");
+    w.pass(0);
+
+    let report = w.dev(1).sync().expect("pass should not stall");
+    assert!(
+        report.errors.is_empty(),
+        "ancestor loop must stop on multiple collision keys instead of constructing nonexistent path: {:?}",
+        report.errors
+    );
+    assert_eq!(report.renamed, 1);
+    w.finish(false);
+}
+
 real_only!(
     access_a_file_that_cannot_be_read_is_listed_and_the_rest_goes_on,
     access_an_incoming_file_the_system_refuses_fails_that_item_only,
     rename_to_a_name_windows_cannot_hold_does_not_upload_the_file_again,
     rename_to_a_name_windows_cannot_hold_is_not_uploaded_again_after_a_full_reconcile,
     d71_the_copy_of_the_second_item_on_one_path_is_in_the_list_of_conflicts,
+    blocked_unrelated_file_does_not_hold_deletion_or_rename_edit,
+    blocked_rename_target_still_holds_deletion,
+    case_only_ancestor_rename_works_across_depth_change,
+    case_only_ancestor_rename_error_does_not_record_success,
+    case_only_move_from_root_into_renamed_folder_keeps_new_case,
+    case_only_ancestor_already_exists_as_distinct_entry_does_not_stall,
+    case_only_empty_folder_rename_plus_new_note_keeps_new_case,
+    case_only_non_empty_folder_rename_delete_old_create_new_keeps_new_case,
+    case_only_ancestor_loop_stops_when_multiple_entries_share_collision_key,
 );

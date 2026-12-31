@@ -1,7 +1,8 @@
+import { ObservableRegistry } from "./observable-registry"
 import type { Extension as CodeMirrorExtension } from "@codemirror/state"
 import type { AnyExtension, Editor as TiptapEditorInstance } from "@tiptap/core"
 import type { TFunction } from "i18next"
-import type React from "react"
+import * as React from "react"
 import type { PathChange, TreeItem } from "@/lib/storage"
 import type { EditorFrameProps, NoteTrailProps } from "./editor-types"
 import type { ActionDef, PanelDef, PanelId } from "./panel-types"
@@ -9,6 +10,9 @@ import type { Tab, TabKind, TabTarget } from "./tab-types"
 import type {
   BackgroundTaskHandle,
   CreateSectionProvider,
+  DocumentEditorContribution,
+  DocumentEditorLayer,
+  DocumentEditorProps,
   EditorExtensionContribution,
   EmptyTabSection,
   FileHandlerDefinition,
@@ -23,29 +27,6 @@ import type {
   TreeItemDecoration,
   TreeItemSelectContext,
 } from "./sdk"
-
-class ObservableRegistry {
-  private version = 0
-  private listeners = new Set<() => void>()
-
-  getVersion(): number {
-    return this.version
-  }
-
-  subscribe(listener: () => void): () => void {
-    this.listeners.add(listener)
-    return () => {
-      this.listeners.delete(listener)
-    }
-  }
-
-  protected notify(): void {
-    this.version += 1
-    for (const listener of this.listeners) {
-      listener()
-    }
-  }
-}
 
 export class FileHandlerRegistry {
   private handlers = new Map<string, FileHandlerDefinition>()
@@ -704,6 +685,79 @@ export class EditorExtensionRegistry extends ObservableRegistry {
     if (this.extensions.size === 0) return
     for (const entry of this.extensions.values()) entry.unsub?.()
     this.extensions.clear()
+    this.notify()
+  }
+}
+
+/** The module that owns each layer's file format, and with it the right to supply its editor. */
+export const DOCUMENT_EDITOR_OWNERS: Readonly<Record<DocumentEditorLayer, string>> = {
+  canvas: "amby.canvas",
+  sketch: "amby.excalidraw",
+}
+
+interface DocumentEditorEntry {
+  moduleId: string
+  Component: React.ComponentType<DocumentEditorProps>
+  load: DocumentEditorContribution["load"]
+}
+
+export class DocumentEditorRegistry extends ObservableRegistry {
+  private editors = new Map<DocumentEditorLayer, DocumentEditorEntry>()
+
+  register(contribution: DocumentEditorContribution, moduleId: string): () => void {
+    const { layer } = contribution
+    if (DOCUMENT_EDITOR_OWNERS[layer] !== moduleId) {
+      throw new Error(`Module "${moduleId}" cannot supply the editor of the "${layer}" layer.`)
+    }
+    let loading: ReturnType<DocumentEditorContribution["load"]> | null = null
+    // Shared by the warmup and the first render. A failure is not kept.
+    const load = () =>
+      (loading ??= contribution.load().catch((error: unknown) => {
+        loading = null
+        throw error
+      }))
+    const createComponent = (): React.ComponentType<DocumentEditorProps> =>
+      React.lazy(async () => {
+        try {
+          return await load()
+        } catch (error) {
+          // React keeps a rejected lazy component for good; a retry needs a new one.
+          entry.Component = createComponent()
+          throw error
+        }
+      })
+    const entry: DocumentEditorEntry = { moduleId, Component: createComponent(), load }
+    this.editors.set(layer, entry)
+    this.notify()
+    return () => {
+      if (this.editors.get(layer) !== entry) return
+      this.editors.delete(layer)
+      this.notify()
+    }
+  }
+
+  getComponent(layer: DocumentEditorLayer): React.ComponentType<DocumentEditorProps> | null {
+    return this.editors.get(layer)?.Component ?? null
+  }
+
+  /** Loads the editor's code before a document of its layer is opened. */
+  async preload(layer: DocumentEditorLayer): Promise<void> {
+    await this.editors.get(layer)?.load()
+  }
+
+  unregisterAllForModule(moduleId: string): void {
+    let changed = false
+    for (const [layer, entry] of Array.from(this.editors)) {
+      if (entry.moduleId !== moduleId) continue
+      this.editors.delete(layer)
+      changed = true
+    }
+    if (changed) this.notify()
+  }
+
+  clear(): void {
+    if (this.editors.size === 0) return
+    this.editors.clear()
     this.notify()
   }
 }

@@ -13,6 +13,8 @@ import { useSettingsStore } from "../use-settings-store"
 import { useVaultStore } from "../use-vault-store"
 import { logger } from "@/lib/logger"
 import { useTreeMessageStore } from "../tree/use-tree-message-store"
+import { mountUnwrittenEditor } from "../tiptap/unwritten-editor.test-support"
+import { useDocStore } from "../use-doc-store"
 
 const deleteItem = vi.fn()
 const archiveItem = vi.fn()
@@ -25,6 +27,13 @@ vi.mock("@/lib/storage", async (importOriginal) => ({
   archiveItem: (...args: unknown[]) => archiveItem(...args),
   createNote: (...args: unknown[]) => createNote(...args),
   createFolder: (...args: unknown[]) => createFolder(...args),
+}))
+const saveRecoveryDraft = vi.fn()
+const discardRecoveryDraft = vi.fn()
+vi.mock("@/lib/recovery-drafts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/recovery-drafts")>()),
+  saveRecoveryDraft: (...args: unknown[]) => saveRecoveryDraft(...args),
+  discardRecoveryDraft: (...args: unknown[]) => discardRecoveryDraft(...args),
 }))
 vi.mock("@/lib/confirm", () => ({ confirm: vi.fn() }))
 
@@ -119,6 +128,15 @@ describe("a failed deletion", () => {
     expect(JSON.stringify(message)).not.toContain("secret")
   })
 
+  it("speaks of the archive when it was the archive that failed", async () => {
+    archiveItem.mockRejectedValue(new Error("EACCES"))
+    const { result } = setup()
+    await act(() => result.current.handleDeleteFiles(["n1"], "archive"))
+    const message = useTreeMessageStore.getState().message
+    expect(i18n.t(message!.titleKey, message!.params ?? {})).toBe("Не удалось архивировать 1 из 1.")
+    expect(message?.lineKey).toBe("notices.tree.moveKept")
+  })
+
   it("shows a single localized warning when the system trash refuses an item", async () => {
     useSettingsStore.setState({
       prefs: { ...DEFAULT_PREFS, files: { ...DEFAULT_PREFS.files, deleteMode: "system" } },
@@ -184,6 +202,93 @@ describe("a failed deletion", () => {
     const { result } = setup()
     await act(() => result.current.handleDeleteFiles(["n1"]))
     expect(useTreeMessageStore.getState().message).toBeNull()
+  })
+})
+
+describe("a note whose text the editor cannot write (D14)", () => {
+  let editor: ReturnType<typeof mountUnwrittenEditor>
+  beforeEach(() => {
+    saveRecoveryDraft.mockReset()
+    discardRecoveryDraft.mockReset()
+    useDocStore.setState({
+      openDocs: {
+        n1: {
+          id: "n1",
+          title: "План",
+          content: "stale",
+          created: "",
+          modified: "",
+          wordCount: 1,
+          path: "/v/План.md",
+          source: "stale",
+        },
+      },
+      externalConflicts: {},
+      unsavedFileIds: new Set(["n1"]),
+    })
+    editor = mountUnwrittenEditor("n1", "typed")
+  })
+  afterEach(() => {
+    act(() => {
+      editor.dispose()
+      useDocStore.getState().clearDocs()
+    })
+  })
+
+  async function answer(choice: "onKeepRecovery" | "onDiscard") {
+    const { result } = setup()
+    let deletion!: Promise<unknown>
+    act(() => {
+      deletion = result.current.handleDeleteFiles(["n1"])
+    })
+    await waitFor(() => expect(result.current.deleteConfirmationDialog).not.toBeNull())
+    await act(async () => {
+      result.current.deleteConfirmationDialog?.props[choice]?.()
+      await deletion
+    })
+  }
+  const expectKept = () => {
+    expect(deleteItem).not.toHaveBeenCalled()
+    expect(archiveItem).not.toHaveBeenCalled()
+    expect(saveRecoveryDraft).not.toHaveBeenCalled()
+    expect(discardRecoveryDraft).not.toHaveBeenCalled()
+    expect(useDocStore.getState().openDocs.n1).toBeDefined()
+    expect(useDocStore.getState().unsavedFileIds.has("n1")).toBe(true)
+    expect(useTreeMessageStore.getState().message?.lineKey).toBe("notices.tree.moveKept")
+  }
+
+  it("is not archived, and is archived with its real text once a retry can write it", async () => {
+    const { result } = setup()
+    await act(() => result.current.handleDeleteFiles(["n1"], "archive"))
+    expectKept()
+    expect(useTreeMessageStore.getState().message?.titleKey).toBe("workspace.archiveManyFailed")
+
+    editor.broken = false
+    await act(() => result.current.handleDeleteFiles(["n1"], "archive"))
+    expect(archiveItem).toHaveBeenCalledOnce()
+    expect(saveRecoveryDraft).toHaveBeenCalled()
+    for (const call of saveRecoveryDraft.mock.calls) expect(call[1]).toBe("typed")
+  })
+
+  it("is not deleted when a draft was asked for that cannot be written", async () => {
+    await answer("onKeepRecovery")
+    expectKept()
+    expect(useTreeMessageStore.getState().message?.titleKey).toBe("workspace.deleteManyFailed")
+  })
+
+  it("keeps the real text in the draft when it can be written by then", async () => {
+    editor.broken = false
+    await answer("onKeepRecovery")
+    expect(deleteItem).toHaveBeenCalledOnce()
+    expect(saveRecoveryDraft).toHaveBeenCalled()
+    for (const call of saveRecoveryDraft.mock.calls) expect(call[1]).toBe("typed")
+  })
+
+  it("is deleted without a draft when the person discards the text", async () => {
+    await answer("onDiscard")
+    expect(deleteItem).toHaveBeenCalledOnce()
+    expect(saveRecoveryDraft).not.toHaveBeenCalled()
+    expect(useDocStore.getState().openDocs.n1).toBeUndefined()
   })
 })
 

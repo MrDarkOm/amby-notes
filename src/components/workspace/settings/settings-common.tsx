@@ -1,14 +1,20 @@
+import { HelpHint } from "@/components/ui/help-hint"
 import * as React from "react"
+import { isMobileShell } from "@/lib/platform"
 
 import { Badge } from "@/components/ui/primitives"
 
 export function Row({
   label,
+  help,
   hint,
   badge,
   children,
 }: {
   label: string
+  /** An explanation, behind a question mark beside the title. */
+  help?: string
+  /** What is going on now (a path, a status, an error), always in sight under the title. */
   hint?: React.ReactNode
   /** A short tag after the title, such as "Experimental". */
   badge?: string
@@ -16,20 +22,28 @@ export function Row({
 }) {
   // The row title names its control (select, switch) for screen readers.
   const labelId = React.useId()
+  // A phone has no hover: the explanation stands under the title instead of behind a question mark.
+  const phone = isMobileShell()
+  const note = hint ?? (phone ? help : undefined)
   return (
     <div
       role="group"
       aria-labelledby={labelId}
-      className="settings-row flex items-center justify-between gap-4 px-4"
+      className="settings-row flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4"
     >
-      <div className="min-w-0">
-        <div id={labelId} className="flex items-center gap-2 text-ui text-fg">
-          {label}
-          {badge && <Badge className="shrink-0 rounded px-1.5 text-3xs">{badge}</Badge>}
+      {/* A control too wide to leave this much room for the text moves under it. */}
+      <div className="min-w-0 flex-[1_1_13rem]">
+        <div className="flex items-center gap-1.5 text-ui text-fg">
+          <span id={labelId} className="flex min-w-0 items-center gap-2">
+            {label}
+            {badge && <Badge className="shrink-0 rounded px-1.5 text-3xs">{badge}</Badge>}
+          </span>
+          {help && !phone && <HelpHint text={help} />}
         </div>
-        {hint && <div className="mt-0.5 text-2xs text-fg-muted">{hint}</div>}
+        {note && <div className="settings-row-note mt-0.5 text-2xs text-fg-muted">{note}</div>}
       </div>
-      <div className="shrink-0">{children}</div>
+      {/* A switch is inline: as a flex box it leaves no line gap and stands level with the title. */}
+      <div className="max-w-full shrink-0 *:data-[slot=switch]:flex">{children}</div>
     </div>
   )
 }

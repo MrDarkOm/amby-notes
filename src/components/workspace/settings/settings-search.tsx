@@ -20,7 +20,7 @@ export function SearchResults({
 }: {
   query: string
   results: SearchResultItem[]
-  onOpen: (section: SettingsSectionId, targetId?: string) => void
+  onOpen: (section: SettingsSectionId, targetId: string | undefined, label: string) => void
 }) {
   const { t } = useTranslation()
   return (
@@ -37,7 +37,7 @@ export function SearchResults({
               size={null}
               key={`${result.section}-${result.label}-${index}`}
               type="button"
-              onClick={() => onOpen(result.section, result.targetId)}
+              onClick={() => onOpen(result.section, result.targetId, result.label)}
               className="h-auto min-w-0 shrink text-left whitespace-normal gap-3 rounded-none px-4 py-3 text-sm/[inherit] hover:bg-surface-raised focus-visible:ring-inset"
             >
               <span className="min-w-0 flex-1">

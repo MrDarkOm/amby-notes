@@ -194,3 +194,113 @@ for (const density of ["comfortable", "compact"] as const) {
     }
   })
 }
+
+test("a dock button with a menu can be dragged; only a click opens the menu", async ({ page }) => {
+  await seedVault(page, { Note: "Text\n" })
+  const presets = dockButton(page, "presets")
+  const menu = page.getByRole("menu")
+  const box = (await presets.boundingBox())!
+  const target = (await dockButton(page, "search").boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  await expect(menu).toHaveCount(0)
+  await page.mouse.move(target.x + target.width / 2, target.y + 2, { steps: 8 })
+  await expect(page.locator(".amby-activity-ghost")).toBeVisible()
+  await expect(menu).toHaveCount(0)
+  await page.mouse.up()
+  await expect(page.locator(".amby-activity-ghost")).toHaveCount(0)
+  await expect(menu).toHaveCount(0)
+  expect((await presets.boundingBox())!.y).toBeLessThan(box.y)
+
+  await presets.click()
+  await expect(menu).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(menu).toHaveCount(0)
+  await presets.press("Enter")
+  await expect(menu).toBeVisible()
+})
+
+test("an open submenu gives way to the item the pointer rests on", async ({ page }) => {
+  await seedVault(page, { Note: "Text\n" })
+  const box = (await zone(page, "view").boundingBox())!
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height - 3, { button: "right" })
+  const sections = page.locator("[data-dock-zone-buttons='view']")
+  const actions = page.locator("[data-dock-zone-buttons='action']")
+  await actions.hover()
+  await expect(actions).toHaveAttribute("data-state", "open")
+  // Up and a little to the right, towards the submenu, and then no further movement.
+  const from = (await actions.boundingBox())!
+  const to = (await sections.boundingBox())!
+  await page.mouse.move(from.x + from.width / 2, from.y + 3)
+  await page.mouse.move(from.x + from.width / 2 + 6, to.y + to.height - 3, { steps: 2 })
+  await expect(sections).toHaveAttribute("data-state", "open")
+  await expect(actions).toHaveAttribute("data-state", "closed")
+})
+
+test("the preset goes back to a starting set: the layout alone, then the modules too", async ({
+  page,
+}) => {
+  await seedVault(page, { Note: "Text\n" })
+  const text = ru.presets
+  const openReset = async () => {
+    await dockButton(page, "presets").click()
+    await page.getByRole("menuitem", { name: ru.activityBar.presetResetTo }).click()
+    return page.getByRole("dialog", { name: text.resetTitle })
+  }
+
+  let dialog = await openReset()
+  await expect(dialog.getByRole("radio", { name: text.resetLayout })).toBeChecked()
+  await dialog.getByRole("radio", { name: ru.starters.minimal.title }).click()
+  await dialog.getByRole("button", { name: text.resetConfirm, exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(dockButton(page, "tags")).toHaveCount(0)
+  await expect(dockButton(page, "files")).toBeVisible()
+  // The module is still on: its button is only hidden.
+  await openZoneMenu(page, "view")
+  await expect(toggle(page, "tags")).toHaveAttribute("aria-checked", "false")
+  await page.keyboard.press("Escape")
+  await page.keyboard.press("Escape")
+
+  dialog = await openReset()
+  await dialog.getByRole("radio", { name: text.resetAll }).click()
+  await dialog.getByRole("radio", { name: ru.starters.minimal.title }).click()
+  await dialog.getByRole("button", { name: text.resetConfirm, exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+  await openZoneMenu(page, "view")
+  await expect(toggle(page, "archive")).toBeVisible()
+  await expect(toggle(page, "tags")).toHaveCount(0)
+  await page.keyboard.press("Escape")
+  await page.keyboard.press("Escape")
+
+  dialog = await openReset()
+  await dialog.getByRole("radio", { name: text.resetAll }).click()
+  await dialog.getByRole("button", { name: text.resetConfirm, exact: true }).click()
+  await expect(dockButton(page, "tags")).toBeVisible()
+  await expect(dockButton(page, "ai").or(page.locator("[data-activity-button='ai']"))).toBeVisible()
+})
+
+test("a module switched on after a reset in Settings does not bring the old preset back", async ({
+  page,
+}) => {
+  await seedVault(page, { Note: "Text\n" })
+  await dockButton(page, "presets").click()
+  await page.getByRole("menuitem", { name: ru.activityBar.presetManage }).click()
+  await page.getByRole("button", { name: ru.activityBar.presetResetTo }).click()
+  const dialog = page.getByRole("dialog", { name: ru.presets.resetTitle })
+  await dialog.getByRole("radio", { name: ru.presets.resetAll }).click()
+  await dialog.getByRole("radio", { name: ru.starters.minimal.title }).click()
+  await dialog.getByRole("button", { name: ru.presets.resetConfirm, exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+
+  const tags = page.getByRole("switch", { name: ru.panels.tags })
+  await expect(tags).not.toBeChecked()
+  await tags.click()
+  await expect(tags).toBeChecked()
+  const stored = () =>
+    page.evaluate(() => {
+      const key = Object.keys(localStorage).find((name) => name.endsWith("workspace.json"))
+      const config = JSON.parse(localStorage.getItem(key!)!)
+      return config.customPresets.map((preset: { activeModules: string[] }) => preset.activeModules)
+    })
+  await expect.poll(stored).toEqual([["tags"]])
+})

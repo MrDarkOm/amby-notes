@@ -17,6 +17,7 @@ import type {
 } from "./types"
 import {
   PLUGIN_API_VERSION,
+  compareAppVersion,
   compareSemver,
   isStrictSemver,
   isValidPackageModuleId,
@@ -38,6 +39,14 @@ export const BUILTIN_PLUGIN_REGISTRY_SNAPSHOT: readonly PluginRegistryEntry[] = 
     author: "Amby",
     description: "Novel and story writing workspace with scenes, dossiers, and plot tools.",
     repo: "MrDarkOm/AmbyNotes-CreativeWorkshop",
+  }),
+  Object.freeze({
+    id: "amby.excalidraw",
+    name: "Excalidraw",
+    author: "Amby",
+    description:
+      "Excalidraw, modified for Amby: hand-drawn sketches in .excalidraw files, with cards that show your notes.",
+    repo: "MrDarkOm/AmbyNotes-Excalidraw",
   }),
 ])
 
@@ -189,10 +198,10 @@ export function selectCompatiblePluginVersion(
         typeof manifest.apiVersion === "number" &&
         Number.isInteger(manifest.apiVersion) &&
         manifest.apiVersion === supportedApiVersion
-      const minOk = compareSemver(appVersion, manifest.minAppVersion) >= 0
+      const minOk = compareAppVersion(appVersion, manifest.minAppVersion) >= 0
       const maxOk =
         manifest.maxAppVersion === undefined ||
-        compareSemver(appVersion, manifest.maxAppVersion) <= 0
+        compareAppVersion(appVersion, manifest.maxAppVersion) <= 0
 
       if (apiOk && minOk && maxOk) {
         return {
@@ -220,7 +229,7 @@ export function selectCompatiblePluginVersion(
     ) {
       continue
     }
-    if (compareSemver(appVersion, minAppVersion) >= 0) {
+    if (compareAppVersion(appVersion, minAppVersion) >= 0) {
       compatible.push({ version: pluginVersion, minAppVersion })
     }
   }
@@ -298,7 +307,7 @@ export async function refreshPluginRegistry(
     (isTauri()
       ? async () => {
           const res = await pluginPort.fetchPluginRegistry()
-          if (res.status !== "ok") throw new Error(res.error)
+          if (res.status !== "ok") throw new Error(res.error.code)
           return res.data
         }
       : null)
@@ -436,7 +445,7 @@ export async function refreshCommunityPluginRegistry(
     (isTauri()
       ? async () => {
           const res = await pluginPort.fetchCommunityPluginRegistry()
-          if (res.status !== "ok") throw new Error(res.error)
+          if (res.status !== "ok") throw new Error(res.error.code)
           return res.data
         }
       : null)
@@ -508,7 +517,7 @@ export async function resolvePluginForApp(
     (isTauri()
       ? async (repo: string) => {
           const res = await pluginPort.fetchPluginManifest(repo)
-          if (res.status !== "ok") throw new Error(res.error)
+          if (res.status !== "ok") throw new Error(res.error.code)
           return normalizeRepoManifest(res.data)
         }
       : null)
@@ -517,7 +526,7 @@ export async function resolvePluginForApp(
     (isTauri()
       ? async (repo: string) => {
           const res = await pluginPort.fetchPluginVersions(repo)
-          if (res.status !== "ok") throw new Error(res.error)
+          if (res.status !== "ok") throw new Error(res.error.code)
           const map: PluginVersionsMap = {}
           for (const [k, v] of Object.entries(res.data)) {
             if (typeof v === "string") map[k] = v
@@ -686,7 +695,7 @@ export async function resolveCommunityGithubPlugin(
     (isTauri()
       ? async (r: string) => {
           const res = await pluginPort.fetchPluginManifest(r)
-          if (res.status !== "ok") throw new Error(res.error)
+          if (res.status !== "ok") throw new Error(res.error.code)
           return normalizeRepoManifest(res.data)
         }
       : null)
@@ -695,7 +704,7 @@ export async function resolveCommunityGithubPlugin(
     (isTauri()
       ? async (r: string) => {
           const res = await pluginPort.fetchPluginVersions(r)
-          if (res.status !== "ok") throw new Error(res.error)
+          if (res.status !== "ok") throw new Error(res.error.code)
           const map: PluginVersionsMap = {}
           for (const [k, v] of Object.entries(res.data)) {
             if (typeof v === "string") map[k] = v

@@ -245,7 +245,6 @@ impl DatabaseHistoryState {
         }
     }
 
-    #[allow(dead_code)]
     pub fn clear(&self, database_id: Option<&str>) {
         let mut undo = self.undo_stacks.lock_or_recover();
         let mut redo = self.redo_stacks.lock_or_recover();

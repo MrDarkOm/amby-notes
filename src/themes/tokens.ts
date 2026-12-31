@@ -1,17 +1,17 @@
 /**
- * Design token registry skeleton (Stage 3A).
+ * Design token registry.
  *
  * CSS files under `src/themes/tokens/` hold the light/dark values; this registry
  * is the single TypeScript source of truth for token metadata (tier, category,
  * value kind, whether portable themes may override it, and human description).
  *
- * Wired in Stage 3B (registry <-> CSS test) and Stage 4 (theme format-2
- * validator and editor). Not yet consumed by runtime code in Stage 3A.
+ * Used by the theme format-2 validator and editor, the design reference and the
+ * registry <-> CSS test.
  */
 
 import type { TokenKind, TokenTier } from "./v1-token-map"
 
-export type TokenCategory = "color" | "type" | "space" | "elevation" | "motion"
+type TokenCategory = "color" | "type" | "space" | "elevation" | "motion"
 
 export interface TokenSpec {
   readonly name: `--${string}`
@@ -1050,7 +1050,7 @@ export const TOKEN_REGISTRY: readonly TokenSpec[] = [
     category: "color",
     kind: "color",
     themable: false,
-    description: "macOS close control in the settings window fallback.",
+    description: "Close button in the title bar of Settings on macOS.",
   },
   {
     name: "--color-settings-traffic-light-minimize",
@@ -1066,7 +1066,7 @@ export const TOKEN_REGISTRY: readonly TokenSpec[] = [
     category: "color",
     kind: "color",
     themable: false,
-    description: "macOS maximize control in the settings window fallback.",
+    description: "Maximize button in the title bar of Settings on macOS.",
   },
   {
     name: "--color-editor-callout-tint-teal",

@@ -322,15 +322,49 @@ fn a_rewrite_keeps_versions_with_history_switched_off() {
 fn a_note_that_changed_after_the_batch_snapshot_is_versioned_again() {
     let vault = Vault::new();
     let path = vault.note(0);
+    let both = |text: &str| format!("{text}And [[Second]].\r\n");
+    fs::write(&path, both(&before(0))).unwrap();
     let mut twice = plan(&[path.clone(), path.clone()]);
-    twice[1].replacements = vec![("Old".into(), "Other".into())];
+    twice[1].replacements = vec![("Second".into(), "Other".into())];
 
     let rewritten = apply_planned_wiki_rewrites_recorded(&vault.0, &twice).unwrap();
 
     assert_eq!(
         read_snapshot_bytes(&vault.0, &rewritten[1].snapshot_id).unwrap(),
-        after(0).as_bytes()
+        both(&after(0)).as_bytes()
     );
+    // The second entry works on what the first one wrote and does not undo it.
+    assert_eq!(read(&path), both(&after(0)).replace("Second", "Other"));
+}
+
+/// Another writer changes the last note while the first ones are rewritten: its text stays and the
+/// links in it are rewritten too.
+#[test]
+fn a_rewrite_keeps_what_was_added_to_a_note_meanwhile() {
+    let vault = Vault::new();
+    let paths = (0..60).map(|i| vault.note(i)).collect::<Vec<_>>();
+    let (first, last) = (&paths[0], &paths[59]);
+    let done = std::sync::atomic::AtomicBool::new(false);
+    let rewritten = std::thread::scope(|scope| {
+        scope.spawn(|| {
+            while !done.load(std::sync::atomic::Ordering::Relaxed)
+                && !read(first).contains("[[New]]")
+            {
+                std::thread::yield_now();
+            }
+            let mut text = read(last);
+            text.push_str("ADDED [[Old]]\r\n");
+            fs::write(last, text).unwrap();
+        });
+        let result = apply_planned_wiki_rewrites_recorded(&vault.0, &plan(&paths));
+        done.store(true, std::sync::atomic::Ordering::Relaxed);
+        result
+    })
+    .unwrap();
+    let text = read(last);
+    assert!(text.contains("ADDED"), "{text}");
+    assert!(text.contains("See [[New]]"), "{text}");
+    assert_eq!(rewritten.len(), 60);
 }
 
 #[test]

@@ -240,3 +240,32 @@ export interface MotionTransitions {
   readonly slow: Record<string, unknown>
   readonly reorder: Record<string, unknown>
 }
+
+// ── The .excalidraw format ─────────────────────────────────────────────────────
+
+/** The live parts of a drawing, as Excalidraw gives them. */
+export interface SketchScene {
+  elements?: readonly Record<string, unknown>[]
+  appState?: Record<string, unknown>
+  files?: Record<string, unknown>
+}
+
+export interface SketchFile {
+  type: "excalidraw"
+  version: number
+  source: string
+  elements: readonly Record<string, unknown>[]
+  appState: Record<string, unknown>
+  files: Record<string, unknown>
+  /** Fields of other programs; keep them. */
+  [key: string]: unknown
+}
+
+/** What a file holds besides its scene. Keep one per open file and give it back at every save. */
+export interface SketchTemplate {
+  extras: Record<string, unknown>
+  backgroundShownAsTransparent: boolean
+  storedBackground: unknown
+  /** Set for an Obsidian `.excalidraw.md` file; do not change it. */
+  obsidianEnvelope?: object
+}

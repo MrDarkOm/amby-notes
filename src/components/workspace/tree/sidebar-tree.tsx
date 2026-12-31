@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { createPortal } from "react-dom"
 import { useTranslation } from "react-i18next"
 import { FileText } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
@@ -24,11 +25,14 @@ import {
 import { useSettingsStore } from "../use-settings-store"
 import { useViewStateStore } from "../use-view-state-store"
 import { TreeNode } from "./tree-row"
+import { useHeldTreeItems } from "../database/recovery-hold"
 import { useTreeKeyboard } from "./use-tree-keyboard"
 import { useTreeDnd } from "./use-tree-dnd"
 import { useStableCallback } from "./use-stable-callback"
 import { renameFailureText } from "../file-actions/rename-outcome"
 import { TreeMessage } from "./tree-message"
+import { useTreeMessageStore } from "./use-tree-message-store"
+import { findTreeItem } from "../workspace-tree-utils"
 import { TreeScrollbar } from "./tree-scrollbar"
 import { useScrollMargin } from "./use-scroll-margin"
 
@@ -78,7 +82,6 @@ function SidebarTreeView({
   onAttachSketch,
   onOpenInNewTab,
   onOpenSplitRight,
-  onOpenSplitDown,
   onOpenInNewWindow,
   onCloneFile,
   onConvertFolderToNote,
@@ -114,7 +117,6 @@ function SidebarTreeView({
   const stableOnAttachSketch = useStableCallback(onAttachSketch)
   const stableOnOpenInNewTab = useStableCallback(onOpenInNewTab)
   const stableOnOpenSplitRight = useStableCallback(onOpenSplitRight)
-  const stableOnOpenSplitDown = useStableCallback(onOpenSplitDown)
   const stableOnOpenInNewWindow = useStableCallback(onOpenInNewWindow)
   const stableOnCloneFile = useStableCallback(onCloneFile)
   const stableOnConvertFolderToNote = useStableCallback(onConvertFolderToNote)
@@ -160,6 +162,43 @@ function SidebarTreeView({
 
   // ── Flat visible row list ───────────────────────────────────────────────────
   const flatRows = React.useMemo(() => flattenVisible(items, closedIds), [items, closedIds])
+  const isHeld = useHeldTreeItems(items)
+  /**
+   * For what has no menu to leave it out of (keys, a drag): when the core would only refuse, say why
+   * under the tree instead of starting it.
+   */
+  const refuseHeld = React.useCallback(
+    (action: "rename" | "delete" | "move", ids: string[], targetId?: string | null) => {
+      const held = (id: string) => {
+        const item = findTreeItem(items, id)
+        return item !== null && isHeld(item)
+      }
+      if (![...ids, ...(targetId ? [targetId] : [])].some(held)) return false
+      const single = ids.length === 1 ? (findTreeItem(items, ids[0])?.name ?? "") : null
+      useTreeMessageStore.getState().show({
+        id: "held",
+        level: "warning",
+        ...(action === "delete"
+          ? {
+              titleKey: "workspace.deleteManyFailed",
+              params: { failed: ids.length, total: ids.length },
+              lineKey: "notices.tree.deleteHeld",
+            }
+          : {
+              titleKey:
+                action === "rename"
+                  ? "notices.tree.renameFailed"
+                  : single === null
+                    ? "notices.tree.moveFailedMany"
+                    : "notices.tree.moveFailed",
+              params: single === null ? { count: ids.length } : { name: single },
+              lineKey: "notices.tree.moveHeld",
+            }),
+      })
+      return true
+    },
+    [isHeld, items],
+  )
   const rootBranchCount = React.useMemo(
     () => items.filter((item) => item.type === "folder" || treeItemHasChildren(item)).length,
     [items],
@@ -349,10 +388,20 @@ function SidebarTreeView({
     selectedIds,
     keyboardFocusId,
     focusRow,
-    setEditingId,
+    setEditingId: (id) => {
+      if (id === null || !refuseHeld("rename", [id])) setEditingId(id)
+    },
     onSelect: handleKeyboardSelect,
-    onDelete: stableOnDelete,
-    onDeleteMany: stableOnDeleteMany,
+    onDelete:
+      stableOnDelete &&
+      ((id) => {
+        if (!refuseHeld("delete", [id])) stableOnDelete(id)
+      }),
+    onDeleteMany:
+      stableOnDeleteMany &&
+      ((ids) => {
+        if (!refuseHeld("delete", ids)) stableOnDeleteMany(ids)
+      }),
     scrollRef,
   })
 
@@ -392,7 +441,11 @@ function SidebarTreeView({
   }, [flatRows, selectedId, autoReveal, revealIndex, virtualizer])
 
   const { ptrDrag, onPtrDragStart } = useTreeDnd({
-    onMoveItem,
+    onMoveItem:
+      onMoveItem &&
+      ((sourceIds, targetId) => {
+        if (!refuseHeld("move", sourceIds, targetId)) onMoveItem(sourceIds, targetId)
+      }),
     onReorderItems,
     selectedIds,
   })
@@ -481,6 +534,10 @@ function SidebarTreeView({
             const row = flatRows[virtualRow.index]
             const isRowSelected = selectedIds.has(row.item.id)
             const multiSelectCount = isRowSelected && selectedIds.size > 1 ? selectedIds.size : 0
+            // "Delete selected" acts on all of them, so one held item takes it away.
+            const isRowHeld = multiSelectCount
+              ? flatRows.some((other) => selectedIds.has(other.item.id) && isHeld(other.item))
+              : isHeld(row.item)
             const treeBranchColor =
               rainbowTree && row.branchIndex !== null
                 ? treeBranchGradientColor(row.branchIndex, rootBranchCount)
@@ -510,6 +567,7 @@ function SidebarTreeView({
                 <div>
                   <TreeNode
                     item={row.item}
+                    held={isRowHeld}
                     level={row.level}
                     isOpen={!closedIds.has(row.item.id)}
                     onToggleOpen={handleToggleOpen}
@@ -533,7 +591,6 @@ function SidebarTreeView({
                     onAttachSketch={stableOnAttachSketch}
                     onOpenInNewTab={stableOnOpenInNewTab}
                     onOpenSplitRight={stableOnOpenSplitRight}
-                    onOpenSplitDown={stableOnOpenSplitDown}
                     onOpenInNewWindow={stableOnOpenInNewWindow}
                     onCloneFile={stableOnCloneFile}
                     onConvertFolderToNote={stableOnConvertFolderToNote}
@@ -598,27 +655,32 @@ function SidebarTreeView({
       {!shared && <TreeScrollbar scrollRef={scrollRef} />}
       {!shared && <TreeMessage />}
 
-      <AnimatePresence>
-        {ptrDrag?.active && (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.86, y: 6 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.86, y: 6 }}
-            transition={motionTransitions.reorder}
-            style={{
-              position: "fixed",
-              left: ptrDrag.ghostX + 14,
-              top: ptrDrag.ghostY + 10,
-              pointerEvents: "none",
-              zIndex: "var(--z-drag)",
-            }}
-            className="flex items-center gap-1.5 rounded-md bg-surface-hover px-2 py-1 text-xs/[inherit] text-fg shadow-4 ring-1 ring-accent/45"
-          >
-            <FileText className="size-3.5 shrink-0" />
-            <span className="max-w-40 truncate">{ptrDrag.sourceName}</span>
-          </motion.div>
+      {typeof document !== "undefined" &&
+        createPortal(
+          <AnimatePresence>
+            {ptrDrag?.active && (
+              <motion.div
+                initial={{ opacity: 0, scale: 0.86 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.86 }}
+                transition={motionTransitions.reorder}
+                style={{
+                  position: "fixed",
+                  left: 14,
+                  top: 10,
+                  x: ptrDrag.ghostX,
+                  y: ptrDrag.ghostY,
+                  pointerEvents: "none",
+                }}
+                className="z-drag flex items-center gap-1.5 rounded-md bg-surface-hover px-2 py-1 text-xs/[inherit] text-fg shadow-4 ring-1 ring-accent/45"
+              >
+                <FileText className="size-3.5 shrink-0" />
+                <span className="max-w-40 truncate">{ptrDrag.sourceName}</span>
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body,
         )}
-      </AnimatePresence>
     </div>
   )
 }

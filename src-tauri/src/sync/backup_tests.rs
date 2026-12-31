@@ -406,6 +406,44 @@ fn a_mid_copy_failure_preserves_the_source_and_a_retry_can_finish() {
     );
 }
 
+#[test]
+fn backup_skips_held_vault_lock_files() {
+    let temp = TestDir::new();
+    let home = temp.path().join("backups");
+    let vault = vault_at(temp.path(), "notes");
+    fs::write(vault.join("n.md"), b"original").unwrap();
+    fs::create_dir_all(vault.join(".amby/history")).unwrap();
+    fs::create_dir_all(vault.join(".amby/sync")).unwrap();
+    let lock_files = [
+        ".amby/operation.lock",
+        ".amby/text-write.lock",
+        ".amby/history/.lock",
+        ".amby/sync/lock",
+        ".amby/sync/session.lock",
+    ];
+    let mut locks = Vec::new();
+    for rel in lock_files {
+        let file = fs::OpenOptions::new()
+            .create(true)
+            .read(true)
+            .write(true)
+            .truncate(false)
+            .open(vault.join(rel))
+            .unwrap();
+        file.lock().unwrap();
+        locks.push(file);
+    }
+    let root = backup::create_in(&home, &vault, || Ok(())).unwrap();
+    assert_eq!(
+        fs::read(PathBuf::from(&root).join("vault/n.md")).unwrap(),
+        b"original"
+    );
+    for rel in lock_files {
+        assert!(!PathBuf::from(&root).join("vault").join(rel).exists());
+    }
+    drop(locks);
+}
+
 #[cfg(unix)]
 #[test]
 fn first_receipt_uses_the_same_key_directory_through_an_app_data_alias() {

@@ -24,6 +24,9 @@ import { logger } from "@/lib/logger"
 import { operationErrorCode } from "@/lib/operation-errors"
 import { useSettingsStore } from "../use-settings-store"
 import { useTreeMessageStore } from "../tree/use-tree-message-store"
+import { useNoteNoticesStore } from "../note-notices/use-note-notices-store"
+import { sayLayerRefusal } from "../layer-refusal"
+import { refusalLineKey, type DeleteOrigin, type DeleteRefusal } from "./delete-refusal"
 import { useDocStore, type Document } from "../use-doc-store"
 import { useTabsStore } from "../use-tabs-store"
 import { useViewStateStore } from "../use-view-state-store"
@@ -37,6 +40,7 @@ import {
 import { insertTreeItemOptimistically, mutationPaths, removeTreeItem } from "../workspace-mutations"
 import { beginLocalTreeMutation, recordLocalTreePaths } from "../watcher-tree-reconciliation"
 import { dispatchArchiveChanged } from "../use-archive-tree-refresh"
+import { flushNoteText } from "../tiptap/editor-serialization-lifecycle"
 import { hasUnsavedText } from "./has-unsaved-text"
 import { recordRemovalForUndo } from "./undo-operation"
 import { reportTreeActionFailure } from "./action-failure"
@@ -212,14 +216,44 @@ export function useDocumentCrud({
   )
   // The offer under the tree outlives the render it was made in: it runs on the tree of its time.
   const handleDeleteFilesRef =
-    React.useRef<(ids: string[], mode?: DeleteMode) => Promise<void>>(undefined)
+    React.useRef<
+      (ids: string[], mode?: DeleteMode, from?: DeleteOrigin) => Promise<DeleteRefusal | undefined>
+    >(undefined)
   const handleDeleteFiles = React.useCallback(
-    async (ids: string[], mode: DeleteMode = "delete") => {
+    async (
+      ids: string[],
+      mode: DeleteMode = "delete",
+      from: DeleteOrigin = "tree",
+    ): Promise<DeleteRefusal | undefined> => {
       const items = ids
         .map((id) => findTreeItem(treeItems, id))
         .filter((item): item is NonNullable<typeof item> => Boolean(item))
       const targets = deleteTargets(vault, items)
       if (targets.length === 0) return
+      // Said once, in one place, until the next attempt.
+      for (const target of targets) useNoteNoticesStore.getState().setDeleteRefused(target.id, null)
+      const report = (refusal: DeleteRefusal, failedIds: string[]) => {
+        if (from === "note") {
+          for (const id of failedIds) useNoteNoticesStore.getState().setDeleteRefused(id, refusal)
+        } else if (from === "tree") {
+          useTreeMessageStore.getState().show({
+            id: "delete-failed",
+            level: "warning",
+            titleKey: refusal.titleKey,
+            params: refusal.params,
+            lineKey: refusal.lineKey,
+            ...(refusal.retryArchive
+              ? {
+                  action: {
+                    labelKey: "workspace.archive",
+                    run: async () => void (await refusal.retryArchive?.()),
+                  },
+                }
+              : {}),
+          })
+        }
+        return refusal
+      }
       const openDocuments = Object.values(useDocStore.getState().openDocs)
       const affected = openDocuments.filter((document) =>
         targets.some(
@@ -259,6 +293,23 @@ export function useDocumentCrud({
                 targets[0]?.type,
               )
       if (resolution === "cancel") return
+      // Text the editor cannot write has no draft and no version: only a clear "delete without
+      // saving" may take it. Asked again here, so a repeated attempt is a retry.
+      if (resolution !== "discard" && !affected.every((document) => flushNoteText(document.id))) {
+        logger.warn("file.delete_unwritten_text", { mode: resolution })
+        return report(
+          {
+            archive: resolution === "archive",
+            titleKey:
+              resolution === "archive"
+                ? "workspace.archiveManyFailed"
+                : "workspace.deleteManyFailed",
+            params: { failed: targets.length, total: targets.length },
+            lineKey: "notices.tree.moveKept",
+          },
+          targets.map((target) => target.id),
+        )
+      }
       logger.info("file.delete", {
         count: targets.length,
         targets: targets.map((target) => target.path),
@@ -266,15 +317,18 @@ export function useDocumentCrud({
       })
       const finishLocalMutation = beginLocalTreeMutation()
       recordLocalTreePaths(targets.flatMap((target) => [target.path, target.root]))
-      let failed = 0
-      const refusedByTrash: string[] = []
+      const failures: { id: string; code: string }[] = []
+      let refusal: DeleteRefusal | undefined
       const removedTargets: typeof targets = []
       const removedResults: FsMutationResult[] = []
       try {
         for (const target of targets) {
-          const targetDocuments = affected.filter(
-            (document) => document.id === target.id || isPathInside(document.path, target.root),
-          )
+          // As they are now: the text published since the question goes into the draft.
+          const targetDocuments = affected
+            .filter(
+              (document) => document.id === target.id || isPathInside(document.path, target.root),
+            )
+            .map((document) => useDocStore.getState().openDocs[document.id] ?? document)
           try {
             const result =
               resolution === "archive"
@@ -307,6 +361,7 @@ export function useDocumentCrud({
                   "markdown",
                   document.path,
                   recoveryScope,
+                  document.revision || undefined,
                 )
               } else {
                 void discardRecoveryDraft(document.id, recoveryScope)
@@ -314,9 +369,8 @@ export function useDocumentCrud({
               }
             }
           } catch (error) {
-            failed += 1
             const failureCode = operationErrorCode(error)
-            if (failureCode === "trashUnavailable") refusedByTrash.push(target.id)
+            failures.push({ id: target.id, code: failureCode })
             logger.error("file.delete_failed", {
               path: target.path,
               mode: resolution,
@@ -367,6 +421,7 @@ export function useDocumentCrud({
                 "markdown",
                 document.path,
                 recoveryScope,
+                document.revision || undefined,
               )
             } else {
               void discardRecoveryDraft(docId, recoveryScope)
@@ -386,31 +441,38 @@ export function useDocumentCrud({
           }
         }
 
-        if (failed > 0) {
-          // Said under the tree; the reason of the first failure is in the log (docs/notices.md, section 10).
-          useTreeMessageStore.getState().show({
-            id: "delete-failed",
-            level: "warning",
-            titleKey: "workspace.deleteManyFailed",
-            params: { failed, total: targets.length },
-            // The archive is offered only when it helps with everything that is left.
-            ...(refusedByTrash.length === failed
-              ? {
-                  lineKey: "operationErrors.trashUnavailable",
-                  action: {
-                    labelKey: "workspace.archive",
-                    run: () => handleDeleteFilesRef.current?.(refusedByTrash, "archive"),
-                  },
-                }
-              : {
-                  lineKey:
-                    failed < targets.length ? "notices.tree.deleteLine" : "notices.tree.moveKept",
-                }),
-          })
+        if (failures.length > 0) {
+          // The reason, when its code is known; the text of the error stays in the log
+          // (docs/notices.md, section 10).
+          const failedIds = failures.map((failure) => failure.id)
+          const lineKey = refusalLineKey(
+            failures.map((failure) => failure.code),
+            targets.length,
+          )
+          refusal = report(
+            {
+              archive: resolution === "archive",
+              titleKey:
+                resolution === "archive"
+                  ? "workspace.archiveManyFailed"
+                  : "workspace.deleteManyFailed",
+              params: { failed: failures.length, total: targets.length },
+              lineKey,
+              // The archive is offered only when it helps with everything that is left.
+              ...(lineKey === "operationErrors.trashUnavailable"
+                ? {
+                    retryArchive: async () =>
+                      handleDeleteFilesRef.current?.(failedIds, "archive", from),
+                  }
+                : {}),
+            },
+            failedIds,
+          )
         }
       } finally {
         finishLocalMutation()
       }
+      return refusal
     },
     [
       autosave,
@@ -428,7 +490,8 @@ export function useDocumentCrud({
     handleDeleteFilesRef.current = handleDeleteFiles
   }, [handleDeleteFiles])
   const handleDeleteFile = React.useCallback(
-    (id: string, mode: DeleteMode = "delete") => handleDeleteFiles([id], mode),
+    (id: string, mode: DeleteMode = "delete", from?: DeleteOrigin) =>
+      handleDeleteFiles([id], mode, from),
     [handleDeleteFiles],
   )
   const createDocumentIn = React.useCallback(
@@ -637,7 +700,11 @@ export function useDocumentCrud({
       const canvasPath =
         findTreeItem(treeItems, canvasId)?.path ?? canvasId.replace(/^canvas:/u, "")
       try {
-        const result = await attachCanvasToNote(vault, canvasPath)
+        const result = await attachCanvasToNote(vault, canvasPath).catch((error: unknown) => {
+          const name = wsPathStem(canvasPath)
+          sayLayerRefusal(error, { from: "tree", id: canvasId, name })
+          throw error
+        })
         logger.info("file.attach_canvas", { canvasPath, primaryPath: result.primaryPath })
         if (!handleApplyMutation(result)) await refreshTreePaths(mutationPaths(result))
         setTabs((previous) =>
@@ -722,7 +789,11 @@ export function useDocumentCrud({
       const sketchPath =
         findTreeItem(treeItems, sketchId)?.path ?? sketchId.replace(/^sketch:/u, "")
       try {
-        const result = await attachSketchToNote(vault, sketchPath)
+        const result = await attachSketchToNote(vault, sketchPath).catch((error: unknown) => {
+          const name = wsPathStem(sketchPath)
+          sayLayerRefusal(error, { from: "tree", id: sketchId, name })
+          throw error
+        })
         logger.info("file.attach_sketch", { sketchPath, primaryPath: result.primaryPath })
         if (!handleApplyMutation(result)) await refreshTreePaths(mutationPaths(result))
         setTabs((previous) =>

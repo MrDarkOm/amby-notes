@@ -257,26 +257,33 @@ export function extractNotePage(
 
 /**
  * Appends a page: a heading of the pages' level and an empty line under it, then opens the new
- * page with the cursor on that line. One undo step removes it.
+ * page with the cursor on that line. One undo step removes it. `body` replaces the empty line.
  */
-export function addNotePage(editor: Editor, title: string): boolean {
+export function addNotePage(editor: Editor, title: string, body?: Fragment): boolean {
   const state = notePagesKey.getState(editor.state)
   const name = title.trim()
   if (!state || !name || !editor.isEditable) return false
   const { schema, doc } = editor.state
-  const heading = state.pages.find((page) => page.heading !== null)?.heading
-  const level = heading == null ? 1 : Number(doc.nodeAt(heading)?.attrs.level ?? 1)
+  const level = newNotePageLevel(editor)
+  const titleNode = schema.nodes.heading.create({ level }, schema.text(name))
   const last = doc.lastChild
-  // A trailing empty line belongs to the last page only as the editor's spare line: reuse it.
+  // A trailing empty line, the only line of an empty note included, is the editor's spare line:
+  // reuse it.
   const from =
-    last && last.type.name === "paragraph" && last.content.size === 0 && doc.childCount > 1
+    last && last.type.name === "paragraph" && last.content.size === 0
       ? doc.content.size - last.nodeSize
       : doc.content.size
-  const tr = editor.state.tr.replaceWith(from, doc.content.size, [
-    schema.nodes.heading.create({ level }, schema.text(name)),
-    schema.nodes.paragraph.create(),
-  ])
-  tr.setSelection(TextSelection.create(tr.doc, tr.doc.content.size - 1))
+  const filled = body && body.childCount > 0 ? body : null
+  const tr = (filled ? closeHistory(editor.state.tr) : editor.state.tr).replaceWith(
+    from,
+    doc.content.size,
+    Fragment.from(titleNode).append(filled ?? Fragment.from(schema.nodes.paragraph.create())),
+  )
+  tr.setSelection(
+    filled
+      ? Selection.near(tr.doc.resolve(from + titleNode.nodeSize), 1)
+      : TextSelection.create(tr.doc, tr.doc.content.size - 1),
+  )
   tr.setMeta(PAGE_EDIT, true)
   // The page controls live outside the editor's text, so the save gate must hear about the edit.
   markEditorUserIntent(editor)
@@ -285,8 +292,17 @@ export function addNotePage(editor: Editor, title: string): boolean {
     index: Number.MAX_SAFE_INTEGER,
   } satisfies NotePageChange)
   editor.view.dispatch(tr.scrollIntoView())
+  if (filled) editor.view.dispatch(closeHistory(editor.state.tr))
   editor.view.focus()
   return true
+}
+
+/** The heading level a new page of this note gets. */
+export function newNotePageLevel(editor: Editor): number {
+  const heading = notePagesKey
+    .getState(editor.state)
+    ?.pages.find((page) => page.heading !== null)?.heading
+  return heading == null ? 1 : Number(editor.state.doc.nodeAt(heading)?.attrs.level ?? 1)
 }
 
 /** Appends template sections in one undo step, keeping the open page and its selection. */

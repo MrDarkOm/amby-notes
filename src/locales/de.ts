@@ -35,7 +35,6 @@ export const de = {
       "Der Browserspeicher ist nicht verfügbar. Prüfen Sie die Browsereinstellungen und versuchen Sie es erneut.",
   },
   settings: {
-    title: "Einstellungen",
     window: {
       title: "Amby-Einstellungen",
       minimize: "Einstellungen minimieren",
@@ -137,32 +136,21 @@ export const de = {
     debug: {
       groupTitle: "Debugging & Protokoll",
       enabled: "Debug-Modus",
-      enabledHint:
-        "Aktiviert die Erfassung detaillierter Diagnosedaten, Entwicklertools und die Ereignisprotokollierung",
       logLevel: "Protokollstufe",
-      logLevelHint: "Mindestschweregrad der Meldungen, die im Protokoll gespeichert werden",
       logLevelDebug: "Debug",
       logLevelInfo: "Info",
       logLevelWarn: "Warnung",
       logLevelError: "Fehler",
       logToFile: "Protokoll in Datei schreiben",
-      logToFileHint: "Das Ereignisprotokoll in amby-debug.jsonl auf dem Datenträger speichern",
       logToFileBrowserHint:
         "Die Protokollierung in eine Datei ist nur in der Desktop-App verfügbar",
       nativeOnly: "Nur in der Desktop-App verfügbar",
       systemContextMenu: "System-Kontextmenü",
-      systemContextMenuHint:
-        "Systemmenü (Untersuchen, Kopieren, Neu laden) anzeigen, wenn Amby kein eigenes Menü hat.",
       openDevTools: "DevTools öffnen",
-      openDevToolsHint: "Das Fenster mit den Entwicklertools der Browser-Engine öffnen",
       viewLogs: "Protokolle ansehen",
       openViewer: "Ereignisprotokoll öffnen",
-      openViewerHint:
-        "Ereignisse in Echtzeit ansehen, Fehler analysieren und Diagnoseberichte vorbereiten",
       devtoolsTitle: "Entwicklertools (DevTools)",
       designReference: "Design-Referenz",
-      designReferenceHint:
-        "Alle Design-Tokens und gemeinsamen Komponenten in jedem integrierten Theme. Nur in Entwicklungs-Builds.",
       openDesignReference: "Referenz öffnen",
       openLogsFolder: "Protokollordner öffnen",
       viewerTitle: "Debug- & Ereignisprotokoll",
@@ -174,8 +162,6 @@ export const de = {
       sourceBackend: "Backend",
       noLogs: "Keine Protokolleinträge gefunden",
       filterSummary: "{{shown}} von {{total}} angezeigt",
-      badgeDebug: "DEBUG",
-      statusActive: "Debug-Modus aktiviert",
       refresh: "Aktualisieren",
       actionFailed: "Debug-Aktion fehlgeschlagen",
       configFailed: "Die Debug-Einstellungen konnten nicht angewendet werden",
@@ -241,7 +227,6 @@ export const de = {
         save: "Daten speichern",
         operation: "App-Ereignis",
       },
-      errors: "Fehler",
       healthUnavailable: "Zustandsinformationen sind derzeit nicht verfügbar",
       editorReasons: "Warum manche Dokumente den Quelltextmodus verwenden",
       reason: {
@@ -261,7 +246,6 @@ export const de = {
       autosavePending: "Autospeichern ausstehend",
       autosaveErrors: "Autospeicher-Fehler",
       enabledModules: "Aktive Module",
-      no: "Nein",
       vault: "Vault",
       vaultOpen: "Geöffnet",
       vaultClosed: "Geschlossen",
@@ -315,7 +299,6 @@ export const de = {
       maxCopies: "Maximale Anzahl Verlaufskopien pro Notiz",
       maxCopiesHint: "0 — unbegrenzt",
       enabled: "Versionsverlauf",
-      enabledHint: "Das Speichern von Versionen deaktivieren",
       autoPrune: "Versionen automatisch bereinigen",
       autoPruneHint: "Ältere Schnappschüsse bereinigen, wenn Limits überschritten werden",
       maxAgeDays: "Aufbewahrungsdauer (Tage)",
@@ -394,6 +377,7 @@ export const de = {
       conflict: "Dieses Kürzel ist bereits „{{action}}“ zugewiesen.",
       needsModifier:
         "Fügen Sie Ctrl, Command, Alt oder Shift hinzu oder verwenden Sie eine Taste F1–F12.",
+      notSet: "Nicht festgelegt",
       resetOne: "Standardkürzel wiederherstellen",
       resetAll: "Alle zurücksetzen",
       quickOpen: "Notiz schnell öffnen",
@@ -442,7 +426,6 @@ export const de = {
       currentVersion: "Version {{version}}",
       updatesFound: "{{count}} Updates verfügbar",
       updatesFound_one: "{{count}} Update verfügbar",
-      storeDescription: "Verfügbare Plugins",
       storeMetadata: "{{author}} · v{{version}}",
       storeCommunityEmptyTitle: "Noch keine Community-Plugins",
       storeCommunitySubmitLink: "So reichen Sie ein Plugin ein",
@@ -530,11 +513,7 @@ export const de = {
       deletePreset: "Voreinstellung löschen",
       deletePresetConfirm: "Voreinstellung „{{name}}“ löschen?",
       modulesCount: "{{count}} Module",
-      desc: "Aktivieren Sie nur die Funktionen, die Sie brauchen. Wählen Sie ein Modul aus, um Zweck, Zugriff und Einstellungen zu sehen.",
       catalogue: "Katalog",
-      disabled: "Deaktiviert",
-      preview: "In Entwicklung",
-      previewAvailable: "Zum Testen verfügbar",
       previewTitle: "Dieses Modul ist noch nicht fertig",
       previewDescription: "Es wird hier verfügbar, sobald es sicher verwendet werden kann.",
       previewAvailableTitle: "Experimentelles Modul",
@@ -545,7 +524,7 @@ export const de = {
         "Aktivieren Sie das Modul, um dem Arbeitsbereich seine Funktionen hinzuzufügen.",
       readyTitle: "Das Modul ist bereit",
       noSettings:
-        "Dieses Modul hat keine weiteren Optionen. Verwalten Sie es über den Schalter oben.",
+        "Dieses Modul hat keine weiteren Optionen. Verwalten Sie es über den Schalter neben seinem Namen in der Liste.",
       packages: {
         failures: {
           CATALOG_ERROR:
@@ -593,7 +572,7 @@ export const de = {
       links: "Links",
       graph: "Link-Graph",
       ai: "KI",
-      excalidraw: "Zeichnen",
+      excalidraw: "Excalidraw",
       canvas: "Canvas",
       creative: "Kreativwerkstatt",
       templates: "Vorlagen",
@@ -609,7 +588,8 @@ export const de = {
         links: "Zeigt eingehende und ausgehende Links der geöffneten Notiz.",
         graph: "Öffnet einen interaktiven Graphen der Links zwischen Notizen.",
         ai: "Lokale und Cloud-Modelle für die Arbeit mit Notizinhalten.",
-        excalidraw: "Handgezeichnete Diagramme, Skizzen und visuelle Notizen.",
+        excalidraw:
+          "Handgezeichnete Diagramme, Skizzen und visuelle Notizen. Excalidraw, für Amby angepasst.",
         canvas: "Visuelles, unendliches Canvas mit Notizkarten, Verbindungen und Medien.",
         creative:
           "Atelier für Schreibende: Figuren, Schauplätze, Beziehungen der Handlung, Pinnwände und Manuskriptgliederungen.",
@@ -623,15 +603,25 @@ export const de = {
       theme: "Design",
       themeStandard: "Standard",
       themeMode: "Designmodus",
-      themeModeHint: "Wählen Sie ein helles, dunkles oder das System-Farbschema.",
       themeDark: "Dunkel",
       themeLight: "Hell",
       themeSystem: "System",
       themeCatppuccin: "Catppuccin",
       themeMaterialGruvbox: "Material Gruvbox",
       themeLibrary: "Designbibliothek",
-      themeLibraryHint:
-        "Wählen Sie eine visuelle Palette aus den integrierten oder importierten Designs.",
+      appIcon: "App-Symbol",
+      appIconToneLabel: "Symbol-Design",
+      appIconToneAuto: "Auto",
+      appIconHint: "Aktualisiert das Symbol der laufenden App im Dock oder in der Taskleiste.",
+      appIconAppliedHint: "Für das App-Symbol und den System-Launcher übernommen.",
+      appIconPermissionHint:
+        "Für die laufende App aktualisiert. Der App-Ordner ist schreibgeschützt, daher blieb das statische Paket-Symbol unverändert.",
+      appIconCustom: "Eigene",
+      appIconChooseCustom: "Bild wählen…",
+      appIconRemoveCustom: "Eigenes entfernen",
+      appIconInvalidImage:
+        "Das Bild konnte nicht gelesen werden. Wählen Sie eine PNG-, JPEG-, WebP- oder SVG-Datei.",
+      appIconApplyFailed: "Das App-Symbol konnte nicht aktualisiert werden.",
       importTheme: "Design importieren",
       exportTheme: "Exportieren",
       removeTheme: "Entfernen",
@@ -645,13 +635,10 @@ export const de = {
         "Die Designdatei konnte nicht gelesen werden. Prüfen Sie das Format .amby-theme.json.",
       themeAuthor: "Von {{author}}",
       glassEffects: "Glaseffekte",
-      glassHint: "Durchscheinende Flächen lassen den Fensterhintergrund durchscheinen.",
       glassStyle: "Glasstil",
       glassStyles: { liquid: "Flüssigglas", frosted: "Mattiert", clear: "Klar" },
       themeEditor: {
         rowLabel: "Theme-Editor",
-        rowHint:
-          "Erstellen Sie ein Theme oder ändern Sie Farben, Schriften, Rundungen und Plugin-Stile. Integrierte Themes werden kopiert, nie verändert.",
         newTheme: "Neues Theme",
         edit: "Bearbeiten",
         duplicate: "Duplizieren und bearbeiten",
@@ -843,9 +830,7 @@ export const de = {
       },
       accent: "Akzentfarbe",
       rainbowTree: "Farbverlauf im Dateibaum",
-      rainbowTreeHint: "Die Symboltöne folgen der Akzentfarbe und der Verschachtelungstiefe",
       treeGuides: "Führungslinien im Baum",
-      treeGuidesHint: "Verschachtelungslinien neben Ordnern anzeigen",
       fontFamily: "Oberflächenschrift",
       fontSystem: "System",
       fontSans: "Inter / Serifenlos",
@@ -861,18 +846,14 @@ export const de = {
     },
     interface: {
       rightPanel: "Rechter Bereich",
-      rightPanelHint:
-        "Ist die Option aus, verschwinden der rechte Bereich, sein Dock und sein Umschalter, und alle seine Schaltflächen wandern in den linken Bereich.",
       noteWidth: "Notizbreite",
       databaseWidth: "Datenbankbreite",
-      widthHint: "Standard; jede Seite kann im Menü ⋮ ihre eigene wählen.",
       tooltipDelay: "Verzögerung der Kurzinfos",
       tooltipNone: "Keine Verzögerung",
       tooltipSeconds: "{{seconds}} s",
       tooltipDisabled: "Keine Kurzinfos",
+      pinWorkspace: "Arbeitsbereich anheften",
       bottomBar: "Untere Leiste der Notiz",
-      bottomBarHint:
-        "Die schwebende Leiste mit Wortanzahl, Rückgängig/Wiederholen, Sperre und Editor-Modus anzeigen.",
     },
     editor: {
       defaultViewMode: "Standardmodus",
@@ -897,6 +878,27 @@ export const de = {
       restoreSession: "Tabs und Sitzung wiederherstellen",
     },
     updates: {
+      android: {
+        autoCheck: "Beim Start nach Updates suchen",
+        mobileData: "Über mobile Daten herunterladen",
+        mobileDataHint: "Updates dürfen in getakteten Netzwerken heruntergeladen werden",
+        updateTo: "Auf {{version}} aktualisieren",
+        confirming:
+          "Bestätige die Installation im Android-Fenster. Amby wird dabei geschlossen; öffne es danach erneut.",
+        installed: "Das Update ist installiert. Öffne Amby erneut.",
+        needsWifi:
+          "Dieses Netzwerk ist getaktet. Verbinde dich mit WLAN (Wi-Fi) oder aktiviere oben „Über mobile Daten herunterladen“.",
+        permission:
+          "Android braucht deine Erlaubnis, um Apps aus Amby zu installieren. Erlaube es in den Systemeinstellungen und tippe dann erneut auf „Aktualisieren“.",
+        openSettings: "Einstellungen öffnen",
+        conflict:
+          "Android hat {{version}} abgelehnt: Die Signatur weicht von der installierten App ab. Deine Notizen sind nicht betroffen.",
+        storage:
+          "Für {{version}} ist nicht genug Speicherplatz frei. Gib Speicher frei und versuche es erneut.",
+        blocked:
+          "Das Gerät hat die Installation von {{version}} blockiert. Prüfe seine Sicherheitseinstellungen.",
+        installedOnly: "In der installierten App verfügbar",
+      },
       autoUpdate: "Automatische Updates",
       autoUpdateHint: "Neue Version beim Start installieren und ohne Benachrichtigung neu starten",
       channel: "Update-Kanal",
@@ -956,7 +958,7 @@ export const de = {
     installCommunityPlugin: {
       title: "Drittanbieter-Plugin „{{name}}“ installieren?",
       description:
-        "Amby hat dieses Plugin von {{author}} nicht geprüft. Es erhält vollständigen Zugriff auf Ihren Vault. Installieren Sie nur Plugins von Personen, denen Sie vertrauen.",
+        "Amby hat dieses Plugin von {{author}} nicht geprüft. Es erhält vollständigen Zugriff auf Ihren Vault und das Internet: Es kann Ihre Notizen lesen, ändern und beliebig versenden. Installieren Sie nur Plugins von Personen, denen Sie vertrauen.",
       confirm: "Installieren",
     },
     enableThirdPartyPlugins: {
@@ -1165,7 +1167,6 @@ export const de = {
     emoji: "Emoji",
     icons: "Symbole",
     upload: "Eigene",
-    remove: "Entfernen",
     removeIcon: "Symbol entfernen",
     filter: "Suchen…",
     custom: "Eigenes Emoji",
@@ -1203,6 +1204,11 @@ export const de = {
     },
   },
   startup: {
+    oldWebView: {
+      title: "Android System WebView aktualisieren",
+      line: "Amby kann nicht starten, weil diese Systemkomponente auf dem Smartphone veraltet ist. Öffnen Sie Google Play, aktualisieren Sie Android System WebView und Google Chrome und starten Sie Amby dann erneut.",
+      safe: "Ihre Notizen wurden nicht verändert.",
+    },
     recover: "Amby muss sich wiederherstellen",
     title: "Die App konnte den Start nicht abschließen.",
     description:
@@ -1375,6 +1381,12 @@ export const de = {
     open: "Datenbank öffnen",
   },
   databaseWorkspace: {
+    recoveryHold: {
+      unfinished:
+        "Diese Datenbank ist schreibgeschützt: Eine frühere Änderung wurde nicht abgeschlossen. Die Daten bleiben erhalten; wiederholen Sie die Wiederherstellung im Archiv.",
+      unreadable:
+        "Datenbanken sind schreibgeschützt: Der Eintrag zu einer unvollendeten Änderung ist nicht lesbar. Ihre Daten bleiben erhalten; öffnen Sie das Archiv, um ihn zu sehen.",
+    },
     notFound: "Datenbank nicht gefunden",
     changeIcon: "Symbol ändern",
     renameTitle: "Datenbank umbenennen",
@@ -1422,6 +1434,7 @@ export const de = {
       formula: "Formel",
       relation: "Relation",
       rollup: "Relationsaggregation",
+      files: "Dateien",
     },
     formulaExpression: "Formelausdruck",
     formulaExpressionHint: "Zum Beispiel: if(empty(01J...), 0, 1)",
@@ -1504,7 +1517,6 @@ export const de = {
     showAllProperties: "Alle anzeigen",
     hideAllProperties: "Alle ausblenden",
     noProperties: "Keine Eigenschaften",
-    group: "Gruppe",
     copyLinkToView: "Link zur Ansicht kopieren",
     agentGuideFailed: "Die Anleitung für einen Agenten konnte nicht kopiert werden.",
     linkCopied: "Link kopiert",
@@ -1609,7 +1621,6 @@ export const de = {
     hiddenRows: "Zeilen in nicht angezeigten Gruppen: {{count}}",
   },
   databaseOptions: {
-    title: "Optionen der Eigenschaft",
     delete: "Löschen",
     makeDefault: "Als Standard verwenden",
     defaultBadge: "Standard",
@@ -1626,7 +1637,6 @@ export const de = {
       purple: "Violett",
       pink: "Rosa",
     },
-    edit: "Optionen bearbeiten",
     empty: "Noch keine Optionen",
     emptyHint: "Geben Sie einen Namen ein, um die erste Option zu erstellen",
     add: "Option hinzufügen",
@@ -1635,14 +1645,10 @@ export const de = {
     drag: "Option ziehen (oder die Pfeile nach oben und unten verwenden)",
     name: "Name der Option",
     namePlaceholder: "Name",
-    color: "Farbe",
     group: "Statusgruppe",
     group_notStarted: "Zu erledigen",
     group_inProgress: "In Arbeit",
     group_done: "Abgeschlossen",
-    moveUp: "Nach oben",
-    moveDown: "Nach unten",
-    remove: "Option löschen",
     removeHint:
       "Das Löschen einer Option ändert keine Einträge: Der Wert bleibt erhalten und wird als graues Label angezeigt.",
     emptyName: "Jede Option braucht einen Namen",
@@ -1652,7 +1658,6 @@ export const de = {
     createNamed: "„{{name}}“ erstellen",
     noMatches: "Nichts gefunden",
     unavailable: "Optionen können derzeit nicht geändert werden",
-    busy: "Die vorherige Änderung der Optionen wird noch gespeichert",
     statusNotStarted: "Nicht begonnen",
     statusInProgress: "In Arbeit",
     statusDone: "Erledigt",
@@ -1786,6 +1791,8 @@ export const de = {
     notFound:
       "Nicht gefunden: Das Element wurde möglicherweise gelöscht oder verschoben. Es wurde nichts geändert. Aktualisieren Sie die Liste und versuchen Sie es erneut.",
     alreadyExists: "Dieser Name ist bereits vergeben. Geben Sie einen anderen ein.",
+    propertyExists:
+      "Diese Notiz hat bereits eine Eigenschaft mit diesem Namen. Geben Sie einen anderen ein.",
     permissionDenied:
       "Kein Zugriff: Das System hat die Änderung dieser Datei oder dieses Ordners nicht erlaubt. Es wurde nichts geändert. Prüfen Sie die Berechtigungen und versuchen Sie es erneut.",
     invalidPath:
@@ -1825,6 +1832,8 @@ export const de = {
       missingShard: "Ein Teil der Datenbankdaten, der vorhanden sein sollte, fehlt.",
       databaseIdMismatch: "Eine Datendatei gehört zu einer anderen Datenbank.",
       invalidShardFilename: "Eine Datendatei hat einen unzulässigen Namen.",
+      unreadableFolder:
+        "Ein Ordner kann nicht gelesen werden. Sein bisheriger Inhalt bleibt erhalten.",
       symlinkEscape:
         "Ein Link im Datenbankordner führt aus dem Vault hinaus und wird übersprungen.",
       nestedBoundary:
@@ -1980,6 +1989,7 @@ export const de = {
     presetSaveChanges: "In „{{name}}“ speichern",
     presetSaveAs: "Als Voreinstellung speichern…",
     presetReset: "Änderungen verwerfen",
+    presetResetTo: "Voreinstellung zurücksetzen…",
     presetManage: "Voreinstellungen verwalten…",
     presetTransfer: "Exportieren und importieren",
     layoutHint:
@@ -1991,6 +2001,7 @@ export const de = {
     exportCurrent: "Aktuelle exportieren",
     importPreset: "Voreinstellung importieren…",
     layoutSection: "Bereichslayout",
+    moreSections: "Weitere Abschnitte",
     zoneSections: "Abschnittsschaltflächen",
     zoneActions: "Aktionsschaltflächen",
     hideButton: "Im Dock ausblenden",
@@ -1998,11 +2009,21 @@ export const de = {
   tabs: {
     tabMenu: "Tab-Menü",
     tabList: "Geöffnete Tabs",
+    pinnedTabs: "Angeheftete Tabs",
+    pinTab: "Tab anheften",
+    unpinTab: "Tab lösen",
+    searchTabs: "Tabs durchsuchen…",
+    noSuchTab: "Kein passender Tab",
+    foundTabs: "{{found}} von {{total}} gefunden",
     newTab: "Neuer Tab",
     removeBookmark: "Aus Lesezeichen entfernen",
     addBookmark: "Zu Lesezeichen hinzufügen",
     closeAll: "Alle Tabs schließen",
     closeTab: "Tab schließen",
+    pluginOff: {
+      title: "Das Plugin „{{name}}“ ist ausgeschaltet",
+      line: "Dieser Tab gehört zu ihm. Schalten Sie das Plugin unter Einstellungen → Plugins ein oder schließen Sie den Tab.",
+    },
     missingFolder: {
       title: "Ordner „{{name}}“ nicht gefunden",
       line: "Er wurde möglicherweise umbenannt, verschoben oder gelöscht.",
@@ -2036,6 +2057,7 @@ export const de = {
     keyEscape: "esc",
     noFiles: "Keine Dateien",
     namesHeading: "Nach Name",
+    commandsHeading: "Plugin-Befehle",
     textHeading: "Im Text",
     everywhere: "Überall",
     everywhereIn: "Überall in „{{name}}“",
@@ -2060,24 +2082,18 @@ export const de = {
     title: "Neues Element erstellen",
     note: "Notiz",
     noteDesc: "Markdown · Live-Vorschau",
-    page: "Seite",
-    pageDesc: "Blöcke, Felder und Datenbanken",
     database: "Datenbank",
     databaseDesc: "Eine Tabelle, ein Board oder eine Galerie von Notizen",
     folder: "Ordner",
     folderDesc: "Neuer Ordner",
     template: "Notiz aus Vorlage",
-    templateShort: "Vorlage",
+    allTemplates: "Alle Vorlagen…",
     daily: "Notiz von heute",
-    dailyShort: "Heute",
+    morePlugins: "Weitere Plugins",
     canvasDesc: "Neues Canvas",
     canvas: "Canvas",
     sketch: "Zeichnen",
     sketchDesc: "Neue Skizze in Zeichnen",
-    sketchErrorTitle: "Zeichnen konnte nicht geladen werden",
-    sketchErrorDesc:
-      "Beim Darstellen des Canvas ist ein Fehler aufgetreten. Aktualisieren Sie die Ansicht.",
-    sketchRetry: "Erneut versuchen",
     databaseTitle: "Datenbank erstellen",
     databaseDescription: "Wählen Sie einen Typ und einen Namen für die neue Datenbank.",
     databaseDescriptionNameOnly: "Wählen Sie einen Namen für die neue Datenbank.",
@@ -2125,6 +2141,7 @@ export const de = {
       "# Willkommen bei Amby\n\nDies ist eine Web-Vorschau. Öffnen Sie die Desktop-App, um Notizen in Ihrem Dateisystem zu speichern.\n\nBeginnen Sie hier, Ihre Gedanken aufzuschreiben…",
   },
   infoPanel: {
+    outline: "Gliederung",
     groups: {
       dormantTitle: "Nicht im Kopf",
       restore: "Zurückholen",
@@ -2200,7 +2217,6 @@ export const de = {
     saveFailed: "Die Eigenschaft konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.",
     changedElsewhere:
       "Diese Eigenschaft wurde auf einem anderen Computer geändert. Der Bereich ist aktualisiert, bitte wiederholen Sie Ihre Änderung.",
-    addFirstProperty: "Noch keine Eigenschaften, fügen Sie eine hinzu",
     type: "Typ",
     modified: "Geändert",
     copyId: "ID kopieren",
@@ -2252,7 +2268,6 @@ export const de = {
     dailyFolderHint:
       "Die Notiz eines Tages heißt nach ihrem Datum, zum Beispiel 2026-11-20. Ein Punkt steht für die Wurzel des Vaults.",
     dailyTemplate: "Vorlage für einen neuen Tag",
-    dailyTemplateHint: "Die Notiz eines Tages, die es noch nicht gibt, wird daraus erstellt.",
     noTemplate: "Keine Vorlage",
     missingTemplate: "{{name}} (nicht im Vorlagenordner)",
     folderInvalid:
@@ -2276,6 +2291,7 @@ export const de = {
     noResultsHint: "Versuchen Sie eine andere Suchanfrage.",
   },
   historyPanel: {
+    restoredCopy: "Als „{{name}}“ wiederhergestellt. Das Original bleibt unverändert.",
     fromServer: "Version vom Server",
     onServer: "Auf dem Server",
     currentOnServer: "Der aktuelle Text ist auf dem Server gespeichert",
@@ -2294,22 +2310,9 @@ export const de = {
     serverHeading: "Vom Server",
     versions: "Versionen",
     versionHistory: "Versionsverlauf",
-    unchangedLines: "Unverändert: {{count}} Zeilen",
-    diffTruncated:
-      "Der erste Teil der Änderungen wird angezeigt. Den vollständigen Text sehen Sie in den Modi „Version“ und „Aktuell“.",
-    sections: "Verlaufsabschnitte",
-    manage: "Verlauf verwalten",
-    cleanupOld: "Ältere Versionen bereinigen…",
     deleteHistory: "Notizverlauf löschen",
     noNote: "Keine Notiz ausgewählt",
-    versionsHint: "Wählen Sie eine Version, um ihre Änderungen anzusehen.",
-    deletedFiles: "Gelöschte Dateien",
-    trash: "Papierkorb",
-    archive: "Archiv",
-    trashHint: "Dateien aus diesem Vault. Stellen Sie sie an ihrem ursprünglichen Ort wieder her.",
-    archiveHint: "Archivierte Notizen lassen sich an ihrem ursprünglichen Ort wiederherstellen.",
     searchVersions: "Datum oder Ereignis…",
-    searchTrash: "Gelöschte Datei suchen…",
     searchArchive: "Archivierte Notiz suchen…",
     today: "Heute",
     yesterday: "Gestern",
@@ -2321,37 +2324,23 @@ export const de = {
     beforeBlockRewrite: "Bevor ein Block neu geschrieben wurde",
     beforeCliEdit: "Vor einer Änderung über die Befehlszeile",
     beforeAiEdit: "Vor einer Änderung durch die KI",
+    externalSave: "Von einer anderen App gespeicherte Version",
     beforeSyncOverwrite: "Bevor sie durch die Version vom Server ersetzt wurde",
     metadataUpdated: "Metadaten aktualisiert",
     savedVersion: "Gespeicherte Version",
     viewVersion: "Version ansehen: {{date}}",
-    returnNamed: "„{{name}}“ wiederherstellen",
     showMore: "Mehr anzeigen · {{count}} weitere",
-    storageUsage: "Verlauf des Vaults · {{size}}",
-    storageCount: "Versionen: {{snapshots}} · Notizen: {{notes}}",
     loading: "Verlauf wird geladen…",
     loadingVersion: "Version wird geladen…",
     noResults: "Keine Ergebnisse",
     searchHint: "Versuchen Sie ein anderes Datum oder einen anderen Ereignisnamen.",
-    trashEmpty: "Der Papierkorb ist leer",
     archiveEmpty: "Das Archiv ist leer",
-    trashEmptyHint: "Gelöschte Dateien erscheinen hier.",
-    archiveEmptyHint: "Archivierte Notizen erscheinen hier.",
     emptyHint:
       "Versionen werden vor dem Speichern von Änderungen erstellt. Der Verlauf ersetzt keine Sicherung.",
-    changes: "Änderungen",
-    previewMode: "Vorschaumodus der Version",
-    previewContent: "Inhalt der Version",
-    newer: "Neuere Version",
-    older: "Ältere Version",
-    changesSince: "Änderungen seit dieser Version",
-    savedOnDisk: "Zuletzt gespeicherte Version auf dem Datenträger",
-    snapshotContent: "Originaltext der gespeicherten Version",
     addedLines: "+{{count}} Zeilen",
     addedLines_one: "+{{count}} Zeile",
     removedLines: "−{{count}} Zeilen",
     removedLines_one: "−{{count}} Zeile",
-    identical: "Entspricht der gespeicherten Version auf dem Datenträger",
     simplifiedDiff:
       "Großes Dokument: Der geänderte Abschnitt wird vollständig angezeigt. Den ganzen Text sehen Sie in den benachbarten Tabs.",
     restoreHint: "Die aktuelle Version bleibt vor der Wiederherstellung im Verlauf erhalten.",
@@ -2364,17 +2353,9 @@ export const de = {
     saveFirst:
       "Wiederherstellung abgebrochen: Speichern Sie zuerst Ihre aktuellen Änderungen und lösen Sie Konflikte.",
     restored: "Version wiederhergestellt. Der vorherige Stand ist im Verlauf gespeichert.",
-    trashRestored: "„{{name}}“ wurde an ihrem ursprünglichen Ort wiederhergestellt.",
     nothingToClean:
       "Keine älteren Versionen zu bereinigen. Die letzten 20 Versionen jeder Notiz bleiben erhalten.",
     cleaned: "Entfernte Versionen: {{count}} · {{size}} freigegeben",
-    kilobytes: "{{count}} KB",
-    vaultSummary: "Vault: {{snapshots}} Versionen · {{notes}} Notizen · {{size}}",
-    noteSummary: "Diese Notiz: {{snapshots}} Versionen · {{size}}",
-    cleanup: "Bereinigen",
-    cleaning: "Wird bereinigt…",
-    cleanupConfirm:
-      "{{count}} ältere Versionen löschen und {{size}} freigeben? Die letzten {{keep}} Versionen jeder Notiz bleiben erhalten. Dies lässt sich nicht rückgängig machen.",
     versionDeleted: "Version gelöscht.",
     versionFromHistory: "Version aus dem Verlauf",
     currentVersion: "Aktuelle Version",
@@ -2388,18 +2369,13 @@ export const de = {
     storageVersions: "Versionen: {{count}}",
     storageNotes: "Notizen: {{count}}",
     storageSize: "Gesamtgröße: {{size}}",
-    restoreTrashConfirm: "„{{name}}“ an ihrem ursprünglichen Ort wiederherstellen?",
     openNote: "Öffnen Sie eine Notiz, um ihren Verlauf zu sehen.",
     refresh: "Aktualisieren",
     empty: "Noch keine gespeicherten Versionen.",
-    compare: "Vergleichen",
     restoring: "Wird wiederhergestellt…",
     restore: "Wiederherstellen",
-    version: "Version",
-    current: "Aktuell",
     return: "Wiederherstellen",
     actions: "Aktionen",
-    deleteForever: "Endgültig löschen",
   },
   linksPanel: {
     search: "Links durchsuchen",
@@ -2411,10 +2387,23 @@ export const de = {
     wikiLink: "Wiki-Link",
   },
   notices: {
+    pluginCommand: {
+      title: "Befehl „{{command}}“ fehlgeschlagen",
+      line: "Das Plugin konnte ihn nicht abschließen. Versuchen Sie es erneut; hilft das nicht, schalten Sie das Plugin unter Einstellungen → Plugins aus und wieder ein.",
+    },
     app: {
+      updateAvailable: {
+        title: "Version {{version}} ist verfügbar",
+        line: "Öffne sie zum Aktualisieren. Android bittet dich, die Installation zu bestätigen.",
+        open: "Öffnen",
+      },
       nothingChanged: "Ihre Daten sind nicht betroffen.",
       pastedPicturesLine:
         "Der übrige Text wurde eingefügt. Fügen Sie die fehlenden Bilder aus ihren Dateien hinzu.",
+      othersAddedLine:
+        "Die anderen Dateien wurden hinzugefügt. Prüfen Sie den Speicherplatz und den Zugriff auf den Ordner.",
+      notAddedLine:
+        "Die Notiz wurde nicht geändert. Prüfen Sie den Speicherplatz und den Zugriff auf den Ordner.",
       pasteDroppedLine:
         "Die Notiz wurde geschlossen, gewechselt oder gesperrt, während ihre Bilder gespeichert wurden. Fügen Sie erneut ein.",
       vaultOpenFailed: {
@@ -2443,6 +2432,10 @@ export const de = {
       recoveryNotices: {
         title: "Unterbrochene Vorgänge gefunden: {{count}}",
         line: "Die Daten sind erhalten und nichts wurde gelöscht – Sie müssen nichts tun. Details stehen im Debug-Protokoll.",
+      },
+      unreadableFolders: {
+        title: "Amby kann nicht lesen: {{names}}",
+        line: "Nichts wurde gelöscht, der übrige Tresor ist geöffnet. Bis Amby Zugriff hat, lassen sich Datenbanken nur ansehen; Werkstätten und Synchronisierung funktionieren möglicherweise nicht.",
       },
       recoveryBlockedDatabases: {
         title: "Einige Datenbanken sind schreibgeschützt",
@@ -2494,8 +2487,22 @@ export const de = {
     tree: {
       moveFailed: "„{{name}}“ konnte nicht verschoben werden",
       moveFailedMany: "Die {{count}} ausgewählten Elemente konnten nicht verschoben werden",
+      renameFailed: "„{{name}}“ konnte nicht umbenannt werden",
+      layerFailed: "Die Ebenen von „{{name}}“ konnten nicht geändert werden",
+      layerHeld:
+        "Ein nicht abgeschlossener Vorgang hält diese Datenbank fest, deshalb wurde nichts geändert. Versuche die Wiederherstellung im Archiv erneut.",
       moveKept: "Alles ist an seinem Platz geblieben.",
+      moveNameTaken:
+        "Am Zielort gibt es bereits ein Element mit diesem Namen. Alles ist an seinem Platz geblieben.",
+      moveHeld:
+        "Ein nicht abgeschlossener Vorgang hält es fest, deshalb blieb es, wo es war. Versuche die Wiederherstellung im Archiv erneut.",
+      moveNoAccess:
+        "Kein Zugriff: Es blieb, wo es war. Prüfe die Berechtigungen und versuche es erneut.",
       movePartial: "Einiges ist bereits verschoben, der Rest ist an seinem Platz geblieben.",
+      deleteHeld:
+        "Eine unvollendete Aktion hält es fest, daher blieb es, wo es war. Wiederholen Sie die Wiederherstellung im Archiv.",
+      deleteNoAccess:
+        "Kein Zugriff: Was nicht gelöscht wurde, ist unverändert. Prüfen Sie die Berechtigungen und versuchen Sie es erneut.",
       deleteLine: "Der Rest wurde verarbeitet. Details stehen im Debug-Protokoll.",
       importSkipped: "Nicht alles konnte in den Vault kopiert werden:\n{{list}}",
       nothingChanged: "Es hat sich nichts geändert.",
@@ -2617,11 +2624,16 @@ export const de = {
     },
   },
   noteNotices: {
+    deleteFailedTitle: "Die Notiz wurde nicht gelöscht",
+    archiveFailedTitle: "Die Notiz wurde nicht ins Archiv verschoben",
+    moveFailedTitle: "Die Notiz wurde nicht verschoben",
     closeNote: "Notiz schließen",
     recovery: {
       writeFailedTitle: "Die Absturzsicherung wurde nicht geschrieben",
       writeFailedLine:
         "Die Notiz wird wie gewohnt gespeichert, doch wenn die App unerwartet schließt, könnten die letzten Änderungen verloren gehen. Prüfen Sie den Speicherplatz und den Zugriff auf den Ordner.",
+      writeFailedUnsavedLine:
+        "Wenn die App jetzt schließt, könnten die letzten Änderungen verloren gehen.",
       readFailedTitle: "Die Absturzsicherung konnte nicht gelesen werden",
       readFailedLine:
         "Für diese Notiz gibt es möglicherweise einen ungespeicherten Entwurf. Er wurde weder gelöscht noch ist er verloren; öffnen Sie die Notiz später erneut.",
@@ -2633,7 +2645,6 @@ export const de = {
       busy: "Wird verschoben…",
     },
     properties: {
-      failed: "Fehlgeschlagen: {{details}}",
       migrated: "Eigenschaften ins neue Format verschoben.",
       failedShort: "Die Aktion für die Eigenschaft ist fehlgeschlagen. Versuchen Sie es erneut.",
       saveFailed: "Die Eigenschaft konnte nicht gespeichert werden. Versuchen Sie es erneut.",
@@ -2666,13 +2677,15 @@ export const de = {
     panelTitle: "Hinweise zur Notiz · {{count}}",
     saveFailedTitle: "Die Notiz konnte nicht gespeichert werden",
     saveFailedDescription:
-      "Der Text bleibt im Editor. Prüfen Sie den freien Speicherplatz und den Zugriff auf den Ordner und speichern Sie dann erneut. Wenn der Text verloren gehen könnte, fragt Amby vor dem Schließen des Fensters nach.",
+      "Der Text bleibt im Editor. Prüfen Sie den Speicherplatz und den Zugriff auf den Ordner und speichern Sie dann erneut. Wenn der Text verloren gehen könnte, fragt Amby vor dem Schließen des Fensters nach.",
     saveNow: "Jetzt speichern",
     mergedTitle: "Die Änderungen zweier Computer wurden zusammengeführt",
     mergedLine: "Die frühere Version ist im Verlauf",
     draftTitle: "Eine ungespeicherte Version wurde gefunden",
     draftDescription:
       "Sie ist nach einem Absturz oder in einem geschlossenen Fenster übrig geblieben. Bis Sie antworten, ist die Notiz nur zum Lesen geöffnet.",
+    draftChangedDescription:
+      "Sie blieb nach einem Absturz oder einem geschlossenen Fenster zurück, und die Datei wurde seitdem geändert. Wenn Sie sie wiederherstellen, bleibt der jetzige Text der Datei im Verlauf. Bis Sie antworten, ist die Notiz nur lesbar.",
     draftRestore: "Wiederherstellen",
     draftDiscard: "Verwerfen",
   },
@@ -2737,13 +2750,10 @@ export const de = {
     noResultsHint: "Versuchen Sie eine andere Suchanfrage.",
   },
   ai: {
-    models: "Modelle",
     backToChat: "Zurück zum Chat",
-    modelsAndProviders: "Modelle und Anbieter",
     noModelConfigured: "Kein Modell konfiguriert — öffnen Sie die Einstellungen (Zahnradsymbol).",
     noModelShort: "Kein Modell konfiguriert",
     selectModel: "Wählen Sie ein verfügbares Modell für diese Unterhaltung.",
-    contextPrefix: "Kontext:",
     contextTruncated: "gekürzt",
     removeContext: "Notiz aus dem Kontext entfernen",
     attachedNotes: "Angehängte Notizen",
@@ -2874,7 +2884,6 @@ export const de = {
         appliedStructural:
           "Angewendet. „Rückgängig“ stellt alles wieder her, einschließlich der Links.",
         appliedDelete: "Gelöscht. Es lässt sich nur von Hand aus dem Papierkorb wiederherstellen.",
-        appliedArchive: "Ins Archiv verschoben. „Rückgängig“ holt es zurück.",
         appliedRow: "Zeile hinzugefügt. „Rückgängig“ entfernt sie.",
         appliedCell: "Wert geschrieben. „Rückgängig“ stellt den vorherigen wieder her.",
         appliedTool:
@@ -2928,7 +2937,6 @@ export const de = {
       "Claude Code ist ein separater Agent von Anthropic, den Amby isoliert ausführt: Er hat keine Shell, keinen Zugriff auf die Dateien auf Ihrem Computer und keine Netzwerkwerkzeuge, nur die Lesewerkzeuge von Amby für die von Ihnen gewählten Notizen. Die Unterhaltung und die gelesenen Notizen werden an Anthropic gesendet. Jeder Versuch, diese Grenzen zu überschreiten, beendet die Antwort.",
     claudeConsentDeny: "Abbrechen",
     claudeDenied: "Claude Code startet nicht ohne Ihre Erlaubnis.",
-    source: "Quelle",
     copied: "Kopiert",
     copy: "Kopieren",
     retry: "Erneut versuchen",
@@ -2954,10 +2962,6 @@ export const de = {
     toolOutsideContext:
       "Ich kann keine Notizen außerhalb des Kontexts durchsuchen. Aktivieren Sie die Vault-Suche oder fügen Sie die Notiz zum Kontext hinzu.",
     indexTooLarge: "Der Index ist zu groß für einen sicheren KI-Zugriff (über 512 MB).",
-    examples: "Zum Beispiel: die Hauptideen zusammenfassen oder verwandte Notizen finden.",
-    untitled: "ohne Titel",
-    noNote: "keine Notiz geöffnet",
-    askAboutNote: "Stellen Sie eine Frage zur aktuellen Notiz.",
     thinking: "Denkt nach…",
     messagePlaceholder: "Nachricht…",
     settings: "KI-Einstellungen",
@@ -2972,13 +2976,12 @@ export const de = {
     suggestTasks: "Welche Aufgaben werden hier erwähnt?",
     send: "Senden",
     stop: "Stopp",
-    cancelled: "Anfrage abgebrochen",
     activeModel: "Aktives Modell",
     contextUsage: "Kontextnutzung: {{percent}} % ({{used}} von {{limit}} KB)",
     noModelsOpenSettings: "Keine Modelle — Einstellungen öffnen",
     generating: "Wird erzeugt…",
-    noteFallback: "Notiz",
     unavailable: "Die KI ist nur in der Desktop-Version von Amby verfügbar",
+    moduleOff: "Das KI-Modul ist ausgeschaltet",
     errors: {
       cancelled: "Anfrage abgebrochen",
       missingCredential: "Für den ausgewählten Anbieter ist kein API-Schlüssel konfiguriert.",
@@ -3043,16 +3046,16 @@ export const de = {
     oldKeyLeft:
       "Die Verbindung ist gespeichert, doch der alte Schlüssel ist im Schlüsselbund geblieben.",
     catalogError: "Die Modelle konnten nicht geladen werden. Die vorherige Liste bleibt erhalten.",
+    signInError: "Die Anmeldung ist fehlgeschlagen. Versuchen Sie es erneut.",
+    signOutError: "Die Abmeldung ist fehlgeschlagen. Versuchen Sie es erneut.",
     azureHint:
       "Zum Auflisten von Azure-Bereitstellungen ist Zugriff auf die Abonnementverwaltung nötig. Vorhandene Modelle bleiben erhalten.",
     codexMissing: "Die Codex CLI ist nicht installiert.",
     codexUnsupported: "Diese Version der Codex CLI wird nicht unterstützt.",
     codexSignedOut: "Codex ist installiert, aber nicht angemeldet.",
-    codexReady: "Codex ist mit ChatGPT verbunden.",
     claudeMissing: "Die Claude Code CLI ist nicht installiert.",
     claudeUnsupported: "Diese Version der Claude Code CLI wird nicht unterstützt.",
     claudeSignedOut: "Claude Code ist installiert, aber nicht angemeldet.",
-    claudeReady: "Claude Code ist mit Ihrem Claude-Konto verbunden.",
     claudeSignIn: "Mit Claude anmelden",
     claudeIsolation:
       "Amby verwendet eine eigene Claude-Code-Anmeldung in einem eigenen Einstellungsordner; Ihre Terminal-Anmeldung wird nicht übernommen. Shell, MCP und andere Tools sind abgeschaltet: Verfügbar sind nur die Lesewerkzeuge von Amby.",
@@ -3066,15 +3069,11 @@ export const de = {
       "Amby verwendet eine eigene Codex-Anmeldung; Ihre Terminal-Anmeldung wird nicht automatisch übernommen.",
     noConnection: "Fügen Sie eine Verbindung hinzu, um Modelle zu wählen.",
     copied: "Kopiert",
-    keySaved: "Schlüssel gespeichert",
     invalid: "Prüfen Sie die Felder.",
     parameters: "Verbindungseinstellungen",
     baseModel: "Basismodell für neue Chats: {{model}}",
     baseModelHint: "Das Basismodell ist das, mit dem neue Chats beginnen",
     cliShort: "CLI",
-    tools: "Tools von {{model}}",
-    toolsHint:
-      "Das Modell kann Tools aufrufen. Nötig für die Suche in der App aus einem Chat; aktivieren Sie es, wenn das Modell es unterstützt.",
     notInstalled: "{{name}} wurde auf diesem Computer nicht gefunden.",
     downloadApp: "{{name}} herunterladen",
     enabledCount: "aktiviert {{on}} / {{all}}",
@@ -3083,53 +3082,10 @@ export const de = {
     state_missing: "nicht installiert",
     collapse: "{{name}} zuklappen",
     expand: "{{name}} aufklappen",
-    moveUp: "{{model}} nach oben",
-    moveDown: "{{model}} nach unten",
     dragModel: "Modell {{model}} ziehen",
     hideModel: "Modell {{model}} ausblenden",
     showModel: "Modell {{model}} einblenden",
     hiddenModels: "Ausgeblendete Modelle ({{count}})",
-  },
-  models: {
-    empty: "Noch keine Modelle. Fügen Sie unten Ihr erstes hinzu.",
-    add: "Modell hinzufügen",
-    namePlaceholder: "Name",
-    delete: "Modell löschen",
-    makeActive: "Aktiv setzen",
-    active: "In Verwendung",
-    provider: "Anbieter",
-    local: "Lokal",
-    cloud: "Cloud",
-    deploymentName: "Name der Bereitstellung",
-    model: "Modell",
-    modelPlaceholder: "Modell",
-    optional: "optional",
-    supportsTools: "Das Modell unterstützt Tools",
-    apiKey: "API-Schlüssel",
-    apiVersion: "API-Version",
-    keyPlaceholder: "Schlüssel",
-    keyStoredInKeychain: "Im Schlüsselbund des Betriebssystems gespeichert",
-    clearKey: "Schlüssel entfernen",
-    keySaved: "Schlüssel gespeichert",
-    keychainError:
-      "Der Vorgang im Anmeldedatenspeicher des Betriebssystems konnte nicht abgeschlossen werden",
-    privacyNote:
-      "Der Text der aktuellen Notiz wird an den Server des Anbieters gesendet. Der Schlüssel wird lokal gespeichert.",
-    codexModelPlaceholder: "Codex-Standard",
-    codexPrivacyNote:
-      "Codex läuft isoliert: Es sieht nur die Lesewerkzeuge von Amby und sendet die Unterhaltung sowie die gelesenen Notizen an ChatGPT. Sie melden sich für Amby separat im Browser an.",
-    codexStatus: {
-      missing:
-        "Codex wurde nicht gefunden. Installieren Sie die Codex CLI und melden Sie sich mit codex login an.",
-      unsupported:
-        "Diese Version von Codex wird nicht unterstützt. Aktualisieren Sie die Codex CLI.",
-      signedOut: "Sie sind nicht bei Codex angemeldet. Klicken Sie auf „Mit ChatGPT anmelden“.",
-      ready: "Codex ist bereit.",
-    },
-    codexSignIn: "Mit ChatGPT anmelden",
-    codexSignOut: "Abmelden",
-    codexWaiting: "Warten darauf, dass Sie die Anmeldung im Browser bestätigen…",
-    codexCancel: "Abbrechen",
   },
   editor: {
     untitled: "Ohne Titel",
@@ -3139,6 +3095,10 @@ export const de = {
     unlink: "Link entfernen",
     placeholder: "Schreiben Sie los...",
     slashHint: "Mit / Befehle aufrufen",
+    fold: {
+      collapse: "Abschnitt einklappen",
+      expand: "Abschnitt ausklappen",
+    },
     find: {
       placeholder: "In Notiz suchen",
       count: "{{current}} von {{total}}",
@@ -3208,6 +3168,7 @@ export const de = {
     imageResetSize: "Originalgröße",
     imageDelete: "Bild löschen",
     imageFailed: "Das Bild konnte nicht gelesen werden.",
+    imageAddFailed: "Das Bild konnte nicht hinzugefügt werden.",
     fileFailed: "Die Datei konnte nicht hinzugefügt werden.",
     pastedPicturesFailed: "Nicht alle Bilder wurden eingefügt",
     pasteDropped: "Nichts wurde eingefügt",
@@ -3247,7 +3208,6 @@ export const de = {
     attachDatabase: "Datenbank anhängen",
     attachSketch: "Skizze anhängen",
     fileAppearance: "Darstellung der Datei",
-    resetIcon: "Symbol zurücksetzen",
     openInNewTab: "In neuem Tab öffnen",
     openInNewWindow: "In neuem Fenster öffnen",
     clone: "Duplizieren",
@@ -3285,6 +3245,12 @@ export const de = {
       untitled: "Seite {{number}}",
       addMenu: "Hinzufügen",
       add: "Seite hinzufügen",
+      fromTemplate: "Seite aus Vorlage",
+      fromTemplateHint:
+        "Die Seite wird nach der letzten eingefügt. Die Eigenschaften der Vorlage werden nicht übernommen.",
+      noTemplates: "Noch keine Vorlagen. Erstelle die erste über „Notiz aus Vorlage“.",
+      fromTemplateFailed:
+        "Die Seite konnte nicht hinzugefügt werden. Notiz und Vorlage sind unverändert.",
       addView: "Datenbankansicht hinzufügen",
       empty: "Leere Seite. Fangen Sie an zu schreiben",
       delete: "Seite löschen",
@@ -3413,7 +3379,6 @@ export const de = {
     undo: "Rückgängig",
     redo: "Wiederholen",
     edgeLabel: "Beschriftung der Verbindung",
-    editLabel: "Beschriftung bearbeiten",
     align: "Ausrichten",
     alignLeft: "Links ausrichten",
     alignCenter: "Horizontal zentrieren",
@@ -3430,7 +3395,6 @@ export const de = {
     collapseGroup: "Gruppe einklappen",
     expandGroup: "Gruppe ausklappen",
     nodeShape: "Form",
-    distribute: "Verteilen",
     distributeHorizontal: "Horizontal verteilen",
     distributeVertical: "Vertikal verteilen",
     groupSelection: "Auswahl gruppieren",
@@ -3447,6 +3411,11 @@ export const de = {
     inProgressGroup: "In Arbeit",
     doneGroup: "Erledigt",
     autoLayout: "Automatisches Layout",
+    templates: "Vorlagen",
+    templateProcess: "Prozess",
+    templateTopicMap: "Themenkarte",
+    templateProject: "Projektübersicht",
+    templateTask: "Aufgabe",
     mermaidTitle: "Mermaid einfügen",
     mermaidDesc: "Flussdiagramme als bearbeitbare Canvas-Karten importieren",
     mermaidCodePlaceholder: "flowchart TD\n  A[Start] --> B[Process]\n  B --> C[End]",
@@ -3459,6 +3428,10 @@ export const de = {
     mermaidEdgesDetected: "Verbindungen: {{count}}",
     mermaidSyntaxValid: "Syntax ist gültig",
     mermaidEmptyInput: "Diagrammcode eingeben",
+    mermaidNotFlowchart:
+      "Nur Flussdiagramme können hinzugefügt werden. Beginne mit „flowchart TD“.",
+    mermaidBadLine: "Zeile {{line}} ist unklar. Prüfe Klammern und Pfeile.",
+    mermaidSkippedLine: "Zeile {{line}}: „{{construct}}“ wird nicht unterstützt und übersprungen.",
     cancel: "Abbrechen",
     settings: "Canvas-Einstellungen",
     snapGrid: "Am Raster ausrichten",
@@ -3488,32 +3461,6 @@ export const de = {
     hotkeyDelete: "Vom Canvas entfernen (Notizdatei bleibt erhalten)",
     hotkeyEditLabel: "Beschriftung der Verbindung bearbeiten",
     hotkeyOpenNote: "Notiz öffnen",
-  },
-  sketch: {
-    showLibrary: "Bibliothek anzeigen",
-    findOnCanvas: "Auf dem Canvas suchen",
-    excalidrawLinks: "Links zeichnen",
-    textCard: "Textkarte",
-    noteCard: "Notizkarte",
-    selection: "Auswahl",
-    hand: "Hand (Verschieben)",
-    object: "Form",
-    rectangle: "Rechteck",
-    diamond: "Raute",
-    circle: "Kreis",
-    sticker: "Haftnotiz",
-    frame: "Rahmen",
-    webEmbed: "Web-Einbettung",
-    laser: "Laserpointer",
-    arrow: "Pfeil",
-    line: "Linie",
-    draw: "Zeichnen",
-    text: "Text",
-    image: "Bild",
-    insert: "Einfügen",
-    browse: "Durchsuchen",
-    eraser: "Radierer",
-    tools: "Werkzeuge",
   },
   graph: {
     noLinks: "Keine Links",
@@ -3780,6 +3727,8 @@ export const de = {
       "Dateien dieses Typs werden nicht aus einer Notiz geöffnet: Es könnte ein Programm oder Skript sein.",
     addressNotAllowed: "Aus einer Notiz werden nur http- und https-Webadressen geöffnet.",
     openFailed: "Die Datei oder Adresse konnte nicht geöffnet werden.",
+    saveCopyFailed:
+      "Die Kopie der Datei konnte nicht gespeichert werden. Prüfen Sie, ob Sie in den gewählten Ordner schreiben dürfen.",
     revealFailed: "Die Datei oder der Ordner konnte nicht in {{place}} angezeigt werden.",
     unavailable: "In der Browserversion nicht verfügbar.",
     fetchTitle: "Titel abrufen",
@@ -3821,7 +3770,8 @@ export const de = {
     settings: "Bereichseinstellungen",
     viewFavorites: "Nur Lesezeichen anzeigen",
     viewFiles: "Dateien anzeigen",
-    createButtonShown: "Schaltfläche „Erstellen“ unten",
+    createButtonShown: "Schaltfläche Erstellen unten",
+    workspaceShown: "Arbeitsbereich anzeigen",
     resetSectionOrder: "Standardreihenfolge der Bereiche wiederherstellen",
     sectionMove: "Abschnitt „{{name}}“ verschieben",
     sectionMoveHint:
@@ -3865,10 +3815,7 @@ export const de = {
   },
   favoritesPlacement: {
     inTree: "Im Dateibaum anzeigen",
-    inTreeHint:
-      "Lesezeichen erscheinen als einklappbarer Block über dem Baum. Solange es keine gibt, bleibt er verborgen.",
     panel: "Eigener Bereich",
-    panelHint: "Fügt dem Dock einen Tab „Favoriten“ hinzu.",
   },
   workspace: {
     name: "Arbeitsbereich",
@@ -3890,17 +3837,19 @@ export const de = {
       "Die Auswahl enthält ungespeicherte Änderungen. Als Entwürfe behalten oder ohne Speichern löschen?",
     deleteKeepRecovery: "Entwurf behalten",
     deleteDiscard: "Ohne Speichern löschen",
+    archiveManyFailed: "{{failed}} von {{total}} konnten nicht archiviert werden.",
     deleteManyFailed: "{{failed}} von {{total}} konnten nicht gelöscht werden.",
     layerUnreadable: "„{{name}}“ konnte nicht gelesen werden",
     layerUnreadableLine:
       "Die Datei ist beschädigt oder nicht verfügbar und wurde daher nicht geöffnet. Die Datei selbst bleibt unverändert.",
     dontAskAgain: "Diese Bestätigung nicht mehr anzeigen",
     graphTab: "Linkgraph",
-    newModel: "Neues Modell",
     identityReadOnly:
       "amby-id konnte nicht ermittelt werden: Beheben Sie das YAML oder den ID-Konflikt.",
     losslessSourceOnly:
       "Diese Notiz ist im Quelltextmodus geöffnet: Sie enthält Markdown, das der visuelle Editor nicht verlustfrei speichern kann (zum Beispiel Link-Definitionen oder gemischte Zeilenenden).",
+    tooLargeForPhone:
+      "Diese Notiz ist im Quelltextmodus geöffnet: Für den visuellen Editor auf dem Smartphone ist sie zu groß. Der Text kann bearbeitet werden.",
     invalidFrontmatter:
       "Ungültiges YAML: Eigenschaften sind nicht verfügbar, der Text kann bearbeitet werden.",
     unterminatedFrontmatter:
@@ -4127,6 +4076,20 @@ export const de = {
     nameDescription:
       "Die aktuellen Module und das Bereichslayout werden unter diesem Namen gespeichert.",
     nameConfirm: "Speichern",
+    resetTitle: "Voreinstellung zurücksetzen",
+    resetDescription: "Die Voreinstellung „{{name}}“ wird auf den gewählten Satz zurückgesetzt.",
+    resetScope: "Was zurücksetzen",
+    resetLayout: "Nur Anordnung",
+    resetAll: "Anordnung und Module",
+    resetLayoutHint:
+      "Die Module bleiben eingeschaltet, die Schaltflächen kehren an ihre Standardplätze zurück.",
+    resetMinimalHint:
+      "Die Module bleiben eingeschaltet, aber die Schaltflächen der integrierten Module werden ausgeblendet. Per Rechtsklick auf das Dock lassen sie sich wieder einblenden.",
+    resetAllHint:
+      "Die Module des Satzes werden eingeschaltet, alle anderen ausgeschaltet. Notizen und Moduldaten bleiben erhalten.",
+    resetConfirm: "Zurücksetzen",
+    resetFailed:
+      "Eines der Module ließ sich nicht ausschalten. Die Voreinstellung wurde nicht geändert.",
     simple: "Einfach",
     standard: "Standard",
     parseError: "Die Voreinstellungsdatei konnte nicht gelesen werden",
@@ -4139,7 +4102,7 @@ export const de = {
     standard: {
       title: "Standard",
       description:
-        "Tags, Favoriten, Links und Graph, Datenbanken, Versionsverlauf, Vorlagen, Zeichnungen und KI.",
+        "Tags, Favoriten, Links und Graph, Datenbanken, Versionsverlauf, Vorlagen und KI.",
     },
     writer: {
       title: "Schreiben",
@@ -4597,7 +4560,7 @@ export const de = {
       boundHere: "Auf diesem Computer verknüpft: {{folder}}",
       elsewhere: "Auf anderen Geräten oder nirgends verbunden",
       nameUnavailable: "Name nicht verfügbar",
-      rowHistory: "und Verlauf {{size}}",
+      rowHistory: "Verlauf: {{size}}",
       rowActions: "Speicheraktionen",
       deleteFromServer: "Vom Server löschen …",
       deleteTitle: "„{{name}}“ vom Server löschen?",
@@ -4810,7 +4773,6 @@ export const de = {
       server: {
         choiceLabel: "Server",
         amby: "Amby-Server",
-        ambyHint: "Wir prüfen, ob die Registrierung offen ist oder einen Einladungscode erfordert.",
         own: "Ihr eigener Server",
         guide: "So richten Sie Ihren eigenen Server ein",
         address: "Serveradresse",
@@ -4933,6 +4895,47 @@ export const de = {
     retry: "Erneut versuchen",
   },
   mobile: {
+    empty: {
+      tagsTitle: "Noch keine Tags",
+      tagsHint: "Schreibe # und ein Wort in eine Notiz, z. B. #idee",
+      favoritesTitle: "Noch keine Favoriten",
+      favoritesHint: "Halte eine Notiz gedrückt und wähle „Zu Favoriten“",
+      databasesTitle: "Noch keine Datenbanken",
+      databasesHint: "Datenbanken werden am Computer erstellt",
+      archiveTitle: "Das Archiv ist leer",
+      archiveHint: "Halte eine Notiz gedrückt und wähle „Archivieren“",
+      attachmentsTitle: "Noch keine Anhänge",
+      attachmentsHint: "Hier erscheinen Dateien und Bilder aus deinen Notizen",
+      historyTitle: "Noch keine Versionen",
+      historyHint:
+        "Versionen entstehen vor dem Speichern von Änderungen, vom Server bei aktiver Synchronisierung. Der Verlauf ersetzt keine Sicherung",
+      linksTitle: "Noch keine Links",
+      linksHint: "Tippe [[ in einer Notiz, um auf eine andere zu verweisen",
+    },
+    modules: {
+      tags: "Tag-Liste aus den Notizen",
+      favorites: "Schneller Zugriff auf Notizen",
+      databases: "Tabellen und Boards aus Notizen",
+      history: "Frühere Versionen von Notizen",
+      links: "Verbindungen zwischen Notizen",
+      ai: "Chat über deine Notizen",
+      canvas: "Flächen mit Karten",
+      supernotes: "Tabs in einer Notiz",
+      templates: "Vorlagen für neue Notizen",
+      daily: "Eine Notiz pro Tag",
+      graph: "Karte der Verbindungen",
+    },
+    tree: {
+      autoReveal: "Datei anzeigen",
+      sort: "Sortierung",
+      filter: "Filter",
+      allFiles: "Alle Dateien",
+      favoritesOnly: "Nur Favoriten",
+      search: "Suchen",
+    },
+    hints: {
+      favorites: "Halten Sie eine Notiz gedrückt und wählen Sie „Zu Lesezeichen hinzufügen“",
+    },
     navigation: {
       label: "Untere Navigation",
       history: "Verlauf",
@@ -4963,15 +4966,45 @@ export const de = {
       taskList: "Aufgabenliste",
       link: "Link zu einer Notiz",
       photo: "Foto hinzufügen",
-      heading: "Überschrift",
       insertBlock: "Block einfügen",
       indent: "Einrücken",
       hide: "Tastatur ausblenden",
+      orderedList: "Nummerierte Liste",
+      headingLevel: "Überschrift {{level}}",
+      paragraph: "Normaler Text",
+      paragraphShort: "Text",
+      italic: "Kursiv",
+      strike: "Durchgestrichen",
+      code: "Code",
+      highlight: "Markieren",
+      highlightColor: "Markierfarbe",
+      outdent: "Ausrücken",
+      backspace: "Löschen",
+      externalLink: "Externer Link",
+      formula: "Formel",
+      footnote: "Fußnote",
+      enter: "Neue Zeile",
+      docStart: "An den Anfang",
+      docEnd: "Ans Ende",
+      lineStart: "Zum Zeilenanfang",
+      lineEnd: "Zum Zeilenende",
+      codeBlock: "Codeblock",
+      moveBlock: "Zeile verschieben",
+      up: "Nach oben",
+      down: "Nach unten",
+      left: "Nach links",
+      right: "Nach rechts",
+      quote: "Zitat",
+      callout: "Hinweisblock",
+      sketch: "Skizze",
+      deleteBlock: "Zeile löschen",
+      selectBlock: "Auswählen",
+      embedFile: "Datei einbetten",
+      table: "Tabelle",
+      formatPanel: "Formatierung",
+      padPanel: "Cursorsteuerung",
     },
     sheets: {
-      noticesEmpty: "Keine neuen Benachrichtigungen.",
-      noticesCount: "{{count}} Benachrichtigungen",
-      noticesCount_one: "{{count}} Benachrichtigung",
       newNote: "Neue Notiz",
       newFolder: "Neuer Ordner",
       fromTemplate: "Notiz aus Vorlage…",
@@ -4982,7 +5015,9 @@ export const de = {
       empty: "Dieser Vault ist leer. Mit + legst du eine Notiz an.",
     },
     search: {
-      recent: "Letzte Suchen",
+      folder: "Ordner",
+      filesPlaceholder: "Dateien suchen",
+      placeholder: "Suchen oder #Tag",
       notFoundHint: "Versuche eine andere Suche oder ändere den Filter.",
     },
     desktopOnly: {
@@ -5009,9 +5044,6 @@ export const de = {
       rightPanel: "Rechter Bereich",
       readingMode: "Lesemodus",
     },
-    notices: {
-      titleWithSync: "Benachrichtigungen und Synchronisierung",
-    },
     sync: {
       synced: "Synchronisiert",
       syncedSub: "Vault ist aktuell",
@@ -5032,14 +5064,22 @@ export const de = {
       versionFooter: "Amby Notes · Lokaler Markdown-Speicher",
     },
     vaults: {
-      title: "Vaults",
-      chooseHeading: "Vault auswählen",
-      pickFolder: "Ordner auswählen…",
+      workspace: "Arbeitsbereich",
+      androidHint:
+        "Leeren Ordner auswählen oder erstellen. Dafür ist Zugriff auf alle Dateien nötig.",
+      notEmpty: "Dieser Ordner ist nicht leer. Wähle einen anderen oder erstelle einen neuen.",
+      unavailable:
+        "Wähle einen beschreibbaren Ordner auf dem Gerät oder der SD-Karte. Android 11 oder neuer erforderlich.",
+      privateFolder: "Privaten Amby-Ordner öffnen",
       pickFolderHint: "Vault öffnen oder erstellen",
       manageHint: "Umbenennen, Pfad und Liste",
     },
     settings: {
+      clearRecent: "Zuletzt genutzte Vaults leeren",
+      clearRecentHint: "Die Vaults selbst bleiben, wo sie sind",
+      resetHint: "Notizen bleiben unberührt",
       searchPlaceholder: "Einstellungen suchen…",
+      fileTree: "Dateibaum",
       themeTitle: "Design",
       themeSystem: "System",
       themeLight: "Hell",
@@ -5048,24 +5088,15 @@ export const de = {
       textPreview: "Beispieltext einer Notiz. Auf dem Handy bequem mit einer Hand lesbar.",
       editorMeta: "Tastaturleiste und Bearbeitung",
       keyboardBarHeading: "Tastaturleiste",
-      languageTitle: "Sprache der Oberfläche",
-      storageAndFiles: "Speicher und Dateien",
       modulesMeta: "Tagesnotizen, Vorlagen, Graph",
-      modulesHeading: "Mobil verfügbar",
-      modulesDesktopNote: "Canvas, Skizzen und Plugins werden auf dem Desktop eingerichtet.",
-      diagnostics: "Diagnose",
-      diagnosticsMeta: "Protokolle und Zurücksetzen des sicheren Speichers",
       interfaceMeta: "Inseln, Bereiche, Anzeige",
-      interfaceNote:
-        "Schwebende Inseln, Seitenbereiche und Wischgesten passen sich automatisch an Handy-Bildschirme an.",
       uiScaleHeading: "Skalierung der Oberfläche",
       appIconHeading: "App-Symbol",
       appIconHint:
         "Der Launcher braucht möglicherweise einige Sekunden, um das Symbol zu aktualisieren.",
-      iconDefault: "Klassisch",
+      iconDefault: "Standard",
       iconWriter: "Schreiber",
-      iconMinimal: "Minimal",
-      iconReading: "Lesen",
+      iconLegacy: "Klassisch",
       uiScaleLabel: "Schriftgröße der Oberfläche",
       textSizeLabel: "Textgröße der Notizen",
       textSizeValue: "{{size}} px",
@@ -5095,7 +5126,6 @@ export const de = {
     allChanges: "Alle Änderungen auf GitHub",
     openPlugins: "Plugins öffnen",
     settingsLabel: "Änderungen in dieser Version",
-    settingsHint: "Öffnet sich in einem neuen Tab",
     workshopHint: "Geschichten, Figuren und Welten",
     github: "Plugin von GitHub",
     githubHint: "Über die Adresse des Repositorys",

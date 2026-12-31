@@ -5,6 +5,7 @@ import { DesktopAdapter } from "../../src/lib/storage/desktop-adapter"
 import { joinStoragePath } from "../../src/lib/storage/storage-path"
 import { storageContractCases } from "../../src/lib/storage/storage-contract"
 import { nativeDatabaseCases } from "./database-contract"
+import { nativeCspCases } from "./csp-contract"
 import { nativeNoteCases } from "./note-contract"
 import { nativeBackupCases } from "./backup-contract"
 import { nativeUpdaterCases } from "./updater-contract"
@@ -54,6 +55,7 @@ try {
         }
       },
     },
+    ...nativeCspCases,
     {
       name: "Plugin Store registry cache round-trips through native app data",
       async run() {

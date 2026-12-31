@@ -72,7 +72,7 @@ export function useActiveDocument(
         treeItem?.modified,
       )
       useDocStore.getState().setDoc(docId, docObj)
-      if (path && path !== docId) {
+      if (path && path !== docId && !useDocStore.getState().openDocs[path]) {
         useDocStore.getState().setDoc(path, docObj)
       }
       const defaultLayer: EditorLayer =

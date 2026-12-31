@@ -131,8 +131,14 @@ export interface PageFocusTabs {
   onCloseAllTabs?: () => void
 }
 
-export type TabKind =
-  "document" | "folder" | "graph" | "canvas" | "database" | "sketch" | "creative"
+/** A panel or a kind of tab of a plugin: `<pluginId>:<id the plugin chose>`. */
+export type PluginScopedId = `${string}:${string}`
+
+export type BuiltinTabKind =
+  "document" | "folder" | "graph" | "canvas" | "database" | "sketch" | "creative" | "whatsNew"
+
+/** A kind the app knows, or one a plugin registered. */
+export type TabKind = BuiltinTabKind | PluginScopedId
 
 export interface Tab {
   key: string
@@ -147,7 +153,7 @@ export type TabTarget = Pick<Tab, "fileId" | "title"> & {
   kind: TabKind
 }
 
-export type PanelId =
+export type BuiltinPanelId =
   | "files"
   | "tags"
   | "favorites"
@@ -159,6 +165,9 @@ export type PanelId =
   | "links"
   | "ai"
   | "creativeTree"
+
+/** A panel the app knows, or one a plugin registered. */
+export type PanelId = BuiltinPanelId | PluginScopedId
 
 export type SettingsSectionId =
   | "general"
@@ -242,6 +251,10 @@ export interface PanelRenderProps {
 export interface PanelDef {
   id: PanelId
   labelKey: string
+  /** The name itself, for a panel whose words are not in the dictionary of the app. */
+  title?: () => string
+  /** The dock a button that has no saved place yet is added to. */
+  side?: "left" | "right"
   icon: React.ComponentType<{ className?: string }>
   kind: "view"
   legacyIds?: readonly string[]
@@ -334,7 +347,8 @@ export interface CreateSectionOption {
   title: string
   hint?: string
   group?: string
-  onSelect: () => void
+  /** `ctx` opens a panel or a tab, for a choice the plugin carries out there. */
+  onSelect: (ctx?: EmptyTabActionContext) => void
 }
 
 export interface CreateSectionDropdownGroup {
@@ -448,7 +462,390 @@ export interface EditorExtensionContribution {
   subscribe?: (listener: () => void) => () => void
 }
 
+// ── Document editor contributions ─────────────────────────────────────────────
+
+/** Document layers whose editor is contributed by a module. */
+export type DocumentEditorLayer = "canvas" | "sketch"
+
+/**
+ * The host owns the file: it loads `value`, saves what `onChange` publishes, and keeps recovery
+ * drafts and conflicts. The editor only draws and edits.
+ */
+export interface DocumentEditorProps {
+  value: string
+  onChange: (value: string) => void
+  /** Call at the first keystroke or stroke, before a delayed `onChange`. */
+  onLocalEdit?: () => void
+  vault: string | null
+  notePath?: string
+  isLocked?: boolean
+  onToggleLock?: () => void
+  onOpenNote?: (file: string) => void
+  treeItems?: TreeItem[]
+}
+
+export interface DocumentEditorContribution {
+  /** A layer accepts an editor only from the module that owns its file format. */
+  layer: DocumentEditorLayer
+  /** Called when the first document of this layer is shown, never on activation. */
+  load: () => Promise<{ default: React.ComponentType<DocumentEditorProps> }>
+}
+
+// ── Commands ──────────────────────────────────────────────────────────────────
+
+export interface PluginCommand {
+  /** Unique inside the plugin; the host adds the plugin's ID. */
+  id: string
+  /** Read each time it is shown, so a function can answer in the current language. */
+  title: string | (() => string)
+  icon?: React.ComponentType<{ className?: string }>
+  /**
+   * A wish such as "Mod+Shift+D" (Mod is ⌘ on macOS, Ctrl elsewhere). It is left out while the
+   * person or another plugin uses the same keys; people can change it in Settings.
+   */
+  defaultShortcut?: string
+  /** Read before the command is shown or run; a command without it is always enabled. */
+  isEnabled?: () => boolean
+  run: () => void | Promise<void>
+}
+
+// ── Text in the open note ─────────────────────────────────────────────────────
+
+export type InsertTextResult = "inserted" | "readOnly" | "targetGone"
+
+/** A place in an open note. It moves with the text around it while the person keeps typing. */
+export interface EditorTarget {
+  readonly noteId: string
+  /**
+   * Puts plain text there, as one undo step, and moves the place behind it. `targetGone`: the note
+   * was closed, its view was switched, or the text around the place was deleted.
+   */
+  insertText: (text: string) => InsertTextResult
+  /** Stop following the place. */
+  release: () => void
+}
+
+export interface PluginEditorApi {
+  /**
+   * The cursor of the note editor the person used last. Null when no
+   * note is open for editing.
+   */
+  captureTarget: () => EditorTarget | null
+}
+
+// ── Own panels, tabs, menus and events ────────────────────────────────────────
+
+export interface PluginPanel {
+  /** Unique inside the plugin. The place on the dock is saved under it, so do not rename it. */
+  id: string
+  /** Read each time it is shown, so a function can answer in the current language. */
+  title: string | (() => string)
+  icon: React.ComponentType<{ className?: string }>
+  /** The dock where the button appears first; people can move or hide it. "right" when omitted. */
+  side?: "left" | "right"
+  render: (props: PanelRenderProps) => React.ReactNode
+}
+
+export interface PluginTab {
+  /** Unique inside the plugin. */
+  id: string
+  /** The name of the tab for a `key`; `host.onRetitleTab` changes it later. */
+  title: string | ((key: string) => string)
+  icon?: React.ComponentType<{ className?: string }>
+  /** `key` is what the plugin gave to `open`, or an empty string. */
+  render: (key: string, host: TabRenderHost) => React.ReactNode
+}
+
+export interface PluginTabOpenOptions {
+  /** Tells apart several tabs of one kind, such as an id of a report. Up to 512 characters. */
+  key?: string
+  /** Leave the current tab as it is. */
+  newTab?: boolean
+}
+
+export interface PluginNoteMenuContext {
+  noteId: string
+  /** From the root of the vault, with `/`. */
+  path: string
+}
+
+export interface PluginSelectionMenuContext {
+  noteId: string
+  /** The selected text, without formatting. */
+  text: string
+  /** The end of the selection, to insert text after it. The host releases it after `run`. */
+  target: EditorTarget
+}
+
+interface PluginMenuItemBase {
+  /** Unique inside the plugin and the menu. */
+  id: string
+  /** Read each time it is shown, so a function can answer in the current language. */
+  title: string | (() => string)
+  icon?: React.ComponentType<{ className?: string }>
+}
+
+export interface PluginNoteMenuItem extends PluginMenuItemBase {
+  /** The menu of a note: in the file tree and "⋯" of the open note. */
+  place: "note"
+  /** Read before the menu is shown; an item without it is always there. */
+  isVisible?: (context: PluginNoteMenuContext) => boolean
+  run: (context: PluginNoteMenuContext) => void | Promise<void>
+}
+
+export interface PluginSelectionMenuItem extends PluginMenuItemBase {
+  /** The toolbar over selected text in Live Preview. */
+  place: "selection"
+  run: (context: PluginSelectionMenuContext) => void | Promise<void>
+}
+
+export type PluginMenuItem = PluginNoteMenuItem | PluginSelectionMenuItem
+
+export interface PluginNoteEvent {
+  noteId: string
+  /** From the root of the vault, with `/`. */
+  path: string
+}
+
+export interface PluginEventMap {
+  /** A note became the one in front: opened, or its tab was chosen. */
+  noteOpened: PluginNoteEvent
+  /** The text of a note reached the disk from the editor. */
+  noteSaved: PluginNoteEvent
+  /** Files were added, changed or removed, by Amby or by another program. */
+  vaultChanged: { paths: string[] }
+}
+
+export type PluginEventName = keyof PluginEventMap
+
+// ── Plugin settings ───────────────────────────────────────────────────────────
+
+/** `vault`: kept in this vault's folder. `device`: on this computer, for every vault. */
+export type PluginSettingsScope = "vault" | "device"
+export type PluginSettingsData = Record<string, unknown>
+
+interface PluginSettingFieldBase {
+  key: string
+  /** A translation key of the plugin's resources, or the text itself. */
+  label: string
+  /** The heading the field is shown under, resolved like the label. */
+  section?: string
+  /** A second line under the label, resolved like the label. */
+  description?: string
+  /** Where the value is kept; "vault" when left out. */
+  scope?: PluginSettingsScope
+}
+
+/** One setting that Amby draws and saves for the plugin. */
+export type PluginSettingField = PluginSettingFieldBase &
+  (
+    | { type: "toggle"; default: boolean }
+    | { type: "select"; default: string; options: readonly { value: string; label: string }[] }
+    | { type: "number"; default: number; min?: number; max?: number; step?: number }
+    | { type: "text"; default: string; placeholder?: string }
+  )
+
+export interface PluginSettingsApi {
+  /** What the plugin saved, or an empty object. Check each value: the file can be edited by hand. */
+  read: (scope: PluginSettingsScope) => Promise<PluginSettingsData>
+  /** Replaces the given keys and keeps the others; `undefined` removes a key. */
+  update: (scope: PluginSettingsScope, patch: PluginSettingsData) => Promise<void>
+  /** Called after an `update` of this plugin in this window. */
+  values: (fields: readonly PluginSettingField[]) => Promise<PluginSettingsData>
+  onChange: (listener: (scope: PluginSettingsScope) => void) => () => void
+}
+
+// ── Network and secrets ───────────────────────────────────────────────────────
+
+export interface PluginFetchOptions {
+  /** "GET" when omitted. */
+  method?: string
+  headers?: HeadersInit
+  /** Text, bytes, a Blob, URLSearchParams or FormData; the content type is set as `fetch` does. */
+  body?: BodyInit | null
+  signal?: AbortSignal
+  /** For the whole request, 30 seconds when omitted, 5 minutes at most. */
+  timeoutMs?: number
+}
+
+export interface PluginNetworkApi {
+  /**
+   * Like the web `fetch`, but to any http or https address: Amby makes the request, so the server
+   * needs no CORS headers. Resolves with any HTTP status. No cookies are kept between requests.
+   * Up to 25 MB each way; the answer arrives whole, not as a stream.
+   */
+  fetch: (url: string | URL, options?: PluginFetchOptions) => Promise<Response>
+}
+
+export interface PluginSecretsApi {
+  /** The saved value, or null. The system may ask the person to unlock its key store. */
+  get: (name: string) => Promise<string | null>
+  /** Up to 1280 characters. The name: letters, digits, `.`, `_`, `-`, up to 64 characters. */
+  set: (name: string, value: string) => Promise<void>
+  /** Removing a value that is not there is not an error. */
+  remove: (name: string) => Promise<void>
+}
+
+// ── Notes and attachments ─────────────────────────────────────────────────────
+
+export interface PluginNote {
+  id: string
+  /** From the root of the vault, with `/`. */
+  path: string
+  title: string
+}
+
+export interface PluginNewNote {
+  title: string
+  /** The text; it may start with YAML properties, without `amby-id`. */
+  markdown: string
+  /** From the root of the vault, made when it is missing. The root when omitted. */
+  folder?: string
+}
+
+/**
+ * `conflict`: the note changed, has unsaved text, or awaits a recovery decision.
+ * The plugin edit was not written. Retry with the current text after the conflict is resolved.
+ * `readOnly`: the person locked the note.
+ */
+export type PluginNoteEditResult = "saved" | "conflict" | "readOnly"
+
+export interface PluginNotesApi {
+  /** Every note of the vault, by path. */
+  list: () => Promise<PluginNote[]>
+  /** The text without the YAML properties, with what the person has just typed. */
+  read: (noteId: string) => Promise<string>
+  /** A new note. A note with this name in the folder is refused with `alreadyExists`. */
+  create: (note: PluginNewNote) => Promise<PluginNote>
+  /**
+   * Gives the current text to `change` and saves what it returns. The properties stay as they are,
+   * and the text before the edit becomes a version in History.
+   */
+  edit: (noteId: string, change: (markdown: string) => string) => Promise<PluginNoteEditResult>
+}
+
+export interface PluginNewAttachment {
+  /** The name for people, with an extension. The file gets a name of its own. */
+  name: string
+  bytes: Uint8Array | ArrayBuffer
+}
+
+export interface PluginAttachment {
+  /** From the root of the vault, with `/`. */
+  path: string
+  /** Puts the file into the note: an image is shown, another file is a link. */
+  markdown: string
+}
+
+export interface PluginAttachmentsApi {
+  /** A file of the vault that is not a note, up to 25 MB. */
+  read: (path: string) => Promise<Uint8Array<ArrayBuffer>>
+  /** Stores a file for the note, up to 25 MB. Write `markdown` into the note to show it. */
+  add: (noteId: string, attachment: PluginNewAttachment) => Promise<PluginAttachment>
+}
+
+export interface PluginPackageApi {
+  /**
+   * Loads another JavaScript file of the plugin's package and resolves to its exports. The file is
+   * read and run once; later calls get the same exports.
+   */
+  load: <T = Record<string, unknown>>(path: string) => Promise<T>
+}
+
+/** Codes of `PluginApiError`. `api.ai` adds its own (`PluginAiErrorCode`). */
+export type PluginApiErrorCode =
+  | "permissionDenied"
+  | "notFound"
+  | "alreadyExists"
+  | "invalidArgument"
+  | "unavailable"
+  | "cancelled"
+  | "timeout"
+  | "network"
+  | "tooLarge"
+  | "failed"
+
+export type PluginCapability =
+  | "commands"
+  | "editor"
+  | "settings"
+  | "ai"
+  | "dictation"
+  | "network"
+  | "secrets"
+  | "panels"
+  | "tabs"
+  | "menus"
+  | "events"
+  | "package"
+  | "notes"
+  | "attachments"
+
+// ── System dictation ──────────────────────────────────────────────────────────
+
+export interface PluginDictationApi {
+  /** Whether this system has dictation Amby can start (macOS). */
+  isAvailable: () => boolean
+  /** Starts the system's dictation into the focused field. Amby receives no audio. */
+  start: () => Promise<"started" | "unsupported" | "failed">
+}
+
+// ── AI access ─────────────────────────────────────────────────────────────────
+
+export interface PluginAiModel {
+  id: string
+  label: string
+  /** The model runs on this computer or the local network. */
+  local: boolean
+  /** The model used when a request names none. */
+  isDefault: boolean
+}
+
+export interface PluginAiMessage {
+  role: "user" | "assistant"
+  content: string
+}
+
+export interface PluginAiChatOptions {
+  messages: PluginAiMessage[]
+  system?: string
+  /** An ID from `listModels`; the person's own default model when omitted. */
+  modelId?: string
+  /** Receives each piece of the answer as it arrives. */
+  onToken?: (delta: string) => void
+  signal?: AbortSignal
+}
+
+export type PluginAiErrorCode =
+  | "disabled"
+  | "unavailable"
+  | "noModel"
+  | "cancelled"
+  | "missingCredential"
+  | "invalidConfiguration"
+  | "providerRejected"
+  | "invalidResponse"
+  | "agentBoundary"
+  | "network"
+  | "requestFailed"
+
+export interface PluginAiApi {
+  /** Whether the person keeps the AI module on. */
+  isEnabled: () => boolean
+  listModels: () => Promise<PluginAiModel[]>
+  /** Resolves with the whole answer; rejects with an error whose `code` is a `PluginAiErrorCode`. */
+  chat: (options: PluginAiChatOptions) => Promise<string>
+}
+
 export type PathsMovedListener = (vault: string, changes: PathChange[]) => void
+
+export interface PluginWriteOptions {
+  /**
+   * The revision (`getFileRevision`) the new contents were made from. When the file has another one
+   * by now, nothing is written and the promise rejects with an error named `FileRevisionConflictError`.
+   */
+  expectedRevision?: string
+}
 
 /**
  * Host API passed to `ModuleDefinition.activate(api)`.
@@ -456,11 +853,18 @@ export type PathsMovedListener = (vault: string, changes: PathChange[]) => void
  */
 export interface ExtensionApi {
   context: ModuleHostContext
+  /** @deprecated Permissions are not checked: always true. */
   hasPermission: (permission: ModulePermission) => boolean
+  /** @deprecated Permissions are not checked: does nothing. */
   requirePermission: (permission: ModulePermission) => void
+  /** Whether a capability works in this version and on this system. */
+  supports: (capability: PluginCapability) => boolean
 
   readFile: (relPath: string) => Promise<string>
-  writeFile: (relPath: string, contents: string) => Promise<void>
+  /** The revision of a file; an empty string when there is no file. Take it before `readFile`. */
+  getFileRevision: (relPath: string) => Promise<string>
+  /** Writes the file and resolves to its new revision. */
+  writeFile: (relPath: string, contents: string, options?: PluginWriteOptions) => Promise<string>
 
   /** Plugin-scoped localization bundles registered under the plugin's own namespace (`context.moduleId`). */
   i18n: {
@@ -472,12 +876,19 @@ export interface ExtensionApi {
   }
   panels: {
     register: (panel: PanelDef) => () => void
+    /** A panel of the plugin's own, with a button on the dock. */
+    registerPanel: (panel: PluginPanel) => () => void
+    /** Shows a panel made with `registerPanel`. */
+    open: (id: string) => void
     registerFilesView: (view: FilesPanelViewContribution) => () => void
     registerCreateSection: (section: CreateSectionProvider) => () => void
     registerEmptyTabSection: (section: EmptyTabSection) => () => void
   }
   commands: {
+    /** A button on the dock. */
     register: (action: ActionDef) => () => void
+    /** A command found in search and Settings → Shortcuts, with an optional shortcut. */
+    registerCommand: (command: PluginCommand) => () => void
   }
   tasks: {
     register: (task: BackgroundTaskHandle) => () => void
@@ -488,9 +899,46 @@ export interface ExtensionApi {
   tabKinds: {
     register: (contribution: TabKindContribution) => () => void
   }
+  /** Tabs of the plugin's own. */
+  tabs: {
+    register: (tab: PluginTab) => () => void
+    open: (id: string, options?: PluginTabOpenOptions) => void
+  }
+  /** Items in the menu of a note and over selected text. */
+  menus: {
+    register: (item: PluginMenuItem) => () => void
+  }
+  /** What has happened in the workspace; a listener cannot delay or stop it. */
+  events: {
+    on: <Name extends PluginEventName>(
+      name: Name,
+      listener: (event: PluginEventMap[Name]) => void | Promise<void>,
+    ) => () => void
+  }
   editorExtensions: {
     register: (contribution: EditorExtensionContribution) => () => void
   }
+  documentEditors: {
+    register: (contribution: DocumentEditorContribution) => () => void
+  }
+  /** Text at the cursor of the open note. */
+  editor: PluginEditorApi
+  /** The plugin's own settings, per vault or per device. */
+  settings: PluginSettingsApi
+  /** Web requests to any address, made by the app. */
+  network: PluginNetworkApi
+  /** Keys and tokens in the key store of the system. */
+  secrets: PluginSecretsApi
+  /** Notes of the vault: read, create and change their text. */
+  notes: PluginNotesApi
+  /** Images and other files next to notes. */
+  attachments: PluginAttachmentsApi
+  /** Files of the plugin's own package, loaded when they are needed. */
+  package: PluginPackageApi
+  /** The person's own AI models. Keys and endpoints stay in the host. */
+  ai: PluginAiApi
+  /** The system's dictation. */
+  dictation: PluginDictationApi
   workspaceEvents: {
     onPathsMoved: (listener: PathsMovedListener) => () => void
   }
@@ -502,6 +950,8 @@ export interface ModuleDefinition {
   deactivate?: () => void | Promise<void>
   dispose?: () => void | Promise<void>
   settings?: React.ComponentType
+  /** Settings that Amby draws and saves itself, shown above `settings`. */
+  settingFields?: readonly PluginSettingField[]
   /** Optional language → bundle map used when rendering `settings` outside an active workspace. */
   resources?: Readonly<Record<string, Record<string, unknown>>>
 }

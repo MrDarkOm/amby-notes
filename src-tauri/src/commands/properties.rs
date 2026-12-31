@@ -8,9 +8,11 @@ use tauri::State;
 
 use crate::lock_util::LockExt;
 use crate::property_groups::{
-    self, legacy, migration, ActiveProperty, Panel, PanelWarning, RenameHint, StorageMode,
+    self, legacy, migration, ActiveProperty, Panel, PanelWarning, PropertyError, RenameHint,
+    StorageMode,
 };
 use crate::property_template;
+use crate::storage_error::{StorageError, StorageErrorCode};
 use crate::sync::runtime::SyncRuntime;
 use crate::sync::vault_types::SyncPhase;
 use crate::vault_context::VaultContext;
@@ -182,13 +184,21 @@ fn panel_view(panel: Panel) -> PropertyPanel {
 
 #[tauri::command]
 #[specta::specta]
-pub fn get_property_panel(
-    db: State<'_, VaultContext>,
+pub async fn get_property_panel(
+    app: tauri::AppHandle,
     note_id: String,
-) -> Result<PropertyPanel, String> {
-    let conn_guard = db.conn.lock_or_recover();
-    let conn = conn_guard.as_ref().ok_or("No vault open")?;
-    property_groups::panel(conn, &conn.root, &note_id).map(panel_view)
+) -> Result<PropertyPanel, StorageError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        use tauri::Manager;
+        let db = app.state::<VaultContext>();
+        let conn_guard = db.conn.lock_or_recover();
+        let conn = conn_guard.as_ref().ok_or("No vault open")?;
+        Ok(panel_view(property_groups::panel(
+            conn, &conn.root, &note_id,
+        )?))
+    })
+    .await
+    .map_err(|error| StorageError::from(error.to_string()))?
 }
 
 macro_rules! with_vault_mutation {
@@ -217,7 +227,7 @@ macro_rules! with_notified_property_mutation {
         if result.is_ok() {
             notify_properties_written(&$app, $conn.generation);
         }
-        result
+        result.map_err(StorageError::from)
     }};
 }
 
@@ -228,7 +238,7 @@ pub fn restore_dormant_property(
     db: State<'_, VaultContext>,
     note_id: String,
     name: String,
-) -> Result<(), String> {
+) -> Result<(), StorageError> {
     with_notified_property_mutation!(db, app, |conn| property_groups::restore_dormant(
         conn, &conn.root, &note_id, &name
     ))
@@ -241,7 +251,7 @@ pub fn purge_dormant_property(
     db: State<'_, VaultContext>,
     note_id: String,
     name: String,
-) -> Result<(), String> {
+) -> Result<(), StorageError> {
     with_notified_property_mutation!(db, app, |conn| property_groups::purge_dormant(
         conn, &conn.root, &note_id, &name
     ))
@@ -254,7 +264,7 @@ pub fn accept_property_rename_hint(
     db: State<'_, VaultContext>,
     note_id: String,
     hint: RenameHintView,
-) -> Result<(), String> {
+) -> Result<(), StorageError> {
     let hint = RenameHint {
         old_name: hint.old_name,
         new_name: hint.new_name,
@@ -271,7 +281,7 @@ pub fn dismiss_property_rename_hint(
     db: State<'_, VaultContext>,
     note_id: String,
     hint: RenameHintView,
-) -> Result<(), String> {
+) -> Result<(), StorageError> {
     let hint = RenameHint {
         old_name: hint.old_name,
         new_name: hint.new_name,
@@ -297,7 +307,7 @@ pub struct PropertyStorageStatus {
 #[specta::specta]
 pub fn property_storage_status(
     db: State<'_, VaultContext>,
-) -> Result<PropertyStorageStatus, String> {
+) -> Result<PropertyStorageStatus, StorageError> {
     let conn_guard = db.conn.lock_or_recover();
     let conn = conn_guard.as_ref().ok_or("No vault open")?;
     let mode = match property_groups::storage_mode(&conn.root)? {
@@ -360,7 +370,7 @@ pub fn open_vault_properties(
     app: tauri::AppHandle,
     db: State<'_, VaultContext>,
     runtime: State<'_, SyncRuntime>,
-) -> Result<OpenPropertiesView, String> {
+) -> Result<OpenPropertiesView, StorageError> {
     let context = sync_context(&runtime);
     let (outcome, generation) = with_vault_mutation!(db, |conn| {
         let outcome = migration::open_vault(conn, &conn.root, &context)?;
@@ -414,7 +424,7 @@ pub fn take_property_file_value(
     note_id: String,
     file_name: String,
     name: String,
-) -> Result<(), String> {
+) -> Result<(), StorageError> {
     with_notified_property_mutation!(db, app, |conn| migration::take_file_value_as(
         conn, &conn.root, &note_id, &file_name, &name
     ))
@@ -422,7 +432,18 @@ pub fn take_property_file_value(
 
 // ----- the edits by the name of the property (З60) -----
 
-/// A new property: the key goes into the header, the look into the record if it differs.
+/// A new property with a taken name has its own code: the form of the property says it by the name.
+/// A rename to a taken name is `alreadyExists` and is told by the card of the note.
+fn creation_error(error: PropertyError) -> StorageError {
+    if matches!(error, PropertyError::NameTaken(_)) {
+        StorageError::new(StorageErrorCode::PropertyExists, error.to_string())
+    } else {
+        error.into()
+    }
+}
+
+/// A new property: the key goes into the header, the look into the record if it differs. A name
+/// the note has already is refused with the code `propertyExists` and nothing is written.
 #[tauri::command]
 #[specta::specta]
 // IPC parameters remain separate for compatibility; AppHandle emits the change notification.
@@ -436,7 +457,7 @@ pub fn create_note_property(
     property_type: String,
     settings: String,
     value: String,
-) -> Result<String, String> {
+) -> Result<String, StorageError> {
     with_notified_property_mutation!(db, app, |conn| property_groups::create_property(
         conn,
         &conn.root,
@@ -448,7 +469,8 @@ pub fn create_note_property(
             settings
         },
         &value
-    ))
+    )
+    .map_err(creation_error))
 }
 
 #[tauri::command]
@@ -459,7 +481,7 @@ pub fn rename_note_property(
     note_id: String,
     name: String,
     new_name: String,
-) -> Result<(), String> {
+) -> Result<(), StorageError> {
     with_notified_property_mutation!(db, app, |conn| property_groups::rename_property(
         conn, &conn.root, &note_id, &name, &new_name
     ))
@@ -473,7 +495,7 @@ pub fn change_note_property_type(
     note_id: String,
     name: String,
     property_type: String,
-) -> Result<(), String> {
+) -> Result<(), StorageError> {
     with_notified_property_mutation!(db, app, |conn| property_groups::change_type(
         conn,
         &conn.root,
@@ -492,7 +514,7 @@ pub fn set_note_property_appearance(
     name: String,
     icon: Option<String>,
     settings: Option<String>,
-) -> Result<(), String> {
+) -> Result<(), StorageError> {
     with_notified_property_mutation!(db, app, |conn| property_groups::set_appearance_fields(
         conn,
         &conn.root,
@@ -511,7 +533,7 @@ pub fn set_note_property_value(
     note_id: String,
     name: String,
     value: String,
-) -> Result<(), String> {
+) -> Result<(), StorageError> {
     with_notified_property_mutation!(db, app, |conn| property_groups::set_value(
         conn, &conn.root, &note_id, &name, &value
     ))
@@ -525,7 +547,7 @@ pub fn set_note_pages_flag(
     db: State<'_, VaultContext>,
     note_id: String,
     flag: Option<bool>,
-) -> Result<(), String> {
+) -> Result<(), StorageError> {
     with_notified_property_mutation!(db, app, |conn| property_groups::set_pages_flag(
         conn, &conn.root, &note_id, flag
     ))
@@ -539,7 +561,7 @@ pub fn set_note_property_list(
     note_id: String,
     name: String,
     items: Vec<String>,
-) -> Result<(), String> {
+) -> Result<(), StorageError> {
     with_notified_property_mutation!(db, app, |conn| property_groups::set_list_value(
         conn, &conn.root, &note_id, &name, &items
     ))
@@ -552,7 +574,7 @@ pub fn reorder_note_properties(
     db: State<'_, VaultContext>,
     note_id: String,
     names: Vec<String>,
-) -> Result<(), String> {
+) -> Result<(), StorageError> {
     with_notified_property_mutation!(db, app, |conn| property_groups::reorder(
         conn, &conn.root, &note_id, &names
     ))
@@ -565,7 +587,7 @@ pub fn delete_note_property(
     db: State<'_, VaultContext>,
     note_id: String,
     name: String,
-) -> Result<(), String> {
+) -> Result<(), StorageError> {
     with_notified_property_mutation!(db, app, |conn| property_groups::delete_property(
         conn, &conn.root, &note_id, &name
     ))
@@ -586,7 +608,7 @@ pub fn rollback_properties_migration(
     app: tauri::AppHandle,
     db: State<'_, VaultContext>,
     migration_id: String,
-) -> Result<RollbackView, String> {
+) -> Result<RollbackView, StorageError> {
     let (report, generation) = with_vault_mutation!(db, |conn| {
         let report = migration::rollback(conn, &conn.root, &migration_id)?;
         let _ = property_groups::restore_cache_any(conn, &conn.root);
@@ -615,7 +637,7 @@ pub struct OldVersionReport {
 pub fn check_old_version_property_edits(
     app: tauri::AppHandle,
     db: State<'_, VaultContext>,
-) -> Result<OldVersionReport, String> {
+) -> Result<OldVersionReport, StorageError> {
     let mut report =
         with_notified_property_mutation!(db, app, |conn| legacy::check_old_version_edits(
             conn, &conn.root
@@ -643,7 +665,7 @@ pub fn check_old_version_property_edits(
 pub fn acknowledge_old_version_properties(
     app: tauri::AppHandle,
     db: State<'_, VaultContext>,
-) -> Result<OldVersionReport, String> {
+) -> Result<OldVersionReport, StorageError> {
     let report = with_notified_property_mutation!(db, app, |conn| {
         legacy::acknowledge_old_version_edits(conn, &conn.root)
     })?;
@@ -661,7 +683,7 @@ pub fn resolve_old_version_property_conflict(
     db: State<'_, VaultContext>,
     note_id: String,
     keep_here: bool,
-) -> Result<(), String> {
+) -> Result<(), StorageError> {
     let choice = if keep_here {
         legacy::LegacyChoice::KeepHere
     } else {
@@ -705,7 +727,7 @@ pub struct PropertyInspection {
 
 #[tauri::command]
 #[specta::specta]
-pub fn inspect_properties(db: State<'_, VaultContext>) -> Result<PropertyInspection, String> {
+pub fn inspect_properties(db: State<'_, VaultContext>) -> Result<PropertyInspection, StorageError> {
     let conn_guard = db.conn.lock_or_recover();
     let conn = conn_guard.as_ref().ok_or("No vault open")?;
     let report = property_groups::inspect(conn, &conn.root)?;
@@ -746,7 +768,7 @@ pub struct RebindOfferView {
 #[specta::specta]
 pub fn list_property_rebind_offers(
     db: State<'_, VaultContext>,
-) -> Result<Vec<RebindOfferView>, String> {
+) -> Result<Vec<RebindOfferView>, StorageError> {
     let conn_guard = db.conn.lock_or_recover();
     let conn = conn_guard.as_ref().ok_or("No vault open")?;
     Ok(property_groups::rebind_offers(conn, &conn.root)?
@@ -766,7 +788,7 @@ pub fn rebind_note_properties(
     db: State<'_, VaultContext>,
     old_id: String,
     new_id: String,
-) -> Result<(), String> {
+) -> Result<(), StorageError> {
     with_notified_property_mutation!(db, app, |conn| property_groups::rebind(
         conn, &conn.root, &old_id, &new_id
     ))
@@ -778,8 +800,31 @@ pub fn delete_orphan_properties(
     app: tauri::AppHandle,
     db: State<'_, VaultContext>,
     note_id: String,
-) -> Result<(), String> {
+) -> Result<(), StorageError> {
     with_notified_property_mutation!(db, app, |conn| property_groups::delete_orphan(
         conn, &conn.root, &note_id
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_taken_name_of_a_new_property_has_its_own_code() {
+        let taken = || PropertyError::NameTaken("mood".into());
+        assert_eq!(
+            creation_error(taken()).code,
+            StorageErrorCode::PropertyExists
+        );
+        // A rename: the card of the note tells it, not the form of a new property.
+        assert_eq!(
+            StorageError::from(taken()).code,
+            StorageErrorCode::AlreadyExists
+        );
+        let missing = PropertyError::NotFound("No such property: mood".into());
+        assert_eq!(creation_error(missing).code, StorageErrorCode::NotFound);
+        let long = PropertyError::Header("Several keys match this name");
+        assert_eq!(creation_error(long).code, StorageErrorCode::Failed);
+    }
 }

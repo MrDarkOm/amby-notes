@@ -1,3 +1,4 @@
+import type { DeleteOrigin } from "../file-actions/delete-refusal"
 import { Button } from "@/components/ui/button"
 import type { RenameOutcome } from "../file-actions/rename-outcome"
 import { isTauri } from "@/lib/storage"
@@ -7,10 +8,11 @@ import { type DatabaseSummary, readFile, readNote } from "@/lib/storage"
 import { showInFileManager } from "../show-in-file-manager"
 import type { MoveOutcome } from "../file-actions/use-document-mutations"
 import type { Tab, TabTarget } from "../use-tabs-store"
+import { panelFootButtonClassName } from "../panels/panel-foot"
 import { type VaultRecord, WorkspacePicker } from "../workspace-picker"
 import type { DeleteMode } from "../file-actions/use-document-crud"
 import type { Document } from "../use-doc-store"
-import { ChevronDown, FolderOpen } from "lucide-react"
+import { ChevronsUpDown, FolderOpen } from "lucide-react"
 import { DATABASE_LAYER_CREATION_AVAILABLE } from "../modules"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
@@ -27,8 +29,8 @@ interface UsePanelRenderPropsParams {
   handleTreeSelect: (id: string) => void
   handleOpenVault: () => Promise<void>
   handleRenameFile: (id: string, newName: string) => Promise<RenameOutcome>
-  handleDeleteFile: (id: string, mode?: DeleteMode) => Promise<void>
-  handleDeleteFiles: (ids: string[], mode?: DeleteMode) => Promise<void>
+  handleDeleteFile: (id: string, mode?: DeleteMode, from?: DeleteOrigin) => Promise<unknown>
+  handleDeleteFiles: (ids: string[], mode?: DeleteMode) => Promise<unknown>
   handleNewFileIn: (
     parentId: string | null,
     inNewTab?: boolean,
@@ -279,18 +281,14 @@ export function usePanelRenderProps({
             variant="outline"
             size={null}
             type="button"
-            className="h-auto w-full min-w-0 shrink justify-start rounded-lg border-line bg-surface/70 px-3 py-2.5 text-left whitespace-normal shadow-none dark:border-line dark:bg-surface/70 dark:hover:bg-surface-hover"
+            aria-label={`${t("vaultPicker.workspaceLabel")}: ${vaultName ?? t("workspace.name")}`}
+            className={panelFootButtonClassName}
           >
             <FolderOpen className="size-4 shrink-0 text-fg-muted" />
-            <span className="min-w-0 flex-1 leading-tight">
-              <span className="block whitespace-nowrap text-3xs font-medium uppercase tracking-[0.12em] text-fg-muted">
-                {t("vaultPicker.workspaceLabel")}
-              </span>
-              <span className="block truncate text-sm font-medium text-fg">
-                {vaultName ?? t("workspace.name")}
-              </span>
+            <span className="min-w-0 flex-1 truncate text-sm font-medium text-fg">
+              {vaultName ?? t("workspace.name")}
             </span>
-            <ChevronDown className="size-4 shrink-0 text-fg-muted" />
+            <ChevronsUpDown className="size-4 shrink-0 text-fg-muted" />
           </Button>
         </WorkspacePicker>
       ),

@@ -170,7 +170,9 @@ without case; equal headings need `occurrence` (`headingNotUnique` otherwise).
 with `id`, `createdAtMs`, `reason` (`ai-edit`, `cli-edit`, `restore`, …) and
 `sizeBytes`; `total` counts all. `read_version` returns a version's text, up to
 256 KiB. `restore_version` puts a version back as the note's text after keeping
-the current text as a `restore` version, so a restore can itself be undone. It
+the current text as a `restore` version, so a restore can itself be undone, and
+refuses with `revisionConflict` if the note is saved while it runs. On macOS exFAT and
+FAT disks it writes a separate copy beside the note instead (`asCopy: true`, `path` of the copy). It
 needs a grant that contains the note; `dryRun` reports `changed` without writing.
 
 ## Recovery

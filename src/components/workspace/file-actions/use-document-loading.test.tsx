@@ -8,6 +8,7 @@ import { noteEditingPolicy } from "../editor/note-editing-policy"
 import { useDocStore } from "../use-doc-store"
 import { useVaultStore } from "../use-vault-store"
 import { useDocumentLoading } from "./use-document-loading"
+import { useTreeMessageStore } from "../tree/use-tree-message-store"
 
 const readFile = vi.fn()
 const readNote = vi.fn()
@@ -16,6 +17,11 @@ vi.mock("@/lib/storage", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/storage")>()),
   readFile: (...args: unknown[]) => readFile(...args),
   readNote: (...args: unknown[]) => readNote(...args),
+  openNote: async (vault: string, id: string) => ({
+    note: await readNote(vault, id),
+    metadata: { word_count: 1 },
+    properties: { hasFrontmatter: false, properties: [], customProperties: [] },
+  }),
 }))
 
 // The text of the layer as the person wrote it: a body line that looks like an ID.
@@ -117,4 +123,82 @@ it("does not load an Obsidian sketch as its own note layer", async () => {
   await result.current.loadDoc("real-note-id", "Board")
   expect(loadSketch).toHaveBeenCalledExactlyOnceWith(path)
   expect(readNote).not.toHaveBeenCalled()
+})
+
+describe("a note that cannot be read", () => {
+  const note: TreeItem = { id: "n1", path: "/v/Закрыто/Идея.md", name: "Идея", type: "file" }
+
+  beforeEach(() => useTreeMessageStore.getState().dismiss())
+
+  it("is told under the tree, without the error of the system", async () => {
+    readNote.mockRejectedValue(new Error("Permission denied /v/secret"))
+    const { result } = setup([note])
+    await result.current.handleSelect("n1")
+    const message = useTreeMessageStore.getState().message
+    expect(message?.titleKey).toBe("workspace.layerUnreadable")
+    expect(message?.params).toEqual({ name: "Идея" })
+    expect(JSON.stringify(message)).not.toContain("Permission")
+    expect(useDocStore.getState().openDocs.n1).toBeUndefined()
+  })
+
+  it("says nothing about a load the vault was closed under", async () => {
+    readNote.mockImplementation(async () => {
+      useVaultStore.setState({ vault: "/other", backendGeneration: 2 })
+      return { content: "Текст\n", revision: "r", source: "Текст\n" }
+    })
+    const { result } = setup([note])
+    await result.current.handleSelect("n1")
+    expect(useTreeMessageStore.getState().message).toBeNull()
+  })
+})
+
+describe("container/canvas/sketch load invalidated by vault switch", () => {
+  it("writes nothing when the vault switches during loadCanvas", async () => {
+    const loadCanvas = vi.fn().mockImplementation(async () => {
+      useVaultStore.setState({ vault: "/other", backendGeneration: 2 })
+    })
+    const { result } = renderHook(() =>
+      useDocumentLoading({
+        vault: "/v",
+        treeItems: withLayer,
+        loadCanvas,
+        loadSketch: vi.fn().mockResolvedValue(undefined),
+        setPendingRenameId: vi.fn(),
+        backendGeneration: 1,
+        windowLabel: "main",
+        autosave: { enqueueImmediate: vi.fn() } as never,
+        autosaveKey: (id: string) => id as never,
+        handleApplyMutation: vi.fn().mockReturnValue(true),
+        handleContentChange: vi.fn(),
+        handleContentDirty: vi.fn(),
+        releaseUnusedDocumentBuffers: vi.fn().mockResolvedValue(undefined),
+        recoveryScope: { vault: "/v", generation: 1 } as never,
+      }),
+    )
+    await expect(result.current.loadDoc(FILE_ID, "Доска")).rejects.toThrow()
+    expect(readNote).not.toHaveBeenCalled()
+    expect(useDocStore.getState().openDocs[FILE_ID]).toBeUndefined()
+  })
+
+  it("writes nothing when the vault switches during readNote of a container note layer", async () => {
+    readNote.mockImplementation(async () => {
+      useVaultStore.setState({ vault: "/other", backendGeneration: 2 })
+      return { content: "Текст\n", revision: "backend-revision", source: LAYER_SOURCE }
+    })
+    const { result } = setup(withLayer)
+    await expect(result.current.loadDoc(FILE_ID, "Доска")).rejects.toThrow()
+    expect(useDocStore.getState().openDocs[FILE_ID]).toBeUndefined()
+    expect(useDocStore.getState().openDocs["/v/Доска/Доска.canvas"]).toBeUndefined()
+  })
+
+  it("writes nothing when the vault switches during fallback readFile of a container note layer", async () => {
+    readFile.mockImplementation(async () => {
+      useVaultStore.setState({ vault: "/other", backendGeneration: 2 })
+      return LAYER_SOURCE
+    })
+    const { result } = setup(withoutLayer)
+    await expect(result.current.loadDoc(FILE_ID, "Доска")).rejects.toThrow()
+    expect(useDocStore.getState().openDocs[FILE_ID]).toBeUndefined()
+    expect(useDocStore.getState().openDocs["/v/Доска/Доска.canvas"]).toBeUndefined()
+  })
 })

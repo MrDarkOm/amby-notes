@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { useEditorSurfaceProfile } from "../editor/editor-surface-profile"
 import { useDatabaseStore } from "./database-store"
 import type { DatabaseViewChoice } from "./database-view-picker-model"
 import {
@@ -54,7 +55,9 @@ export function LinkedDatabase({ block, noteId, editable, onBlockChange }: Linke
     )
   }, [])
 
-  const canEdit = editable && Boolean(onBlockChange)
+  // Databases are read-only on the phone, also where the note around them can be edited.
+  const touch = useEditorSurfaceProfile() === "touch"
+  const canEdit = editable && !touch && Boolean(onBlockChange)
   const active = block.views.find((view) => view.id === activeId) ?? block.views[0]
 
   const commit = React.useCallback(

@@ -1,4 +1,4 @@
-import { defineConfig, normalizePath, type Plugin } from "vite"
+import { defineConfig, normalizePath, runnerImport, type Plugin } from "vite"
 import react from "@vitejs/plugin-react"
 import { existsSync } from "node:fs"
 import { readFile } from "node:fs/promises"
@@ -79,7 +79,7 @@ function devPlugins(checkouts: DevPluginCheckout[]): Plugin {
     async resolveId(source, importer, options) {
       if (source === DEV_PLUGINS_SPEC) return DEV_PLUGINS_ID
 
-      // Resolve bare npm imports against the host node_modules for every checkout.
+      // Resolve bare npm imports of a checkout against the host node_modules.
       if (
         importer &&
         checkoutPrefixes.some((prefix) => importer.split("?")[0].startsWith(prefix)) &&
@@ -92,6 +92,16 @@ function devPlugins(checkouts: DevPluginCheckout[]): Plugin {
         source !== "@amby/plugin-api" &&
         !source.startsWith("@amby/plugin-api/")
       ) {
+        // A plugin may install packages of its own; React always comes from the host.
+        const packageName = source.split("/", source.startsWith("@") ? 2 : 1).join("/")
+        const checkout = checkouts.find(({ dir }) => importer.startsWith(normalizePath(dir) + "/"))
+        if (
+          checkout &&
+          !/^react(?:-dom)?$/.test(packageName) &&
+          existsSync(path.join(checkout.dir, "node_modules", packageName))
+        ) {
+          return null
+        }
         return this.resolve(source, fakeHostImporter, { ...options, skipSelf: true })
       }
       return null
@@ -125,11 +135,34 @@ function devPlugins(checkouts: DevPluginCheckout[]): Plugin {
   }
 }
 
+/** The Android build explains a system web view that is too old instead of staying black. */
+function oldWebViewScreen(): Plugin {
+  const fileName = "old-webview.js"
+  return {
+    name: "amby-old-webview-screen",
+    apply: "build",
+    async generateBundle() {
+      // Loaded here and not imported above, so that the texts stay out of every other build.
+      const { module } = await runnerImport<{ oldWebViewScript: () => string }>(
+        path.resolve(import.meta.dirname, "src/lib/old-webview-screen.ts"),
+      )
+      this.emitFile({ type: "asset", fileName, source: module.oldWebViewScript() })
+    },
+    // A classic script after #root runs before the application modules, which are deferred.
+    transformIndexHtml: () => [{ tag: "script", attrs: { src: `/${fileName}` }, injectTo: "body" }],
+  }
+}
+
 export default defineConfig(({ command }) => {
   const checkouts =
     command === "serve" ? resolveDevPluginCheckouts(import.meta.dirname, process.env) : []
   return {
-    plugins: [react(), devPlugins(checkouts)],
+    plugins: [
+      react(),
+      devPlugins(checkouts),
+      // @ts-expect-error process is a Node.js global
+      process.env.TAURI_ENV_PLATFORM === "android" && oldWebViewScreen(),
+    ],
     define: {
       "import.meta.env.AMBY_SHELL_PLATFORM": JSON.stringify(
         // @ts-expect-error process is a Node.js global
@@ -141,6 +174,8 @@ export default defineConfig(({ command }) => {
       ),
     },
     resolve: {
+      // Packages installed in a plugin checkout must use this React, not look for their own.
+      dedupe: ["react", "react-dom"],
       alias: [
         {
           find: "@amby/plugin-api/testing",
@@ -165,12 +200,7 @@ export default defineConfig(({ command }) => {
       chunkSizeWarningLimit: 1800,
       modulePreload: {
         filter(url) {
-          if (
-            url.includes("vendor-excalidraw") ||
-            url.includes("vendor-xyflow") ||
-            url.includes("sketch-editor") ||
-            url.includes("canvas-editor")
-          ) {
+          if (url.includes("vendor-xyflow") || url.includes("canvas-editor")) {
             return false
           }
           return true

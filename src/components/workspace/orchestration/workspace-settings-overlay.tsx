@@ -3,9 +3,16 @@ import type { ModuleContext } from "../modules"
 import { useOverlaysStore } from "../use-overlays-store"
 import { useVaultStore } from "../use-vault-store"
 
+const loadSettingsDialog = () => import("../settings-dialog")
+
 const SettingsDialog = React.lazy(() =>
-  import("../settings-dialog").then((module) => ({ default: module.SettingsDialog })),
+  loadSettingsDialog().then((module) => ({ default: module.SettingsDialog })),
 )
+
+// eslint-disable-next-line react-refresh/only-export-components -- shares the loader of the lazy dialog
+export const preloadSettingsDialog = async (): Promise<void> => {
+  await loadSettingsDialog()
+}
 
 interface WorkspaceSettingsOverlayProps {
   activeModules: string[]

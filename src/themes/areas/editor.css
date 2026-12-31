@@ -573,6 +573,74 @@
   display: none;
 }
 
+/* Folded sections and `<details>`: the blocks stay in the document and are only not drawn. */
+.ProseMirror > .amby-fold-hidden,
+.ProseMirror > .amby-fold-anchor:has(+ .amby-fold-hidden),
+.ProseMirror > .amby-fold-anchor:has(+ [data-note-page-hidden]) {
+  display: none;
+}
+
+.ProseMirror > .amby-fold-anchor {
+  position: relative;
+  height: 0;
+}
+
+.ProseMirror > .amby-fold-anchor > .amby-fold-toggle {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+  z-index: 1;
+}
+
+.ProseMirror .amby-fold-toggle {
+  display: inline-flex;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-left: 0.25rem;
+  padding: 0;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  border: 0;
+  border-radius: 0.25rem;
+  background: transparent;
+  color: var(--color-fg-muted);
+  cursor: pointer;
+  user-select: none;
+}
+
+.ProseMirror .amby-fold-toggle::before {
+  content: "";
+  width: 0.375rem;
+  height: 0.375rem;
+  border-right: 1.5px solid currentcolor;
+  border-bottom: 1.5px solid currentcolor;
+  transform: translateY(-1px) rotate(45deg);
+}
+
+.ProseMirror .amby-fold-toggle[aria-expanded="false"]::before {
+  transform: translateX(-1px) rotate(-45deg);
+}
+
+.ProseMirror .amby-fold-toggle:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-fg);
+}
+
+.ProseMirror .amby-fold-toggle:focus-visible {
+  outline: 1px solid var(--color-focus);
+}
+
+/* A folded `<details>` shows its summary in place of its source. */
+.ProseMirror > .amby-folded-source {
+  font-size: 0;
+}
+
+.ProseMirror > .amby-folded-source::before {
+  content: attr(data-amby-summary);
+  font-size: var(--text-ui);
+}
+
 /* An empty page of a note (its heading is on the tab): a quiet invitation to start writing. */
 .amby-tiptap .ProseMirror .amby-note-page-empty {
   color: var(--color-editor-placeholder);

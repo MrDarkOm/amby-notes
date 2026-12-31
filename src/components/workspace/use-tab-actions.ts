@@ -47,7 +47,7 @@ export function useTabActions({
   navigateToFile,
   onTabUsageChanged,
 }: UseTabActionsParams) {
-  const { setTabs, setActiveTabKey, splitPane, closeTab, closeAllTabs, reopenClosedTab } =
+  const { stepTab, setActiveTabKey, splitPane, closeTab, closeAllTabs, reopenClosedTab } =
     useTabsStore.getState()
 
   /** A history entry is a file of the tree, a built-in virtual page (graph), or a plugin tab. */
@@ -71,12 +71,7 @@ export function useTabActions({
     const target = fileId ? historyTarget(fileId) : null
     if (!target) return
     const step = () => {
-      setTabs((prev) =>
-        prev.map((t) =>
-          t.key !== targetTab.key ? t : { ...t, ...target, historyIndex: newIndex },
-        ),
-      )
-      onTabUsageChanged?.()
+      if (stepTab(targetTab.key, target, newIndex)) onTabUsageChanged?.()
     }
     // A page without a file, or a note still in memory, is shown at once. Any other file is read
     // first and the tab turns to it only then, as opening from the tree does, so the tab never

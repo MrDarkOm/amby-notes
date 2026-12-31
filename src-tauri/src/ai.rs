@@ -1,5 +1,5 @@
-//! AI inference, provider-abstracted and routed through Rust so the webview CSP
-//! stays locked (`connect-src 'self'`). The backend is stateless: the frontend
+//! AI inference, provider-abstracted and routed through Rust, so keys never
+//! enter the webview. The backend is stateless: the frontend
 //! passes the resolved provider config on each call.
 //!
 //! Providers are reduced to four wire "families" (`config.provider`):
@@ -34,6 +34,7 @@ pub mod local_apps;
 pub mod proposals;
 mod provider_stream;
 pub(crate) use amby_core::ai_tools as tools;
+pub(crate) mod store_error;
 pub mod turn;
 
 pub const MAX_MESSAGES_COUNT: usize = 100;
@@ -361,7 +362,7 @@ static AI_CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
 
 pub fn get_ai_client() -> &'static reqwest::Client {
     AI_CLIENT.get_or_init(|| {
-        reqwest::Client::builder()
+        crate::tls::client_builder()
             .connect_timeout(Duration::from_secs(10))
             .timeout(Duration::from_secs(120))
             .user_agent("AmbyNotes/0.1.0")

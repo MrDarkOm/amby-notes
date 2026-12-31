@@ -6,7 +6,10 @@ test("bold and underline typed with the keys survive switching notes", async ({ 
   await seedVault(page, { Styled: "word end\n", Other: "Another note\n" })
   await openInLive(page, "Styled")
   const editor = liveEditor(page)
-  await editor.getByText("word end").dblclick({ position: { x: 8, y: 8 } })
+  // Selected with the keys: a double click takes the space after the word on Windows.
+  // At the left edge of the text; Home does not move the caret on a Mac.
+  await editor.getByText("word end").click({ position: { x: 1, y: 8 } })
+  for (let i = 0; i < "word".length; i++) await page.keyboard.press("Shift+ArrowRight")
   await page.keyboard.press("ControlOrMeta+b")
   await page.keyboard.press("ControlOrMeta+u")
   await expect.poll(() => storedMarkdown(page, "Styled")).toContain("**<u>word</u>** end")

@@ -9,6 +9,7 @@ const closed = {
   settingsTarget: null,
   vaultManagerOpen: false,
   presetNameOpen: false,
+  presetResetOpen: false,
 }
 
 describe("useOverlaysStore", () => {
@@ -21,12 +22,14 @@ describe("useOverlaysStore", () => {
     s.setHelpOpen(true)
     s.setVaultManagerOpen(true)
     s.setPresetNameOpen(true)
+    s.setPresetResetOpen(true)
     expect(useOverlaysStore.getState()).toMatchObject({
       quickOpenMode: "new",
       searchOpen: true,
       helpOpen: true,
       vaultManagerOpen: true,
       presetNameOpen: true,
+      presetResetOpen: true,
       settingsOpen: false,
     })
     s.setQuickOpenMode(null)
@@ -34,6 +37,7 @@ describe("useOverlaysStore", () => {
     s.setHelpOpen(false)
     s.setVaultManagerOpen(false)
     s.setPresetNameOpen(false)
+    s.setPresetResetOpen(false)
     expect(useOverlaysStore.getState()).toMatchObject(closed)
   })
 

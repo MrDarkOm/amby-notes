@@ -118,8 +118,10 @@ a terminal shows it as a local `YYYY-MM-DD HH:MM`. `show` prints the version's e
 UTF-8 bytes; `--json` returns `id`, `path` and `content`. Both `show` and
 `restore` verify that `VERSION` belongs to `NOTE` and return `notFound`
 otherwise. `restore` snapshots the current note first so the restore itself can
-be undone, preserves exact snapshot bytes, refuses while a structural operation
-is unfinished, and delegates through local IPC when desktop Amby holds the
+be undone, preserves exact snapshot bytes, returns `revisionConflict` without
+writing when the note is saved while it runs, refuses while a structural operation
+is unfinished. On macOS exFAT and FAT disks it writes a separate copy beside the note
+instead of replacing it: `--json` then has `asCopy: true`, and `path` names the copy. It delegates through local IPC when desktop Amby holds the
 vault lease. An older desktop refusal stays final with `olderDesktop: true` and
 a compatibility hint.
 
@@ -766,8 +768,10 @@ the system trash cannot take the item, nothing is removed and the command return
 destination and rewritten paths. An interrupted operation resumes before the
 next structural write, through `amby recover`, or when the desktop opens the
 vault. When delegated to the desktop, `amby recover` resumes the structural
-journal. If a path changed during an interruption, recovery keeps the current
-files and the journal and returns `recoveryRequired`. If the desktop connection
+journal. A note edited meanwhile keeps its text and gets the new links in it. If the
+operation had not moved anything yet and cannot run, it is cancelled. If the recorded and
+the current places of a file contradict each other, recovery keeps the files and the
+journal and returns `recoveryRequired`. If the desktop connection
 is lost after dispatch, the CLI returns `desktopRequestInterrupted`. Check the
 vault before repeating the command.
 

@@ -44,6 +44,17 @@ describe("evaluateKeyboardViewport", () => {
     expect(next.shrunk).toBe(true)
   })
 
+  it("keeps the toolbar when the keyboard leaves portrait shorter than its width", () => {
+    const landscape = evaluateKeyboardViewport(
+      { width: 360, baseline: 640 },
+      { width: 640, height: 140 },
+      true,
+    )
+    const back = evaluateKeyboardViewport(landscape, { width: 360, height: 300 }, true)
+    expect(back).toEqual({ width: 360, baseline: 640, shrunk: true })
+    expect(evaluateKeyboardViewport(back, { width: 360, height: 640 }, true).shrunk).toBe(false)
+  })
+
   it("re-learns the height after a split-screen width change without a rotation", () => {
     const next = evaluateKeyboardViewport(
       { baseline: 844, width: 390 },

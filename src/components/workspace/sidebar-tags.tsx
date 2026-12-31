@@ -1,8 +1,10 @@
 "use client"
 
+import { isMobileShell } from "@/lib/platform"
+import { PanelEmpty } from "./panels/panel-empty"
 import { Spinner } from "@/components/ui/primitives"
 import * as React from "react"
-import { ArrowDownUp, Check, ChevronRight, Hash } from "lucide-react"
+import { ArrowDownUp, Check, ChevronRight, Hash, Tag } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import {
@@ -294,6 +296,12 @@ export function SidebarTags({
         <div className="flex flex-1 items-center justify-center">
           <p className="text-xs/[inherit] text-fg-muted">{t("tagsPanel.noAccess")}</p>
         </div>
+      ) : tags.length === 0 && isMobileShell() ? (
+        <PanelEmpty
+          icon={Tag}
+          title={t("mobile.empty.tagsTitle")}
+          hint={t("mobile.empty.tagsHint")}
+        />
       ) : tags.length === 0 ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 px-4 text-center">
           <Hash className="size-8 text-fg-muted" />

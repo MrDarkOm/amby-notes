@@ -36,18 +36,18 @@ import type { ActivityButton, PanelId, Side } from "./panel-registry"
 import type { Preset } from "./presets"
 import type { AiConfig, AiFamily } from "@/lib/ai"
 import { findProvider, type AiModel, type AiSettings } from "./ai/providers"
-import { projectAiConnections, readAiConnections, serializeAiSettings } from "./ai/connections"
-export {
-  AI_PROVIDERS,
-  findProvider,
-  type AiModel,
-  type AiSettings,
-  type ProviderInfo,
-} from "./ai/providers"
+import {
+  NO_AI_CONNECTIONS,
+  projectAiConnections,
+  readAiConnections,
+  serializeAiSettings,
+} from "./ai/connections"
+export { AI_PROVIDERS, findProvider, type AiModel, type AiSettings } from "./ai/providers"
 import i18n, { isLanguageCode, type LanguageCode } from "@/lib/i18n"
 import { isThemeId, migrateThemeId, type ThemeDefinition } from "@/lib/themes"
 import {
   DEFAULT_SHORTCUTS,
+  normalizePluginShortcuts,
   normalizeShortcutBindings,
   type ShortcutBindings,
 } from "./keyboard-shortcuts"
@@ -73,7 +73,7 @@ import {
   type StarterId,
 } from "./starter-presets"
 
-export const WORKSPACES_FILE = "workspaces.json"
+const WORKSPACES_FILE = "workspaces.json"
 export const SETTINGS_FILE = "settings.json"
 /**
  * The AI connections live in a file of their own. A build that predates it keeps reading and
@@ -102,7 +102,7 @@ export function isSettingsChangedError(error: unknown): boolean {
   return ownErrorCode(error) === "settingsChanged"
 }
 
-export function emitSettingsSaveError(fileName: string, error: unknown): void {
+function emitSettingsSaveError(fileName: string, error: unknown): void {
   const safeName = fileName.replace(/[^a-zA-Z0-9._-]/g, "")
   logger.error("settings.save_failed", {
     file: safeName,
@@ -291,21 +291,11 @@ export function modelSupportsTools(model: AiModel): boolean {
   return model.supportsTools !== false
 }
 
-/** No connections until the connections file exists. */
-export const DEFAULT_AI: AiSettings = { models: [], activeModelId: null }
-
-/** A fresh blank model entry (used by the "add model" button). */
-export function blankModel(): AiModel {
-  return {
-    id: crypto.randomUUID(),
-    label: i18n.t("workspace.newModel"),
-    provider: "ollama",
-    model: "llama3.2",
-    baseUrl: "",
-    credentialId: null,
-    apiVersion: "",
-  }
-}
+/**
+ * No connections until the connections file exists. It still carries `connectionSettings`: that is
+ * what the settings screen edits, and only those are saved, so without it nothing could be added.
+ */
+export const DEFAULT_AI: AiSettings = projectAiConnections(NO_AI_CONNECTIONS)
 
 // ── App preferences (the user-facing Settings screen) ───────────────────────
 
@@ -315,7 +305,7 @@ export type ViewModePref = "source" | "live" | "read"
 /** `system`, a bundled id, or an imported portable theme id. */
 export type ThemePref = string
 export type AccentId = "violet" | "sky" | "teal" | "emerald" | "amber" | "rose"
-export type FontScale = "sm" | "md" | "lg"
+type FontScale = "sm" | "md" | "lg"
 export type FontFamily = "system" | "sans" | "serif" | "mono"
 export type Density = "comfortable" | "compact"
 export type Language = LanguageCode
@@ -327,7 +317,7 @@ export const ACCENTS: AccentId[] = ["violet", "sky", "teal", "emerald", "amber",
  *  whose frontmatter sets `amby-pages: true`. */
 export type NotePagesPref = "off" | "always" | "flagged"
 
-export interface EditorPrefs {
+interface EditorPrefs {
   defaultViewMode: ViewModePref
   contentWidth: ContentWidth
   /** Default width of database pages; a page's own choice overrides it. */
@@ -346,7 +336,7 @@ export type { DeleteModePref } from "@/lib/modules/host/panel-types"
 
 export const DELETE_MODES: DeleteModePref[] = ["system", "archive", "permanent"]
 
-export interface FilePrefs {
+interface FilePrefs {
   /** Where deleting a file sends it. `permanent` always asks for confirmation. */
   deleteMode: DeleteModePref
   /** A click on a folder row expands or collapses it instead of opening its card. */
@@ -354,7 +344,7 @@ export interface FilePrefs {
 }
 
 /** The welcome wizard of the first launch and what it chose. */
-export interface OnboardingPrefs {
+interface OnboardingPrefs {
   /** The wizard was finished or skipped; it is not shown again. */
   completed: boolean
   /** The set of modules a new vault starts from. */
@@ -363,26 +353,31 @@ export interface OnboardingPrefs {
   syncOfferPending: boolean
 }
 
-export interface StartupPrefs {
+interface StartupPrefs {
   reopenLastVault: boolean
   restoreSession: boolean
   /** What the phone shows at launch: the note that was open, or the vault's file list. */
   mobileStartView: MobileStartView
 }
 
-export type MobileStartView = "last-note" | "file-list"
+type MobileStartView = "last-note" | "file-list"
 
-export interface UpdatePrefs {
-  /** Check the selected release channel at launch and install a newer signed update. */
+interface UpdatePrefs {
+  /**
+   * Check the selected release channel at launch. The desktop app installs what it finds; the Android
+   * app only says that it is there.
+   */
   autoUpdate: boolean
   /** Release channel used for manual and automatic update checks. */
   channel: UpdateChannelPref
+  /** Android only: an update may be downloaded over a metered network. */
+  mobileData: boolean
 }
 
 export type LogLevelPref = DebugConfig["logLevel"]
-export type DebugPrefs = DebugConfig
+type DebugPrefs = DebugConfig
 
-export const DEFAULT_DEBUG_PREFS: DebugPrefs = {
+const DEFAULT_DEBUG_PREFS: DebugPrefs = {
   enabled: false,
   logLevel: "info",
   logToFile: false,
@@ -422,6 +417,8 @@ export interface AppPreferences {
   fontFamily: FontFamily
   rainbowTree: boolean
   treeGuides: boolean
+  /** The workspace at the foot of the left panel is a flat row under a line, not a framed button. */
+  pinWorkspace: boolean
   /** The file tree follows the open file: its folders open and it is scrolled to. */
   autoRevealFile: boolean
   /** Bookmarks are listed in a block above the file tree (needs the favorites module). */
@@ -449,6 +446,10 @@ export interface AppPreferences {
   docks: DockPreferences
   window: WindowPreferences
   shortcuts: ShortcutBindings
+  /** Shortcuts chosen for plugin commands, by `<pluginId>:<commandId>`. */
+  pluginShortcuts: Record<string, string>
+  /** What plugins keep on this computer (`api.settings`, scope `device`), by plugin ID. */
+  pluginSettings: Record<string, unknown>
 }
 
 export const GLASS_STYLES = ["liquid", "frosted", "clear"] as const
@@ -465,6 +466,7 @@ export const DEFAULT_PREFS: AppPreferences = {
   fontFamily: "system",
   rainbowTree: false,
   treeGuides: true,
+  pinWorkspace: false,
   autoRevealFile: false,
   favoritesInTree: true,
   favoritesPanel: false,
@@ -494,7 +496,7 @@ export const DEFAULT_PREFS: AppPreferences = {
   // A new installation has nothing to be told about; saved settings without it are an older build's.
   whatsNew: { seenVersion: null, previousVersion: null },
   files: { deleteMode: "system", folderClickToggles: false },
-  updates: { autoUpdate: true, channel: "stable" },
+  updates: { autoUpdate: true, channel: "stable", mobileData: false },
   debug: { ...DEFAULT_DEBUG_PREFS },
   docks: { leftPinned: true, rightPinned: true, rightEnabled: true },
   window: {
@@ -505,6 +507,8 @@ export const DEFAULT_PREFS: AppPreferences = {
     maximized: false,
   },
   shortcuts: { ...DEFAULT_SHORTCUTS },
+  pluginShortcuts: {},
+  pluginSettings: {},
 }
 
 function oneOf<T extends string>(v: unknown, allowed: readonly T[], fallback: T): T {
@@ -583,6 +587,7 @@ export function normalizeAppPreferences(
     ),
     rainbowTree: typeof d.rainbowTree === "boolean" ? d.rainbowTree : false,
     treeGuides: typeof d.treeGuides === "boolean" ? d.treeGuides : true,
+    pinWorkspace: d.pinWorkspace === true,
     autoRevealFile: typeof d.autoRevealFile === "boolean" ? d.autoRevealFile : false,
     favoritesInTree: typeof d.favoritesInTree === "boolean" ? d.favoritesInTree : true,
     favoritesPanel: typeof d.favoritesPanel === "boolean" ? d.favoritesPanel : false,
@@ -641,6 +646,7 @@ export function normalizeAppPreferences(
         typeof fi.folderClickToggles === "boolean" ? fi.folderClickToggles : false,
     },
     updates: {
+      mobileData: up.mobileData === true,
       autoUpdate: typeof up.autoUpdate === "boolean" ? up.autoUpdate : true,
       channel: oneOf<UpdateChannelPref>(up.channel, ["stable", "beta", "dev"], "stable"),
     },
@@ -676,6 +682,8 @@ export function normalizeAppPreferences(
       maximized: typeof wi.maximized === "boolean" ? wi.maximized : false,
     },
     shortcuts: normalizeShortcutBindings(d.shortcuts),
+    pluginShortcuts: normalizePluginShortcuts(d.pluginShortcuts),
+    pluginSettings: isRecord(d.pluginSettings) ? d.pluginSettings : {},
   }
 }
 
@@ -1173,6 +1181,19 @@ export function saveWorkspaceConfigPatch({
   })
 }
 
+/** Changes one plugin's object in `moduleSettings` from what the file holds at that moment. */
+export function updateModuleSettings(
+  moduleId: string,
+  change: (current: unknown) => Record<string, unknown>,
+): Promise<void> {
+  return queueWorkspaceUpdate((current) => ({
+    moduleSettings: {
+      ...current.moduleSettings,
+      [moduleId]: change(current.moduleSettings?.[moduleId]),
+    },
+  }))
+}
+
 /** Record the running preset and its switches as part of an explicit preset or module action. */
 export function saveWorkspaceActivePreset(
   activePresetId: string,
@@ -1186,11 +1207,25 @@ export function saveWorkspaceActivePreset(
 
 // ── Per-vault: session.json (requires an open vault) ─────────────────────────
 
+/** Tabs of vault files that are no notes; a note has no kind in the session. */
+type SessionTabKind = "canvas" | "sketch" | "database"
+export interface SessionTab {
+  fileId: string
+  title: string
+  kind?: SessionTabKind
+  pinned?: true
+}
+
+/** A kind this build does not know is left out: the tree then tells what the file is. */
+function knownTabKind({ kind, ...tab }: SessionTab): SessionTab {
+  return kind === "canvas" || kind === "sketch" || kind === "database" ? { ...tab, kind } : tab
+}
+
 /** Session memory restored when a vault re-opens. `viewModes` values are the
  *  editor's DocumentViewMode (kept as string here to avoid a UI-type import). */
 export interface SessionFile {
   schemaVersion: number
-  tabs: { fileId: string; title: string }[]
+  tabs: SessionTab[]
   activeFileId: string
   viewModes: Record<string, string>
   /** Per-page primary layer chosen by the user. */
@@ -1240,7 +1275,7 @@ export async function loadSession(vaultPath: string): Promise<SessionFile> {
   const d = await loadVaultJSON<Partial<SessionFile>>(SESSION_FILE, {}, generation)
   return {
     schemaVersion: typeof d.schemaVersion === "number" ? d.schemaVersion : SESSION_SCHEMA_VERSION,
-    tabs: Array.isArray(d.tabs) ? d.tabs : [],
+    tabs: Array.isArray(d.tabs) ? d.tabs.map(knownTabKind) : [],
     activeFileId: typeof d.activeFileId === "string" ? d.activeFileId : "",
     viewModes: isRecord(d.viewModes) ? d.viewModes : {},
     primaryLayers: isRecord(d.primaryLayers) ? d.primaryLayers : {},

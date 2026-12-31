@@ -1,5 +1,7 @@
 "use client"
 
+import { isMobileShell } from "@/lib/platform"
+import { PanelEmpty } from "./panel-empty"
 import { Spinner } from "@/components/ui/primitives"
 import * as React from "react"
 import { Archive, Eye, MoreHorizontal, RotateCcw, Trash2 } from "lucide-react"
@@ -211,12 +213,19 @@ function ArchiveContents({ vault }: { vault: string }) {
             <Spinner />
           </p>
         ) : entries.length === 0 ? (
-          !error && (
+          !error &&
+          (isMobileShell() ? (
+            <PanelEmpty
+              icon={Archive}
+              title={t("mobile.empty.archiveTitle")}
+              hint={t("mobile.empty.archiveHint")}
+            />
+          ) : (
             <div className="flex flex-col items-center gap-2 py-10 text-center text-fg-muted">
               <Archive className="size-7" />
               <p className="text-xs">{t("historyPanel.archiveEmpty")}</p>
             </div>
-          )
+          ))
         ) : visibleEntries.length === 0 ? (
           <p className="py-10 text-center text-xs text-fg-muted">{t("historyPanel.noResults")}</p>
         ) : (

@@ -61,7 +61,9 @@ fn a_moved_note_with_properties_is_carried_over_and_listed_by_the_database() {
     .unwrap();
     context
         .with_active(|active| {
-            rebuild_database_projection(&active.connection, &active.root).map(|_| ())
+            rebuild_database_projection(&active.connection, &active.root)
+                .map(|_| ())
+                .map_err(String::from)
         })
         .unwrap();
 
@@ -109,7 +111,9 @@ fn a_moved_note_with_properties_is_carried_over_and_listed_by_the_database() {
         ids.push(property.property_id);
         context
             .with_active(|active| {
-                rebuild_database_projection(&active.connection, &active.root).map(|_| ())
+                rebuild_database_projection(&active.connection, &active.root)
+                    .map(|_| ())
+                    .map_err(String::from)
             })
             .unwrap();
     }
@@ -158,6 +162,7 @@ fn a_moved_note_with_properties_is_carried_over_and_listed_by_the_database() {
                 std::slice::from_ref(&note_id),
             )
             .map(|_| ())
+            .map_err(String::from)
         })
         .expect("the incremental projection accepts the batch");
 
@@ -196,6 +201,7 @@ fn a_moved_note_with_properties_is_carried_over_and_listed_by_the_database() {
     context
         .with_active(|active| {
             crate::property_groups::backup_if_any(&active.connection, &active.root, &note_id)
+                .map_err(String::from)
         })
         .expect("a note with no recorded properties has nothing to back up, without an error");
     let _ = fs::remove_dir_all(root);

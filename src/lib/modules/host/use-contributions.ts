@@ -5,6 +5,8 @@ import { moduleHost } from "./module-host"
 import { createStableEditorHostContribution } from "./plugin-contributions"
 import type {
   CreateSectionProvider,
+  DocumentEditorLayer,
+  DocumentEditorProps,
   EditorExtensionContribution,
   EmptyTabSection,
   FilesPanelViewContribution,
@@ -136,6 +138,19 @@ export function useEditorExtensions(): EditorExtensionContribution[] {
     return [stableEditorHostContribution, ...normalized]
     // eslint-disable-next-line react-hooks/exhaustive-deps -- version tracks registry & provider updates
   }, [version])
+}
+
+/** The editor a module contributes for a layer, or null while none is active. */
+export function useDocumentEditor(
+  layer: DocumentEditorLayer,
+): React.ComponentType<DocumentEditorProps> | null {
+  const registry = moduleHost?.documentEditors
+  React.useSyncExternalStore(
+    registry ? (listener) => registry.subscribe(listener) : NOOP_UNSUBSCRIBE,
+    registry ? () => registry.getVersion() : ZERO_SNAPSHOT,
+    ZERO_SNAPSHOT,
+  )
+  return registry?.getComponent(layer) ?? null
 }
 
 export function useHiddenDatabasePropertyIds(databaseId: string | null): Set<string> {

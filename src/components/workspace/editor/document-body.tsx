@@ -2,46 +2,33 @@
 
 import type { EditorFrameProps } from "@/lib/modules/host/editor-types"
 
-import { Button } from "@/components/ui/button"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
-import { Check, EyeOff, FileText, PanelBottom, PanelTop, SquareArrowOutUpRight } from "lucide-react"
 
-import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuSeparator,
-  ContextMenuTrigger,
-} from "@/components/ui/context-menu"
 import type { EditorViewSession } from "./editor-view-session"
+import { REVEAL_ANCHOR_EVENT } from "../anchor-navigation"
+import { isLeavingVault, useVaultStore } from "../use-vault-store"
 import { TiptapEditor } from "../tiptap/TiptapEditor"
 import { StableEditorFrame } from "./stable-editor-frame"
 import { useScrollbarCompensation } from "./use-scrollbar-compensation"
-import { ModuleRequiredFallback } from "./module-required-fallback"
+import { DocumentLayerEditor } from "./document-layer-editor"
+import { useIsModuleFailed } from "@/lib/modules/host/module-host"
+import { ModuleRequiredFallback, PluginRequiredFallback } from "./module-required-fallback"
 
 const LazySourceEditor = React.lazy(() =>
   import("../source-editor").then((m) => ({ default: m.SourceEditor })),
 )
 
-const LazyCanvasEditor = React.lazy(() =>
-  import("../canvas-editor").then((m) => ({ default: m.CanvasEditor })),
-)
-
-const LazySketchEditor = React.lazy(() =>
-  import("../sketch-editor").then((m) => ({ default: m.SketchEditor })),
-)
 import type { EditorHandle } from "../tiptap/constants"
 import type { MarkdownSelection } from "../tiptap/markdown-selection"
-import { KNOWN_ICONS } from "../tree/tree-types"
-import { TreeIcon } from "../tree/tree-icons"
 import type { TreeItem } from "../sidebar-tree"
-import { stripMdExt } from "./document-breadcrumbs-utils"
 import type { RenameOutcome } from "../file-actions/rename-outcome"
 import { DocumentTitle } from "./document-title"
+import { NestedNotesBar } from "./nested-notes-bar"
 import { NotePagesSlotContext } from "./note-pages-context"
 import { DocumentAreaControls } from "./document-area-controls"
 import { useEditorSurfaceProfile } from "./editor-surface-profile"
+import { NoteOutlineRail } from "../outline/note-outline-rail"
 import { countWords } from "./word-count"
 import { LAYER_OPTIONS, type DocumentViewMode, type EditorLayer } from "./use-document-view-mode"
 import { useViewStateStore, isLayerLocked } from "../use-view-state-store"
@@ -112,8 +99,6 @@ export interface DocumentBodyProps {
   scrollPosition?: number
   onScrollPositionChange?: (position: number) => void
   viewSession?: EditorViewSession
-  viewModeMenuOpen: boolean
-  onViewModeMenuOpenChange: (open: boolean) => void
   /** The strip of the notices of the note; it is drawn by the floating bar, peeking out from behind it. */
   notices?: React.ReactNode
   /** Rendered directly below the document title inside the note scroll column. */
@@ -137,7 +122,6 @@ export function DocumentBody({
   onContentClean,
   activeLayer,
   viewMode,
-  onViewModeChange,
   contentWidth,
   onContentWidthChange,
   isLocked,
@@ -177,8 +161,6 @@ export function DocumentBody({
   scrollPosition,
   onScrollPositionChange,
   viewSession,
-  viewModeMenuOpen,
-  onViewModeMenuOpenChange,
   notices,
   afterTitle,
   embedded = false,
@@ -188,6 +170,7 @@ export function DocumentBody({
   const notePagesMode = useSettingsStore((state) => state.prefs.editor.notePages)
   const [notePagesSlot, setNotePagesSlot] = React.useState<HTMLDivElement | null>(null)
   const { t } = useTranslation()
+  const sketchFailed = useIsModuleFailed("amby.excalidraw")
   const scrollRef = React.useRef<HTMLDivElement>(null)
   const contentRef = React.useRef<HTMLDivElement>(null)
   useScrollbarCompensation(scrollRef)
@@ -195,6 +178,8 @@ export function DocumentBody({
     const headings = contentRef.current?.querySelectorAll<HTMLElement>(
       ".ProseMirror h1, .ProseMirror h2, .ProseMirror h3, .ProseMirror h4, .ProseMirror h5, .ProseMirror h6",
     )
+    // Opens a folded section or another page that holds the heading.
+    headings?.[index]?.dispatchEvent(new CustomEvent(REVEAL_ANCHOR_EVENT, { bubbles: true }))
     headings?.[index]?.scrollIntoView({ behavior: "smooth", block: "start" })
   }, [])
   const lastScrollTopRef = React.useRef(scrollPosition ?? 0)
@@ -397,84 +382,29 @@ export function DocumentBody({
   // A canvas or sketch whose draft question was closed without an answer is read only until it is answered.
   const canvasHeld = useHeldDraftGate(canvasLayerPath(docPath), activeLayer === "canvas")
   const sketchHeld = useHeldDraftGate(sketchLayerPath(docPath), activeLayer === "sketch")
-  const canvasLocked = isLayerLocked(lockedFileIds, viewModes, docId, "canvas") || canvasHeld
-  const sketchLocked = isLayerLocked(lockedFileIds, viewModes, docId, "sketch") || sketchHeld
+  // As for the text of the note: what is drawn while another vault is read could not be saved.
+  const leavingVault = useVaultStore(isLeavingVault)
+  const canvasLocked =
+    isLayerLocked(lockedFileIds, viewModes, docId, "canvas") || canvasHeld || leavingVault
+  const sketchLocked =
+    isLayerLocked(lockedFileIds, viewModes, docId, "sketch") || sketchHeld || leavingVault
 
   const activeLayerMeta =
     LAYER_OPTIONS.find((option) => option.id === activeLayer) ?? LAYER_OPTIONS[0]
   const ActiveLayerIcon = activeLayerMeta.icon
 
+  // While the database, canvas or sketch is shown this layer is hidden, and a database can have
+  // thousands of rows: their buttons would only take memory.
   const nestedNotesBar =
-    nestedNotes.length > 0 && nestedNotesPlacement !== "hidden" ? (
-      <div
-        role="group"
-        aria-label={t("docEditor.nestedNotes")}
-        className={
-          nestedNotesPlacement === "bottom"
-            ? "mt-8 border-t border-line pt-4"
-            : "amby-nested-notes-top"
-        }
-      >
-        <div className="flex flex-wrap gap-1.5">
-          {nestedNotes.map((note) => {
-            const icon =
-              note.icon && !KNOWN_ICONS.has(note.icon)
-                ? note.icon
-                : note.type === "canvas"
-                  ? "canvas"
-                  : note.type === "sketch"
-                    ? "sketch"
-                    : note.type === "database"
-                      ? "database"
-                      : "file"
-            return (
-              <ContextMenu key={note.id}>
-                <ContextMenuTrigger asChild>
-                  <Button
-                    variant={null}
-                    size={null}
-                    type="button"
-                    className="amby-nested-note-button max-w-full gap-1.5 justify-start text-xs font-normal"
-                    onClick={() => onOpenItem?.(note.id)}
-                  >
-                    <span className="flex shrink-0" aria-hidden="true">
-                      <TreeIcon icon={icon} className="size-3.5 text-fg-muted" />
-                    </span>
-                    <span className="truncate">{stripMdExt(note.name)}</span>
-                  </Button>
-                </ContextMenuTrigger>
-                <ContextMenuContent className="w-56">
-                  <ContextMenuItem onSelect={() => onOpenItem?.(note.id)}>
-                    <FileText className="mr-2 size-4" />
-                    {t("docEditor.openNestedNote")}
-                  </ContextMenuItem>
-                  <ContextMenuItem onSelect={() => onOpenNestedNoteInNewTab?.(note.id)}>
-                    <SquareArrowOutUpRight className="mr-2 size-4" />
-                    {t("tree.openInNewTab")}
-                  </ContextMenuItem>
-                  <ContextMenuSeparator />
-                  {(["top", "bottom", "hidden"] as const).map((placement) => (
-                    <ContextMenuItem
-                      key={placement}
-                      onSelect={() => onNestedNotesPlacementChange?.(placement)}
-                    >
-                      {placement === "top" ? (
-                        <PanelTop className="mr-2 size-4" />
-                      ) : placement === "bottom" ? (
-                        <PanelBottom className="mr-2 size-4" />
-                      ) : (
-                        <EyeOff className="mr-2 size-4" />
-                      )}
-                      <span className="flex-1">{t(`docEditor.nestedNotes_${placement}`)}</span>
-                      {nestedNotesPlacement === placement && <Check className="size-4" />}
-                    </ContextMenuItem>
-                  ))}
-                </ContextMenuContent>
-              </ContextMenu>
-            )
-          })}
-        </div>
-      </div>
+    activeLayer === "editor" && nestedNotes.length > 0 && nestedNotesPlacement !== "hidden" ? (
+      <NestedNotesBar
+        key={docId}
+        notes={nestedNotes}
+        placement={nestedNotesPlacement}
+        onPlacementChange={onNestedNotesPlacementChange}
+        onOpen={onOpenItem}
+        onOpenInNewTab={onOpenNestedNoteInNewTab}
+      />
     ) : null
 
   const editor =
@@ -499,6 +429,7 @@ export function DocumentBody({
           selection={editorSelection}
           onSelectionChange={onEditorSelectionChange}
           editable={!isLocked}
+          noteId={docId}
         />
       </React.Suspense>
     ) : (
@@ -643,15 +574,15 @@ export function DocumentBody({
           </div>
         </div>
 
+        {profile === "desktop" && !embedded && activeLayer === "editor" && (
+          <NoteOutlineRail noteId={docId} scrollRef={scrollRef} />
+        )}
+
         {/* Floating Area Controls widget (Canvas benchmark style) */}
         {profile === "desktop" && (
           <DocumentAreaControls
             docModified={docModified}
             wordCount={liveWordCount}
-            viewMode={viewMode}
-            onViewModeChange={onViewModeChange}
-            viewModeMenuOpen={viewModeMenuOpen}
-            onViewModeMenuOpenChange={onViewModeMenuOpenChange}
             isLocked={isLocked}
             onToggleLock={onToggleLock}
             onUndo={() => editorRef.current?.undo()}
@@ -707,26 +638,19 @@ export function DocumentBody({
         >
           <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
             {canvasEnabled ? (
-              <React.Suspense
-                fallback={
-                  <div className="flex h-full w-full items-center justify-center">
-                    <Spinner className="[&_svg]:size-6" />
-                  </div>
-                }
-              >
-                <LazyCanvasEditor
-                  key={`${docId}:canvas`}
-                  value={canvasValue ?? CANONICAL_EMPTY_CANVAS}
-                  onChange={(json) => onCanvasChange?.(json)}
-                  onLocalEdit={onContentDirty}
-                  vault={vault ?? null}
-                  notePath={docPath}
-                  onOpenNote={onOpenCanvasNote}
-                  treeItems={treeItems}
-                  isLocked={canvasLocked}
-                  onToggleLock={onToggleLock}
-                />
-              </React.Suspense>
+              <DocumentLayerEditor
+                key={`${docId}:canvas`}
+                layer="canvas"
+                value={canvasValue ?? CANONICAL_EMPTY_CANVAS}
+                onChange={(json) => onCanvasChange?.(json)}
+                onLocalEdit={onContentDirty}
+                vault={vault ?? null}
+                notePath={docPath}
+                onOpenNote={onOpenCanvasNote}
+                treeItems={treeItems}
+                isLocked={canvasLocked}
+                onToggleLock={onToggleLock}
+              />
             ) : (
               <ModuleRequiredFallback
                 moduleId="amby.canvas"
@@ -750,31 +674,25 @@ export function DocumentBody({
           }
         >
           <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
-            {sketchEnabled ? (
-              <React.Suspense
-                fallback={
-                  <div className="flex h-full w-full items-center justify-center">
-                    <Spinner className="[&_svg]:size-6" />
-                  </div>
-                }
-              >
-                <LazySketchEditor
-                  key={`${docId}:sketch`}
-                  value={sketchValue ?? defaultSketchJson()}
-                  onChange={(json) => onSketchChange?.(json)}
-                  onLocalEdit={onContentDirty}
-                  vault={vault ?? null}
-                  notePath={docPath}
-                  isLocked={sketchLocked}
-                  onToggleLock={onToggleLock}
-                  treeItems={treeItems}
-                  onOpenNote={onOpenCanvasNote}
-                />
-              </React.Suspense>
+            {sketchEnabled && !sketchFailed ? (
+              <DocumentLayerEditor
+                key={`${docId}:sketch`}
+                layer="sketch"
+                value={sketchValue ?? defaultSketchJson()}
+                onChange={(json) => onSketchChange?.(json)}
+                onLocalEdit={onContentDirty}
+                vault={vault ?? null}
+                notePath={docPath}
+                isLocked={sketchLocked}
+                onToggleLock={onToggleLock}
+                treeItems={treeItems}
+                onOpenNote={onOpenCanvasNote}
+              />
             ) : (
-              <ModuleRequiredFallback
+              <PluginRequiredFallback
                 moduleId="amby.excalidraw"
-                moduleName="Excalidraw"
+                moduleName={t("settings.modules.excalidraw")}
+                vault={vault ?? null}
                 rawContent={sketchValue ?? defaultSketchJson()}
                 onEnableModule={() => onEnableModule?.("excalidraw")}
               />

@@ -1,6 +1,7 @@
 import * as React from "react"
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react"
 
+import { useResizePreview } from "../use-resize-preview"
 import { beginImagePointerDrag } from "./image-placement"
 import { attachmentKind, localFileKind } from "./attachment-kind"
 import { AttachmentImageView } from "./attachment-view"
@@ -53,57 +54,39 @@ function AmbyImageContent({ node, selected, editor, updateAttributes }: NodeView
         ? parseInt(String(nodeWidth), 10) || null
         : null
 
-  const [resizingWidth, setResizingWidth] = React.useState<number | null>(null)
-  const [isResizing, setIsResizing] = React.useState(false)
+  const { begin, resizing: isResizing } = useResizePreview()
   const imgRef = React.useRef<HTMLImageElement>(null)
-
-  const displayWidth = resizingWidth ?? parsedWidth
+  const badgeRef = React.useRef<HTMLSpanElement>(null)
+  const [startWidth, setStartWidth] = React.useState(0)
 
   const handleResizeStart = (e: React.PointerEvent, handle: "right" | "left") => {
-    if (!editor?.isEditable) return
-    e.preventDefault()
-    e.stopPropagation()
     const img = imgRef.current
-    if (!img) return
-
+    if (!editor?.isEditable || !img || e.button !== 0) return
     const startX = e.clientX
-    const startWidth = img.getBoundingClientRect().width
-    setIsResizing(true)
-    setResizingWidth(startWidth)
-
-    let currentWidth = startWidth
-
-    const onPointerMove = (moveEvent: PointerEvent) => {
-      const deltaX = moveEvent.clientX - startX
-      const factor = align === "center" ? 2 : 1
-      let newWidth: number
-      if (handle === "right") {
-        newWidth = startWidth + deltaX * factor
-      } else {
-        newWidth = startWidth - deltaX * factor
-      }
-      newWidth = Math.max(60, Math.min(1600, Math.round(newWidth)))
-      currentWidth = newWidth
-      setResizingWidth(newWidth)
-    }
-
-    const onPointerUp = () => {
-      window.removeEventListener("pointermove", onPointerMove)
-      window.removeEventListener("pointerup", onPointerUp)
-      setIsResizing(false)
-      setResizingWidth(null)
-      updateAttributes({ width: Math.round(currentWidth) })
-    }
-
-    window.addEventListener("pointermove", onPointerMove)
-    window.addEventListener("pointerup", onPointerUp)
+    const original = img.style.width
+    const width = img.getBoundingClientRect().width
+    const factor = (align === "center" ? 2 : 1) * (handle === "right" ? 1 : -1)
+    const widthAt = (x: number) =>
+      Math.max(60, Math.min(1600, Math.round(width + (x - startX) * factor)))
+    setStartWidth(Math.round(width))
+    begin(e, {
+      axis: "x",
+      preview: (x) => {
+        const value = `${widthAt(x)}px`
+        img.style.width = value
+        if (badgeRef.current) badgeRef.current.textContent = value
+      },
+      restore: () => {
+        img.style.width = original
+      },
+      commit: (x) => updateAttributes({ width: widthAt(x) }),
+    })
   }
 
   const handleResetSize = (e: React.MouseEvent) => {
     if (!editor?.isEditable) return
     e.preventDefault()
     e.stopPropagation()
-    setResizingWidth(null)
     updateAttributes({ width: null, height: null })
   }
 
@@ -122,6 +105,8 @@ function AmbyImageContent({ node, selected, editor, updateAttributes }: NodeView
           key={resolved}
           src={resolved}
           alt={alt}
+          loading="lazy"
+          decoding="async"
           draggable={false}
           onPointerDown={(event) => {
             const wrapper = event.currentTarget.closest(".amby-image-wrap")
@@ -130,7 +115,7 @@ function AmbyImageContent({ node, selected, editor, updateAttributes }: NodeView
             }
           }}
           style={{
-            width: displayWidth ? `${displayWidth}px` : undefined,
+            width: parsedWidth ? `${parsedWidth}px` : undefined,
           }}
           onLoad={(event) => {
             event.currentTarget.classList.remove("is-broken")
@@ -155,8 +140,8 @@ function AmbyImageContent({ node, selected, editor, updateAttributes }: NodeView
               onPointerDown={(e) => handleResizeStart(e, "left")}
               onDoubleClick={handleResetSize}
             />
-            {isResizing && displayWidth && (
-              <span className="amby-image-size-badge">{`${Math.round(displayWidth)}px`}</span>
+            {isResizing && (
+              <span ref={badgeRef} className="amby-image-size-badge">{`${startWidth}px`}</span>
             )}
           </>
         )}

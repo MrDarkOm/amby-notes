@@ -4,7 +4,7 @@ import type { Editor } from "@tiptap/react"
 import { useMobileKeyboardStore } from "../mobile/keyboard-store"
 
 /** A press that moves farther than this is a scroll, not a tap. */
-export const TAP_SLOP = 8
+const TAP_SLOP = 8
 
 function scrollParent(node: HTMLElement | null): HTMLElement | null {
   for (let el = node?.parentElement ?? null; el; el = el.parentElement) {

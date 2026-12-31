@@ -90,7 +90,7 @@ const KEPT_SOURCE_ATTRIBUTES = [
 ]
 
 /** The same content with nothing remembered about how its Markdown was spelled. */
-function asNewBlocks(node: PMNode): PMNode {
+export function asNewBlocks(node: PMNode): PMNode {
   if (node.isText) return node
   const children: PMNode[] = []
   node.forEach((child) => children.push(asNewBlocks(child)))
@@ -138,7 +138,7 @@ function inTableCell(state: EditorState): boolean {
  * a line break would not survive a cell), inline marks are kept, a code block becomes
  * inline code. Pipes are escaped when the cell is written.
  */
-export function flattenToInline(content: Fragment, schema: Schema): Fragment {
+function flattenToInline(content: Fragment, schema: Schema): Fragment {
   const out: PMNode[] = []
   const pushSpace = () => {
     const last = out[out.length - 1]

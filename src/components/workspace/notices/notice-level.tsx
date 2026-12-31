@@ -1,7 +1,7 @@
 import * as React from "react"
 
 import { cn } from "@/lib/utils"
-import { NOTICE_LOOK, noticeCalmClass, noticeFrameClass, type NoticeLevel } from "./notice-look"
+import { NOTICE_CALM_CLASS, NOTICE_LOOK, noticeFrameClass, type NoticeLevel } from "./notice-look"
 
 export type { NoticeLevel } from "./notice-look"
 
@@ -25,7 +25,7 @@ export function NoticeShell({
   ...rest
 }: {
   level: NoticeLevel
-  /** `tinted` fills the frame with the colours of the level; `calm` is an ordinary surface with a stripe; `plain` has no frame. */
+  /** `tinted` fills the frame with the colours of the level; `calm` is an ordinary surface; `plain` has no frame. */
   variant?: "tinted" | "calm" | "plain"
   /** The role is the one of the level unless a line under a form field must be read at once (`alert`). */
   role?: "alert" | "status"
@@ -41,7 +41,7 @@ export function NoticeShell({
         variant === "plain"
           ? undefined
           : variant === "calm"
-            ? noticeCalmClass(level)
+            ? NOTICE_CALM_CLASS
             : noticeFrameClass(level),
         className,
       )}

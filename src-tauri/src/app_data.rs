@@ -34,7 +34,8 @@ use tauri::Manager;
 use crate::frontmatter;
 use crate::lock_util::LockExt;
 use crate::paths;
-use crate::vault_context::VaultContext;
+use crate::storage_error::{StorageError, StorageErrorCode};
+use crate::vault_context::{NoVaultOpen, VaultContext};
 
 /// Root of the global app-data area: `{local_data_dir}/Amby/notes`. Created if missing.
 pub fn app_root(app: &tauri::AppHandle) -> Result<PathBuf, String> {
@@ -42,7 +43,9 @@ pub fn app_root(app: &tauri::AppHandle) -> Result<PathBuf, String> {
 }
 
 /// Resolve the path and its isolation together so callers cannot disagree about the profile.
-pub(crate) fn app_root_with_isolation(app: &tauri::AppHandle) -> Result<(PathBuf, bool), String> {
+pub(crate) fn app_root_with_isolation<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+) -> Result<(PathBuf, bool), String> {
     #[cfg(feature = "native-contract")]
     let override_root = Some(
         app.try_state::<crate::native_contract::NativeAppDataRoot>()
@@ -181,32 +184,35 @@ pub(crate) fn vault_meta_name_allowed(rel: &str) -> bool {
         })
 }
 
-fn refuse_unknown(allowed: bool) -> Result<(), String> {
+fn refuse_unknown(allowed: bool) -> Result<(), StorageError> {
     if allowed {
         Ok(())
     } else {
-        Err("appDataNameNotAllowed".into())
+        Err(StorageError::new(
+            StorageErrorCode::InvalidPath,
+            "appDataNameNotAllowed",
+        ))
     }
 }
 
-fn read_opt(path: &PathBuf) -> Result<Option<String>, String> {
+fn read_opt(path: &PathBuf) -> Result<Option<String>, StorageError> {
     match fs::read_to_string(path) {
         Ok(s) => Ok(Some(s)),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(e.to_string()),
+        Err(error) => Err(StorageError::from_io(&error)),
     }
 }
 
-fn write_all(path: &Path, contents: &str) -> Result<(), String> {
+fn write_all(path: &Path, contents: &str) -> Result<(), StorageError> {
     if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        fs::create_dir_all(parent).map_err(|error| StorageError::from_io(&error))?;
     }
-    frontmatter::atomic_write(path, contents)
+    Ok(frontmatter::atomic_write(path, contents)?)
 }
 
 #[tauri::command]
 #[specta::specta]
-pub fn read_app_data(app: tauri::AppHandle, rel: String) -> Result<Option<String>, String> {
+pub fn read_app_data(app: tauri::AppHandle, rel: String) -> Result<Option<String>, StorageError> {
     refuse_unknown(app_data_name_allowed(&rel))?;
     let path = paths::confine_rel(&app_root(&app)?, &rel)?;
     read_opt(&path)
@@ -214,7 +220,11 @@ pub fn read_app_data(app: tauri::AppHandle, rel: String) -> Result<Option<String
 
 #[tauri::command]
 #[specta::specta]
-pub fn write_app_data(app: tauri::AppHandle, rel: String, contents: String) -> Result<(), String> {
+pub fn write_app_data(
+    app: tauri::AppHandle,
+    rel: String,
+    contents: String,
+) -> Result<(), StorageError> {
     // A renderer may read the development list, but only picker-backed commands can write it.
     refuse_unknown(app_data_name_allowed(&rel) && rel != crate::plugin_development::LIST_FILE)?;
     let guard = lock_app_data_writes()?;
@@ -239,7 +249,7 @@ pub fn compare_write_app_data(
     rel: String,
     expected: Option<String>,
     contents: String,
-) -> Result<bool, String> {
+) -> Result<bool, StorageError> {
     // A renderer may read the development list, but only picker-backed commands can write it.
     refuse_unknown(app_data_name_allowed(&rel) && rel != crate::plugin_development::LIST_FILE)?;
     let guard = lock_app_data_writes()?;
@@ -268,7 +278,7 @@ enum AiFile {
     Connections,
 }
 
-fn ai_file(root: &Path, path: &Path) -> Result<Option<AiFile>, String> {
+fn ai_file(root: &Path, path: &Path) -> Result<Option<AiFile>, StorageError> {
     if path == paths::confine_rel(root, "settings.json")? {
         Ok(Some(AiFile::Settings))
     } else if path == paths::confine_rel(root, crate::ai::connections::CONNECTIONS)? {
@@ -279,7 +289,7 @@ fn ai_file(root: &Path, path: &Path) -> Result<Option<AiFile>, String> {
 }
 
 /// Do not let an older renderer overwrite a migrated or future AI section.
-fn guard_ai_version(path: &Path, next: &str, file: AiFile) -> Result<(), String> {
+fn guard_ai_version(path: &Path, next: &str, file: AiFile) -> Result<(), StorageError> {
     fn version(raw: &str, file: AiFile) -> Option<serde_json::Value> {
         let root: serde_json::Value =
             serde_json::from_str(raw.strip_prefix('\u{feff}').unwrap_or(raw)).ok()?;
@@ -291,7 +301,13 @@ fn guard_ai_version(path: &Path, next: &str, file: AiFile) -> Result<(), String>
     let existing = match fs::read_to_string(path) {
         Ok(raw) => Some(raw),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
-        Err(_) => return Err("settingsUnavailable".into()),
+        Err(error) => {
+            // The name of the failure goes to the log of the interface, so it stays a bare word.
+            return Err(StorageError::new(
+                StorageError::from_io(&error).code,
+                "settingsUnavailable",
+            ));
+        }
     };
     if matches!(file, AiFile::Connections) && version(next, file) != Some(1.into()) {
         // The file is only ever a version 1 section, whether or not it exists yet.
@@ -310,7 +326,7 @@ fn guard_ai_version(path: &Path, next: &str, file: AiFile) -> Result<(), String>
 pub fn read_vault_meta(
     context: tauri::State<VaultContext>,
     rel: String,
-) -> Result<Option<String>, String> {
+) -> Result<Option<String>, StorageError> {
     refuse_unknown(vault_meta_name_allowed(&rel))?;
     let path = paths::confine_rel(&vault_meta_root(&context)?, &rel)?;
     read_opt(&path)
@@ -324,7 +340,7 @@ pub fn write_vault_meta(
     rel: String,
     contents: String,
     expected_generation: Option<u64>,
-) -> Result<(), String> {
+) -> Result<(), StorageError> {
     write_vault_meta_under_gate(
         &context.mutation_gate,
         || vault_meta_root(&context),
@@ -344,7 +360,7 @@ pub fn compare_write_workspace_config(
     expected: Option<String>,
     contents: String,
     expected_generation: Option<u64>,
-) -> Result<bool, String> {
+) -> Result<bool, StorageError> {
     let _guard = context.mutation_gate.lock_or_recover();
     refuse_stale_generation(|| context.generation(), expected_generation)?;
     let root = context.root()?;
@@ -363,7 +379,7 @@ pub fn compare_write_workspace_config(
     } else {
         watcher.self_writes.cancel_prepared_write(&own_write);
     }
-    result.map_err(str::to_owned)
+    result.map_err(StorageError::from)
 }
 
 #[tauri::command]
@@ -372,7 +388,7 @@ pub fn delete_vault_meta(
     context: tauri::State<VaultContext>,
     rel: String,
     expected_generation: Option<u64>,
-) -> Result<(), String> {
+) -> Result<(), StorageError> {
     delete_vault_meta_under_gate(
         &context.mutation_gate,
         || vault_meta_root(&context),
@@ -387,9 +403,9 @@ pub fn delete_vault_meta(
 /// `None` is for a caller that does not know the vault generation; deletion
 /// never accepts it.
 fn refuse_stale_generation(
-    current: impl FnOnce() -> Result<u64, String>,
+    current: impl FnOnce() -> Result<u64, NoVaultOpen>,
     expected: Option<u64>,
-) -> Result<(), String> {
+) -> Result<(), StorageError> {
     match expected {
         Some(expected) if current()? != expected => Err("vaultGenerationConflict".into()),
         _ => Ok(()),
@@ -401,12 +417,12 @@ fn refuse_stale_generation(
 fn write_vault_meta_under_gate(
     gate: &Mutex<()>,
     root: impl FnOnce() -> Result<PathBuf, String>,
-    current_generation: impl FnOnce() -> Result<u64, String>,
+    current_generation: impl FnOnce() -> Result<u64, NoVaultOpen>,
     expected_generation: Option<u64>,
     rel: &str,
     contents: &str,
     watcher: Option<&crate::watcher::WatcherState>,
-) -> Result<(), String> {
+) -> Result<(), StorageError> {
     refuse_unknown(vault_meta_name_allowed(rel))?;
     let _guard = gate.lock_or_recover();
     refuse_stale_generation(current_generation, expected_generation)?;
@@ -430,10 +446,10 @@ fn write_vault_meta_under_gate(
 fn delete_vault_meta_under_gate(
     gate: &Mutex<()>,
     root: impl FnOnce() -> Result<PathBuf, String>,
-    current_generation: impl FnOnce() -> Result<u64, String>,
+    current_generation: impl FnOnce() -> Result<u64, NoVaultOpen>,
     expected_generation: Option<u64>,
     rel: &str,
-) -> Result<(), String> {
+) -> Result<(), StorageError> {
     refuse_unknown(vault_meta_name_allowed(rel))?;
     let expected_generation = expected_generation.ok_or("vaultGenerationConflict")?;
     let _guard = gate.lock_or_recover();
@@ -442,7 +458,7 @@ fn delete_vault_meta_under_gate(
     match fs::remove_file(&path) {
         Ok(()) => Ok(()),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(e) => Err(e.to_string()),
+        Err(error) => Err(StorageError::from_io(&error)),
     }
 }
 
@@ -602,11 +618,12 @@ mod tests {
                 "PLUGIN_COMMUNITY_REGISTRY_CACHE_FILE",
             ),
         ] {
-            let prefix = format!("export const {constant} = \"");
+            let prefix = format!("const {constant} = \"");
             let file = source
                 .lines()
                 .find_map(|line| {
-                    line.strip_prefix(&prefix)?
+                    line.trim_start_matches("export ")
+                        .strip_prefix(&prefix)?
                         .split_once('"')
                         .map(|(file, _)| file)
                 })
@@ -731,7 +748,7 @@ mod tests {
                 None,
             );
             if generation.is_some() {
-                assert_eq!(result.unwrap_err(), "vaultGenerationConflict");
+                assert_eq!(result.unwrap_err().detail, "vaultGenerationConflict");
                 assert!(!root.join(backup).exists());
             } else {
                 result.unwrap();
@@ -746,7 +763,7 @@ mod tests {
                 "session.json",
             )
             .unwrap_err();
-            assert_eq!(err, "vaultGenerationConflict");
+            assert_eq!(err.detail, "vaultGenerationConflict");
             assert_eq!(
                 fs::read_to_string(root.join("session.json")).unwrap(),
                 "old"
@@ -838,5 +855,33 @@ mod tests {
             "migrations/preset-own-v1/other.json"
         ));
         assert!(!vault_meta_name_allowed("migrations/../workspace.json"));
+    }
+
+    #[test]
+    fn a_name_that_is_not_kept_and_an_unreadable_file_are_told_apart() {
+        let refused = refuse_unknown(app_data_name_allowed("../secret.json")).unwrap_err();
+        assert_eq!(refused.code, StorageErrorCode::InvalidPath);
+        assert_eq!(refused.detail, "appDataNameNotAllowed");
+
+        let folder = std::env::temp_dir().join(format!("amby-settings-{}", ulid::Ulid::generate()));
+        fs::create_dir_all(&folder).unwrap();
+        // A folder in the place of the file is a failure, not a missing setting.
+        assert!(read_opt(&folder).is_err());
+        assert_eq!(read_opt(&folder.join("settings.json")).unwrap(), None);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let locked = folder.join("settings.json");
+            fs::write(&locked, "{}").unwrap();
+            fs::set_permissions(&locked, fs::Permissions::from_mode(0o000)).unwrap();
+            // Root reads everything, so there is nothing to refuse.
+            if fs::read(&locked).is_err() {
+                assert_eq!(
+                    read_opt(&locked).unwrap_err().code,
+                    StorageErrorCode::PermissionDenied
+                );
+            }
+        }
+        fs::remove_dir_all(folder).unwrap();
     }
 }

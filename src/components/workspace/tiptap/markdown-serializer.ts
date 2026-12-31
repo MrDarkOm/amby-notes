@@ -9,6 +9,7 @@ import {
   writeInnerEmphasis,
   type InnerEmphasis,
 } from "./constants"
+import { lowerUnknownContent } from "./markdown-unknown-content"
 import { COLUMN_OPEN, COLUMNS_CLOSE, COLUMNS_OPEN } from "./markdown-block-plugins"
 import { editorSchema } from "./schema"
 
@@ -590,6 +591,9 @@ function separateEmphasis(out: string, from: number, markers: EmphasisMarker[]):
   return out
 }
 
+// Marks without a Markdown form of their own; they are written as HTML.
+const HTML_MARKS = new Set(["ambyTextStyle", "ambyUnderline"])
+
 const markSerializers: Record<string, MarkSerializerSpec> = {
   highlight: { open: "==", close: "==", mixable: true, expelEnclosingWhitespace: true },
   bold: emphasisSerializer("**"),
@@ -609,6 +613,12 @@ const markSerializers: Record<string, MarkSerializerSpec> = {
       ")",
     mixable: true,
   },
+}
+
+/** The nodes and marks this serializer can write. */
+export const serializerNames = {
+  nodes: Object.keys(nodeSerializers),
+  marks: [...Object.keys(markSerializers), ...HTML_MARKS],
 }
 
 const SerializerStateCtor = MarkdownSerializerState as unknown as new (
@@ -706,9 +716,6 @@ function buildStyledHtml(
   }
   return inner
 }
-
-// Marks without a Markdown form of their own; they are written as HTML.
-const HTML_MARKS = new Set(["ambyTextStyle", "ambyUnderline"])
 
 const NESTABLE_MARKS = new Set(["highlight", "bold", "italic", "strike"])
 
@@ -822,7 +829,7 @@ export function transformForSerialization(node: PMNode): PMNode {
 
 /** The whole document in the editor's own form, ignoring the source text of its blocks. */
 export function docToNormalizedMarkdown(doc: PMNode): string {
-  return serializeFragment(transformForSerialization(doc))
+  return serializeFragment(transformForSerialization(lowerUnknownContent(doc)))
 }
 
 // ProseMirror documents represent neither a document's terminal line-breaks

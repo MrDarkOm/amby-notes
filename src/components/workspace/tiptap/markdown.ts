@@ -9,12 +9,8 @@ import { markdownMeaning } from "./markdown-meaning"
 import { docToNormalizedMarkdown } from "./markdown-serializer"
 
 export { editorSchema } from "./schema"
-export { composeMarkdown, type ComposedMarkdown } from "./markdown-block-source"
-export {
-  restoreSourceFormatting,
-  type LiveAdmissionRefusal,
-  type RoundTripCheck,
-} from "./markdown-compatibility"
+export { composeMarkdown } from "./markdown-block-source"
+export { restoreSourceFormatting, type RoundTripCheck } from "./markdown-compatibility"
 export { markdownToSafeReadonlyHtml, type SafeReadonlyHtml } from "./markdown-readonly"
 export { docToNormalizedMarkdown } from "./markdown-serializer"
 

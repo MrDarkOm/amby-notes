@@ -16,8 +16,8 @@ use amby_sync_proto::PART_SIZE;
 
 use super::spaces::{owned_space, recheck};
 use super::util::{
-    authenticate, field_hex, field_u64, hex, json_response, read_json, read_limited, unhex_array,
-    ApiError, ApiResult, ReadError,
+    authenticate, field_hex, field_u64, hex, json_response, read_json, read_limited_counted,
+    unhex_array, ApiError, ApiResult, ReadError,
 };
 use super::{split, Params};
 use crate::state::AppState;
@@ -248,18 +248,23 @@ pub(crate) async fn put_part(
     } else {
         row.size - number * PART_SIZE
     };
-    let data = read_limited(
+    let data = read_limited_counted(
+        &state,
+        &parts,
         body,
         usize::try_from(PART_SIZE).unwrap_or(usize::MAX),
-        std::time::Duration::from_secs(state.config.body_timeout_secs),
     )
     .await
     .map_err(|error| match error {
         ReadError::TooLarge => bad_part(),
         ReadError::TimedOut => super::util::body_timed_out(),
-        ReadError::Broken | ReadError::Busy => {
-            ApiError::bad_request("the request body could not be read")
-        }
+        ReadError::Busy => ApiError::new(
+            StatusCode::SERVICE_UNAVAILABLE,
+            code::SERVER_BUSY,
+            "the server is busy; try again shortly",
+        )
+        .with_retry_after(5),
+        ReadError::Broken => ApiError::bad_request("the request body could not be read"),
     })?;
     if data.len() as u64 != expected {
         return Err(bad_part());

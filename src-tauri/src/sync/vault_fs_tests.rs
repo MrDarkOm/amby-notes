@@ -514,6 +514,42 @@ fn the_write_of_the_engine_is_seen_by_the_watcher_as_an_external_change() {
 
 // ----- folders, renames, the trash -----
 
+#[cfg(any(target_os = "macos", windows))]
+#[test]
+fn create_dir_updates_case_only_directory_spelling() {
+    let vault = Vault::new();
+    let mut fs = vault.fs();
+    fs.create_dir("Foo").unwrap();
+    fs.create_dir("foo").unwrap();
+    let names: Vec<String> = std::fs::read_dir(&vault.root)
+        .unwrap()
+        .flatten()
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .filter(|name| name != ".amby")
+        .collect();
+    assert_eq!(names, vec!["foo".to_string()]);
+}
+
+#[cfg(any(target_os = "macos", windows))]
+#[test]
+fn a_folder_with_files_is_renamed_by_case_only() {
+    let vault = Vault::new();
+    let mut fs = vault.fs();
+    fs.create_dir("Top/Foo").unwrap();
+    vault.put("Top/Foo/a.md", b"x");
+    fs.rename("Top/Foo", "Top/foo").unwrap();
+    let names: Vec<String> = std::fs::read_dir(vault.root.join("Top"))
+        .unwrap()
+        .flatten()
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(names, vec!["foo".to_string()]);
+    assert_eq!(
+        std::fs::read(vault.root.join("Top/foo/a.md")).unwrap(),
+        b"x"
+    );
+}
+
 #[test]
 fn a_folder_is_made_with_its_parents_and_may_exist() {
     let vault = Vault::new();
@@ -750,6 +786,20 @@ fn every_kind_of_multi_file_journal_counts() {
 }
 
 #[test]
+fn a_companion_file_of_a_finished_journal_is_not_a_journal() {
+    // macOS keeps file attributes in `._<name>` on a disk without them (exFAT, FAT).
+    let vault = Vault::new();
+    journal(&vault, "database_relations", "op1", "completed");
+    for folder in ["recovery/database_relations", "migrations"] {
+        vault.put(
+            &format!(".amby/{folder}/._op1.json"),
+            b"\x00\x05\x16\x07\x00\x02\x00\x00Mac OS X        ",
+        );
+    }
+    assert!(!pending_journals(&vault.root));
+}
+
+#[test]
 fn a_journal_that_cannot_be_read_holds_outgoing_changes_back() {
     // Safe side: a half-done operation must not leave the computer
     let vault = Vault::new();
@@ -973,6 +1023,45 @@ fn a_publish_of_a_new_file_is_refused_when_one_appeared() {
 }
 
 #[test]
+fn a_save_of_another_program_at_the_replacement_stays_and_sync_is_refused() {
+    let vault = Vault::new();
+    let note = vault.put("a.md", b"as the decision saw it");
+    let mut fs = vault.fs();
+    let mut staged = fs.begin_write("a.md").unwrap();
+    staged.write(b"from the server").unwrap();
+    let outside = note.clone();
+    amby_core::atomic_fs::before_replacing(&note, move || {
+        fs::write(outside, b"saved by another program").unwrap();
+    });
+    let result = staged.publish(
+        Some(SnapshotReason::SyncOverwrite),
+        ExpectedLocal::Hash(amby_sync_core::crypto::primitives::blake3_hash(
+            b"as the decision saw it",
+        )),
+    );
+    assert!(matches!(result, Err(FsError::Changed(_))), "{result:?}");
+    assert_eq!(vault.read("a.md").unwrap(), b"saved by another program");
+    assert!(vault.temp_files().is_empty());
+}
+
+#[test]
+fn a_file_another_program_makes_at_the_publication_stays_and_sync_is_refused() {
+    let vault = Vault::new();
+    let mut fs = vault.fs();
+    let mut staged = fs.begin_write("n.md").unwrap();
+    staged.write(b"from the server").unwrap();
+    let note = vault.root.join("n.md");
+    let outside = note.clone();
+    amby_core::atomic_fs::before_replacing(&note, move || {
+        fs::write(outside, b"made by another program").unwrap();
+    });
+    let result = staged.publish(None, ExpectedLocal::Absent);
+    assert!(matches!(result, Err(FsError::Changed(_))), "{result:?}");
+    assert_eq!(vault.read("n.md").unwrap(), b"made by another program");
+    assert!(vault.temp_files().is_empty());
+}
+
+#[test]
 fn a_publish_over_the_expected_file_goes_through() {
     let vault = Vault::new();
     vault.put("a.md", b"old");
@@ -1043,4 +1132,158 @@ fn recovered_staging_files_are_never_listed_or_synchronised() {
     ] {
         assert!(is_excluded_path(path), "{path} must be excluded");
     }
+}
+
+#[test]
+fn create_dir_renames_ancestor_segments_of_nested_folders() {
+    let vault = Vault::new();
+    let mut local = vault.fs();
+    if !local.name_rules().case_insensitive {
+        return;
+    }
+    fs::create_dir_all(vault.root.join("A/B")).unwrap();
+    local.create_dir("a/B").unwrap();
+    let top: Vec<_> = fs::read_dir(&vault.root)
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|name| name != ".amby")
+        .collect();
+    assert_eq!(top, vec!["a"]);
+    let inner: Vec<_> = fs::read_dir(vault.root.join("a"))
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(inner, vec!["B"]);
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn create_dir_renames_nfd_entry_to_nfc_case() {
+    use unicode_normalization::UnicodeNormalization;
+    let vault = Vault::new();
+    let mut local = vault.fs();
+    if !local.name_rules().case_insensitive {
+        return;
+    }
+    fs::create_dir_all(vault.root.join("E\u{0301}")).unwrap();
+    local.create_dir("\u{00e9}").unwrap();
+    let top: Vec<_> = fs::read_dir(&vault.root)
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().nfc().collect::<String>())
+        .filter(|name| name != ".amby")
+        .collect();
+    assert_eq!(top, vec!["\u{00e9}"]);
+}
+
+#[test]
+fn create_dir_renames_ancestor_when_leaf_does_not_exist() {
+    let vault = Vault::new();
+    let mut local = vault.fs();
+    if !local.name_rules().case_insensitive {
+        return;
+    }
+    fs::create_dir_all(vault.root.join("A")).unwrap();
+    local.create_dir("a/new_sub").unwrap();
+    let top: Vec<_> = fs::read_dir(&vault.root)
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|name| name != ".amby")
+        .collect();
+    assert_eq!(top, vec!["a"]);
+    assert!(vault.root.join("a/new_sub").is_dir());
+}
+
+#[test]
+fn rename_from_root_fixes_existing_ancestor_casing() {
+    let vault = Vault::new();
+    let mut local = vault.fs();
+    if !local.name_rules().case_insensitive {
+        return;
+    }
+    fs::create_dir_all(vault.root.join("Foo")).unwrap();
+    vault.put("root.md", b"hello");
+    local.rename("root.md", "foo/root.md").unwrap();
+    let top: Vec<_> = fs::read_dir(&vault.root)
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|name| name != ".amby")
+        .collect();
+    assert_eq!(top, vec!["foo"]);
+    assert!(vault.root.join("foo/root.md").is_file());
+}
+
+#[test]
+fn detect_case_insensitive_does_not_probe_parent_of_root() {
+    let vault = Vault::new();
+    // Place a sibling with flipped case next to vault.root. If detect_case_insensitive probed
+    // root.parent(), it would inspect that sibling / parent volume instead of vault.root.
+    // On a case-insensitive volume, an empty vault (no ASCII entry) falls back to platform cfg;
+    // with a real ASCII entry inside root, it probes inside root directly.
+    let dir_name = vault
+        .root
+        .file_name()
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .to_string();
+    let parent = vault.root.parent().unwrap().to_path_buf();
+    let flipped = super::vault_fs::flip_ascii_case(&dir_name);
+    if let Some(flipped_name) = flipped {
+        let _ = fs::create_dir_all(parent.join(&flipped_name));
+    }
+    // Vault with `.amby` inside should match its own volume's behavior without using parent.
+    assert_eq!(
+        super::vault_fs::detect_case_insensitive(&vault.root),
+        cfg!(any(target_os = "macos", windows))
+    );
+}
+
+#[test]
+fn publish_updates_case_only_parent_directory_spelling() {
+    let vault = Vault::new();
+    let mut local = vault.fs();
+    if !local.name_rules().case_insensitive {
+        return;
+    }
+    fs::create_dir_all(vault.root.join("Foo")).unwrap();
+    let mut staged = local.begin_write("foo/note.md").unwrap();
+    staged.write(b"hello").unwrap();
+    staged.publish(None, ExpectedLocal::Absent).unwrap();
+    let top: Vec<_> = fs::read_dir(&vault.root)
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|name| name != ".amby")
+        .collect();
+    assert_eq!(top, vec!["foo"]);
+    assert_eq!(fs::read(vault.root.join("foo/note.md")).unwrap(), b"hello");
+}
+
+#[test]
+fn publish_updates_case_only_ancestor_when_creating_nested_subdir() {
+    let vault = Vault::new();
+    let mut local = vault.fs();
+    if !local.name_rules().case_insensitive {
+        return;
+    }
+    fs::create_dir_all(vault.root.join("A")).unwrap();
+    let mut staged = local.begin_write("a/new_sub/note.md").unwrap();
+    staged.write(b"nested").unwrap();
+    staged.publish(None, ExpectedLocal::Absent).unwrap();
+    let top: Vec<_> = fs::read_dir(&vault.root)
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|name| name != ".amby")
+        .collect();
+    assert_eq!(top, vec!["a"]);
+    assert_eq!(
+        fs::read(vault.root.join("a/new_sub/note.md")).unwrap(),
+        b"nested"
+    );
 }

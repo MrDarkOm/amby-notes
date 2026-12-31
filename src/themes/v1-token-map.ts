@@ -1,6 +1,6 @@
 /**
- * Exhaustive v1 -> v2 token migration map for Stage 3 (codemod) and Stage 4
- * (portable theme format 1 -> format 2 converter).
+ * Exhaustive v1 -> v2 token map, used by the portable theme format 1 -> format 2
+ * converter.
  *
  * Every custom property currently defined under `src/themes/tokens/` has an
  * explicit entry here so nothing is renamed, merged, or dropped silently.
@@ -11,9 +11,9 @@ export type TokenTier = "primitive" | "semantic" | "component" | "layout"
 export type TokenKind =
   "color" | "length" | "shadow" | "font-family" | "duration" | "easing" | "number"
 
-export type V1TokenAction = "rename" | "merge" | "keep" | "drop"
+type V1TokenAction = "rename" | "merge" | "keep" | "drop"
 
-export type V1ValueFormat = "hsl-triplet" | "color" | "other"
+type V1ValueFormat = "hsl-triplet" | "color" | "other"
 
 export interface V1TokenMapEntry {
   /** Target v2 custom property name, or `null` when dropped. */
@@ -1193,56 +1193,3 @@ export const V1_TOKEN_MAP = {
 } as const satisfies Record<string, V1TokenMapEntry>
 
 export type V1TokenName = keyof typeof V1_TOKEN_MAP
-
-/**
- * Maps every shadcn utility colour stem bridged in `packages/plugin-api/theme.css`
- * (e.g. `bg-muted` -> `bg-surface-sunken`, `text-muted-foreground` -> `text-fg-muted`)
- * to its new flat `--color-*` utility stem.
- */
-export const V1_UTILITY_COLOR_MAP: Readonly<Record<string, string>> = {
-  background: "surface",
-  foreground: "fg",
-  card: "surface-raised",
-  "card-foreground": "fg",
-  popover: "surface-overlay",
-  "popover-foreground": "fg",
-  primary: "accent",
-  "primary-foreground": "fg-on-accent",
-  secondary: "surface-sunken",
-  "secondary-foreground": "fg",
-  muted: "surface-sunken",
-  "muted-foreground": "fg-muted",
-  accent: "surface-hover",
-  "accent-foreground": "fg",
-  destructive: "danger",
-  "destructive-foreground": "fg-on-danger",
-  border: "line",
-  input: "line-strong",
-  ring: "focus",
-}
-
-/**
- * Tailwind 4 arbitrary-var shorthand utilities that should collapse directly
- * to native v2 colour utilities during the codemod (e.g. `bg-(--notice-danger-bg)`
- * -> `bg-danger-soft`, `bg-(--note-surface)` -> `bg-editor-bg`).
- */
-export const V1_ARBITRARY_VAR_UTILITY_MAP: Readonly<Record<string, string>> = {
-  "--notice-danger-bg": "danger-soft",
-  "--notice-danger-fg": "danger-fg",
-  "--notice-danger-border": "danger-line",
-  "--notice-decision-bg": "decision-soft",
-  "--notice-decision-fg": "decision-fg",
-  "--notice-decision-border": "decision-line",
-  "--notice-warning-bg": "warning-soft",
-  "--notice-warning-fg": "warning-fg",
-  "--notice-warning-border": "warning-line",
-  "--notice-info-bg": "info-soft",
-  "--notice-info-fg": "info-fg",
-  "--notice-info-border": "info-line",
-  "--notice-success-bg": "success-soft",
-  "--notice-success-fg": "success-fg",
-  "--notice-success-border": "success-line",
-  "--note-surface": "editor-bg",
-  "--panel-bg": "panel-bg",
-  "--menu-bg": "menu-bg",
-}

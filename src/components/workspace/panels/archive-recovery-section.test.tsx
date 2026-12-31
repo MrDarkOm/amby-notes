@@ -11,6 +11,7 @@ import {
 } from "@/lib/storage"
 import { useAppNoticesStore } from "../notices/use-app-notices-store"
 import { ArchiveRecoverySection } from "./archive-recovery-section"
+import { recoveryHoldOf, resetRecoveryHold } from "../database/recovery-hold"
 
 vi.mock("@/lib/storage", () => ({
   listRecoveryIssues: vi.fn(),
@@ -27,6 +28,7 @@ const issue = (over: Partial<RecoveryIssue>): RecoveryIssue => {
     operation: "relationValue",
     unreadable: false,
     databases: ["Books", "People"],
+    databaseIds: ["books", "people"],
     allDatabases: false,
     location,
     savedAtMs: Date.UTC(2026, 11, 1, 10, 30),
@@ -38,6 +40,7 @@ const unreadable = issue({
   operation: "relationProperty",
   unreadable: true,
   databases: [],
+  databaseIds: [],
   allDatabases: true,
 })
 const aside = issue({
@@ -45,6 +48,7 @@ const aside = issue({
   kind: "setAside",
   operation: "values",
   databases: [],
+  databaseIds: [],
 })
 const show = (query = "") => render(<ArchiveRecoverySection vault="/vault" query={query} />)
 
@@ -133,5 +137,15 @@ describe("ArchiveRecoverySection", () => {
     vi.mocked(listRecoveryIssues).mockRejectedValue(new Error("x"))
     show()
     expect((await screen.findByRole("alert")).textContent).toContain("Could not check")
+  })
+
+  it("releases the databases it held as soon as a retry leaves nothing, without a restart", async () => {
+    resetRecoveryHold()
+    vi.mocked(retryRecovery).mockResolvedValue([])
+    show()
+    await screen.findAllByTestId("archive-recovery-row")
+    expect(recoveryHoldOf("books")).not.toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }))
+    await waitFor(() => expect(recoveryHoldOf("books")).toBeNull())
   })
 })

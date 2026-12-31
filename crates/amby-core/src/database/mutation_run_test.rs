@@ -2,6 +2,7 @@
 //! notification) and the warnings it produces. The command bodies are covered by the tests of the
 //! operations they call; these pin what only the sequence decides.
 
+use crate::database::failure::Refusal;
 use crate::database::model::{DatabaseError, ProjectionVersion};
 use crate::database::mutation_run::{
     run_database_exclusive, run_database_mutation, run_database_read, ProjectionOutcome,
@@ -180,8 +181,8 @@ fn a_published_refresh_sets_the_runtime_version_and_a_failed_one_leaves_it_and_w
             scope.rebuild_or_warn(&mut warnings);
             assert!(scope.state().projection.is_some());
             let published = scope.state().projection;
-            let failed = scope.publish(Err("boom".to_owned()));
-            assert_eq!(failed, ProjectionOutcome::Failed("boom".to_owned()));
+            let failed = scope.publish(Err(Refusal::storage("boom")));
+            assert_eq!(failed, ProjectionOutcome::Failed(Refusal::storage("boom")));
             assert_eq!(scope.state().projection, published);
             Ok(())
         },

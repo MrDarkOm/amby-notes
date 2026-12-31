@@ -17,7 +17,7 @@ describe("Settings → About", () => {
   it("shows the version, the license with its source, and the bundled open licenses", async () => {
     render(<AboutSettings />)
     expect((await screen.findByTestId("about-version")).textContent).toBe("0.1.9")
-    expect(screen.getByText(/GNU AGPL-3.0/)).toBeTruthy()
+    expect(screen.getByRole("img", { name: /GNU AGPL-3.0/ })).toBeTruthy()
     fireEvent.click(screen.getByRole("button", { name: "Исходный код" }))
     expect(openWeb).toHaveBeenCalledWith("https://github.com/MrDarkOm/amby-notes")
     const licenses = screen.getByTestId("emoji-licenses")

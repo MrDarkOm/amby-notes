@@ -124,18 +124,6 @@ export const BLOCK_TEXT_COLORS: ReadonlyArray<{ id: string; color: string | null
   { id: "clear", color: null },
 ]
 
-export const THEME_PREVIEW_FALLBACK = {
-  dark: { background: "#09090b", surface: "#18181b", border: "#3f3f46" },
-  light: { background: "#f8fafc", surface: "#ffffff", border: "#d4d4d8" },
-} as const
-
-export const CANVAS_UI_COLORS = {
-  fallbackAccent: "#52525b",
-  backgroundDots: "#3f3f46",
-  minimapMask: "rgba(0,0,0,0.6)",
-  minimapNode: "#52525b",
-} as const
-
 export const CANVAS_UI_THEME_COLORS = {
   dark: {
     backgroundDots: "#3f3f46",
@@ -160,23 +148,6 @@ export const OBSIDIAN_CANVAS_PRESET_COLORS: Record<string, string> = {
   "5": "#00bfbc",
   "6": "#7852ee",
 }
-
-export const SKETCH_UI_CARD_COLORS = {
-  dark: {
-    textCardStroke: "#ffffff",
-    textCardBackground: "#1e1e1e",
-    noteCardStroke: "#ffffff",
-    noteCardBackground: "#121212",
-  },
-  light: {
-    textCardStroke: "#1e1e1e",
-    textCardBackground: "#ffffff",
-    noteCardStroke: "#1e1e1e",
-    noteCardBackground: "#ffffff",
-  },
-} as const
-
-export const EXCALIDRAW_DEFAULT_BG = "#ffffff"
 
 /** Colors offered for Select, Multi-select and Status options; the stored value is the hex. */
 export const DATABASE_OPTION_COLORS = [

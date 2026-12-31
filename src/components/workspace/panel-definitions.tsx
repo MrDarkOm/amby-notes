@@ -124,6 +124,13 @@ export function findPanelDef(panelId: PanelId | string): PanelDef | undefined {
   )
 }
 
+/** The name of a dock button: a plugin names its panel itself. */
+export function buttonLabel(definition: ButtonDef, t: (key: string) => string): string {
+  return definition.kind === "view" && definition.title
+    ? definition.title()
+    : t(definition.labelKey)
+}
+
 export function findButtonDef(defId: string): ButtonDef | undefined {
   return (
     findPanelDef(defId) ??
@@ -135,8 +142,8 @@ export function findButtonDef(defId: string): ButtonDef | undefined {
 export const PERSISTENT_ACTION_BUTTONS: ActivityButton[] = [
   { defId: "refresh", side: "left", order: 1 },
   { defId: "presets", side: "left", order: 3 },
-  { defId: "help", side: "left", order: 4 },
-  { defId: "notices", side: "left", order: 4.5 },
+  { defId: "help", side: "right", order: 4 },
+  { defId: "notices", side: "right", order: 4.5 },
   { defId: "settings", side: "left", order: 5 },
 ]
 

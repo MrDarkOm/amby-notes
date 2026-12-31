@@ -14,10 +14,9 @@ import { useTabsStore } from "../use-tabs-store"
 import { useVaultStore } from "../use-vault-store"
 import { FolderView } from "../folder-view"
 import type { TreeItem } from "../sidebar-tree"
-import {
-  CreativePluginRequiredFallback,
-  ModuleRequiredFallback,
-} from "../editor/module-required-fallback"
+import { PluginRequiredFallback, ModuleRequiredFallback } from "../editor/module-required-fallback"
+import { isPluginScopedId } from "@/lib/modules/host/plugin-ids"
+import { PluginTabUnavailable } from "../plugins/plugin-tab-unavailable"
 import { MobileFilesStart } from "../mobile/mobile-files-start"
 import { GraphTabView, LazyEditorFallback, SurfaceSuspense } from "./lazy-surfaces"
 
@@ -205,11 +204,15 @@ export function SinglePaneContent({
     )
   }
 
+  if (activeTab && isPluginScopedId(activeTab.kind)) return <PluginTabUnavailable tab={activeTab} />
+
   if (activeTab?.kind === "creative") {
     return creativeEnabled && !creativeFailed ? (
       <LazyEditorFallback />
     ) : (
-      <CreativePluginRequiredFallback
+      <PluginRequiredFallback
+        moduleId="amby.creative"
+        moduleName={t("settings.modules.creative")}
         vault={vault}
         onEnableModule={() => setModuleEnabled("creative", true, { vault })}
       />

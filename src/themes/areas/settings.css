@@ -277,3 +277,55 @@
 .amby-plugin-readme :is(.pl-en, .pl-c1, .pl-v, .pl-e) {
   color: var(--color-warning);
 }
+
+/* macOS window buttons of Settings: 12px lights, 20px apart, each with the whole step to click. */
+.settings-traffic-lights {
+  display: flex;
+  margin-inline-start: -4px;
+}
+.settings-traffic-lights > * {
+  position: relative;
+  display: grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  border-radius: 999px;
+  outline: none;
+}
+.settings-traffic-lights > *::before {
+  grid-area: 1 / 1;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--settings-light);
+  box-shadow: inset 0 0 0 0.5px color-mix(in oklab, var(--palette-black) 20%, transparent);
+  content: "";
+}
+.settings-traffic-lights > [data-light="close"] {
+  --settings-light: var(--color-settings-traffic-light-close);
+}
+.settings-traffic-lights > [data-light="minimize"] {
+  --settings-light: var(--color-line-strong);
+}
+.settings-traffic-lights > [data-light="maximize"] {
+  --settings-light: var(--color-settings-traffic-light-maximize);
+}
+.settings-traffic-lights > button:active::before {
+  filter: brightness(0.8);
+}
+.settings-traffic-lights > button:focus-visible::before {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.settings-traffic-lights svg {
+  z-index: 1;
+  grid-area: 1 / 1;
+  width: 8px;
+  height: 8px;
+  color: color-mix(in oklab, var(--palette-black) 65%, transparent);
+  opacity: 0;
+  stroke-width: 3.5;
+}
+.settings-traffic-lights:is(:hover, :has(:focus-visible)) svg {
+  opacity: 1;
+}

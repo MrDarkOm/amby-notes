@@ -12,10 +12,43 @@ use walkdir::WalkDir;
 
 use crate::{atomic_fs, durable, history};
 
+#[path = "journal_error.rs"]
+mod error;
+pub(super) use error::JournalError;
+
+use super::rewrite_rule::RewriteRule;
+
 const RELATIVE: &str = ".amby/recovery/cli/structural.json";
 const CURSOR: &str = ".amby/recovery/cli/cursor";
 const MAX_BYTES: u64 = 64 * 1024 * 1024;
+#[path = "move_identity.rs"]
+mod move_identity;
+pub(super) use move_identity::identity_of;
+use move_identity::{
+    manifest_id_from_text, unique_manifest_id, unique_note_id, verify_completed_moves,
+    verify_move_path,
+};
+
 const STAGING_PREFIX: &str = ".amby-tmp-cli-";
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub(super) enum MoveIdentity {
+    /// A single Markdown note carrying a trusted `amby-id`.
+    Note { id: String },
+    /// A database manifest JSON carrying a non-empty string `id`.
+    Manifest { id: String },
+    /// Markdown notes and database manifests inside a moved directory, keyed by path relative
+    /// to the moved root (`/`-separated).
+    Directory {
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        notes: Vec<(String, String)>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        manifests: Vec<(String, String)>,
+        #[serde(default)]
+        has_unidentified_notes: bool,
+    },
+}
 
 #[derive(Deserialize, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
@@ -24,12 +57,20 @@ pub(super) enum Step {
         from: String,
         to: String,
         digest: String,
+        /// Identity evidence captured before the move. Older journals omit this field and fall
+        /// back to a matching rewrite step's `before` header or exact `digest`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        identity: Option<MoveIdentity>,
     },
     Rewrite {
         path: String,
         before: String,
         after: String,
         snapshot: String,
+        /// Makes the same change in a text saved since the plan. Journals of older versions have
+        /// none.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        rule: Option<RewriteRule>,
     },
     ArchiveRecord {
         path: String,
@@ -52,11 +93,15 @@ struct Journal {
     steps: Vec<Step>,
 }
 
-fn path(root: &Path) -> Result<PathBuf, String> {
-    durable::guarded_path(root, RELATIVE, "structural recovery")
+fn path(root: &Path) -> Result<PathBuf, JournalError> {
+    Ok(durable::guarded_path(
+        root,
+        RELATIVE,
+        "structural recovery",
+    )?)
 }
 
-pub(super) fn present(root: &Path) -> Result<bool, String> {
+pub(super) fn present(root: &Path) -> Result<bool, JournalError> {
     present_path(&path(root)?)
 }
 
@@ -78,18 +123,18 @@ pub(super) fn mentions(root: &Path, relative: &str) -> bool {
     }
 }
 
-fn present_path(path: &Path) -> Result<bool, String> {
+fn present_path(path: &Path) -> Result<bool, JournalError> {
     match fs::symlink_metadata(path) {
         Ok(_) => Ok(true),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(false),
-        Err(error) => Err(error.to_string()),
+        Err(error) => Err(error.into()),
     }
 }
 
-fn packed(journal: &Journal) -> Result<Vec<u8>, String> {
-    let bytes = serde_json::to_vec(journal).map_err(|error| error.to_string())?;
+fn packed(journal: &Journal) -> Result<Vec<u8>, JournalError> {
+    let bytes = serde_json::to_vec(journal)?;
     if bytes.len() as u64 > MAX_BYTES {
-        return Err("Structural journal exceeds its size limit".into());
+        return Err(JournalError::TooLarge);
     }
     Ok(bytes)
 }
@@ -116,74 +161,116 @@ pub(super) fn start(root: &Path, steps: Vec<Step>) -> Result<(), &'static str> {
     remove_if_present(&cursor).map_err(|_| "unavailable")?;
     durable::create_new(&destination, &bytes, "structural journal").map_err(|_| "unavailable")?;
     sync_path_parents(root, &destination).map_err(|_| "recoveryRequired")?;
-    complete(root, &destination, journal).map_err(|_| "recoveryRequired")
+    complete(root, &destination, journal).map_err(|error| match error {
+        JournalError::Cancelled(cause) if matches!(*cause, JournalError::MovePathsChanged) => {
+            "mutationConflict"
+        }
+        JournalError::Cancelled(_) => "unavailable",
+        _ => "recoveryRequired",
+    })
 }
 
-pub(super) fn recover(root: &Path) -> Result<bool, String> {
+pub(super) fn recover(root: &Path) -> Result<bool, JournalError> {
     let journal_path = path(root)?;
     if !present_path(&journal_path)? {
         return Ok(false);
     }
-    if !fs::symlink_metadata(&journal_path)
-        .map_err(|error| error.to_string())?
-        .is_file()
-    {
-        return Err("Structural journal is not a regular file".into());
+    if !fs::symlink_metadata(&journal_path)?.is_file() {
+        return Err(JournalError::NotRegular);
     }
-    let bytes = File::open(&journal_path)
-        .and_then(|file| {
-            let mut bytes = Vec::new();
-            file.take(MAX_BYTES + 1).read_to_end(&mut bytes)?;
-            Ok(bytes)
-        })
-        .map_err(|error| error.to_string())?;
+    let bytes = File::open(&journal_path).and_then(|file| {
+        let mut bytes = Vec::new();
+        file.take(MAX_BYTES + 1).read_to_end(&mut bytes)?;
+        Ok(bytes)
+    })?;
     if bytes.len() as u64 > MAX_BYTES {
-        return Err("Structural journal exceeds its size limit".into());
+        return Err(JournalError::TooLarge);
     }
-    let journal: Journal =
-        serde_json::from_slice(&bytes).map_err(|_| "Invalid structural journal")?;
+    let journal: Journal = serde_json::from_slice(&bytes).map_err(|_| JournalError::Invalid)?;
     validate(&journal)?;
-    complete(root, &journal_path, journal)?;
-    Ok(true)
+    match complete(root, &journal_path, journal) {
+        // The operation is gone as if it never began: there is nothing left to recover.
+        Ok(()) | Err(JournalError::Cancelled(_)) => Ok(true),
+        Err(error) => Err(error),
+    }
 }
 
-fn cursor_path(root: &Path) -> Result<PathBuf, String> {
-    durable::guarded_path(root, CURSOR, "structural recovery cursor")
+fn cursor_path(root: &Path) -> Result<PathBuf, JournalError> {
+    Ok(durable::guarded_path(
+        root,
+        CURSOR,
+        "structural recovery cursor",
+    )?)
 }
 
-fn remove_if_present(path: &Path) -> Result<(), String> {
+fn remove_if_present(path: &Path) -> Result<(), JournalError> {
     match fs::remove_file(path) {
         Ok(()) => Ok(()),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(error.to_string()),
+        Err(error) => Err(error.into()),
     }
 }
 
-fn read_cursor(path: &Path, total: usize) -> Result<usize, String> {
+fn read_cursor(path: &Path, total: usize) -> Result<usize, JournalError> {
     if !present_path(path)? {
         return Ok(0);
     }
-    let metadata = fs::symlink_metadata(path).map_err(|error| error.to_string())?;
+    let metadata = fs::symlink_metadata(path)?;
     if !metadata.is_file() || metadata.len() > 32 {
-        return Err("Invalid structural recovery cursor".into());
+        return Err(JournalError::InvalidCursor);
     }
-    let text = fs::read_to_string(path).map_err(|error| error.to_string())?;
+    let text = fs::read_to_string(path)?;
     text.parse::<usize>()
         .ok()
         .filter(|next| *next <= total)
-        .ok_or_else(|| "Invalid structural recovery cursor".into())
+        .ok_or(JournalError::InvalidCursor)
 }
 
-fn complete(root: &Path, journal_path: &Path, journal: Journal) -> Result<(), String> {
+fn complete(root: &Path, journal_path: &Path, journal: Journal) -> Result<(), JournalError> {
     let cursor_path = cursor_path(root)?;
     let next = read_cursor(&cursor_path, journal.steps.len())?;
+    if next > 0 && next < journal.steps.len() {
+        verify_completed_moves(root, &journal.steps, next)?;
+    }
     for (index, step) in journal.steps.iter().enumerate().skip(next) {
-        apply(root, step)?;
+        // Check the moved tree once per rewrite batch and again before moving history.
+        // On resume the cursor check above already verified the first pending step.
+        if index > next
+            && (matches!(step, Step::History { .. })
+                || matches!(step, Step::Rewrite { .. })
+                    && !matches!(journal.steps[index - 1], Step::Rewrite { .. }))
+        {
+            verify_completed_moves(root, &journal.steps, index)?;
+        }
+        if let Err(error) = apply(root, &journal.steps, index, step, index == 0) {
+            if index == 0 && is_untouched(root, step) {
+                close(journal_path, &cursor_path)?;
+                return Err(JournalError::Cancelled(Box::new(error)));
+            }
+            return Err(error);
+        }
         atomic_fs::atomic_write_bytes(&cursor_path, (index + 1).to_string().as_bytes())?;
     }
-    fs::remove_file(journal_path).map_err(|error| error.to_string())?;
-    durable::sync_directory(journal_path.parent().ok_or("Missing journal parent")?)?;
-    remove_if_present(&cursor_path)
+    close(journal_path, &cursor_path)
+}
+
+/// The item is still in its old place only, so nothing of the operation has happened.
+fn is_untouched(root: &Path, first: &Step) -> bool {
+    let Step::Move { from, to, .. } = first else {
+        return false;
+    };
+    let exists = |relative: &str| guarded(root, relative).and_then(|path| exact_exists(&path));
+    matches!((exists(from), exists(to)), (Ok(true), Ok(false)))
+}
+
+fn close(journal_path: &Path, cursor_path: &Path) -> Result<(), JournalError> {
+    fs::remove_file(journal_path)?;
+    durable::sync_directory(
+        journal_path
+            .parent()
+            .ok_or(JournalError::MissingJournalParent)?,
+    )?;
+    remove_if_present(cursor_path)
 }
 
 pub(super) fn visible(relative: &str) -> bool {
@@ -218,20 +305,47 @@ fn record_path(path: &str) -> bool {
         .is_some_and(durable::valid_operation_id)
 }
 
-fn validate(journal: &Journal) -> Result<(), String> {
+fn valid_move_identity(identity: &MoveIdentity) -> bool {
+    match identity {
+        MoveIdentity::Note { id } => crate::frontmatter::is_amby_id(id),
+        MoveIdentity::Manifest { id } => !id.trim().is_empty(),
+        MoveIdentity::Directory {
+            notes, manifests, ..
+        } => {
+            notes.iter().all(|(rel, id)| {
+                durable::relative_components(rel, "moved note").is_ok()
+                    && crate::frontmatter::is_amby_id(id)
+            }) && manifests.iter().all(|(rel, id)| {
+                durable::relative_components(rel, "moved manifest").is_ok() && !id.trim().is_empty()
+            })
+        }
+    }
+}
+
+fn validate(journal: &Journal) -> Result<(), JournalError> {
     if !matches!(journal.version, 1 | 2) {
-        return Err("Unsupported or invalid structural journal".into());
+        return Err(JournalError::Unsupported);
     }
     for step in &journal.steps {
         let valid = match step {
-            Step::Move { from, to, digest } => {
-                from != to && data_path(from) && data_path(to) && durable::valid_revision(digest)
+            Step::Move {
+                from,
+                to,
+                digest,
+                identity,
+            } => {
+                from != to
+                    && data_path(from)
+                    && data_path(to)
+                    && durable::valid_revision(digest)
+                    && identity.as_ref().is_none_or(valid_move_identity)
             }
             Step::Rewrite {
                 path,
                 before,
                 after,
                 snapshot,
+                ..
             } => {
                 refactor_path(path)
                     && snapshot.parse::<ulid::Ulid>().is_ok()
@@ -263,18 +377,22 @@ fn validate(journal: &Journal) -> Result<(), String> {
                 .all(|(old, new)| visible(old) && visible(new)),
         };
         if !valid {
-            return Err("Unsafe structural journal step".into());
+            return Err(JournalError::UnsafeStep);
         }
     }
     Ok(())
 }
 
-fn guarded(root: &Path, relative: &str) -> Result<PathBuf, String> {
-    durable::guarded_path(root, relative, "structural mutation")
+fn guarded(root: &Path, relative: &str) -> Result<PathBuf, JournalError> {
+    Ok(durable::guarded_path(
+        root,
+        relative,
+        "structural mutation",
+    )?)
 }
 
-fn sync_path_parents(root: &Path, path: &Path) -> Result<(), String> {
-    let parent = path.parent().ok_or("Missing parent")?;
+fn sync_path_parents(root: &Path, path: &Path) -> Result<(), JournalError> {
+    let parent = path.parent().ok_or(JournalError::MissingParent)?;
     for directory in parent
         .ancestors()
         .take_while(|ancestor| ancestor.starts_with(root))
@@ -284,49 +402,77 @@ fn sync_path_parents(root: &Path, path: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn apply(root: &Path, step: &Step) -> Result<(), String> {
+/// `first`: nothing has happened yet, so an item that is not as planned can still be left alone.
+/// Later the operation only goes forward, verifying identity before accepting a destination or
+/// applying dependent rewrites and history moves.
+fn apply(
+    root: &Path,
+    steps: &[Step],
+    index: usize,
+    step: &Step,
+    first: bool,
+) -> Result<(), JournalError> {
     match step {
-        Step::Move { from, to, digest } => {
-            let from = guarded(root, from)?;
-            let to = guarded(root, to)?;
+        Step::Move {
+            from: from_rel,
+            to: to_rel,
+            digest,
+            identity,
+        } => {
+            let from = guarded(root, from_rel)?;
+            let to = guarded(root, to_rel)?;
             match (exact_exists(&from)?, exact_exists(&to)?) {
-                (true, false) if fingerprint(&from)? == *digest => {
-                    let parent = to.parent().ok_or("Missing destination parent")?;
-                    fs::create_dir_all(parent).map_err(|error| error.to_string())?;
-                    atomic_fs::rename_no_replace_strict(&from, &to)
-                        .map_err(|error| error.to_string())?;
+                (true, false) => {
+                    if first {
+                        if fingerprint(&from)? != *digest {
+                            return Err(JournalError::MovePathsChanged);
+                        }
+                    } else {
+                        verify_move_path(
+                            root,
+                            steps,
+                            index,
+                            from_rel,
+                            digest,
+                            identity.as_ref(),
+                            index,
+                        )?;
+                    }
+                    let parent = to.parent().ok_or(JournalError::MissingDestinationParent)?;
+                    fs::create_dir_all(parent)?;
+                    atomic_fs::rename_no_replace(&from, &to)?;
                 }
-                (false, true) if fingerprint(&to)? == *digest => {}
-                _ => return Err("Move paths changed during structural recovery".into()),
+                // Moved before a stop; verify identity before accepting the destination.
+                (false, true) => {
+                    verify_move_path(root, steps, index, to_rel, digest, identity.as_ref(), index)?;
+                }
+                _ => return Err(JournalError::MovePathsChanged),
             }
             sync_path_parents(root, &to)?;
-            durable::sync_directory(from.parent().ok_or("Missing source parent")?)
+            Ok(durable::sync_directory(
+                from.parent().ok_or(JournalError::MissingSourceParent)?,
+            )?)
         }
         Step::Rewrite {
-            path,
+            path: relative,
             before,
             after,
             snapshot,
+            rule,
         } => {
-            let path = guarded(root, path)?;
-            let current = read_text(&path)?;
-            if current.as_deref() == Some(after) {
-                return durable::sync_directory(path.parent().ok_or("Missing rewrite parent")?);
-            }
-            if current.as_deref() != Some(before) {
-                return Err("Rewrite source changed during structural recovery".into());
-            }
-            let snapshot = snapshot
-                .parse::<ulid::Ulid>()
-                .map_err(|error| error.to_string())?;
-            history::snapshot_before_structural_write(root, &path, after.as_bytes(), snapshot)?;
-            atomic_fs::atomic_write_bytes_checked(&path, after.as_bytes(), || {
-                if read_text(&path)?.as_deref() == Some(before) {
-                    Ok(())
-                } else {
-                    Err("Rewrite source changed before publication".into())
-                }
-            })
+            let path = guarded(root, relative)?;
+            rewrite(
+                root,
+                &path,
+                relative,
+                before,
+                after,
+                snapshot,
+                rule.as_ref(),
+            )?;
+            Ok(durable::sync_directory(
+                path.parent().ok_or(JournalError::MissingRewriteParent)?,
+            )?)
         }
         Step::ArchiveRecord {
             path,
@@ -336,18 +482,24 @@ fn apply(root: &Path, step: &Step) -> Result<(), String> {
             let path = guarded(root, path)?;
             let current = read_text(&path)?;
             if &current == after {
-                return durable::sync_directory(
-                    path.parent().ok_or("Missing archive record parent")?,
-                );
+                return Ok(durable::sync_directory(
+                    path.parent().ok_or(JournalError::MissingRecordParent)?,
+                )?);
             }
             if &current != before {
-                return Err("Archive record changed during structural recovery".into());
+                return Err(JournalError::ArchiveRecordChanged);
             }
             if let Some(after) = after {
-                durable::create_new(&path, after.as_bytes(), "archive record")
+                Ok(durable::create_new(
+                    &path,
+                    after.as_bytes(),
+                    "archive record",
+                )?)
             } else {
-                fs::remove_file(&path).map_err(|error| error.to_string())?;
-                durable::sync_directory(path.parent().ok_or("Missing archive record parent")?)
+                fs::remove_file(&path)?;
+                Ok(durable::sync_directory(
+                    path.parent().ok_or(JournalError::MissingRecordParent)?,
+                )?)
             }
         }
         Step::WorkspaceMetadata {
@@ -359,7 +511,11 @@ fn apply(root: &Path, step: &Step) -> Result<(), String> {
             if crate::icons_favorites::read_optional(&path)?.as_deref() == Some(after) {
                 return sync_path_parents(root, &path);
             }
-            crate::icons_favorites::replace_checked(&path, Some(before), after)
+            Ok(crate::icons_favorites::replace_checked(
+                &path,
+                Some(before),
+                after,
+            )?)
         }
         Step::History { changes } => {
             let changes = changes
@@ -369,34 +525,126 @@ fn apply(root: &Path, step: &Step) -> Result<(), String> {
                     new_path: crate::bundle::path_string(&root.join(new)),
                 })
                 .collect::<Vec<_>>();
-            history::move_snapshot_sources(root, &changes).map(|_| ())
+            history::move_snapshot_sources(root, &changes)?;
+            Ok(())
         }
     }
 }
 
-pub(super) fn read_text(path: &Path) -> Result<Option<String>, String> {
+/// How often a note is rewritten again when a program that does not know the text lock saves it
+/// meanwhile.
+const REWRITE_ATTEMPTS: usize = 8;
+
+/// Publishes the planned text over the one it was made from. A note that holds another text by now
+/// gets the same change in that text only when its identity matches and is unambiguous.
+/// The caller holds the text lock.
+fn rewrite(
+    root: &Path,
+    path: &Path,
+    relative: &str,
+    before: &str,
+    after: &str,
+    snapshot: &str,
+    rule: Option<&RewriteRule>,
+) -> Result<(), JournalError> {
+    let planned = snapshot.parse::<ulid::Ulid>()?;
+    let is_markdown = crate::vault::scan::is_markdown(path);
+    let expected_note_id = is_markdown
+        .then(|| {
+            crate::frontmatter::parse_markdown(before)
+                .note_id()
+                .map(str::to_owned)
+        })
+        .flatten();
+    let is_manifest = rule.is_some_and(RewriteRule::is_manifest);
+    let expected_manifest_id = is_manifest.then(|| manifest_id_from_text(before)).flatten();
+    for _ in 0..REWRITE_ATTEMPTS {
+        let current = match (read_text(path), rule) {
+            // Deleted meanwhile, or no longer text: no links to change (never skip a title or
+            // manifest rewrite on a moved item).
+            (Ok(None), Some(rule)) if !rule.has_title() && !rule.is_manifest() => return Ok(()),
+            (Err(JournalError::Io(error)), Some(rule))
+                if !rule.has_title()
+                    && !rule.is_manifest()
+                    && error.kind() == std::io::ErrorKind::InvalidData =>
+            {
+                return Ok(());
+            }
+            (Ok(Some(current)), _) => current,
+            (Ok(None), _) => return Err(JournalError::RewriteSourceChanged),
+            (Err(error), _) => return Err(error),
+        };
+        if current == after {
+            return Ok(());
+        }
+        let (next, version) = if current == before {
+            (after.to_owned(), planned)
+        } else {
+            let rule = rule.ok_or(JournalError::RewriteSourceChanged)?;
+            if let Some(expected) = expected_note_id.as_deref() {
+                if crate::frontmatter::parse_markdown(&current).note_id() != Some(expected)
+                    || !unique_note_id(root, relative, expected)?
+                {
+                    return Err(JournalError::RewriteSourceChanged);
+                }
+            } else if rule.has_title() {
+                // Without an `amby-id`, changed text cannot prove this is the renamed note.
+                return Err(JournalError::RewriteSourceChanged);
+            } else if is_manifest {
+                match expected_manifest_id.as_deref() {
+                    Some(expected)
+                        if manifest_id_from_text(&current).as_deref() == Some(expected)
+                            && unique_manifest_id(root, relative, expected)? => {}
+                    _ => return Err(JournalError::RewriteSourceChanged),
+                }
+            } else if is_markdown {
+                let parsed = crate::frontmatter::parse_markdown(&current);
+                if parsed.id.is_some() || parsed.identity_error.is_some() {
+                    return Err(JournalError::RewriteSourceChanged);
+                }
+            }
+            match rule.render_again(path, &current, expected_note_id.as_deref()) {
+                Some(next) => (next, ulid::Ulid::generate()),
+                None => return Ok(()),
+            }
+        };
+        history::snapshot_before_structural_write(root, path, next.as_bytes(), version)?;
+        match atomic_fs::replace_checked(
+            Some(root),
+            path,
+            Some(current.as_bytes()),
+            next.as_bytes(),
+            || Ok(()),
+        ) {
+            Ok(()) => return Ok(()),
+            Err(atomic_fs::ReplaceError::Changed) => {}
+            Err(atomic_fs::ReplaceError::Failed(error)) => return Err(error.into()),
+        }
+    }
+    Err(JournalError::ChangedBeforePublication)
+}
+
+pub(super) fn read_text(path: &Path) -> Result<Option<String>, JournalError> {
     match fs::symlink_metadata(path) {
-        Ok(metadata) if metadata.is_file() => fs::read_to_string(path)
-            .map(Some)
-            .map_err(|e| e.to_string()),
-        Ok(_) => Err("Expected a regular file".into()),
+        Ok(metadata) if metadata.is_file() => Ok(Some(fs::read_to_string(path)?)),
+        Ok(_) => Err(JournalError::ExpectedRegularFile),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(error.to_string()),
+        Err(error) => Err(error.into()),
     }
 }
 
 /// Distinguish the exact spellings of case-only moves on insensitive volumes.
-fn exact_exists(path: &Path) -> Result<bool, String> {
+fn exact_exists(path: &Path) -> Result<bool, JournalError> {
     if !present_path(path)? {
         return Ok(false);
     }
-    let parent = path.parent().ok_or("Missing parent")?;
+    let parent = path.parent().ok_or(JournalError::MissingParent)?;
     let expected = path
         .file_name()
         .and_then(|name| name.to_str())
-        .ok_or("Invalid filename")?;
-    for entry in fs::read_dir(parent).map_err(|error| error.to_string())? {
-        let name = entry.map_err(|error| error.to_string())?.file_name();
+        .ok_or(JournalError::InvalidFilename)?;
+    for entry in fs::read_dir(parent)? {
+        let name = entry?.file_name();
         if name
             .to_str()
             .is_some_and(|name| name.nfc().eq(expected.nfc()))
@@ -413,8 +661,15 @@ pub(super) fn movement(
     from: &Path,
     to: &Path,
     case_only: bool,
-) -> Result<Vec<Step>, String> {
-    movement_with_digest(root, from, to, case_only, fingerprint(observed)?)
+) -> Result<Vec<Step>, JournalError> {
+    movement_with_digest(
+        root,
+        from,
+        to,
+        case_only,
+        fingerprint(observed)?,
+        identity_of(observed),
+    )
 }
 
 pub(super) fn movement_with_digest(
@@ -423,15 +678,17 @@ pub(super) fn movement_with_digest(
     to: &Path,
     case_only: bool,
     digest: String,
-) -> Result<Vec<Step>, String> {
+    identity: Option<MoveIdentity>,
+) -> Result<Vec<Step>, JournalError> {
     if from == to {
         return Ok(Vec::new());
     }
     let step = |from: &Path, to: &Path| {
-        Ok::<_, String>(Step::Move {
+        Ok::<_, JournalError>(Step::Move {
             from: durable::relative_string(root, from, "source")?,
             to: durable::relative_string(root, to, "target")?,
             digest: digest.clone(),
+            identity: identity.clone(),
         })
     };
     if case_only {
@@ -444,35 +701,34 @@ pub(super) fn movement_with_digest(
 
 /// Hash bytes and relative entry names without following symlinks. The root
 /// entry has an empty relative name so a rename keeps its fingerprint.
-pub(super) fn fingerprint(path: &Path) -> Result<String, String> {
+pub(super) fn fingerprint(path: &Path) -> Result<String, JournalError> {
     let mut digest = Sha256::new();
     for entry in WalkDir::new(path)
         .follow_links(false)
         .follow_root_links(false)
         .sort_by_file_name()
     {
-        let entry = entry.map_err(|error| error.to_string())?;
+        let entry = entry?;
         if entry.depth() > 0 && crate::self_write::is_amby_temporary_file(entry.path()) {
-            return Err("The moved tree contains an unpublished write".into());
+            return Err(JournalError::UnpublishedWrite);
         }
         let relative = entry
             .path()
-            .strip_prefix(path)
-            .map_err(|error| error.to_string())?
+            .strip_prefix(path)?
             .to_str()
-            .ok_or("Non-UTF-8 moved path")?;
+            .ok_or(JournalError::NonUtf8Path)?;
         digest.update((relative.len() as u64).to_le_bytes());
         digest.update(relative.as_bytes());
         if entry.file_type().is_dir() {
             digest.update(b"d");
         } else if entry.file_type().is_file() {
             digest.update(b"f");
-            let mut file = File::open(entry.path()).map_err(|error| error.to_string())?;
+            let mut file = File::open(entry.path())?;
             let mut contents = FileDigest(Sha256::new());
-            std::io::copy(&mut file, &mut contents).map_err(|error| error.to_string())?;
+            std::io::copy(&mut file, &mut contents)?;
             digest.update(contents.0.finalize());
         } else {
-            return Err("The moved tree contains a symbolic link or special file".into());
+            return Err(JournalError::SpecialFile);
         }
     }
     Ok(format!("{:x}", digest.finalize()))
@@ -490,6 +746,10 @@ impl Write for FileDigest {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "journal_error_tests.rs"]
+mod error_tests;
 
 #[cfg(test)]
 mod tests {
@@ -523,6 +783,7 @@ mod tests {
             before: "Body\r\n".into(),
             after: "Updated\r\n".into(),
             snapshot: ulid::Ulid::generate().to_string(),
+            rule: None,
         });
         let record = Journal { version: 1, steps };
         durable::create_new(
@@ -531,7 +792,7 @@ mod tests {
             "test journal",
         )
         .unwrap();
-        apply(root, &record.steps[0]).unwrap();
+        apply(root, &record.steps, 0, &record.steps[0], true).unwrap();
         record
     }
 
@@ -563,7 +824,7 @@ mod tests {
         interrupted(&vault);
         let connection = crate::vault_index::open_connection(&vault.0).unwrap();
         let error = crate::vault_index::sync_vault(&connection, &vault.0).unwrap_err();
-        assert_eq!(error, "recoveryRequired");
+        assert_eq!(error.to_string(), "recoveryRequired");
         assert_eq!(fs::read(vault.0.join("Renamed.md")).unwrap(), b"Body\r\n");
         assert!(recover(&vault.0).unwrap());
     }
@@ -612,9 +873,13 @@ mod tests {
             before: "External".into(),
             after: "Overwritten".into(),
             snapshot: ulid::Ulid::generate().to_string(),
+            rule: None,
         });
         atomic_fs::atomic_write_bytes(&path(&vault.0).unwrap(), &packed(&record).unwrap()).unwrap();
-        assert!(recover(&vault.0).unwrap_err().contains("Unsafe"));
+        assert!(recover(&vault.0)
+            .unwrap_err()
+            .to_string()
+            .contains("Unsafe"));
         assert_eq!(fs::read(vault.0.join("Renamed.md")).unwrap(), b"Body\r\n");
     }
 }

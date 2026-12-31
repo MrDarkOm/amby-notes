@@ -3,7 +3,7 @@ import { HELP_TARGETS, type HelpTarget } from "./help-targets"
 import { visibleHelpRect, type HelpRect } from "./help-overlay-layout"
 import { useTabsStore } from "./use-tabs-store"
 
-export interface VisibleHelpTarget extends HelpTarget {
+interface VisibleHelpTarget extends HelpTarget {
   rect: HelpRect
 }
 

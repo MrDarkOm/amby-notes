@@ -7,6 +7,7 @@ import * as storage from "@/lib/storage"
 import type { DatabaseRow, DatabaseSummary } from "@/lib/storage"
 import { exportDatabaseCsv, exportDatabaseSqlite } from "../editor/layer-export"
 import { LinkedDatabase } from "./linked-database"
+import { EditorSurfaceProfileContext } from "../editor/editor-surface-profile"
 import { registerDatabaseNavigation } from "./database-navigation"
 import { useDatabaseStore } from "./database-store"
 import { currentPageFilter } from "./embedded-view-model"
@@ -149,6 +150,29 @@ describe("LinkedDatabase", () => {
     query.mockResolvedValue({ ...page, rows: [{ ...full, rowRevision: "newer" }] })
     await exportDatabaseCsv(DB)
     expect(save).toHaveBeenCalledTimes(2)
+  })
+
+  it("offers no change of the block on the phone, where the note itself can be edited", async () => {
+    setup()
+    const onBlockChange = vi.fn()
+    render(
+      <EditorSurfaceProfileContext.Provider value="touch">
+        <LinkedDatabase
+          block={blockOf(view({ layout: "table" }))}
+          noteId={PAGE}
+          editable
+          onBlockChange={onBlockChange}
+        />
+      </EditorSurfaceProfileContext.Provider>,
+    )
+    await screen.findByText("Design the homepage")
+    expect(screen.queryByRole("button", { name: i18n.t("databaseEmbed.addView") })).toBeNull()
+    for (const tab of screen.queryAllByRole("tab")) {
+      fireEvent.contextMenu(tab)
+      fireEvent.click(tab)
+    }
+    expect(screen.queryByRole("menu")).toBeNull()
+    expect(onBlockChange).not.toHaveBeenCalled()
   })
 
   it("shows one localized query failure and clears it after a successful retry", async () => {

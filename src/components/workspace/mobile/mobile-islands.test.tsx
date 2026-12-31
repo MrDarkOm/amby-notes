@@ -22,15 +22,12 @@ describe("mobile shell islands", () => {
   describe("HeaderIslands", () => {
     it("always shows the Back button, disabled without history and clickable with history", () => {
       const onBack = vi.fn()
-      const onForward = vi.fn()
       const { rerender, container } = render(
         <HeaderIslands
           title="Plan"
           crumbs={[]}
           canGoBack={false}
-          canGoForward={false}
           onBack={onBack}
-          onForward={onForward}
           onOpenCrumb={vi.fn()}
           syncState="synced"
           noticesCount={0}
@@ -48,9 +45,7 @@ describe("mobile shell islands", () => {
           title="Plan"
           crumbs={[]}
           canGoBack={true}
-          canGoForward={false}
           onBack={onBack}
-          onForward={onForward}
           onOpenCrumb={vi.fn()}
           syncState="synced"
           noticesCount={0}
@@ -79,9 +74,7 @@ describe("mobile shell islands", () => {
           title="Plan"
           crumbs={crumbs}
           canGoBack={true}
-          canGoForward={false}
           onBack={vi.fn()}
-          onForward={vi.fn()}
           onOpenCrumb={onOpenCrumb}
           syncState="pending"
           noticesCount={2}
@@ -121,9 +114,7 @@ describe("mobile shell islands", () => {
           title="Plan"
           crumbs={[]}
           canGoBack={false}
-          canGoForward={false}
           onBack={vi.fn()}
-          onForward={vi.fn()}
           onOpenCrumb={vi.fn()}
           syncState="problem"
           noticesCount={3}
@@ -204,59 +195,30 @@ describe("mobile shell islands", () => {
   })
 
   describe("BottomIslands", () => {
-    it("renders one unified icon-only island with disabled Undo/Redo when unavailable and always-visible tab count", () => {
-      const undo = vi.fn()
-      const redo = vi.fn()
-      useMobileChromeStore.getState().publish({
-        canUndo: true,
-        canRedo: false,
-        undo,
-        redo,
-      })
-
-      const { container, rerender } = render(
+    it("keeps tabs, search and menu in the pill and '+' beside it", () => {
+      const onOpenTabs = vi.fn()
+      const { container } = render(
         <BottomIslands
-          viewportWidth={390}
-          isNoteScreen={true}
-          tabCount={1}
-          hidden={false}
-          onOpenSearch={vi.fn()}
-          onOpenCreate={vi.fn()}
-          onOpenMenu={vi.fn()}
-          onOpenTabs={vi.fn()}
-        />,
-      )
-      expect(container.querySelector("[data-mobile-unified-island]")).not.toBeNull()
-      const undoBtn = container.querySelector<HTMLButtonElement>("[data-mobile-action='undo']")
-      const redoBtn = container.querySelector<HTMLButtonElement>("[data-mobile-action='redo']")
-      const tabsBtn = container.querySelector<HTMLButtonElement>("[data-mobile-action='tabs']")
-      expect(undoBtn?.disabled).toBe(false)
-      expect(redoBtn?.disabled).toBe(true)
-      expect(tabsBtn?.textContent).toContain("1")
-      fireEvent.click(undoBtn!)
-      expect(undo).toHaveBeenCalledTimes(1)
-
-      rerender(
-        <BottomIslands
-          viewportWidth={390}
-          isNoteScreen={false}
           tabCount={3}
           hidden={false}
           onOpenSearch={vi.fn()}
           onOpenCreate={vi.fn()}
           onOpenMenu={vi.fn()}
-          onOpenTabs={vi.fn()}
+          onOpenTabs={onOpenTabs}
         />,
       )
+      const island = container.querySelector("[data-mobile-unified-island]")!
       expect(
-        container.querySelector<HTMLButtonElement>("[data-mobile-action='undo']")?.disabled,
-      ).toBe(true)
-      expect(
-        container.querySelector<HTMLButtonElement>("[data-mobile-action='redo']")?.disabled,
-      ).toBe(true)
-      expect(
-        container.querySelector<HTMLButtonElement>("[data-mobile-action='tabs']")?.textContent,
-      ).toContain("3")
+        [...island.querySelectorAll("[data-mobile-action]")].map((el) =>
+          el.getAttribute("data-mobile-action"),
+        ),
+      ).toEqual(["tabs", "search", "menu"])
+      expect(island.querySelector("[data-mobile-action='create']")).toBeNull()
+      expect(container.querySelector("[data-mobile-action='create']")).not.toBeNull()
+      const tabs = island.querySelector<HTMLButtonElement>("[data-mobile-action='tabs']")!
+      expect(tabs.textContent).toContain("3")
+      fireEvent.click(tabs)
+      expect(onOpenTabs).toHaveBeenCalledTimes(1)
     })
   })
 })

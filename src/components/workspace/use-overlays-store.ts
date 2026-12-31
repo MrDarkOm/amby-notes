@@ -1,7 +1,7 @@
 import { create } from "zustand"
 import type { SettingsNavigationTarget } from "./settings-navigation"
 
-export type QuickOpenMode = "current" | "new"
+type QuickOpenMode = "current" | "new"
 
 interface OverlaysState {
   /** Quick open is shown when set; `new` opens the chosen file in a new tab. */
@@ -13,6 +13,7 @@ interface OverlaysState {
   settingsTarget: SettingsNavigationTarget | null
   vaultManagerOpen: boolean
   presetNameOpen: boolean
+  presetResetOpen: boolean
   setQuickOpenMode: (mode: QuickOpenMode | null) => void
   setSearchOpen: (open: boolean) => void
   setHelpOpen: (open: boolean) => void
@@ -21,6 +22,7 @@ interface OverlaysState {
   setSettingsOpen: (open: boolean) => void
   setVaultManagerOpen: (open: boolean) => void
   setPresetNameOpen: (open: boolean) => void
+  setPresetResetOpen: (open: boolean) => void
   /** Closes everything; the workspace root calls it when it goes away, as its own state would. */
   reset: () => void
 }
@@ -33,6 +35,7 @@ const CLOSED = {
   settingsTarget: null,
   vaultManagerOpen: false,
   presetNameOpen: false,
+  presetResetOpen: false,
 }
 
 /**
@@ -50,5 +53,6 @@ export const useOverlaysStore = create<OverlaysState>((set) => ({
     set(settingsOpen ? { settingsOpen } : { settingsOpen, settingsTarget: null }),
   setVaultManagerOpen: (vaultManagerOpen) => set({ vaultManagerOpen }),
   setPresetNameOpen: (presetNameOpen) => set({ presetNameOpen }),
+  setPresetResetOpen: (presetResetOpen) => set({ presetResetOpen }),
   reset: () => set(CLOSED),
 }))

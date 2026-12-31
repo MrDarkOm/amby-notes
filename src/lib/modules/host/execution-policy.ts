@@ -11,12 +11,9 @@ import {
 } from "../package-manager/validator"
 
 /**
- * Installed (package-manager) third-party modules are untrusted JavaScript. Until they
- * run in a real isolation boundary (a Worker prototype does not prove one) they must not
- * be imported into the privileged renderer.
- *
- * Flip this only together with a verified isolation runtime and packaged-CSP checks; it
- * is intentionally a code constant, not a user setting.
+ * The fallback for an installed module that is neither an allow-listed official package nor a
+ * community plugin the person has allowed: it does not run. Those two have their own checks below
+ * and run in the main renderer without isolation. A code constant, not a user setting.
  */
 export const INSTALLED_MODULE_EXECUTION_ENABLED = false
 
@@ -29,11 +26,30 @@ export function canExecuteInstalledModules(): boolean {
  * both Rust and TypeScript signature, checksum, kind, id, and exact app-version checks.
  * Must stay identical to `TRUSTED_OFFICIAL_RENDERER_MODULES` in `src-tauri/src/package_manager/verification.rs`.
  */
-export const TRUSTED_OFFICIAL_RENDERER_MODULES: readonly string[] = Object.freeze(["amby.creative"])
+export const TRUSTED_OFFICIAL_RENDERER_MODULES: readonly string[] = Object.freeze([
+  "amby.creative",
+  "amby.excalidraw",
+])
 
 export function isTrustedOfficialRendererModule(moduleId: string): boolean {
   const canonicalId = toCanonicalModuleId(moduleId)
   return TRUSTED_OFFICIAL_RENDERER_MODULES.includes(canonicalId)
+}
+
+/**
+ * Every supplied file must be declared and match. A declared file that was not supplied is a part the
+ * plugin loads later (`api.package.load`); it is checked against the same checksums then.
+ */
+async function suppliedFilesMatch(
+  files: Record<string, string>,
+  checksums: Record<string, string>,
+): Promise<boolean> {
+  const declared: Record<string, string> = {}
+  for (const path of Object.keys(files)) {
+    if (!Object.prototype.hasOwnProperty.call(checksums, path)) return false
+    declared[path] = checksums[path]
+  }
+  return (await validateChecksums(files, declared)).valid
 }
 
 export type OfficialExecutionRefusalReason =
@@ -60,7 +76,7 @@ export interface OfficialPackageExecutionInput {
 /**
  * Verifies every condition required before a downloaded official package may execute in
  * the main renderer: manifest validity, explicit allow-list + id match, `kind === "official"`,
- * app version range, safe relative paths, complete matching SHA-256 checksums, and real
+ * app version range, safe relative paths, matching SHA-256 checksums of the supplied files, and real
  * Ed25519 signature against the official trust anchor.
  */
 export async function evaluateTrustedOfficialPackageExecution(
@@ -107,18 +123,7 @@ export async function evaluateTrustedOfficialPackageExecution(
     return { allowed: false, reason: "checksum_mismatch" }
   }
 
-  // Every supplied file must be declared in checksums, and every declared file must match.
-  const expectedKeys = Object.keys(manifest.checksums).sort()
-  const actualKeys = filePaths.slice().sort()
-  if (
-    expectedKeys.length !== actualKeys.length ||
-    expectedKeys.some((key, idx) => key !== actualKeys[idx])
-  ) {
-    return { allowed: false, reason: "checksum_mismatch" }
-  }
-
-  const checksumResult = await validateChecksums(input.files, manifest.checksums)
-  if (!checksumResult.valid) {
+  if (!(await suppliedFilesMatch(input.files, manifest.checksums))) {
     return { allowed: false, reason: "checksum_mismatch" }
   }
 
@@ -216,17 +221,7 @@ export async function evaluateCommunityPluginExecution(
     return { allowed: false, reason: "checksum_mismatch" }
   }
 
-  const expectedKeys = Object.keys(manifest.checksums).sort()
-  const actualKeys = filePaths.slice().sort()
-  if (
-    expectedKeys.length !== actualKeys.length ||
-    expectedKeys.some((key, idx) => key !== actualKeys[idx])
-  ) {
-    return { allowed: false, reason: "checksum_mismatch" }
-  }
-
-  const checksumResult = await validateChecksums(input.files, manifest.checksums)
-  if (!checksumResult.valid) {
+  if (!(await suppliedFilesMatch(input.files, manifest.checksums))) {
     return { allowed: false, reason: "checksum_mismatch" }
   }
 

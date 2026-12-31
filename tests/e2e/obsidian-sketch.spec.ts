@@ -1,5 +1,18 @@
+import { existsSync } from "node:fs"
+import path from "node:path"
 import { expect } from "@playwright/test"
 import { seedVault, test } from "./support"
+
+// The editor is the plugin of MrDarkOm/AmbyNotes-Excalidraw; the dev server loads its checkout.
+test.skip(
+  process.env.AMBY_E2E_DEV !== "1" ||
+    ![
+      "../AmbyNotes-Excalidraw",
+      ...(process.env.AMBY_DEV_PLUGINS ?? "").split(path.delimiter),
+    ].some((dir) => dir.endsWith("AmbyNotes-Excalidraw") && existsSync(path.resolve(dir))),
+  "needs AMBY_E2E_DEV=1 and the Excalidraw checkout",
+)
+
 test("Obsidian wrapper opens a drawing and preserves surrounding Markdown after editing", async ({
   page,
 }) => {
@@ -30,6 +43,8 @@ test("Obsidian wrapper opens a drawing and preserves surrounding Markdown after 
     suffix
   await seedVault(page, { "Board.excalidraw": source, Other: "Hello" })
   await page.locator('[data-tree-item-id="web-vault/Board.excalidraw.md"]').click()
+  // Without the plugin the page offers it, and the drawing opens right after.
+  await page.getByRole("button", { name: "Установить" }).click()
   const canvas = page.locator(".amby-sketch-editor canvas.interactive").first()
   await expect(canvas).toBeVisible()
   const box = (await canvas.boundingBox())!

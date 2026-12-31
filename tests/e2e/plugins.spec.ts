@@ -25,7 +25,7 @@ test("installs and removes the Workshop in Plugins while preserving the vault", 
   const markdown = "# Draft\n\nWorkshop content\n"
   await seedVault(page, { Draft: markdown })
   await expect(dock(page, "tags")).toBeVisible()
-  await expect(dock(page, "creative")).toHaveCount(0)
+  await expect(dock(page, "creativeTree")).toHaveCount(0)
 
   const plugins = page.getByRole("tab", { name: settings.tabs.plugins, exact: true })
   const storeButton = page.getByRole("button", { name: settings.plugins.store, exact: true })
@@ -66,17 +66,17 @@ test("installs and removes the Workshop in Plugins while preserving the vault", 
   await closeSettings.click()
 
   if (workshopRuntimeLoaded) {
-    await expect(dock(page, "creative")).toBeVisible()
+    await expect(dock(page, "creativeTree")).toBeVisible()
     await expect(workshopStyle).toHaveCount(1)
     expect(await workshopStyle.textContent()).toContain("grid-template-columns: repeat(auto-fill")
-    await dock(page, "creative").click({ button: "right" })
+    await dock(page, "creativeTree").click({ button: "right" })
     await page
       .getByRole("menuitem", {
         name: localeResources.ru.translation.activityBar.creativeSettings,
       })
       .click()
   } else {
-    await expect(dock(page, "creative")).toHaveCount(0)
+    await expect(dock(page, "creativeTree")).toHaveCount(0)
     await dock(page, "settings").click()
     await plugins.click()
   }
@@ -92,7 +92,7 @@ test("installs and removes the Workshop in Plugins while preserving the vault", 
   await confirmation.getByRole("button", { name: confirmations.removePlugin.confirm }).click()
   await expect(page.getByText(settings.plugins.empty)).toBeVisible()
   await closeSettings.click()
-  await expect(dock(page, "creative")).toHaveCount(0)
+  await expect(dock(page, "creativeTree")).toHaveCount(0)
   await expect(workshopStyle).toHaveCount(0)
   expect(await storedMarkdown(page, "Draft")).toBe(markdown)
 

@@ -10,6 +10,7 @@ use std::path::Path;
 use std::time::UNIX_EPOCH;
 
 use crate::database::recovery_scope::{self, JournalState};
+use crate::storage_error::StorageError;
 
 /// Listed journals are for a person to look at; a folder with more is damaged in another way.
 const MAX_ISSUES: usize = 500;
@@ -46,6 +47,8 @@ pub struct RecoveryIssue {
     pub unreadable: bool,
     /// Names of the databases it holds; empty with `all_databases`.
     pub databases: Vec<String>,
+    /// Their IDs, the ones the interface matches by; empty with `all_databases`.
+    pub database_ids: Vec<String>,
     pub all_databases: bool,
     /// The vault-relative path of the journal (or of its backups when only they are left).
     pub location: String,
@@ -81,6 +84,7 @@ fn names_in(vault: &Path, relative: &str) -> Vec<String> {
         .into_iter()
         .flatten()
         .flatten()
+        .filter(|entry| !crate::vault::scan::is_companion_file(&entry.path()))
         .filter_map(|entry| entry.file_name().to_str().map(str::to_owned))
         .collect();
     names.sort();
@@ -123,6 +127,7 @@ pub fn list(vault: &Path) -> Vec<RecoveryIssue> {
                 operation,
                 unreadable: false,
                 databases: Vec::new(),
+                database_ids: Vec::new(),
                 all_databases: false,
                 saved_at_ms: saved_at(vault, &location),
                 location,
@@ -194,6 +199,7 @@ fn blocking(vault: &Path) -> Vec<RecoveryIssue> {
                     operation,
                     unreadable: ids.is_none(),
                     databases,
+                    database_ids: ids.iter().flatten().cloned().collect(),
                     all_databases: ids.is_none(),
                     saved_at_ms: saved_at(vault, &location),
                     location,
@@ -206,7 +212,7 @@ fn blocking(vault: &Path) -> Vec<RecoveryIssue> {
 /// Runs the recovery of database journals again, as opening the vault does, and lists what is
 /// left. The caller holds the vault's mutation gate. A note a recovery restores reaches the index
 /// and the editor through the watcher, like any change from outside.
-pub fn retry(vault: &Path) -> Result<Vec<RecoveryIssue>, String> {
+pub fn retry(vault: &Path) -> Result<Vec<RecoveryIssue>, StorageError> {
     let _text = crate::paths::lock_text_write(vault)?;
     for entry in recovery_scope::recover_relation_journals(vault) {
         tracing::warn!(
@@ -215,7 +221,8 @@ pub fn retry(vault: &Path) -> Result<Vec<RecoveryIssue>, String> {
             detail = %entry.detail
         );
     }
-    crate::database::mutations::recover_pending_batches(vault)?;
+    crate::database::mutations::recover_pending_batches(vault)
+        .map_err(|refusal| StorageError::from(refusal.message))?;
     Ok(list(vault))
 }
 

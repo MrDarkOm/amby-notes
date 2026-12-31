@@ -5,6 +5,7 @@ use std::sync::Arc;
 use tauri::{Emitter, Manager};
 
 use crate::path_grants::{self, PathGrants};
+use crate::storage_error::StorageError;
 use crate::vault_context;
 use crate::vault_index;
 use crate::watcher::{self, WatcherState};
@@ -36,6 +37,8 @@ fn trusted_vault_folder(
     let canonical = Path::new(vault_path)
         .canonicalize()
         .map_err(|error| format!("Vault not accessible: {error}"))?;
+    #[cfg(target_os = "android")]
+    super::android_vault::check_shared_folder(app, &canonical)?;
     let active_root = context
         .conn
         .lock_or_recover()
@@ -54,10 +57,10 @@ fn trusted_vault_folder(
 
 #[tauri::command]
 #[specta::specta]
-pub async fn open_vault(app: tauri::AppHandle) -> Result<Option<String>, String> {
+pub async fn open_vault(app: tauri::AppHandle) -> Result<Option<String>, StorageError> {
     #[cfg(mobile)]
     {
-        // No folder picker on mobile: the one app-private vault is granted like a picked folder.
+        // The private default remains available without shared storage permission.
         let real = super::mobile_vault::ensure_mobile_vault(&mobile_vault_base(&app)?)?;
         app.state::<PathGrants>().grant_folder(&real);
         Ok(Some(real.to_string_lossy().into_owned()))
@@ -110,17 +113,17 @@ pub async fn load_vault(
     app: tauri::AppHandle,
     vault_path: String,
     assign_ids: bool,
-) -> Result<vault_index::LoadVaultResult, String> {
+) -> Result<vault_index::LoadVaultResult, StorageError> {
     tauri::async_runtime::spawn_blocking(move || load_vault_blocking(&app, &vault_path, assign_ids))
         .await
-        .map_err(|error| error.to_string())?
+        .map_err(|error| StorageError::from(error.to_string()))?
 }
 
 fn load_vault_blocking(
     app: &tauri::AppHandle,
     vault_path: &str,
     assign_ids: bool,
-) -> Result<vault_index::LoadVaultResult, String> {
+) -> Result<vault_index::LoadVaultResult, StorageError> {
     use vault_context::OpeningStage;
     let context = app.state::<vault_context::VaultContext>();
     let grants = app.state::<PathGrants>();
@@ -152,32 +155,24 @@ fn load_vault_blocking(
         };
         let _ = app.emit(VAULT_OPENING_EVENT, stage);
     };
-    let loaded = context
-        .activate_with(
-            canonical.to_str().ok_or("Invalid vault path encoding")?,
-            vault_context::Opening {
-                assign_ids,
-                progress: &mut progress,
-            },
-            |root| grant_vault_scopes(app, root),
-            |mut loaded, generation| {
-                if context
-                    .active_desktop_lease()
-                    .is_some_and(|(previous, _)| previous != canonical)
-                {
-                    crate::sync::deactivate_for_closed_vault(app);
-                }
-                loaded.generation = generation;
-                loaded
-            },
-        )
-        .map_err(|error| {
-            if error == vault_index::NEEDS_IDENTITY {
-                "vaultNeedsIds".to_owned()
-            } else {
-                error
+    let loaded = context.activate_with(
+        canonical.to_str().ok_or("Invalid vault path encoding")?,
+        vault_context::Opening {
+            assign_ids,
+            progress: &mut progress,
+        },
+        |root| grant_vault_scopes(app, root),
+        |mut loaded, generation| {
+            if context
+                .active_desktop_lease()
+                .is_some_and(|(previous, _)| previous != canonical)
+            {
+                crate::sync::deactivate_for_closed_vault(app);
             }
-        })?;
+            loaded.generation = generation;
+            loaded
+        },
+    )?;
     // What was picked for the old vault (folders, files to import) does not carry over.
     grants.forget_all();
     publish_database_state(&context, &app.state(), loaded.generation);
@@ -217,38 +212,45 @@ fn publish_database_state(
 }
 
 /// Read the vault that another window has already activated without replacing
-/// the process-wide backend context a second time.
+/// the process-wide backend context a second time. Runs away from the main
+/// thread because refreshing a large vault can walk disk and update SQLite.
 #[tauri::command]
 #[specta::specta]
-pub fn load_active_vault(
-    context: tauri::State<'_, vault_context::VaultContext>,
-    runtime: tauri::State<'_, crate::database::runtime_state::DatabaseRuntimeState>,
-) -> Result<vault_index::LoadVaultResult, String> {
-    let _mutation_guard = context.mutation_gate.lock_or_recover();
-    let active = context.conn.lock_or_recover();
-    let active = active.as_ref().ok_or("No vault open")?;
-    let loaded = active.refresh()?;
-    if let Ok(Some(projection)) =
-        crate::database::projection::cached_projection_version(&active.connection, &active.root)
-    {
-        runtime.set_enabled(loaded.generation, true);
-        runtime.set_projection(loaded.generation, Some(projection));
-    } else {
-        runtime.reset_for_generation(Some(loaded.generation));
-    }
-    crate::shadow_check::note_full_tree(&active.root, loaded.generation, &loaded.tree);
-    Ok(loaded)
+pub async fn load_active_vault(
+    app: tauri::AppHandle,
+) -> Result<vault_index::LoadVaultResult, StorageError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let context = app.state::<vault_context::VaultContext>();
+        let runtime = app.state::<crate::database::runtime_state::DatabaseRuntimeState>();
+        let _mutation_guard = context.mutation_gate.lock_or_recover();
+        let active = context.conn.lock_or_recover();
+        let active = active.as_ref().ok_or("No vault open")?;
+        let loaded = active.refresh()?;
+        if let Ok(Some(projection)) =
+            crate::database::projection::cached_projection_version(&active.connection, &active.root)
+        {
+            runtime.set_enabled(loaded.generation, true);
+            runtime.set_projection(loaded.generation, Some(projection));
+        } else {
+            runtime.reset_for_generation(Some(loaded.generation));
+        }
+        crate::shadow_check::note_full_tree(&active.root, loaded.generation, &loaded.tree);
+        Ok(loaded)
+    })
+    .await
+    .map_err(|error| StorageError::from(error.to_string()))?
 }
 
 /// Bring the index and the sidebar tree up to date for the paths the watcher reported, without
 /// reading the rest of the vault. `null` means a point refresh cannot cover them (the vault
 /// root, a bulk change, an identity clash): the renderer then runs `load_active_vault`.
+/// Runs away from the main thread so watcher bursts do not stall typing or animations.
 #[tauri::command]
 #[specta::specta]
-pub fn refresh_vault_paths(
-    context: tauri::State<'_, vault_context::VaultContext>,
+pub async fn refresh_vault_paths(
+    app: tauri::AppHandle,
     paths: Vec<String>,
-) -> Result<Option<vault_context::PathsRefresh>, String> {
+) -> Result<Option<vault_context::PathsRefresh>, StorageError> {
     let mut changed = std::collections::HashSet::new();
     for path in paths {
         let path = std::path::PathBuf::from(path);
@@ -256,46 +258,58 @@ pub fn refresh_vault_paths(
             .components()
             .any(|part| matches!(part, std::path::Component::ParentDir))
         {
-            return Err("A path may not leave the vault".to_string());
+            return Err("A path may not leave the vault".into());
         }
         changed.insert(path);
     }
-    let _mutation_guard = context.mutation_gate.lock_or_recover();
-    let active = context.conn.lock_or_recover();
-    let active = active.as_ref().ok_or("No vault open")?;
-    let refreshed = active.refresh_paths(changed)?;
-    if let Some(refresh) = &refreshed {
-        crate::shadow_check::note_patch(
-            &active.root,
-            active.generation,
-            "refresh_paths",
-            refresh.sync.path_to_id.len(),
-            &refresh.patch,
-        );
-    }
-    Ok(refreshed)
+    tauri::async_runtime::spawn_blocking(move || {
+        let context = app.state::<vault_context::VaultContext>();
+        let _mutation_guard = context.mutation_gate.lock_or_recover();
+        let active = context.conn.lock_or_recover();
+        let active = active.as_ref().ok_or("No vault open")?;
+        let refreshed = active.refresh_paths(changed)?;
+        if let Some(refresh) = &refreshed {
+            crate::shadow_check::note_patch(
+                &active.root,
+                active.generation,
+                "refresh_paths",
+                refresh.sync.path_to_id.len(),
+                &refresh.patch,
+            );
+        }
+        Ok(refreshed)
+    })
+    .await
+    .map_err(|error| StorageError::from(error.to_string()))?
 }
 
+/// Rebuild the vault index and database projections away from the main thread
+/// so typing, scrolling, and resizing stay responsive during reindexing.
 #[tauri::command]
 #[specta::specta]
-pub fn reindex_vault(
-    context: tauri::State<'_, vault_context::VaultContext>,
-    runtime: tauri::State<'_, crate::database::runtime_state::DatabaseRuntimeState>,
-) -> Result<vault_index::LoadVaultResult, String> {
-    let _mutation_guard = context.mutation_gate.lock_or_recover();
-    let active = context.conn.lock_or_recover();
-    let active = active.as_ref().ok_or("No vault open")?;
-    let loaded = active.reindex()?;
-    if let Ok(Some(projection)) =
-        crate::database::projection::cached_projection_version(&active.connection, &active.root)
-    {
-        runtime.set_enabled(loaded.generation, true);
-        runtime.set_projection(loaded.generation, Some(projection));
-    } else {
-        runtime.reset_for_generation(Some(loaded.generation));
-    }
-    crate::shadow_check::note_full_tree(&active.root, loaded.generation, &loaded.tree);
-    Ok(loaded)
+pub async fn reindex_vault(
+    app: tauri::AppHandle,
+) -> Result<vault_index::LoadVaultResult, StorageError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let context = app.state::<vault_context::VaultContext>();
+        let runtime = app.state::<crate::database::runtime_state::DatabaseRuntimeState>();
+        let _mutation_guard = context.mutation_gate.lock_or_recover();
+        let active = context.conn.lock_or_recover();
+        let active = active.as_ref().ok_or("No vault open")?;
+        let loaded = active.reindex()?;
+        if let Ok(Some(projection)) =
+            crate::database::projection::cached_projection_version(&active.connection, &active.root)
+        {
+            runtime.set_enabled(loaded.generation, true);
+            runtime.set_projection(loaded.generation, Some(projection));
+        } else {
+            runtime.reset_for_generation(Some(loaded.generation));
+        }
+        crate::shadow_check::note_full_tree(&active.root, loaded.generation, &loaded.tree);
+        Ok(loaded)
+    })
+    .await
+    .map_err(|error| StorageError::from(error.to_string()))?
 }
 
 const ID_MIGRATION_PROGRESS_EVENT: &str = "amby:id-migration-progress";
@@ -311,27 +325,29 @@ struct IdMigrationProgress {
 async fn run_id_migration<T: Send + 'static>(
     app: tauri::AppHandle,
     vault_path: String,
-    run: impl FnOnce(&Path, vault_index::MigrationProgress) -> Result<T, String> + Send + 'static,
-) -> Result<T, String> {
+    run: impl FnOnce(&Path, vault_index::MigrationProgress) -> Result<T, vault_index::MigrationError>
+        + Send
+        + 'static,
+) -> Result<T, StorageError> {
     tauri::async_runtime::spawn_blocking(move || {
         let context = app.state::<vault_context::VaultContext>();
         let _mutation_guard = context.mutation_gate.lock_or_recover();
         let canonical =
             trusted_vault_folder(&app, &context, &app.state::<PathGrants>(), &vault_path)?;
         if !canonical.is_dir() {
-            return Err(format!("Vault is not a directory: {}", canonical.display()));
+            return Err(format!("Vault is not a directory: {}", canonical.display()).into());
         }
         let _lease = context.reserve_desktop(&canonical)?;
         amby_core::structural::recover_desktop(&canonical)?;
-        run(&canonical, &mut |done, total| {
+        Ok(run(&canonical, &mut |done, total| {
             let _ = app.emit(
                 ID_MIGRATION_PROGRESS_EVENT,
                 IdMigrationProgress { done, total },
             );
-        })
+        })?)
     })
     .await
-    .map_err(|error| error.to_string())?
+    .map_err(|error| StorageError::from(error.to_string()))?
 }
 
 #[tauri::command]
@@ -339,7 +355,7 @@ async fn run_id_migration<T: Send + 'static>(
 pub async fn apply_id_migration(
     app: tauri::AppHandle,
     vault_path: String,
-) -> Result<vault_index::IdMigrationResult, String> {
+) -> Result<vault_index::IdMigrationResult, StorageError> {
     run_id_migration(
         app,
         vault_path,
@@ -354,12 +370,20 @@ pub async fn apply_id_migration(
 pub fn apply_note_id_migration(
     context: tauri::State<'_, vault_context::VaultContext>,
     note_id: String,
-) -> Result<(), String> {
+) -> Result<(), StorageError> {
     let _mutation_guard = context.mutation_gate.lock_or_recover();
+    migrate_note_id_locked(&context, &note_id)
+}
+
+/// Caller holds the vault mutation gate across identity assignment and the subsequent read.
+pub(super) fn migrate_note_id_locked(
+    context: &vault_context::VaultContext,
+    note_id: &str,
+) -> Result<(), StorageError> {
     let (root, rel_path) = {
         let conn_guard = context.conn.lock_or_recover();
         let conn = conn_guard.as_ref().ok_or("No vault open")?;
-        let note = vault_index::note_by_id(conn, &conn.root, &note_id)?;
+        let note = vault_index::note_by_id(conn, &conn.root, note_id)?;
         let rel = Path::new(&note.path)
             .strip_prefix(&conn.root)
             .map(vault_index::normalize_rel_path)
@@ -367,20 +391,20 @@ pub fn apply_note_id_migration(
         (conn.root.clone(), rel)
     };
     let _text_write = crate::paths::lock_text_write(&root)?;
-    amby_core::structural::ensure_clean_for_text_edit(&root).map_err(str::to_owned)?;
-    vault_index::apply_note_id_migration(&root, &rel_path)
+    amby_core::structural::ensure_clean_for_text_edit(&root)?;
+    Ok(vault_index::apply_note_id_migration(&root, &rel_path)?)
 }
 
 #[tauri::command]
 #[specta::specta]
-pub fn inspect_id_migrations(
+pub async fn inspect_id_migrations(
     app: tauri::AppHandle,
     context: tauri::State<'_, vault_context::VaultContext>,
     grants: tauri::State<'_, PathGrants>,
     vault_path: String,
-) -> Result<Vec<vault_index::IdMigrationRecovery>, String> {
+) -> Result<Vec<vault_index::IdMigrationRecovery>, StorageError> {
     let canonical = trusted_vault_folder(&app, &context, &grants, &vault_path)?;
-    vault_index::unfinished_id_migrations(&canonical)
+    Ok(vault_index::unfinished_id_migrations(&canonical)?)
 }
 
 #[tauri::command]
@@ -390,7 +414,7 @@ pub async fn recover_id_migration(
     vault_path: String,
     journal_path: String,
     action: vault_index::IdMigrationRecoveryAction,
-) -> Result<vault_index::IdMigrationRecovery, String> {
+) -> Result<vault_index::IdMigrationRecovery, StorageError> {
     run_id_migration(app, vault_path, move |vault, progress| {
         vault_index::recover_id_migration_with_progress(vault, &journal_path, action, progress)
     })
@@ -401,13 +425,13 @@ pub async fn recover_id_migration(
 #[specta::specta]
 pub fn list_files(
     db: tauri::State<'_, vault_context::VaultContext>,
-) -> Result<Vec<vault_index::TreeItem>, String> {
+) -> Result<Vec<vault_index::TreeItem>, StorageError> {
     let conn_guard = db.conn.lock_or_recover();
     let conn = conn_guard.as_ref().ok_or("No vault open")?;
-    conn.refresh().map(|loaded| {
+    Ok(conn.refresh().map(|loaded| {
         crate::shadow_check::note_full_tree(&conn.root, loaded.generation, &loaded.tree);
         loaded.tree
-    })
+    })?)
 }
 
 /// Capture the watcher identity on the event thread. Reading the vault connection
@@ -452,7 +476,7 @@ pub fn start_vault_watcher(
     app: tauri::AppHandle,
     state: tauri::State<'_, WatcherState>,
     context: tauri::State<'_, vault_context::VaultContext>,
-) -> Result<(), String> {
+) -> Result<(), StorageError> {
     use notify::Watcher;
     let _mutation_guard = context.mutation_gate.lock_or_recover();
     let (vault, generation, index_changes) = {
@@ -523,7 +547,7 @@ pub fn stop_vault_watcher(
     app: tauri::AppHandle,
     state: tauri::State<'_, WatcherState>,
     context: tauri::State<'_, vault_context::VaultContext>,
-) -> Result<(), String> {
+) -> Result<(), StorageError> {
     crate::sync::deactivate_for_closed_vault(&app);
     *state.watcher.lock_or_recover() = None;
     state

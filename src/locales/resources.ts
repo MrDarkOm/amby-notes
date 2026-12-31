@@ -13,24 +13,23 @@ import type { LocaleDictionary } from "./shape"
  * `englishName` tells the AI model which language to answer in.
  */
 export const SUPPORTED_LANGUAGES = [
-  { code: "ru", nativeName: "Русский", englishName: "Russian", sketchCode: "ru-RU" },
-  { code: "en", nativeName: "English", englishName: "English", sketchCode: "en" },
-  { code: "de", nativeName: "Deutsch", englishName: "German", sketchCode: "de-DE" },
-  { code: "es", nativeName: "Español", englishName: "Spanish", sketchCode: "es-ES" },
-  { code: "fr", nativeName: "Français", englishName: "French", sketchCode: "fr-FR" },
-  { code: "it", nativeName: "Italiano", englishName: "Italian", sketchCode: "it-IT" },
-  { code: "pl", nativeName: "Polski", englishName: "Polish", sketchCode: "pl-PL" },
+  { code: "ru", nativeName: "Русский", englishName: "Russian" },
+  { code: "en", nativeName: "English", englishName: "English" },
+  { code: "de", nativeName: "Deutsch", englishName: "German" },
+  { code: "es", nativeName: "Español", englishName: "Spanish" },
+  { code: "fr", nativeName: "Français", englishName: "French" },
+  { code: "it", nativeName: "Italiano", englishName: "Italian" },
+  { code: "pl", nativeName: "Polski", englishName: "Polish" },
   {
     code: "pt-BR",
     nativeName: "Português (Brasil)",
     englishName: "Brazilian Portuguese",
-    sketchCode: "pt-BR",
   },
-  { code: "tr", nativeName: "Türkçe", englishName: "Turkish", sketchCode: "tr-TR" },
-  { code: "uk", nativeName: "Українська", englishName: "Ukrainian", sketchCode: "uk-UA" },
-  { code: "ja", nativeName: "日本語", englishName: "Japanese", sketchCode: "ja-JP" },
-  { code: "zh-CN", nativeName: "简体中文", englishName: "Simplified Chinese", sketchCode: "zh-CN" },
-  { code: "ko", nativeName: "한국어", englishName: "Korean", sketchCode: "ko-KR" },
+  { code: "tr", nativeName: "Türkçe", englishName: "Turkish" },
+  { code: "uk", nativeName: "Українська", englishName: "Ukrainian" },
+  { code: "ja", nativeName: "日本語", englishName: "Japanese" },
+  { code: "zh-CN", nativeName: "简体中文", englishName: "Simplified Chinese" },
+  { code: "ko", nativeName: "한국어", englishName: "Korean" },
 ] as const
 
 export type LanguageCode = (typeof SUPPORTED_LANGUAGES)[number]["code"]

@@ -9,6 +9,7 @@ use std::path::Path;
 use serde_json::{json, Value};
 
 use crate::history;
+use crate::history_error::HistoryError;
 use crate::index::read_only::visible_note;
 use crate::vault::scan::normalize_rel_path;
 
@@ -126,11 +127,28 @@ fn restore_prepared(
         "dryRun": dry_run,
         "sizeBytes": prepared.bytes.len(),
     });
+    if changed && history::restore_needs_copy(&prepared.path).map_err(|_| "unavailable")? {
+        if prepared
+            .path
+            .parent()
+            .is_none_or(|parent| !parent.starts_with(scope))
+        {
+            return Err("accessDenied");
+        }
+        result["asCopy"] = json!(true);
+    }
     if dry_run || !changed {
         return Ok(result);
     }
     crate::structural::ensure_clean_for_text_edit(root)?;
-    history::commit_snapshot_restore(root, prepared).map_err(|_| "unavailable")?;
+    let destination =
+        history::commit_snapshot_restore(root, prepared).map_err(|error| match error {
+            HistoryError::Changed => "revisionConflict",
+            _ => "unavailable",
+        })?;
+    result["path"] = json!(normalize_rel_path(
+        destination.strip_prefix(root).map_err(|_| "accessDenied")?
+    ));
     result["restored"] = json!(true);
     Ok(result)
 }

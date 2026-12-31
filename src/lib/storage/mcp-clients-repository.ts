@@ -1,5 +1,5 @@
 import { commands, type McpClient, type McpClientError, type McpClientStatus } from "../bindings"
-import type { Result } from "./ipc-result"
+import { callCommand, type Result } from "./ipc-result"
 export type { McpClient, McpClientStatus }
 
 /** A failed connection of an AI client; the code is turned into text by the interface. */
@@ -18,16 +18,8 @@ export interface McpClientsPort {
   disconnect(client: McpClient): Promise<McpClientStatus>
 }
 
-async function call<T>(request: Promise<Result<T, McpClientError>>): Promise<T> {
-  let result: Result<T, McpClientError>
-  try {
-    result = await request
-  } catch {
-    throw new McpClientOperationError("failed")
-  }
-  if (result.status === "ok") return result.data
-  throw new McpClientOperationError(result.error)
-}
+const call = <T>(command: Promise<Result<T, McpClientError>>) =>
+  callCommand(command, (error) => new McpClientOperationError(error ?? "failed"))
 
 const unavailable = async (): Promise<never> => {
   throw new McpClientOperationError("failed")

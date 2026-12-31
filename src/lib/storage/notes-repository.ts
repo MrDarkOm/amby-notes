@@ -81,8 +81,13 @@ export class NotesRepository {
     return this.port().readNote(vaultPath, noteId, operationId)
   }
 
-  async writeFile(path: string, content: string, expectedRevision?: string): Promise<string> {
-    return this.port().writeFile(path, content, expectedRevision)
+  async writeFile(
+    path: string,
+    content: string,
+    expectedRevision?: string,
+    overwritesConflict?: boolean,
+  ): Promise<string> {
+    return this.port().writeFile(path, content, expectedRevision, overwritesConflict)
   }
 
   async getFileRevision(path: string): Promise<string> {
@@ -137,11 +142,6 @@ export class NotesRepository {
 
   async createNote(vaultPath: string, parentPath: string, name: string): Promise<FsMutationResult> {
     return this.port().createNote(vaultPath, parentPath, name)
-  }
-
-  async createFile(vaultPath: string, name: string): Promise<string> {
-    const result = await this.createNote(vaultPath, vaultPath, name)
-    return result.primaryPath ?? `${vaultPath.replace(/\/$/u, "")}/${name}.md`
   }
 
   async getNoteMetadata(vaultPath: string, noteId: string): Promise<FileMetadata> {

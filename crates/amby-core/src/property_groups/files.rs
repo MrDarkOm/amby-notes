@@ -8,13 +8,14 @@ use std::path::{Path, PathBuf};
 
 use amby_sync_core::crypto::primitives::blake3_hash;
 use amby_sync_core::engine::props_groups::{
-    canonical_json, group_path_of, legacy_path_of, parse_line, GroupKind, NotMergeable,
+    canonical_json, group_path_of, legacy_path_of, parse_line, GroupKind,
 };
 use rusqlite::{Connection, OptionalExtension};
 use serde_json::{Map, Value};
 
+use super::error::PropertyError;
 use super::{BadLine, GroupFile, LegacyMark, NoteEntry, StorageMode};
-use crate::frontmatter;
+use crate::atomic_fs::{replace_bytes, write_bytes_over, ReplaceError};
 use crate::property_template::TEMPLATE_VERSION;
 
 thread_local! {
@@ -77,13 +78,13 @@ pub(super) fn blake3_hex(bytes: &[u8]) -> String {
 }
 
 /// Which storage the vault is in (З6, З38, З48).
-pub fn storage_mode(vault: &Path) -> Result<StorageMode, String> {
+pub fn storage_mode(vault: &Path) -> Result<StorageMode, PropertyError> {
     let bytes = match fs::read(layout_path(vault)) {
         Ok(bytes) => bytes,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
             return Ok(StorageMode::Legacy)
         }
-        Err(error) => return Err(error.to_string()),
+        Err(error) => return Err(error.into()),
     };
     let Ok(Value::Object(layout)) = serde_json::from_slice::<Value>(&bytes) else {
         return Ok(StorageMode::Newer);
@@ -99,13 +100,11 @@ pub fn storage_mode(vault: &Path) -> Result<StorageMode, String> {
 }
 
 /// The groups may be written only in the new format (З38, З48).
-pub(super) fn require_groups(vault: &Path) -> Result<(), String> {
+pub(super) fn require_groups(vault: &Path) -> Result<(), PropertyError> {
     match storage_mode(vault)? {
         StorageMode::Groups => Ok(()),
-        StorageMode::Legacy => Err("Properties are not migrated to groups yet".to_string()),
-        StorageMode::Newer => {
-            Err("The format of the properties is newer than this version of Amby".to_string())
-        }
+        StorageMode::Legacy => Err(PropertyError::NotMigrated),
+        StorageMode::Newer => Err(PropertyError::NewerFormat),
     }
 }
 
@@ -143,8 +142,9 @@ impl RawFile {
     }
 }
 
-fn split_raw(bytes: &[u8]) -> Result<RawFile, String> {
-    let text = std::str::from_utf8(bytes).map_err(|_| "The file is not valid UTF-8".to_string())?;
+fn split_raw(bytes: &[u8]) -> Result<RawFile, PropertyError> {
+    let text = std::str::from_utf8(bytes)
+        .map_err(|_| PropertyError::Damaged("The file is not valid UTF-8".to_string()))?;
     let (bom, text) = match text.strip_prefix('\u{feff}') {
         Some(rest) => (true, rest),
         None => (false, text),
@@ -214,17 +214,20 @@ fn loose_id(text: &str) -> Option<String> {
 
 /// Reads the bytes of a group file. An unreadable first line is an error (З48), a bad line is
 /// kept in the answer (З51).
-pub(super) fn classify(kind: GroupKind, bytes: &[u8]) -> Result<Classified, String> {
+pub(super) fn classify(kind: GroupKind, bytes: &[u8]) -> Result<Classified, PropertyError> {
     let raw = split_raw(bytes)?;
-    let first = raw
-        .lines
-        .first()
-        .ok_or_else(|| "The first line of the file is missing".to_string())?;
+    let first = raw.lines.first().ok_or_else(|| {
+        PropertyError::Damaged("The first line of the file is missing".to_string())
+    })?;
     let Ok(Value::Object(mut header)) = serde_json::from_str::<Value>(first) else {
-        return Err("The first line of the file cannot be read".to_string());
+        return Err(PropertyError::Damaged(
+            "The first line of the file cannot be read".to_string(),
+        ));
     };
     if header.remove("version").and_then(|v| v.as_u64()) != Some(1) {
-        return Err("The first line of the file names another version".to_string());
+        return Err(PropertyError::Damaged(
+            "The first line of the file names another version".to_string(),
+        ));
     }
     let mut lines = Vec::new();
     let mut seen = BTreeSet::new();
@@ -250,12 +253,29 @@ pub(super) fn classify(kind: GroupKind, bytes: &[u8]) -> Result<Classified, Stri
     Ok(Classified { raw, header, lines })
 }
 
-fn read_classified(kind: GroupKind, path: &Path) -> Result<Option<Classified>, String> {
+fn read_classified(kind: GroupKind, path: &Path) -> Result<Option<Classified>, PropertyError> {
+    Ok(read_file(kind, path)?.map(|file| file.classified))
+}
+
+/// A file as it was read: the bytes a new content is compared with, and its lines.
+struct ReadFile {
+    bytes: Vec<u8>,
+    classified: Classified,
+}
+
+fn read_file(kind: GroupKind, path: &Path) -> Result<Option<ReadFile>, PropertyError> {
     match fs::read(path) {
-        Ok(bytes) => classify(kind, &bytes).map(Some),
+        Ok(bytes) => classify(kind, &bytes).map(|classified| Some(ReadFile { bytes, classified })),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(error.to_string()),
+        Err(error) => Err(error.into()),
     }
+}
+
+/// The text of the line of a note in a file that was read.
+fn line_text<'a>(file: Option<&'a ReadFile>, note_id: &str) -> Option<&'a str> {
+    let classified = &file?.classified;
+    let info = classified.find(note_id)?;
+    Some(&classified.raw.lines[info.index])
 }
 
 fn relative(vault: &Path, path: &Path) -> String {
@@ -272,7 +292,7 @@ fn entry_of_line(info: &LineInfo) -> Option<NoteEntry> {
 /// Reads the file of a note's group. A missing file is an empty one. A line that cannot be used
 /// is reported in the second part, the other lines are given (З51); an unreadable first line is
 /// an error and the file is never overwritten.
-pub fn read_group(vault: &Path, note_id: &str) -> Result<(GroupFile, Vec<BadLine>), String> {
+pub fn read_group(vault: &Path, note_id: &str) -> Result<(GroupFile, Vec<BadLine>), PropertyError> {
     let path = group_path(vault, note_id);
     let Some(classified) = read_classified(GroupKind::Props, &path)? else {
         return Ok((
@@ -306,7 +326,7 @@ pub fn read_group(vault: &Path, note_id: &str) -> Result<(GroupFile, Vec<BadLine
 }
 
 /// The line of a note, if the group has it.
-pub fn read_entry(vault: &Path, note_id: &str) -> Result<Option<NoteEntry>, String> {
+pub fn read_entry(vault: &Path, note_id: &str) -> Result<Option<NoteEntry>, PropertyError> {
     Ok(read_group(vault, note_id)?
         .0
         .entries
@@ -315,7 +335,7 @@ pub fn read_entry(vault: &Path, note_id: &str) -> Result<Option<NoteEntry>, Stri
 }
 
 /// The mark of a note in `legacy_<x>.jsonl`, if there is one (З53).
-pub fn read_mark(vault: &Path, note_id: &str) -> Result<Option<LegacyMark>, String> {
+pub fn read_mark(vault: &Path, note_id: &str) -> Result<Option<LegacyMark>, PropertyError> {
     let path = legacy_path(vault, note_id);
     let Some(classified) = read_classified(GroupKind::Legacy, &path)? else {
         return Ok(None);
@@ -362,50 +382,112 @@ pub(super) fn normalized(mut entry: NoteEntry, note_id: &str) -> Option<NoteEntr
 /// Returns whether the file was written. A file with a line that cannot be used is never written
 /// (З51), nor a file with an unreadable first line (З48).
 pub(super) fn write_line(
+    vault: &Path,
     kind: GroupKind,
     path: &Path,
     note_id: &str,
     line: Option<String>,
-) -> Result<bool, String> {
-    let existing = read_classified(kind, path)?;
-    if existing.as_ref().is_some_and(Classified::has_bad) {
-        return Err("The file has a line that cannot be used; nothing is written".to_string());
+) -> Result<bool, PropertyError> {
+    let _text_write = crate::paths::hold_text_write(vault)?;
+    let read = read_file(kind, path)?;
+    write_line_over(vault, kind, path, read, note_id, line)
+}
+
+/// Migration can resume after a partial publication. Only missing rows may be added.
+pub(super) fn insert_planned_line(
+    vault: &Path,
+    kind: GroupKind,
+    path: &Path,
+    note_id: &str,
+    line: &str,
+) -> Result<(), PropertyError> {
+    let read = read_file(kind, path)?;
+    if line_text(read.as_ref(), note_id).is_some_and(|existing| existing != line) {
+        return Err(PropertyError::Changed);
     }
-    let existed = existing.is_some();
-    let classified = existing.unwrap_or_else(Classified::empty);
+    write_line_over(vault, kind, path, read, note_id, Some(line.to_owned()))?;
+    Ok(())
+}
+
+/// How often an edit is made again when a program that does not know the text lock saves meanwhile.
+pub(super) const EDIT_ATTEMPTS: usize = 8;
+
+/// [`write_line`] for a line made from `read`. The caller holds the text lock, so only a program
+/// that does not know it can save meanwhile: its other lines are kept and the line is put among
+/// them; when it changed the line of this very note, nothing is written.
+fn write_line_over(
+    vault: &Path,
+    kind: GroupKind,
+    path: &Path,
+    read: Option<ReadFile>,
+    note_id: &str,
+    line: Option<String>,
+) -> Result<bool, PropertyError> {
+    let known = line_text(read.as_ref(), note_id).map(str::to_string);
+    let mut now = read;
+    for _ in 0..EDIT_ATTEMPTS {
+        match put_line(vault, path, now.as_ref(), note_id, line.as_deref()) {
+            Err(ReplaceError::Changed) => now = read_file(kind, path)?,
+            written => return written.map_err(PropertyError::from),
+        }
+        if line_text(now.as_ref(), note_id) != known.as_deref() {
+            break;
+        }
+    }
+    Err(PropertyError::Changed)
+}
+
+/// One attempt of [`write_line`] over the file as it was read; `None` is no file.
+fn put_line(
+    vault: &Path,
+    path: &Path,
+    read: Option<&ReadFile>,
+    note_id: &str,
+    line: Option<&str>,
+) -> Result<bool, ReplaceError> {
+    if read.is_some_and(|file| file.classified.has_bad()) {
+        return Err(ReplaceError::Failed(crate::file_error::FileError::failed(
+            "The file has a line that cannot be used; nothing is written",
+        )));
+    }
+    let classified = read.map_or_else(Classified::empty, |file| file.classified.clone());
+    let before = read.map(|file| file.bytes.as_slice());
     let mut raw = classified.raw.clone();
     let position = classified.find(note_id).map(|info| info.index);
     match (&position, &line) {
         (Some(index), Some(new)) => {
-            if &raw.lines[*index] == new {
+            if raw.lines[*index] == *new {
                 return Ok(false);
             }
-            raw.lines[*index] = new.clone();
+            raw.lines[*index] = (*new).to_string();
         }
         (Some(index), None) => {
             raw.lines.remove(*index);
         }
         (None, Some(new)) => {
-            let before = classified
+            let next = classified
                 .lines
                 .iter()
                 .find(|info| info.id.as_deref().is_some_and(|id| id > note_id))
                 .map_or(raw.lines.len(), |info| info.index);
-            raw.lines.insert(before, new.clone());
+            raw.lines.insert(next, (*new).to_string());
         }
         (None, None) => return Ok(false),
     }
+    let content = raw.join();
     if raw.lines.len() <= 1 {
-        if existed {
-            // A file with only its first line holds nothing; it is written that way first, so the
-            // removal is as safe as any other edit, and then the file goes (З4, З50).
-            frontmatter::atomic_write_bytes(path, &raw.join())?;
-            fs::remove_file(path).map_err(|error| error.to_string())?;
-            return Ok(true);
+        let Some(before) = before else {
+            return Ok(false);
+        };
+        // A file with only its first line holds nothing; it is written that way first, so the
+        // removal is as safe as any other edit, and then the file goes (З4, З50).
+        replace_bytes(vault, path, before, &content)?;
+        if fs::read(path).is_ok_and(|now| now == content) {
+            fs::remove_file(path).map_err(|error| ReplaceError::Failed(error.into()))?;
         }
-        return Ok(false);
+        return Ok(true);
     }
-    frontmatter::atomic_write_bytes(path, &raw.join())?;
+    write_bytes_over(vault, path, before, &content)?;
     Ok(true)
 }
 
@@ -416,17 +498,20 @@ pub(super) fn update_entry(
     conn: &Connection,
     vault: &Path,
     note_id: &str,
-    change: impl FnOnce(Option<NoteEntry>) -> Result<Option<NoteEntry>, String>,
-) -> Result<(Option<NoteEntry>, Option<NoteEntry>), String> {
+    change: impl FnOnce(Option<NoteEntry>) -> Result<Option<NoteEntry>, PropertyError>,
+) -> Result<(Option<NoteEntry>, Option<NoteEntry>), PropertyError> {
     super::files::require_groups(vault)?;
+    let _text_write = crate::paths::hold_text_write(vault)?;
     let path = group_path(vault, note_id);
-    let classified = read_classified(GroupKind::Props, &path)?;
-    if classified.as_ref().is_some_and(Classified::has_bad) {
-        return Err("The file of the group has a line that cannot be used".to_string());
+    let read = read_file(GroupKind::Props, &path)?;
+    if read.as_ref().is_some_and(|file| file.classified.has_bad()) {
+        return Err(PropertyError::Damaged(
+            "The file of the group has a line that cannot be used".to_string(),
+        ));
     }
-    let old = classified
+    let old = read
         .as_ref()
-        .and_then(|c| c.find(note_id))
+        .and_then(|file| file.classified.find(note_id))
         .and_then(entry_of_line);
     let wanted = change(old.clone())?;
     let mut new = wanted.and_then(|entry| normalized(entry, note_id));
@@ -442,14 +527,13 @@ pub(super) fn update_entry(
             .query_row("SELECT path FROM notes WHERE id = ?1", [note_id], |row| {
                 row.get(0)
             })
-            .optional()
-            .map_err(|error| error.to_string())?;
+            .optional()?;
         if let Some(path) = current {
             entry.hint = Some(super::Hint { path });
         }
     }
     let line = new.as_ref().map(canonical_line);
-    write_line(GroupKind::Props, &path, note_id, line)?;
+    write_line_over(vault, GroupKind::Props, &path, read, note_id, line)?;
     Ok((old, new))
 }
 
@@ -463,29 +547,22 @@ pub fn put_entry(
     vault: &Path,
     note_id: &str,
     entry: Option<NoteEntry>,
-) -> Result<(), String> {
+) -> Result<(), PropertyError> {
     update_entry(conn, vault, note_id, |_| Ok(entry)).map(|_| ())
 }
 
-/// Writes a record without looking at the layout: the migration writes the groups before the
-/// layout, which goes last (З21, З41).
-pub(super) fn put_entry_unchecked(
+/// Writes or removes the mark of a note in `legacy_<x>.jsonl` by the same rules (З53).
+pub fn put_mark(
     vault: &Path,
     note_id: &str,
-    entry: Option<NoteEntry>,
-) -> Result<bool, String> {
-    let entry = entry.and_then(|e| normalized(e, note_id));
-    let line = entry.as_ref().map(canonical_line);
-    write_line(GroupKind::Props, &group_path(vault, note_id), note_id, line)
-}
-
-/// Writes or removes the mark of a note in `legacy_<x>.jsonl` by the same rules (З53).
-pub fn put_mark(vault: &Path, note_id: &str, mark: Option<LegacyMark>) -> Result<(), String> {
+    mark: Option<LegacyMark>,
+) -> Result<(), PropertyError> {
     if storage_mode(vault)? == StorageMode::Newer {
-        return Err("The format of the properties is newer than this version of Amby".to_string());
+        return Err(PropertyError::NewerFormat);
     }
     let line = mark.as_ref().map(canonical_mark);
     write_line(
+        vault,
         GroupKind::Legacy,
         &legacy_path(vault, note_id),
         note_id,
@@ -499,7 +576,7 @@ pub fn put_mark(vault: &Path, note_id: &str, mark: Option<LegacyMark>) -> Result
 /// The records and the bad lines of one file.
 pub(super) type GroupContent = (Vec<NoteEntry>, Vec<BadLine>);
 
-pub(super) fn all_groups(vault: &Path) -> Result<Vec<GroupContent>, String> {
+pub(super) fn all_groups(vault: &Path) -> Result<Vec<GroupContent>, PropertyError> {
     let mut out = Vec::new();
     for digit in "0123456789abcdef".chars() {
         let path = properties_dir(vault).join(format!("prop_{digit}.jsonl"));
@@ -522,10 +599,4 @@ pub(super) fn all_groups(vault: &Path) -> Result<Vec<GroupContent>, String> {
         out.push((entries, bad));
     }
     Ok(out)
-}
-
-/// A line of a group is a problem in the sense of [`NotMergeable`] only for the engine; here the
-/// reason is not needed.
-pub(super) fn reason_text(reason: NotMergeable) -> String {
-    format!("{reason:?}")
 }

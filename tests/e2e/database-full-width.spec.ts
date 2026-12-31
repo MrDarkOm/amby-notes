@@ -596,3 +596,107 @@ test("row titles are whole and a chart with many groups stays usable at 720px", 
   expect(await clippedBy(last)).toEqual([])
   await shot("d12-chart-end-dark")
 })
+
+test("a database held by an unfinished recovery says so and offers no edit at 640px", async ({
+  page,
+}) => {
+  await openWideDatabase(page, { width: 640, height: 800, heldByRecovery: true })
+  const notice = page.getByTestId("database-recovery-hold")
+  await expect(notice).toContainText(t.databaseWorkspace.recoveryHold.unfinished)
+  await expect(
+    notice.getByRole("button", { name: t.notices.app.recoveryBlockedDatabases.openArchive }),
+  ).toBeVisible()
+  await expect(page.getByRole("button", { name: t.databaseWorkspace.newPage })).toHaveCount(0)
+  await expect(page.getByRole("button", { name: t.docEditor.editMode }).first()).toBeDisabled()
+  // As narrow as the info panel, the button goes below the text instead of squeezing it.
+  const [text, button] = await notice.evaluate((element) => {
+    element.style.width = "258px"
+    return [element.querySelector("span")!, element.querySelector("button")!].map((child) => {
+      const { top, bottom, width } = child.getBoundingClientRect()
+      return { top, bottom, width }
+    })
+  })
+  expect(text.width).toBeGreaterThan(180)
+  expect(button.top).toBeGreaterThanOrEqual(text.bottom)
+  await expectNoUnmockedCommands(page)
+})
+
+for (const held of [true, false]) {
+  test(`the page menu of a ${held ? "held" : "free"} database`, async ({ page }) => {
+    await openWideDatabase(page, { heldByRecovery: held })
+    if (held) await expect(page.getByTestId("database-recovery-hold")).toBeVisible()
+    await page.getByRole("button", { name: t.docEditor.moreActions }).first().click()
+    const menu = page.getByRole("menu")
+    await expect(menu.getByRole("menuitem", { name: t.tree.openInNewTab })).toBeVisible()
+    await expect(menu.getByRole("menuitem", { name: t.docEditor.copyPath })).toBeVisible()
+    for (const name of [t.tree.rename, t.workspace.archive, t.docEditor.moveFile]) {
+      await expect(menu.getByRole("menuitem", { name, exact: true })).toHaveCount(held ? 0 : 1)
+    }
+    await expectNoUnmockedCommands(page)
+  })
+}
+
+test("compact database filters and sorts replace settings and return focus on Escape", async ({
+  page,
+}) => {
+  await openWideDatabase(page, { width: 760, height: 800 })
+  await expect(page.getByRole("grid").locator("[data-reorder-id]").first()).toBeVisible()
+  await setSidebar(page, true)
+  const settings = page
+    .locator("[data-pane-id]")
+    .getByRole("button", { name: dbLabels.settings, exact: true })
+    .first()
+  const panel = page.getByRole("complementary", { name: t.databaseSettings.title })
+  for (const [label, title] of [
+    [dbLabels.filter, t.databaseFilter.title],
+    [dbLabels.sort, t.databaseSort.title],
+  ] as const) {
+    await settings.click()
+    await panel.getByRole("button", { name: label }).click()
+    const editor = page.getByRole("dialog", { name: title, exact: true })
+    await expect(editor).toBeVisible()
+    await expect(panel).toBeHidden()
+    await page.keyboard.press("Escape")
+    await expect(editor).toBeHidden()
+    await expect(settings).toBeFocused()
+  }
+  await expectNoUnmockedCommands(page)
+})
+
+test("column rows and the side peek follow their handles and keep the released width", async ({
+  page,
+}) => {
+  await openWideDatabase(page, { width: 1440, contentWidth: "full" })
+  const grid = page.getByRole("grid")
+  const row = grid.locator('[data-reorder-id="row-002"]')
+  await expect(row).toBeVisible()
+  async function resize(handle: Locator, targets: Locator[], dx: number) {
+    await expect(handle).toBeVisible()
+    const box = (await handle.boundingBox())!
+    const start = (await targets[0].boundingBox())!.width
+    const x = box.x + box.width / 2
+    const y = box.y + box.height / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + dx, y, { steps: 6 })
+    for (const target of targets)
+      await expect
+        .poll(async () => Math.abs((await target.boundingBox())!.width - start - Math.abs(dx)))
+        .toBeLessThan(2)
+    await page.mouse.up()
+    for (const target of targets)
+      await expect
+        .poll(async () => Math.abs((await target.boundingBox())!.width - start - Math.abs(dx)))
+        .toBeLessThan(2)
+  }
+  const title = grid.getByRole("columnheader").first()
+  await resize(title.getByRole("separator"), [title, row.getByRole("gridcell").first()], 48)
+  await row.hover()
+  await row.getByRole("button", { name: t.databaseTable.openSidePeek, exact: true }).click()
+  const peek = page.locator(".amby-peek-side")
+  await expect(peek).toBeVisible()
+  await expect
+    .poll(() => peek.evaluate((el) => getComputedStyle(el).transform))
+    .toMatch(/^(none|matrix\(1, 0, 0, 1, 0, 0\))$/)
+  await resize(peek.getByRole("separator").first(), [peek], -48)
+})

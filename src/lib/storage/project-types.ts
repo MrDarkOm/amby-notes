@@ -69,14 +69,6 @@ export type {
   WorkshopSummary,
 } from "@/lib/bindings"
 
-/** Payload of the `project:changed` event: a structure file or a whole folder moved. */
-export interface ProjectChangedPayload {
-  kind: "file" | "folder"
-  /** Vault-relative, slash-normalized. */
-  path: string
-  generation: number
-}
-
 /** A typed project failure. `error` keeps the full payload (revisions, paths) for the caller. */
 export class ProjectOperationError extends Error {
   constructor(

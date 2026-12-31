@@ -25,6 +25,8 @@ export interface RecoveryDraft {
   pathHint?: string
   /** Names this very draft in the journal: a document can have one from each window. */
   contentHash?: string
+  /** The revision of the file the draft was written over; absent when the writer did not know it. */
+  baseRevision?: string
 }
 
 export interface RecoveryScope {
@@ -74,6 +76,7 @@ async function persistRecoveryDraft(
   pathHint?: string,
   scope?: RecoveryScope,
   replaces?: string,
+  baseRevision?: string,
 ): Promise<string | undefined> {
   if (!id) return
   const kind =
@@ -91,6 +94,7 @@ async function persistRecoveryDraft(
         replaces ?? null,
         scope?.generation ?? null,
         scope?.vault ?? null,
+        baseRevision ?? null,
       ),
     )
     return entry.contentHash
@@ -105,6 +109,7 @@ async function persistRecoveryDraft(
         id,
         documentKind: kind,
         pathHint: hint,
+        baseRevision,
       } satisfies RecoveryDraft),
     )
     return undefined
@@ -118,6 +123,7 @@ interface RecoveryQueueState {
   documentKind: string
   pathHint: string
   content: string
+  baseRevision?: string
   version: number
   savedVersion: number
   pendingSince: number | null
@@ -191,6 +197,7 @@ function latestQueuedDraft(id: string, scope?: RecoveryScope): RecoveryDraft | n
     savedAt: Date.now(),
     documentKind: state.documentKind,
     pathHint: state.pathHint,
+    baseRevision: state.baseRevision,
   }
 }
 
@@ -203,6 +210,7 @@ function startRecoverySave(state: RecoveryQueueState) {
     content: state.content,
     documentKind: state.documentKind,
     pathHint: state.pathHint,
+    baseRevision: state.baseRevision,
   }
   const promise = persistRecoveryDraft(
     snapshot.id,
@@ -211,6 +219,7 @@ function startRecoverySave(state: RecoveryQueueState) {
     snapshot.pathHint,
     state.scope,
     state.persistedContentHash,
+    snapshot.baseRevision,
   ).then(
     (contentHash) => ({ ok: true, contentHash }),
     (error) => {
@@ -225,7 +234,11 @@ function startRecoverySave(state: RecoveryQueueState) {
   void promise.then((succeeded) => {
     if (state.inFlight !== promise) return
     state.inFlight = null
-    if (!succeeded.ok) return
+    if (!succeeded.ok) {
+      // A newer mobile edit may already be waiting behind this failed request.
+      if (state.version > version && !state.timer && !state.maxTimer) startRecoverySave(state)
+      return
+    }
     state.savedVersion = Math.max(state.savedVersion, version)
     state.persistedContentHash = succeeded.contentHash
     if (state.lastError !== undefined) {
@@ -249,6 +262,7 @@ function scheduleQueuedRecoveryDraft(
   documentKind: string,
   pathHint: string,
   scope?: RecoveryScope,
+  baseRevision?: string,
 ) {
   const idKey = queueKey(id, documentKind, scope)
   let state = recoveryQueue.get(idKey)
@@ -262,6 +276,7 @@ function scheduleQueuedRecoveryDraft(
       documentKind,
       pathHint,
       content,
+      baseRevision,
       version: 1,
       savedVersion: 0,
       pendingSince: null,
@@ -278,9 +293,16 @@ function scheduleQueuedRecoveryDraft(
 
   state.version += 1
   state.content = content
+  state.baseRevision = baseRevision
   state.pathHint = pathHint
   state.pendingSince ??= now
   state.ready = true
+  // Live Preview already waits for a pause before publishing Markdown. A second delay here
+  // leaves another word unprotected on Android. An in-flight write still coalesces later edits.
+  if (mobile && documentKind === "markdown") {
+    startRecoverySave(state)
+    return
+  }
   if (!state.timer) {
     state.timer = setTimeout(() => {
       state!.timer = null
@@ -309,12 +331,34 @@ export function scheduleRecoveryDraft(
   documentKind?: string,
   pathHint?: string,
   scope?: RecoveryScope,
+  baseRevision?: string,
 ): void {
   if (!id) return
   const kind =
     documentKind ??
     (id.endsWith(".canvas") ? "canvas" : id.endsWith(".excalidraw") ? "sketch" : "markdown")
-  scheduleQueuedRecoveryDraft(id, content, kind, pathHint ?? id, scope)
+  scheduleQueuedRecoveryDraft(id, content, kind, pathHint ?? id, scope, baseRevision)
+}
+
+/**
+ * A save wrote `written` and the file now has `revision`. A draft that says more was typed over that
+ * file, so it carries the new revision: the save itself is not a change the draft does not know.
+ */
+export function rebaseRecoveryDraft(
+  id: string,
+  revision: string,
+  written: string,
+  scope?: RecoveryScope,
+): void {
+  for (const state of recoveryQueue.values()) {
+    if (state.id !== id || state.documentKind !== "markdown" || !sameScope(state.scope, scope))
+      continue
+    state.baseRevision = revision
+    if (state.content === written) continue
+    state.version += 1
+    state.ready = true
+    startRecoverySave(state)
+  }
 }
 
 /** Persist the latest queued snapshot before a lifecycle boundary. */
@@ -358,12 +402,13 @@ export async function saveRecoveryDraft(
   documentKind?: string,
   pathHint?: string,
   scope?: RecoveryScope,
+  baseRevision?: string,
 ): Promise<void> {
   if (!id) return
   const kind =
     documentKind ??
     (id.endsWith(".canvas") ? "canvas" : id.endsWith(".excalidraw") ? "sketch" : "markdown")
-  scheduleQueuedRecoveryDraft(id, content, kind, pathHint ?? id, scope)
+  scheduleQueuedRecoveryDraft(id, content, kind, pathHint ?? id, scope, baseRevision)
   await flushRecoveryDraft(id, kind, scope)
 }
 
@@ -416,6 +461,7 @@ export function adoptRecoveryDraft(id: string, found: RecoveryDraft, scope?: Rec
     documentKind,
     pathHint: found.pathHint ?? id,
     content: found.content,
+    baseRevision: found.baseRevision,
     version: 1,
     savedVersion: 1,
     pendingSince: null,
@@ -447,6 +493,7 @@ async function readStoredDraft(
         documentKind: entry.documentKind,
         pathHint: entry.pathHint,
         contentHash: entry.contentHash,
+        baseRevision: entry.baseRevision ?? undefined,
       }
     } catch (error) {
       reportReadProblem(id, error)
@@ -524,7 +571,9 @@ export async function discardRecoveryDraft(
   for (const state of states) {
     const version = state.version
     clearRecoveryTimers(state)
-    if (state.inFlight) await state.inFlight
+    // Completion may start the pending replacement before this continuation runs.
+    // Wait for its hash too, unless the user has typed again since the discard.
+    while (state.inFlight && state.version === version) await state.inFlight
     if (state.version !== version) {
       canRemoveLocalStorage = false
       continue
@@ -581,6 +630,7 @@ async function readOwnDraft(id: string, scope?: RecoveryScope): Promise<Recovery
         savedAt: Date.now(),
         documentKind: state.documentKind,
         pathHint: state.pathHint,
+        baseRevision: state.baseRevision,
       }
     : null
 }
@@ -604,6 +654,8 @@ async function moveLeftDrafts(
         documentKind ?? left.documentKind,
         newPathHint ?? toId,
         scope,
+        undefined,
+        left.baseRevision,
       )
     } catch (error) {
       logger.warn("recovery.move_failed", { errorType: errorType(error) })
@@ -637,6 +689,7 @@ export async function remapRecoveryDraft(
           documentKind ?? draft.documentKind,
           newPathHint,
           scope,
+          draft.baseRevision,
         )
       }
     }
@@ -659,6 +712,7 @@ export async function remapRecoveryDraft(
     documentKind ?? draft.documentKind,
     newPathHint ?? toId,
     scope,
+    draft.baseRevision,
   )
   if (recoveryVersionsMatch(fromId, scope, versions)) await discardRecoveryDraft(fromId, scope)
 }

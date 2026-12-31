@@ -80,7 +80,7 @@ lock in place.
 
 ### 🎨 Canvases and sketches
 
-Lay notes out on an infinite canvas and draw by hand in Excalidraw scenes.
+Lay notes out on an infinite canvas. Draw by hand in Excalidraw scenes with a free plugin.
 
 </td>
 </tr>
@@ -188,6 +188,13 @@ and an MCP server that lets an AI assistant read (and, if you allow it, edit) yo
 is recoverable: edits keep versions, deletes go to the trash.
 
 Guide: [English](docs/guide/cli.md) · [Русский](docs/guide/cli.ru.md)
+
+## 🧭 Your data and devices
+
+Where notes are kept on a computer and on Android, copies, a second device, conflicts, read-only
+databases, plugins and your own sync server.
+
+Guide: [English](docs/guide/your-data.md) · [Русский](docs/guide/your-data.ru.md)
 
 ---
 

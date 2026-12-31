@@ -77,7 +77,7 @@ describe("FileRevisionTracker", () => {
     await tracker.save("a.canvas", "mine", "op", onConflict)
     expect(onConflict).not.toHaveBeenCalled()
     expect(storage.writeFile).toHaveBeenNthCalledWith(1, "a.canvas", "mine", "op", "rev-1")
-    expect(storage.writeFile).toHaveBeenNthCalledWith(2, "a.canvas", "mine", "op", "rev-ext")
+    expect(storage.writeFile).toHaveBeenNthCalledWith(2, "a.canvas", "mine", "op", "rev-ext", true)
     // The next save continues from the revision just written.
     storage.writeFile.mockResolvedValueOnce("rev-next")
     await tracker.save("a.canvas", "again", undefined, vi.fn())

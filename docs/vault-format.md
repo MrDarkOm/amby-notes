@@ -70,15 +70,25 @@ A super note uses its own `assets/`; an ordinary note uses the vault's
 - `recovery/staging/` — stale atomic-write staging files (`.<name>.amby-tmp-<pid>-<n>`,
   `.amby-tmp-cli-<ULID>`) older than 24 hours, found outside `.amby/` and `.git/` when the vault
   opens or sync checks for interrupted writes. They are moved here with a no-replace rename, never deleted; `<id>.origin.txt` names the
-  original relative path. Files named by a pending structural journal stay for that journal.
-  Sync never uploads or deletes staging files, including `.amby-tmp-cli-<ULID>`; only this
-  recovery moves them.
+  original relative path. Interrupted `create_new` copy fallback publications leave a locked sibling
+  `.<name>.amby-tmp-<pid>-<n>.pub` record (recording target name, staging name, byte length, and
+  SHA-256). Once the writer's process lock is released, reconciliation runs immediately before
+  indexing or sync: if target matches the recorded complete digest, staging and record are cleaned
+  up; otherwise target is never overwritten and the intact staging file is moved here immediately
+  for an explicit decision. Files named by a pending structural journal stay for that journal.
+  Sync never uploads or deletes staging files or `.pub` records, including `.amby-tmp-cli-<ULID>`;
+  only this recovery moves them.
   The archive panel lists these entries (original path, recovery time from the ULID, size, a text
   preview). "Restore as a copy" writes the bytes next to the original path as `Name (recovered).ext`
   (`(recovered 2)`, …) with a no-replace write and keeps the entry; "Delete" removes one entry and its
   label after a confirmation and is the only deletion. Commands accept only the listed ULID.
 - `recovery/` — versioned crash-recovery journal for editor and canvas drafts
   that have not reached the filesystem yet, keyed by stable note ID or canvas path.
+  A note's entry may carry `baseRevision`, the revision (SHA-256 of the file bytes) of the file the
+  draft was written over. The field is optional: entries without it open as before and nothing is
+  claimed about them, and earlier versions of Amby ignore it. When it differs from the file's
+  revision, the card of the found draft says that the file changed since. Taking a draft always
+  keeps the file it replaces in history (`note-rewrite`).
 - `recovery/database_relations/` — durable version-1 Relation journals and raw
   backups for cross-database writes. Completed outcomes remain available for
   operation-ID replay. Pending operations are fully validated and conditionally
@@ -198,7 +208,9 @@ test holds the two together.
 
 Files written by synchronisation itself follow the rules of the vault: a file that arrives from another
 device replaces the local one only after a history snapshot with the reason `sync-overwrite` (taken
-even when the history is switched off), and a file deleted on another device goes to the system
+even when the history is switched off). A file that another program saves or creates at the instant
+of the replacement stays: the write is refused and the next pass decides again. Writing a copy of a
+conflict or resolving one replaces whatever is there. A file deleted on another device goes to the system
 trash of this computer, or to `.amby/trash/` when the system trash refuses it or the path is inside
 `.amby/` (sync plan, К3, К11 (б); never destroyed). The writes of synchronisation are not registered as
 writes of the application, so the watcher reports them like changes made by another program.
@@ -345,6 +357,12 @@ One such note does not stop the vault from loading or other notes from being
 read; the ID preflight lists it in `unreadableNotes` and never writes it. Once
 the file can be read again, its next watcher event or a rescan indexes it.
 
+The same holds for a folder that cannot be entered. The vault opens without it, a notice names the
+folder, and the notes the index knows in it keep their rows, their identity and history, and their
+place in the tree. A copy elsewhere with the same `amby-id` is a conflict, not a move. Databases can be
+read: those inside the folder keep what they had published, read-only. Sync, workshops and every change
+of a database that looks through the vault stay strict: they stop instead of working from a part of it.
+
 ### Lossless ID insertion
 
 When an ID is assigned, Amby inserts one line immediately after the opening
@@ -387,7 +405,8 @@ aliases, block scalars, multiline values and duplicate keys are not guessed or
 reserialized: the operation returns a safe error without producing a replacement. Malformed YAML, non-mapping roots, and
 ambiguous key syntax follow the same rule. New property values may use the
 lossless inline scalar/collection representation emitted by the property
-serializer. Removing a property with a multiline or complex value is refused
+serializer. A new text with line breaks is written on one line, as a double-quoted
+scalar with `\n` escapes. Removing a property with a multiline or complex value is refused
 because deleting only its header could attach its continuation lines to a
 different key.
 
@@ -413,15 +432,23 @@ inspect it without opening the vault. Resume recognises a note that already
 matches the exact planned output when a crash occurred between the note write
 and the journal update. Rollback restores raw backup bytes only when the
 current bytes equal the original or the exact migration result; an unchanged
-ID alone is insufficient. Later body or frontmatter edits stop recovery rather
-than being overwritten. Both resume and rollback are idempotent.
+ID alone is insufficient. Edits made after a stop are never overwritten. Resume counts an
+edited note that already carries its planned ID as applied and stops at an edited note without
+one. Rollback of an unfinished migration leaves edited notes as they are, so that the vault can
+be opened again. A note deleted after the stop stays deleted and stops neither. Both resume and
+rollback are idempotent.
+
+A note that a journal cannot name safely (a symbolic link, or a name with `:`) is not planned and
+stays without an `amby-id`. A `planned` journal with no file started and with paths that do not
+pass validation touched nothing and is not surfaced.
 
 New journals use version 2. Version-1 journals remain recoverable: the old
 serialized and lossless generic-ID outputs are reconstructed only for
 read-only comparison with the backup. Already-applied v1 notes remain as-is
 on resume; pending writes use `amby-id`. No new write uses generic `id`.
 Rollback of a completed migration uses the same journal and restores its raw
-backups, provided subsequent edits have not changed the files. Do not delete
+backups, provided subsequent edits have not changed the files; otherwise it is refused before the
+first write. Do not delete
 backups or journals until recovery is no longer needed, and do not downgrade
 to an older Amby build against newly created namespaced-only notes: older
 builds do not understand this identity format.
@@ -445,10 +472,15 @@ cannot replace a path that appeared after Amby checked whether a name was free.
 macOS and Windows rename a fully synced sibling temporary file exclusively, which fails when
 the name is taken. Linux links it, and so does macOS where the exclusive rename is unavailable. On
 filesystems that do not support hard links (including common FAT/exFAT and some
-network configurations), Amby instead reserves the final path with `create_new`,
-streams the synced temporary bytes into that reservation, and removes both
-temporary and failed reservation on error. No path uses an overwriting
-rename. Attachment imports enforce product limits (100MB disk files, 25MB
+network configurations), Amby first makes a complete, synced staging sibling durable, writes and
+locks a sibling `<staging>.pub` publication record (target name, staging name, byte length, and
+SHA-256) atomically before reserving the final path with `create_new`, streams the staged bytes into
+that reservation and syncs it, and removes staging, record, or a failed reservation only when safe.
+Before indexing or sync, reconciliation handles any unlocked `.pub` record immediately (without the
+24-hour staging wait): if the target matches the complete recorded digest it removes the duplicate
+staging and record; otherwise it leaves the target untouched (never overwriting a file based on
+name, length, or prefix) and moves the intact staging copy into `.amby/recovery/staging/` for an
+explicit decision. No path uses an overwriting rename. Attachment imports enforce product limits (100MB disk files, 25MB
 clipboard payloads), sanitize stems and extensions (ASCII alphanumeric only,
 preventing directory traversal), and classify SVGs as non-inline file attachments.
 
@@ -456,8 +488,47 @@ Matching versions of Amby coordinate CLI edits, desktop text saves, history rest
 and incoming Markdown replacements with the local `.amby/text-write.lock` advisory
 lock. History operations share `.amby/history/.lock` across processes. These empty
 coordination files stay in place so processes lock the same filesystem entry. A CLI
-edit compares the prepared source bytes again immediately before publication.
+edit, like a property, link or database edit of the desktop, compares the source bytes again
+immediately before publication.
 External editors and older Amby versions can still write without this lock.
+On macOS, where the filesystem supports atomic exchange, checked replacements
+of existing regular files exchange the staged and live entries and verify the
+displaced bytes. If another save landed after comparison, Amby attempts to
+exchange back and reports a conflict. For a visible Markdown note with a known
+vault, the external bytes are also recorded as an `external-save` history version
+even with history disabled. Automatic pruning skips these versions because each
+may be the only copy of a concurrent save. If rollback or preservation fails,
+unverified entries stay at the staging path for recovery. Recovery skips stale
+files while a vault writer holds the text lock. On macOS filesystems without
+atomic exchange (exFAT and FAT32/`msdos`), checked replacements of existing
+regular files never move the live file away: Amby skips the exchange call,
+holds an open descriptor (`O_NOFOLLOW | O_NONBLOCK`) on the live file across
+a plain rename-over, reads the held descriptor immediately afterwards, and
+rereads it once more before closing to catch slightly later in-place writes.
+If the displaced bytes differ from what was expected, Amby writes them
+durably to a sibling staging file first, waits up to half a second for a program that is
+still writing, records them as `external-save` in
+history when the file is visible Markdown of a known vault, and puts them back
+only while the path still holds Amby's staged inode and bytes. If a second outside
+save is already there, it stays, and the displaced text is in history. When history or putting
+back fails, the staging copy stays on disk for recovery. Two honest limits remain on exFAT and FAT32 because the kernel
+provides no atomic exchange: an outside rename that overlaps Amby's own
+`open` and `rename` is not captured by the held descriptor, so that save is lost without
+a notice (the window is as long as the outside rename itself, 1 to 2 ms in tests of
+2026-12-28; these volumes also refuse `RENAME_EXCL`, so moving the old file aside first
+would not close it safely), and a
+process stop or disk unplug between `rename` and syncing the displaced bytes
+to the staging sibling can lose them. Other volumes without exchange, such as network
+folders, keep the comparison followed by a plain rename.
+On macOS exFAT and FAT volumes, restoring a version over an existing file with other
+text never replaces it: the version is written beside it as `Name (recovered).ext`, a
+Markdown copy with an `amby-id` gets a new one, and an AI edit there cannot be undone
+in place.
+Restoring a version therefore reads the file under the lock, keeps those bytes as a
+`restore` version and replaces the file only while it still holds them; a deleted note
+is published only if no file has appeared in its place. A failed comparison refuses
+the restore as a revision conflict. The database layout upgrade writes
+the manifest under the same lock and only over the bytes it planned from.
 
 Autosave work is serialized per file. A completed older write cannot clear the
 unsaved state of a newer in-memory buffer, and a stale queued buffer is skipped.
@@ -469,9 +540,19 @@ the CLI request under its mutation gate. Structural publication uses
 publication. A pending structural journal also defers sync passes and text
 saves for that vault. Amby records planned moves and rewrites in
 `.amby/recovery/cli/structural.json` with a version. A small sidecar tracks the current step. Recovery
-recognizes a published step by its expected bytes or tree fingerprint and
-continues from the cursor. If actual contents match neither recorded state,
-recovery keeps the journal and the current files for inspection.
+recognizes a published step by its expected bytes or its new place with verified identity (optional
+`Move.identity` recorded on new journals; older journals fall back to a matching rewrite step's
+`before` header or exact `digest`) and verifies completed moves before replaying dependent rewrites
+or history updates, including after cursor advancement. A rewrite step also names its rule (`rule`:
+old and new link texts, the title, the database name; optional, versions 1 and 2 without it stay
+valid). A note saved by another program since the plan gets the same change in the text it holds
+now only when its identity matches unambiguously (and title updates require a matching `amby-id`),
+and a note deleted meanwhile is skipped for link-only rewrites. If a replacement has a different ID,
+missing or ambiguous identity (such as a duplicate `amby-id` in the vault), recovery stops with a
+conflict and leaves the journal and files untouched. If the first move cannot run and the item is
+still only in its old place, nothing has happened: Amby drops the journal and refuses the
+operation. In other cases where the contents match no recorded state, such as a journal
+without a rule, recovery keeps the journal and the current files for inspection.
 
 ## External changes
 
@@ -676,8 +757,9 @@ text is saved; a draft nobody was told about is offered when the note is opened 
 
 Writes use atomic no-truncate publication. Draft entries are subject to per-entry
 size limits (5 MB), vault-wide storage caps (50 MB), entry count limits (100
-entries), and a 14-day TTL. On startup and vault activation, expired or corrupted
-entries are automatically swept, and quota limits are enforced by pruning the
+entries), and a 14-day TTL. On startup and vault activation, expired
+entries are swept, an entry that cannot be read is renamed to `<name>.json.unreadable-<N>` and
+kept, and quota limits are enforced by pruning the
 oldest drafts. When opening a document with an unpersisted draft differing from
 the on-disk version, Amby prompts the user to restore the recovered text. Tabs
 restored from the previous session use the same recovery-aware load path as an
@@ -813,6 +895,12 @@ local recovery data. Amby must not silently initialise repositories, create
 commits, rewrite history, or push to a remote: each can conflict with a user's
 existing workflow and is itself a data-changing operation.
 
+## Plugin settings
+
+`moduleSettings` in `.amby/workspace.json` also holds one object per plugin, under the plugin's ID,
+written by `api.settings` (scope `vault`, up to 256 KB). Amby does not read what is inside and keeps
+it when the plugin is off or removed. Each writer changes only its own key.
+
 ## Templates and daily notes
 
 Two workspace modules: Templates is on in the Standard set, Daily notes is opt-in. Their settings live in
@@ -830,10 +918,19 @@ note made through the regular creation path: the template's own `amby-id` is dro
 and a fresh one assigned, `{{title}}` (the new name), `{{date}}` (`YYYY-MM-DD`) and
 `{{time}}` (`HH:MM`, local time) are replaced everywhere, header included, and every
 other byte, other apps' metadata included, is copied as written. The template is never
-written. A new template made from the app goes into the templates folder (made when
+written. Placeholder tokens inside a supplied title stay literal. When adding a page,
+Amby extracts the body before substitution and refuses malformed or unterminated
+frontmatter. A new template made from the app goes into the templates folder (made when
 missing), starts with `# {{title}}` and `{{date}}`, and never replaces an existing note. The note for a day is `<daily folder>/YYYY-MM-DD.md`, made once from the daily
 template when it is missing (its `{{title}}` is the date); an existing note is only
 opened. The rules live in `crates/amby-core/src/note_templates.rs`.
+
+A template can also fill a new page of an open note (see `amby-pages` above). The page is
+always added after the last one and existing text is not rewritten, also when a page of that name
+exists. The template's frontmatter is left out, and a first heading equal to the page's name is
+dropped because the page has it. Headings that would start further pages are lowered below the
+page's heading, so one template is one page; every other block is kept as written. A template that
+the editor cannot write back exactly is refused and nothing changes.
 
 ## Rename and move
 

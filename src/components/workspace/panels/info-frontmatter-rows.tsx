@@ -130,7 +130,7 @@ function OptionValue({
   )
 }
 
-export function FrontmatterPropertyValue({
+function FrontmatterPropertyValue({
   property,
   propertyType,
   settings = "",
@@ -339,9 +339,9 @@ export function FrontmatterPropertyValue({
       initialValue={property.value}
       disabled={Boolean(disabled)}
       onChange={setValue}
-      onSave={async () => {
+      onSave={async (next) => {
         setIsEditingList(false)
-        if (value !== property.value) await commitValue(value)
+        if (next !== property.value) await commitValue(next)
       }}
       onReset={() => {
         setValue(property.value)
@@ -541,7 +541,6 @@ export function FrontmatterPropertyRow({
                 triggerRef={iconButtonRef}
                 onSelect={(emoji) => handleSelectIcon(emoji.native)}
                 onClear={handleClearIcon}
-                clearLabel={t("tree.resetIcon")}
                 onClose={() => setShowEmojiPicker(false)}
               />
             ) : (

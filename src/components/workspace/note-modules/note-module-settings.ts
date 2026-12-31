@@ -1,4 +1,4 @@
-import { loadWorkspaceConfig, saveWorkspaceConfigPatch } from "../app-config"
+import { loadWorkspaceConfig, updateModuleSettings } from "../app-config"
 
 /** The defaults Rust uses (`amby_core::note_templates`) when a setting is missing. */
 export const DEFAULT_TEMPLATES_FOLDER = "Templates"
@@ -62,12 +62,8 @@ export async function saveNoteModuleSetting(
   field: "folder" | "template",
   value: string | null,
 ): Promise<void> {
-  const config = await loadWorkspaceConfig()
-  const { [field]: _previous, ...rest } = sectionOf(config, key)
-  await saveWorkspaceConfigPatch({
-    moduleSettings: {
-      ...(config.moduleSettings ?? {}),
-      [key]: value === null ? rest : { ...rest, [field]: value },
-    },
+  await updateModuleSettings(key, (current) => {
+    const { [field]: _previous, ...rest } = sectionOf({ moduleSettings: { [key]: current } }, key)
+    return value === null ? rest : { ...rest, [field]: value }
   })
 }

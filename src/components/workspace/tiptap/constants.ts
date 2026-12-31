@@ -7,10 +7,7 @@ export const INLINE_TOKEN_RE =
   /(?<=^|[\s([{>])#((?=[\p{L}\p{N}_/-]*[\p{L}_-])[\p{L}\p{N}_-]+(?:\/[\p{L}\p{N}_-]+)*)|\[\[([^\]\r\n]+)\]\]/gu
 
 export const HEX_RE = /^#[0-9a-fA-F]{6}$/
-export const SAFE_SPAN_RE = /^<span\s+style=["']([^"']*)["']>(.*?)<\/span>$/is
 export const SAFE_UNDERLINE_RE = /^<u>(.*?)<\/u>$/is
-
-export const EMOJIS = ["✨", "✅", "🔥", "💡", "📌", "⭐", "❤️", "🚀", "🧠", "🎯", "⚠️", "📝"]
 
 import type { AppendHeadingsResult } from "@/lib/modules/host/editor-types"
 export type { AppendHeadingsResult } from "@/lib/modules/host/editor-types"
@@ -20,7 +17,8 @@ export interface EditorHandle {
   appendMissingHeadings: (titles: readonly string[]) => AppendHeadingsResult
   undo: () => void
   redo: () => void
-  flush: () => void
+  /** `false`: the editor holds text that cannot be written as Markdown. */
+  flush: () => boolean | void
   getMarkdownSelection: () => { from: number; to: number } | null
   focus?: (position?: "start" | "end") => void
   /** Put the cursor on the line nearest to a click in the empty page (viewport coordinates). */
@@ -31,13 +29,13 @@ export function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value))
 }
 
-export function escapeHtml(text: string) {
+function escapeHtml(text: string) {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
 }
 
 // Reverses escapeHtml. Only the three entities escapeHtml produces are handled,
 // so this stays DOM-free (usable outside the browser, e.g. in tests).
-export function unescapeHtml(text: string) {
+function unescapeHtml(text: string) {
   return text.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&")
 }
 

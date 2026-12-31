@@ -68,6 +68,31 @@ pub fn list_note_templates(
     note_templates::list(&root, &settings.templates_folder).map_err(refused)
 }
 
+/// A template's text for a page of an open note: filled in like a new note, without the
+/// template's properties. Nothing is written; the editor adds the page.
+#[tauri::command]
+#[specta::specta]
+pub fn read_note_template(
+    db: tauri::State<'_, VaultContext>,
+    template: String,
+    title: String,
+) -> Result<String, StorageError> {
+    read_template_inner(&db, &template, &title, &Moment::now())
+}
+
+pub(crate) fn read_template_inner(
+    db: &VaultContext,
+    template: &str,
+    title: &str,
+    moment: &Moment,
+) -> Result<String, StorageError> {
+    let root = db.root()?;
+    let settings = settings(&root, Module::Templates)?;
+    let text = note_templates::template_text(&root, &settings.templates_folder, template)
+        .map_err(refused)?;
+    note_templates::render_page(&text, title.trim(), moment).map_err(refused)
+}
+
 #[tauri::command]
 #[specta::specta]
 pub fn create_note_from_template(
@@ -93,13 +118,7 @@ pub(crate) fn create_from_template_inner(
     let root = db.root()?;
     let settings = settings(&root, Module::Templates)?;
     let body = rendered(&root, &settings, template, name.trim(), &Moment::now())?;
-    Ok(create_note_with_body(
-        db,
-        watcher_state,
-        parent_path,
-        name,
-        Some(&body),
-    )?)
+    create_note_with_body(db, watcher_state, parent_path, name, Some(&body))
 }
 
 #[tauri::command]
@@ -121,7 +140,20 @@ pub fn open_daily_note(
 
 /// A note in a module's folder (vault-relative, empty for the root), made with the folder when
 /// it is missing. Returns the creation and the highest folder it had to make.
-fn create_in_folder(
+pub(super) fn create_in_folder(
+    db: &VaultContext,
+    watcher_state: &WatcherState,
+    root: &Path,
+    relative: &str,
+    name: String,
+    body: &str,
+) -> Result<(MutationOutcome, Option<std::path::PathBuf>), StorageError> {
+    let _mutation_guard = db.mutation_gate.lock_or_recover();
+    create_in_folder_locked(db, watcher_state, root, relative, name, body)
+}
+
+/// Caller holds the vault mutation gate.
+pub(super) fn create_in_folder_locked(
     db: &VaultContext,
     watcher_state: &WatcherState,
     root: &Path,
@@ -144,7 +176,7 @@ fn create_in_folder(
             .last()
             .unwrap_or(&folder)
             .to_path_buf();
-        let _mutation_guard = db.mutation_gate.lock_or_recover();
+
         let prepared = watcher_state
             .self_writes
             .prepare_write([(&folder, PathFingerprint::Directory)]);
@@ -155,8 +187,13 @@ fn create_in_folder(
         watcher_state.self_writes.confirm_prepared_write(&prepared);
         new_folder = Some(top);
     }
-    let mut mutation =
-        create_note_with_body(db, watcher_state, path_string(&folder), name, Some(body))?;
+    let mut mutation = super::mutations::create_note_with_body_locked(
+        db,
+        watcher_state,
+        path_string(&folder),
+        name,
+        Some(body),
+    )?;
     if let Some(top) = &new_folder {
         // Without the new folder the patch names a parent the window does not have yet, and the
         // note shows at the root until the folder arrives on its own.

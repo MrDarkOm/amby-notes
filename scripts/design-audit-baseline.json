@@ -408,11 +408,6 @@
       "zIndexValues": ["z-popover"],
       "sharedButtons": 3
     },
-    "src/components/workspace/models-manager.tsx": {
-      "rawButtons": 1,
-      "styledRawButtonsOutsideUi": 1,
-      "sharedButtons": 5
-    },
     "src/components/workspace/modules/starter-picker.tsx": {
       "sharedButtons": 1
     },
@@ -667,19 +662,6 @@
       "sharedButtons": 1
     },
     "src/components/workspace/sidebar-tree.tsx": {},
-    "src/components/workspace/sketch-editor.tsx": {},
-    "src/components/workspace/sketch/sketch-editor.tsx": {
-      "zIndexValues": ["z-10"]
-    },
-    "src/components/workspace/sketch/sketch-error-boundary.tsx": {
-      "sharedButtons": 1
-    },
-    "src/components/workspace/sketch/sketch-module.tsx": {},
-    "src/components/workspace/sketch/sketch-note-embeddable.tsx": {},
-    "src/components/workspace/sketch/sketch-objects-toolbar.tsx": {
-      "zIndexValues": ["z-dropdown"],
-      "sharedButtons": 4
-    },
     "src/components/workspace/source-editor.tsx": {},
     "src/components/workspace/surface-error-boundary.tsx": {
       "sharedButtons": 1
@@ -886,15 +868,12 @@
     "src/themes/areas/history.css": {},
     "src/themes/areas/mermaid.css": {},
     "src/themes/areas/mobile.css": {
-      "boxShadows": 18
+      "boxShadows": 15
     },
     "src/themes/areas/notices.css": {},
     "src/themes/areas/settings.css": {},
     "src/themes/areas/sidebar-tree.css": {
       "boxShadows": 2
-    },
-    "src/themes/areas/sketch.css": {
-      "boxShadows": 4
     },
     "src/themes/areas/startup.css": {},
     "src/themes/areas/sync-account.css": {},
@@ -903,7 +882,7 @@
     },
     "src/themes/areas/sync.css": {},
     "src/themes/areas/window-chrome.css": {
-      "boxShadows": 14
+      "boxShadows": 13
     },
     "src/themes/base/interaction.css": {},
     "src/themes/base/prosemirror-base.css": {},
@@ -968,6 +947,6 @@
     "declarationColors": 0,
     "selectorColors": 0,
     "literalDurations": 6,
-    "boxShadows": 86
+    "boxShadows": 82
   }
 }

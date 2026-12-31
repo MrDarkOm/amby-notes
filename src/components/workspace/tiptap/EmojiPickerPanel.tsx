@@ -33,7 +33,6 @@ interface Props {
   onClose: () => void
   triggerRef?: React.RefObject<HTMLElement | null>
   onClear?: () => void
-  clearLabel?: string
   /** Text insertion and Markdown callouts only accept native emoji. */
   emojiOnly?: boolean
 }
@@ -257,6 +256,25 @@ export function EmojiPickerPanel({
       window.removeEventListener(CLOSE_EDITOR_MENUS_EVENT, onClose)
     }
   }, [onClose])
+
+  // Wherever the focus is (often still on the grid or card that opened the picker), Escape
+  // closes the picker and nothing behind it.
+  React.useEffect(() => {
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.isComposing) return
+      event.preventDefault()
+      event.stopPropagation()
+      const trigger = triggerRef?.current
+      if (trigger && ref.current?.contains(document.activeElement)) {
+        // Some callers anchor the picker to the slot around the button.
+        const button = trigger.matches("button") ? trigger : trigger.querySelector("button")
+        ;(button ?? trigger).focus()
+      }
+      onClose()
+    }
+    window.addEventListener("keydown", handleEscape, true)
+    return () => window.removeEventListener("keydown", handleEscape, true)
+  }, [onClose, triggerRef])
 
   React.useEffect(
     () => () => {

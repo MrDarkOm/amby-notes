@@ -1,4 +1,5 @@
-import { type ActivityButton, type PanelId, type Side } from "./panel-registry"
+import { isPluginScopedId } from "@/lib/modules/host/plugin-ids"
+import { type ActivityButton, type PanelDef, type PanelId, type Side } from "./panel-registry"
 import { DEFAULT_BUTTONS, findButtonDef, PERSISTENT_ACTION_BUTTONS } from "./panel-definitions"
 import {
   ALL_MODULE_IDS,
@@ -8,7 +9,7 @@ import {
   contributedDefIds,
 } from "./modules"
 import i18n from "@/lib/i18n"
-import { toShortModuleId } from "@/lib/modules"
+import { toShortModuleId, type StarterId } from "@/lib/modules"
 
 /**
  * A preset is a declarative description of which modules are active and how the
@@ -73,7 +74,7 @@ export function getPreset(id: string | null | undefined): Preset {
  * buttons and unknown modules so a malformed or foreign preset can't wedge the
  * UI. Returns null if the basic shape is wrong.
  */
-export function validatePreset(raw: unknown): Preset | null {
+function validatePreset(raw: unknown): Preset | null {
   if (!raw || typeof raw !== "object") return null
   const r = raw as Record<string, unknown>
   if (typeof r.id !== "string" || typeof r.label !== "string") return null
@@ -160,11 +161,32 @@ export function mergeMissingButtons(
   ]
 }
 
+/** Adds the buttons of running plugins that have no place on the dock yet, after the others. */
+export function withPluginPanelButtons(
+  buttons: ActivityButton[],
+  panels: readonly PanelDef[],
+): ActivityButton[] {
+  const placed = new Set(buttons.map((button) => button.defId))
+  const missing = panels.filter(({ id }) => isPluginScopedId(id) && !placed.has(id))
+  if (missing.length === 0) return buttons
+  const next = [...buttons]
+  for (const { id, side = "right" } of missing) {
+    const orders = next.filter((button) => button.side === side).map((button) => button.order)
+    next.push({ defId: id, side, order: Math.max(-1, ...orders) + 1 })
+  }
+  return next
+}
+
 export function visibleLayout(preset: Preset): ActivityButton[] {
   const allowed = contributedDefIds(preset.activeModules)
   const visible = preset.layout.filter((button) => {
     const def = findButtonDef(button.defId)
-    return allowed.has(button.defId) || (def?.kind === "action" && def.persistent)
+    // The place of a plugin's panel is kept while the plugin is off.
+    return (
+      allowed.has(button.defId) ||
+      isPluginScopedId(button.defId) ||
+      (def?.kind === "action" && def.persistent)
+    )
   })
   const present = new Set(visible.map((button) => button.defId))
   const seen = new Set<string>()
@@ -182,13 +204,13 @@ export function visibleLayout(preset: Preset): ActivityButton[] {
  * What a preset consists of, in a form that can be compared: the modules and, per dock, the order
  * of the buttons and which are hidden. Numbers of `order` and the panel that happens to be open
  * are left out, so renumbering or opening a panel is not a change. The favorites button is
- * governed by its own setting and never counts.
+ * governed by its own setting and never counts, and neither do the buttons plugins add themselves.
  */
 export function presetFingerprint(modules: string[], buttons: ActivityButton[]): string {
   const shortModules = [...new Set(modules.map(toShortModuleId))].sort()
   const dock = (["left", "right"] as const).flatMap((side) =>
     buttons
-      .filter((button) => button.side === side)
+      .filter((button) => button.side === side && !isPluginScopedId(button.defId))
       .sort((a, b) => a.order - b.order)
       .map(
         (button) =>
@@ -242,4 +264,24 @@ export function parsePresetFile(text: string): Preset | null {
       ? (data as Record<string, unknown>).preset
       : data
   return validatePreset(wrapped)
+}
+
+/** What a reset of the running preset puts back: the dock only, or the modules as well. */
+export type PresetResetScope = "layout" | "all"
+
+/**
+ * The standard dock for the given running modules. Minimal shows only the core buttons: those of
+ * the built-in modules that are still on stay in the dock, hidden, so the dock menu can show them
+ * again. The button of a plugin that is on is never hidden.
+ */
+export function starterLayout(starterId: StarterId, modules: string[]): ActivityButton[] {
+  const buttons = mergeMissingButtons(DEFAULT_BUTTONS, STANDARD_PRESET, modules)
+  if (starterId !== "minimal") return buttons
+  const builtin = new Set(
+    MODULE_REGISTRY.filter((module) => !module.plugin).flatMap((module) => [
+      ...(module.panels ?? []),
+      ...(module.actions ?? []),
+    ]),
+  )
+  return buttons.map((button) => (builtin.has(button.defId) ? { ...button, hidden: true } : button))
 }

@@ -19,6 +19,10 @@ export const CANVAS_MODULE_DEFINITION: ModuleDefinition = {
     },
   },
   activate: (api) => {
+    api.documentEditors.register({
+      layer: "canvas",
+      load: () => import("./canvas-editor").then((module) => ({ default: module.CanvasEditor })),
+    })
     api.files.register({
       extension: ".canvas",
       moduleId: "amby.canvas",

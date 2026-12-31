@@ -6,7 +6,7 @@ on:
       - "v*"
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   # The exact tagged commit must pass the full gate and the dependency audits before any
@@ -82,9 +82,8 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
+      - name: Set up Rust (rust-toolchain.toml)
+        run: rustup toolchain install
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: . -> target
@@ -98,6 +97,27 @@ jobs:
         run: git diff --exit-code -- src/lib/bindings.ts
       - run: npm run bindings:check
 
+  gate-sync:
+    name: Release gate (sync)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Set up Rust (rust-toolchain.toml)
+        run: rustup toolchain install
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: ./sync -> target
+      - uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
+        with:
+          tool: cargo-deny@0.22.2
+      - run: npm ci
+      - run: npm run sync:lint
+      - run: npm run sync:test
+
   gate-audit:
     name: Release gate (dependency audits)
     runs-on: ubuntu-22.04
@@ -107,7 +127,8 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - uses: dtolnay/rust-toolchain@stable
+      - name: Set up Rust (rust-toolchain.toml)
+        run: rustup toolchain install
       # Building cargo-audit takes minutes; the binary is cached (the advisory database is
       # fetched fresh on every run).
       - name: Cache cargo-audit
@@ -143,7 +164,8 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - uses: dtolnay/rust-toolchain@stable
+      - name: Set up Rust (rust-toolchain.toml)
+        run: rustup toolchain install
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: . -> target
@@ -156,7 +178,9 @@ jobs:
 
   publish:
     name: Build ${{ matrix.name }}
-    needs: [gate, gate-frontend, gate-rust, gate-audit, gate-platforms]
+    permissions:
+      contents: write
+    needs: [gate, gate-frontend, gate-rust, gate-sync, gate-audit, gate-platforms]
     strategy:
       fail-fast: false
       matrix:
@@ -280,7 +304,13 @@ jobs:
               -e "s|{{REPO}}|${GITHUB_REPOSITORY}|g" -e "s|{{TAG}}|${GITHUB_REF_NAME}|g" \
               -e "s|{{VERSION}}|${version}|g" updates/release-download.md
             echo
-            tail -n +2 "$notes"
+            if [[ "$GITHUB_REF_NAME" == *-dev.* ]]; then
+              # The pending list of a whole cycle is too long for an environment variable on
+              # Windows (32,767 characters), which is how the action below receives it.
+              echo "Everything changed since the last release: [full list](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_REF_NAME}/$notes)."
+            else
+              tail -n +2 "$notes"
+            fi
             echo "AMBY_RELEASE_NOTES"
           } >> "$GITHUB_OUTPUT"
 
@@ -306,6 +336,8 @@ jobs:
 
   validate-release-manifest:
     name: Validate signed release manifest
+    permissions:
+      contents: write
     needs: publish
     runs-on: ubuntu-latest
     steps:
@@ -338,6 +370,8 @@ jobs:
 
   publish-release:
     name: Publish GitHub Release
+    permissions:
+      contents: write
     needs: validate-release-manifest
     runs-on: ubuntu-latest
     steps:
@@ -370,6 +404,8 @@ jobs:
 
   publish-update-feeds:
     name: Publish signed update channel feeds
+    permissions:
+      contents: write
     needs: publish-release
     runs-on: ubuntu-latest
     concurrency:

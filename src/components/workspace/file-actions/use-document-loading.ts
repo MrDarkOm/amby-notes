@@ -7,6 +7,7 @@ import {
   createNote,
   getNoteMetadata,
   getNoteProperties,
+  openNote,
   readFile,
   readNote,
   writeNote,
@@ -138,9 +139,11 @@ export function useDocumentLoading({
           if (isCanvas) {
             const canvasPath = path.endsWith(".canvas") ? path : canvasLayerPath(path)
             await loadCanvas(canvasPath)
+            if (!isCurrent()) throw new StaleDocumentLoadError()
           } else if (isSketch) {
             const sketchPath = isSketchPath(path) ? path : sketchLayerPath(path)
             await loadSketch(sketchPath)
+            if (!isCurrent()) throw new StaleDocumentLoadError()
           }
           let noteContent = ""
           let noteSource = ""
@@ -158,26 +161,31 @@ export function useDocumentLoading({
           if (vault && layerItem) {
             try {
               const note = await readNote(vault, layerItem.id)
+              if (!isCurrent()) throw new StaleDocumentLoadError()
               noteId = layerItem.id
               noteContent = note.content
               noteSource = note.source
               revision = note.revision
-            } catch {
+            } catch (error) {
+              if (error instanceof StaleDocumentLoadError) throw error
               // The layer can exist briefly before the index sees it; it stays read only.
             }
           }
           if (!revision) {
             try {
               const source = await readFile(mdPath)
+              if (!isCurrent()) throw new StaleDocumentLoadError()
               noteSource = source
               noteContent = splitWebFrontmatter(source)?.body ?? source
-            } catch {
+            } catch (error) {
+              if (error instanceof StaleDocumentLoadError) throw error
               // No markdown layer yet
             }
             // Saving needs the backend's revision; without it nothing is written. The browser
             // adapter has no vault and writes the file itself.
             if (vault) noteProperties = LAYER_UNRESOLVED_PROPERTIES
           }
+          if (!isCurrent()) throw new StaleDocumentLoadError()
           const document: Document = {
             id: fileId,
             title: itemName,
@@ -215,12 +223,12 @@ export function useDocumentLoading({
           return document
         }
 
-        const [note, meta, noteProperties] = vault
-          ? await Promise.all([
-              readNote(vault, fileId),
-              getNoteMetadata(vault, fileId),
-              getNoteProperties(vault, fileId),
-            ])
+        const {
+          note,
+          metadata: meta,
+          properties: noteProperties,
+        } = vault
+          ? await openNote(vault, fileId)
           : await Promise.all([
               readFile(item?.path ?? fileId).then((content) => ({
                 content,
@@ -229,7 +237,7 @@ export function useDocumentLoading({
               })),
               getNoteMetadata("", fileId),
               getNoteProperties("", fileId),
-            ])
+            ]).then(([n, metadata, properties]) => ({ note: n, metadata, properties }))
         if (!isCurrent()) throw new StaleDocumentLoadError()
 
         const path = item?.path ?? fileId
@@ -350,8 +358,8 @@ export function useDocumentLoading({
         kind: target.kind,
         inNewTab,
       })
+      const filePath = item.path ?? item.id
       try {
-        const filePath = item.path ?? item.id
         const dotIdx = filePath.lastIndexOf(".")
         const fileExt = dotIdx !== -1 ? filePath.slice(dotIdx) : ""
         const fileHandler = fileExt ? moduleHost.files.getHandler(fileExt) : undefined
@@ -377,10 +385,11 @@ export function useDocumentLoading({
           await loadDoc(target.fileId, target.title)
         }
       } catch (error) {
-        if (error instanceof LayerUnreadableError) {
-          // An unreadable canvas or sketch is not opened; the answer goes under the tree (SAVE-01).
+        // A file that cannot be read is not opened; the answer goes under the tree (SAVE-01). A load that
+        // another one replaced, or that the vault was closed under, has nothing to say.
+        if (!(error instanceof StaleDocumentLoadError)) {
           useTreeMessageStore.getState().show({
-            id: `layer-unreadable:${error.path}`,
+            id: `layer-unreadable:${error instanceof LayerUnreadableError ? error.path : filePath}`,
             level: "warning",
             titleKey: "workspace.layerUnreadable",
             params: { name: target.title },

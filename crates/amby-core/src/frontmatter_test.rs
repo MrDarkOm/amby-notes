@@ -369,10 +369,11 @@ fn yaml_binding_splice_preserves_bom_crlf_comments_and_unknown_keys() {
 }
 
 #[test]
-fn yaml_binding_splice_refuses_multiline_values_and_malformed_envelopes() {
+fn yaml_binding_splice_writes_line_breaks_escaped_and_refuses_malformed_envelopes() {
     let source = "---\namby-id: 01ARZ3NDEKTSV4RRFFQ69G5FAV\n---\nBody";
-    assert!(
-        replace_yaml_binding_lossless(source, "status", &Value::String("a\nb".into())).is_err()
+    assert_eq!(
+        replace_yaml_binding_lossless(source, "status", &Value::String("a\nb".into())).unwrap(),
+        "---\namby-id: 01ARZ3NDEKTSV4RRFFQ69G5FAV\nstatus: \"a\\nb\"\n---\nBody"
     );
     assert!(replace_yaml_binding_lossless(
         "---\nstatus: [\nBody",
@@ -701,4 +702,84 @@ fn an_amby_id_is_not_replaced_when_it_cannot_be_done_without_guessing() {
         new
     )
     .is_err());
+}
+
+#[test]
+fn a_refused_change_of_the_header_says_its_kind() {
+    use YamlBindingErrorKind::*;
+    let id = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
+    let other = "01ARZ3NDEKTSV4RRFFQ69G5FAW";
+    let note = format!("---\namby-id: {id}\nold: 1\nnew: 2\n---\nBody");
+    let kind = |result: Result<String, YamlBindingError>| result.unwrap_err().kind;
+
+    assert_eq!(kind(body_with_id("Body", "not-an-id")), Identity);
+    assert_eq!(kind(body_with_id(&note, other)), Identity);
+    assert_eq!(
+        kind(replace_body_preserving_id(&note, "Next", other)),
+        Identity
+    );
+    assert_eq!(kind(body_with_id("---\n- a\n---\n", id)), NonMappingRoot);
+    assert_eq!(
+        kind(rename_yaml_key_lossless(&note, "old", "new")),
+        KeyTaken
+    );
+    assert_eq!(kind(remove_frontmatter_property(&note, " ")), UnsafeKey);
+    // The words of a key decide nothing.
+    let error = rename_yaml_key_lossless(&note, "old", "new").unwrap_err();
+    assert_eq!(StorageError::from(error).code, StorageErrorCode::Failed);
+}
+
+#[test]
+fn a_file_that_cannot_be_kept_in_its_format_is_not_written() {
+    let folder = std::env::temp_dir().join(format!("amby-format-{}", ulid::Ulid::generate()));
+    fs::create_dir_all(&folder).unwrap();
+    let path = folder.join("Note.md");
+    fs::write(&path, [0xFF, 0xFE, 0x00]).unwrap();
+    let error = atomic_write(&path, "text").unwrap_err();
+    assert_eq!(error.kind, crate::file_error::FileErrorKind::Failed);
+    assert_eq!(fs::read(&path).unwrap(), [0xFF, 0xFE, 0x00]);
+    fs::remove_dir_all(folder).unwrap();
+}
+
+#[test]
+fn a_text_with_line_breaks_is_written_on_one_line_and_read_back() {
+    for eol in ["\n", "\r\n"] {
+        let source = format!("---{eol}place: Kyiv # home{eol}other: 1{eol}---{eol}Body{eol}");
+        for value in [
+            "Lviv\nOdesa",
+            "Lviv\n",
+            "a: \"b\"\n- c\\d\n\n# e",
+            "Львов\r\nОдесса\t'x'",
+        ] {
+            let next = upsert_frontmatter_property(&source, "", "place", value, "text").unwrap();
+            assert_eq!(next.lines().count(), source.lines().count(), "{next}");
+            assert!(next.contains(&format!(" # home{eol}other: 1{eol}---{eol}Body{eol}")));
+            let read = |text: &str| {
+                note_properties(text)
+                    .properties
+                    .iter()
+                    .find(|property| property.key == "place")
+                    .unwrap()
+                    .value
+                    .clone()
+            };
+            assert_eq!(read(&next), value);
+            // The written value stays editable.
+            let back = upsert_frontmatter_property(&next, "", "place", "Kyiv", "text").unwrap();
+            assert_eq!(back, source);
+        }
+    }
+}
+
+#[test]
+fn a_list_item_with_a_line_break_is_read_back() {
+    let value = Value::Sequence(vec!["one\ntwo".into(), "it's, three".into()]);
+    let next =
+        replace_yaml_binding_lossless("---\nitems: [a]\n---\nBody\n", "items", &value).unwrap();
+    assert_eq!(next.lines().count(), 4, "{next}");
+    let (yaml, _) = split_frontmatter(&next).unwrap();
+    assert_eq!(parse_yaml(yaml).unwrap()["items"], value);
+    assert!(
+        replace_yaml_binding_lossless(&next, "items", &Value::Sequence(vec!["a".into()])).is_ok()
+    );
 }

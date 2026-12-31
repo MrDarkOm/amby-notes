@@ -181,3 +181,27 @@ test("three tabs at 1280 share the whole strip", async ({ page }) => {
   await expect.poll(async () => Math.min(...(await widths()))).toBeGreaterThanOrEqual(166)
   await expectActiveTabVisible(page, "Note 02")
 })
+
+test("a split follows the divider and keeps the released width", async ({ page }) => {
+  await page.setViewportSize({ width: 980, height: 800 })
+  await openWithTabs(page, 5, 2)
+  await tab(page, "Note 03").click({ button: "right" })
+  await page.getByRole("menuitem", { name: tabLabels.splitRight, exact: true }).click()
+  const divider = page.locator("[data-split-id]")
+  await expect(divider).toBeVisible()
+  const pane = page.locator(".amby-workspace-stage > [data-pane-id]").first()
+  const width = () => pane.evaluate((el) => el.getBoundingClientRect().width)
+  const before = await width()
+  const box = (await divider.boundingBox())!
+  const x = box.x + box.width / 2
+  const y = box.y + box.height / 2
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + 72, y, { steps: 8 })
+  await expect.poll(async () => Math.abs((await width()) - before - 72)).toBeLessThan(2)
+  await page.mouse.up()
+  await expect(divider).not.toHaveAttribute("data-resizing", "true")
+  await expect.poll(async () => Math.abs((await width()) - before - 72)).toBeLessThan(2)
+  await divider.dblclick()
+  await expect.poll(async () => Math.abs((await width()) - before)).toBeLessThan(2)
+})

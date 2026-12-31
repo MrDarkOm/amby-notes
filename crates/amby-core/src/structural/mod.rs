@@ -3,6 +3,7 @@
 
 mod journal;
 mod plan;
+mod rewrite_rule;
 
 use std::fs::{File, TryLockError};
 use std::path::Path;
@@ -31,11 +32,18 @@ pub struct Outcome {
 pub fn try_lease(root: &Path) -> Result<File, &'static str> {
     let file =
         crate::paths::open_vault_lock(root, ".amby/operation.lock").map_err(|_| "unavailable")?;
-    match file.try_lock() {
-        Ok(()) => Ok(file),
-        Err(TryLockError::WouldBlock) => Err("vaultBusy"),
-        Err(TryLockError::Error(_)) => Err("unavailable"),
+    // A process that is being started holds a copy of every open file for a moment, so a lease that
+    // was just given back can still look taken.
+    for _ in 0..5 {
+        match file.try_lock() {
+            Ok(()) => return Ok(file),
+            Err(TryLockError::WouldBlock) => {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            Err(TryLockError::Error(_)) => return Err("unavailable"),
+        }
     }
+    Err("vaultBusy")
 }
 
 /// Used by desktop activation while holding the vault's process lease.
@@ -47,7 +55,7 @@ pub fn recover_desktop(root: &Path) -> Result<bool, String> {
         let _text = crate::paths::lock_text_write(root)?;
         journal::recover(root)
     };
-    resume().map_err(|error: String| format!("vaultRecoveryRequired: {error}"))
+    resume().map_err(|error: journal::JournalError| format!("vaultRecoveryRequired: {error}"))
 }
 
 pub fn ensure_clean_for_text_edit(root: &Path) -> Result<(), &'static str> {
@@ -197,6 +205,9 @@ fn execute_with_scope(
     }
     Ok(outcome)
 }
+
+#[cfg(test)]
+mod outside_saves_tests;
 
 #[cfg(test)]
 mod tests {
@@ -433,5 +444,27 @@ mod tests {
         fs::remove_dir(root.join("Folder 2")).unwrap();
         assert_eq!(restored_to(&root, "Folder 2"), "Folder 2");
         assert_eq!(text(&root, "Folder 2/own.md"), "own");
+    }
+
+    #[test]
+    fn a_folder_comes_back_beside_one_whose_name_differs_only_in_case() {
+        let (_vault, root) = archived_twice();
+        fs::create_dir_all(root.join("folder")).unwrap();
+        fs::write(root.join("folder/own.md"), "own").unwrap();
+        let destination = restored_to(&root, "Folder 2");
+        assert_eq!(text(&root, &format!("{destination}/sub/n.md")), "second");
+        assert_eq!(text(&root, "folder/own.md"), "own");
+        assert_eq!(fs::read_dir(root.join("folder")).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn an_item_comes_back_when_a_file_took_the_name_of_its_folder() {
+        for path in ["Folder 2", "Folder 2/sub/n.md"] {
+            let (_vault, root) = archived_twice();
+            fs::write(root.join("Folder"), "a file").unwrap();
+            restored_to(&root, path);
+            assert_eq!(text(&root, "Folder 2/sub/n.md"), "second");
+            assert_eq!(text(&root, "Folder"), "a file");
+        }
     }
 }

@@ -248,15 +248,19 @@ describe("selectCompatiblePluginVersion", () => {
       "0.1.10-beta.2": "0.1.10-beta.2",
       "0.1.10": "0.1.10",
     }
-    // Beta app 0.1.10-beta.2 is < 0.1.10 stable, so manifest (min 0.1.10) is incompatible,
-    // and versions.json picks 0.1.10-beta.2 over 0.1.10-beta.1 and 0.1.9.
-    expect(selectCompatiblePluginVersion("0.1.10-beta.2", manifest, versions, 1)).toEqual({
-      version: "0.1.10-beta.2",
-      minAppVersion: "0.1.10-beta.2",
-      source: "versions",
-    })
-    // Beta app 0.1.10-beta.1 cannot run 0.1.10-beta.2.
-    expect(selectCompatiblePluginVersion("0.1.10-beta.1", manifest, versions, 1)).toEqual({
+    // A beta or Dev build of 0.1.10 runs what needs the final 0.1.10, as the native check does.
+    for (const app of ["0.1.10-beta.2", "0.1.10-dev.1"]) {
+      expect(selectCompatiblePluginVersion(app, manifest, versions, 1)).toEqual({
+        version: "0.1.10",
+        minAppVersion: "0.1.10",
+        apiVersion: 1,
+        source: "manifest",
+      })
+    }
+    // A limit that names a prerelease is compared exactly: beta.1 cannot run what needs beta.2.
+    const betaOnly = { ...manifest, version: "0.1.10-beta.2", minAppVersion: "0.1.10-beta.2" }
+    const betaVersions = { "0.1.9": "0.1.9", "0.1.10-beta.1": "0.1.10-beta.1" }
+    expect(selectCompatiblePluginVersion("0.1.10-beta.1", betaOnly, betaVersions, 1)).toEqual({
       version: "0.1.10-beta.1",
       minAppVersion: "0.1.10-beta.1",
       source: "versions",
@@ -334,14 +338,12 @@ describe("plugin registry cache, snapshot, and resolution", () => {
     })
   })
 
-  it("ships a built-in snapshot pointing amby.creative at MrDarkOm/AmbyNotes-CreativeWorkshop", () => {
+  it("ships a built-in snapshot with the official plugins and their repositories", () => {
     expect(PLUGIN_REGISTRY_REPO).toBe("MrDarkOm/AmbyNotes-Plugins")
-    expect(BUILTIN_PLUGIN_REGISTRY_SNAPSHOT).toHaveLength(1)
-    expect(BUILTIN_PLUGIN_REGISTRY_SNAPSHOT[0]).toMatchObject({
-      id: "amby.creative",
-      repo: "MrDarkOm/AmbyNotes-CreativeWorkshop",
-      author: "Amby",
-    })
+    expect(BUILTIN_PLUGIN_REGISTRY_SNAPSHOT).toMatchObject([
+      { id: "amby.creative", repo: "MrDarkOm/AmbyNotes-CreativeWorkshop", author: "Amby" },
+      { id: "amby.excalidraw", repo: "MrDarkOm/AmbyNotes-Excalidraw", author: "Amby" },
+    ])
   })
 
   it("returns built-in snapshot on first run when cache is absent", async () => {

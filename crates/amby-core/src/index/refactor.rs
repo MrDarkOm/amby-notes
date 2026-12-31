@@ -1,3 +1,4 @@
+use super::error::IndexError;
 use rusqlite::{Connection, OptionalExtension};
 use std::collections::{HashMap, HashSet};
 use std::fs;
@@ -8,6 +9,7 @@ use super::links::{
     build_note_lookup, extract_links, normalize_wiki_target, protected_markdown_ranges,
 };
 use super::note_index::relative_path;
+use crate::atomic_fs::{replace_bytes, ReplaceError};
 use crate::frontmatter;
 use crate::history;
 use crate::vault::scan::{is_markdown, is_reserved_directory};
@@ -46,7 +48,7 @@ pub fn plan_inbound_wiki_rewrites(
     conn: &Connection,
     vault: &Path,
     changes: &[crate::model::PathChange],
-) -> Result<Vec<PlannedWikiRewrite>, String> {
+) -> Result<Vec<PlannedWikiRewrite>, IndexError> {
     let inputs = collect_inbound_wiki_rewrite_inputs(conn, vault, changes)?;
     build_inbound_wiki_rewrites(vault, changes, inputs)
 }
@@ -56,7 +58,7 @@ pub fn collect_inbound_wiki_rewrite_inputs(
     conn: &Connection,
     vault: &Path,
     changes: &[crate::model::PathChange],
-) -> Result<InboundWikiRewriteInputs, String> {
+) -> Result<InboundWikiRewriteInputs, IndexError> {
     let mut moved_sources = HashMap::<String, String>::new();
     let mut targets = HashMap::<String, MovedNote>::new();
     for change in changes {
@@ -76,8 +78,7 @@ pub fn collect_inbound_wiki_rewrite_inputs(
             .query_row("SELECT id FROM notes WHERE path = ?1", [&old_rel], |row| {
                 row.get(0)
             })
-            .optional()
-            .map_err(|error| error.to_string())?;
+            .optional()?;
         if let Some(id) = id {
             targets.insert(id, MovedNote::new(&old_rel, &new_rel));
         }
@@ -100,15 +101,12 @@ pub fn collect_inbound_wiki_rewrite_inputs(
         let mut statement = conn
             .prepare(
                 "SELECT notes.path, links.raw FROM links JOIN notes ON notes.id = links.note_id WHERE links.target_note_id = ?1",
-            )
-            .map_err(|error| error.to_string())?;
+            )?;
         let rows = statement
             .query_map([target_id], |row| {
                 Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
-            })
-            .map_err(|error| error.to_string())?
-            .collect::<Result<Vec<_>, _>>()
-            .map_err(|error| error.to_string())?;
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
         for (source_rel, raw) in rows {
             if let Some(replacement) =
                 target.written_as(&normalize_wiki_target(&raw), target_id, &owners)
@@ -127,7 +125,7 @@ pub fn collect_inbound_wiki_rewrite_inputs(
                 relative_path(vault, Path::new(&change.new_path))?,
             ))
         })
-        .collect::<Result<Vec<_>, String>>()?;
+        .collect::<Result<Vec<_>, IndexError>>()?;
     let moved_absolute = changes
         .iter()
         .map(|change| {
@@ -211,10 +209,8 @@ impl MovedNote {
     }
 }
 
-fn all_notes(conn: &Connection) -> Result<Vec<(String, String, String)>, String> {
-    let mut statement = conn
-        .prepare("SELECT id, path, title FROM notes")
-        .map_err(|error| error.to_string())?;
+fn all_notes(conn: &Connection) -> Result<Vec<(String, String, String)>, IndexError> {
+    let mut statement = conn.prepare("SELECT id, path, title FROM notes")?;
     let notes = statement
         .query_map([], |row| {
             Ok((
@@ -222,10 +218,8 @@ fn all_notes(conn: &Connection) -> Result<Vec<(String, String, String)>, String>
                 row.get::<_, String>(1)?,
                 row.get::<_, String>(2)?,
             ))
-        })
-        .map_err(|error| error.to_string())?
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(|error| error.to_string())?;
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
     Ok(notes)
 }
 
@@ -267,7 +261,7 @@ fn archive_wiki_targets(
     notes: &[(String, String, String)],
     targets: &HashMap<String, MovedNote>,
     owners_after: &HashMap<String, Vec<String>>,
-) -> Result<HashMap<String, String>, String> {
+) -> Result<HashMap<String, String>, IndexError> {
     if targets.is_empty() {
         return Ok(HashMap::new());
     }
@@ -318,7 +312,7 @@ pub fn build_inbound_wiki_rewrites(
     vault: &Path,
     _changes: &[crate::model::PathChange],
     inputs: InboundWikiRewriteInputs,
-) -> Result<Vec<PlannedWikiRewrite>, String> {
+) -> Result<Vec<PlannedWikiRewrite>, IndexError> {
     let mut by_source = HashMap::<PathBuf, Vec<(String, String)>>::new();
     for (source_rel, raw, replacement) in inputs.inbound_links {
         let original_path = vault.join(&source_rel);
@@ -562,6 +556,28 @@ fn replace_outside_protected(text: &str, from: &str, to: &str) -> String {
 }
 
 pub(crate) fn render_rewrite(rewrite: &PlannedWikiRewrite, original: &str) -> Option<String> {
+    render_with(rewrite, original, |text, from, to| text.replace(from, to))
+}
+
+/// [`render_rewrite`] for a text that may be rewritten already. A new path can contain the old one
+/// (`A.md`, `Box/A.md`), so the new ones that are there stay as they are.
+pub(crate) fn render_rewrite_again(rewrite: &PlannedWikiRewrite, original: &str) -> Option<String> {
+    render_with(rewrite, original, |text, from, to| {
+        if !to.contains(from) {
+            return text.replace(from, to);
+        }
+        text.split(to)
+            .map(|part| part.replace(from, to))
+            .collect::<Vec<_>>()
+            .join(to)
+    })
+}
+
+fn render_with(
+    rewrite: &PlannedWikiRewrite,
+    original: &str,
+    replace_literal: impl Fn(&str, &str, &str) -> String,
+) -> Option<String> {
     let malformed = is_markdown(&rewrite.source_path)
         && frontmatter::parse_markdown(original)
             .frontmatter_status
@@ -580,7 +596,7 @@ pub(crate) fn render_rewrite(rewrite: &PlannedWikiRewrite, original: &str) -> Op
             replace_outside_protected(&next, &format!("[[{raw}]]"), &format!("[[{replacement}]]"));
     }
     for (raw, replacement) in &rewrite.literal_replacements {
-        next = next.replace(raw, replacement);
+        next = replace_literal(&next, raw, replacement);
     }
     Some(format!("{envelope}{next}"))
 }
@@ -588,7 +604,7 @@ pub(crate) fn render_rewrite(rewrite: &PlannedWikiRewrite, original: &str) -> Op
 pub fn apply_planned_wiki_rewrites(
     vault: &Path,
     plan: &[PlannedWikiRewrite],
-) -> Result<Vec<PathBuf>, String> {
+) -> Result<Vec<PathBuf>, IndexError> {
     Ok(apply_planned_wiki_rewrites_recorded(vault, plan)?
         .into_iter()
         .map(|note| note.path)
@@ -604,23 +620,51 @@ pub struct RecordedRewrite {
     pub digest: String,
 }
 
-fn no_version() -> String {
-    "The link rewrite kept no version".to_string()
+fn no_version() -> IndexError {
+    "The link rewrite kept no version".to_owned().into()
 }
 
-/// The version that holds what `path` holds now. A note that changed since the batch took its
-/// version (another program, or an earlier entry of the plan) is versioned again before the write.
-fn version_of_current_bytes(
+/// How often the links of one note are rewritten again when a program that does not know the text lock
+/// saves it meanwhile.
+const REWRITE_ATTEMPTS: usize = 8;
+
+/// Rewrites the links in the text the note has now. It normally still is what the batch kept a
+/// version of; a note that changed since (another writer, or an earlier entry of the plan) is
+/// rendered and versioned again, so the text that came in stays. `None`: nothing to rewrite now.
+fn rewrite_note(
     vault: &Path,
-    path: &Path,
-    replacement: &[u8],
+    rewrite: &PlannedWikiRewrite,
     taken: history::BatchSnapshot,
-) -> Result<String, String> {
-    if fs::read(path).is_ok_and(|current| current == taken.bytes) {
-        return Ok(taken.id);
+) -> Result<Option<(RecordedRewrite, Vec<u8>)>, IndexError> {
+    let path = &rewrite.source_path;
+    let _text_write = crate::paths::hold_text_write(vault)?;
+    for _ in 0..REWRITE_ATTEMPTS {
+        let original = fs::read_to_string(path)?;
+        let next = match render_rewrite(rewrite, &original) {
+            Some(next) if next != original => next.into_bytes(),
+            _ => return Ok(None),
+        };
+        let snapshot_id = if original.as_bytes() == taken.bytes {
+            taken.id.clone()
+        } else {
+            history::snapshot_before_write(vault, path, &next, history::LINK_REFACTOR_REASON)?
+                .ok_or_else(no_version)?
+        };
+        match replace_bytes(vault, path, original.as_bytes(), &next) {
+            Ok(()) => {
+                let digest = crate::undo::digest(&next);
+                let note = RecordedRewrite {
+                    path: path.clone(),
+                    snapshot_id,
+                    digest,
+                };
+                return Ok(Some((note, original.into_bytes())));
+            }
+            Err(ReplaceError::Changed) => {}
+            Err(ReplaceError::Failed(error)) => return Err(error.into()),
+        }
     }
-    history::snapshot_before_write(vault, path, replacement, history::LINK_REFACTOR_REASON)?
-        .ok_or_else(no_version)
+    Err(IndexError::NoteChanged(ReplaceError::Changed.to_string()))
 }
 
 /// Applies the plan; every note it changes first becomes a kept `link-refactor` version (even with
@@ -628,16 +672,15 @@ fn version_of_current_bytes(
 pub fn apply_planned_wiki_rewrites_recorded(
     vault: &Path,
     plan: &[PlannedWikiRewrite],
-) -> Result<Vec<RecordedRewrite>, String> {
-    let mut proposed = Vec::<(PathBuf, String, String)>::new();
+) -> Result<Vec<RecordedRewrite>, IndexError> {
+    let mut proposed = Vec::<(&PlannedWikiRewrite, String)>::new();
     for rewrite in plan {
-        let original =
-            fs::read_to_string(&rewrite.source_path).map_err(|error| error.to_string())?;
+        let original = fs::read_to_string(&rewrite.source_path)?;
         let Some(next) = render_rewrite(rewrite, &original) else {
             continue;
         };
         if next != original {
-            proposed.push((rewrite.source_path.clone(), original, next));
+            proposed.push((rewrite, next));
         }
     }
 
@@ -645,7 +688,7 @@ pub fn apply_planned_wiki_rewrites_recorded(
     // the whole plan.
     let items = proposed
         .iter()
-        .map(|(path, _, next)| (path.as_path(), next.as_bytes()))
+        .map(|(rewrite, next)| (rewrite.source_path.as_path(), next.as_bytes()))
         .collect::<Vec<_>>();
     let snapshots =
         history::snapshot_batch_before_write(vault, &items, history::LINK_REFACTOR_REASON)?
@@ -653,23 +696,14 @@ pub fn apply_planned_wiki_rewrites_recorded(
             .map(|snapshot| snapshot.ok_or_else(no_version))
             .collect::<Result<Vec<_>, _>>()?;
 
-    let mut applied = Vec::<(RecordedRewrite, String)>::new();
-    for ((path, original, next), snapshot) in proposed.into_iter().zip(snapshots) {
-        let result = version_of_current_bytes(vault, &path, next.as_bytes(), snapshot)
-            .and_then(|id| frontmatter::atomic_write_bytes(&path, next.as_bytes()).map(|()| id));
-        match result {
-            Ok(snapshot_id) => applied.push((
-                RecordedRewrite {
-                    path,
-                    snapshot_id,
-                    digest: crate::undo::digest(next.as_bytes()),
-                },
-                original,
-            )),
+    let mut applied = Vec::<(RecordedRewrite, Vec<u8>)>::new();
+    for ((rewrite, _), snapshot) in proposed.into_iter().zip(snapshots) {
+        match rewrite_note(vault, rewrite, snapshot) {
+            Ok(Some(done)) => applied.push(done),
+            Ok(None) => {}
             Err(error) => {
-                for (applied, applied_original) in applied.into_iter().rev() {
-                    let _ =
-                        frontmatter::atomic_write_bytes(&applied.path, applied_original.as_bytes());
+                for (note, original) in applied.into_iter().rev() {
+                    put_back(vault, &note, &original);
                 }
                 return Err(error);
             }
@@ -678,20 +712,13 @@ pub fn apply_planned_wiki_rewrites_recorded(
     Ok(applied.into_iter().map(|(note, _)| note).collect())
 }
 
-pub fn refactor_links_for_rename(
-    conn: &Connection,
-    vault: &Path,
-    changes: &[crate::model::PathChange],
-) -> Result<Vec<PathBuf>, String> {
-    let plan = plan_inbound_wiki_rewrites(conn, vault, changes)?;
-    apply_planned_wiki_rewrites(vault, &plan)
-}
-
-pub fn refactor_links_for_move(
-    conn: &Connection,
-    vault: &Path,
-    changes: &[crate::model::PathChange],
-) -> Result<Vec<PathBuf>, String> {
-    let plan = plan_inbound_wiki_rewrites(conn, vault, changes)?;
-    apply_planned_wiki_rewrites(vault, &plan)
+/// Undoes one rewrite unless the note was edited since; the edit stays, its links are the new ones.
+fn put_back(vault: &Path, note: &RecordedRewrite, original: &[u8]) {
+    let written = match fs::read(&note.path) {
+        Ok(bytes) if crate::undo::digest(&bytes) == note.digest => bytes,
+        _ => return,
+    };
+    if let Err(error) = replace_bytes(vault, &note.path, &written, original) {
+        tracing::warn!(event = "link_rewrite_rollback_failed", %error);
+    }
 }

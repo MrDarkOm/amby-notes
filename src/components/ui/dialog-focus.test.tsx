@@ -8,6 +8,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "./dropdown-menu"
+import { setFocusSuccessor } from "@/lib/focus-successor"
 import { Dialog, DialogContent, DialogTitle } from "./dialog"
 
 afterEach(cleanup)
@@ -243,5 +244,38 @@ describe("dialog focus return", () => {
     fireEvent.keyDown(await dialogEl(), { key: "Escape" })
     await until(() => dialogNow() === null)
     await until(() => document.activeElement === screen.getByText("Sibling"))
+  })
+
+  it("returns focus to the element that replaced the opener while the dialog was open", async () => {
+    function Replaced() {
+      const [open, setOpen] = React.useState(false)
+      const [version, setVersion] = React.useState(1)
+      return (
+        <>
+          <div>
+            <button key={version} onClick={() => setOpen(true)}>{`Note ${version}`}</button>
+          </div>
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogContent>
+              <DialogTitle>Settings</DialogTitle>
+              <button onClick={() => setVersion(2)}>Rebuild</button>
+            </DialogContent>
+          </Dialog>
+          <button>Elsewhere</button>
+        </>
+      )
+    }
+    render(<Replaced />)
+    const old = screen.getByText("Note 1")
+    old.focus()
+    fireEvent.click(old)
+    await dialogEl()
+    fireEvent.click(screen.getByText("Rebuild"))
+    // The new element need not be a neighbour of the old one, as in a rebuilt editor.
+    const next = screen.getByText("Elsewhere")
+    setFocusSuccessor(old, next)
+    fireEvent.keyDown(await dialogEl(), { key: "Escape" })
+    await until(() => dialogNow() === null)
+    await until(() => document.activeElement === next)
   })
 })

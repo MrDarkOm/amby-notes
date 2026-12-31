@@ -8,14 +8,16 @@ use crate::database::runtime_state::DatabaseRuntimeState;
 use crate::frontmatter;
 use crate::model::*;
 use crate::paths;
-use crate::recycle_bin;
-use crate::storage_error::{StorageError, StorageErrorCode, TRASH_UNAVAILABLE};
-use crate::system_recycle_bin;
+use crate::storage_error::{StorageError, StorageErrorCode};
 use crate::vault_context::VaultContext;
 use crate::vault_index;
 use crate::watcher::{self, PathFingerprint, WatcherState};
 use amby_core::icons_favorites::MovedFolderMetadata;
 use amby_core::vault_tools::modules::{Module, Modules};
+
+mod removal;
+
+pub use removal::*;
 
 pub fn mutation_paths(result: &FsMutationResult) -> Vec<PathBuf> {
     let mut paths = Vec::new();
@@ -37,7 +39,7 @@ pub fn mutation_paths(result: &FsMutationResult) -> Vec<PathBuf> {
     paths
 }
 
-fn inspect_note_layers(path: &Path) -> Result<NoteLayers, String> {
+fn inspect_note_layers(path: &Path) -> Result<NoteLayers, StorageError> {
     let mut layers = NoteLayers::default();
     if path.is_dir() {
         let stem = path.file_name().and_then(|s| s.to_str()).unwrap_or("");
@@ -142,7 +144,7 @@ fn prepare_move_paths(
     source_path: &Path,
     target_path: &Path,
     changes: &[PathChange],
-) -> Result<crate::watcher::PreparedSelfWrite, String> {
+) -> Result<crate::watcher::PreparedSelfWrite, StorageError> {
     let mut writes = Vec::new();
     let mut seen = HashSet::new();
     let mut add = |path: PathBuf, expected: PathFingerprint| {
@@ -168,12 +170,12 @@ fn prepare_move_paths(
         if is_bundle_main_note(target_path) {
             target_path
                 .parent()
-                .ok_or_else(|| "Bundle note has no parent".to_string())?
+                .ok_or_else(|| StorageError::from("Bundle note has no parent".to_string()))?
                 .to_path_buf()
         } else {
             target_path
                 .parent()
-                .ok_or_else(|| "Note has no parent".to_string())?
+                .ok_or_else(|| StorageError::from("Note has no parent".to_string()))?
                 .join(file_stem(target_path)?)
         }
     } else {
@@ -182,9 +184,9 @@ fn prepare_move_paths(
 
     if source_root.is_dir() {
         add(source_root.clone(), PathFingerprint::Missing);
-        let source_name = source_root
-            .file_name()
-            .ok_or_else(|| format!("Invalid path: {}", path_string(&source_root)))?;
+        let source_name = source_root.file_name().ok_or_else(|| {
+            StorageError::from(format!("Invalid path: {}", path_string(&source_root)))
+        })?;
         add(target_dir.join(source_name), PathFingerprint::Directory);
     }
     if let Some(parent) = source_root.parent() {
@@ -353,7 +355,7 @@ pub fn sync_path_changes(
     context: &VaultContext,
     vault_path: &Path,
     changes: &[PathChange],
-) -> Result<(), String> {
+) -> Result<(), StorageError> {
     let identities = {
         let conn_guard = context.conn.lock_or_recover();
         let conn = conn_guard.as_ref().ok_or("No vault open")?;
@@ -363,7 +365,11 @@ pub fn sync_path_changes(
         vault_index::prepare_path_changes_with_identities(vault_path, changes, &identities)?;
     let conn_guard = context.conn.lock_or_recover();
     let conn = conn_guard.as_ref().ok_or("No vault open")?;
-    vault_index::apply_prepared_index_updates(conn, &prepared, &[])
+    Ok(vault_index::apply_prepared_index_updates(
+        conn,
+        &prepared,
+        &[],
+    )?)
 }
 
 #[cfg(test)]
@@ -590,7 +596,7 @@ pub fn ensure_bundle(
     watcher_state: tauri::State<'_, WatcherState>,
     sync_runtime: tauri::State<'_, crate::sync::runtime::SyncRuntime>,
     path: String,
-) -> Result<MutationOutcome, String> {
+) -> Result<MutationOutcome, StorageError> {
     let outcome = ensure_bundle_inner(
         &db,
         &watcher_state,
@@ -607,7 +613,7 @@ pub(crate) fn ensure_bundle_inner(
     watcher_state: &WatcherState,
     note_renames: &dyn Fn(&Path, &[PathChange]),
     path: String,
-) -> Result<MutationOutcome, String> {
+) -> Result<MutationOutcome, StorageError> {
     let _mutation_guard = db.mutation_gate.lock_or_recover();
     Modules::require(&db.root()?, Module::Supernotes)?;
     let path = paths::guard(db, &path)?;
@@ -692,7 +698,7 @@ pub(crate) fn create_note_inner(
     watcher_state: &WatcherState,
     parent_path: String,
     name: String,
-) -> Result<MutationOutcome, String> {
+) -> Result<MutationOutcome, StorageError> {
     create_note_with_body(db, watcher_state, parent_path, name, None)
 }
 
@@ -704,8 +710,19 @@ pub(crate) fn create_note_with_body(
     parent_path: String,
     name: String,
     body: Option<&str>,
-) -> Result<MutationOutcome, String> {
+) -> Result<MutationOutcome, StorageError> {
     let _mutation_guard = db.mutation_gate.lock_or_recover();
+    create_note_with_body_locked(db, watcher_state, parent_path, name, body)
+}
+
+/// Caller holds the vault mutation gate.
+pub(crate) fn create_note_with_body_locked(
+    db: &VaultContext,
+    watcher_state: &WatcherState,
+    parent_path: String,
+    name: String,
+    body: Option<&str>,
+) -> Result<MutationOutcome, StorageError> {
     let parent_path = paths::guard(db, &parent_path)?;
     if parent_path.is_file() {
         Modules::require(&db.root()?, Module::Supernotes)?;
@@ -722,7 +739,7 @@ pub(crate) fn create_note_with_body(
         }
         Err(error) => {
             watcher_state.self_writes.cancel_prepared_write(&prepared);
-            return Err(error);
+            return Err(error.into());
         }
     };
     let vault = db.root()?;
@@ -747,7 +764,7 @@ pub fn create_layer(
     runtime: tauri::State<'_, DatabaseRuntimeState>,
     note_path: String,
     kind: String,
-) -> Result<LayerResult, String> {
+) -> Result<LayerResult, StorageError> {
     let note_path = paths::guard(&scope, &note_path)?;
     let (result, paths) = create_layer_inner(&db, &watcher_state, &runtime, &note_path, &kind)?;
     watcher::notify_published_files(&app, &scope.get()?, db.generation()?, &paths, None);
@@ -760,11 +777,12 @@ pub(crate) fn create_layer_inner(
     runtime: &DatabaseRuntimeState,
     note_path: &Path,
     kind: &str,
-) -> Result<(LayerResult, Vec<PathBuf>), String> {
+) -> Result<(LayerResult, Vec<PathBuf>), StorageError> {
     let _mutation_guard = db.mutation_gate.lock_or_recover();
     let vault = db.root()?;
     let note_path = paths::confine(&vault, note_path)?;
     Modules::require(&vault, Module::Supernotes)?;
+    reject_blocked_layer_paths(&vault, &note_path)?;
     let result = create_layer_impl(&note_path, kind)?;
     let mut paths = vec![PathBuf::from(&result.layer_path)];
     for change in &result.path_changes {
@@ -812,6 +830,69 @@ pub(crate) fn create_layer_inner(
     Ok((result, paths))
 }
 
+/// The body of `create_canvas` and `create_sketch`.
+fn create_drawing_file(
+    app: &tauri::AppHandle,
+    db: &VaultContext,
+    watcher_state: &WatcherState,
+    parent_path: &str,
+    name: &str,
+    create: impl FnOnce(&Path, &str) -> Result<PathBuf, ItemError>,
+) -> Result<String, StorageError> {
+    let _mutation_guard = db.mutation_gate.lock_or_recover();
+    let parent_path = paths::guard(db, parent_path)?;
+    let path = create(&parent_path, name)?;
+    watcher_state.self_writes.mark_write([path.as_path()]);
+    watcher::notify_published_files(
+        app,
+        &db.root()?,
+        db.generation()?,
+        std::slice::from_ref(&path),
+        None,
+    );
+    Ok(path_string(&path))
+}
+
+/// The body of `attach_canvas_to_note` and `attach_sketch_to_note`; `title` names the drawing in
+/// the refusal of one that is already a layer.
+fn attach_drawing_to_note(
+    app: &tauri::AppHandle,
+    db: &VaultContext,
+    watcher_state: &WatcherState,
+    drawing_path: &str,
+    title: &str,
+    attach: impl FnOnce(&Path) -> Result<FsMutationResult, ItemError>,
+) -> Result<MutationOutcome, StorageError> {
+    let _mutation_guard = db.mutation_gate.lock_or_recover();
+    let outcome = attach_drawing_locked(db, watcher_state, drawing_path, title, attach)?;
+    notify_structural_mutation(app, db, &outcome);
+    Ok(outcome)
+}
+
+/// `attach_drawing_to_note` for a caller that holds the mutation gate.
+fn attach_drawing_locked(
+    db: &VaultContext,
+    watcher_state: &WatcherState,
+    drawing_path: &str,
+    title: &str,
+    attach: impl FnOnce(&Path) -> Result<FsMutationResult, ItemError>,
+) -> Result<MutationOutcome, StorageError> {
+    let drawing_path = paths::guard(db, drawing_path)?;
+    let vault = db.root()?;
+    Modules::require(&vault, Module::Supernotes)?;
+    if resolve_item_root(&vault, &drawing_path) != drawing_path {
+        return Err(format!("{title} already belongs to a bundle").into());
+    }
+    reject_blocked_database_paths(&vault, [drawing_path.as_path()])?;
+    let result = attach(&drawing_path)?;
+    watcher_state
+        .self_writes
+        .mark_write(mutation_paths(&result));
+    let mut outcome = sync_mutation_result(db, &vault, result);
+    outcome.rewritten_notes = Some((db.generation()?, Vec::new()));
+    Ok(outcome)
+}
+
 #[tauri::command]
 #[specta::specta]
 pub fn create_canvas(
@@ -820,19 +901,15 @@ pub fn create_canvas(
     watcher_state: tauri::State<'_, WatcherState>,
     parent_path: String,
     name: String,
-) -> Result<String, String> {
-    let _mutation_guard = db.mutation_gate.lock_or_recover();
-    let parent_path = paths::guard(&db, &parent_path)?;
-    let path = create_canvas_impl(&parent_path, &name)?;
-    watcher_state.self_writes.mark_write([path.as_path()]);
-    watcher::notify_published_files(
+) -> Result<String, StorageError> {
+    create_drawing_file(
         &app,
-        &db.root()?,
-        db.generation()?,
-        std::slice::from_ref(&path),
-        None,
-    );
-    Ok(path_string(&path))
+        &db,
+        &watcher_state,
+        &parent_path,
+        &name,
+        create_canvas_impl,
+    )
 }
 
 #[tauri::command]
@@ -842,22 +919,15 @@ pub fn attach_canvas_to_note(
     db: tauri::State<'_, VaultContext>,
     watcher_state: tauri::State<'_, WatcherState>,
     canvas_path: String,
-) -> Result<MutationOutcome, String> {
-    let _mutation_guard = db.mutation_gate.lock_or_recover();
-    let canvas_path = paths::guard(&db, &canvas_path)?;
-    let vault = db.root()?;
-    Modules::require(&vault, Module::Supernotes)?;
-    if resolve_item_root(&vault, &canvas_path) != canvas_path {
-        return Err("Canvas already belongs to a bundle".into());
-    }
-    let result = attach_canvas_impl(&canvas_path)?;
-    watcher_state
-        .self_writes
-        .mark_write(mutation_paths(&result));
-    let mut outcome = sync_mutation_result(&db, &vault, result);
-    outcome.rewritten_notes = Some((db.generation()?, Vec::new()));
-    notify_structural_mutation(&app, &db, &outcome);
-    Ok(outcome)
+) -> Result<MutationOutcome, StorageError> {
+    attach_drawing_to_note(
+        &app,
+        &db,
+        &watcher_state,
+        &canvas_path,
+        "Canvas",
+        attach_canvas_impl,
+    )
 }
 
 #[tauri::command]
@@ -868,19 +938,15 @@ pub fn create_sketch(
     watcher_state: tauri::State<'_, WatcherState>,
     parent_path: String,
     name: String,
-) -> Result<String, String> {
-    let _mutation_guard = db.mutation_gate.lock_or_recover();
-    let parent_path = paths::guard(&db, &parent_path)?;
-    let path = create_sketch_impl(&parent_path, &name)?;
-    watcher_state.self_writes.mark_write([path.as_path()]);
-    watcher::notify_published_files(
+) -> Result<String, StorageError> {
+    create_drawing_file(
         &app,
-        &db.root()?,
-        db.generation()?,
-        std::slice::from_ref(&path),
-        None,
-    );
-    Ok(path_string(&path))
+        &db,
+        &watcher_state,
+        &parent_path,
+        &name,
+        create_sketch_impl,
+    )
 }
 
 #[tauri::command]
@@ -890,22 +956,15 @@ pub fn attach_sketch_to_note(
     db: tauri::State<'_, VaultContext>,
     watcher_state: tauri::State<'_, WatcherState>,
     sketch_path: String,
-) -> Result<MutationOutcome, String> {
-    let _mutation_guard = db.mutation_gate.lock_or_recover();
-    let sketch_path = paths::guard(&db, &sketch_path)?;
-    let vault = db.root()?;
-    Modules::require(&vault, Module::Supernotes)?;
-    if resolve_item_root(&vault, &sketch_path) != sketch_path {
-        return Err("Sketch already belongs to a bundle".into());
-    }
-    let result = attach_sketch_impl(&sketch_path)?;
-    watcher_state
-        .self_writes
-        .mark_write(mutation_paths(&result));
-    let mut outcome = sync_mutation_result(&db, &vault, result);
-    outcome.rewritten_notes = Some((db.generation()?, Vec::new()));
-    notify_structural_mutation(&app, &db, &outcome);
-    Ok(outcome)
+) -> Result<MutationOutcome, StorageError> {
+    attach_drawing_to_note(
+        &app,
+        &db,
+        &watcher_state,
+        &sketch_path,
+        "Sketch",
+        attach_sketch_impl,
+    )
 }
 
 #[tauri::command]
@@ -916,18 +975,30 @@ pub fn unlink_layer(
     watcher_state: tauri::State<'_, WatcherState>,
     note_path: String,
     kind: String,
-) -> Result<MutationOutcome, String> {
+) -> Result<MutationOutcome, StorageError> {
     let _mutation_guard = db.mutation_gate.lock_or_recover();
-    let note_path = paths::guard(&db, &note_path)?;
+    let outcome = unlink_layer_locked(&db, &watcher_state, &note_path, &kind)?;
+    notify_structural_mutation(&app, &db, &outcome);
+    Ok(outcome)
+}
+
+/// The body of `unlink_layer`, for a caller that holds the mutation gate.
+fn unlink_layer_locked(
+    db: &VaultContext,
+    watcher_state: &WatcherState,
+    note_path: &str,
+    kind: &str,
+) -> Result<MutationOutcome, StorageError> {
+    let note_path = paths::guard(db, note_path)?;
     Modules::require(&db.root()?, Module::Supernotes)?;
-    let result = unlink_layer_impl(&note_path, &kind)?;
+    reject_blocked_layer_paths(&db.root()?, &note_path)?;
+    let result = unlink_layer_impl(&note_path, kind)?;
     watcher_state
         .self_writes
         .mark_write(mutation_paths(&result));
     let vault = db.root()?;
-    let mut outcome = sync_mutation_result(&db, &vault, result);
+    let mut outcome = sync_mutation_result(db, &vault, result);
     outcome.rewritten_notes = Some((db.generation()?, Vec::new()));
-    notify_structural_mutation(&app, &db, &outcome);
     Ok(outcome)
 }
 
@@ -939,19 +1010,33 @@ pub fn delete_layer(
     watcher_state: tauri::State<'_, WatcherState>,
     note_path: String,
     kind: String,
-) -> Result<MutationOutcome, String> {
+) -> Result<MutationOutcome, StorageError> {
     let _mutation_guard = db.mutation_gate.lock_or_recover();
-    let note_path = paths::guard(&db, &note_path)?;
+    let outcome = delete_layer_locked(&db, &watcher_state, &note_path, &kind, delete_layer_impl)?;
+    notify_structural_mutation(&app, &db, &outcome);
+    Ok(outcome)
+}
+
+/// The body of `delete_layer`, for a caller that holds the mutation gate. `delete` moves the file to
+/// the system trash; tests give their own.
+fn delete_layer_locked(
+    db: &VaultContext,
+    watcher_state: &WatcherState,
+    note_path: &str,
+    kind: &str,
+    delete: impl FnOnce(&Path, &Path, &str) -> Result<FsMutationResult, ItemError>,
+) -> Result<MutationOutcome, StorageError> {
+    let note_path = paths::guard(db, note_path)?;
     let vault = db.root()?;
     Modules::require(&vault, Module::Supernotes)?;
-    let result = delete_layer_impl(&vault, &note_path, &kind)?;
+    reject_blocked_layer_paths(&vault, &note_path)?;
+    let result = delete(&vault, &note_path, kind)?;
     watcher_state
         .self_writes
         .mark_write(mutation_paths(&result));
     let vault = db.root()?;
-    let mut outcome = sync_mutation_result(&db, &vault, result);
+    let mut outcome = sync_mutation_result(db, &vault, result);
     outcome.rewritten_notes = Some((db.generation()?, Vec::new()));
-    notify_structural_mutation(&app, &db, &outcome);
     Ok(outcome)
 }
 
@@ -960,7 +1045,7 @@ pub fn delete_layer(
 pub fn note_layers(
     scope: tauri::State<paths::VaultScope>,
     note_path: String,
-) -> Result<NoteLayers, String> {
+) -> Result<NoteLayers, StorageError> {
     let path = paths::guard(&scope, &note_path)?;
     inspect_note_layers(&path)
 }
@@ -1084,7 +1169,10 @@ pub fn move_item(
     Ok(outcome)
 }
 
-pub(crate) fn require_supernotes_move_target(vault: &Path, target: &Path) -> Result<(), String> {
+pub(crate) fn require_supernotes_move_target(
+    vault: &Path,
+    target: &Path,
+) -> Result<(), StorageError> {
     if target.is_file() && !crate::database::discovery::is_manifest_file_candidate(target) {
         Modules::require(vault, Module::Supernotes)?;
     }
@@ -1093,7 +1181,7 @@ pub(crate) fn require_supernotes_move_target(vault: &Path, target: &Path) -> Res
 
 /// When Supernotes is disabled a file row must not silently operate on its parent folder.
 /// Explicit folder operations continue to use the existing bundle-aware behavior.
-pub(crate) fn require_supernotes_item_root(vault: &Path, path: &Path) -> Result<(), String> {
+pub(crate) fn require_supernotes_item_root(vault: &Path, path: &Path) -> Result<(), StorageError> {
     if resolve_item_root(vault, path) != path {
         Modules::require(vault, Module::Supernotes)?;
     }
@@ -1102,7 +1190,7 @@ pub(crate) fn require_supernotes_item_root(vault: &Path, path: &Path) -> Result<
 
 /// The tree projects a disabled Supernote as a folder. Keep its group intact when
 /// that explicit folder is renamed, using the same main-document precedence as the tree.
-pub(crate) fn rename_operation_path(vault: &Path, path: &Path) -> Result<PathBuf, String> {
+pub(crate) fn rename_operation_path(vault: &Path, path: &Path) -> Result<PathBuf, StorageError> {
     if path.is_dir() && path != vault && !Modules::read(vault)?.includes(Module::Supernotes) {
         if let Some(name) = path.file_name() {
             for ext in ["md", "canvas", "excalidraw"] {
@@ -1114,7 +1202,7 @@ pub(crate) fn rename_operation_path(vault: &Path, path: &Path) -> Result<PathBuf
                     Ok(metadata) if metadata.is_file() => return Ok(candidate),
                     Ok(_) => {}
                     Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-                    Err(error) => return Err(error.to_string()),
+                    Err(error) => return Err(StorageError::from_io(&error)),
                 }
             }
         }
@@ -1128,14 +1216,20 @@ pub(crate) fn rename_operation_path(vault: &Path, path: &Path) -> Result<PathBuf
 fn reject_blocked_database_paths<'a>(
     vault: &Path,
     paths: impl IntoIterator<Item = &'a Path>,
-) -> Result<(), String> {
+) -> Result<(), StorageError> {
     let Some(guard) = amby_core::structural::StructuralGuard::load(vault) else {
         return Ok(());
     };
     if paths.into_iter().any(|path| guard.blocks_path(path)) {
-        return Err("recoveryRequired".to_owned());
+        return Err("recoveryRequired".into());
     }
     Ok(())
+}
+
+/// A layer command changes the note and the folder that moves with it, like a rename does.
+fn reject_blocked_layer_paths(vault: &Path, note_path: &Path) -> Result<(), StorageError> {
+    let item_root = resolve_item_root(vault, note_path);
+    reject_blocked_database_paths(vault, [note_path, item_root.as_path()])
 }
 
 /// The body of `move_item` without the Tauri state wrappers (see `rename_item_inner`).
@@ -1146,7 +1240,7 @@ pub(crate) fn move_item_inner(
     note_renames: &dyn Fn(&Path, &[PathChange]),
     source_path: String,
     target_path: String,
-) -> Result<MutationOutcome, String> {
+) -> Result<MutationOutcome, StorageError> {
     let _mutation_guard = db.mutation_gate.lock_or_recover();
     let source_path = paths::guard(db, &source_path)?;
     let target_path = paths::guard(db, &target_path)?;
@@ -1182,7 +1276,7 @@ pub(crate) fn move_item_inner(
     let plan =
         vault_index::build_inbound_wiki_rewrites(&vault_root, &preview.path_changes, inputs)?;
     if db.generation()? != generation {
-        return Err("Vault changed before move".to_string());
+        return Err("Vault changed before move".into());
     }
     let prepared_move = prepare_move_paths(
         watcher_state,
@@ -1205,7 +1299,7 @@ pub(crate) fn move_item_inner(
                 watcher_state
                     .self_writes
                     .cancel_prepared_write(&prepared_move);
-                return Err(error);
+                return Err(error.into());
             }
         };
     let recorded = apply_rewrites_or_roll_back(
@@ -1371,7 +1465,7 @@ pub(crate) fn finish_path_mutation(
     result: FsMutationResult,
     rewritten: Vec<PathBuf>,
     what: &str,
-) -> Result<MutationOutcome, String> {
+) -> Result<MutationOutcome, StorageError> {
     watcher_state.self_writes.mark_write(rewritten.iter());
     let rewritten_paths = rewritten.clone();
     let rewritten_changes = rewritten
@@ -1383,7 +1477,7 @@ pub(crate) fn finish_path_mutation(
         .collect::<Vec<_>>();
     let mut outcome = sync_mutation_result(db, vault_root, result);
     if let Err(error) = sync_path_changes(db, vault_root, &rewritten_changes) {
-        tracing::warn!(event = "index_update_failed", error = %error);
+        tracing::warn!(event = "index_update_failed", error = %error.detail);
         if let Ok(conn_guard) = db.conn.lock() {
             if let Some(active) = conn_guard.as_ref() {
                 active.index_health.set(IndexState::RebuildRequired);
@@ -1417,7 +1511,7 @@ pub(crate) fn finish_path_mutation(
     let conn_guard = db.conn.lock_or_recover();
     let conn = conn_guard.as_ref().ok_or("No vault open")?;
     if conn.generation != generation {
-        return Err(format!("Vault changed while applying {what}"));
+        return Err(format!("Vault changed while applying {what}").into());
     }
     refresh_database_projection(runtime, conn, &mut outcome, &rewritten_paths);
     outcome.rewritten_notes = Some((generation, rewritten_paths));
@@ -1432,8 +1526,8 @@ fn apply_rewrites_or_roll_back(
     vault_root: &Path,
     plan: &[vault_index::PlannedWikiRewrite],
     what: &str,
-    rollback: impl FnOnce() -> Result<(), String>,
-) -> Result<Vec<vault_index::RecordedRewrite>, String> {
+    rollback: impl FnOnce() -> Result<(), ItemError>,
+) -> Result<Vec<vault_index::RecordedRewrite>, StorageError> {
     match vault_index::apply_planned_wiki_rewrites_recorded(vault_root, plan) {
         Ok(rewritten) => Ok(rewritten),
         Err(error) => {
@@ -1441,11 +1535,9 @@ fn apply_rewrites_or_roll_back(
             if let Err(rollback_error) = rollback() {
                 return Err(format!(
                     "Reference update failed: {error}; filesystem rollback also failed: {rollback_error}"
-                ));
+                ).into());
             }
-            Err(format!(
-                "Reference update failed; {what} was rolled back: {error}"
-            ))
+            Err(format!("Reference update failed; {what} was rolled back: {error}").into())
         }
     }
 }
@@ -1590,11 +1682,11 @@ fn retitle_renamed_note(
     vault: &Path,
     note_path: &Path,
     new_name: &str,
-) -> Result<Option<RewrittenNote>, String> {
+) -> Result<Option<RewrittenNote>, StorageError> {
     if !crate::vault::scan::is_markdown(note_path) || !note_path.is_file() {
         return Ok(None);
     }
-    let original = fs::read_to_string(note_path).map_err(|error| error.to_string())?;
+    let original = fs::read_to_string(note_path).map_err(|error| StorageError::from_io(&error))?;
     let parsed = frontmatter::parse_markdown(&original);
     if parsed.frontmatter_status.is_malformed() {
         return Ok(None);
@@ -1619,7 +1711,8 @@ fn retitle_renamed_note(
         crate::history::RENAME_REASON,
     )?
     .ok_or("The retitle kept no version")?;
-    frontmatter::atomic_write_bytes(note_path, next.as_bytes())?;
+    amby_core::atomic_fs::replace_bytes(vault, note_path, original.as_bytes(), next.as_bytes())
+        .map_err(ItemError::from)?;
     Ok(Some(RewrittenNote {
         path: path_string(note_path),
         snapshot_id,
@@ -1662,7 +1755,7 @@ pub(crate) fn rename_item_inner(
     note_renames: &dyn Fn(&Path, &[PathChange]),
     path: String,
     new_name: String,
-) -> Result<MutationOutcome, String> {
+) -> Result<MutationOutcome, StorageError> {
     let _mutation_guard = db.mutation_gate.lock_or_recover();
     let path = paths::guard(db, &path)?;
     let vault = db.root()?;
@@ -1697,7 +1790,7 @@ pub(crate) fn rename_item_inner(
     let plan =
         vault_index::build_inbound_wiki_rewrites(&vault_root, &preview.path_changes, inputs)?;
     if db.generation()? != generation {
-        return Err("Vault changed before rename".to_string());
+        return Err("Vault changed before rename".into());
     }
     // A database folder's description may be renamed or retitled with the folder: keep it first.
     let renamed_folder = operation_path.is_dir();
@@ -1731,7 +1824,7 @@ pub(crate) fn rename_item_inner(
             watcher_state
                 .self_writes
                 .cancel_prepared_write(&prepared_rename);
-            return Err(error);
+            return Err(error.into());
         }
     };
     let recorded = apply_rewrites_or_roll_back(
@@ -1753,7 +1846,7 @@ pub(crate) fn rename_item_inner(
                 undo_notes.push(changed);
             }
             Ok(None) => {}
-            Err(error) => tracing::warn!(event = "rename_retitle_failed", %error),
+            Err(error) => tracing::warn!(event = "rename_retitle_failed", error = %error.detail),
         }
     }
     let (descriptions, extra_renames) = match (&description_dir, result.primary_path.as_deref()) {
@@ -1813,318 +1906,6 @@ pub(crate) fn rename_item_inner(
         new_name = %new_name,
     );
     Ok(outcome)
-}
-
-#[tauri::command]
-#[specta::specta]
-pub fn delete_item(
-    app: tauri::AppHandle,
-    db: tauri::State<'_, VaultContext>,
-    runtime: tauri::State<'_, DatabaseRuntimeState>,
-    watcher_state: tauri::State<'_, WatcherState>,
-    path: String,
-    mode: recycle_bin::DeleteMode,
-) -> Result<MutationOutcome, StorageError> {
-    let outcome = delete_item_inner(&db, &watcher_state, Some(&runtime), path, mode)?;
-    notify_structural_mutation(&app, &db, &outcome);
-    notify_project_removal(&app, &db, &outcome);
-    Ok(outcome)
-}
-
-fn removal_scope(vault: &Path, path: &Path) -> Result<recycle_bin::TrashScope, String> {
-    if path.is_file()
-        && resolve_item_root(vault, path) != path
-        && !Modules::read(vault)?.includes(Module::Supernotes)
-    {
-        Ok(recycle_bin::TrashScope::ExactFile)
-    } else {
-        Ok(recycle_bin::TrashScope::Item)
-    }
-}
-
-/// Self-written removals do not trigger the watcher projection rebuild. A removed
-/// manifest changes database ownership even though its neighboring files remain.
-fn refresh_removed_manifest_projection(
-    db: &VaultContext,
-    runtime: &DatabaseRuntimeState,
-    outcome: &mut MutationOutcome,
-) {
-    if !outcome
-        .mutation
-        .also_touched
-        .iter()
-        .any(|path| !path.exists() && crate::database::discovery::is_manifest_file_candidate(path))
-    {
-        return;
-    }
-    let guard = db.conn.lock_or_recover();
-    let Some(conn) = guard.as_ref() else { return };
-    if !runtime.state(Some(conn.generation)).enabled {
-        return;
-    }
-    match crate::database::projection::rebuild_database_projection(&conn.connection, &conn.root) {
-        Ok(report) => {
-            runtime.set_projection(
-                conn.generation,
-                Some(crate::database::model::ProjectionVersion {
-                    epoch: report.epoch,
-                    seq: report.seq,
-                }),
-            );
-        }
-        Err(error) => {
-            tracing::warn!(event = "database_projection_rebuild_failed", %error);
-            outcome
-                .warnings
-                .push(OperationWarning::IndexRebuildRequired);
-        }
-    }
-}
-
-/// A removal reports the notes and layers it took (`deleted_paths`), and a folder with none of
-/// them (empty, or a workshop of `.json` files) reports nothing. The removed root goes into
-/// `also_touched` so the tree patch drops the item itself, whatever was inside (TREE-01).
-fn with_removed_root(
-    mut result: FsMutationResult,
-    preview: &recycle_bin::TrashMovePreview,
-) -> FsMutationResult {
-    if !result.also_touched.contains(&preview.original_path) {
-        result.also_touched.push(preview.original_path.clone());
-    }
-    result
-}
-
-/// The catalog of workshops is an index of the files; a removed folder that held a workshop (or
-/// was one) must leave it, and the watcher ignores our own writes, so it is rebuilt here. Only a
-/// removal that touches an indexed workshop pays for the scan. A failure is a warning: the next
-/// `refresh_projects` reads the disk again.
-fn forget_removed_workshops(db: &VaultContext, vault: &Path, root: &Path) {
-    let Ok(guard) = db.conn.lock() else {
-        return;
-    };
-    let Some(active) = guard.as_ref() else {
-        return;
-    };
-    forget_removed_workshops_in(&active.connection, &active.root, vault, root);
-}
-
-/// [`forget_removed_workshops`] for a caller that already holds the active connection.
-pub(crate) fn forget_removed_workshops_in(
-    connection: &rusqlite::Connection,
-    active_root: &Path,
-    vault: &Path,
-    root: &Path,
-) {
-    let Ok(relative) = root.strip_prefix(vault) else {
-        return;
-    };
-    let relative = relative.to_string_lossy().replace('\\', "/");
-    let held: Result<i64, _> = connection.query_row(
-        "SELECT COUNT(*) FROM project_workshops
-         WHERE path = ?1 OR path LIKE ?2 ESCAPE '\\' OR ?1 = ''",
-        rusqlite::params![
-            relative,
-            format!(
-                "{}/%",
-                relative
-                    .replace('\\', "\\\\")
-                    .replace('%', "\\%")
-                    .replace('_', "\\_")
-            )
-        ],
-        |row| row.get(0),
-    );
-    if held.is_ok_and(|count| count > 0) {
-        if let Err(error) = crate::project::index::rebuild_project_index(connection, active_root) {
-            tracing::warn!(event = "project_index_rebuild_failed", %error);
-        }
-    }
-}
-
-/// The body of `delete_item` without the Tauri state wrappers (see `rename_item_inner`).
-pub(crate) fn delete_item_inner(
-    db: &VaultContext,
-    watcher_state: &WatcherState,
-    runtime: Option<&DatabaseRuntimeState>,
-    path: String,
-    mode: recycle_bin::DeleteMode,
-) -> Result<MutationOutcome, String> {
-    let _mutation_guard = db.mutation_gate.lock_or_recover();
-    delete_item_locked(db, watcher_state, runtime, path, mode)
-}
-
-/// The body of `delete_item_inner` for a caller that already holds the mutation gate (the undo of
-/// a created row removes the row through the very same path as the app's delete).
-pub(crate) fn delete_item_locked(
-    db: &VaultContext,
-    watcher_state: &WatcherState,
-    runtime: Option<&DatabaseRuntimeState>,
-    path: String,
-    mode: recycle_bin::DeleteMode,
-) -> Result<MutationOutcome, String> {
-    if mode == recycle_bin::DeleteMode::Permanent {
-        recycle_bin::reject_symlink_for_permanent_delete(Path::new(&path))?;
-    }
-    let path = paths::guard(db, &path)?;
-    let vault = db.root()?;
-    let scope = removal_scope(&vault, &path)?;
-    let preview = recycle_bin::preview_move_to_trash_scoped(&vault, &path, scope)?;
-    reject_blocked_database_paths(
-        &vault,
-        [path.as_path(), preview.original_path.as_path()]
-            .into_iter()
-            .chain(preview.deleted_paths.iter().map(PathBuf::as_path)),
-    )?;
-    let mut writes = vec![(preview.original_path.clone(), PathFingerprint::Missing)];
-    writes.extend(
-        preview
-            .deleted_paths
-            .iter()
-            .cloned()
-            .map(|path| (path, PathFingerprint::Missing)),
-    );
-    let archive_id = (mode == recycle_bin::DeleteMode::Archive)
-        .then(|| crate::archive::planned_id(&vault, &preview.original_path).ok())
-        .flatten();
-    let delete_snapshot_id = (mode == recycle_bin::DeleteMode::System)
-        .then(|| crate::history::snapshot_before_delete(&vault, &preview.original_path))
-        .flatten();
-    let prepared = watcher_state.self_writes.prepare_write(writes);
-    let removal = match mode {
-        recycle_bin::DeleteMode::System => {
-            system_recycle_bin::move_to_system_trash_scoped(&vault, &path, scope)
-                .map_err(|error| format!("{TRASH_UNAVAILABLE}{error}"))
-        }
-        // К4: the setting «Переносить в архив» does what «В архив» does.
-        recycle_bin::DeleteMode::Archive => {
-            crate::archive::move_to_archive_scoped(&vault, &path, scope)
-        }
-        recycle_bin::DeleteMode::Permanent => {
-            recycle_bin::delete_permanently_scoped(&vault, &path, scope)
-        }
-    };
-    let result = match removal {
-        Ok(result) => {
-            watcher_state.self_writes.confirm_prepared_write(&prepared);
-            result
-        }
-        Err(error) => {
-            watcher_state.self_writes.cancel_prepared_write(&prepared);
-            return Err(error);
-        }
-    };
-    let vault = db.root()?;
-    forget_removed_workshops(db, &vault, &preview.original_path);
-    let mut outcome = sync_mutation_result(db, &vault, with_removed_root(result, &preview));
-    outcome.mutation.undo = if let Some(archive_id) = archive_id {
-        Some(UndoRecord::Archive {
-            source_path: path_string(&preview.original_path),
-            archive_id,
-        })
-    } else {
-        delete_snapshot_id.map(|snapshot_id| UndoRecord::DeleteSnapshot {
-            source_path: path_string(&preview.original_path),
-            snapshot_id,
-        })
-    };
-    if let Some(runtime) = runtime {
-        refresh_removed_manifest_projection(db, runtime, &mut outcome);
-    }
-    outcome.rewritten_notes = Some((db.generation()?, Vec::new()));
-    Ok(outcome)
-}
-
-#[tauri::command]
-#[specta::specta]
-pub fn archive_item(
-    app: tauri::AppHandle,
-    db: tauri::State<'_, VaultContext>,
-    runtime: tauri::State<'_, DatabaseRuntimeState>,
-    watcher_state: tauri::State<'_, WatcherState>,
-    path: String,
-) -> Result<MutationOutcome, StorageError> {
-    let outcome = archive_item_inner(&db, &watcher_state, Some(&runtime), path)?;
-    notify_structural_mutation(&app, &db, &outcome);
-    notify_project_removal(&app, &db, &outcome);
-    Ok(outcome)
-}
-
-/// The body of `archive_item` without the Tauri state wrappers (see `delete_item_inner`): «В архив»
-/// (docs/sync-plan.md, К1).
-pub(crate) fn archive_item_inner(
-    db: &VaultContext,
-    watcher_state: &WatcherState,
-    runtime: Option<&DatabaseRuntimeState>,
-    path: String,
-) -> Result<MutationOutcome, String> {
-    let _mutation_guard = db.mutation_gate.lock_or_recover();
-    archive_item_locked(db, watcher_state, runtime, &path).map(|archived| archived.outcome)
-}
-
-/// The body of `archive_item_inner` for a caller that already holds the mutation gate (a merge).
-/// Also says what went into the archive and under which archive identifier.
-pub(crate) fn archive_item_locked(
-    db: &VaultContext,
-    watcher_state: &WatcherState,
-    runtime: Option<&DatabaseRuntimeState>,
-    path: &str,
-) -> Result<ArchivedItem, String> {
-    let path = paths::guard(db, path)?;
-    let vault = db.root()?;
-    let scope = removal_scope(&vault, &path)?;
-    let preview = recycle_bin::preview_move_to_trash_scoped(&vault, &path, scope)?;
-    reject_blocked_database_paths(
-        &vault,
-        [path.as_path(), preview.original_path.as_path()]
-            .into_iter()
-            .chain(preview.deleted_paths.iter().map(PathBuf::as_path)),
-    )?;
-    let mut writes = vec![(preview.original_path.clone(), PathFingerprint::Missing)];
-    writes.extend(
-        preview
-            .deleted_paths
-            .iter()
-            .cloned()
-            .map(|path| (path, PathFingerprint::Missing)),
-    );
-    // The identifier is fixed before the move: afterwards its own name is taken.
-    let archive_id = crate::archive::planned_id(&vault, &preview.original_path).ok();
-    let prepared = watcher_state.self_writes.prepare_write(writes);
-    let result = match crate::archive::move_to_archive_scoped(&vault, &path, scope) {
-        Ok(result) => {
-            watcher_state.self_writes.confirm_prepared_write(&prepared);
-            result
-        }
-        Err(error) => {
-            watcher_state.self_writes.cancel_prepared_write(&prepared);
-            return Err(error);
-        }
-    };
-    let vault = db.root()?;
-    forget_removed_workshops(db, &vault, &preview.original_path);
-    let mut outcome = sync_mutation_result(db, &vault, with_removed_root(result, &preview));
-    if let Some(id) = &archive_id {
-        outcome.mutation.undo = Some(UndoRecord::Archive {
-            source_path: path_string(&preview.original_path),
-            archive_id: id.clone(),
-        });
-    }
-    if let Some(runtime) = runtime {
-        refresh_removed_manifest_projection(db, runtime, &mut outcome);
-    }
-    outcome.rewritten_notes = Some((db.generation()?, Vec::new()));
-    Ok(ArchivedItem {
-        outcome,
-        original_path: preview.original_path,
-        archive_id,
-    })
-}
-
-pub(crate) struct ArchivedItem {
-    pub(crate) outcome: MutationOutcome,
-    /// The file or folder that went into the archive (the group folder of a main note).
-    pub(crate) original_path: PathBuf,
-    pub(crate) archive_id: Option<String>,
 }
 
 #[cfg(test)]
@@ -2296,6 +2077,16 @@ mod blocked_database_guard_tests {
             fs::write(&outside_path, "---\namby-id: outside-note\n---\nOutside\n").unwrap();
             let dest_dir = root.join("Dest");
             fs::create_dir_all(&dest_dir).unwrap();
+            // Layers and loose drawings, inside the database and outside every database.
+            for base in [row_path.parent().unwrap(), dest_dir.as_path()] {
+                let bundle = base.join("Bundle");
+                fs::create_dir_all(&bundle).unwrap();
+                fs::write(bundle.join("Bundle.md"), "---\namby-id: b\n---\nText\n").unwrap();
+                fs::write(bundle.join("Bundle.canvas"), "{}").unwrap();
+                fs::write(base.join("Plain.md"), "---\namby-id: p\n---\nPlain\n").unwrap();
+                fs::write(base.join("Loose.canvas"), "{}").unwrap();
+                fs::write(base.join("Loose.excalidraw"), "{}").unwrap();
+            }
             let recovery_dir = root.join(".amby/recovery/database_relations");
             fs::create_dir_all(&recovery_dir).unwrap();
             fs::write(recovery_dir.join("broken.json"), b"{ not json").unwrap();
@@ -2333,8 +2124,7 @@ mod blocked_database_guard_tests {
         let row = vault.row_path.to_string_lossy().into_owned();
         let dest = vault.dest_dir.to_string_lossy().into_owned();
 
-        // The four commands pass this string through `?` into `StorageError`: the interface gets
-        // the typed code, not a general failure.
+        // The interface gets the typed code, not a general failure.
         let refused = [
             move_item_inner(
                 &vault.context,
@@ -2359,17 +2149,15 @@ mod blocked_database_guard_tests {
                 &watcher,
                 Some(&runtime),
                 row.clone(),
-                recycle_bin::DeleteMode::Permanent,
+                crate::recycle_bin::DeleteMode::Permanent,
             )
             .err(),
             archive_item_inner(&vault.context, &watcher, Some(&runtime), row).err(),
         ];
         for refusal in refused {
-            assert_eq!(refusal.as_deref(), Some("recoveryRequired"));
-            assert_eq!(
-                StorageError::from(refusal.unwrap()).code,
-                StorageErrorCode::RecoveryRequired
-            );
+            let refusal = refusal.unwrap();
+            assert_eq!(refusal.detail, "recoveryRequired");
+            assert_eq!(refusal.code, StorageErrorCode::RecoveryRequired);
         }
         assert_eq!(
             sync_calls.load(Ordering::SeqCst),
@@ -2407,5 +2195,150 @@ mod blocked_database_guard_tests {
         )
         .unwrap();
         assert!(!Path::new(&renamed_path).exists());
+    }
+
+    /// Every file and folder of the vault with its bytes. The lock files are left out: Windows
+    /// refuses to read one while it is held.
+    fn snapshot(root: &Path) -> std::collections::BTreeMap<PathBuf, Option<Vec<u8>>> {
+        let mut found = std::collections::BTreeMap::new();
+        let mut folders = vec![root.to_path_buf()];
+        while let Some(folder) = folders.pop() {
+            for entry in fs::read_dir(&folder).unwrap() {
+                let path = entry.unwrap().path();
+                if path.ends_with(".amby/operation.lock") || path.ends_with(".amby/text-write.lock")
+                {
+                    continue;
+                }
+                if path.is_dir() {
+                    folders.push(path.clone());
+                    found.insert(path, None);
+                } else {
+                    let bytes = fs::read(&path).unwrap();
+                    found.insert(path, Some(bytes));
+                }
+            }
+        }
+        found
+    }
+
+    fn fake_trash(
+        _vault: &Path,
+        note_path: &Path,
+        _kind: &str,
+    ) -> Result<FsMutationResult, ItemError> {
+        // Gone already when an earlier command of the test was not refused.
+        let _ = fs::remove_file(note_path.with_extension("canvas"));
+        Ok(FsMutationResult {
+            tree_patch: None,
+            also_touched: Vec::new(),
+            undo: None,
+            primary_id: None,
+            primary_path: Some(path_string(note_path)),
+            path_changes: Vec::new(),
+            deleted_paths: Vec::new(),
+            deleted_ids: Vec::new(),
+        })
+    }
+
+    #[test]
+    fn layer_commands_refuse_a_held_database_and_change_nothing() {
+        let vault = GuardVault::new();
+        let runtime = DatabaseRuntimeState::default();
+        let watcher = WatcherState::new();
+        let held = vault.row_path.parent().unwrap().to_path_buf();
+        let text = |path: PathBuf| path.to_string_lossy().into_owned();
+        let before = snapshot(&vault.root);
+
+        let bundle = held.join("Bundle/Bundle.md");
+        let refused = [
+            (
+                "create on a plain note",
+                create_layer_inner(
+                    &vault.context,
+                    &watcher,
+                    &runtime,
+                    &held.join("Plain.md"),
+                    "canvas",
+                )
+                .err(),
+            ),
+            (
+                "create on a bundle",
+                create_layer_inner(&vault.context, &watcher, &runtime, &bundle, "sketch").err(),
+            ),
+            (
+                "unlink",
+                unlink_layer_locked(&vault.context, &watcher, &text(bundle.clone()), "canvas")
+                    .err(),
+            ),
+            (
+                "delete",
+                delete_layer_locked(
+                    &vault.context,
+                    &watcher,
+                    &text(bundle),
+                    "canvas",
+                    fake_trash,
+                )
+                .err(),
+            ),
+            (
+                "attach canvas",
+                attach_drawing_locked(
+                    &vault.context,
+                    &watcher,
+                    &text(held.join("Loose.canvas")),
+                    "Canvas",
+                    attach_canvas_impl,
+                )
+                .err(),
+            ),
+            (
+                "attach sketch",
+                attach_drawing_locked(
+                    &vault.context,
+                    &watcher,
+                    &text(held.join("Loose.excalidraw")),
+                    "Sketch",
+                    attach_sketch_impl,
+                )
+                .err(),
+            ),
+        ];
+        for (what, refusal) in refused {
+            let refusal = refusal.unwrap_or_else(|| panic!("{what} was not refused"));
+            assert_eq!(refusal.code, StorageErrorCode::RecoveryRequired, "{what}");
+            assert_eq!(refusal.detail, "recoveryRequired", "{what}");
+        }
+        assert_eq!(snapshot(&vault.root), before);
+    }
+
+    #[test]
+    fn layer_commands_work_outside_a_held_database() {
+        let vault = GuardVault::new();
+        let runtime = DatabaseRuntimeState::default();
+        let watcher = WatcherState::new();
+        let free = vault.dest_dir.clone();
+        let text = |path: PathBuf| path.to_string_lossy().into_owned();
+        let bundle = free.join("Bundle/Bundle.md");
+
+        create_layer_inner(&vault.context, &watcher, &runtime, &bundle, "sketch").unwrap();
+        unlink_layer_locked(&vault.context, &watcher, &text(bundle.clone()), "sketch").unwrap();
+        delete_layer_locked(
+            &vault.context,
+            &watcher,
+            &text(bundle),
+            "canvas",
+            fake_trash,
+        )
+        .unwrap();
+        attach_drawing_locked(
+            &vault.context,
+            &watcher,
+            &text(free.join("Loose.canvas")),
+            "Canvas",
+            attach_canvas_impl,
+        )
+        .unwrap();
     }
 }

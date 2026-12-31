@@ -114,6 +114,16 @@ describe("package SemVer contract", () => {
     } as unknown as PackageManifest
     expect(validateApiCompatibility(staged, "0.1.10-beta.3").compatible).toBe(true)
     expect(validateApiCompatibility(staged, "0.1.10-beta.1").compatible).toBe(false)
+
+    // A beta or Dev build of a version counts as that version when the limit is a final one.
+    const final = { ...staged, minAppVersion: "0.1.11" }
+    expect(validateApiCompatibility(final, "0.1.11-dev.1").compatible).toBe(true)
+    expect(validateApiCompatibility(final, "0.1.11-beta.1").compatible).toBe(true)
+    expect(validateApiCompatibility(final, "0.1.10").compatible).toBe(false)
+    expect(validateApiCompatibility(final, "0.1.10-dev.9").compatible).toBe(false)
+    const upTo = { ...staged, minAppVersion: "0.1.5", maxAppVersion: "0.1.10" }
+    expect(validateApiCompatibility(upTo, "0.1.10-beta.2").compatible).toBe(true)
+    expect(validateApiCompatibility(upTo, "0.1.11-dev.1").compatible).toBe(false)
     expect(validateManifest(staged, { requireSignature: false }).valid).toBe(true)
   })
 

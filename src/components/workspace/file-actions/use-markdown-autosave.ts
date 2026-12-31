@@ -4,6 +4,7 @@ import { operationErrorCode } from "@/lib/operation-errors"
 import { recordAutosaveDiagnostic } from "@/lib/debug/autosave"
 import {
   discardRecoveryDraft,
+  rebaseRecoveryDraft,
   readRecoveryDraft,
   remapRecoveryDraft,
   scheduleRecoveryDraft,
@@ -17,6 +18,7 @@ import {
   writeNote,
   type FsMutationResult,
 } from "@/lib/storage"
+import { hasUnwrittenEditorText } from "../tiptap/editor-serialization-lifecycle"
 import { useNoteNoticesStore } from "../note-notices/use-note-notices-store"
 import { useNoticeToastStore } from "../notices/use-notice-toasts-store"
 import { conflictName } from "../sync/conflict-outcome"
@@ -34,9 +36,11 @@ import {
 } from "../autosave/conflict-events"
 import { selectEvictableDocumentIds } from "../document-buffer-lifecycle"
 import { enqueueNoteMutation, propertyReadIsCurrent, propertyVersion } from "../note-mutation-queue"
+import { emitPluginNoteSaved } from "../plugins/plugin-note-events"
 import { useDocStore } from "../use-doc-store"
 import { useSettingsStore } from "../use-settings-store"
 import { useTabsStore } from "../use-tabs-store"
+import { useVaultStore } from "../use-vault-store"
 import { planMutation } from "../workspace-mutations"
 import type {
   MarkdownAutosaveActions,
@@ -179,6 +183,12 @@ export function useMarkdownAutosave({
             // Property loading must not leave watcher reads using an older revision.
             if (snapshot.key.generation !== generationRef.current) return
             useDocStore.getState().patchDoc(snapshot.value.fileId, { revision: outcome.revision })
+            rebaseRecoveryDraft(
+              snapshot.value.fileId,
+              outcome.revision,
+              snapshot.value.content,
+              recoveryScopeRef.current,
+            )
             // Metadata refresh is best-effort. The durable save and queued writes
             // can complete without waiting for a second disk read.
             void refreshSavedProperties(
@@ -208,6 +218,8 @@ export function useMarkdownAutosave({
       },
       onSaveSuccess: (snapshot) => {
         if (snapshot.key.generation !== generationRef.current) return
+        // Text typed since could not be written by the editor: the note stays unsaved and says so.
+        if (hasUnwrittenEditorText(snapshot.value.fileId)) return
         useNoteNoticesStore.getState().setSaveFailed(snapshot.value.fileId, false)
         // A note that was closed with a failed autosave has been saved: its record and its toast go.
         useNoteNoticesStore.getState().setClosedSaveFailed(snapshot.value.fileId, null)
@@ -217,6 +229,10 @@ export function useMarkdownAutosave({
           path: snapshot.value.path,
         })
         const current = useDocStore.getState().openDocs[snapshot.value.fileId]
+        emitPluginNoteSaved(
+          { id: snapshot.value.fileId, noteId: current?.noteId, path: snapshot.value.path },
+          useVaultStore.getState().vault,
+        )
         if (
           !current ||
           current.content !== snapshot.value.content ||
@@ -345,7 +361,14 @@ export function useMarkdownAutosave({
       useDocStore.getState().patchDoc(fileId, { content })
       useDocStore.getState().markUnsaved(fileId)
       if (document.path)
-        scheduleRecoveryDraft(fileId, content, "markdown", document.path, recoveryScope)
+        scheduleRecoveryDraft(
+          fileId,
+          content,
+          "markdown",
+          document.path,
+          recoveryScope,
+          document.revision || undefined,
+        )
       const key = autosaveKey(fileId)
       if (useDocStore.getState().externalConflicts[fileId]) return autosave.pause(key)
       autosave.resume(key)
@@ -374,7 +397,15 @@ export function useMarkdownAutosave({
           useDocStore.getState().externalConflicts[fileId]
         const draft = markdown ?? (unsaved ? document.content : null)
         if (draft === null) void discardRecoveryDraft(fileId, recoveryScope)
-        else scheduleRecoveryDraft(fileId, draft, "markdown", document.path, recoveryScope)
+        else
+          scheduleRecoveryDraft(
+            fileId,
+            draft,
+            "markdown",
+            document.path,
+            recoveryScope,
+            document.revision || undefined,
+          )
       }),
     [autosave, autosaveKey, recoveryScope],
   )

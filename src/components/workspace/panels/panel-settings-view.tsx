@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
 import { useStackDrag } from "./panel-section-frame"
+import { PanelSideContext, useFilesWorkspaceShown } from "./files-workspace-row"
 import { StackRows } from "./panel-stack-rows"
 import {
   DEFAULT_SECTION_ORDER,
@@ -20,7 +21,8 @@ const ROW_HEIGHT = 32
 /**
  * The file panel's settings, shown in place of its tree while the gear in the header is pressed:
  * the order of the sections (by their grips, or the arrow keys on a grip), which of them are shown,
- * and the "Create" button at the panel's foot. Escape goes back to the tree.
+ * and the "Create" button at the panel's foot. Docked on the right, the panel also offers the
+ * workspace there. Escape goes back to the tree.
  */
 export function PanelSettingsView({
   available,
@@ -36,6 +38,9 @@ export function PanelSettingsView({
   const order = usePanelSectionsStore((state) => state.order)
   const hidden = usePanelSectionsStore((state) => state.hidden)
   const createButton = usePanelSectionsStore((state) => state.createButton)
+  const side = React.useContext(PanelSideContext)
+  const workspaceShown = useFilesWorkspaceShown(side)
+  const setWorkspace = usePanelSectionsStore((state) => state.setWorkspace)
   const setHidden = usePanelSectionsStore((state) => state.setHidden)
   const setCreateButton = usePanelSectionsStore((state) => state.setCreateButton)
   const setVisibleOrder = usePanelSectionsStore((state) => state.setVisibleOrder)
@@ -121,6 +126,12 @@ export function PanelSettingsView({
         <span className="min-w-0 flex-1 truncate">{t("filesPanel.createButtonShown")}</span>
         <Switch checked={createButton} onCheckedChange={setCreateButton} />
       </label>
+      {side === "right" && (
+        <label className="flex h-8 cursor-pointer items-center gap-2 rounded-md px-2 text-ui hover:bg-surface-hover/50">
+          <span className="min-w-0 flex-1 truncate">{t("filesPanel.workspaceShown")}</span>
+          <Switch checked={workspaceShown} onCheckedChange={setWorkspace} />
+        </label>
+      )}
       {reordered && (
         <Button
           variant="ghost"

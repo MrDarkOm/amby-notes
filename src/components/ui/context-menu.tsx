@@ -15,9 +15,9 @@ import {
   menuIndicatorItemClassName,
   menuLabelClassName,
   menuSeparatorClassName,
-  menuShortcutClassName,
   menuSubTriggerClassName,
 } from "./menu-styles"
+import { useSubmenuRest } from "./use-submenu-rest"
 import {
   floatingSurfaceAnimate,
   floatingSurfaceInitial,
@@ -38,10 +38,6 @@ function ContextMenuTrigger({
   ...props
 }: React.ComponentProps<typeof ContextMenuPrimitive.Trigger>) {
   return <ContextMenuPrimitive.Trigger data-slot="context-menu-trigger" {...props} />
-}
-
-function ContextMenuGroup({ ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Group>) {
-  return <ContextMenuPrimitive.Group data-slot="context-menu-group" {...props} />
 }
 
 function ContextMenuPortal({
@@ -91,6 +87,7 @@ function ContextMenuSubContent({
   children,
   ...props
 }: React.ComponentProps<typeof ContextMenuPrimitive.SubContent>) {
+  const rest = useSubmenuRest<HTMLDivElement>(props)
   // Portalled for the same reason as the dropdown submenu: a glass menu would clip it.
   return (
     <ContextMenuPortal>
@@ -102,6 +99,7 @@ function ContextMenuSubContent({
           className,
         )}
         {...props}
+        {...rest}
       >
         <motion.div
           initial={floatingSurfaceInitial}
@@ -120,6 +118,7 @@ function ContextMenuContent({
   children,
   ...props
 }: React.ComponentProps<typeof ContextMenuPrimitive.Content>) {
+  const rest = useSubmenuRest<HTMLDivElement>(props)
   return (
     <ContextMenuPortal>
       <ContextMenuPrimitive.Content
@@ -130,6 +129,7 @@ function ContextMenuContent({
           className,
         )}
         {...props}
+        {...rest}
       >
         <motion.div
           initial={floatingSurfaceInitial}
@@ -252,16 +252,6 @@ function ContextMenuSeparator({
   )
 }
 
-function ContextMenuShortcut({ className, ...props }: React.ComponentProps<"span">) {
-  return (
-    <span
-      data-slot="context-menu-shortcut"
-      className={cn(menuShortcutClassName, className)}
-      {...props}
-    />
-  )
-}
-
 export {
   ContextMenu,
   ContextMenuTrigger,
@@ -271,9 +261,6 @@ export {
   ContextMenuRadioItem,
   ContextMenuLabel,
   ContextMenuSeparator,
-  ContextMenuShortcut,
-  ContextMenuGroup,
-  ContextMenuPortal,
   ContextMenuSub,
   ContextMenuSubContent,
   ContextMenuSubTrigger,

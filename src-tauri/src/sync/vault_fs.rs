@@ -26,6 +26,9 @@ use amby_sync_core::engine::{
     RootState, SnapshotReason, StagedWrite, TrashReason,
 };
 
+use amby_core::atomic_fs::ReplaceError;
+use amby_core::file_error::FileErrorKind;
+
 use crate::sync::hints::RenameHints;
 use crate::system_recycle_bin::SystemTrash;
 use crate::{frontmatter, history, recycle_bin};
@@ -71,6 +74,90 @@ fn default_system_trash() -> Arc<dyn SystemTrash> {
     {
         Arc::new(crate::system_recycle_bin::OsTrash)
     }
+}
+
+/// Whether `a` and `b` refer to the exact same filesystem entry (by device/inode on Unix,
+/// canonical path elsewhere).
+fn same_entry(a: &Path, b: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        match (fs::symlink_metadata(a), fs::symlink_metadata(b)) {
+            (Ok(ma), Ok(mb)) => ma.dev() == mb.dev() && ma.ino() == mb.ino(),
+            _ => false,
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        matches!((a.canonicalize(), b.canonicalize()), (Ok(ca), Ok(cb)) if ca == cb)
+    }
+}
+
+pub(super) fn flip_ascii_case(name: &str) -> Option<String> {
+    let mut changed = false;
+    let flipped: String = name
+        .chars()
+        .map(|c| {
+            if c.is_ascii_lowercase() {
+                changed = true;
+                c.to_ascii_uppercase()
+            } else if c.is_ascii_uppercase() {
+                changed = true;
+                c.to_ascii_lowercase()
+            } else {
+                c
+            }
+        })
+        .collect();
+    changed.then_some(flipped)
+}
+
+/// Detect whether the volume containing `root` is case-insensitive by comparing file identity
+/// of a real entry inside `root` against a case-flipped path, never through `root.parent()`
+/// (which may reside on a different mount point or directory case-sensitivity setting).
+pub(super) fn detect_case_insensitive(root: &Path) -> bool {
+    if let Ok(entries) = fs::read_dir(root) {
+        for entry in entries.flatten() {
+            if let Some(name) = entry.file_name().to_str() {
+                if let Some(flipped) = flip_ascii_case(name) {
+                    return same_entry(&entry.path(), &root.join(flipped));
+                }
+            }
+        }
+    }
+    cfg!(any(target_os = "macos", windows))
+}
+
+/// For each segment of `rel` that already exists on disk under a different case/NFC spelling
+/// referring to the same filesystem entry, rename it to the requested spelling.
+/// Stops at the first missing segment. Never renames a distinct entry on a case-sensitive volume.
+fn canonicalize_existing_case(root: &Path, rel: &str, err_path: &str) -> Result<(), FsError> {
+    let mut cur_parent = root.to_path_buf();
+    for segment in rel.split('/').filter(|s| !s.is_empty()) {
+        let cur_target = cur_parent.join(segment);
+        let wanted_nfc: String = segment.nfc().collect();
+        let wanted_lower = wanted_nfc.to_lowercase();
+        if let Ok(entries) = fs::read_dir(&cur_parent) {
+            let actual = entries.flatten().find_map(|entry| {
+                let name = entry.file_name();
+                let entry_nfc: String = name.to_string_lossy().nfc().collect();
+                (entry_nfc != wanted_nfc && entry_nfc.to_lowercase() == wanted_lower)
+                    .then_some(name)
+            });
+            if let Some(actual_name) = actual {
+                let actual_path = cur_parent.join(&actual_name);
+                if actual_path.is_dir() && same_entry(&actual_path, &cur_target) {
+                    fs::rename(&actual_path, &cur_target)
+                        .map_err(|error| map_io(err_path, &error))?;
+                }
+            }
+        }
+        if fs::symlink_metadata(&cur_target).is_err() {
+            break;
+        }
+        cur_parent = cur_target;
+    }
+    Ok(())
 }
 
 impl VaultFs {
@@ -296,7 +383,7 @@ const JOURNAL_FOLDERS: [&str; 6] = [
 /// half-done operation must never leave the computer (the folders `recovery/database_relations`,
 /// `database_relation_schemas`, `database_batches`, `creative`, `projects` and `migrations`; the
 /// drafts of the editors in `recovery/` are not journals; `quarantine/` is ignored).
-fn lock_publication(vault: &Path, relative: &str) -> Result<fs::File, FsError> {
+fn lock_publication(vault: &Path, relative: &str) -> Result<crate::paths::TextWriteLock, FsError> {
     let lock = crate::paths::lock_text_write(vault)
         .map_err(|error| FsError::Io(format!("the write lock for {relative} failed: {error}")))?;
     amby_core::structural::ensure_clean_for_text_edit(vault)
@@ -314,7 +401,10 @@ pub fn pending_journals(vault: &Path) -> bool {
             entries.flatten().any(|entry| {
                 let path = entry.path();
                 let is_file = entry.file_type().is_ok_and(|kind| kind.is_file());
-                if !is_file || path.extension().is_none_or(|extension| extension != "json") {
+                if !is_file
+                    || path.extension().is_none_or(|extension| extension != "json")
+                    || amby_core::vault::scan::is_companion_file(&path)
+                {
                     return false;
                 }
                 match fs::read(&path)
@@ -432,14 +522,46 @@ impl VaultStaged {
             )
             .map_err(|error| FsError::Io(format!("the snapshot of {rel} failed: {error}")))?;
         }
+        if let Some((parent_rel, _)) = rel.rsplit_once('/') {
+            canonicalize_existing_case(&self.vault, parent_rel, &rel)?;
+        }
         if let Some(parent) = self.target.parent() {
             fs::create_dir_all(parent).map_err(io)?;
         }
-        // Last look right before the replace: the snapshot above may have taken a while.
-        if !self.target_matches(&expected, existing) {
-            return Err(FsError::Changed(rel));
-        }
-        frontmatter::atomic_rename_with_retry(&self.temp, &self.target).map_err(io)?;
+        // Last look right before the replace: the snapshot above may have taken a while. The
+        // replacement compares once more, so a program that saves at that instant keeps its text.
+        let current = match &expected {
+            ExpectedLocal::Any => {
+                frontmatter::atomic_rename_with_retry(&self.temp, &self.target).map_err(io)?;
+                return self.published();
+            }
+            ExpectedLocal::Absent if self.target_matches(&expected, existing) => None,
+            ExpectedLocal::Hash(hash) => match fs::read(&self.target) {
+                Ok(bytes) if blake3_hash(&bytes) == *hash => Some(bytes),
+                _ => return Err(FsError::Changed(rel)),
+            },
+            ExpectedLocal::Absent => return Err(FsError::Changed(rel)),
+        };
+        // From here the temporary file is not ours to remove: it may hold the last copy of what
+        // another program saved.
+        let temp = std::mem::take(&mut self.temp);
+        amby_core::atomic_fs::publish_prepared_over(
+            &self.vault,
+            &temp,
+            &self.target,
+            current.as_deref(),
+        )
+        .map_err(|error| match error {
+            ReplaceError::Changed => FsError::Changed(rel.clone()),
+            ReplaceError::Failed(error) => match error.kind {
+                FileErrorKind::Io(kind) => map_io(&rel, &std::io::Error::new(kind, error.message)),
+                _ => FsError::Io(format!("{rel}: {}", error.message)),
+            },
+        })?;
+        self.published()
+    }
+
+    fn published(&self) -> Result<(), FsError> {
         if let Some(parent) = self.target.parent() {
             let _ = frontmatter::sync_parent_directory(parent);
         }
@@ -536,11 +658,22 @@ impl LocalFs for VaultFs {
         let _write = lock_publication(&self.root, path)?;
         let target = self.resolve(path)?;
         match fs::symlink_metadata(&target) {
-            Ok(metadata) if metadata.is_dir() => return Ok(()),
-            Ok(_) => return Err(FsError::AlreadyExists(path.to_string())),
+            Ok(metadata) if !metadata.is_dir() => {
+                return Err(FsError::AlreadyExists(path.to_string()));
+            }
+            Ok(_) => {
+                // On case-insensitive filesystems, a case-only folder rename (e.g. A/B -> a/B or
+                // NFD "E\u{0301}" -> NFC "\u{00e9}") finds the existing directory under the old
+                // spelling. Update differing segments only when they are the same entry.
+                canonicalize_existing_case(&self.root, path, path)?;
+                return Ok(());
+            }
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
             Err(error) => return Err(map_io(path, &error)),
         }
+        // Also canonicalize existing ancestor casing when the leaf does not exist yet so
+        // `create_dir_all` does not create the new subfolder inside an old-cased parent.
+        canonicalize_existing_case(&self.root, path, path)?;
         fs::create_dir_all(&target).map_err(|error| map_io(path, &error))
     }
 
@@ -556,12 +689,12 @@ impl LocalFs for VaultFs {
             Ok(_) => {
                 // The same entry under another spelling (a change of case on a case-insensitive
                 // system) is a rename of that entry, not a collision.
-                let same = matches!(
-                    (source.canonicalize(), target.canonicalize()),
-                    (Ok(a), Ok(b)) if a == b
-                ) && source != target;
+                let same = same_entry(&source, &target) && source != target;
                 if !same {
                     return Err(FsError::AlreadyExists(to.to_string()));
+                }
+                if let Some((parent_rel, _)) = to.rsplit_once('/') {
+                    canonicalize_existing_case(&self.root, parent_rel, to)?;
                 }
                 fs::rename(&source, &target).map_err(|error| map_io(to, &error))?;
                 self.record_amby_change(from);
@@ -570,6 +703,9 @@ impl LocalFs for VaultFs {
             }
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
             Err(error) => return Err(map_io(to, &error)),
+        }
+        if let Some((parent_rel, _)) = to.rsplit_once('/') {
+            canonicalize_existing_case(&self.root, parent_rel, to)?;
         }
         if let Some(parent) = target.parent() {
             fs::create_dir_all(parent).map_err(|error| map_io(to, &error))?;
@@ -675,13 +811,15 @@ impl LocalFs for VaultFs {
     }
 
     fn name_rules(&self) -> NameRules {
-        if cfg!(windows) {
+        let mut rules = if cfg!(windows) {
             NameRules::windows()
         } else if cfg!(target_os = "macos") {
             NameRules::macos()
         } else {
             NameRules::linux()
-        }
+        };
+        rules.case_insensitive = detect_case_insensitive(&self.root);
+        rules
     }
 
     fn batch_begin(&mut self) {

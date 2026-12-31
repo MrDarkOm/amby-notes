@@ -11,7 +11,10 @@ use std::path::{Path, PathBuf};
 
 use sha2::{Digest, Sha256};
 
-use crate::bundle::{path_string, rollback_move_with_metadata, rollback_rename_with_metadata};
+use crate::atomic_fs::replace_bytes;
+use crate::bundle::{
+    path_string, rollback_move_with_metadata, rollback_rename_with_metadata, ItemError,
+};
 use crate::model::{FsMutationResult, PathChange, RewrittenNote, UndoRecord};
 use crate::storage_error::{StorageError, StorageErrorCode};
 
@@ -79,21 +82,21 @@ pub fn prepare_restores(
 
 /// Writes the previous bytes back. A failure puts the files already written back to what the
 /// operation wrote, so the vault is as it was before the undo.
-pub fn write_previous(prepared: &[PreparedRestore]) -> Result<(), String> {
+pub fn write_previous(vault: &Path, prepared: &[PreparedRestore]) -> Result<(), ItemError> {
     for (index, restore) in prepared.iter().enumerate() {
-        if let Err(error) = crate::frontmatter::atomic_write_bytes(&restore.path, &restore.previous)
+        if let Err(error) = replace_bytes(vault, &restore.path, &restore.current, &restore.previous)
         {
-            write_current(&prepared[..index]);
-            return Err(error);
+            write_current(vault, &prepared[..index]);
+            return Err(error.into());
         }
     }
     Ok(())
 }
 
 /// Puts back what the operation wrote (the rollback of [`write_previous`]).
-pub fn write_current(prepared: &[PreparedRestore]) {
+pub fn write_current(vault: &Path, prepared: &[PreparedRestore]) {
     for restore in prepared.iter().rev() {
-        if let Err(error) = crate::frontmatter::atomic_write_bytes(&restore.path, &restore.current)
+        if let Err(error) = replace_bytes(vault, &restore.path, &restore.previous, &restore.current)
         {
             tracing::warn!(event = "undo_rollback_write_failed", %error);
         }
@@ -182,6 +185,7 @@ pub fn check_move_target(
             .file_name();
         if Some(name.as_os_str()) != target.file_name()
             && Some(name.as_os_str()) != old_root.file_name()
+            && !crate::vault::scan::is_companion_file(Path::new(&name))
         {
             return Err(moved("The target bundle contains an added item"));
         }
@@ -256,7 +260,7 @@ fn result_with(primary: Option<String>, path_changes: Vec<PathChange>) -> FsMuta
 
 /// Moves or renames the item back, without touching any link. Returns the result of the undo as a
 /// mutation: the reverse path changes, with the item's old place as the primary path.
-pub fn reverse_paths(vault: &Path, record: &UndoRecord) -> Result<FsMutationResult, String> {
+pub fn reverse_paths(vault: &Path, record: &UndoRecord) -> Result<FsMutationResult, ItemError> {
     match record {
         UndoRecord::Rename {
             original_path,
@@ -282,8 +286,7 @@ pub fn reverse_paths(vault: &Path, record: &UndoRecord) -> Result<FsMutationResu
                 let current = old_dir.join(new_name);
                 let previous = old_dir.join(old_name);
                 if current.is_file() && !exists(&previous) {
-                    crate::atomic_fs::rename_no_replace(&current, &previous)
-                        .map_err(|error| error.to_string())?;
+                    crate::atomic_fs::rename_no_replace(&current, &previous)?;
                 }
             }
             Ok(result_with(
@@ -314,8 +317,8 @@ pub fn reverse_paths(vault: &Path, record: &UndoRecord) -> Result<FsMutationResu
         }
         UndoRecord::Merge { .. }
         | UndoRecord::Archive { .. }
-        | UndoRecord::DeleteSnapshot { .. } => {
-            Err("This operation is not undone by moving paths".into())
-        }
+        | UndoRecord::DeleteSnapshot { .. } => Err(ItemError::Refused(
+            "This operation is not undone by moving paths".into(),
+        )),
     }
 }

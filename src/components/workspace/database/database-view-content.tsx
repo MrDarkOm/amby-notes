@@ -68,7 +68,9 @@ interface DatabaseViewContentProps {
   boardEnabled: boolean
   groupDisplay: { sort: GroupSort; order: string[]; hidden: string[]; hideEmpty: boolean }
   openRowDialogInLane: (laneKey: string) => void
-  moveRowToGroup: (row: DatabaseRow, laneKey: string) => Promise<void>
+  moveRowToGroup?: (row: DatabaseRow, laneKey: string) => Promise<void>
+  /** Phone: the table shows values; it neither edits, renames nor deletes them. */
+  readOnly?: boolean
   groupField: DatabaseFieldRef | null
   updateViewSettings: (patch: SettingsPatch) => void
   databases: DatabaseSummary[]
@@ -79,7 +81,6 @@ interface DatabaseViewContentProps {
   ) => Promise<string | void>
   titleColumnName: string | undefined
   onTitleColumnNameChange: ((name: string) => void) | undefined
-  onRenameProperty: ((propertyId: string, name: string) => Promise<void> | void) | undefined
   persistPropertyName: (propertyId: string, nextName: string) => Promise<void>
   persistPropertyType: (
     propertyId: string,
@@ -91,7 +92,7 @@ interface DatabaseViewContentProps {
   onRenameRow: ((rowId: string, name: string) => Promise<RenameOutcome | void> | void) | undefined
   filteredFieldKeys: Set<string>
   setRequestedFilterField: React.Dispatch<React.SetStateAction<string | null>>
-  setQueryPanel: React.Dispatch<React.SetStateAction<"sort" | "filter" | null>>
+  onOpenQueryPanel: (panel: "sort" | "filter") => void
   sortValue: { key: string; direction: "asc" | "desc" } | null
   setSortValue: React.Dispatch<
     React.SetStateAction<{ key: string; direction: "asc" | "desc" } | null>
@@ -154,6 +155,7 @@ export function DatabaseViewContent({
   groupDisplay,
   openRowDialogInLane,
   moveRowToGroup,
+  readOnly = false,
   groupField,
   updateViewSettings,
   databases,
@@ -161,7 +163,6 @@ export function DatabaseViewContent({
   handleCreateRelationRow,
   titleColumnName,
   onTitleColumnNameChange,
-  onRenameProperty,
   persistPropertyName,
   persistPropertyType,
   computedErrors,
@@ -169,7 +170,7 @@ export function DatabaseViewContent({
   onRenameRow,
   filteredFieldKeys,
   setRequestedFilterField,
-  setQueryPanel,
+  onOpenQueryPanel,
   sortValue,
   setSortValue,
   pendingCells,
@@ -362,25 +363,25 @@ export function DatabaseViewContent({
               titleColumnName={titleColumnName ?? t("databaseTable.title")}
               onTitleColumnNameChange={onTitleColumnNameChange}
               onRenameProperty={
-                onRenameProperty ??
-                (!isDatabaseLocked && vaultGeneration !== null ? persistPropertyName : undefined)
+                isDatabaseLocked || vaultGeneration === null ? undefined : persistPropertyName
               }
               onChangePropertyType={
                 isDatabaseLocked || vaultGeneration === null ? undefined : persistPropertyType
               }
               computedErrors={computedErrors}
               renderPropertySettings={renderPropertySettings}
-              onRenameRow={onRenameRow}
+              onRenameRow={readOnly ? undefined : onRenameRow}
+              openOnTitleTap={readOnly}
               filteredFieldKeys={filteredFieldKeys}
               onFilterColumn={(key) => {
                 setRequestedFilterField(key)
-                setQueryPanel("filter")
+                onOpenQueryPanel("filter")
               }}
               sortValue={sortValue}
               onSortValueChange={setSortValue}
               pendingCells={pendingCells}
               cellErrors={cellErrors}
-              onCellCommit={commitCell}
+              onCellCommit={readOnly ? undefined : commitCell}
               onDeleteProperty={
                 isDatabaseLocked || vaultGeneration === null ? undefined : deleteProperty
               }
@@ -394,7 +395,7 @@ export function DatabaseViewContent({
               openRowId={openRowId}
               rowMenu={rowMenu}
               rowReorder={rowReorder}
-              onDeleteRows={deleteRows}
+              onDeleteRows={readOnly ? undefined : deleteRows}
               onAddProperty={
                 isDatabaseLocked
                   ? undefined

@@ -315,9 +315,12 @@ function splitOrderedListsAtEmptyParagraphs(state: StateCore) {
 }
 
 const TASK_PREFIX_RE = /^\[([ xX])\]\s+/
+/** A task without text yet, as Enter after the last task leaves it. */
+const EMPTY_TASK_RE = /^\[([ xX])\]$/
 
 // markdown-it: retag bullet lists whose every item is a `[ ]` / `[x]` checkbox
-// as task lists, and strip the checkbox prefix from the item content.
+// as task lists, and strip the checkbox prefix from the item content. An item without text
+// counts beside a real task; alone it stays a bullet with a literal `[ ]`.
 function detectTaskLists(state: StateCore) {
   const tokens = state.tokens
   for (let i = 0; i < tokens.length; i++) {
@@ -353,7 +356,8 @@ function detectTaskLists(state: StateCore) {
     const checks = items.map((it) => {
       for (let j = it.open + 1; j < it.close; j++) {
         if (tokens[j].type === "inline") {
-          const match = TASK_PREFIX_RE.exec(tokens[j].content)
+          const content = tokens[j].content
+          const match = TASK_PREFIX_RE.exec(content) ?? EMPTY_TASK_RE.exec(content)
           return match
             ? { token: tokens[j], checked: match[1].toLowerCase() === "x", len: match[0].length }
             : null
@@ -362,6 +366,7 @@ function detectTaskLists(state: StateCore) {
       return null
     })
     if (checks.some((c) => c === null)) continue
+    if (checks.every((c) => c!.token.content.length === c!.len)) continue
 
     tokens[i].type = "task_list_open"
     tokens[close].type = "task_list_close"
@@ -372,6 +377,10 @@ function detectTaskLists(state: StateCore) {
       tokens[it.open].meta = { checked: check.checked }
       const inline = check.token
       inline.content = inline.content.slice(check.len)
+      if (!inline.content) {
+        inline.children = []
+        return
+      }
       const first = inline.children?.[0]
       if (first && first.type === "text") {
         // Drop exactly the characters the raw prefix took: a space the user typed after it

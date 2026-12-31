@@ -5,7 +5,7 @@ import { create } from "zustand"
 // so the person can take it from the line under the tree and from the note itself. Memory of this session only:
 // the properties are still listed in the note's panel afterwards.
 
-export interface PropertyMoveRetry {
+interface PropertyMoveRetry {
   /** For the sentence: the name of the note. */
   name: string
   /** Reads everything again and asks the question again. */

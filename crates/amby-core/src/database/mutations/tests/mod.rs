@@ -37,6 +37,7 @@ mod typed_sources;
 mod value_batch;
 mod value_batch_crash;
 mod value_batch_index;
+mod value_batch_races;
 mod value_refusals;
 
 use common::*;

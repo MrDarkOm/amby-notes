@@ -8,7 +8,7 @@ type Katex = typeof import("katex").default
 
 let katexLoading: Promise<Katex> | null = null
 
-export function loadKatex(): Promise<Katex> {
+function loadKatex(): Promise<Katex> {
   katexLoading ??= Promise.all([import("katex"), import("katex/dist/katex.min.css")]).then(
     ([module]) => module.default,
   )

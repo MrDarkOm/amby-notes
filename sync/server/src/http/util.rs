@@ -252,14 +252,20 @@ pub(crate) enum ReadError {
 /// sending and read the error instead of meeting a closed connection.
 const DRAIN_LIMIT: usize = 32 * 1024 * 1024;
 
-/// Reads at most `limit` bytes. A longer body is drained (up to [`DRAIN_LIMIT`]) and refused; a
-/// body that stops arriving for `idle` is given up (Ч3).
-pub(crate) async fn read_limited(
+/// Reads at most `limit` bytes while enforcing the `max_large_bodies` concurrency gate (Х4).
+pub(crate) async fn read_limited_counted(
+    state: &AppState,
+    parts: &Parts,
     body: Body,
     limit: usize,
-    idle: Duration,
 ) -> Result<Vec<u8>, ReadError> {
-    read_counted(body, limit, None, None, idle).await
+    let declared = parts
+        .headers
+        .get(header::CONTENT_LENGTH)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.trim().parse::<u64>().ok());
+    let idle = Duration::from_secs(state.config.body_timeout_secs);
+    read_counted(body, limit, declared, Some(&state.large_bodies), idle).await
 }
 
 /// The answer to a body that stopped arriving (Ч3).
@@ -501,22 +507,29 @@ pub(crate) fn authenticate(state: &AppState, parts: &Parts) -> ApiResult<Auth> {
     }
 }
 
+/// Extracts the last non-empty address across all `X-Forwarded-For` headers (from the last
+/// header to the first, matching the rightmost value appended by a trusted reverse proxy).
+fn forwarded_client_addr(headers: &axum::http::HeaderMap) -> Option<String> {
+    headers
+        .get_all("x-forwarded-for")
+        .iter()
+        .rev()
+        .filter_map(|value| value.to_str().ok())
+        .find_map(|value| {
+            value
+                .rsplit(',')
+                .map(str::trim)
+                .find(|part| !part.is_empty())
+        })
+        .map(|last| last.chars().take(64).collect())
+}
+
 /// The address a failed sign-in is counted against (П16): the socket address, or with
 /// `AMBY_SYNC_TRUST_PROXY=1` the last address of `X-Forwarded-For`.
 pub(crate) fn client_addr(state: &AppState, parts: &Parts) -> String {
     if state.config.trust_proxy {
-        if let Some(last) = parts
-            .headers
-            .get("x-forwarded-for")
-            .and_then(|value| value.to_str().ok())
-            .and_then(|value| {
-                value
-                    .rsplit(',')
-                    .map(str::trim)
-                    .find(|part| !part.is_empty())
-            })
-        {
-            return last.chars().take(64).collect();
+        if let Some(last) = forwarded_client_addr(&parts.headers) {
+            return last;
         }
     }
     parts
@@ -528,6 +541,17 @@ pub(crate) fn client_addr(state: &AppState, parts: &Parts) -> String {
 #[cfg(test)]
 mod tests {
     use super::{hex, parse_bearer_token};
+
+    #[test]
+    fn client_addr_uses_last_value_across_all_x_forwarded_for_headers() {
+        let mut headers = axum::http::HeaderMap::new();
+        headers.append("x-forwarded-for", "1.1.1.1, 2.2.2.2".parse().unwrap());
+        headers.append("x-forwarded-for", "3.3.3.3, 4.4.4.4".parse().unwrap());
+        assert_eq!(
+            super::forwarded_client_addr(&headers).as_deref(),
+            Some("4.4.4.4")
+        );
+    }
 
     #[test]
     fn bearer_token_accepts_scheme_case_and_spaces() {

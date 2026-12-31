@@ -507,12 +507,13 @@ export function GraphTabView({
   const nodeCountRef = React.useRef(0)
   nodeCountRef.current = simNodes.length
 
-  const applyViewport = React.useCallback(() => {
+  const applyViewport = React.useCallback((panOnly = false) => {
     const svg = svgRef.current
     const scene = sceneRef.current
     if (!svg || !scene) return
     const { tx, ty, zoom } = viewRef.current
     scene.setAttribute("transform", `translate(${tx} ${ty}) scale(${zoom})`)
+    if (panOnly) return
     const current = settingsRef.current
     // Labels fade in around a zoom set by the threshold; large graphs wait for a closer zoom.
     const fadeZoom =
@@ -863,7 +864,7 @@ export function GraphTabView({
         tx: pan.baseTx + (e.clientX - pan.startX),
         ty: pan.baseTy + (e.clientY - pan.startY),
       }
-      applyViewport()
+      applyViewport(true)
     }
   }
 

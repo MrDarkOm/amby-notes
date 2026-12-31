@@ -17,7 +17,7 @@ export type BlockMenuAliasGroup =
  * language is: a person who types «heading» in a Russian interface still finds the heading
  * levels. Each language lists its own words in `blockMenu.aliases.<group>`, separated by `|`.
  */
-export function blockMenuAliases(group: BlockMenuAliasGroup): string[] {
+function blockMenuAliases(group: BlockMenuAliasGroup): string[] {
   return SUPPORTED_LANGUAGES.flatMap(({ code }) => {
     const aliases: unknown = i18n.getResource(code, "translation", `blockMenu.aliases.${group}`)
     return typeof aliases === "string"

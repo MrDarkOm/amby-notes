@@ -1,5 +1,6 @@
 "use client"
 
+import { AnchoredPanel } from "@/components/ui/fitted-panel"
 import { MotionIconButton } from "@/components/ui/icon-button"
 import { Button } from "@/components/ui/button"
 import * as React from "react"
@@ -133,7 +134,7 @@ export function FolderView({
                   )}
                 </MotionIconButton>
                 {iconPickerOpen && (
-                  <div className="absolute left-0 top-full z-dropdown mt-1">
+                  <AnchoredPanel className="absolute z-dropdown">
                     <EmojiPickerPanel
                       triggerRef={iconTriggerRef}
                       onSelect={(icon) => {
@@ -144,10 +145,9 @@ export function FolderView({
                         onIconChange("folder")
                         setIconPickerOpen(false)
                       }}
-                      clearLabel={t("tree.resetIcon")}
                       onClose={() => setIconPickerOpen(false)}
                     />
-                  </div>
+                  </AnchoredPanel>
                 )}
               </div>
               <FolderTitle

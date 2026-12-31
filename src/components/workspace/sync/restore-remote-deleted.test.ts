@@ -1,14 +1,19 @@
 // @vitest-environment happy-dom
 // Bringing a note back from the archive must not break the open buffer (Opus review of the sync UX).
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { listTrash, readNote, restoreTrash } from "@/lib/storage"
+import { listArchive, listTrash, readNote, restoreArchive, restoreTrash } from "@/lib/storage"
+import { mountUnwrittenEditor } from "../tiptap/unwritten-editor.test-support"
 import { useDocStore, type Document } from "../use-doc-store"
+import { useVaultStore } from "../use-vault-store"
+import { restoreArchivedNote } from "./restore-archived-note"
 import { restoreRemoteDeleted } from "./restore-remote-deleted"
 import { useSyncNoticesStore } from "./use-sync-notices-store"
 
 vi.mock("@/lib/storage", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/storage")>()),
+  listArchive: vi.fn(),
   listTrash: vi.fn(),
+  restoreArchive: vi.fn(),
   readNote: vi.fn(),
   restoreTrash: vi.fn(),
 }))
@@ -61,6 +66,35 @@ describe("restoreRemoteDeleted", () => {
     expect(conflict?.localContent).toBe("новый текст")
     expect(conflict?.externalContent).toBe("старый")
   })
+
+  it.each(["trash", "archive"])(
+    "does not call the note saved while its editor holds unwritten text, from the %s (D14)",
+    async (from) => {
+      useDocStore.setState({ openDocs: { n1: doc("текст") }, unsavedFileIds: new Set(["n1"]) })
+      useVaultStore.setState({ vault: "/vault" })
+      vi.mocked(readNote).mockResolvedValue({
+        content: "текст",
+        revision: "r2",
+        source: "текст",
+      } as never)
+      vi.mocked(listArchive).mockResolvedValue([
+        { id: "a1", originalPath: REL, archivedAtMs: 1, name: "идея" },
+      ] as never)
+      vi.mocked(restoreArchive).mockResolvedValue({ pathChanges: [], deletedPaths: [] })
+      const editor = mountUnwrittenEditor("n1", "набрано")
+      try {
+        if (from === "trash") await restoreRemoteDeleted("/vault", REL)
+        else await restoreArchivedNote("/vault", "n1")
+        expect(useDocStore.getState().openDocs.n1).toMatchObject({
+          externallyDeleted: false,
+          revision: "r2",
+        })
+        expect(useDocStore.getState().unsavedFileIds.has("n1")).toBe(true)
+      } finally {
+        editor.dispose()
+      }
+    },
+  )
 
   it("marks the failure so the general strip comes back", async () => {
     useDocStore.setState({ openDocs: { n1: doc("текст") } })

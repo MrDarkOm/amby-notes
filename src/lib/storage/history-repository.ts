@@ -50,19 +50,12 @@ export class HistoryRepository {
     return this.port().readSnapshotText(snapshotId)
   }
 
-  async readTrashPreview(trashId: string, relativePath: string): Promise<TrashPreview> {
-    return this.port().readTrashPreview(trashId, relativePath)
-  }
-
   async listTrash(): Promise<TrashEntry[]> {
     return this.port().listTrash()
   }
 
   async restoreTrash(trashId: string): Promise<FsMutationResult> {
     return this.port().restoreTrash(trashId)
-  }
-  async purgeTrash(trashId: string): Promise<void> {
-    return this.port().purgeTrash(trashId)
   }
 
   async listArchive(vaultPath: string): Promise<ArchiveEntry[]> {

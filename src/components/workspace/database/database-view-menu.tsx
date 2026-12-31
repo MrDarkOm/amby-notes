@@ -5,20 +5,23 @@ import { Button } from "@/components/ui/button"
 
 /** A toolbar toggle for the filter or sort panel, with a badge for active rules. */
 export function QueryPanelButton({
+  buttonRef,
   icon,
   label,
   count,
   active,
   onClick,
 }: {
+  buttonRef?: React.Ref<HTMLButtonElement>
   icon: React.ReactNode
   label: string
   count: number
   active: boolean
-  onClick: () => void
+  onClick: React.MouseEventHandler<HTMLButtonElement>
 }) {
   return (
     <Button
+      ref={buttonRef}
       variant="ghost"
       size="sm"
       className="relative size-8 p-0 text-fg-muted hover:text-fg"

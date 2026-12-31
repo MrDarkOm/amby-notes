@@ -1,6 +1,8 @@
 export type StorageOperationErrorCode =
   | "notFound"
   | "alreadyExists"
+  /** A new property has a name the note has already: nothing was written. */
+  | "propertyExists"
   | "permissionDenied"
   | "invalidPath"
   | "operationFailed"
@@ -13,6 +15,8 @@ export type StorageOperationErrorCode =
   | "undoNoteChanged"
   | "undoUnavailable"
   | "trashUnavailable"
+  /** The file changed after it was read: nothing was written. */
+  | "revisionConflict"
 
 /** Stable adapter-boundary category; the original diagnostic stays available. */
 export class StorageOperationError extends Error {
@@ -30,6 +34,7 @@ export function typedOperationError(error: {
   code:
     | "notFound"
     | "alreadyExists"
+    | "propertyExists"
     | "permissionDenied"
     | "invalidPath"
     | "failed"
@@ -37,7 +42,11 @@ export function typedOperationError(error: {
     | "undoNoteChanged"
     | "undoUnavailable"
     | "recoveryRequired"
+    | "vaultBusy"
+    | "vaultNeedsIds"
+    | "vaultRecoveryRequired"
     | "trashUnavailable"
+    | "revisionConflict"
   detail: string
 }): StorageOperationError {
   return new StorageOperationError(
@@ -69,9 +78,8 @@ function legacyCode(message: string): StorageOperationErrorCode {
   if (os === "17" || os === "80" || os === "183") return "alreadyExists"
   const head = message.split(":")[0] ?? message
   if (head.split(" ").length > 4 || !/^[A-Za-z ]+$/u.test(head)) return "operationFailed"
-  // "No such property" is the answer of the property commands for a name that is gone.
   if (/ already exists$/iu.test(head)) return "alreadyExists"
-  if (/ not found$|^no such property$|does not exist$/iu.test(head)) return "notFound"
+  if (/ not found$|does not exist$/iu.test(head)) return "notFound"
   if (
     /^(path escapes vault|path must be relative|unsafe relative path|invalid )|outside (the )?vault$/iu.test(
       head,

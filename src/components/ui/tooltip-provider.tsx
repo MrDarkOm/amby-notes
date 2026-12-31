@@ -53,6 +53,8 @@ interface TooltipState {
 const TOOLTIP_GAP = 10
 const TOOLTIP_SAFE_WIDTH = 320
 const TOOLTIP_DELAY = 1000
+/** A question mark is there to be asked: its text comes almost at once. */
+const HELP_DELAY = 120
 /** A target wider than this anchors its tooltip at the pointer rather than at its centre. */
 const WIDE_TARGET = 200
 
@@ -111,103 +113,108 @@ export function TooltipProvider() {
       root.querySelectorAll?.<HTMLElement>("[title]").forEach(promoteTitle)
     }
 
+    const isHelp = (target: HTMLElement) => target.dataset.ambyHelp !== undefined
+
     const show = (target: HTMLElement) => {
       const content = target.dataset.ambyTooltip
       if (!content || target.matches(":disabled")) return
-      if (delayRef.current < 0) return
+      if (delayRef.current < 0 && !isHelp(target)) return
       if (tooltipRepeatsVisibleText(target, content)) return
       pendingTargetRef.current = target
       if (showTimerRef.current) clearTimeout(showTimerRef.current)
-      showTimerRef.current = setTimeout(() => {
-        if (pendingTargetRef.current !== target) return
-        if (!target.isConnected) return
+      showTimerRef.current = setTimeout(
+        () => {
+          if (pendingTargetRef.current !== target) return
+          if (!target.isConnected) return
 
-        activeTargetRef.current = target
-        const rect = target.getBoundingClientRect()
-        const shortcut = target.dataset.ambyTooltipShortcut
-        const { width: tipW, height: tipH } = measureTooltip(
-          shortcut ? `${content}  ${shortcut}` : content,
-        )
+          activeTargetRef.current = target
+          const rect = target.getBoundingClientRect()
+          const shortcut = target.dataset.ambyTooltipShortcut
+          const { width: tipW, height: tipH } = measureTooltip(
+            shortcut ? `${content}  ${shortcut}` : content,
+          )
 
-        const explicitSide = (target.dataset.tooltipSide ??
-          target.closest<HTMLElement>("[data-tooltip-side]")?.dataset.tooltipSide) as
-          TooltipSide | undefined
+          const explicitSide = (target.dataset.tooltipSide ??
+            target.closest<HTMLElement>("[data-tooltip-side]")?.dataset.tooltipSide) as
+            TooltipSide | undefined
 
-        const isActivityButton = Boolean(
-          target.closest(".amby-activity-button, [data-activity-button], [data-activity-bar]"),
-        )
-        const isTreeCount = Boolean(
-          target.closest("[data-tree-reorder-target], [data-tree-item-id]"),
-        )
+          const isActivityButton = Boolean(
+            target.closest(".amby-activity-button, [data-activity-button], [data-activity-bar]"),
+          )
+          const isTreeCount = Boolean(
+            target.closest("[data-tree-reorder-target], [data-tree-item-id]"),
+          )
 
-        let side: TooltipSide
-        if (explicitSide) {
-          side = explicitSide
-        } else if (isActivityButton) {
-          side = rect.left < window.innerWidth / 2 ? "right" : "left"
-        } else if (isTreeCount) {
-          side =
-            rect.right + TOOLTIP_GAP + TOOLTIP_SAFE_WIDTH <= window.innerWidth ? "right" : "left"
-        } else {
-          const hasSpaceBelow = rect.bottom + TOOLTIP_GAP + 60 <= window.innerHeight
-          const hasSpaceAbove = rect.top - TOOLTIP_GAP >= 40
-          if (!hasSpaceBelow && hasSpaceAbove) {
-            side = "top"
+          let side: TooltipSide
+          if (explicitSide) {
+            side = explicitSide
+          } else if (isActivityButton) {
+            side = rect.left < window.innerWidth / 2 ? "right" : "left"
+          } else if (isTreeCount) {
+            side =
+              rect.right + TOOLTIP_GAP + TOOLTIP_SAFE_WIDTH <= window.innerWidth ? "right" : "left"
           } else {
-            side = "bottom"
+            const hasSpaceBelow = rect.bottom + TOOLTIP_GAP + 60 <= window.innerHeight
+            const hasSpaceAbove = rect.top - TOOLTIP_GAP >= 40
+            if (!hasSpaceBelow && hasSpaceAbove) {
+              side = "top"
+            } else {
+              side = "bottom"
+            }
           }
-        }
 
-        // A wide row (a menu item, a list row) keeps its tooltip next to the pointer, not in the
-        // middle of the row far from the text.
-        const targetCenterX =
-          rect.width > WIDE_TARGET &&
-          pointerX !== null &&
-          pointerX >= rect.left &&
-          pointerX <= rect.right
-            ? pointerX
-            : rect.left + rect.width / 2
-        const targetCenterY = rect.top + rect.height / 2
+          // A wide row (a menu item, a list row) keeps its tooltip next to the pointer, not in the
+          // middle of the row far from the text.
+          const targetCenterX =
+            rect.width > WIDE_TARGET &&
+            pointerX !== null &&
+            pointerX >= rect.left &&
+            pointerX <= rect.right
+              ? pointerX
+              : rect.left + rect.width / 2
+          const targetCenterY = rect.top + rect.height / 2
 
-        let left: number
-        let top: number
-        let arrowStyle: React.CSSProperties
+          let left: number
+          let top: number
+          let arrowStyle: React.CSSProperties
 
-        if (side === "bottom" || side === "top") {
-          const minLeft = 12
-          const maxLeft = Math.max(minLeft, window.innerWidth - 12 - tipW)
-          const idealLeft = targetCenterX - tipW / 2
-          left = Math.max(minLeft, Math.min(maxLeft, idealLeft))
-          top = side === "bottom" ? rect.bottom + TOOLTIP_GAP : rect.top - TOOLTIP_GAP - tipH
+          if (side === "bottom" || side === "top") {
+            const minLeft = 12
+            const maxLeft = Math.max(minLeft, window.innerWidth - 12 - tipW)
+            const idealLeft = targetCenterX - tipW / 2
+            left = Math.max(minLeft, Math.min(maxLeft, idealLeft))
+            top = side === "bottom" ? rect.bottom + TOOLTIP_GAP : rect.top - TOOLTIP_GAP - tipH
 
-          const arrowLeft = Math.max(10, Math.min(tipW - 10, targetCenterX - left))
-          arrowStyle = {
-            left: `${arrowLeft}px`,
-            ...(side === "bottom" ? { top: "-4px" } : { bottom: "-4px" }),
+            const arrowLeft = Math.max(10, Math.min(tipW - 10, targetCenterX - left))
+            arrowStyle = {
+              left: `${arrowLeft}px`,
+              ...(side === "bottom" ? { top: "-4px" } : { bottom: "-4px" }),
+            }
+          } else {
+            const minTop = 12
+            const maxTop = Math.max(minTop, window.innerHeight - 12 - tipH)
+            const idealTop = targetCenterY - tipH / 2
+            top = Math.max(minTop, Math.min(maxTop, idealTop))
+            left = side === "right" ? rect.right + TOOLTIP_GAP : rect.left - TOOLTIP_GAP - tipW
+
+            const arrowTop = Math.max(10, Math.min(tipH - 10, targetCenterY - top))
+            arrowStyle = {
+              top: `${arrowTop}px`,
+              ...(side === "right" ? { left: "-4px" } : { right: "-4px" }),
+            }
           }
-        } else {
-          const minTop = 12
-          const maxTop = Math.max(minTop, window.innerHeight - 12 - tipH)
-          const idealTop = targetCenterY - tipH / 2
-          top = Math.max(minTop, Math.min(maxTop, idealTop))
-          left = side === "right" ? rect.right + TOOLTIP_GAP : rect.left - TOOLTIP_GAP - tipW
 
-          const arrowTop = Math.max(10, Math.min(tipH - 10, targetCenterY - top))
-          arrowStyle = {
-            top: `${arrowTop}px`,
-            ...(side === "right" ? { left: "-4px" } : { right: "-4px" }),
-          }
-        }
-
-        setTooltip({
-          content,
-          shortcut,
-          left,
-          top,
-          side,
-          arrowStyle,
-        })
-      }, delayRef.current)
+          setTooltip({
+            content,
+            shortcut,
+            left,
+            top,
+            side,
+            arrowStyle,
+          })
+        },
+        isHelp(target) ? HELP_DELAY : delayRef.current,
+      )
     }
 
     const hide = () => {
@@ -271,6 +278,11 @@ export function TooltipProvider() {
       keyboardInteraction = false
       hide()
     }
+    // The press hides every tooltip; on a question mark it asks for one (a finger cannot hover).
+    const onClick = (event: MouseEvent) => {
+      const target = getTarget(event)
+      if (target && isHelp(target)) show(target)
+    }
     const onKeyDown = () => {
       keyboardInteraction = true
       hide()
@@ -310,6 +322,7 @@ export function TooltipProvider() {
     document.addEventListener("pointerover", onPointerOver)
     document.addEventListener("pointerout", onPointerOut)
     document.addEventListener("pointerdown", onPointerDown, true)
+    document.addEventListener("click", onClick)
     document.addEventListener("focusin", onFocusIn)
     document.addEventListener("focusout", onFocusOut)
     document.addEventListener("keydown", onKeyDown, true)
@@ -324,6 +337,7 @@ export function TooltipProvider() {
       document.removeEventListener("pointerover", onPointerOver)
       document.removeEventListener("pointerout", onPointerOut)
       document.removeEventListener("pointerdown", onPointerDown, true)
+      document.removeEventListener("click", onClick)
       document.removeEventListener("focusin", onFocusIn)
       document.removeEventListener("focusout", onFocusOut)
       document.removeEventListener("keydown", onKeyDown, true)

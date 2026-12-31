@@ -260,7 +260,7 @@ fn when_the_header_or_the_identity_is_bad_nothing_is_sleeping_nothing_is_offered
         let fx = fx();
         let note = id(1);
         fx.note(&note, "N.md", "Заказчик: Иван\n");
-        create_property(&fx.conn, &fx.vault, &note, design("Заказчик"), "Иван").unwrap();
+        set_appearance(&fx.conn, &fx.vault, &note, "Заказчик", "📌", "").unwrap();
         (case.setup)(&fx, &note);
         let before = fx.snapshot();
         let shown = panel(&fx.conn, &fx.vault, &note).unwrap();
@@ -378,7 +378,6 @@ fn bom_and_line_endings_of_the_note_survive_a_value_edit() {
         "N.md",
         &format!("\u{feff}---\r\namby-id: {note}\r\nЗаказчик: Идея\r\n---\r\nТекст\r\n"),
     );
-    create_property(&fx.conn, &fx.vault, &note, design("Заказчик"), "Идея").unwrap();
     set_value(&fx.conn, &fx.vault, &note, "Заказчик", "Готово").unwrap();
     assert_eq!(
         fx.read("N.md"),

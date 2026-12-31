@@ -519,8 +519,8 @@ pub fn aggregate_database(
         "count" => "NULL".to_owned(),
         "sum" => "CAST(SUM(CAST(base.measure_value AS REAL)) AS TEXT)".to_owned(),
         "average" => "CAST(AVG(CAST(base.measure_value AS REAL)) AS TEXT)".to_owned(),
-        "min" => "MIN(base.measure_value)".to_owned(),
-        "max" => "MAX(base.measure_value)".to_owned(),
+        "min" => "CAST(MIN(CAST(base.measure_value AS NUMERIC)) AS TEXT)".to_owned(),
+        "max" => "CAST(MAX(CAST(base.measure_value AS NUMERIC)) AS TEXT)".to_owned(),
         _ => unreachable!("aggregate_measure_plan validates the measure"),
     };
     let sql = format!(

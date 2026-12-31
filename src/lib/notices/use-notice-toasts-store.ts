@@ -6,7 +6,7 @@ import { useNoticesStackStore } from "./use-notices-stack-store"
 // that is not on the screen. The store keeps what is announced; the host draws it and times it.
 
 /** Where the button of a toast leads. A toast never decides anything itself. */
-export type ToastTarget = { kind: "centre" } | { kind: "note"; id: string }
+type ToastTarget = { kind: "centre" } | { kind: "note"; id: string }
 
 export interface ToastInput {
   /** The cause. The same cause again is the same toast, with a number. */

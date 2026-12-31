@@ -53,6 +53,7 @@ export function offerFoundDraft({
 }: DraftContext & { fileId: string; path: string; found: RecoveryDraft }): void {
   const clearOffer = () => useNoteNoticesStore.getState().clearDraftOffer(fileId)
   useNoteNoticesStore.getState().offerDraft(fileId, {
+    baseRevision: found.baseRevision,
     accept: () => {
       clearOffer()
       const current = useDocStore.getState().openDocs[fileId]

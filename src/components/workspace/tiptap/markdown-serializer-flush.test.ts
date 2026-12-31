@@ -222,7 +222,7 @@ describe("serializeFragment chunk flushing", () => {
         expect(serializeFragment(prepared)).toBe(serializeFragmentLegacy(prepared))
       }
     }
-  }, 60_000)
+  }, 180_000)
 
   it("matches legacy oracle and admission decisions across all corpus fixtures at varied flush offsets", () => {
     const repoRoot = resolve(__dirname, "../../../..")

@@ -14,10 +14,13 @@ import { isEnterKey } from "@/lib/keyboard"
 export function RowTitleEditor({
   value,
   onCommit,
+  onOpen,
   className,
 }: {
   value: string
   onCommit?: (name: string) => Promise<RenameOutcome | void> | void
+  /** Instead of renaming, a press opens the record (phone). */
+  onOpen?: () => void
   className?: string
 }) {
   const buttonRef = React.useRef<HTMLButtonElement>(null)
@@ -71,7 +74,7 @@ export function RowTitleEditor({
       <button
         ref={buttonRef}
         type="button"
-        disabled={!onCommit}
+        disabled={!onCommit && !onOpen}
         title={value}
         className={
           /* The full title cell is the hit area for selecting and switching to the inline editor. */ cn(
@@ -81,7 +84,8 @@ export function RowTitleEditor({
         }
         onClick={(event) => {
           event.stopPropagation()
-          open()
+          if (onOpen) onOpen()
+          else open()
         }}
         onKeyDown={(event) => event.stopPropagation()}
       >

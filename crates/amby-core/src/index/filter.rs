@@ -4,6 +4,7 @@
 //! match all of them. Property values are read from each candidate's header; names and values
 //! are compared after NFC, ignoring case.
 
+use super::error::IndexError;
 use std::collections::HashSet;
 use std::path::Path;
 
@@ -49,20 +50,16 @@ fn fold(text: &str) -> String {
 }
 
 /// The notes carrying `tag` or one of its nested tags, ignoring case in every script.
-fn tagged(conn: &Connection, tag: &str) -> Result<HashSet<String>, String> {
+fn tagged(conn: &Connection, tag: &str) -> Result<HashSet<String>, IndexError> {
     let tag = fold(tag.trim_start_matches('#'));
     let nested = format!("{tag}/");
-    let mut statement = conn
-        .prepare("SELECT note_id, tag FROM tags")
-        .map_err(|error| error.to_string())?;
-    let rows = statement
-        .query_map([], |row| {
-            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
-        })
-        .map_err(|error| error.to_string())?;
+    let mut statement = conn.prepare("SELECT note_id, tag FROM tags")?;
+    let rows = statement.query_map([], |row| {
+        Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+    })?;
     let mut notes = HashSet::new();
     for row in rows {
-        let (note, candidate) = row.map_err(|error| error.to_string())?;
+        let (note, candidate) = row?;
         let candidate = fold(&candidate);
         if candidate == tag || candidate.starts_with(&nested) {
             notes.insert(note);
@@ -104,7 +101,7 @@ pub fn find_notes(
     conn: &Connection,
     vault: &Path,
     filter: &NoteFilter,
-) -> Result<Vec<SearchResult>, String> {
+) -> Result<Vec<SearchResult>, IndexError> {
     let query = filter
         .query
         .as_deref()

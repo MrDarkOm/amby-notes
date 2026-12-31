@@ -18,12 +18,14 @@ test("update channel defaults to Stable and survives a browser reload", async ({
   await expect(channel).toHaveText(updates.channelStable)
   await channel.click()
   await page.getByRole("option", { name: updates.channelBeta, exact: true }).click()
-  await expect(page.getByText(updates.betaChannelHint, { exact: true })).toBeVisible()
+  await expect(page.getByRole("img", { name: updates.betaChannelHint, exact: true })).toBeVisible()
   await page.reload()
   await openSettings()
   await expect(channel).toHaveText(updates.channelBeta)
   await channel.click()
   await page.getByRole("option", { name: updates.channelStable, exact: true }).click()
-  await expect(page.getByText(updates.stableChannelHint, { exact: true })).toBeVisible()
+  await expect(
+    page.getByRole("img", { name: updates.stableChannelHint, exact: true }),
+  ).toBeVisible()
   await expect(page.getByRole("button", { name: updates.checkAction, exact: true })).toBeDisabled()
 })

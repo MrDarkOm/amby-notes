@@ -5,7 +5,7 @@
 
 import { commands } from "@/lib/bindings"
 import { isTauri } from "@/lib/storage"
-import type { Result } from "@/lib/storage/ipc-result"
+import { callCommand, type Result } from "@/lib/storage/ipc-result"
 import type {
   AccountOverview,
   ApprovalKind,
@@ -31,6 +31,7 @@ import type {
   ServerVersionState,
   ServerVersionText,
   ServerVersionView,
+  StorageError,
 } from "@/lib/bindings"
 
 export type {
@@ -236,16 +237,11 @@ export interface SyncPort {
 }
 
 /** Unwraps the answer of a command. A failure of the IPC layer itself carries no text on purpose. */
-async function call<T>(command: Promise<Result<T, SyncError>>): Promise<T> {
-  let result: Result<T, SyncError>
-  try {
-    result = await command
-  } catch {
-    throw new SyncPortError("ipc_failed")
-  }
-  if (result.status === "ok") return result.data
-  throw new SyncPortError(result.error.code, result.error.retryAfterSecs)
-}
+const call = <T>(command: Promise<Result<T, SyncError>>) =>
+  callCommand(
+    command,
+    (error) => new SyncPortError(error?.code ?? "ipc_failed", error?.retryAfterSecs),
+  )
 
 /** The port that calls the Rust commands. */
 export function createDesktopSyncPort(): SyncPort {
@@ -293,7 +289,7 @@ export function createDesktopSyncPort(): SyncPort {
       await call(commands.syncChangePassword(oldPassword, newPassword))
     },
     saveRecoveryCode: async (contents) => {
-      let result: Result<string | null, string>
+      let result: Result<string | null, StorageError>
       try {
         result = await commands.exportTextFile(contents, RECOVERY_CODE_FILE_NAME)
       } catch {

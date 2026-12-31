@@ -11,7 +11,7 @@ export const MAX_ATTACHED_FILES = 5
 export const MAX_FILE_BYTES = 200 * 1024
 /** What all attached files may add to the context together, in characters. */
 // With the notes, the context must stay under the 128 KB limit of a system prompt, even in 3-byte text.
-export const MAX_FILES_CHARS = 30_000
+const MAX_FILES_CHARS = 30_000
 
 export type AttachError = "tooMany" | "tooLarge" | "notText"
 

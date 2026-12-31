@@ -376,6 +376,127 @@ describe("usePresets", () => {
     expect(result.current.activeBySide.left).toBe("files")
   })
 
+  describe("resetting the running preset to a starting set", () => {
+    const other = { ...custom, id: "custom-2", label: "Other" }
+    async function openMine() {
+      vi.mocked(config.loadLayout).mockResolvedValue({
+        activePresetId: "custom-1",
+        buttons: [
+          { defId: "tags", side: "right", order: 0 },
+          { defId: "files", side: "right", order: 1 },
+          { defId: "ai", side: "left", order: 2 },
+        ],
+      } as never)
+      vi.mocked(config.loadWorkspaceConfig).mockResolvedValue({
+        customPresets: [custom, other],
+        layout: { activePresetId: "custom-1" },
+        enabledModules: ["amby.tags", "amby.ai", "amby.graph"],
+      } as never)
+      const { result } = renderHook(() => usePresets("/vault"))
+      await waitFor(() => expect(result.current.activeModules).toEqual(["tags", "ai", "graph"]))
+      return result
+    }
+    const shown = (result: Awaited<ReturnType<typeof openMine>>) =>
+      result.current.activityButtons.filter((b) => !b.hidden).map((b) => b.defId)
+    const saved = () =>
+      vi
+        .mocked(config.saveWorkspaceConfigPatch)
+        .mock.calls.map(([patch]) => patch)
+        .filter((patch) => patch.customPresets)
+        .slice(-1)[0]
+
+    it("puts only the dock back and leaves the modules as they are", async () => {
+      const result = await openMine()
+      await act(async () => {
+        expect(await result.current.resetPresetTo("standard", "layout", { vault: "/vault" })).toBe(
+          true,
+        )
+      })
+      expect(result.current.activeModules).toEqual(["tags", "ai", "graph"])
+      const place = (id: string) =>
+        result.current.activityButtons.find((button) => button.defId === id)
+      expect(place("files")).toMatchObject({ side: "left", order: 0 })
+      expect(place("tags")).toMatchObject({ side: "left" })
+      expect(place("ai")).toMatchObject({ side: "right" })
+      // Help and the notices stand at the bottom of the right dock, the other actions on the left.
+      expect(place("help")).toMatchObject({ side: "right" })
+      expect(place("notices")).toMatchObject({ side: "right" })
+      expect(place("settings")).toMatchObject({ side: "left" })
+      expect(result.current.modified).toBe(false)
+    })
+
+    it("hides the buttons a set does not have when its modules stay on", async () => {
+      const result = await openMine()
+      await act(async () => {
+        await result.current.resetPresetTo("minimal", "layout", { vault: "/vault" })
+      })
+      expect(result.current.activeModules).toEqual(["tags", "ai", "graph"])
+      expect(shown(result)).toEqual(expect.arrayContaining(["files", "archive", "settings"]))
+      expect(shown(result)).not.toContain("tags")
+      expect(shown(result)).not.toContain("ai")
+      // They are hidden, not lost: the dock menu can show them again.
+      expect(result.current.activityButtons.find((b) => b.defId === "tags")?.hidden).toBe(true)
+      expect(result.current.activeBySide).toEqual({ left: "files", right: "info" })
+    })
+
+    it("never hides the button of a plugin that is on, and shows that of a module switched on", async () => {
+      const result = await openMine()
+      const ctx = { vault: "/vault" }
+      await act(async () => {
+        await result.current.setModuleEnabled("creative", true, ctx)
+      })
+      for (const set of ["standard", "minimal"] as const) {
+        await act(async () => {
+          await result.current.resetPresetTo(set, "layout", ctx)
+        })
+        expect(shown(result)).toContain("creative")
+      }
+      expect(shown(result)).not.toContain("tags")
+      await act(async () => {
+        await result.current.setModuleEnabled("tags", false, ctx)
+      })
+      await act(async () => {
+        await result.current.setModuleEnabled("tags", true, ctx)
+      })
+      expect(shown(result)).toContain("tags")
+    })
+
+    it("takes the modules of the set too, and saves only the running preset", async () => {
+      const result = await openMine()
+      await act(async () => {
+        await result.current.resetPresetTo("minimal", "all", { vault: "/vault" })
+      })
+      expect(result.current.activeModules).toEqual([])
+      expect(result.current.activityButtons.map((b) => b.defId)).not.toContain("tags")
+      expect(result.current.activePresetId).toBe("custom-1")
+      expect(modules.moduleHost.syncWithWorkspace).toHaveBeenLastCalledWith([], "/vault")
+      const patch = saved()
+      expect(patch).toMatchObject({ enabledModules: [], profile: { id: "minimal" } })
+      expect(patch?.customPresets?.[0]).toMatchObject({
+        id: "custom-1",
+        label: "Mine",
+        activeModules: [],
+      })
+      expect(patch?.customPresets?.[1]).toEqual(other)
+    })
+
+    it("asks for the plugin a set needs and keeps it in the preset", async () => {
+      pluginControls.packaged = true
+      vi.mocked(modules.getInstalledModuleIds).mockResolvedValue(
+        new Set([...everything].filter((id) => id !== "amby.creative")),
+      )
+      const result = await openMine()
+      await act(async () => {
+        await result.current.resetPresetTo("writer", "all", { vault: "/vault" })
+      })
+      expect(result.current.activeModules).not.toContain("creative")
+      expect(result.current.activeModules).toContain("databases")
+      expect(saved()?.enabledModules).toContain("amby.creative")
+      expect(saved()?.customPresets?.[0].activeModules).toContain("creative")
+      expect(notifyNeedsDownload).toHaveBeenCalledWith("amby.creative", expect.anything())
+    })
+  })
+
   it("treats Writer's Workshop as a needs-download plugin in a packaged build without crashing or dropping it", async () => {
     pluginControls.packaged = true
     const builtinWriterIds = modules.WRITER_MODULES.filter((id) => id !== "amby.creative")

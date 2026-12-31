@@ -1,3 +1,4 @@
+use crate::index::IndexError;
 use crate::lock_util::LockExt;
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
@@ -32,14 +33,14 @@ pub struct ActiveVault {
 }
 
 impl ActiveVault {
-    pub fn refresh(&self) -> Result<vault_index::LoadVaultResult, String> {
+    pub fn refresh(&self) -> Result<vault_index::LoadVaultResult, IndexError> {
         self.refresh_with_policy(true)
     }
 
     fn refresh_with_policy(
         &self,
         assign_ids: bool,
-    ) -> Result<vault_index::LoadVaultResult, String> {
+    ) -> Result<vault_index::LoadVaultResult, IndexError> {
         // Do not hold the event queue lock during I/O. New events remain queued
         // for the next refresh, even when they refer to a path in this batch.
         let changed = std::mem::take(&mut *self.index_changes.lock_or_recover());
@@ -54,7 +55,7 @@ impl ActiveVault {
     }
 
     /// Reconcile watcher changes before rebuilding projections that depend on the note index.
-    pub fn refresh_pending_index(&self) -> Result<(), String> {
+    pub fn refresh_pending_index(&self) -> Result<(), IndexError> {
         if !self.index_changes.lock_or_recover().is_empty() {
             self.refresh()?;
         }
@@ -63,7 +64,7 @@ impl ActiveVault {
 
     /// A capability-scoped publish may rebuild cache rows but must never
     /// assign identities to other files as part of its refresh.
-    pub fn refresh_pending_index_without_assigning_ids(&self) -> Result<(), String> {
+    pub fn refresh_pending_index_without_assigning_ids(&self) -> Result<(), IndexError> {
         if !self.index_changes.lock_or_recover().is_empty() {
             self.refresh_with_policy(false)?;
         }
@@ -73,7 +74,10 @@ impl ActiveVault {
     /// Bring the index and the tree up to date for `changed` only. `None` means the change is
     /// not one a point refresh can cover (the vault root, too many paths, an identity clash that
     /// needs the whole picture) and the caller has to run `refresh`.
-    pub fn refresh_paths(&self, changed: HashSet<PathBuf>) -> Result<Option<PathsRefresh>, String> {
+    pub fn refresh_paths(
+        &self,
+        changed: HashSet<PathBuf>,
+    ) -> Result<Option<PathsRefresh>, IndexError> {
         let Some(sync) = vault_index::sync_paths(self, &self.root, &changed)? else {
             return Ok(None);
         };
@@ -98,7 +102,7 @@ impl ActiveVault {
         }))
     }
 
-    pub fn reindex(&self) -> Result<vault_index::LoadVaultResult, String> {
+    pub fn reindex(&self) -> Result<vault_index::LoadVaultResult, IndexError> {
         let _ = property_groups::restore_cache_any(&self.connection, &self.root);
         let mut changed = HashSet::new();
         changed.insert(self.root.clone());
@@ -152,7 +156,7 @@ pub enum OpeningStage {
 
 /// How a vault is opened.
 pub struct Opening<'a> {
-    /// False: a note without an `amby-id` refuses the opening with [`vault_index::NEEDS_IDENTITY`]
+    /// False: a note without an `amby-id` refuses the opening with [`IndexError::NeedsIdentity`]
     /// before any note is written. The caller then runs the ID migration, which keeps a backup.
     pub assign_ids: bool,
     pub progress: &'a mut dyn FnMut(OpeningStage),
@@ -173,28 +177,53 @@ pub struct VaultContext {
     active_desktop_lease: Mutex<Option<(PathBuf, Arc<File>)>>,
 }
 
+/// No vault is open, so there is nothing to answer about.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NoVaultOpen;
+
+impl std::fmt::Display for NoVaultOpen {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("No vault is open")
+    }
+}
+
+impl std::error::Error for NoVaultOpen {}
+
+impl From<NoVaultOpen> for String {
+    fn from(error: NoVaultOpen) -> Self {
+        error.to_string()
+    }
+}
+
+impl From<NoVaultOpen> for crate::storage_error::StorageError {
+    fn from(error: NoVaultOpen) -> Self {
+        Self::new(
+            crate::storage_error::StorageErrorCode::Failed,
+            error.to_string(),
+        )
+    }
+}
+
 impl VaultContext {
     pub fn new() -> Self {
         Self::default()
     }
 
-    pub fn get(&self) -> Result<PathBuf, String> {
+    pub fn get(&self) -> Result<PathBuf, NoVaultOpen> {
         self.root()
     }
 
-    pub fn generation(&self) -> Result<u64, String> {
+    pub fn generation(&self) -> Result<u64, NoVaultOpen> {
         self.conn
             .lock_or_recover()
             .as_ref()
             .map(|active| active.generation)
-            .ok_or_else(|| "No vault is open".to_string())
+            .ok_or(NoVaultOpen)
     }
 
-    pub fn root(&self) -> Result<PathBuf, String> {
+    pub fn root(&self) -> Result<PathBuf, NoVaultOpen> {
         let active = self.conn.lock_or_recover();
-        let active = active
-            .as_ref()
-            .ok_or_else(|| "No vault is open".to_string())?;
+        let active = active.as_ref().ok_or(NoVaultOpen)?;
         Ok(active.root.clone())
     }
 
@@ -236,19 +265,22 @@ impl VaultContext {
                 .is_ok_and(|canonical| active(&canonical))
     }
 
-    fn canonical_vault(candidate: &str) -> Result<PathBuf, String> {
+    fn canonical_vault(candidate: &str) -> Result<PathBuf, IndexError> {
         let root = Path::new(candidate)
             .canonicalize()
-            .map_err(|error| format!("Vault not accessible: {error}"))?;
+            .map_err(|error| IndexError::Unscannable(format!("Vault not accessible: {error}")))?;
         if !root.is_dir() {
-            return Err(format!("Vault is not a directory: {}", root.display()));
+            return Err(IndexError::Unscannable(format!(
+                "Vault is not a directory: {}",
+                root.display()
+            )));
         }
 
         Ok(root)
     }
 
     #[cfg(test)]
-    pub(crate) fn prepare_activation(candidate: &str) -> Result<PreparedVault, String> {
+    pub(crate) fn prepare_activation(candidate: &str) -> Result<PreparedVault, IndexError> {
         let root = Self::canonical_vault(candidate)?;
         let _lease = crate::structural::try_lease(&root).map_err(str::to_owned)?;
         Self::prepare_root(
@@ -260,7 +292,7 @@ impl VaultContext {
         )
     }
 
-    fn prepare_root(root: PathBuf, opening: Opening<'_>) -> Result<PreparedVault, String> {
+    fn prepare_root(root: PathBuf, opening: Opening<'_>) -> Result<PreparedVault, IndexError> {
         let Opening {
             assign_ids,
             progress,
@@ -295,7 +327,7 @@ impl VaultContext {
         &self,
         prepared: PreparedVault,
         after_commit: impl FnOnce(&ActiveVault) -> Result<(), String>,
-    ) -> Result<(vault_index::LoadVaultResult, u64), String> {
+    ) -> Result<(vault_index::LoadVaultResult, u64), IndexError> {
         let mut active = self.conn.lock_or_recover();
         let generation = active
             .as_ref()
@@ -312,7 +344,7 @@ impl VaultContext {
         });
         if let Err(error) = after_commit(active.as_ref().expect("active vault was just set")) {
             *active = previous;
-            return Err(error);
+            return Err(error.into());
         }
         Ok((prepared.loaded, generation))
     }
@@ -322,7 +354,7 @@ impl VaultContext {
         candidate: &str,
         update_scopes: impl FnOnce(&Path) -> Result<(), String>,
         result: impl FnOnce(vault_index::LoadVaultResult, u64) -> T,
-    ) -> Result<T, String> {
+    ) -> Result<T, IndexError> {
         let opening = Opening {
             assign_ids: true,
             progress: &mut |_| {},
@@ -336,7 +368,7 @@ impl VaultContext {
         opening: Opening<'_>,
         update_scopes: impl FnOnce(&Path) -> Result<(), String>,
         result: impl FnOnce(vault_index::LoadVaultResult, u64) -> T,
-    ) -> Result<T, String> {
+    ) -> Result<T, IndexError> {
         let _mutation_guard = self.mutation_gate.lock_or_recover();
         let root = Self::canonical_vault(candidate)?;
         let lease = self.reserve_desktop(&root)?;
@@ -350,9 +382,9 @@ impl VaultContext {
         Ok(result)
     }
 
-    pub fn set_watcher_identity(&self, watcher_identity: Option<u64>) -> Result<(), String> {
+    pub fn set_watcher_identity(&self, watcher_identity: Option<u64>) -> Result<(), NoVaultOpen> {
         let mut active = self.conn.lock_or_recover();
-        let active = active.as_mut().ok_or("No vault is open")?;
+        let active = active.as_mut().ok_or(NoVaultOpen)?;
         if active.watcher_identity == watcher_identity {
             return Ok(());
         }
@@ -360,9 +392,9 @@ impl VaultContext {
         Ok(())
     }
 
-    pub fn mark_index_rebuild_required(&self) -> Result<(), String> {
+    pub fn mark_index_rebuild_required(&self) -> Result<(), NoVaultOpen> {
         let mut active = self.conn.lock_or_recover();
-        let active = active.as_mut().ok_or("No vault is open")?;
+        let active = active.as_mut().ok_or(NoVaultOpen)?;
         active.index_health.set(IndexState::RebuildRequired);
         Ok(())
     }
@@ -377,7 +409,7 @@ impl VaultContext {
 }
 
 /// Repair interrupted vault operations before opening or rebuilding the index.
-pub(crate) fn recover_before_load(root: &Path) -> Result<(Connection, Vec<String>), String> {
+pub(crate) fn recover_before_load(root: &Path) -> Result<(Connection, Vec<String>), IndexError> {
     crate::structural::recover_desktop(root)?;
     // К11 (ж): the old trash moves into the archive when the vault is opened, before the index,
     // the watcher and the synchronisation look at it. A failure leaves everything in place (the
@@ -390,16 +422,17 @@ pub(crate) fn recover_before_load(root: &Path) -> Result<(Connection, Vec<String
     // Activation only consumes the migration journal check. The index load
     // scans and reconciles notes after recovery has finished.
     if !root.is_dir() {
-        return Err(format!(
+        return Err(IndexError::Unscannable(format!(
             "Not a directory: {}",
             vault_index::path_string(root)
-        ));
+        )));
     }
     if let Some(recovery) = vault_index::unfinished_id_migrations(root)?.first() {
         return Err(format!(
             "An unfinished ID migration must be recovered before opening this vault: {}",
             recovery.journal_path
-        ));
+        )
+        .into());
     }
     let blocked_relations = crate::database::recovery_scope::recover_relation_journals(root);
     let connection = vault_index::open_connection(root)?;
@@ -413,7 +446,7 @@ pub(crate) fn recover_before_load(root: &Path) -> Result<(Connection, Vec<String
                 property_ops_failed = report.failed;
             }
             Err(error) => {
-                property_ops_failed.push(error);
+                property_ops_failed.push(error.to_string());
             }
         }
         property_groups::check_old_version_on_open(&connection, root);
@@ -545,7 +578,8 @@ mod tests {
 
         let error = context
             .activate(interrupted.to_str().unwrap(), |_| unreachable!(), |_, _| ())
-            .unwrap_err();
+            .unwrap_err()
+            .to_string();
         assert!(error.contains("An unfinished ID migration must be recovered"));
         assert!(error.contains(&pending[0].journal_path));
         assert!(!vault_index::db_path(&interrupted).exists());
@@ -625,7 +659,9 @@ mod tests {
             .unwrap();
 
         let loaded = context
-            .with_active(|active| vault_index::load_vault(active, &active.root))
+            .with_active(|active| {
+                vault_index::load_vault(active, &active.root).map_err(String::from)
+            })
             .unwrap();
 
         assert_eq!(loaded.generation, 0);
@@ -757,7 +793,9 @@ mod tests {
             .activate(vault.to_str().unwrap(), |_| Ok(()), |loaded, _| loaded)
             .unwrap();
 
-        let reindexed = context.with_active(|active| active.reindex()).unwrap();
+        let reindexed = context
+            .with_active(|active| active.reindex().map_err(String::from))
+            .unwrap();
         assert_eq!(reindexed.notes.len(), 1);
         assert_eq!(reindexed.tree.len(), 1);
     }
@@ -827,7 +865,9 @@ mod tests {
         assert_eq!(fs::read(&note_path).unwrap(), note_bytes);
 
         // 2. Reindex vault
-        context.with_active(|active| active.reindex()).unwrap();
+        context
+            .with_active(|active| active.reindex().map_err(String::from))
+            .unwrap();
 
         // Verify files are still completely untouched after reindex
         assert_eq!(fs::read(&manifest_path).unwrap(), manifest_bytes);
@@ -848,7 +888,7 @@ mod tests {
         .join();
         assert!(context.conn.is_poisoned());
 
-        assert_eq!(context.generation(), Err("No vault is open".to_string()));
+        assert_eq!(context.generation(), Err(NoVaultOpen));
     }
 
     #[test]

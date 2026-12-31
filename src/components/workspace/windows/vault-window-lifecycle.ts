@@ -3,6 +3,15 @@ export const MAIN_WINDOW_LABEL = "main"
 /** Sent by the main window to other windows when the backend activates a vault. */
 export const VAULT_ACTIVATED_EVENT = "amby:vault-activated"
 
+/** Sent before the backend leaves the vault that is open, and again when that failed. */
+export const VAULT_LEAVING_EVENT = "amby:vault-leaving"
+
+export interface VaultLeavingPayload {
+  leaving: boolean
+  /** The window that switches; it follows its own state. */
+  from: string
+}
+
 export interface VaultActivatedPayload {
   path: string
   generation: number

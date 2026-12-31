@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import * as storage from "@/lib/storage"
 import { CapabilityBroker, validateConfinedRelPath } from "./capability-broker"
 import { SecurityPermissionError } from "./sdk"
 import type { ModuleManifest } from "../types"
@@ -61,5 +62,27 @@ describe("CapabilityBroker", () => {
     const broker = new CapabilityBroker(readOnlyManifest, context)
     expect(() => broker.requirePermission("vault.read")).not.toThrow()
     expect(() => broker.requirePermission("vault.write")).toThrow(SecurityPermissionError)
+  })
+
+  describe("files", () => {
+    afterEach(() => vi.restoreAllMocks())
+    const manifest: ModuleManifest = {
+      ...readOnlyManifest,
+      permissions: ["vault.read", "vault.write"],
+    }
+
+    it("writes only over the revision the plugin read, and hands back the new one", async () => {
+      vi.spyOn(storage, "getFileRevision").mockResolvedValue("r1")
+      const write = vi.spyOn(storage, "writeFile").mockResolvedValue("r2")
+      const broker = new CapabilityBroker(manifest, context)
+      const expectedRevision = await broker.getFileRevision("data/a.json")
+      expect(await broker.writeFile("data/a.json", "{}", { expectedRevision })).toBe("r2")
+      expect(write).toHaveBeenCalledWith("/mock/vault/data/a.json", "{}", undefined, "r1")
+    })
+
+    it("asks for the right to read before it gives a revision", async () => {
+      const broker = new CapabilityBroker({ ...manifest, permissions: [] }, context)
+      await expect(broker.getFileRevision("a.json")).rejects.toThrow(SecurityPermissionError)
+    })
   })
 })

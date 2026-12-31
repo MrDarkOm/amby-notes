@@ -28,17 +28,27 @@ import type { DocumentMenuArgs } from "./document-menu"
 import {
   hasMixedLineEndings,
   inspectMarkdownCompatibility,
+  type MarkdownCompatibility,
   noteEditingPolicy,
+  tooLargeForPhone,
 } from "./note-editing-policy"
 import { requestSourceRewriteSnapshot } from "../autosave/source-rewrite"
 import type { DocumentViewMode, EditorLayer } from "./use-document-view-mode"
 import { NoteNotices } from "../note-notices/note-notices"
+import { isLeavingVault, useVaultStore } from "../use-vault-store"
 import { useNoteNoticesStore } from "../note-notices/use-note-notices-store"
 import { editorSurfaceLeases, type EditorSurface } from "../database/peek/editor-surface-lease"
 import { WorkspaceSurfacePortalContext } from "./workspace-surface-context"
 import type { ContentWidth } from "../app-config"
 import { readNotePagesFlag } from "../tiptap/note-pages"
 import type { EditorViewSession } from "./editor-view-session"
+import {
+  EditorSurfaceContext,
+  holdsUnwrittenText,
+  unwrittenEditorText,
+  useShowsUnwrittenText,
+  useUnwrittenEditorText,
+} from "../tiptap/editor-serialization-lifecycle"
 
 export interface Document {
   id: string
@@ -129,6 +139,8 @@ export interface DocumentEditorProps {
   onMergeFile?: (targetId: string) => void
   onShowInExplorer?: () => void
   onDeleteFile?: (mode?: "archive") => void
+  /** An unfinished recovery holds the page or its database. */
+  recoveryHeld?: boolean
   treeItems?: TreeItem[]
   onOpenItem?: (id: string) => void
   onUnlinkLayer?: (layer: LayerKind) => void
@@ -227,6 +239,7 @@ export function DocumentEditor({
   onMergeFile,
   onShowInExplorer,
   onDeleteFile,
+  recoveryHeld,
   treeItems,
   onOpenItem,
   onUnlinkLayer,
@@ -298,7 +311,6 @@ export function DocumentEditor({
     setAdmission((current) => ({ ...current, seen: document?.content }))
   const [editingTitle, setEditingTitle] = React.useState(false)
   const [moreActionsOpen, setMoreActionsOpen] = React.useState(false)
-  const [viewModeMenuOpen, setViewModeMenuOpen] = React.useState(false)
   const [filePickerMode, setFilePickerMode] = React.useState<"move" | "merge" | null>(null)
   const [filePickerQuery, setFilePickerQuery] = React.useState("")
   const [layerConfirm, setLayerConfirm] = React.useState<EditorLayer | null>(null)
@@ -322,10 +334,17 @@ export function DocumentEditor({
   )
   const undo = React.useCallback(() => editorRef.current?.undo(), [])
   const redo = React.useCallback(() => editorRef.current?.redo(), [])
+  const checkForLive = React.useCallback(
+    (body: string, source?: string): MarkdownCompatibility =>
+      touch && tooLargeForPhone(body)
+        ? { ok: false, reason: "too_large_for_phone" }
+        : inspectMarkdownCompatibility(body, source),
+    [touch],
+  )
   // Compatibility of the note as loaded decides whether Live Preview is forced off.
   const loadedCompatibility = React.useMemo(
-    () => inspectMarkdownCompatibility(currentAdmission.content, currentAdmission.source),
-    [currentAdmission.content, currentAdmission.source],
+    () => checkForLive(currentAdmission.content, currentAdmission.source),
+    [checkForLive, currentAdmission.content, currentAdmission.source],
   )
   // Compatibility of the current text only gates the user's own switch back to Live. It
   // reads the whole note several times, so it is checked when the switch is asked for,
@@ -356,9 +375,25 @@ export function DocumentEditor({
   const draftPending = useNoteNoticesStore((state) =>
     Boolean(documentId && state.draftOffers[documentId]),
   )
+  // The text was saved when the change to another vault began. What would be typed while that vault
+  // is read could no longer be saved.
+  const leavingVault = useVaultStore(isLeavingVault)
+  // Text that could not be written exists only in the editor it was typed in. An editor of the note
+  // without such text (a split) must not write over it, and Source, which would show the older text,
+  // waits until it is written.
+  const surface = React.useId()
+  const unwritten = useUnwrittenEditorText(documentId)
+  const showsUnwritten = useShowsUnwrittenText(documentId, surface)
+  const unwrittenElsewhere = unwritten !== null && !showsUnwritten
   const effectiveLocked =
-    isLocked || editingPolicy.readOnly || blockedByOtherSurface || draftPending
-  const effectiveViewMode = editingPolicy.sourceOnly ? "source" : viewMode
+    isLocked ||
+    editingPolicy.readOnly ||
+    blockedByOtherSurface ||
+    draftPending ||
+    leavingVault ||
+    unwrittenElsewhere
+  const requestedViewMode = editingPolicy.sourceOnly ? "source" : viewMode
+  const effectiveViewMode = unwritten && requestedViewMode === "source" ? "live" : requestedViewMode
 
   const pickerItems = useFilePickerItems({
     mode: filePickerMode,
@@ -382,20 +417,16 @@ export function DocumentEditor({
     [document, vault],
   )
 
-  const setExclusiveMenu = React.useCallback((menu: "actions" | "view", open: boolean) => {
+  const setActionsMenuOpen = React.useCallback((open: boolean) => {
     if (open) {
       window.dispatchEvent(new Event(CLOSE_BLOCK_MENUS_EVENT))
       window.dispatchEvent(new Event(CLOSE_EDITOR_MENUS_EVENT))
     }
-    if (menu === "actions") setMoreActionsOpen(open)
-    else setViewModeMenuOpen(open)
+    setMoreActionsOpen(open)
   }, [])
 
   React.useEffect(() => {
-    const closeDocumentMenus = () => {
-      setMoreActionsOpen(false)
-      setViewModeMenuOpen(false)
-    }
+    const closeDocumentMenus = () => setMoreActionsOpen(false)
     window.addEventListener(CLOSE_EDITOR_MENUS_EVENT, closeDocumentMenus)
     return () => window.removeEventListener(CLOSE_EDITOR_MENUS_EVENT, closeDocumentMenus)
   }, [])
@@ -433,7 +464,11 @@ export function DocumentEditor({
   )
 
   const handleContentChange = (v: string) => {
-    if (!document || effectiveLocked) return
+    if (!document) return
+    // Text that was typed before a lock and could not be written until now is still accepted, but
+    // only from an editor that holds such text.
+    const waiting = unwrittenEditorText(document.id)
+    if (waiting ? !holdsUnwrittenText(document.id, surface) : effectiveLocked) return
     // A note with mixed line endings is edited in Source only, and the first save writes all of
     // them in one form: the file being replaced must stay recoverable from history.
     if (document.source && hasMixedLineEndings(document.source)) {
@@ -467,20 +502,26 @@ export function DocumentEditor({
 
   const handleEditorViewModeChange = React.useCallback(
     (mode: DocumentViewMode) => {
+      if (editorRef.current?.flush() === false) return
+      if (documentId && unwrittenEditorText(documentId)) return
       if (mode !== "source") {
         // Going to Live is always checked against the text as it is now. An unterminated
         // frontmatter envelope has no safe body and never allows it.
         const unterminated = document?.noteProperties?.frontmatterStatus === "unterminated"
         const current = currentTextRef.current
-        if (unterminated || !inspectMarkdownCompatibility(current.content, current.source).ok)
-          return
+        if (unterminated || !checkForLive(current.content, current.source).ok) return
         if (editingPolicy.sourceOnly) setAdmission((current) => ({ ...current, unlocked: true }))
       }
-      editorRef.current?.flush()
       setEditorSelection(editorRef.current?.getMarkdownSelection() ?? editorSelectionRef.current)
       onViewModeChange?.(mode)
     },
-    [onViewModeChange, editingPolicy.sourceOnly, document?.noteProperties?.frontmatterStatus],
+    [
+      documentId,
+      onViewModeChange,
+      checkForLive,
+      editingPolicy.sourceOnly,
+      document?.noteProperties?.frontmatterStatus,
+    ],
   )
 
   const notePagesFlag = readNotePagesFlag(document?.noteProperties?.properties)
@@ -563,8 +604,9 @@ export function DocumentEditor({
       onShowInExplorer={onShowInExplorer}
       onRequestRename={onRenameTitle ? () => setEditingTitle(true) : undefined}
       onDeleteFile={onDeleteFile}
+      recoveryHeld={recoveryHeld}
       moreActionsOpen={moreActionsOpen}
-      onMoreActionsOpenChange={(open) => setExclusiveMenu("actions", open)}
+      onMoreActionsOpenChange={setActionsMenuOpen}
     />
   )
 
@@ -593,9 +635,9 @@ export function DocumentEditor({
         <EmptyTab
           hasVault={Boolean(vault)}
           onNewNote={onNewFile}
-          onNewDatabase={databasesEnabled ? onNewDatabase : undefined}
-          onNewCanvas={canvasEnabled ? onNewCanvas : undefined}
-          onNewSketch={sketchEnabled ? onNewSketch : undefined}
+          onNewDatabase={databasesEnabled && !touch ? onNewDatabase : undefined}
+          onNewCanvas={canvasEnabled && !touch ? onNewCanvas : undefined}
+          onNewSketch={sketchEnabled && !touch ? onNewSketch : undefined}
           pluginActionContext={emptyTabActionContext}
           creative={creativeActions}
           onQuickOpen={onQuickOpen}
@@ -621,6 +663,7 @@ export function DocumentEditor({
     onLayerChange,
     onUnlinkLayer,
     onDeleteLayer,
+    docId: document.id,
     docPath: document.path,
     databasesEnabled,
     canvasEnabled,
@@ -665,68 +708,69 @@ export function DocumentEditor({
     onShowInExplorer,
     onRequestRename: onRenameTitle ? () => setEditingTitle(true) : undefined,
     onDeleteFile,
+    recoveryHeld,
   }
   const publishesChrome = touch && !hideNavigation && editorSurfaceOwner === "document"
 
   const editorBody = (
-    <DocumentBody
-      docId={document.id}
-      embedded={isPeekSurface}
-      afterTitle={afterTitle}
-      docTitle={document.title}
-      docPath={document.path}
-      docModified={document.modified}
-      content={content}
-      onContentChange={handleContentChange}
-      onContentDirty={handleContentDirty}
-      onContentClean={handleContentClean}
-      activeLayer={activeLayer}
-      viewMode={effectiveViewMode}
-      onViewModeChange={handleEditorViewModeChange}
-      contentWidth={contentWidth}
-      onContentWidthChange={onContentWidthChange}
-      isLocked={effectiveLocked}
-      onToggleLock={onToggleLock}
-      fileIcon={fileIcon}
-      onFileIconChange={onFileIconChange}
-      editingTitle={editingTitle}
-      onEditingTitleChange={setEditingTitle}
-      onRenameTitle={onRenameTitle}
-      nestedNotes={nestedNotes}
-      notePagesFlag={notePagesFlag}
-      nestedNotesPlacement={nestedNotesPlacement}
-      onNestedNotesPlacementChange={onNestedNotesPlacementChange}
-      onOpenItem={onOpenItem}
-      onOpenNestedNoteInNewTab={onOpenNestedNoteInNewTab}
-      onTagClick={onTagClick}
-      onWikiLinkClick={onWikiLinkClick}
-      resolveWikiLinkTarget={resolveWikiLinkTarget}
-      fetchTransclusion={fetchTransclusion}
-      vault={vault}
-      treeItems={treeItems}
-      canvasValue={canvasValue}
-      canvasEnabled={canvasEnabled}
-      onCanvasChange={onCanvasChange}
-      onOpenCanvasNote={onOpenCanvasNote}
-      sketchValue={sketchValue}
-      sketchEnabled={sketchEnabled}
-      onSketchChange={onSketchChange}
-      onEnableModule={onEnableModule}
-      databaseBody={databaseBody}
-      editorFrame={editorFrame}
-      hasUnterminatedFrontmatter={document.noteProperties?.frontmatterStatus === "unterminated"}
-      editorSelection={editorSelection}
-      onEditorSelectionChange={handleEditorSelectionChange}
-      editorRef={editorRef}
-      viewSession={viewSession}
-      scrollPositionKey={scrollPositionKey}
-      scrollPosition={scrollPosition}
-      onScrollPositionChange={handleScrollPosition}
-      viewModeMenuOpen={viewModeMenuOpen}
-      onViewModeMenuOpenChange={(open) => setExclusiveMenu("view", open)}
-      notices={noticesElement}
-      onHistoryChange={touch ? handleHistoryChange : undefined}
-    />
+    <EditorSurfaceContext.Provider value={surface}>
+      <DocumentBody
+        docId={document.id}
+        embedded={isPeekSurface}
+        afterTitle={afterTitle}
+        docTitle={document.title}
+        docPath={document.path}
+        docModified={document.modified}
+        content={content}
+        onContentChange={handleContentChange}
+        onContentDirty={handleContentDirty}
+        onContentClean={handleContentClean}
+        activeLayer={activeLayer}
+        viewMode={effectiveViewMode}
+        onViewModeChange={handleEditorViewModeChange}
+        contentWidth={contentWidth}
+        onContentWidthChange={onContentWidthChange}
+        isLocked={effectiveLocked}
+        onToggleLock={onToggleLock}
+        fileIcon={fileIcon}
+        onFileIconChange={onFileIconChange}
+        editingTitle={editingTitle}
+        onEditingTitleChange={setEditingTitle}
+        onRenameTitle={onRenameTitle}
+        nestedNotes={nestedNotes}
+        notePagesFlag={notePagesFlag}
+        nestedNotesPlacement={nestedNotesPlacement}
+        onNestedNotesPlacementChange={onNestedNotesPlacementChange}
+        onOpenItem={onOpenItem}
+        onOpenNestedNoteInNewTab={onOpenNestedNoteInNewTab}
+        onTagClick={onTagClick}
+        onWikiLinkClick={onWikiLinkClick}
+        resolveWikiLinkTarget={resolveWikiLinkTarget}
+        fetchTransclusion={fetchTransclusion}
+        vault={vault}
+        treeItems={treeItems}
+        canvasValue={canvasValue}
+        canvasEnabled={canvasEnabled}
+        onCanvasChange={onCanvasChange}
+        onOpenCanvasNote={onOpenCanvasNote}
+        sketchValue={sketchValue}
+        sketchEnabled={sketchEnabled}
+        onSketchChange={onSketchChange}
+        onEnableModule={onEnableModule}
+        databaseBody={databaseBody}
+        editorFrame={editorFrame}
+        hasUnterminatedFrontmatter={document.noteProperties?.frontmatterStatus === "unterminated"}
+        editorSelection={editorSelection}
+        onEditorSelectionChange={handleEditorSelectionChange}
+        editorRef={editorRef}
+        viewSession={viewSession}
+        scrollPositionKey={scrollPositionKey}
+        scrollPosition={scrollPosition}
+        onScrollPositionChange={handleScrollPosition}
+        notices={noticesElement}
+        onHistoryChange={touch ? handleHistoryChange : undefined}
+      />
+    </EditorSurfaceContext.Provider>
   )
 
   return (

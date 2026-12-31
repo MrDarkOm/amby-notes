@@ -1,5 +1,5 @@
 //! Read-only, bounded access to one archived payload. Never restores or indexes it.
-use super::TrashEntry;
+use super::{TrashEntry, TrashError};
 use crate::paths::confine_rel_no_symlinks;
 use serde::Serialize;
 use std::fs;
@@ -28,20 +28,21 @@ pub struct TrashPreview {
     pub truncated: bool,
 }
 
-pub fn read_preview(vault: &Path, id: &str, relative_path: &str) -> Result<TrashPreview, String> {
-    id.parse::<Ulid>().map_err(|_| "Invalid trash identifier")?;
+pub fn read_preview(
+    vault: &Path,
+    id: &str,
+    relative_path: &str,
+) -> Result<TrashPreview, TrashError> {
+    id.parse::<Ulid>().map_err(|_| TrashError::InvalidId)?;
     let manifest = confine_rel_no_symlinks(vault, &format!(".amby/trash/{id}.json"))?;
     let mut manifest_bytes = Vec::new();
-    fs::File::open(manifest)
-        .map_err(|error| error.to_string())?
+    fs::File::open(manifest)?
         .take(64 * 1024 + 1)
-        .read_to_end(&mut manifest_bytes)
-        .map_err(|error| error.to_string())?;
+        .read_to_end(&mut manifest_bytes)?;
     if manifest_bytes.len() > 64 * 1024 {
-        return Err("Trash manifest is too large".into());
+        return Err(TrashError::ManifestTooLarge);
     }
-    let entry: TrashEntry =
-        serde_json::from_slice(&manifest_bytes).map_err(|error| error.to_string())?;
+    let entry: TrashEntry = serde_json::from_slice(&manifest_bytes)?;
     if entry.id != id
         || entry.name.is_empty()
         || entry.name.contains(['/', '\\'])
@@ -50,7 +51,7 @@ pub fn read_preview(vault: &Path, id: &str, relative_path: &str) -> Result<Trash
             Some(Component::Normal(_))
         )
     {
-        return Err("Invalid trash manifest".into());
+        return Err(TrashError::InvalidManifest);
     }
     // Check the whole service path before using the payload itself as a scope. This also
     // rejects a linked manifest, container, or payload (including links inside the vault).
@@ -60,16 +61,19 @@ pub fn read_preview(vault: &Path, id: &str, relative_path: &str) -> Result<Trash
 
 /// A read-only look at `relative_path` inside `payload` (a file or a folder of the trash or of the
 /// archive); `payload` itself must already be confined by the caller (К6 uses it for the archive).
-pub(crate) fn preview_payload(payload: &Path, relative_path: &str) -> Result<TrashPreview, String> {
+pub(crate) fn preview_payload(
+    payload: &Path,
+    relative_path: &str,
+) -> Result<TrashPreview, TrashError> {
     if relative_path.contains('\\') {
-        return Err("Unsafe archive preview path".into());
+        return Err(TrashError::UnsafePreviewPath);
     }
     let path = if relative_path.is_empty() {
         payload.to_path_buf()
     } else {
         confine_rel_no_symlinks(payload, relative_path)?
     };
-    let metadata = fs::symlink_metadata(&path).map_err(|error| error.to_string())?;
+    let metadata = fs::symlink_metadata(&path)?;
     let mut preview = TrashPreview {
         path: relative_path.to_owned(),
         directory: metadata.is_dir(),
@@ -78,17 +82,13 @@ pub(crate) fn preview_payload(payload: &Path, relative_path: &str) -> Result<Tra
         truncated: false,
     };
     if metadata.is_dir() {
-        for (index, child) in fs::read_dir(&path)
-            .map_err(|error| error.to_string())?
-            .take(MAX_CHILDREN + 1)
-            .enumerate()
-        {
+        for (index, child) in fs::read_dir(&path)?.take(MAX_CHILDREN + 1).enumerate() {
             if index == MAX_CHILDREN {
                 preview.truncated = true;
                 break;
             }
-            let child = child.map_err(|error| error.to_string())?;
-            let kind = child.file_type().map_err(|error| error.to_string())?;
+            let child = child?;
+            let kind = child.file_type()?;
             if kind.is_symlink() || !(kind.is_dir() || kind.is_file()) {
                 continue;
             }
@@ -132,11 +132,9 @@ pub(crate) fn preview_payload(payload: &Path, relative_path: &str) -> Result<Tra
             })
     {
         let mut bytes = Vec::new();
-        fs::File::open(&path)
-            .map_err(|error| error.to_string())?
+        fs::File::open(&path)?
             .take((MAX_TEXT_BYTES + 1) as u64)
-            .read_to_end(&mut bytes)
-            .map_err(|error| error.to_string())?;
+            .read_to_end(&mut bytes)?;
         preview.truncated = bytes.len() > MAX_TEXT_BYTES;
         bytes.truncate(MAX_TEXT_BYTES);
         let text = match std::str::from_utf8(&bytes) {

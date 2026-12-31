@@ -100,6 +100,10 @@ function entryFor(setup: PickerSetup): Entry {
     dynamicWidth: true,
   })
   picker.dataset.ambyEmojiPicker = "true"
+  // An open menu or dialog cancels the wheel over anything it does not see as scrollable, and the
+  // grid is hidden from it in the shadow root. The picker scrolls itself: the event ends here.
+  for (const type of ["wheel", "touchmove"])
+    picker.addEventListener(type, (event) => event.stopPropagation(), { passive: true })
   Object.assign(entry, {
     key,
     picker,

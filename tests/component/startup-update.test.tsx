@@ -71,7 +71,7 @@ describe("workspace startup update gate", () => {
     startup.preferencesReady = true
     view.rerender(<App />)
     expect(startup.run).toHaveBeenCalledOnce()
-    expect(startup.run).toHaveBeenCalledWith("stable")
+    expect(startup.run).toHaveBeenCalledWith("stable", expect.any(Function))
     expect(screen.queryByTestId("workspace")).toBeNull()
     expect(screen.queryByTestId("conflict-dialog")).toBeNull()
     await act(async () => settleStartup("ready"))
@@ -92,7 +92,7 @@ describe("workspace startup update gate", () => {
     const { default: App } = await import("@/App")
     render(<App />)
     expect(startup.run).toHaveBeenCalledOnce()
-    expect(startup.run).toHaveBeenCalledWith("beta")
+    expect(startup.run).toHaveBeenCalledWith("beta", expect.any(Function))
     await act(async () => settleStartup("ready"))
   })
 
@@ -128,7 +128,7 @@ describe("workspace startup update gate", () => {
     startup.channel = "beta"
     view.rerender(<App />)
     expect(startup.run).toHaveBeenCalledOnce()
-    expect(startup.run).toHaveBeenCalledWith("stable")
+    expect(startup.run).toHaveBeenCalledWith("stable", expect.any(Function))
     expect(screen.queryByTestId("workspace")).toBeNull()
     await act(async () => settleStartup("ready"))
     expect(screen.getByTestId("workspace")).toBeTruthy()

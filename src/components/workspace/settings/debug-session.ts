@@ -2,7 +2,7 @@ import type { LogEntry } from "@/lib/logger"
 
 export const DEBUG_RECORDING_LIMIT = 5_000
 export const DEBUG_RECORDING_DURATION_MS = 5 * 60 * 1_000
-export const DEBUG_RECORDING_MARKER_LIMIT = 100
+const DEBUG_RECORDING_MARKER_LIMIT = 100
 const ALLOWED_MARKERS = new Set([
   "reproduction_started",
   "action_performed",

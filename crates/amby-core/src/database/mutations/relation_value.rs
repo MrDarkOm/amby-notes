@@ -199,8 +199,7 @@ fn run_relation_value(
 
     let mut source_content = content;
     if clean_targets.is_empty() {
-        source_content =
-            frontmatter::remove_yaml_binding_lossless_typed(&source_content, prop_name)?;
+        source_content = frontmatter::remove_yaml_binding_lossless(&source_content, prop_name)?;
     } else {
         let val = PropertyValue::Relation {
             target_note_ids: clean_targets.clone(),
@@ -210,11 +209,8 @@ fn run_relation_value(
             &val,
             &PropertyDefinition::Relation(rel_prop.clone()),
         ) {
-            source_content = frontmatter::replace_yaml_binding_lossless_typed(
-                &source_content,
-                prop_name,
-                &yaml_val,
-            )?;
+            source_content =
+                frontmatter::replace_yaml_binding_lossless(&source_content, prop_name, &yaml_val)?;
         }
     }
 
@@ -291,7 +287,7 @@ fn run_relation_value(
                             inv_prop_def,
                         )
                     {
-                        source_content = frontmatter::replace_yaml_binding_lossless_typed(
+                        source_content = frontmatter::replace_yaml_binding_lossless(
                             &source_content,
                             inv_prop_name,
                             &y_val,
@@ -321,7 +317,7 @@ fn run_relation_value(
                             inv_prop_def,
                         )
                     {
-                        let t_next = frontmatter::replace_yaml_binding_lossless_typed(
+                        let t_next = frontmatter::replace_yaml_binding_lossless(
                             &t_content,
                             inv_prop_name,
                             &y_val,
@@ -347,7 +343,7 @@ fn run_relation_value(
                 if list.contains(&request.note_id) {
                     list.retain(|id| id != &request.note_id);
                     if list.is_empty() {
-                        source_content = frontmatter::remove_yaml_binding_lossless_typed(
+                        source_content = frontmatter::remove_yaml_binding_lossless(
                             &source_content,
                             inv_prop_name,
                         )?;
@@ -362,7 +358,7 @@ fn run_relation_value(
                                 inv_prop_def,
                             )
                         {
-                            source_content = frontmatter::replace_yaml_binding_lossless_typed(
+                            source_content = frontmatter::replace_yaml_binding_lossless(
                                 &source_content,
                                 inv_prop_name,
                                 &y_val,
@@ -388,7 +384,7 @@ fn run_relation_value(
                 if list.contains(&request.note_id) {
                     list.retain(|id| id != &request.note_id);
                     let t_next = if list.is_empty() {
-                        frontmatter::remove_yaml_binding_lossless_typed(&t_content, inv_prop_name)?
+                        frontmatter::remove_yaml_binding_lossless(&t_content, inv_prop_name)?
                     } else {
                         let r_val = PropertyValue::Relation {
                             target_note_ids: list,
@@ -404,7 +400,7 @@ fn run_relation_value(
                                 "Failed to serialize relation",
                             )
                         })?;
-                        frontmatter::replace_yaml_binding_lossless_typed(
+                        frontmatter::replace_yaml_binding_lossless(
                             &t_content,
                             inv_prop_name,
                             &y_val,
@@ -514,6 +510,9 @@ fn run_relation_value(
         });
     }
 
+    // No append of the CLI, MCP or sync may fall between the last check and a replacement. Taken
+    // before the journal, so a lock that cannot be had leaves nothing behind.
+    let _text_write = crate::paths::hold_text_write(vault).map_err(Refusal::storage)?;
     // Snapshot and execute atomic writes with rollback
     for planned in &planned_writes {
         crate::history::snapshot_before_write(
@@ -555,8 +554,10 @@ fn run_relation_value(
         written.push(planned);
         // The write helper reports a sentence; the refusal of the last check keeps its reason.
         let mut refused = None;
-        let published = crate::atomic_fs::atomic_write_bytes_checked(
+        let published = crate::atomic_fs::replace_checked(
+            Some(vault),
             &planned.path,
+            Some(&planned.pre_bytes),
             &planned.post_bytes,
             || {
                 journal
@@ -571,14 +572,26 @@ fn run_relation_value(
                         )
                     })
                     .map_err(|error| {
-                        let message = error.message.clone();
+                        let message = crate::file_error::FileError::failed(&error.message);
                         refused = Some(error);
                         message
                     })
             },
         );
         if let Err(error) = published {
-            write_err = Some(refused.unwrap_or_else(|| Refusal::storage(error)));
+            let changed = error == crate::atomic_fs::ReplaceError::Changed;
+            if refused.is_some() || changed {
+                // The note was refused or holds another program's save again, so nothing of ours is
+                // there and nothing is to be rolled back.
+                written.pop();
+            }
+            write_err = Some(refused.unwrap_or_else(|| match error {
+                crate::atomic_fs::ReplaceError::Changed => Refusal::new(
+                    FailureReason::RevisionConflict,
+                    "Relation record revision conflict",
+                ),
+                crate::atomic_fs::ReplaceError::Failed(error) => Refusal::storage(error),
+            }));
             break;
         }
         if let Err(error) = journal.applied(written.len() - 1) {

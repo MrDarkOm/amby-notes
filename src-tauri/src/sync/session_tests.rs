@@ -1744,6 +1744,41 @@ fn picks_made_on_versions_that_changed_are_not_written() {
 }
 
 #[test]
+fn retry_backoff_grows_when_done_pass_keeps_having_item_errors() {
+    let vault = TempVault::new("backoff");
+    let mut failures = 0u32;
+    let schedule = Schedule::production();
+    let client = || {
+        amby_sync_client::SyncClient::new(
+            &amby_sync_client::ServerUrl::parse("http://127.0.0.1:1", true).unwrap(),
+        )
+        .unwrap()
+    };
+
+    let n1 = super::session::settle_item_error_for_test(
+        vault.root.clone(),
+        client(),
+        &mut failures,
+        &schedule,
+    );
+    let n2 = super::session::settle_item_error_for_test(
+        vault.root.clone(),
+        client(),
+        &mut failures,
+        &schedule,
+    );
+    let n3 = super::session::settle_item_error_for_test(
+        vault.root.clone(),
+        client(),
+        &mut failures,
+        &schedule,
+    );
+    assert_eq!(n1, Some(schedule.backoff(1)));
+    assert_eq!(n2, Some(schedule.backoff(2)));
+    assert_eq!(n3, Some(schedule.backoff(3)));
+}
+
+#[test]
 fn a_conflict_of_a_note_cannot_be_chosen_by_notes() {
     // З69: `conflict_not_group` — the window keeps its whole-file choice
     let env = Env::new();

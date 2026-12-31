@@ -47,6 +47,8 @@ pub fn filesystem_timestamps(path: &Path) -> (Option<u64>, Option<u64>) {
 pub trait NoteLookup {
     /// The id and the index modification time of the note at `rel_path`, if it is indexed.
     fn find(&self, rel_path: &str) -> Option<(String, Option<u64>)>;
+    /// The path, id and time of every indexed note below the folder at `rel_dir`.
+    fn below(&self, rel_dir: &str) -> Vec<(String, String, Option<u64>)>;
 }
 
 impl<T: std::borrow::Borrow<IndexedNote>> NoteLookup for HashMap<String, T> {
@@ -55,6 +57,16 @@ impl<T: std::borrow::Borrow<IndexedNote>> NoteLookup for HashMap<String, T> {
             let note = value.borrow();
             (note.id.clone(), note.modified)
         })
+    }
+
+    fn below(&self, rel_dir: &str) -> Vec<(String, String, Option<u64>)> {
+        self.iter()
+            .filter(|(path, _)| path_below(path, rel_dir).is_some())
+            .map(|(path, value)| {
+                let note = value.borrow();
+                (path.clone(), note.id.clone(), note.modified)
+            })
+            .collect()
     }
 }
 
@@ -73,9 +85,8 @@ pub fn is_hidden_tree_name(name: &str) -> bool {
     name.starts_with('.') || name == "assets"
 }
 
-fn read_visible_entries(dir: &Path) -> Result<Vec<fs::DirEntry>, String> {
-    let mut entries: Vec<_> = fs::read_dir(dir)
-        .map_err(|e| e.to_string())?
+fn read_visible_entries(dir: &Path) -> std::io::Result<Vec<fs::DirEntry>> {
+    let mut entries: Vec<_> = fs::read_dir(dir)?
         .filter_map(Result::ok)
         .filter(|e| !is_hidden_tree_name(&e.file_name().to_string_lossy()))
         .collect();
@@ -210,12 +221,74 @@ fn database_member(dir: &Path) -> Option<TreeItem> {
     })
 }
 
+fn path_below<'a>(path: &'a str, dir: &str) -> Option<&'a str> {
+    path.strip_prefix(dir)?.strip_prefix('/')
+}
+
+fn folder_item(path: &Path, children: Vec<TreeItem>) -> TreeItem {
+    let (created, modified) = filesystem_timestamps(path);
+    TreeItem {
+        id: format!("folder:{}", path_string(path)),
+        path: path_string(path),
+        name: file_name(path),
+        item_type: "folder".to_string(),
+        icon: "folder".to_string(),
+        created,
+        modified,
+        bundle_members: None,
+        children: Some(children),
+    }
+}
+
+/// What a folder that cannot be entered shows: the notes the index knows in it, in plain folders. An
+/// open note, a tab or a favorite of it must not look deleted.
+fn known_items(vault: &Path, dir: &Path, notes: &dyn NoteLookup) -> Vec<TreeItem> {
+    let Ok(relative) = dir.strip_prefix(vault).map(normalize_rel_path) else {
+        return Vec::new();
+    };
+    let mut known = notes.below(&relative);
+    known.sort_by_cached_key(|(path, _, _)| path.to_lowercase());
+    items_below(vault, &relative, &known)
+}
+
+fn items_below(vault: &Path, dir: &str, known: &[(String, String, Option<u64>)]) -> Vec<TreeItem> {
+    let mut folders = Vec::<String>::new();
+    let mut files = Vec::new();
+    for (path, id, modified) in known {
+        match path_below(path, dir).map(|rest| rest.split_once('/')) {
+            Some(Some((folder, _))) => {
+                let folder = format!("{dir}/{folder}");
+                if !folders.contains(&folder) {
+                    folders.push(folder);
+                }
+            }
+            Some(None) => files.push(tree_item_for_note(
+                &abs_from_rel(vault, path),
+                (id.clone(), *modified),
+                Vec::new(),
+            )),
+            None => {}
+        }
+    }
+    let mut items: Vec<_> = folders
+        .iter()
+        .map(|folder| {
+            folder_item(
+                &abs_from_rel(vault, folder),
+                items_below(vault, folder, known),
+            )
+        })
+        .collect();
+    items.extend(files);
+    items
+}
+
 fn scan_tree_dir(
     vault: &Path,
     dir: &Path,
     notes: &dyn NoteLookup,
     in_bundle: bool,
-) -> Result<Vec<TreeItem>, String> {
+) -> std::io::Result<Vec<TreeItem>> {
     let mut items = Vec::new();
     for entry in read_visible_entries(dir)? {
         let path = entry.path();
@@ -240,7 +313,7 @@ pub fn tree_item_for_entry(
     notes: &dyn NoteLookup,
     in_bundle: bool,
     with_children: bool,
-) -> Result<Option<TreeItem>, String> {
+) -> std::io::Result<Option<TreeItem>> {
     build_entry(
         vault,
         dir,
@@ -260,11 +333,14 @@ fn build_entry(
     in_bundle: bool,
     with_children: bool,
     is_dir: bool,
-) -> Result<Option<TreeItem>, String> {
+) -> std::io::Result<Option<TreeItem>> {
     let scan_children =
-        |child_dir: &Path, child_in_bundle: bool| -> Result<Vec<TreeItem>, String> {
+        |child_dir: &Path, child_in_bundle: bool| -> std::io::Result<Vec<TreeItem>> {
             if with_children {
-                scan_tree_dir(vault, child_dir, notes, child_in_bundle)
+                match scan_tree_dir(vault, child_dir, notes, child_in_bundle) {
+                    Err(error) if !says_gone(&error) => Ok(known_items(vault, child_dir, notes)),
+                    listed => listed,
+                }
             } else {
                 Ok(Vec::new())
             }
@@ -330,7 +406,7 @@ fn build_entry(
                     let relative = note_path
                         .strip_prefix(vault)
                         .map(normalize_rel_path)
-                        .map_err(|error| error.to_string())?;
+                        .map_err(std::io::Error::other)?;
                     if let Some(note) = notes.find(&relative) {
                         bundle_members.push(tree_item_for_note(&note_path, note, Vec::new()));
                     }
@@ -366,7 +442,7 @@ fn build_entry(
                     let rel = main_md
                         .strip_prefix(vault)
                         .map(normalize_rel_path)
-                        .map_err(|e| e.to_string())?;
+                        .map_err(std::io::Error::other)?;
                     if let Some(note) = notes.find(&rel) {
                         let children = scan_children(&path, true)?;
                         let mut item = tree_item_for_note(&main_md, note, children);
@@ -465,24 +541,13 @@ fn build_entry(
                 });
             } else {
                 let children = scan_children(&path, false)?;
-                let (created, modified) = filesystem_timestamps(&path);
-                items.push(TreeItem {
-                    id: format!("folder:{}", path_string(&path)),
-                    path: path_string(&path),
-                    name: raw_name,
-                    item_type: "folder".to_string(),
-                    icon: "folder".to_string(),
-                    created,
-                    modified,
-                    bundle_members: None,
-                    children: Some(children),
-                });
+                items.push(folder_item(&path, children));
             }
         } else if is_markdown(&path) {
             let rel = path
                 .strip_prefix(vault)
                 .map(normalize_rel_path)
-                .map_err(|e| e.to_string())?;
+                .map_err(std::io::Error::other)?;
             if let Some(note) = notes.find(&rel) {
                 items.push(tree_item_for_note(&path, note, Vec::new()));
             }
@@ -523,7 +588,7 @@ fn build_entry(
     Ok(items.pop())
 }
 
-pub fn build_tree(vault: &Path, notes: &[IndexedNote]) -> Result<Vec<TreeItem>, String> {
+pub fn build_tree(vault: &Path, notes: &[IndexedNote]) -> std::io::Result<Vec<TreeItem>> {
     scan_tree_dir(vault, vault, &note_map(notes, vault), false)
 }
 

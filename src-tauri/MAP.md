@@ -11,7 +11,7 @@ Use this map for app bootstrap, permissions and packaging; use
 | Platform bundle overrides                          | [tauri.macos.conf.json](tauri.macos.conf.json)                                                                                           |
 | Narrow capability declarations (`default` = all platforms; `main-desktop` and `note-window` = desktop only, `main-mobile` (Back button listener) = Android only, via `platforms`) | [capabilities/](capabilities/) |
 | Build hook                                         | [build.rs](build.rs)                                                                                                                     |
-| App icons                                          | [icons/](icons/)                                                                                                                         |
+| App icons & runtime/persistent switching           | [icons/](icons/), [src/app_icon.rs](src/app_icon.rs), [src/commands/app_icon.rs](src/commands/app_icon.rs)                               |
 | Frontend integration guards                        | [tauri-capabilities.test.ts](../src/lib/tauri-capabilities.test.ts), [tauri-build-config.test.ts](../src/lib/tauri-build-config.test.ts) |
 
 `lib.rs` composes state/plugins/windows and the Specta command builder. Put new
@@ -51,4 +51,9 @@ build (or a recorded reason it could not run), not only a Vite build.
 Never commit `target/` or generated bundles. Ordinary work does not bump versions.
 
 
+The [Android vault picker](gen/android/app/src/main/java/local/amby/spike/VaultFolderPlugin.kt) requests optional all-files access on Android 11+ for direct SQLite and filesystem operations. [Rust](src/commands/android_vault.rs) grants only the selected empty local folder. The private default needs no permission.
+
 Android [MainActivity](gen/android/app/src/main/java/local/amby/spike/MainActivity.kt) owns keyboard insets and the native Back fallback. The [display info plugin](gen/android/app/src/main/java/local/amby/spike/DisplayInfoPlugin.kt) supplies optional document names and MIME types to the [Rust importer](src/commands/mobile_import.rs). Only the main Android window has permission to register and remove app listeners through [main-mobile.json](capabilities/main-mobile.json).
+The [app update plugin](gen/android/app/src/main/java/local/amby/spike/AppUpdatePlugin.kt) installs a checked APK and reports whether the network is metered; only [Rust](src/android_update/device.rs) calls it. The installed application ID (`io.github.mrdarkom.amby`) differs from the Gradle namespace; the [signing certificate fingerprint](android-signing-certificate.sha256) is read by the release command.
+
+HTTPS on Android uses the system's certificate verifier: [tls.rs](src/tls.rs) sets it up before the app builder, and [proguard-rules.pro](gen/android/app/proguard-rules.pro) keeps its Kotlin half. That half is [our copy of upstream's](gen/android/app/rustls-platform-verifier/README.md) with our changes to the revocation check (CRL alone without an OCSP address, a lookup bounded to about 3 s), tied to the crate version in `Cargo.lock` by a test; Gradle downloads nothing for it. The [release network config](gen/android/app/src/main/res/xml/amby_network_security_config.xml) allows cleartext to CRL hosts only, the [debug one](gen/android/app/src/debug/res/xml/amby_network_security_config.xml) to the dev server too. The verifier reads `AndroidCAStore`, so certificates a person installed are trusted without trust anchors in that config. Every new HTTP client starts from `tls::client_builder()` (a test enforces it). Kotlin unit tests: `./gradlew :app:testUniversalDebugUnitTest`.

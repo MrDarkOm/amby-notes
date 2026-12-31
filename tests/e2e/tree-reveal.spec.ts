@@ -78,6 +78,8 @@ test("the tree opens the folder of the file that becomes active", async ({ page 
   await viewOptions(page).click()
   await autoReveal(page).click()
   await expect(autoReveal(page)).toHaveAttribute("aria-checked", "true")
+  if (process.env.AMBY_E2E_SHOTS)
+    await page.screenshot({ path: `${process.env.AMBY_E2E_SHOTS}/auto-reveal.png` })
   await page.keyboard.press("Escape")
   await expect(row(page, "Inner")).toBeVisible()
 
@@ -159,4 +161,23 @@ test("keyboard enters the file tree once and moves from a folder to its note", a
   await expect(page.locator(".ProseMirror:visible")).toContainText("Inner note")
   await closeBox(page)
   await expect(files.getByRole("treeitem").and(page.locator('[tabindex="0"]'))).toHaveCount(1)
+})
+
+test("the dragged file follows the pointer across the same row", async ({ page }) => {
+  await seed(page)
+  const item = row(page, "Alpha")
+  await expect(item).toBeVisible()
+  const box = (await item.boundingBox())!
+  const y = box.y + box.height / 2
+  await page.mouse.move(box.x + 50, y)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 70, y, { steps: 4 })
+  const ghost = page.locator(".z-drag").filter({ hasText: "Alpha" })
+  await expect(ghost).toBeVisible()
+  await page.mouse.move(box.x + 125, y, { steps: 5 })
+  await expect
+    .poll(async () => Math.abs((await ghost.boundingBox())!.x - box.x - 139))
+    .toBeLessThan(2)
+  await page.mouse.up()
+  await expect(ghost).toBeHidden()
 })

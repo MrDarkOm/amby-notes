@@ -1,4 +1,6 @@
 pub mod ai_chats;
+pub mod android_vault;
+pub mod app_icon;
 pub mod assets;
 pub mod backups;
 pub mod cli_path;
@@ -17,6 +19,8 @@ pub mod modules;
 pub mod mutations;
 pub mod note_templates;
 pub mod notes;
+pub mod plugin_host;
+pub mod plugin_notes;
 pub mod project;
 pub mod properties;
 pub mod secure_storage;

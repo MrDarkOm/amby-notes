@@ -1,7 +1,8 @@
 import { listen } from "@tauri-apps/api/event"
 import { errorType, logger } from "@/lib/logger"
 import { commands, type DatabaseSummary as BindingDatabaseSummary } from "@/lib/bindings"
-import { unwrapCommand } from "./ipc-result"
+import { externalOpenError } from "./external-error"
+import { callCommand, unwrapCommand } from "./ipc-result"
 import { isValidItemName } from "./item-name"
 import { desktopOperationError, StorageOperationError } from "./operation-error"
 import { joinStoragePath } from "./storage-path"
@@ -138,6 +139,7 @@ import type {
   PathsRefresh,
   MutationOutcome,
   NoteReadOutcome,
+  NoteOpenOutcome,
   NoteLayers,
   NoteProperties,
   SearchResult,
@@ -833,6 +835,14 @@ export class DesktopAdapter implements StoragePort {
     return unwrapDatabaseCommand(await commands.getDatabaseHistoryStatus(databaseId))
   }
 
+  async androidVaultAccess(request: boolean): Promise<boolean> {
+    return unwrapCommand(commands.androidVaultAccess(request))
+  }
+
+  async pickAndroidVault(): Promise<string | null> {
+    return unwrapCommand(commands.pickAndroidVault())
+  }
+
   async openVault(): Promise<string | null> {
     return unwrapCommand(commands.openVault())
   }
@@ -899,6 +909,15 @@ export class DesktopAdapter implements StoragePort {
     return unwrapCommand(commands.readFile(path))
   }
 
+  async openNote(
+    _vaultPath: string,
+    noteId: string,
+    operationId?: string,
+  ): Promise<NoteOpenOutcome> {
+    await unwrapCommand(commands.applyNoteIdMigration(noteId))
+    return unwrapCommand(commands.openNote(noteId, operationId ?? null))
+  }
+
   async readNote(
     _vaultPath: string,
     noteId: string,
@@ -911,8 +930,18 @@ export class DesktopAdapter implements StoragePort {
     return unwrapCommand(commands.readNote(noteId, operationId ?? null))
   }
 
-  async writeFile(path: string, content: string, expectedRevision?: string): Promise<string> {
-    const result = await commands.writeFile(path, content, expectedRevision ?? null)
+  async writeFile(
+    path: string,
+    content: string,
+    expectedRevision?: string,
+    overwritesConflict = false,
+  ): Promise<string> {
+    const result = await commands.writeFile(
+      path,
+      content,
+      expectedRevision ?? null,
+      overwritesConflict,
+    )
     if (result.status === "error") {
       if (result.error.kind === "revisionConflict") {
         throw new FileRevisionConflictError(result.error.actual_revision)
@@ -1002,6 +1031,10 @@ export class DesktopAdapter implements StoragePort {
 
   async listNoteTemplates(): Promise<NoteTemplate[]> {
     return unwrapCommand(commands.listNoteTemplates())
+  }
+
+  async readNoteTemplate(template: string, title: string): Promise<string> {
+    return unwrapCommand(commands.readNoteTemplate(template, title))
   }
 
   async createNoteFromTemplate(
@@ -1216,10 +1249,6 @@ export class DesktopAdapter implements StoragePort {
     return unwrapCommand(commands.readSnapshotText(snapshotId))
   }
 
-  async readTrashPreview(trashId: string, relativePath: string): Promise<TrashPreview> {
-    return unwrapCommand(commands.readTrashPreview(trashId, relativePath))
-  }
-
   async listTrash(): Promise<TrashEntry[]> {
     return unwrapCommand(commands.listTrash())
   }
@@ -1247,10 +1276,6 @@ export class DesktopAdapter implements StoragePort {
   async restoreTrash(trashId: string): Promise<FsMutationResult> {
     return unwrapMutation(commands.restoreTrash(trashId))
   }
-  async purgeTrash(trashId: string): Promise<void> {
-    await unwrapCommand(commands.purgeTrash(trashId))
-  }
-
   async listArchive(vaultPath: string): Promise<ArchiveEntry[]> {
     return unwrapCommand(commands.listArchive(vaultPath))
   }
@@ -1268,31 +1293,31 @@ export class DesktopAdapter implements StoragePort {
   }
 
   async openInExplorer(path: string): Promise<void> {
-    await unwrapCommand(commands.openInExplorer(path))
+    await callCommand(commands.openInExplorer(path), externalOpenError)
   }
 
   async revealVaultFolder(id: string): Promise<void> {
-    await unwrapCommand(commands.revealVaultFolder(id))
+    await callCommand(commands.revealVaultFolder(id), externalOpenError)
   }
 
   async revealAppDataFolder(): Promise<void> {
-    await unwrapCommand(commands.revealAppDataFolder())
+    await callCommand(commands.revealAppDataFolder(), externalOpenError)
   }
 
   async openAttachment(notePath: string, attachmentPath: string): Promise<void> {
-    await unwrapCommand(commands.openAttachment(notePath, attachmentPath))
+    await callCommand(commands.openAttachment(notePath, attachmentPath), externalOpenError)
   }
 
   async saveAttachmentCopy(notePath: string, attachmentPath: string): Promise<string | null> {
-    return unwrapCommand(commands.saveAttachmentCopy(notePath, attachmentPath))
+    return callCommand(commands.saveAttachmentCopy(notePath, attachmentPath), externalOpenError)
   }
 
   async openWebAddress(address: string): Promise<void> {
-    await unwrapCommand(commands.openWebAddress(address))
+    await callCommand(commands.openWebAddress(address), externalOpenError)
   }
 
   async fetchPageInfo(address: string): Promise<PageInfo> {
-    return unwrapCommand(commands.fetchPageInfo(address))
+    return callCommand(commands.fetchPageInfo(address), externalOpenError)
   }
 
   async pickAssetFile(imagesOnly: boolean): Promise<string | null> {

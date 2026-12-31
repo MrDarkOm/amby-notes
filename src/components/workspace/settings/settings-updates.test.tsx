@@ -77,14 +77,16 @@ describe("update channel preference", () => {
   it("offers stable by default and explains what each channel receives", async () => {
     render(<UpdateSettings />)
     expect(selectedText("Канал обновлений")).toBe("Стабильный")
-    expect(screen.getByText(/только финальные стабильные версии/i)).toBeTruthy()
+    expect(screen.getByRole("img", { name: /только финальные стабильные версии/i })).toBeTruthy()
 
     fireEvent.click(channelSelect())
     expect(await screen.findByRole("option", { name: "Стабильный" })).toBeTruthy()
     fireEvent.click(screen.getByRole("option", { name: "Бета" }))
-    expect(screen.getByText(/бета-версии и последующие финальные/i)).toBeTruthy()
+    expect(screen.getByRole("img", { name: /бета-версии и последующие финальные/i })).toBeTruthy()
     expect(
-      screen.getByText(/при возврате на стабильный канал откат не устанавливается/i),
+      screen.getByRole("img", {
+        name: /при возврате на стабильный канал откат не устанавливается/i,
+      }),
     ).toBeTruthy()
   })
 

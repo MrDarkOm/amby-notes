@@ -57,6 +57,20 @@ const server = createServer((request, response) => {
     send(302, "text/plain", "", { location: `http://localhost:${port}/secret` })
   else if (request.url === "/file.bin") send(200, "application/octet-stream", "0123456789")
   else if (request.url === "/second") send(200, "text/html", page("Second page"))
+  else if (request.url === "/auto-popup")
+    send(
+      200,
+      "text/html",
+      page(
+        "Auto popup",
+        `<script>` +
+          `window.__autoPopup = String(window.open("/second"));` +
+          `window.open("file:///etc/hosts");` +
+          `window.open("http://localhost:${port}/secret");` +
+          `setTimeout(() => { window.__timerPopup = String(window.open("/second")); }, 100);` +
+          `</script>`,
+      ),
+    )
   else if (request.url?.startsWith("/heavy")) {
     // A page of an ordinary size: text, boxes and some script data.
     const rows = "<p>Lorem ipsum dolor sit amet, consectetur adipiscing elit.</p>".repeat(1500)

@@ -61,6 +61,8 @@
 
 @layer components {
   .settings-row {
+    /* The height of a row with a select and its divider: a switch or a slider takes no less. */
+    min-height: 3.5625rem;
     padding-block: 0.75rem;
   }
 }
@@ -226,4 +228,10 @@ html:not(.dark) button[data-amby-icon-color="#38bdf8"] {
 .amby-resize-handle:active .amby-resize-handle-line,
 .amby-resize-handle[data-resizing="true"] .amby-resize-handle-line {
   background: color-mix(in srgb, var(--color-fg) 35%, transparent);
+}
+
+/* The setting a search result led to; the mark is taken off after a moment. */
+[data-settings-found] {
+  background-color: color-mix(in oklab, var(--color-accent) 18%, transparent);
+  box-shadow: inset 0 0 0 2px var(--color-accent);
 }

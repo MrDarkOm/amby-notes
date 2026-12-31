@@ -280,9 +280,11 @@ pub fn create_database_property(
         &manifest_path,
         self_write::fingerprint_for_bytes(&prepared.bytes),
     )]);
-    if let Err(error) = frontmatter::atomic_write_bytes(&manifest_path, &prepared.bytes) {
+    if let Err(error) =
+        crate::atomic_fs::replace_bytes(vault, &manifest_path, &current, &prepared.bytes)
+    {
         watcher.cancel_prepared_write(&write);
-        return Err(Refusal::storage(error));
+        return Err(error.into());
     }
     watcher.confirm_prepared_write(&write);
     Ok(result)

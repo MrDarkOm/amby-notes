@@ -247,8 +247,17 @@ fn recover_one(root: &Path, relative: &str, bytes: &[u8]) -> String {
     fs::create_dir_all(staged.parent().unwrap()).unwrap();
     fs::write(&staged, bytes).unwrap();
     age(&staged, 2 * DAY);
-    recover_stale_staging(root);
-    list_recovered_staging(root).unwrap()[0].id.clone()
+    // By the moved file, not by the first entry of the list: two files recovered in the same
+    // millisecond are listed in a random order.
+    let recovered = recover_stale_staging(root);
+    assert_eq!(recovered.len(), 1);
+    let name = recovered[0]
+        .recovered
+        .file_name()
+        .unwrap()
+        .to_str()
+        .unwrap();
+    split_recovered_name(name).unwrap().0
 }
 
 #[test]
@@ -418,4 +427,349 @@ fn ambiguous_recovery_ids_cannot_delete_or_copy_an_arbitrary_file() {
     assert!(restore_recovered_staging_copy(&root, &id).is_err());
     assert_eq!(fs::read_dir(folder).unwrap().count(), 3);
     fs::remove_dir_all(root).unwrap();
+}
+
+#[cfg(not(target_os = "android"))]
+mod create_publication_recovery {
+    use super::*;
+
+    const BODY_LEN: usize = 480_000;
+
+    fn payload() -> Vec<u8> {
+        let mut bytes = b"---\namby-id: 01ARZ3NDEKTSV4RRFFQ69G5FAV\n---\n".to_vec();
+        bytes.extend((0..BODY_LEN).map(|index| b'a' + (index % 26) as u8));
+        bytes
+    }
+
+    fn child_test_filter() -> String {
+        let path = module_path!();
+        let rest = path.split_once("::").map_or(path, |(_, tail)| tail);
+        format!("{rest}::fallback_abort_child")
+    }
+
+    fn spawn_abort_child(fault: &str, root: &Path, target: &Path) {
+        let status = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", &child_test_filter(), "--nocapture"])
+            .env("AMBY_P24_FAULT", fault)
+            .env("AMBY_P24_ROOT", root)
+            .env("AMBY_P24_TARGET", target)
+            .status()
+            .unwrap();
+        assert!(!status.success(), "child must abort at {fault}: {status}");
+    }
+
+    fn files_in(dir: &Path) -> Vec<PathBuf> {
+        let mut files = fs::read_dir(dir)
+            .unwrap()
+            .flatten()
+            .map(|entry| entry.path())
+            .filter(|path| path.is_file())
+            .collect::<Vec<_>>();
+        files.sort();
+        files
+    }
+
+    fn pub_records(dir: &Path) -> Vec<PathBuf> {
+        files_in(dir)
+            .into_iter()
+            .filter(|path| {
+                path.file_name()
+                    .and_then(|name| name.to_str())
+                    .is_some_and(atomic_fs::is_publication_record_name)
+            })
+            .collect()
+    }
+
+    fn staging_files(dir: &Path) -> Vec<PathBuf> {
+        files_in(dir)
+            .into_iter()
+            .filter(|path| {
+                path.file_name()
+                    .and_then(|name| name.to_str())
+                    .is_some_and(is_staging_name)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn fallback_abort_child() {
+        let Ok(fault) = std::env::var("AMBY_P24_FAULT") else {
+            return;
+        };
+        let root = PathBuf::from(std::env::var_os("AMBY_P24_ROOT").unwrap());
+        let target = PathBuf::from(std::env::var_os("AMBY_P24_TARGET").unwrap());
+        match fault.as_str() {
+            "before-reserve" | "after-reserve" | "during-copy" | "after-sync" => {
+                let point = match fault.as_str() {
+                    "before-reserve" => atomic_fs::FallbackFault::BeforeReserve,
+                    "after-reserve" => atomic_fs::FallbackFault::AfterReserve,
+                    "during-copy" => atomic_fs::FallbackFault::DuringCopy,
+                    _ => atomic_fs::FallbackFault::AfterSync,
+                };
+                atomic_fs::set_fallback_force_unsupported(true);
+                atomic_fs::set_fallback_abort_at(Some(point));
+                let _ = atomic_fs::atomic_write_bytes_new(&target, &payload());
+            }
+            "recovery-before-move" | "recovery-after-move" => {
+                let point = if fault == "recovery-before-move" {
+                    RecoveryAbortPoint::BeforeMove
+                } else {
+                    RecoveryAbortPoint::AfterMove
+                };
+                RECOVERY_ABORT_AT.with(|slot| slot.set(Some(point)));
+                let _ = recover_stale_staging(&root);
+            }
+            other => panic!("unexpected fault: {other}"),
+        }
+    }
+
+    #[test]
+    fn fallback_abort_before_reservation_exposes_intact_copy_immediately() {
+        let root = vault();
+        let notes = root.join("Notes");
+        let target = notes.join("Big.md");
+        let expected = payload();
+
+        spawn_abort_child("before-reserve", &root, &target);
+        assert!(!target.exists());
+        assert_eq!(pub_records(&notes).len(), 1);
+        assert_eq!(staging_files(&notes).len(), 1);
+        assert_eq!(fs::read(&staging_files(&notes)[0]).unwrap(), expected);
+
+        let recovered = recover_stale_staging(&root);
+        assert_eq!(recovered.len(), 1);
+        assert!(!target.exists());
+        assert!(pub_records(&notes).is_empty());
+        assert!(staging_files(&notes).is_empty());
+        assert_eq!(fs::read(&recovered[0].recovered).unwrap(), expected);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn fallback_abort_after_reservation_never_overwrites_zero_byte_target() {
+        let root = vault();
+        let notes = root.join("Notes");
+        let target = notes.join("Big.md");
+        let expected = payload();
+
+        spawn_abort_child("after-reserve", &root, &target);
+        assert_eq!(fs::read(&target).unwrap().len(), 0);
+        assert_eq!(pub_records(&notes).len(), 1);
+        assert_eq!(staging_files(&notes).len(), 1);
+        assert_eq!(fs::read(&staging_files(&notes)[0]).unwrap(), expected);
+
+        let recovered = recover_stale_staging(&root);
+        assert_eq!(recovered.len(), 1);
+        assert_eq!(fs::read(&target).unwrap().len(), 0);
+        assert!(pub_records(&notes).is_empty());
+        assert!(staging_files(&notes).is_empty());
+        let entries = list_recovered_staging(&root).unwrap();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].size_bytes, expected.len() as u64);
+        assert_eq!(
+            restore_recovered_staging_copy(&root, &entries[0].id).unwrap(),
+            "Notes/Big (recovered).md"
+        );
+        assert_eq!(
+            fs::read(notes.join("Big (recovered).md")).unwrap(),
+            expected
+        );
+        assert_eq!(fs::read(&target).unwrap().len(), 0);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn fallback_abort_during_copy_never_overwrites_partial_prefix_target() {
+        let root = vault();
+        let notes = root.join("Notes");
+        let target = notes.join("Big.md");
+        let expected = payload();
+
+        spawn_abort_child("during-copy", &root, &target);
+        let partial = fs::read(&target).unwrap();
+        assert!(!partial.is_empty() && partial.len() < expected.len());
+        assert!(expected.starts_with(&partial));
+        assert_eq!(pub_records(&notes).len(), 1);
+        assert_eq!(staging_files(&notes).len(), 1);
+
+        let recovered = recover_stale_staging(&root);
+        assert_eq!(recovered.len(), 1);
+        assert_eq!(fs::read(&target).unwrap(), partial);
+        assert!(pub_records(&notes).is_empty());
+        assert!(staging_files(&notes).is_empty());
+        assert_eq!(fs::read(&recovered[0].recovered).unwrap(), expected);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn fallback_abort_after_sync_cleans_staging_and_record() {
+        let root = vault();
+        let notes = root.join("Notes");
+        let target = notes.join("Big.md");
+        let expected = payload();
+
+        spawn_abort_child("after-sync", &root, &target);
+        assert_eq!(fs::read(&target).unwrap(), expected);
+        assert_eq!(pub_records(&notes).len(), 1);
+        assert_eq!(staging_files(&notes).len(), 1);
+
+        let recovered = recover_stale_staging(&root);
+        assert!(recovered.is_empty());
+        assert_eq!(fs::read(&target).unwrap(), expected);
+        assert!(pub_records(&notes).is_empty());
+        assert!(staging_files(&notes).is_empty());
+        assert!(list_recovered_staging(&root).unwrap().is_empty());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn fallback_abort_during_recovery_keeps_intervening_external_edit() {
+        for fault in ["recovery-before-move", "recovery-after-move"] {
+            let root = vault();
+            let notes = root.join("Notes");
+            let target = notes.join("Big.md");
+            let expected = payload();
+
+            spawn_abort_child("after-reserve", &root, &target);
+            spawn_abort_child(fault, &root, &target);
+            let external = b"independent external edit".to_vec();
+            fs::write(&target, &external).unwrap();
+
+            let _ = recover_stale_staging(&root);
+            assert_eq!(fs::read(&target).unwrap(), external, "{fault}");
+            assert!(pub_records(&notes).is_empty(), "{fault}");
+            assert!(staging_files(&notes).is_empty(), "{fault}");
+            let entries = list_recovered_staging(&root).unwrap();
+            assert_eq!(entries.len(), 1, "{fault}");
+            assert_eq!(entries[0].size_bytes, expected.len() as u64, "{fault}");
+            fs::remove_dir_all(root).unwrap();
+        }
+    }
+
+    #[test]
+    fn a_failed_fallback_copy_never_deletes_a_file_saved_over_its_target() {
+        let root = vault();
+        let notes = root.join("Notes");
+        let target = notes.join("Replaced.md");
+
+        atomic_fs::set_fallback_force_unsupported(true);
+        atomic_fs::set_fail_fallback_copy(true);
+        let outside = target.clone();
+        atomic_fs::set_before_fallback_withdraw(move |_| {
+            let sibling = outside.with_extension("outside");
+            fs::write(&sibling, b"saved by another program").unwrap();
+            fs::rename(&sibling, &outside).unwrap();
+        });
+        let result = atomic_fs::atomic_write_bytes_new(&target, b"our new note");
+        atomic_fs::set_fail_fallback_copy(false);
+        atomic_fs::set_fallback_force_unsupported(false);
+
+        assert!(result.is_err());
+        assert_eq!(fs::read(&target).unwrap(), b"saved by another program");
+        assert!(pub_records(&notes).is_empty());
+        assert!(staging_files(&notes).is_empty());
+    }
+
+    #[test]
+    fn a_failed_fallback_copy_takes_its_own_partial_target_away() {
+        let root = vault();
+        let notes = root.join("Notes");
+        let target = notes.join("Partial.md");
+
+        atomic_fs::set_fallback_force_unsupported(true);
+        atomic_fs::set_fail_fallback_copy(true);
+        let result = atomic_fs::atomic_write_bytes_new(&target, b"our new note");
+        atomic_fs::set_fail_fallback_copy(false);
+        atomic_fs::set_fallback_force_unsupported(false);
+
+        assert!(result.is_err());
+        assert!(!target.exists());
+        assert!(pub_records(&notes).is_empty());
+        assert!(staging_files(&notes).is_empty());
+    }
+
+    #[test]
+    fn fallback_collision_and_locked_record_never_overwrite_or_steal() {
+        let root = vault();
+        let notes = root.join("Notes");
+        let target = notes.join("Race.md");
+
+        // Concurrent target appearing between publication record write and create_new.
+        atomic_fs::set_fallback_force_unsupported(true);
+        let race_target = target.clone();
+        atomic_fs::set_before_fallback_reserve(move |_| {
+            fs::write(&race_target, b"concurrent winner").unwrap();
+        });
+        let result = atomic_fs::atomic_write_bytes_new(&target, b"losing create");
+        atomic_fs::set_fallback_force_unsupported(false);
+        assert_eq!(result, Err(atomic_fs::AtomicCreateError::AlreadyExists));
+        assert_eq!(fs::read(&target).unwrap(), b"concurrent winner");
+        assert!(pub_records(&notes).is_empty());
+        assert!(staging_files(&notes).is_empty());
+
+        // Live locked publication record is left untouched even when staging is older than 24h.
+        let staging = notes.join(".Live.md.amby-tmp-999-1");
+        let record_path = atomic_fs::publication_record_path(&staging);
+        let live_bytes = payload();
+        fs::write(&staging, &live_bytes).unwrap();
+        age(&staging, 3 * DAY);
+        let record_json = serde_json::to_vec(&atomic_fs::CreatePublicationRecord {
+            version: 1,
+            target: "Live.md".into(),
+            staging: ".Live.md.amby-tmp-999-1".into(),
+            size: live_bytes.len() as u64,
+            sha256: format!("{:x}", <sha2::Sha256 as sha2::Digest>::digest(&live_bytes)),
+        })
+        .unwrap();
+        fs::write(&record_path, &record_json).unwrap();
+        let lock = fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&record_path)
+            .unwrap();
+        lock.lock().unwrap();
+        assert!(recover_stale_staging(&root).is_empty());
+        assert!(staging.exists() && record_path.exists());
+        drop(lock);
+
+        let recovered = recover_stale_staging(&root);
+        assert_eq!(recovered.len(), 1);
+        assert!(!record_path.exists());
+        assert_eq!(fs::read(&recovered[0].recovered).unwrap(), live_bytes);
+
+        // Public `publish_prepared_no_replace` preserves the caller's source on fallback.
+        let prepared = notes.join("prepared-source");
+        let copied_target = notes.join("Copied.md");
+        fs::write(&prepared, b"keep prepared").unwrap();
+        atomic_fs::set_fallback_force_unsupported(true);
+        atomic_fs::publish_prepared_no_replace(&prepared, &copied_target).unwrap();
+        atomic_fs::set_fallback_force_unsupported(false);
+        assert_eq!(fs::read(&prepared).unwrap(), b"keep prepared");
+        assert_eq!(fs::read(&copied_target).unwrap(), b"keep prepared");
+        assert!(pub_records(&notes).is_empty());
+        assert!(staging_files(&notes).is_empty());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn fallback_recovery_runs_before_vault_index_load() {
+        let root = vault();
+        let notes = root.join("Notes");
+        let target = notes.join("Big.md");
+        let expected = payload();
+
+        spawn_abort_child("after-reserve", &root, &target);
+        let prepared =
+            crate::vault_context::VaultContext::prepare_activation(root.to_str().unwrap()).unwrap();
+        // Index activation may assign a fresh service ID to the empty reservation.
+        let current = fs::read_to_string(&target).unwrap();
+        assert!(crate::frontmatter::parse_markdown(&current).body.is_empty());
+        assert!(pub_records(&notes).is_empty());
+        assert!(staging_files(&notes).is_empty());
+        let entries = list_recovered_staging(&root).unwrap();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].size_bytes, expected.len() as u64);
+        drop(prepared);
+        fs::remove_dir_all(root).unwrap();
+    }
 }

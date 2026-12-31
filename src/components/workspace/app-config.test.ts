@@ -5,6 +5,7 @@ import {
   saveSettingsPatch,
   loadWorkspaceConfig,
   saveWorkspaceConfigPatch,
+  updateModuleSettings,
   loadSession,
   saveSession,
   loadWorkspaces,
@@ -69,6 +70,17 @@ describe("app-config & settings storage resilience (WP-19)", () => {
   afterEach(() => {
     vi.unstubAllGlobals()
     vi.restoreAllMocks()
+  })
+
+  it("changes the settings of one plugin and keeps those of the others", async () => {
+    await saveWorkspaceConfigPatch({ moduleSettings: { "me.other": { keep: true } } })
+    const add = (key: string) =>
+      updateModuleSettings("me.voice", (saved) => ({ ...(saved as object), [key]: 1 }))
+    await Promise.all([add("a"), add("b")])
+    expect((await loadWorkspaceConfig()).moduleSettings).toEqual({
+      "me.other": { keep: true },
+      "me.voice": { a: 1, b: 1 },
+    })
   })
 
   it("persists Settings geometry across unrelated preference saves", async () => {
@@ -206,6 +218,35 @@ describe("app-config & settings storage resilience (WP-19)", () => {
     // The change lives in the connections file; the section in settings.json is as it was.
     expect(JSON.parse(store.get("amby:g:" + AI_CONNECTIONS_FILE)!).models[0].enabled).toBe(false)
     expect(JSON.parse(store.get("amby:g:" + SETTINGS_FILE)!).ai).toEqual(stockLegacy)
+  })
+
+  it.each([
+    ["on a first launch", null],
+    ["when settings.json exists without connections", JSON.stringify({ prefs: {} })],
+  ])("saves the first AI connection %s", async (_case, stored) => {
+    if (stored) store.set("amby:g:" + SETTINGS_FILE, stored)
+    const { ai } = await loadSettings()
+    expect(ai.connectionSettings).toMatchObject({ connections: [], models: [] })
+    const next = {
+      ...ai.connectionSettings!,
+      connections: [
+        {
+          id: "c",
+          provider: "anthropic",
+          method: "claude-cli" as const,
+          label: "Claude",
+          baseUrl: "",
+          credentialId: null,
+          apiVersion: "",
+        },
+      ],
+    }
+    await saveSettingsPatch(
+      { ai: projectAiConnections(next) },
+      { expectedAi: ai.connectionSettings },
+    )
+    const saved = (await loadSettings()).ai.connectionSettings
+    expect(saved?.connections).toEqual(next.connections)
   })
 
   it("keeps unknown settings keys, including nested ones, when another setting is saved", async () => {
@@ -457,10 +498,12 @@ describe("app-config & settings storage resilience (WP-19)", () => {
     expect((await loadSettings()).prefs.updates).toEqual({
       autoUpdate: false,
       channel: "stable",
+      mobileData: false,
     })
     expect(normalizeAppPreferences({ updates: { autoUpdate: true } }).updates).toEqual({
       autoUpdate: true,
       channel: "stable",
+      mobileData: false,
     })
   })
 
@@ -468,7 +511,16 @@ describe("app-config & settings storage resilience (WP-19)", () => {
     expect(normalizeAppPreferences({ updates: { autoUpdate: false, channel } }).updates).toEqual({
       autoUpdate: false,
       channel,
+      mobileData: false,
     })
+  })
+
+  it("allows mobile data only when the file says true, and reads old files without it", () => {
+    const read = (updates: object) => normalizeAppPreferences({ updates }).updates.mobileData
+    expect(read({ autoUpdate: true, channel: "beta" })).toBe(false)
+    expect(read({ mobileData: "true" })).toBe(false)
+    expect(read({ mobileData: 1 })).toBe(false)
+    expect(read({ mobileData: true })).toBe(true)
   })
 
   it("normalizes persisted window and panel dimensions", () => {
@@ -1154,4 +1206,9 @@ it("starts the phone on the last note unless the file list is chosen", () => {
   expect(
     normalizeAppPreferences({ startup: { mobileStartView: "dashboard" } }).startup.mobileStartView,
   ).toBe("last-note")
+})
+
+it("keeps the workspace in its frame until it is pinned", () => {
+  expect(normalizeAppPreferences({}).pinWorkspace).toBe(false)
+  expect(normalizeAppPreferences({ pinWorkspace: true }).pinWorkspace).toBe(true)
 })

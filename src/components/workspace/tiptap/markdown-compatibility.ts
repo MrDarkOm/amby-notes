@@ -51,7 +51,7 @@ export function restoreSourceFormatting(serialized: string, original: string): s
     .join("\n")
 }
 
-export type LiveAdmissionRefusal =
+type LiveAdmissionRefusal =
   /** A link definition, which the parser consumes without leaving a block. */
   | "link_definition"
   /** Text between blocks that belongs to no block. */

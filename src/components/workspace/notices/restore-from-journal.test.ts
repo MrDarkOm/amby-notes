@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import * as storage from "@/lib/storage"
+import { StorageOperationError } from "@/lib/storage/operation-error"
 import { findSyncSnapshot } from "@/lib/notices/sync-snapshot"
 import { useNoticeJournalStore } from "@/lib/notices/use-notice-journal-store"
 import * as autosave from "../autosave/autosave-lifecycle"
@@ -20,6 +21,7 @@ const now = 1_800_000_000_000
 
 beforeEach(() => {
   vi.clearAllMocks()
+  vi.mocked(storage.restoreSnapshot).mockResolvedValue("/v/Notes/A.md")
   useVaultStore.setState({ ...useVaultStore.getInitialState(), vault: "/v", generation: 1 })
   useDocStore.getState().clearDocs()
   useNoticeJournalStore.setState({ vault: null, entries: [] })
@@ -59,6 +61,34 @@ describe("giving back what sync replaced", () => {
     const after = useNoticeJournalStore.getState().entries[0]
     expect(after.params.restored).toBe("1")
     expect(canRestore(after)).toBe(false)
+  })
+
+  it("records the actual copy name without changing the source target", async () => {
+    const entry = merged({ name: "A", snapshotId: "sync" })
+    vi.mocked(storage.restoreSnapshot).mockResolvedValueOnce("/v/Notes/A (recovered).md")
+    await restoreFromJournal(entry)
+    const after = useNoticeJournalStore.getState().entries[0]
+    expect(after.target).toBe("Notes/A.md")
+    expect(after.params.restoredCopy).toBe("A (recovered).md")
+    expect(canRestore(after)).toBe(false)
+  })
+
+  it("tells a file that changed meanwhile from a failure, and keeps Restore", async () => {
+    const entry = merged({ name: "A", snapshotId: "sync" })
+    vi.mocked(storage.restoreSnapshot).mockRejectedValueOnce(
+      new StorageOperationError("revisionConflict", "changed"),
+    )
+    expect(await restoreFromJournal(entry)).toBe("changed")
+    expect(canRestore(useNoticeJournalStore.getState().entries[0])).toBe(true)
+  })
+
+  it("tells a vault that has to finish an operation first from a failure", async () => {
+    const entry = merged({ name: "A", snapshotId: "sync" })
+    vi.mocked(storage.restoreSnapshot).mockRejectedValueOnce(
+      new StorageOperationError("recoveryRequired", "recoveryRequired"),
+    )
+    expect(await restoreFromJournal(entry)).toBe("held")
+    expect(canRestore(useNoticeJournalStore.getState().entries[0])).toBe(true)
   })
 
   it("does not touch a note with unsaved edits", async () => {

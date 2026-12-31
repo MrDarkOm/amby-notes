@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 import "@/lib/i18n"
 import { moduleHost } from "@/lib/modules/host"
+import * as platform from "@/lib/platform"
 import * as storage from "@/lib/storage"
 import type { DocumentProperties } from "../panel-registry"
 import { InfoPanel } from "./info-panel"
@@ -687,5 +688,42 @@ describe("InfoPanel frontmatter properties", () => {
       expect(screen.getByTitle("Возраст")).not.toBeNull()
     })
     expect(screen.queryByText("Скрытые свойства (1)")).toBeNull()
+  })
+
+  // Owner decision 2026-12-16: databases on the phone are read-only.
+  it("offers no change of the database's properties on the phone", async () => {
+    vi.spyOn(platform, "isMobileShell").mockReturnValue(true)
+    render(
+      <InfoPanel
+        treeItems={[]}
+        selectedId="db-1"
+        vault="/test-vault"
+        onSelect={() => {}}
+        onOpenVault={() => {}}
+        databaseProperties={{
+          kind: "database",
+          id: "db-1",
+          title: "База данных",
+          manifestRevision: "rev-1",
+          locked: false,
+          propertyCount: 1,
+          viewCount: 1,
+          properties: [
+            {
+              propertyId: "prop-age",
+              name: "Возраст",
+              yamlKey: "возраст",
+              propertyType: "number",
+              configJson: "{}",
+              options: [],
+            },
+          ],
+        }}
+      />,
+    )
+    const trigger = (await screen.findByTitle("Возраст")) as HTMLButtonElement
+    expect(trigger.disabled).toBe(true)
+    expect(screen.queryByTitle("Добавить свойство")).toBeNull()
+    vi.mocked(platform.isMobileShell).mockRestore()
   })
 })

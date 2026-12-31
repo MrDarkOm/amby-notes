@@ -1,0 +1,13 @@
+# Takes the place of the optional `secret-service` 4 of keyring 3. Amby uses keyring's synchronous
+# backend, so the real crate was never built, but it kept an old zbus with an advisory in Cargo.lock
+# (docs/security-advisories.md, 2026-12-28). Drop this together with keyring 3.
+[package]
+name = "secret-service"
+version = "4.0.0"
+edition = "2021"
+publish = false
+license = "MIT"
+
+[features]
+crypto-openssl = []
+crypto-rust = []

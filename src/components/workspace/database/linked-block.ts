@@ -37,7 +37,7 @@ export interface ParsedLinkedBlock {
   raw: string
 }
 
-export const LINKED_BLOCK_VERSION = 2
+const LINKED_BLOCK_VERSION = 2
 
 const ULID = /^[0-9A-HJKMNP-TV-Z]{26}$/u
 const VIEW_KEYS = new Set(["id", "databaseId", "title", "icon", "layout", "config", "pageFilter"])

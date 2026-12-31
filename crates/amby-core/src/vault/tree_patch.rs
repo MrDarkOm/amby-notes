@@ -65,6 +65,21 @@ impl NoteLookup for IndexLookup<'_> {
             .ok()
             .flatten()
     }
+
+    fn below(&self, rel_dir: &str) -> Vec<(String, String, Option<u64>)> {
+        let sql = "SELECT path, id, mtime FROM notes
+                   WHERE path >= ?1 || '/' AND path < ?1 || '0'";
+        let Ok(mut statement) = self.0.prepare_cached(sql) else {
+            return Vec::new();
+        };
+        let Ok(rows) = statement.query_map([rel_dir], |row| {
+            let modified = row.get::<_, Option<i64>>(2)?.map(|value| value as u64);
+            Ok((row.get(0)?, row.get(1)?, modified))
+        }) else {
+            return Vec::new();
+        };
+        rows.filter_map(Result::ok).collect()
+    }
 }
 
 /// Where the children of a directory sit in the tree.
@@ -143,7 +158,7 @@ pub fn patch_for_paths(
     conn: &Connection,
     vault: &Path,
     touched: &[PathBuf],
-) -> Result<Option<TreePatch>, String> {
+) -> std::io::Result<Option<TreePatch>> {
     // Nothing touched is not "nothing changed": the caller did not learn what changed, so the
     // renderer reloads instead of applying a patch of no operations (TREE-01).
     if touched.is_empty() {
@@ -279,4 +294,76 @@ pub fn patch_for_paths(
     ops.extend(upserts);
     ops.extend(refreshes);
     Ok(Some(TreePatch { ops }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn below_range_matches_prefix_around_slash_zero_and_non_ascii() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(
+            "CREATE TABLE notes (id TEXT PRIMARY KEY, path TEXT NOT NULL UNIQUE, mtime INTEGER);
+             CREATE INDEX idx_notes_path ON notes(path);",
+        )
+        .unwrap();
+
+        let paths = [
+            "dir",
+            "dir.md",
+            "dir-.md",
+            "dir0/a.md",
+            "dir0.md",
+            "dir1/a.md",
+            "diré/a.md",
+            "dirё/a.md",
+            "dir日本語/a.md",
+            "dir/a.md",
+            "dir/0.md",
+            "dir/sub/b.md",
+            "dir/é.md",
+            "dir/日本語.md",
+            "other/dir/a.md",
+        ];
+        for (i, path) in paths.iter().enumerate() {
+            conn.execute(
+                "INSERT INTO notes (id, path, mtime) VALUES (?1, ?2, ?3)",
+                rusqlite::params![format!("id-{i}"), path, i as i64],
+            )
+            .unwrap();
+        }
+
+        let lookup = IndexLookup(&conn);
+        let mut got: Vec<String> = lookup.below("dir").into_iter().map(|(p, _, _)| p).collect();
+        got.sort();
+        assert_eq!(
+            got,
+            vec![
+                "dir/0.md",
+                "dir/a.md",
+                "dir/sub/b.md",
+                "dir/é.md",
+                "dir/日本語.md"
+            ]
+        );
+
+        let mut plan_stmt = conn
+            .prepare(
+                "EXPLAIN QUERY PLAN SELECT path, id, mtime FROM notes
+                 WHERE path >= ?1 || '/' AND path < ?1 || '0'",
+            )
+            .unwrap();
+        let details: Vec<String> = plan_stmt
+            .query_map(["dir"], |row| row.get::<_, String>(3))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
+        assert!(
+            details
+                .iter()
+                .any(|d| d.contains("SEARCH notes USING INDEX")),
+            "expected index range scan, got: {details:?}"
+        );
+    }
 }

@@ -89,4 +89,12 @@ describe("history Read preview", () => {
     expect(screen.queryByRole("heading", { name: "Сохранённая версия" })).toBeNull()
     expect(screen.getByRole("heading", { name: "Текущая заметка" })).toBeTruthy()
   })
+
+  it("says that the version was restored into a separate note", async () => {
+    const text = i18n.t("historyPanel.restoredCopy", { name: "Note (recovered).md" })
+    const state = { ...history(), notice: text }
+    vi.mocked(useHistory).mockReturnValue(state)
+    render(<HistoryPreview history={state} name="Заметка" path="/vault/Note.md" treeItems={[]} />)
+    expect((await screen.findByTestId("history-restore-result")).textContent).toBe(text)
+  })
 })

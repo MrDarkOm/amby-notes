@@ -1,36 +1,24 @@
 import { create } from "zustand"
 
-export type KeyboardToolId =
-  | "undo"
-  | "bold"
-  | "bullet-list"
-  | "task-list"
-  | "link"
-  | "photo"
-  | "heading"
-  | "slash"
-  | "indent"
-  | "redo"
+export type KeyboardToolId = "attach" | "commands" | "link" | "undo" | "redo" | "format" | "gamepad"
 
 export interface KeyboardToolItem {
   id: KeyboardToolId
   enabled: boolean
 }
 
-export const DEFAULT_KEYBOARD_TOOLS: readonly KeyboardToolItem[] = [
-  { id: "undo", enabled: true },
-  { id: "bold", enabled: true },
-  { id: "bullet-list", enabled: true },
-  { id: "task-list", enabled: true },
+const DEFAULT_KEYBOARD_TOOLS: readonly KeyboardToolItem[] = [
+  { id: "attach", enabled: true },
+  { id: "commands", enabled: true },
   { id: "link", enabled: true },
-  { id: "photo", enabled: true },
-  { id: "heading", enabled: true },
-  { id: "slash", enabled: true },
-  { id: "indent", enabled: true },
+  { id: "undo", enabled: true },
   { id: "redo", enabled: true },
+  { id: "format", enabled: true },
+  { id: "gamepad", enabled: true },
 ]
 
-const STORAGE_KEY = "amby.mobile.keyboardTools"
+// A new key with the new set of tools: an order saved for the old strip does not carry over.
+const STORAGE_KEY = "amby.mobile.keyboardTools.v2"
 
 function readStoredTools(): KeyboardToolItem[] {
   try {

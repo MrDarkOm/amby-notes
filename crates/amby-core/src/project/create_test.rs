@@ -1681,3 +1681,39 @@ fn failing_any_atomic_write_of_a_section_that_links_the_stories_never_loses_or_d
         }
     }
 }
+
+#[test]
+fn rollback_keeps_a_manifest_that_changed_at_the_write() {
+    use super::journal::{Journal, JOURNAL_FORMAT, JOURNAL_VERSION};
+    let fixture = Fixture::new();
+    let manifest = fixture.vault.join("Db.json");
+    fs::write(&manifest, "after").unwrap();
+    let journal = Journal {
+        format: JOURNAL_FORMAT.to_owned(),
+        format_version: JOURNAL_VERSION,
+        operation_id: ulid::Ulid::generate().to_string(),
+        operation: "updateProject".to_owned(),
+        request_revision: raw_revision(b"request"),
+        status: "inProgress".to_owned(),
+        plan: serde_json::from_value(serde_json::json!({
+            "manifestWrite": {
+                "manifestPath": "Db.json",
+                "preRevision": raw_revision(b"before"),
+                "postRevision": raw_revision(b"after"),
+                "preText": "before",
+                "postText": "after",
+            }
+        }))
+        .unwrap(),
+        expected_result: serde_json::Value::Null,
+        extra: BTreeMap::new(),
+    };
+    let target = manifest.clone();
+    crate::atomic_fs::before_replacing(&manifest, move || fs::write(target, "outside").unwrap());
+    let result = super::recovery::rollback(&fixture.vault, &journal).unwrap();
+    assert_eq!(fs::read_to_string(&manifest).unwrap(), "outside");
+    assert!(
+        matches!(result, super::recovery::Rollback::Leftovers(_)),
+        "{result:?}"
+    );
+}

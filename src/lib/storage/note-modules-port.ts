@@ -21,6 +21,8 @@ export interface DailyNote {
  */
 export interface NoteModulesPort {
   listNoteTemplates(): Promise<NoteTemplate[]>
+  /** The template's text for a page of an open note, filled in, without its properties. */
+  readNoteTemplate(template: string, title: string): Promise<string>
   createNoteFromTemplate(
     parentPath: string,
     name: string,

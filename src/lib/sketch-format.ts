@@ -9,7 +9,7 @@ export function isSketchPath(path: string | null | undefined): boolean {
   return path.endsWith(".excalidraw") || path.endsWith(".excalidraw.md")
 }
 
-export interface ObsidianExcalidrawEnvelope {
+interface ObsidianExcalidrawEnvelope {
   prefix: string
   suffix: string
   encoding: "compressed-json" | "json"
@@ -22,7 +22,7 @@ const OBSIDIAN_FENCE_RE = /```(compressed-json|json)(\r?\n)([\s\S]*?)(\r?\n)```/
  * Extracts the drawing code block from an Obsidian `.excalidraw.md` file while
  * preserving the exact surrounding Markdown (frontmatter, text elements, comments).
  */
-export function extractObsidianExcalidrawBlock(
+function extractObsidianExcalidrawBlock(
   raw: string,
 ): { envelope: ObsidianExcalidrawEnvelope; payload: string } | null {
   const trimmed = raw.replace(/^\uFEFF/u, "").trimStart()

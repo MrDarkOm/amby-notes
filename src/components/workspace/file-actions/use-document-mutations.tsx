@@ -34,6 +34,7 @@ import {
 } from "@/lib/storage"
 import { flushAutosaveGeneration, holdLayerAutosavesInside } from "../autosave/autosave-lifecycle"
 import { useVaultStore } from "../use-vault-store"
+import { flushNoteText } from "../tiptap/editor-serialization-lifecycle"
 import { useDocStore } from "../use-doc-store"
 import { useTabsStore } from "../use-tabs-store"
 import { useTreeMessageStore } from "../tree/use-tree-message-store"
@@ -49,6 +50,8 @@ import { concatTreePatches } from "../tree-patch"
 import { beginLocalTreeMutation, recordLocalTreePaths } from "../watcher-tree-reconciliation"
 import type { MarkdownAutosaveActions, UseFileActionsParams } from "./types"
 import type { RenameOutcome } from "./rename-outcome"
+import { moveRefusalLineKey, type MoveFrom, type MoveRefusal } from "./move-refusal"
+import { useNoteNoticesStore } from "../note-notices/use-note-notices-store"
 import { dispatchArchiveChanged } from "../use-archive-tree-refresh"
 import { announceUndoable, registerUndoApplier, type UndoOutcome } from "./undo-operation"
 
@@ -291,7 +294,11 @@ export function useDocumentMutations({
     [handleApplyMutation, patchDoc, setTabs, treeItems, vault],
   )
   const handleMoveItem = React.useCallback(
-    async (sourceIds: string[], targetId: string | null): Promise<MoveOutcome> => {
+    async (
+      sourceIds: string[],
+      targetId: string | null,
+      from: MoveFrom = "tree",
+    ): Promise<MoveOutcome> => {
       if (!vault) return "skipped"
       const uniqueSourceIds = [...new Set(sourceIds)]
       const selectedSources = uniqueSourceIds
@@ -372,9 +379,48 @@ export function useDocumentMutations({
         else void refreshTree()
       }
 
+      // Said once, until the next attempt.
+      for (const { source } of sourceEntries)
+        useNoteNoticesStore.getState().setMoveRefused(source.id, null)
       const results: FsMutationResult[] = []
+      const releaseLayerSaves: ((newPathOf: (oldPath: string) => string) => void)[] = []
+      let newPathOf = (oldPath: string) => oldPath
+      const buildMergedResult = (moved: FsMutationResult[]): FsMutationResult => {
+        const last = moved[moved.length - 1]
+        const pathChanges = moved.flatMap((result, index) => {
+          const entry = sourceEntries[index]
+          if (
+            entry?.source.type !== "folder" ||
+            !result.primaryPath ||
+            result.pathChanges.some(
+              (change) => normalize(change.oldPath) === normalize(entry.sourceRoot),
+            )
+          ) {
+            return result.pathChanges
+          }
+          return [...result.pathChanges, { oldPath: entry.sourceRoot, newPath: result.primaryPath }]
+        })
+        return {
+          primaryId: last?.primaryId ?? null,
+          primaryPath: last?.primaryPath ?? null,
+          pathChanges,
+          deletedPaths: moved.flatMap((result) => result.deletedPaths),
+          deletedIds: moved.flatMap((result) => result.deletedIds ?? []),
+          // The moves ran one after another, so their patches apply in the same order.
+          treePatch: concatTreePatches(moved.map((result) => result.treePatch)),
+        }
+      }
       const finishLocalMutation = beginLocalTreeMutation()
       try {
+        // Queued saves of canvases or sketches inside moved sources must finish before the old path goes (SAVE-10).
+        // If the target itself is a file, moveItem turns it into a folder and moves it too.
+        const generation = useVaultStore.getState().generation
+        for (const { sourceRoot } of sourceEntries) {
+          releaseLayerSaves.push(await holdLayerAutosavesInside(generation, sourceRoot))
+        }
+        if (target?.type === "file") {
+          releaseLayerSaves.push(await holdLayerAutosavesInside(generation, targetPath))
+        }
         const source = sourceEntries.length === 1 ? sourceEntries[0].source : null
         // Read before the move; if that fails, the offer after the move reads again.
         const previousProperties: MigratingProperty[] | null =
@@ -393,6 +439,8 @@ export function useDocumentMutations({
         for (const { sourcePath } of sourceEntries) {
           const result = await moveItem(vault, sourcePath, currentTargetPath)
           results.push(result)
+          const partialResult = buildMergedResult(results)
+          newPathOf = (oldPath) => pathAfterMutation(partialResult, oldPath)
           if (target?.type === "file") {
             currentTargetPath =
               result.pathChanges.find(
@@ -402,28 +450,10 @@ export function useDocumentMutations({
         }
 
         const lastResult = results[results.length - 1]
-        const pathChanges = results.flatMap((result, index) => {
-          const entry = sourceEntries[index]
-          if (
-            entry?.source.type !== "folder" ||
-            !result.primaryPath ||
-            result.pathChanges.some(
-              (change) => normalize(change.oldPath) === normalize(entry.sourceRoot),
-            )
-          ) {
-            return result.pathChanges
-          }
-          return [...result.pathChanges, { oldPath: entry.sourceRoot, newPath: result.primaryPath }]
-        })
-        handleApplyMutation({
-          primaryId: lastResult?.primaryId ?? null,
-          primaryPath: lastResult?.primaryPath ?? null,
-          pathChanges,
-          deletedPaths: results.flatMap((result) => result.deletedPaths),
-          deletedIds: results.flatMap((result) => result.deletedIds ?? []),
-          // The moves ran one after another, so their patches apply in the same order.
-          treePatch: concatTreePatches(results.map((result) => result.treePatch)),
-        })
+        const mergedResult = buildMergedResult(results)
+        const pathChanges = mergedResult.pathChanges
+        newPathOf = (oldPath) => pathAfterMutation(mergedResult, oldPath)
+        handleApplyMutation(mergedResult)
         recordLocalTreePaths(sourceEntries.map((entry) => entry.sourceRoot))
         finishLocalMutation()
         logger.info("file.move", {
@@ -466,33 +496,37 @@ export function useDocumentMutations({
           error,
         })
         if (results.length) {
+          handleApplyMutation(buildMergedResult(results))
           await refreshTree()
         } else {
           restoreTree()
         }
         console.error("Failed to move item:", error)
-        // Said under the tree, where the note was dragged; the cause stays in the log (docs/notices.md, section 10).
-        const moved = results.length > 0
-        useTreeMessageStore.getState().show(
+        // Said where it was asked for; the cause stays in the log (docs/notices.md, section 10).
+        const lineKey = moveRefusalLineKey(operationErrorCode(error), results.length > 0)
+        const refusal: MoveRefusal =
           sourceEntries.length === 1
             ? {
-                id: "move-failed",
-                level: "warning",
                 titleKey: "notices.tree.moveFailed",
                 params: { name: sourceEntries[0].source.name },
-                lineKey: moved ? "notices.tree.movePartial" : "notices.tree.moveKept",
+                lineKey,
               }
             : {
-                id: "move-failed",
-                level: "warning",
                 titleKey: "notices.tree.moveFailedMany",
                 params: { count: sourceEntries.length },
-                lineKey: moved ? "notices.tree.movePartial" : "notices.tree.moveKept",
-              },
-        )
+                lineKey,
+              }
+        if (typeof from === "function") from(refusal)
+        else if (from === "note") {
+          for (const { source } of sourceEntries)
+            useNoteNoticesStore.getState().setMoveRefused(source.id, refusal)
+        } else {
+          useTreeMessageStore.getState().show({ id: "move-failed", level: "warning", ...refusal })
+        }
         return "failed"
       } finally {
         finishLocalMutation()
+        for (const release of releaseLayerSaves) release(newPathOf)
       }
     },
     [handleApplyMutation, offerPropertiesToDatabase, refreshTree, setTreeItems, treeItems, vault],
@@ -509,6 +543,11 @@ export function useDocumentMutations({
         target?.type !== "file"
       )
         return
+      // The merge would keep older text and remove the note, or replace the text, of that editor.
+      if (!flushNoteText(sourceId) || !flushNoteText(targetId)) {
+        logger.warn("file.merge_unwritten_text", { sourceId, targetId })
+        return
+      }
       try {
         await Promise.all([
           autosave.flush(autosaveKey(sourceId)),
@@ -527,6 +566,13 @@ export function useDocumentMutations({
         // The target's text is kept as a version first, so the merge is undone exactly and is not asked
         // about (docs/notices.md, section 9). `null` where it cannot be kept (the browser).
         const snapshotId = await beginMerge(path)
+        // Reading the notes and taking the snapshot can yield to another edit.
+        const stillCurrent = (id: string, original: string) => {
+          if (!flushNoteText(id)) return false
+          const current = useDocStore.getState().openDocs[id]
+          return !current || current.content === original
+        }
+        if (!stillCurrent(sourceId, sourceContent) || !stillCurrent(targetId, targetContent)) return
         if (targetDocument) {
           patchDoc(targetId, {
             content,
@@ -534,7 +580,14 @@ export function useDocumentMutations({
           })
           markUnsaved(targetId)
         }
-        void saveRecoveryDraft(targetId, content, "markdown", path, recoveryScope)
+        void saveRecoveryDraft(
+          targetId,
+          content,
+          "markdown",
+          path,
+          recoveryScope,
+          targetDocument?.revision || targetRead?.revision,
+        )
         autosave.enqueueImmediate(autosaveKey(targetId), {
           fileId: targetId,
           path,
@@ -544,7 +597,11 @@ export function useDocumentMutations({
         })
         await autosave.flush(autosaveKey(targetId))
         // The merged text did not reach the disk: the source stays where it is.
-        if (useDocStore.getState().unsavedFileIds.has(targetId)) {
+        if (
+          !stillCurrent(sourceId, sourceContent) ||
+          !stillCurrent(targetId, content) ||
+          useDocStore.getState().unsavedFileIds.has(targetId)
+        ) {
           logger.warn("file.merge_kept_source", { sourceId, targetId })
           return
         }

@@ -206,7 +206,7 @@ impl SyncService {
     }
 
     fn client_of(url: &ServerUrl) -> Result<SyncClient, SyncError> {
-        Ok(SyncClient::new(url)?)
+        Ok(SyncClient::with_builder(url, crate::tls::client_builder())?)
     }
 
     /// The state of the connection; reads the record and checks that the key store still holds

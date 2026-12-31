@@ -1,4 +1,7 @@
+use crate::atomic_fs::{write_bytes_over, ReplaceError};
+use crate::file_error::FileError;
 use crate::frontmatter;
+use crate::history_error::HistoryError;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
 use std::fs;
@@ -167,12 +170,18 @@ fn snapshot_meta_path(root: &Path, id: &str) -> PathBuf {
     root.join(format!("{id}.json"))
 }
 
-fn source_relative(vault: &Path, source: &Path) -> Result<String, String> {
-    let vault_real = vault.canonicalize().map_err(|error| error.to_string())?;
-    let source_real = source.canonicalize().map_err(|error| error.to_string())?;
+fn source_relative(vault: &Path, source: &Path) -> Result<String, HistoryError> {
+    let vault_real = vault.canonicalize()?;
+    let source_real = source.canonicalize()?;
     source_real
         .strip_prefix(vault_real)
-        .map_err(|_| format!("Snapshot path is outside the vault: {}", source.display()))
+        .map_err(|_| {
+            FileError::unsafe_path(format!(
+                "Snapshot path is outside the vault: {}",
+                source.display()
+            ))
+            .into()
+        })
         .map(|relative| relative.to_string_lossy().replace('\\', "/"))
 }
 
@@ -194,59 +203,64 @@ fn read_legacy_metadata(root: &Path) -> Vec<SnapshotMetadata> {
         .collect()
 }
 
-fn history_lock(vault: &Path) -> Result<fs::File, String> {
+fn history_lock(vault: &Path) -> Result<fs::File, HistoryError> {
     crate::paths::confine_rel_no_symlinks(vault, ".amby/history")?;
-    crate::paths::lock_vault_file(vault, ".amby/history/.lock")
+    Ok(crate::paths::lock_vault_file(vault, ".amby/history/.lock")?)
 }
 
 // A history read on a vault with no history must not create metadata. Use
 // an empty view in that case, even if another process creates the directory
 // after this check.
-fn open_history(vault: &Path) -> Result<(Option<fs::File>, HistoryManifest), String> {
+fn open_history(vault: &Path) -> Result<(Option<fs::File>, HistoryManifest), HistoryError> {
     let root = history_root(vault);
     match fs::symlink_metadata(&root) {
         Ok(metadata) if metadata.is_dir() => {
             let lock = history_lock(vault)?;
             Ok((Some(lock), load_manifest(&root)?))
         }
-        Ok(_) => Err("History path is not a directory".into()),
+        Ok(_) => Err(HistoryError::Damaged(
+            "History path is not a directory".into(),
+        )),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
             Ok((None, HistoryManifest::default()))
         }
-        Err(error) => Err(error.to_string()),
+        Err(error) => Err(error.into()),
     }
 }
 
-fn now_ms() -> Result<u64, String> {
+fn now_ms() -> Result<u64, HistoryError> {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map_err(|error| error.to_string())
+        .map_err(|error| HistoryError::Refused(error.to_string()))
         .map(|duration| duration.as_millis() as u64)
 }
 
-fn validate_metadata(metadata: &SnapshotMetadata) -> Result<(), String> {
-    metadata
-        .id
-        .parse::<Ulid>()
-        .map_err(|_| "Invalid snapshot identifier in history manifest".to_string())?;
+fn validate_metadata(metadata: &SnapshotMetadata) -> Result<(), HistoryError> {
+    metadata.id.parse::<Ulid>().map_err(|_| {
+        HistoryError::Damaged("Invalid snapshot identifier in history manifest".to_string())
+    })?;
     if !matches!(metadata.version, 1 | 2) || metadata.source_path.is_empty() {
-        return Err("Invalid snapshot metadata in history manifest".to_string());
+        return Err(HistoryError::Damaged(
+            "Invalid snapshot metadata in history manifest".to_string(),
+        ));
     }
     Ok(())
 }
 
-fn validate_manifest(manifest: &HistoryManifest) -> Result<(), String> {
+fn validate_manifest(manifest: &HistoryManifest) -> Result<(), HistoryError> {
     if manifest.version != HISTORY_FORMAT_VERSION {
-        return Err(format!(
+        return Err(HistoryError::Damaged(format!(
             "Unsupported history manifest version {}",
             manifest.version
-        ));
+        )));
     }
     let mut ids = HashSet::new();
     for metadata in &manifest.snapshots {
         validate_metadata(metadata)?;
         if !ids.insert(&metadata.id) {
-            return Err("Duplicate snapshot identifier in history manifest".to_string());
+            return Err(HistoryError::Damaged(
+                "Duplicate snapshot identifier in history manifest".to_string(),
+            ));
         }
     }
     Ok(())
@@ -258,30 +272,33 @@ thread_local! {
     static MANIFEST_WRITES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
-fn write_manifest(root: &Path, manifest: &HistoryManifest) -> Result<(), String> {
+fn write_manifest(root: &Path, manifest: &HistoryManifest) -> Result<(), HistoryError> {
     validate_manifest(manifest)?;
     #[cfg(test)]
     if FAIL_MANIFEST_WRITE.with(|fail| fail.get()) {
-        return Err("injected history manifest write failure".to_string());
+        return Err(HistoryError::Refused(
+            "injected history manifest write failure".to_string(),
+        ));
     }
     #[cfg(test)]
     MANIFEST_WRITES.with(|count| count.set(count.get() + 1));
-    frontmatter::atomic_write_bytes(
+    Ok(frontmatter::atomic_write_bytes(
         &manifest_path(root),
-        &serde_json::to_vec_pretty(manifest).map_err(|error| error.to_string())?,
-    )
+        &serde_json::to_vec_pretty(manifest)?,
+    )?)
 }
 
-fn read_manifest(root: &Path) -> Result<Option<HistoryManifest>, String> {
+fn read_manifest(root: &Path) -> Result<Option<HistoryManifest>, HistoryError> {
     match fs::read(manifest_path(root)) {
         Ok(raw) => {
-            let manifest: HistoryManifest = serde_json::from_slice(&raw)
-                .map_err(|error| format!("History manifest is corrupted: {error}"))?;
+            let manifest: HistoryManifest = serde_json::from_slice(&raw).map_err(|error| {
+                HistoryError::Damaged(format!("History manifest is corrupted: {error}"))
+            })?;
             validate_manifest(&manifest)?;
             Ok(Some(manifest))
         }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(error.to_string()),
+        Err(error) => Err(error.into()),
     }
 }
 
@@ -300,7 +317,7 @@ fn legacy_manifest(root: &Path) -> HistoryManifest {
     }
 }
 
-fn read_or_migrate_manifest(root: &Path) -> Result<HistoryManifest, String> {
+fn read_or_migrate_manifest(root: &Path) -> Result<HistoryManifest, HistoryError> {
     if let Some(manifest) = read_manifest(root)? {
         return Ok(manifest);
     }
@@ -315,24 +332,32 @@ fn read_or_migrate_manifest(root: &Path) -> Result<HistoryManifest, String> {
 }
 
 /// Read committed history without creating locks, migrating data or repairing journals.
-fn manifest_read_only(vault: &Path) -> Result<HistoryManifest, String> {
+fn manifest_read_only(vault: &Path) -> Result<HistoryManifest, HistoryError> {
     let file = format!(".amby/{HISTORY_DIR}/{MANIFEST_FILE}");
     let path = crate::paths::confine_rel_no_symlinks(vault, &file)?;
-    let root = path.parent().ok_or("History path is unavailable")?;
+    let root = path
+        .parent()
+        .ok_or_else(|| HistoryError::Refused("History path is unavailable".into()))?;
     Ok(read_manifest(root)?.unwrap_or_else(|| legacy_manifest(root)))
 }
 
-fn recover_interrupted_cleanup(root: &Path, manifest: &HistoryManifest) -> Result<(), String> {
+fn recover_interrupted_cleanup(
+    root: &Path,
+    manifest: &HistoryManifest,
+) -> Result<(), HistoryError> {
     let journal_path = cleanup_journal_path(root);
     let raw = match fs::read(&journal_path) {
         Ok(raw) => raw,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
-        Err(error) => return Err(error.to_string()),
+        Err(error) => return Err(error.into()),
     };
-    let journal: CleanupJournal = serde_json::from_slice(&raw)
-        .map_err(|error| format!("History cleanup journal is corrupted: {error}"))?;
+    let journal: CleanupJournal = serde_json::from_slice(&raw).map_err(|error| {
+        HistoryError::Damaged(format!("History cleanup journal is corrupted: {error}"))
+    })?;
     if journal.version != HISTORY_FORMAT_VERSION {
-        return Err("Unsupported history cleanup journal version".to_string());
+        return Err(HistoryError::Damaged(
+            "Unsupported history cleanup journal version".to_string(),
+        ));
     }
     validate_metadata(&journal.snapshot)?;
 
@@ -345,36 +370,39 @@ fn recover_interrupted_cleanup(root: &Path, manifest: &HistoryManifest) -> Resul
 
     if retained {
         if staging_path.exists() && !snapshot_path.exists() {
-            fs::rename(&staging_path, &snapshot_path).map_err(|error| error.to_string())?;
+            fs::rename(&staging_path, &snapshot_path)?;
         } else if !staging_path.exists() && !snapshot_path.exists() {
-            return Err(format!(
+            return Err(HistoryError::Damaged(format!(
                 "Interrupted history cleanup lost snapshot {}",
                 journal.snapshot.id
-            ));
+            )));
         } else if staging_path.exists() {
-            fs::remove_file(&staging_path).map_err(|error| error.to_string())?;
+            fs::remove_file(&staging_path)?;
         }
     } else if staging_path.exists() {
-        fs::remove_file(&staging_path).map_err(|error| error.to_string())?;
+        fs::remove_file(&staging_path)?;
     }
 
-    fs::remove_file(journal_path).map_err(|error| error.to_string())
+    Ok(fs::remove_file(journal_path)?)
 }
 
 fn recover_interrupted_snapshot_write(
     root: &Path,
     manifest: &HistoryManifest,
-) -> Result<(), String> {
+) -> Result<(), HistoryError> {
     let journal_path = snapshot_journal_path(root);
     let raw = match fs::read(&journal_path) {
         Ok(raw) => raw,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
-        Err(error) => return Err(error.to_string()),
+        Err(error) => return Err(error.into()),
     };
-    let journal: SnapshotWriteJournal = serde_json::from_slice(&raw)
-        .map_err(|error| format!("History snapshot journal is corrupted: {error}"))?;
+    let journal: SnapshotWriteJournal = serde_json::from_slice(&raw).map_err(|error| {
+        HistoryError::Damaged(format!("History snapshot journal is corrupted: {error}"))
+    })?;
     if journal.version != HISTORY_FORMAT_VERSION {
-        return Err("Unsupported history snapshot journal version".to_string());
+        return Err(HistoryError::Damaged(
+            "Unsupported history snapshot journal version".to_string(),
+        ));
     }
     validate_metadata(&journal.snapshot)?;
     let data_path = snapshot_data_path(root, &journal.snapshot.id);
@@ -384,30 +412,36 @@ fn recover_interrupted_snapshot_write(
         .any(|snapshot| snapshot.id == journal.snapshot.id);
     if committed {
         if !data_path.is_file() {
-            return Err(format!(
+            return Err(HistoryError::Damaged(format!(
                 "Committed history snapshot {} is missing its data file",
                 journal.snapshot.id
-            ));
+            )));
         }
     } else if data_path.exists() {
-        fs::remove_file(&data_path).map_err(|error| error.to_string())?;
+        fs::remove_file(&data_path)?;
     }
-    fs::remove_file(journal_path).map_err(|error| error.to_string())
+    Ok(fs::remove_file(journal_path)?)
 }
 
 /// The manifest is authoritative for both operations. Unreferenced data is either
 /// an unpublished snapshot or a version removed by a committed retention pass.
-fn recover_interrupted_batch_write(root: &Path, manifest: &HistoryManifest) -> Result<(), String> {
+fn recover_interrupted_batch_write(
+    root: &Path,
+    manifest: &HistoryManifest,
+) -> Result<(), HistoryError> {
     let journal_path = batch_journal_path(root);
     let raw = match fs::read(&journal_path) {
         Ok(raw) => raw,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
-        Err(error) => return Err(error.to_string()),
+        Err(error) => return Err(error.into()),
     };
-    let journal: SnapshotBatchJournal = serde_json::from_slice(&raw)
-        .map_err(|error| format!("History snapshot journal is corrupted: {error}"))?;
+    let journal: SnapshotBatchJournal = serde_json::from_slice(&raw).map_err(|error| {
+        HistoryError::Damaged(format!("History snapshot journal is corrupted: {error}"))
+    })?;
     if journal.version != HISTORY_FORMAT_VERSION {
-        return Err("Unsupported history snapshot journal version".to_string());
+        return Err(HistoryError::Damaged(
+            "Unsupported history snapshot journal version".to_string(),
+        ));
     }
     for snapshot in &journal.snapshots {
         validate_metadata(snapshot)?;
@@ -421,19 +455,19 @@ fn recover_interrupted_batch_write(root: &Path, manifest: &HistoryManifest) -> R
         let data_path = snapshot_data_path(root, &snapshot.id);
         if committed.contains(snapshot.id.as_str()) {
             if !data_path.is_file() {
-                return Err(format!(
+                return Err(HistoryError::Damaged(format!(
                     "Committed history snapshot {} is missing its data file",
                     snapshot.id
-                ));
+                )));
             }
         } else if data_path.exists() {
-            fs::remove_file(&data_path).map_err(|error| error.to_string())?;
+            fs::remove_file(&data_path)?;
         }
     }
-    fs::remove_file(journal_path).map_err(|error| error.to_string())
+    Ok(fs::remove_file(journal_path)?)
 }
 
-fn load_manifest(root: &Path) -> Result<HistoryManifest, String> {
+fn load_manifest(root: &Path) -> Result<HistoryManifest, HistoryError> {
     let manifest = read_or_migrate_manifest(root)?;
     recover_interrupted_snapshot_write(root, &manifest)?;
     recover_interrupted_batch_write(root, &manifest)?;
@@ -469,21 +503,21 @@ fn content_hash(bytes: &[u8]) -> String {
     format!("{hash:016x}")
 }
 
-fn validate_snapshot_bytes(metadata: &SnapshotMetadata, bytes: &[u8]) -> Result<(), String> {
+fn validate_snapshot_bytes(metadata: &SnapshotMetadata, bytes: &[u8]) -> Result<(), HistoryError> {
     if bytes.len() as u64 != metadata.size_bytes {
-        return Err(format!(
+        return Err(HistoryError::Damaged(format!(
             "Historical version {} is incomplete (expected {} bytes, found {})",
             metadata.id,
             metadata.size_bytes,
             bytes.len()
-        ));
+        )));
     }
     if let Some(expected) = &metadata.content_hash {
         if content_hash(bytes) != *expected {
-            return Err(format!(
+            return Err(HistoryError::Damaged(format!(
                 "Historical version {} failed its integrity check",
                 metadata.id
-            ));
+            )));
         }
     }
     Ok(())
@@ -497,7 +531,7 @@ pub fn snapshot_before_write(
     source: &Path,
     replacement: &[u8],
     reason: &str,
-) -> Result<Option<String>, String> {
+) -> Result<Option<String>, HistoryError> {
     snapshot_before_write_at(
         vault,
         source,
@@ -524,17 +558,20 @@ fn effective_reason(reason: &str) -> &str {
 /// Keeps the current bytes of `source` as a version, whatever replaces them next (a merge, a
 /// rename that may rewrite a database description). `reason` must be one of the kept reasons, so
 /// the version exists even with the history switched off.
-pub fn snapshot_current(vault: &Path, source: &Path, reason: &str) -> Result<String, String> {
+pub fn snapshot_current(vault: &Path, source: &Path, reason: &str) -> Result<String, HistoryError> {
     if !KEPT_REASONS.contains(&reason) {
-        return Err("Only a kept reason can take an unconditional snapshot".into());
+        return Err(HistoryError::Refused(
+            "Only a kept reason can take an unconditional snapshot".into(),
+        ));
     }
     // An empty replacement never equals a non-empty file; an empty file needs no version.
-    snapshot_before_write(vault, source, &[], reason)?
-        .ok_or_else(|| "Nothing to keep: the file is empty or missing".to_string())
+    snapshot_before_write(vault, source, &[], reason)?.ok_or_else(|| {
+        HistoryError::Refused("Nothing to keep: the file is empty or missing".into())
+    })
 }
 
 /// The validated bytes of a version, for an undo that writes them back to a path it checked.
-pub fn read_snapshot_bytes(vault: &Path, id: &str) -> Result<Vec<u8>, String> {
+pub fn read_snapshot_bytes(vault: &Path, id: &str) -> Result<Vec<u8>, HistoryError> {
     Ok(prepare_snapshot_restore(vault, id)?.bytes)
 }
 
@@ -544,7 +581,7 @@ pub(crate) fn snapshot_before_structural_write(
     source: &Path,
     replacement: &[u8],
     id: Ulid,
-) -> Result<Option<String>, String> {
+) -> Result<Option<String>, HistoryError> {
     snapshot_before_write_with_id(vault, source, replacement, CLI_EDIT_REASON, now_ms()?, id)
 }
 
@@ -564,6 +601,25 @@ pub const SYNC_OVERWRITE_REASON: &str = "sync-overwrite";
 /// off: restoring is not asked about because nothing is lost by it, and that holds only if the current
 /// text becomes a version first.
 pub const RESTORE_REASON: &str = "restore";
+
+/// The version a different writer published between comparison and replacement.
+const EXTERNAL_SAVE_REASON: &str = "external-save";
+
+/// Use the actual displaced bytes, even if the vault has ordinary history disabled.
+/// The path may already hold a third version by the time the exchange is inspected.
+#[cfg(target_os = "macos")]
+pub(crate) fn keep_displaced(vault: &Path, path: &Path, bytes: &[u8]) -> Result<(), HistoryError> {
+    keep_version(
+        vault,
+        path,
+        bytes,
+        EXTERNAL_SAVE_REASON,
+        now_ms()?,
+        Ulid::generate(),
+    )?
+    .ok_or_else(|| HistoryError::Refused("Missing external save snapshot".into()))?;
+    Ok(())
+}
 
 /// The links of a note were rewritten because a note or a folder it links to was renamed or moved.
 /// Kept even when the history is switched off: the undo of the rename or the move puts these exact
@@ -601,8 +657,10 @@ pub fn snapshot_before_delete(vault: &Path, source: &Path) -> Option<String> {
 }
 
 /// The reasons whose snapshot is the only copy an undo or a promise relies on: taken even when
-/// the history is switched off, and the newest of each kind per note is never cleaned up.
-const KEPT_REASONS: [&str; 6] = [
+/// history is switched off. Automatic cleanup keeps the latest per kind and note,
+/// and every external save because any one of them may be the only copy.
+const KEPT_REASONS: [&str; 7] = [
+    EXTERNAL_SAVE_REASON,
     SOURCE_REWRITE_REASON,
     SYNC_OVERWRITE_REASON,
     RESTORE_REASON,
@@ -721,7 +779,7 @@ fn snapshot_before_write_at(
     replacement: &[u8],
     reason: &str,
     created_at_ms: u64,
-) -> Result<Option<String>, String> {
+) -> Result<Option<String>, HistoryError> {
     snapshot_before_write_with_id(
         vault,
         source,
@@ -788,7 +846,7 @@ pub(crate) fn snapshot_batch_before_write(
     vault: &Path,
     items: &[(&Path, &[u8])],
     reason: &str,
-) -> Result<Vec<Option<BatchSnapshot>>, String> {
+) -> Result<Vec<Option<BatchSnapshot>>, HistoryError> {
     let reason = effective_reason(reason);
     let mut taken = items.iter().map(|_| None).collect::<Vec<_>>();
     if !records_reason(vault, reason) {
@@ -799,7 +857,7 @@ pub(crate) fn snapshot_batch_before_write(
         let current = match fs::read(source) {
             Ok(current) => current,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
-            Err(error) => return Err(error.to_string()),
+            Err(error) => return Err(error.into()),
         };
         if current != *replacement {
             pending.push((index, source_relative(vault, source)?, current));
@@ -839,27 +897,26 @@ pub(crate) fn snapshot_batch_before_write(
         &serde_json::to_vec_pretty(&SnapshotBatchJournal {
             version: HISTORY_FORMAT_VERSION,
             snapshots: added.clone(),
-        })
-        .map_err(|error| error.to_string())?,
+        })?,
     )?;
     let published = added
         .iter()
         .zip(&data)
         .try_for_each(|(snapshot, (_, bytes))| {
             frontmatter::atomic_write_bytes(&snapshot_data_path(&root, &snapshot.id), bytes)
+                .map_err(HistoryError::from)
         })
         .and_then(|()| write_manifest(&root, &manifest));
     if let Err(error) = published {
         // Loading recovers the journal: data the manifest on disk does not name is removed.
         return match load_manifest(&root) {
             Ok(_) => Err(error),
-            Err(recovery_error) => Err(format!(
+            Err(recovery_error) => Err(HistoryError::Unfinished(format!(
                 "History batch write failed ({error}); snapshot recovery is pending: {recovery_error}"
-            )),
+            ))),
         };
     }
-    crate::atomic_fs::remove_file_with_retry(&batch_journal_path(&root))
-        .map_err(|error| error.to_string())?;
+    crate::atomic_fs::remove_file_with_retry(&batch_journal_path(&root))?;
 
     auto_prune(vault, &root, &manifest, &added);
     for (snapshot, (index, bytes)) in added.into_iter().zip(data) {
@@ -922,7 +979,8 @@ fn auto_prune(vault: &Path, root: &Path, manifest: &HistoryManifest, taken: &[Sn
         group.sort_by_key(|s| std::cmp::Reverse(s.created_at_ms));
         let mut retained = 0;
         for snapshot in group {
-            if protected.contains(snapshot.id.as_str()) {
+            // Each displaced save may be the only copy of an independent external edit.
+            if snapshot.reason == EXTERNAL_SAVE_REASON || protected.contains(snapshot.id.as_str()) {
                 continue;
             }
             if should_remove_snapshot(snapshot, retained, &retention, now) {
@@ -946,7 +1004,7 @@ fn prune_versions(
     root: &Path,
     manifest: &HistoryManifest,
     mut remove: Vec<SnapshotMetadata>,
-) -> Result<(), String> {
+) -> Result<(), HistoryError> {
     // Keep unavailable entries recoverable without blocking unrelated sources.
     let requested = remove.len();
     remove.retain(|snapshot| snapshot_data_path(root, &snapshot.id).is_file());
@@ -974,8 +1032,7 @@ fn prune_versions(
         &serde_json::to_vec_pretty(&SnapshotBatchJournal {
             version: HISTORY_FORMAT_VERSION,
             snapshots: remove,
-        })
-        .map_err(|error| error.to_string())?,
+        })?,
     )?;
     write_manifest(root, &next)?;
     recover_interrupted_batch_write(root, &next)
@@ -988,18 +1045,30 @@ fn snapshot_before_write_with_id(
     reason: &str,
     created_at_ms: u64,
     id: Ulid,
-) -> Result<Option<String>, String> {
+) -> Result<Option<String>, HistoryError> {
     if !records_reason(vault, reason) {
         return Ok(None);
     }
     let current = match fs::read(source) {
         Ok(current) => current,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(error) => return Err(error.to_string()),
+        Err(error) => return Err(error.into()),
     };
     if current == replacement {
         return Ok(None);
     }
+    keep_version(vault, source, &current, reason, created_at_ms, id)
+}
+
+/// Keeps `current`, the bytes a caller read from `source`, as a version.
+fn keep_version(
+    vault: &Path,
+    source: &Path,
+    current: &[u8],
+    reason: &str,
+    created_at_ms: u64,
+    id: Ulid,
+) -> Result<Option<String>, HistoryError> {
     let source_path = source_relative(vault, source)?;
     let _lock = history_lock(vault)?;
     let root = history_root(vault);
@@ -1012,16 +1081,20 @@ fn snapshot_before_write_with_id(
     let id = id.to_string();
     if let Some(snapshot) = manifest.snapshots.iter().find(|snapshot| snapshot.id == id) {
         if snapshot.source_path != source_path || snapshot.reason != reason {
-            return Err("History snapshot ID already belongs to another operation".into());
+            return Err(HistoryError::Refused(
+                "History snapshot ID already belongs to another operation".into(),
+            ));
         }
-        let saved = fs::read(snapshot_data_path(&root, &id)).map_err(|error| error.to_string())?;
+        let saved = fs::read(snapshot_data_path(&root, &id))?;
         validate_snapshot_bytes(snapshot, &saved)?;
         if saved != current {
-            return Err("History snapshot bytes differ from the pending rewrite".into());
+            return Err(HistoryError::Damaged(
+                "History snapshot bytes differ from the pending rewrite".into(),
+            ));
         }
         return Ok(Some(id));
     }
-    let metadata = new_metadata(id.clone(), source_path, created_at_ms, reason, &current);
+    let metadata = new_metadata(id.clone(), source_path, created_at_ms, reason, current);
 
     let data_path = snapshot_data_path(&root, &id);
     frontmatter::atomic_write_bytes(
@@ -1029,16 +1102,15 @@ fn snapshot_before_write_with_id(
         &serde_json::to_vec_pretty(&SnapshotWriteJournal {
             version: HISTORY_FORMAT_VERSION,
             snapshot: metadata.clone(),
-        })
-        .map_err(|error| error.to_string())?,
+        })?,
     )?;
-    if let Err(error) = frontmatter::atomic_write_bytes(&data_path, &current) {
+    if let Err(error) = frontmatter::atomic_write_bytes(&data_path, current) {
         let cleanup = fs::remove_file(snapshot_journal_path(&root));
         return match cleanup {
-            Ok(()) => Err(error),
-            Err(cleanup_error) => Err(format!(
+            Ok(()) => Err(error.into()),
+            Err(cleanup_error) => Err(HistoryError::Unfinished(format!(
                 "History snapshot write failed ({error}); recovery journal cleanup failed: {cleanup_error}"
-            )),
+            ))),
         };
     }
     manifest.snapshots.push(metadata.clone());
@@ -1047,23 +1119,22 @@ fn snapshot_before_write_with_id(
         // storage refuses cleanup after a quota or I/O failure.
         return match recover_interrupted_snapshot_write(&root, &load_manifest(&root)?) {
             Ok(()) => Err(error),
-            Err(recovery_error) => Err(format!(
+            Err(recovery_error) => Err(HistoryError::Unfinished(format!(
                 "History manifest update failed ({error}); snapshot recovery is pending: {recovery_error}"
-            )),
+            ))),
         };
     }
     // A committed snapshot can survive a stale journal; next open simply
     // removes it. Returning an error makes that otherwise invisible I/O fault
     // observable without making the snapshot unavailable.
-    crate::atomic_fs::remove_file_with_retry(&snapshot_journal_path(&root))
-        .map_err(|error| error.to_string())?;
+    crate::atomic_fs::remove_file_with_retry(&snapshot_journal_path(&root))?;
 
     auto_prune(vault, &root, &manifest, std::slice::from_ref(&metadata));
 
     Ok(Some(id))
 }
 
-pub fn list_snapshots(vault: &Path, source: &Path) -> Result<Vec<SnapshotEntry>, String> {
+pub fn list_snapshots(vault: &Path, source: &Path) -> Result<Vec<SnapshotEntry>, HistoryError> {
     let relative = source_relative(vault, source)?;
     let (_lock, manifest) = open_history(vault)?;
     Ok(snapshots_for_source(manifest, &relative))
@@ -1072,7 +1143,7 @@ pub fn list_snapshots(vault: &Path, source: &Path) -> Result<Vec<SnapshotEntry>,
 pub(crate) fn list_snapshots_read_only(
     vault: &Path,
     source: &Path,
-) -> Result<Vec<SnapshotEntry>, String> {
+) -> Result<Vec<SnapshotEntry>, HistoryError> {
     let relative = source_relative(vault, source)?;
     Ok(snapshots_for_source(manifest_read_only(vault)?, &relative))
 }
@@ -1099,19 +1170,25 @@ pub(crate) fn saved_versions_of_path(vault: &Path, relative: &str) -> Vec<Vec<u8
         .collect()
 }
 
-pub(crate) fn read_note_snapshot(vault: &Path, source: &Path, id: &str) -> Result<Vec<u8>, String> {
+pub(crate) fn read_note_snapshot(
+    vault: &Path,
+    source: &Path,
+    id: &str,
+) -> Result<Vec<u8>, HistoryError> {
     read_snapshot_of(vault, &source_relative(vault, source)?, id)
 }
 
-fn read_snapshot_of(vault: &Path, relative: &str, id: &str) -> Result<Vec<u8>, String> {
+fn read_snapshot_of(vault: &Path, relative: &str, id: &str) -> Result<Vec<u8>, HistoryError> {
     let metadata = manifest_read_only(vault)?
         .snapshots
         .into_iter()
         .find(|snapshot| snapshot.id == id && snapshot.source_path == relative)
-        .ok_or("Snapshot does not belong to this note")?;
+        .ok_or(HistoryError::VersionNotFound(
+            "Snapshot does not belong to this note",
+        ))?;
     let file = format!(".amby/{HISTORY_DIR}/{id}.snapshot");
     let path = crate::paths::confine_rel_no_symlinks(vault, &file)?;
-    let bytes = fs::read(path).map_err(|error| error.to_string())?;
+    let bytes = fs::read(path)?;
     validate_snapshot_bytes(&metadata, &bytes)?;
     Ok(bytes)
 }
@@ -1124,13 +1201,13 @@ fn read_snapshot_of(vault: &Path, relative: &str, id: &str) -> Result<Vec<u8>, S
 pub fn move_snapshot_sources(
     vault: &Path,
     changes: &[crate::model::PathChange],
-) -> Result<usize, String> {
+) -> Result<usize, HistoryError> {
     let root = history_root(vault);
     if !manifest_path(&root).exists() {
         return Ok(0);
     }
     let _lock = history_lock(vault)?;
-    let vault_real = vault.canonicalize().map_err(|error| error.to_string())?;
+    let vault_real = vault.canonicalize()?;
     let relative = |path: &str| {
         Path::new(path)
             .strip_prefix(&vault_real)
@@ -1164,7 +1241,10 @@ pub fn move_snapshot_sources(
 /// is gone: a rename made by sync or outside Amby. Its versions follow it (CORE-03). A pair is
 /// skipped, never merged, when the old path has no versions or the new path already has some (they
 /// belong to another note). Returns the number of versions that moved; one atomic manifest write.
-pub fn relink_moved_sources(vault: &Path, moves: &[(String, String)]) -> Result<usize, String> {
+pub fn relink_moved_sources(
+    vault: &Path,
+    moves: &[(String, String)],
+) -> Result<usize, HistoryError> {
     let root = history_root(vault);
     if moves.is_empty() || !manifest_path(&root).exists() {
         return Ok(0);
@@ -1206,7 +1286,7 @@ pub fn relink_moved_sources(vault: &Path, moves: &[(String, String)]) -> Result<
     Ok(moved)
 }
 
-pub fn get_history_stats(vault: &Path) -> Result<HistoryStats, String> {
+pub fn get_history_stats(vault: &Path) -> Result<HistoryStats, HistoryError> {
     let (_lock, manifest) = open_history(vault)?;
     Ok(history_stats(&manifest))
 }
@@ -1232,13 +1312,13 @@ fn cleanup_snapshot(
     root: &Path,
     manifest: &mut HistoryManifest,
     snapshot: &SnapshotMetadata,
-) -> Result<(), String> {
+) -> Result<(), HistoryError> {
     let data_path = snapshot_data_path(root, &snapshot.id);
     if !data_path.is_file() {
-        return Err(format!(
+        return Err(HistoryError::Damaged(format!(
             "History snapshot {} is missing its data file",
             snapshot.id
-        ));
+        )));
     }
 
     let journal = CleanupJournal {
@@ -1247,13 +1327,13 @@ fn cleanup_snapshot(
     };
     frontmatter::atomic_write_bytes(
         &cleanup_journal_path(root),
-        &serde_json::to_vec_pretty(&journal).map_err(|error| error.to_string())?,
+        &serde_json::to_vec_pretty(&journal)?,
     )?;
 
     let staging_path = cleanup_staging_path(root, &snapshot.id);
     if let Err(error) = fs::rename(&data_path, &staging_path) {
         let _ = fs::remove_file(cleanup_journal_path(root));
-        return Err(error.to_string());
+        return Err(error.into());
     }
 
     let before = manifest.clone();
@@ -1266,20 +1346,20 @@ fn cleanup_snapshot(
                 let _ = fs::remove_file(cleanup_journal_path(root));
                 Err(error)
             }
-            Err(rollback_error) => Err(format!(
+            Err(rollback_error) => Err(HistoryError::Unfinished(format!(
                 "History cleanup manifest update failed ({error}); rollback failed: {rollback_error}. Recovery journal was preserved."
-            )),
+            ))),
         };
     }
 
     if let Err(error) = fs::remove_file(&staging_path) {
         // The manifest has committed, but the journal makes this recoverable:
         // the next history operation will remove the staged, unreferenced data.
-        return Err(format!(
+        return Err(HistoryError::Unfinished(format!(
             "History cleanup committed metadata but could not remove staged snapshot: {error}"
-        ));
+        )));
     }
-    fs::remove_file(cleanup_journal_path(root)).map_err(|error| error.to_string())
+    Ok(fs::remove_file(cleanup_journal_path(root))?)
 }
 
 fn cleanup_candidates(
@@ -1335,7 +1415,7 @@ fn cleanup_preview(
 pub fn preview_history_cleanup(
     vault: &Path,
     retention: HistoryRetention,
-) -> Result<HistoryCleanupPreview, String> {
+) -> Result<HistoryCleanupPreview, HistoryError> {
     preview_history_cleanup_for_source(vault, retention, None)
 }
 
@@ -1343,7 +1423,7 @@ pub fn preview_history_cleanup_for_source(
     vault: &Path,
     retention: HistoryRetention,
     source_path: Option<&Path>,
-) -> Result<HistoryCleanupPreview, String> {
+) -> Result<HistoryCleanupPreview, HistoryError> {
     let (_lock, manifest) = open_history(vault)?;
     let source_key = source_path
         .map(|path| source_relative(vault, path))
@@ -1363,7 +1443,7 @@ pub fn preview_history_cleanup_for_source(
 pub fn cleanup_history(
     vault: &Path,
     retention: HistoryRetention,
-) -> Result<HistoryCleanupResult, String> {
+) -> Result<HistoryCleanupResult, HistoryError> {
     cleanup_history_for_source(vault, retention, None)
 }
 
@@ -1371,7 +1451,7 @@ pub fn cleanup_history_for_source(
     vault: &Path,
     retention: HistoryRetention,
     source_path: Option<&Path>,
-) -> Result<HistoryCleanupResult, String> {
+) -> Result<HistoryCleanupResult, HistoryError> {
     let root = history_root(vault);
     let (_lock, mut manifest) = open_history(vault)?;
     let source_key = source_path
@@ -1398,7 +1478,7 @@ pub fn cleanup_history_for_source(
     })
 }
 
-pub fn delete_snapshot(vault: &Path, id: &str) -> Result<(), String> {
+pub fn delete_snapshot(vault: &Path, id: &str) -> Result<(), HistoryError> {
     let root = history_root(vault);
     let (_lock, mut manifest) = open_history(vault)?;
     let snapshot = manifest
@@ -1406,15 +1486,18 @@ pub fn delete_snapshot(vault: &Path, id: &str) -> Result<(), String> {
         .iter()
         .find(|snapshot| snapshot.id == id)
         .cloned()
-        .ok_or_else(|| "History version not found".to_string())?;
+        .ok_or(HistoryError::VersionNotFound("History version not found"))?;
     cleanup_snapshot(&root, &mut manifest, &snapshot)
 }
 
 /// Restore a snapshot as a new file operation. The current version is first
 /// snapshotted too, so users can undo a restore by restoring that newer entry.
-pub fn prepare_snapshot_restore(vault: &Path, id: &str) -> Result<PreparedSnapshotRestore, String> {
+pub fn prepare_snapshot_restore(
+    vault: &Path,
+    id: &str,
+) -> Result<PreparedSnapshotRestore, HistoryError> {
     id.parse::<Ulid>()
-        .map_err(|_| "Invalid snapshot identifier".to_string())?;
+        .map_err(|_| HistoryError::VersionNotFound("Invalid snapshot identifier"))?;
     let (_lock, manifest) = open_history(vault)?;
     prepare_snapshot_restore_from_manifest(vault, id, manifest)
 }
@@ -1422,9 +1505,9 @@ pub fn prepare_snapshot_restore(vault: &Path, id: &str) -> Result<PreparedSnapsh
 pub(crate) fn prepare_snapshot_restore_read_only(
     vault: &Path,
     id: &str,
-) -> Result<PreparedSnapshotRestore, String> {
+) -> Result<PreparedSnapshotRestore, HistoryError> {
     id.parse::<Ulid>()
-        .map_err(|_| "Invalid snapshot identifier".to_string())?;
+        .map_err(|_| HistoryError::VersionNotFound("Invalid snapshot identifier"))?;
     prepare_snapshot_restore_from_manifest(vault, id, manifest_read_only(vault)?)
 }
 
@@ -1432,19 +1515,23 @@ fn prepare_snapshot_restore_from_manifest(
     vault: &Path,
     id: &str,
     manifest: HistoryManifest,
-) -> Result<PreparedSnapshotRestore, String> {
+) -> Result<PreparedSnapshotRestore, HistoryError> {
     let metadata = manifest
         .snapshots
         .into_iter()
         .find(|snapshot| snapshot.id == id)
-        .ok_or_else(|| "Snapshot is not present in the history manifest".to_string())?;
+        .ok_or(HistoryError::VersionNotFound(
+            "Snapshot is not present in the history manifest",
+        ))?;
     if metadata.id != id || !matches!(metadata.version, 1 | 2) {
-        return Err("Invalid snapshot metadata".to_string());
+        return Err(HistoryError::Damaged(
+            "Invalid snapshot metadata".to_string(),
+        ));
     }
     let source = crate::paths::confine_rel(vault, &metadata.source_path)?;
     let file = format!(".amby/{HISTORY_DIR}/{id}.snapshot");
     let path = crate::paths::confine_rel_no_symlinks(vault, &file)?;
-    let bytes = fs::read(path).map_err(|error| error.to_string())?;
+    let bytes = fs::read(path)?;
     validate_snapshot_bytes(&metadata, &bytes)?;
     Ok(PreparedSnapshotRestore {
         path: source,
@@ -1452,46 +1539,157 @@ fn prepare_snapshot_restore_from_manifest(
     })
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Lets a test take the path of a volume without an atomic exchange.
+    static FORCE_RESTORE_COPY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// exFAT and FAT (`msdos`) on macOS cannot exchange directory entries atomically. A restore
+/// can preserve both documents by creating a sibling instead of replacing one.
+pub(crate) fn restore_needs_copy(path: &Path) -> Result<bool, HistoryError> {
+    #[cfg(test)]
+    if FORCE_RESTORE_COPY.with(std::cell::Cell::get) {
+        return Ok(true);
+    }
+    #[cfg(target_os = "macos")]
+    {
+        Ok(crate::atomic_fs::path_lacks_exchange(path))
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = path;
+        Ok(false)
+    }
+}
+
+fn restore_copy(vault: &Path, prepared: &PreparedSnapshotRestore) -> Result<PathBuf, HistoryError> {
+    use crate::atomic_fs::{atomic_write_bytes_new, AtomicCreateError};
+    let path = &prepared.path;
+    let name = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .ok_or_else(|| HistoryError::Refused("Invalid restore filename".into()))?;
+    let mut bytes = std::borrow::Cow::Borrowed(prepared.bytes.as_slice());
+    if path
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("md"))
+    {
+        let text = std::str::from_utf8(&bytes)
+            .map_err(|_| HistoryError::Refused("Invalid Markdown encoding".into()))?;
+        let parsed = frontmatter::parse_markdown(text);
+        if parsed.identity_error.is_some() || parsed.parse_error.is_some() {
+            return Err(HistoryError::Refused(
+                "Unsafe identity in restored copy".into(),
+            ));
+        }
+        if parsed.id.is_some() {
+            let copy = frontmatter::with_replaced_amby_id(text, &Ulid::generate().to_string())
+                .map_err(|_| {
+                    HistoryError::Refused("Cannot give the copy its own identity".into())
+                })?;
+            bytes = std::borrow::Cow::Owned(copy.into_bytes());
+        }
+    }
+    for attempt in 1..=999 {
+        let candidate = path.with_file_name(crate::staging_recovery::copy_name(name, attempt));
+        let relative = crate::durable::relative_string(vault, &candidate, "history copy")?;
+        let destination = crate::durable::guarded_path(vault, &relative, "history copy")?;
+        // Avoid staging a whole version for every occupied name. The
+        // no-replace publication below still handles a concurrent creator.
+        if destination.try_exists()? {
+            continue;
+        }
+        match atomic_write_bytes_new(&destination, &bytes) {
+            Ok(()) => return Ok(destination),
+            Err(AtomicCreateError::AlreadyExists) => continue,
+            Err(AtomicCreateError::Other(error)) => return Err(error.into()),
+        }
+    }
+    Err(HistoryError::Refused(
+        "No free name for the restored copy".into(),
+    ))
+}
+
+/// Puts a prepared version back. The bytes it replaces are the bytes kept in the history: a file
+/// that no longer holds them, or one that appeared where there was none, is left alone and
+/// answered with [`HistoryError::Changed`].
 pub fn commit_snapshot_restore(
     vault: &Path,
     prepared: PreparedSnapshotRestore,
-) -> Result<PathBuf, String> {
-    let _text_write = crate::paths::lock_text_write(vault)?;
-    snapshot_before_write(vault, &prepared.path, &prepared.bytes, RESTORE_REASON)?;
-    frontmatter::atomic_write_bytes(&prepared.path, &prepared.bytes)?;
+) -> Result<PathBuf, HistoryError> {
+    // A caller that has to look at the file under the lock first holds it already.
+    let _text_write = crate::paths::hold_text_write(vault)?;
+    let current = match fs::read(&prepared.path) {
+        Ok(current) => Some(current),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+        Err(error) => return Err(error.into()),
+    };
+    if current.is_some() && restore_needs_copy(&prepared.path)? {
+        // Nothing to put back, so no copy either.
+        if current.as_deref() == Some(prepared.bytes.as_slice()) {
+            return Ok(prepared.path);
+        }
+        return restore_copy(vault, &prepared);
+    }
+    if let Some(current) = current.as_deref().filter(|now| *now != prepared.bytes) {
+        keep_version(
+            vault,
+            &prepared.path,
+            current,
+            RESTORE_REASON,
+            now_ms()?,
+            Ulid::generate(),
+        )?;
+    }
+    write_bytes_over(vault, &prepared.path, current.as_deref(), &prepared.bytes).map_err(
+        |error| match error {
+            ReplaceError::Changed => HistoryError::Changed,
+            ReplaceError::Failed(error) => error.into(),
+        },
+    )?;
     Ok(prepared.path)
 }
 
 #[cfg(test)]
-pub fn restore_snapshot(vault: &Path, id: &str) -> Result<PathBuf, String> {
+pub fn restore_snapshot(vault: &Path, id: &str) -> Result<PathBuf, HistoryError> {
     let prepared = prepare_snapshot_restore(vault, id)?;
     commit_snapshot_restore(vault, prepared)
 }
 
 /// Load a UTF-8 snapshot for the history comparison UI. Binary snapshots stay
 /// preserved byte-for-byte on disk, but are intentionally not rendered as text.
-pub fn read_snapshot_text(vault: &Path, id: &str) -> Result<SnapshotText, String> {
+pub fn read_snapshot_text(vault: &Path, id: &str) -> Result<SnapshotText, HistoryError> {
     id.parse::<Ulid>()
-        .map_err(|_| "Invalid snapshot identifier".to_string())?;
+        .map_err(|_| HistoryError::VersionNotFound("Invalid snapshot identifier"))?;
     let root = history_root(vault);
     let (_lock, manifest) = open_history(vault)?;
     let metadata = manifest
         .snapshots
         .into_iter()
         .find(|snapshot| snapshot.id == id)
-        .ok_or_else(|| "Snapshot is not present in the history manifest".to_string())?;
+        .ok_or(HistoryError::VersionNotFound(
+            "Snapshot is not present in the history manifest",
+        ))?;
     if metadata.id != id || !matches!(metadata.version, 1 | 2) {
-        return Err("Invalid snapshot metadata".to_string());
+        return Err(HistoryError::Damaged(
+            "Invalid snapshot metadata".to_string(),
+        ));
     }
-    let bytes = fs::read(snapshot_data_path(&root, id)).map_err(|error| error.to_string())?;
+    let bytes = fs::read(snapshot_data_path(&root, id))?;
     validate_snapshot_bytes(&metadata, &bytes)?;
-    let content = String::from_utf8(bytes)
-        .map_err(|_| "This historical version is not UTF-8 text".to_string())?;
+    let content = String::from_utf8(bytes).map_err(|_| {
+        HistoryError::Refused("This historical version is not UTF-8 text".to_string())
+    })?;
     Ok(SnapshotText {
         source_path: metadata.source_path,
         content,
     })
 }
+
+#[cfg(test)]
+#[path = "history_restore_tests.rs"]
+mod restore_tests;
 
 #[cfg(test)]
 #[path = "history_batch_tests.rs"]
@@ -2149,7 +2347,7 @@ mod tests {
         fs::rename(&old, &new).unwrap();
 
         let moved = move_snapshot_sources(&vault, &[change(&vault, "Ideas.md", "Ideas 2026.md")]);
-        assert_eq!(moved, Ok(1));
+        assert_eq!(moved.unwrap(), 1);
         assert_eq!(list_snapshots(&vault, &new).unwrap().len(), 1);
         fs::write(&old, "a new note").unwrap();
         assert!(list_snapshots(&vault, &old).unwrap().is_empty());
@@ -2184,8 +2382,8 @@ mod tests {
     fn moving_sources_writes_nothing_when_there_is_no_history() {
         let vault = temp_vault().canonicalize().unwrap();
         assert_eq!(
-            move_snapshot_sources(&vault, &[change(&vault, "A.md", "B.md")]),
-            Ok(0)
+            move_snapshot_sources(&vault, &[change(&vault, "A.md", "B.md")]).unwrap(),
+            0
         );
         assert!(!history_root(&vault).exists());
         fs::remove_dir_all(vault).unwrap();

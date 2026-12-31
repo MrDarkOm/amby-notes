@@ -6,7 +6,7 @@ import { Lock, LockOpen, Redo2, Settings2, Undo2 } from "lucide-react"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { ToolbarButton } from "../common/toolbar-button"
 
-export interface PageBarLock {
+interface PageBarLock {
   locked: boolean
   onToggle: () => void
   /** What the button says it will do. */
@@ -16,7 +16,7 @@ export interface PageBarLock {
   asToggle?: boolean
 }
 
-export interface PageBarSettings {
+interface PageBarSettings {
   title: string
   /** A popover of settings; without it the button calls `onClick`. */
   content?: React.ReactNode
@@ -204,7 +204,7 @@ export function PageFloatingBar({
       className="pointer-events-none absolute bottom-3 right-3 z-10 select-none max-w-[calc(100%-1.5rem)]"
     >
       {peek}
-      <div className="pointer-events-auto relative z-10 flex items-center gap-0.5 rounded-xl border border-line/80 bg-surface-raised/90 p-1 shadow-2 backdrop-blur-md">
+      <div className="pointer-events-auto relative z-10 flex items-center gap-0.5 rounded-xl border border-line/80 bg-surface p-1 shadow-2 backdrop-blur-md">
         {sections.map((section, index) => (
           <React.Fragment key={index}>
             {index > 0 ? SEPARATOR : null}

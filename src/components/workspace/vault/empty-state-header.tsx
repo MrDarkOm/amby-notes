@@ -62,7 +62,7 @@ export function EmptyStateHeader() {
   return (
     <header
       data-glass-frame=""
-      className="relative z-dropdown flex h-10 shrink-0 select-none items-stretch bg-surface"
+      className="amby-startup-header relative z-dropdown flex h-10 shrink-0 select-none items-stretch bg-surface"
     >
       {/* macOS traffic-light spacer */}
       {isMac && <div className="w-20 shrink-0" onMouseDown={handleMouseDown} />}

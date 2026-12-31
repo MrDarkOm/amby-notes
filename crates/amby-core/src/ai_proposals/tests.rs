@@ -1086,3 +1086,23 @@ fn a_proposal_with_an_unknown_option_is_refused_and_a_name_is_stored_canonically
     assert_eq!(refused, "unknownOption");
     fs::remove_dir_all(t.root).unwrap();
 }
+
+#[test]
+fn an_undo_does_not_replace_a_save_made_while_it_ran() {
+    let root = vault("prop-undo-race");
+    let note = root.join("chosen/a.md");
+    let proposal = propose(
+        &root,
+        &scope(),
+        None,
+        replace("chosen/a.md", "old line", "new line"),
+    )
+    .unwrap();
+    let applied = apply(&root, &scope(), &proposal).unwrap();
+    let other = note.clone();
+    crate::atomic_fs::before_replacing(&note, move || fs::write(other, "outside\n").unwrap());
+    let result = undo(&root, &scope(), &applied);
+    assert_eq!(fs::read_to_string(&note).unwrap(), "outside\n");
+    assert_eq!(result.unwrap_err(), "changedSince");
+    fs::remove_dir_all(root).unwrap();
+}

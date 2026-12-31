@@ -1,5 +1,6 @@
 "use client"
 
+import { AnchoredPanel } from "@/components/ui/fitted-panel"
 import { Button } from "@/components/ui/button"
 import { IconButton } from "@/components/ui/icon-button"
 import * as React from "react"
@@ -21,6 +22,7 @@ import {
   MessageSquare,
   Palette,
   Pilcrow,
+  Puzzle,
   Quote,
   Sparkles,
   Strikethrough,
@@ -33,8 +35,10 @@ import { wrapSelectionInCallout } from "./block-insert-items"
 import { aiChat, aiErrorMessage } from "@/lib/ai"
 import { activeModel, loadSettings, resolveAiConfig } from "../app-config"
 import { isEnterKey } from "@/lib/keyboard"
+import { usePluginSelectionMenu } from "../plugins/plugin-menus"
+import { captureTiptapTarget } from "./insert-target"
 
-type Panel = "heading" | "color" | "list" | "tag" | "link" | "wikilink" | "ai" | null
+type Panel = "heading" | "color" | "list" | "tag" | "link" | "wikilink" | "ai" | "plugins" | null
 
 interface AiAction {
   id: string
@@ -77,6 +81,7 @@ const AI_ACTIONS: AiAction[] = [
 
 interface BubbleToolbarProps {
   editor: Editor
+  noteId?: string
   /** The left and right edge of the selection the toolbar belongs to. */
   left: number
   right: number
@@ -130,6 +135,7 @@ const HEADINGS: Array<{
 
 export function BubbleToolbar({
   editor,
+  noteId,
   left,
   right,
   top,
@@ -170,6 +176,15 @@ export function BubbleToolbar({
     },
     [],
   )
+
+  const pluginItems = usePluginSelectionMenu()
+  function runPluginItem(item: (typeof pluginItems)[number]) {
+    const { from, to } = editor.state.selection
+    const target = noteId ? captureTiptapTarget(editor, noteId) : null
+    if (!target) return
+    closePanel()
+    item.run(editor.state.doc.textBetween(from, to, "\n"), target)
+  }
 
   async function runAiAction(action: AiAction) {
     if (aiBusy) return
@@ -346,12 +361,15 @@ export function BubbleToolbar({
     if (e.key === "Escape") closePanel()
   }
 
-  // It starts at the left edge of the selection; where that would run it out of the window it
-  // ends at the right edge of the selection instead.
-  const overflows = left + measuredWidth > window.innerWidth - 8
+  // It starts at the left edge of the selection; where that would run it out of the window or
+  // under the icon rail on the right, which lies above it, it ends at the right edge of the
+  // selection instead.
+  const rail = document.querySelector('[data-activity-bar="right"]')?.getBoundingClientRect()
+  const limit = Math.min(window.innerWidth, rail?.width ? rail.left : window.innerWidth) - 8
+  const overflows = left + measuredWidth > limit
   const resolvedLeft = Math.max(
     8,
-    Math.min(overflows ? right - measuredWidth : left, window.innerWidth - measuredWidth - 8),
+    Math.min(overflows ? right - measuredWidth : left, limit - measuredWidth),
   )
 
   return (
@@ -472,9 +490,23 @@ export function BubbleToolbar({
       >
         <Sparkles className="size-3.5 text-accent" />
       </ToolbarButton>
+      {noteId && pluginItems.length > 0 && (
+        <ToolbarButton
+          title={t("settings.tabs.plugins")}
+          active={panel === "plugins"}
+          onClick={() => openPanel("plugins")}
+        >
+          <Puzzle className="size-3.5" />
+        </ToolbarButton>
+      )}
 
       {panel && (
-        <div className="absolute left-0 top-[calc(100%+6px)] rounded-md border border-line bg-surface-overlay p-1 shadow-4">
+        <AnchoredPanel
+          gap={6}
+          // The buttons of these two are the last ones of the toolbar.
+          align={panel === "plugins" || panel === "ai" ? "end" : "start"}
+          className="absolute w-max rounded-md border border-line bg-surface-overlay p-1 shadow-4"
+        >
           {/* ── Heading picker ─────────────────────────────────────────────── */}
           {panel === "heading" && (
             <div className="grid grid-cols-3 gap-1">
@@ -621,7 +653,7 @@ export function BubbleToolbar({
                   key={action.id}
                   type="button"
                   disabled={aiBusy}
-                  className="gap-2 rounded px-2 py-1.5 text-ui text-fg disabled:opacity-50 h-auto min-w-0 shrink text-left whitespace-normal font-normal"
+                  className="justify-start gap-2 rounded px-2 py-1.5 text-ui text-fg disabled:opacity-50 h-auto min-w-0 shrink text-left whitespace-normal font-normal"
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => void runAiAction(action)}
                 >
@@ -636,6 +668,28 @@ export function BubbleToolbar({
                 </div>
               )}
               {aiError && <div className="px-2 py-1.5 text-2xs text-danger">{aiError}</div>}
+            </div>
+          )}
+
+          {/* ── Plugin items ────────────────────────────────────────────────── */}
+          {panel === "plugins" && (
+            <div className="flex max-h-64 w-52 flex-col gap-0.5 overflow-y-auto p-0.5">
+              {pluginItems.map((item) => (
+                <Button
+                  variant="toolbar"
+                  size={null}
+                  key={item.key}
+                  type="button"
+                  className="justify-start gap-2 rounded px-2 py-1.5 text-ui text-fg h-auto min-w-0 shrink text-left whitespace-normal font-normal"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => runPluginItem(item)}
+                >
+                  <span aria-hidden className="size-3.5 shrink-0">
+                    <item.icon className="size-3.5 text-fg-muted" />
+                  </span>
+                  <span className="min-w-0 wrap-anywhere">{item.title}</span>
+                </Button>
+              ))}
             </div>
           )}
 
@@ -658,7 +712,7 @@ export function BubbleToolbar({
               <span className="text-3xs text-fg-muted">]]</span>
             </div>
           )}
-        </div>
+        </AnchoredPanel>
       )}
     </div>
   )

@@ -2,7 +2,7 @@ import { Mark, mergeAttributes } from "@tiptap/core"
 
 import { HEX_RE, parseSafeStyle, styleAttrsToCss } from "../constants"
 
-export interface AmbyTextStyleAttrs {
+interface AmbyTextStyleAttrs {
   color: string | null
   backgroundColor: string | null
 }

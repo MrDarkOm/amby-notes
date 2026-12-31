@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest"
 import "@/lib/i18n"
 import i18n from "@/lib/i18n"
+import { ExternalOpenError } from "@/lib/storage/external-error"
 import { isKnownDebugEvent } from "@/lib/debug/event-codes"
 import { useAppNoticesStore } from "../notices/use-app-notices-store"
 
@@ -119,7 +120,9 @@ describe("a file card", () => {
 
 describe("a refusal", () => {
   it("is explained in words in the centre, as a warning that does not shout, not as a code or a path", async () => {
-    calls.openAttachment.mockRejectedValue(new Error("AttachmentTypeNotAllowed"))
+    calls.openAttachment.mockRejectedValue(
+      new ExternalOpenError("AttachmentTypeNotAllowed", "/vault/tool.command"),
+    )
     await openAttachmentWithSystem("/vault/Note.md", "assets/tool.command")
     const { notices } = useAppNoticesStore.getState()
     expect(notices).toHaveLength(1)
@@ -130,20 +133,26 @@ describe("a refusal", () => {
   })
 
   it("covers every code the backend can answer with", () => {
-    const texts = [
+    const codes = [
       "AttachmentNotFound",
       "AttachmentOutsideAssets",
       "AttachmentTypeNotAllowed",
       "AddressNotAllowed",
       "OpenFailed",
-      "something else",
-    ].map((code) => openErrorMessage(new Error(`x ${code}`)))
-    expect(new Set(texts).size).toBe(texts.length - 1)
+    ] as const
+    const texts = codes.map((code) => openErrorMessage(new ExternalOpenError(code)))
+    expect(new Set(texts).size).toBe(texts.length)
     for (const text of texts) expect(text).not.toMatch(/Attachment|Address|OpenFailed/u)
   })
 
+  it("is told by its code, never by words in a message, which may carry the name of a file", () => {
+    const general = openErrorMessage(new ExternalOpenError("OpenFailed"))
+    expect(openErrorMessage(new Error("cannot open PageTimeout.pdf"))).toBe(general)
+    expect(openErrorMessage(new ExternalOpenError("OpenFailed", "PageTimeout.pdf"))).toBe(general)
+  })
+
   it("is reported for a web address too, and never rejects", async () => {
-    calls.openWebAddress.mockRejectedValue(new Error("AddressNotAllowed"))
+    calls.openWebAddress.mockRejectedValue(new ExternalOpenError("AddressNotAllowed"))
     await expect(openWebAddressInBrowser("javascript:alert(1)")).resolves.toBeUndefined()
     expect(useAppNoticesStore.getState().notices).toHaveLength(1)
   })

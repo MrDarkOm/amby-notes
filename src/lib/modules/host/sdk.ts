@@ -7,6 +7,18 @@ import type { EditorFrameProps, NoteTrailProps, PageFocusTabs } from "./editor-t
 import type { ActionDef, PanelDef, PanelId, PanelRenderProps } from "./panel-types"
 import type { Tab, TabKind, TabTarget } from "./tab-types"
 import type { ModuleManifest, ModulePermission } from "../types"
+import type { PluginAiApi } from "./plugin-ai"
+import type { PluginCommand } from "./plugin-commands"
+import type { PluginEditorApi } from "./editor-targets"
+import type { PluginEventMap, PluginEventName } from "./plugin-events"
+import type { PluginMenuItem } from "./plugin-menus"
+import type { PluginNetworkApi } from "./plugin-network"
+import type { PluginAttachmentsApi, PluginNotesApi } from "./plugin-notes"
+import type { PluginPackageApi } from "./plugin-package"
+import type { PluginSecretsApi } from "./plugin-secrets"
+import type { PluginPanel, PluginTab, PluginTabOpenOptions } from "./plugin-surfaces"
+import type { PluginSettingField, PluginSettingsApi } from "./plugin-settings"
+import { PluginApiError } from "./plugin-error"
 
 export const AMBY_SDK_VERSION = "0.1.0"
 
@@ -16,12 +28,15 @@ export interface ModuleHostContext {
   isSafeMode: boolean
 }
 
-export class SecurityPermissionError extends Error {
+export class SecurityPermissionError extends PluginApiError {
   constructor(
     public readonly permission: ModulePermission,
     public readonly moduleId: string,
   ) {
-    super(`Permission denied: Module "${moduleId}" does not have "${permission}" permission.`)
+    super(
+      "permissionDenied",
+      `Permission denied: Module "${moduleId}" does not have "${permission}" permission.`,
+    )
     this.name = "SecurityPermissionError"
   }
 }
@@ -125,7 +140,8 @@ export interface CreateSectionOption {
   hint?: string
   /** When matching a key in `dropdownGroups`, this option collapses into that dropdown tile. */
   group?: string
-  onSelect: () => void
+  /** `ctx` opens a panel or a tab, for a choice the plugin carries out there. */
+  onSelect: (ctx?: EmptyTabActionContext) => void
 }
 
 export interface CreateSectionDropdownGroup {
@@ -244,20 +260,89 @@ export interface EditorExtensionContribution {
   subscribe?: (listener: () => void) => () => void
 }
 
+// ── Document editor contributions ─────────────────────────────────────────────
+
+/** Document layers whose editor is contributed by a module. */
+export type DocumentEditorLayer = "canvas" | "sketch"
+
+/**
+ * The host owns the file: it loads `value`, saves what `onChange` publishes, and keeps recovery
+ * drafts and conflicts. The editor only draws and edits.
+ */
+export interface DocumentEditorProps {
+  value: string
+  onChange: (value: string) => void
+  /** Call at the first keystroke or stroke, before a delayed `onChange`. */
+  onLocalEdit?: () => void
+  vault: string | null
+  notePath?: string
+  isLocked?: boolean
+  onToggleLock?: () => void
+  onOpenNote?: (file: string) => void
+  treeItems?: TreeItem[]
+}
+
+export interface DocumentEditorContribution {
+  /** A layer accepts an editor only from the module that owns its file format. */
+  layer: DocumentEditorLayer
+  /** Called when the first document of this layer is shown, never on activation. */
+  load: () => Promise<{ default: React.ComponentType<DocumentEditorProps> }>
+}
+
+// ── System dictation ──────────────────────────────────────────────────────────
+
+export interface PluginDictationApi {
+  /** Whether this system has dictation Amby can start (macOS). */
+  isAvailable: () => boolean
+  /** Starts the system's dictation into the focused field. Amby receives no audio. */
+  start: () => Promise<"started" | "unsupported" | "failed">
+}
+
 // ── Workspace event contributions ──────────────────────────────────────────────
 
 export type PathsMovedListener = (vault: string, changes: PathChange[]) => void
 
 // ── Extension API ──────────────────────────────────────────────────────────────
 
+export type PluginCapability =
+  | "commands"
+  | "editor"
+  | "settings"
+  | "ai"
+  | "dictation"
+  | "network"
+  | "secrets"
+  | "panels"
+  | "tabs"
+  | "menus"
+  | "events"
+  | "package"
+  | "notes"
+  | "attachments"
+
+export interface PluginWriteOptions {
+  /**
+   * The revision (`getFileRevision`) the new contents were made from. When the file has another one
+   * by now, nothing is written and the promise rejects with an error named `FileRevisionConflictError`.
+   */
+  expectedRevision?: string
+}
+
 export interface ExtensionApi {
   context: ModuleHostContext
+  /** @deprecated Permissions are not checked: always true. */
   hasPermission: (permission: ModulePermission) => boolean
+  /** @deprecated Permissions are not checked: does nothing. */
   requirePermission: (permission: ModulePermission) => void
+  /** Whether a capability works in this version and on this system. */
+  supports: (capability: PluginCapability) => boolean
 
-  // Vault file operations (confined to current vault, guarded by vault.read / vault.write)
+  // Vault file operations (confined to the current vault)
   readFile: (relPath: string) => Promise<string>
-  writeFile: (relPath: string, contents: string) => Promise<void>
+  /** The revision of a file; an empty string when there is no file. Take it before `readFile`. */
+  getFileRevision: (relPath: string) => Promise<string>
+  /** Writes the file and resolves to its new revision. */
+  writeFile: (relPath: string, contents: string, options?: PluginWriteOptions) => Promise<string>
 
   // Plugin-scoped localization resources (registered under namespace `context.moduleId`)
   i18n: {
@@ -270,12 +355,19 @@ export interface ExtensionApi {
   }
   panels: {
     register: (panel: PanelDef) => () => void
+    /** A panel of the plugin's own, with a button on the dock. */
+    registerPanel: (panel: PluginPanel) => () => void
+    /** Shows a panel made with `registerPanel`. */
+    open: (id: string) => void
     registerFilesView: (view: FilesPanelViewContribution) => () => void
     registerCreateSection: (section: CreateSectionProvider) => () => void
     registerEmptyTabSection: (section: EmptyTabSection) => () => void
   }
   commands: {
+    /** A button on the dock. */
     register: (action: ActionDef) => () => void
+    /** A command found in search and Settings → Shortcuts, with an optional shortcut. */
+    registerCommand: (command: PluginCommand) => () => void
   }
   tasks: {
     register: (task: BackgroundTaskHandle) => () => void
@@ -286,9 +378,46 @@ export interface ExtensionApi {
   tabKinds: {
     register: (contribution: TabKindContribution) => () => void
   }
+  /** Tabs of the plugin's own. */
+  tabs: {
+    register: (tab: PluginTab) => () => void
+    open: (id: string, options?: PluginTabOpenOptions) => void
+  }
+  /** Items in the menu of a note and over selected text. */
+  menus: {
+    register: (item: PluginMenuItem) => () => void
+  }
+  /** What has happened in the workspace; a listener cannot delay or stop it. */
+  events: {
+    on: <Name extends PluginEventName>(
+      name: Name,
+      listener: (event: PluginEventMap[Name]) => void | Promise<void>,
+    ) => () => void
+  }
   editorExtensions: {
     register: (contribution: EditorExtensionContribution) => () => void
   }
+  documentEditors: {
+    register: (contribution: DocumentEditorContribution) => () => void
+  }
+  /** Text at the cursor of the open note. */
+  editor: PluginEditorApi
+  /** The plugin's own settings, per vault or per device. */
+  settings: PluginSettingsApi
+  /** Web requests to any address, made by the app. */
+  network: PluginNetworkApi
+  /** Keys and tokens in the key store of the system. */
+  secrets: PluginSecretsApi
+  /** Notes of the vault: read, create and change their text. */
+  notes: PluginNotesApi
+  /** Images and other files next to notes. */
+  attachments: PluginAttachmentsApi
+  /** Files of the plugin's own package, loaded when they are needed. */
+  package: PluginPackageApi
+  /** The person's own AI models. Keys and endpoints stay in the host. */
+  ai: PluginAiApi
+  /** The system's dictation. */
+  dictation: PluginDictationApi
   workspaceEvents: {
     onPathsMoved: (listener: PathsMovedListener) => () => void
   }
@@ -303,6 +432,8 @@ export interface ModuleDefinition {
   dispose?: () => void | Promise<void>
   /** Optional settings component contributed by a plugin, rendered in Settings → Plugins. */
   settings?: React.ComponentType
+  /** Settings that Amby draws and saves itself, shown above `settings`. */
+  settingFields?: readonly PluginSettingField[]
   /** Optional language → bundle map used when rendering `settings` outside an active workspace. */
   resources?: Readonly<Record<string, Record<string, unknown>>>
 }

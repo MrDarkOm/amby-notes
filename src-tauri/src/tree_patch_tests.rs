@@ -129,7 +129,12 @@ fn activate(root: &Path) -> VaultContext {
 
 fn loaded_tree(context: &VaultContext) -> Vec<TreeItem> {
     context
-        .with_active(|active| active.refresh().map(|loaded| loaded.tree))
+        .with_active(|active| {
+            active
+                .refresh()
+                .map(|loaded| loaded.tree)
+                .map_err(String::from)
+        })
         .unwrap()
 }
 
@@ -468,7 +473,10 @@ fn disabled_supernotes_refuse_note_targets_and_preserve_existing_bundles() {
         for parent in ["Projects/Alpha.md", "Bundle/Bundle.md"] {
             let error =
                 create_note_inner(context, &watcher, vault.string(parent), "Child".into()).err();
-            assert_eq!(error.as_deref(), Some("moduleDisabled"));
+            assert_eq!(
+                error.as_ref().map(|error| error.detail.as_str()),
+                Some("moduleDisabled")
+            );
             let error = move_item_inner(
                 context,
                 &DatabaseRuntimeState::default(),
@@ -478,7 +486,10 @@ fn disabled_supernotes_refuse_note_targets_and_preserve_existing_bundles() {
                 vault.string(parent),
             )
             .err();
-            assert_eq!(error.as_deref(), Some("moduleDisabled"));
+            assert_eq!(
+                error.as_ref().map(|error| error.detail.as_str()),
+                Some("moduleDisabled")
+            );
         }
         assert!(vault.path("Projects/Alpha.md").is_file());
         assert!(!vault.path("Projects/Alpha").exists());
@@ -515,7 +526,11 @@ fn disabled_supernotes_never_widen_file_mutations_to_bundle_folders() {
             "Changed".into(),
         )
         .err();
-        assert_eq!(error.as_deref(), Some("moduleDisabled"), "rename {file}");
+        assert_eq!(
+            error.as_ref().map(|error| error.detail.as_str()),
+            Some("moduleDisabled"),
+            "rename {file}"
+        );
         let error = move_item_inner(
             &context,
             &runtime,
@@ -525,7 +540,11 @@ fn disabled_supernotes_never_widen_file_mutations_to_bundle_folders() {
             vault.string("Folder"),
         )
         .err();
-        assert_eq!(error.as_deref(), Some("moduleDisabled"), "move {file}");
+        assert_eq!(
+            error.as_ref().map(|error| error.detail.as_str()),
+            Some("moduleDisabled"),
+            "move {file}"
+        );
         assert!(vault.path(file).is_file());
     }
     assert!(vault.path("Bundle/Child.md").is_file());
@@ -800,7 +819,7 @@ fn disabled_supernote_folder_rename_rejects_a_symlinked_main_document() {
     .unwrap();
     let error = crate::commands::mutations::rename_operation_path(&vault.0, &vault.path("Linked"))
         .unwrap_err();
-    assert!(error.contains("symbolic link"));
+    assert!(error.detail.contains("symbolic link"));
     let context = activate(&vault.0);
     let error = rename_item_inner(
         &context,
@@ -812,7 +831,7 @@ fn disabled_supernote_folder_rename_rejects_a_symlinked_main_document() {
     )
     .err()
     .unwrap();
-    assert!(error.contains("symbolic link"));
+    assert!(error.detail.contains("symbolic link"));
     assert!(vault.path("Projects/Alpha.md").is_file());
     assert!(vault.path("Linked/Linked.md").is_symlink());
 }
@@ -1163,6 +1182,7 @@ fn an_empty_patch_for_nothing_touched_is_a_reload_not_a_no_change() {
     let patch = context
         .with_active(|active| {
             crate::vault::tree_patch::patch_for_paths(&active.connection, &vault.0, &[])
+                .map_err(|error| error.to_string())
         })
         .unwrap();
     assert!(
@@ -1258,7 +1278,7 @@ fn assert_external_change_equals_full(vault: &Vault, change: impl FnOnce(&Vault)
 
     let changed = change(vault).into_iter().collect::<HashSet<_>>();
     let refresh = context
-        .with_active(|active| active.refresh_paths(changed.clone()))
+        .with_active(|active| active.refresh_paths(changed.clone()).map_err(String::from))
         .unwrap()
         .expect("a few changed paths must be refreshed by path");
     apply(&mut tree, &vault.0, &refresh.patch);
@@ -1376,7 +1396,9 @@ fn deleting_a_note_whose_id_duplicates_wait_for_needs_the_full_scan() {
     fs::remove_file(vault.path("Projects/Conflicted.md")).unwrap();
     let refresh = context
         .with_active(|active| {
-            active.refresh_paths(HashSet::from([vault.path("Projects/Conflicted.md")]))
+            active
+                .refresh_paths(HashSet::from([vault.path("Projects/Conflicted.md")]))
+                .map_err(String::from)
         })
         .unwrap();
     assert!(
@@ -1390,7 +1412,11 @@ fn the_vault_root_event_cannot_be_refreshed_by_path() {
     let vault = fixture();
     let context = activate(&vault.0);
     let refresh = context
-        .with_active(|active| active.refresh_paths(HashSet::from([vault.0.clone()])))
+        .with_active(|active| {
+            active
+                .refresh_paths(HashSet::from([vault.0.clone()]))
+                .map_err(String::from)
+        })
         .unwrap();
     assert!(
         refresh.is_none(),
@@ -1404,18 +1430,22 @@ fn a_path_in_a_hidden_folder_changes_nothing_and_one_outside_the_vault_needs_the
     let context = activate(&vault.0);
     let outside = context
         .with_active(|active| {
-            active.refresh_paths(HashSet::from([PathBuf::from("/elsewhere/x.md")]))
+            active
+                .refresh_paths(HashSet::from([PathBuf::from("/elsewhere/x.md")]))
+                .map_err(String::from)
         })
         .unwrap();
     assert!(outside.is_none());
     let mut tree = loaded_tree(&context);
     let refresh = context
         .with_active(|active| {
-            active.refresh_paths(HashSet::from([
-                vault.path(".amby/notes.db"),
-                vault.path("assets/image.png"),
-                vault.path(".git/config"),
-            ]))
+            active
+                .refresh_paths(HashSet::from([
+                    vault.path(".amby/notes.db"),
+                    vault.path("assets/image.png"),
+                    vault.path(".git/config"),
+                ]))
+                .map_err(String::from)
         })
         .unwrap()
         .expect("ignored paths are still a point refresh");
@@ -1576,7 +1606,10 @@ fn a_move_carries_the_note_history_to_the_new_path() {
 /// A link rewrite that cannot be written puts the file back where it was and changes nothing.
 #[cfg(unix)]
 fn assert_failed_rewrite_is_rolled_back(
-    run: impl FnOnce(&VaultContext, &Vault) -> Result<MutationOutcome, String>,
+    run: impl FnOnce(
+        &VaultContext,
+        &Vault,
+    ) -> Result<MutationOutcome, crate::storage_error::StorageError>,
     word: &str,
 ) {
     use std::os::unix::fs::PermissionsExt;
@@ -1597,8 +1630,8 @@ fn assert_failed_rewrite_is_rolled_back(
     };
     fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).unwrap();
     assert!(
-        error.contains(&format!("{word} was rolled back")),
-        "{error}"
+        error.detail.contains(&format!("{word} was rolled back")),
+        "{error:?}"
     );
     assert!(vault.path("Projects/Alpha.md").exists());
     assert_eq!(

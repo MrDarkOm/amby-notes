@@ -21,6 +21,7 @@ import type {
   LoadVaultResult,
   PathsRefresh,
   NoteReadOutcome,
+  NoteOpenOutcome,
   NoteLayers,
   NoteProperties,
   SearchResult,
@@ -39,6 +40,7 @@ import type { DatabasePort } from "./database-port"
 import type { ProjectPort } from "./project-port"
 import type { NoteModulesPort } from "./note-modules-port"
 import type { UndoPort } from "./undo-port"
+import type { AndroidVaultPort } from "./android-vault-port"
 
 export interface WriteNoteOptions {
   /**
@@ -49,7 +51,13 @@ export interface WriteNoteOptions {
 }
 
 export interface StoragePort
-  extends DatabasePort, ProjectPort, NoteModulesPort, UndoPort, StagingRecoveryPort {
+  extends
+    DatabasePort,
+    ProjectPort,
+    NoteModulesPort,
+    UndoPort,
+    StagingRecoveryPort,
+    AndroidVaultPort {
   // Vault Lifecycle & Index
   openVault(): Promise<string | null>
   startVaultWatcher(vaultPath: string): Promise<void>
@@ -74,9 +82,16 @@ export interface StoragePort
 
   // Notes & Text Files
   readFile(path: string): Promise<string>
+  openNote(vaultPath: string, noteId: string, operationId?: string): Promise<NoteOpenOutcome>
   readNote(vaultPath: string, noteId: string, operationId?: string): Promise<NoteReadOutcome>
   /** Returns the new revision. `expectedRevision` makes the write conditional. */
-  writeFile(path: string, content: string, expectedRevision?: string): Promise<string>
+  /** `overwritesConflict`: the person chose to replace another program's version, which is always kept. */
+  writeFile(
+    path: string,
+    content: string,
+    expectedRevision?: string,
+    overwritesConflict?: boolean,
+  ): Promise<string>
   /** SHA-256 of the raw bytes, or "" when the file does not exist. */
   getFileRevision(path: string): Promise<string>
   writeNote(
@@ -145,10 +160,8 @@ export interface StoragePort
   restoreSnapshot(snapshotId: string): Promise<string>
   deleteSnapshot(snapshotId: string): Promise<void>
   readSnapshotText(snapshotId: string): Promise<SnapshotText>
-  readTrashPreview(trashId: string, relativePath: string): Promise<TrashPreview>
   listTrash(): Promise<TrashEntry[]>
   restoreTrash(trashId: string): Promise<FsMutationResult>
-  purgeTrash(trashId: string): Promise<void>
   /** The files of the archive `.amby/archive/` (К6). */
   listArchive(vaultPath: string): Promise<ArchiveEntry[]>
   readArchivePreview(archiveId: string, relativePath: string): Promise<TrashPreview>

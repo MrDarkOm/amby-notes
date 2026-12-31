@@ -233,7 +233,7 @@ fn write_template(
         }
         Err(error) => {
             env.watcher.cancel_prepared_write(&prepared);
-            Err(Interrupt::Error(error))
+            Err(Interrupt::Error(error.to_string()))
         }
     }
 }
@@ -270,7 +270,7 @@ pub(super) fn write_file_safe(
                     if committed(path, planned_revision) {
                         Ok(())
                     } else {
-                        Err(Interrupt::Error(error))
+                        Err(Interrupt::Error(error.to_string()))
                     }
                 }
             }
@@ -285,21 +285,26 @@ pub(super) fn write_file_safe(
                 return Err(Interrupt::Conflict(actual));
             }
             crate::history::snapshot_before_write(env.vault, path, bytes, history_kind)
-                .map_err(Interrupt::Error)?;
+                .map_err(|error| Interrupt::Error(error.to_string()))?;
             let prepared = env
                 .watcher
                 .prepare_write([(&path, self_write::fingerprint_for_bytes(bytes))]);
-            match frontmatter::atomic_write_bytes(path, bytes) {
+            match crate::atomic_fs::replace_bytes(env.vault, path, &current, bytes) {
                 Ok(()) => {
                     env.watcher.confirm_prepared_write(&prepared);
                     Ok(())
                 }
-                Err(error) => {
+                Err(crate::atomic_fs::ReplaceError::Changed) => {
+                    env.watcher.cancel_prepared_write(&prepared);
+                    let now = fs::read(path).map_err(|e| Interrupt::Error(e.to_string()))?;
+                    Err(Interrupt::Conflict(raw_revision(&now)))
+                }
+                Err(crate::atomic_fs::ReplaceError::Failed(error)) => {
                     env.watcher.cancel_prepared_write(&prepared);
                     if committed(path, planned_revision) {
                         Ok(())
                     } else {
-                        Err(Interrupt::Error(error))
+                        Err(Interrupt::Error(error.to_string()))
                     }
                 }
             }
@@ -488,7 +493,9 @@ fn folder_has_content(folder: &Path) -> Result<bool, ProjectError> {
     for entry in entries {
         let entry = entry.map_err(|error| io_failure("readDirectory", error.to_string()))?;
         let name = entry.file_name().to_string_lossy().into_owned();
-        if !IGNORABLE_FILES.contains(&name.as_str()) {
+        if !IGNORABLE_FILES.contains(&name.as_str())
+            && !crate::vault::scan::is_companion_file(&entry.path())
+        {
             return Ok(true);
         }
     }
@@ -1134,7 +1141,7 @@ pub fn create_story(env: &Env, request: &CreateStoryRequest) -> Result<CreatedSt
             .prepare_write([(&card_path, self_write::fingerprint_for_bytes(&card_bytes))]);
         durable::create_new(&card_path, &card_bytes, LABEL).map_err(|e| {
             env.watcher.cancel_prepared_write(&prepared_card);
-            Interrupt::Error(e)
+            Interrupt::Error(e.to_string())
         })?;
         env.watcher.confirm_prepared_write(&prepared_card);
         checkpoint(Step::CardNoteCreated)?;

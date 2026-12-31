@@ -3,7 +3,11 @@
 //! the detail carries the user's own paths ("Collision notes" is a folder name, not a collision).
 //!
 //! Commands translated so far: `create_note`, `create_folder`, `create_file`, `rename_item`,
-//! `move_item`, `delete_item`, `archive_item`. The rest still send a bare string.
+//! `move_item`, `delete_item`, `archive_item`, opening a vault, reading and searching notes, the AI
+//! chats and consents, the ID migrations, the version history, the properties of notes, the layers
+//! of a note, canvases and sketches, icons and favorites, the
+//! drafts and files a crash left, the archive and the old trash,
+//! importing and exporting files, the settings. The rest still send a bare string.
 
 use serde::Serialize;
 
@@ -12,6 +16,8 @@ use serde::Serialize;
 pub enum StorageErrorCode {
     NotFound,
     AlreadyExists,
+    /// A new property has a name the note has already: nothing was written.
+    PropertyExists,
     PermissionDenied,
     InvalidPath,
     Failed,
@@ -24,9 +30,17 @@ pub enum StorageErrorCode {
     /// An unfinished earlier operation holds this file or database; the vault has to recover it
     /// first. Nothing was changed.
     RecoveryRequired,
+    /// The CLI, an agent or sync works in the vault right now.
+    VaultBusy,
+    /// A note has no `amby-id`: the ID migration runs before the vault is opened.
+    VaultNeedsIds,
+    /// An unfinished operation of the whole vault could not be finished, so the vault stays closed.
+    VaultRecoveryRequired,
     /// The system trash did not take the item: a network folder has none, the item is too large for
     /// it, or it is switched off. Nothing was deleted.
     TrashUnavailable,
+    /// The file changed after it was read: nothing was written.
+    RevisionConflict,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
@@ -57,16 +71,16 @@ impl StorageError {
     }
 }
 
-/// How the delete command begins a refusal of the system trash.
-pub const TRASH_UNAVAILABLE: &str = "trashUnavailable: ";
-
 /// The helpers under the commands still report a sentence. Only the parts of it that Amby wrote
 /// and the OS wrote decide: the numeric OS code at the very end, or a fixed sentence at the very
 /// start. A path in the middle never counts.
 fn classify(message: &str) -> StorageErrorCode {
-    // Said by the delete command itself; whatever the system answered stands after it.
-    if message.starts_with(TRASH_UNAVAILABLE) {
-        return StorageErrorCode::TrashUnavailable;
+    // Said by the lock of the vault and by the recovery that runs before it is opened.
+    if message == "vaultBusy" {
+        return StorageErrorCode::VaultBusy;
+    }
+    if message.starts_with("vaultRecoveryRequired: ") {
+        return StorageErrorCode::VaultRecoveryRequired;
     }
     if let Some(number) = os_error_number(message) {
         match number {
@@ -180,13 +194,11 @@ mod tests {
             ("Invalid item name", StorageErrorCode::InvalidPath),
             ("Something else", StorageErrorCode::Failed),
             ("recoveryRequired", StorageErrorCode::RecoveryRequired),
+            ("vaultBusy", StorageErrorCode::VaultBusy),
+            ("Disk error in /v/vaultBusy", StorageErrorCode::Failed),
             (
-                "trashUnavailable: Could not move /v/a.md (os error 5)",
-                StorageErrorCode::TrashUnavailable,
-            ),
-            (
-                "Disk error in /v/trashUnavailable: /a.md",
-                StorageErrorCode::Failed,
+                "vaultRecoveryRequired: No access (os error 13)",
+                StorageErrorCode::VaultRecoveryRequired,
             ),
             // A folder called like the code decides nothing: only the whole head counts.
             (

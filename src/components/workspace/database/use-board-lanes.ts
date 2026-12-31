@@ -1,6 +1,5 @@
 import * as React from "react"
 import {
-  DatabaseOperationError,
   aggregateDatabase,
   queryDatabase,
   type DatabaseFilterNode,
@@ -12,6 +11,7 @@ import { useDatabaseStore } from "./database-store"
 import { safeOptionColor } from "./value-format"
 import { EMPTY_BOARD_LANE, moveRowToBoardLane } from "./layouts/board-model"
 import { reportOperationError } from "@/lib/operation-errors"
+import { isStaleCursor } from "./is-stale-cursor"
 
 const LANE_PAGE_SIZE = 50
 const MAX_GROUPS = 256
@@ -68,13 +68,6 @@ function withLane(
 }
 
 const message = (error: unknown) => reportOperationError(error)
-
-function isStaleCursor(error: unknown): boolean {
-  return (
-    error instanceof DatabaseOperationError &&
-    (error.code === "staleCursor" || error.reason === "stale_cursor")
-  )
-}
 
 /**
  * Board data that does not depend on which rows happen to be loaded: group
@@ -162,18 +155,32 @@ export function useBoardLanes({
         for (const group of aggregate.groups) nextCounts.set(group.key, group.count)
         const keys = new Set([...options.map((option) => option.optionId), ...nextCounts.keys()])
         if (noValueLane) keys.add(EMPTY_BOARD_LANE)
-        const loaded = await Promise.all(
-          [...keys].map(async (key): Promise<[string, LaneData]> => {
-            if (!nextCounts.get(key))
-              return [key, { rows: [], cursor: null, status: "ready", error: null }]
-            try {
-              const page = await fetchLane(groupPropertyId, generation, key, null)
-              return [
-                key,
-                { rows: page.rows, cursor: page.nextCursor, status: "ready", error: null },
-              ]
-            } catch (failure) {
-              return [key, { rows: [], cursor: null, status: "error", error: message(failure) }]
+        const keyList = [...keys]
+        const loaded: Array<[string, LaneData]> = new Array(keyList.length)
+        const LANE_QUERY_CONCURRENCY = 6
+        let nextIndex = 0
+        const workerCount = Math.min(LANE_QUERY_CONCURRENCY, keyList.length)
+        await Promise.all(
+          Array.from({ length: workerCount }, async () => {
+            while (nextIndex < keyList.length && mine === token.current) {
+              const index = nextIndex++
+              const key = keyList[index]
+              if (!nextCounts.get(key)) {
+                loaded[index] = [key, { rows: [], cursor: null, status: "ready", error: null }]
+                continue
+              }
+              try {
+                const page = await fetchLane(groupPropertyId, generation, key, null)
+                loaded[index] = [
+                  key,
+                  { rows: page.rows, cursor: page.nextCursor, status: "ready", error: null },
+                ]
+              } catch (failure) {
+                loaded[index] = [
+                  key,
+                  { rows: [], cursor: null, status: "error", error: message(failure) },
+                ]
+              }
             }
           }),
         )

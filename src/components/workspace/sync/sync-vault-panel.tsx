@@ -275,10 +275,12 @@ export function SyncVaultPanel({
                 {status.spaceName ?? t("sync.vault.unnamedSpace")}
               </h3>
             </div>
-            {syncControl}
-            <Button type="button" size="sm" disabled={busy} onClick={() => void resumeAfterOff()}>
-              {t("sync.vault.resume")}
-            </Button>
+            <div className="sync-vault-actions">
+              {syncControl}
+              <Button type="button" size="sm" disabled={busy} onClick={() => void resumeAfterOff()}>
+                {t("sync.vault.resume")}
+              </Button>
+            </div>
           </div>
           <p className="text-ui">{t("sync.vault.off")}</p>
           {status.errorCode && (
@@ -303,7 +305,6 @@ export function SyncVaultPanel({
         >
           {t("sync.vault.backupBeforeEnable")}
         </p>
-        <SyncVaultFooter items={[]} backups={backupInfo} />
         <fieldset className="space-y-2">
           <legend className="mb-1 text-xs/[inherit] font-medium">
             {t("sync.vault.spaceLegend")}
@@ -384,6 +385,7 @@ export function SyncVaultPanel({
           )}
           {t(busy ? "sync.vault.working" : "sync.vault.enable")}
         </Button>
+        <SyncVaultFooter items={[]} backups={backupInfo} />
       </section>,
     )
   }

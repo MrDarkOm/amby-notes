@@ -5,7 +5,7 @@ import { importAsset, isTauri, pickAssetFile } from "@/lib/storage"
 import { getAssetContext } from "./asset-resolver"
 import { copyImageToClipboard } from "./image-actions"
 import { updateImageNode } from "./image-edit"
-import { reportImageFailure } from "./image-failure"
+import { clearMediaFailure, reportImageAddFailure, reportImageFailure } from "./image-failure"
 import { saveNoteImage } from "./image-save"
 import type { CropRequest } from "./ImageCropDialog"
 
@@ -24,7 +24,7 @@ export function imageNodeAt(editor: Editor, pos: number): PMNode | null {
 }
 
 /** The element that shows the picture at `pos`. */
-export function shownImageAt(editor: Editor, pos: number): HTMLImageElement | null {
+function shownImageAt(editor: Editor, pos: number): HTMLImageElement | null {
   const dom = editor.view.nodeDOM(pos)
   return dom instanceof HTMLElement ? dom.querySelector("img") : null
 }
@@ -54,7 +54,7 @@ export async function copyImageAt(editor: Editor, pos: number): Promise<boolean>
     await copyImageToClipboard(image)
     return true
   } catch {
-    reportImageFailure()
+    reportImageFailure(getAssetContext(editor)?.noteId)
     return false
   }
 }
@@ -72,10 +72,11 @@ export async function replaceImageAt(editor: Editor, pos: number, src: string): 
   try {
     const picked = await pickAssetFile(true)
     if (!picked) return
+    clearMediaFailure(context.noteId)
     const asset = await importAsset(context.vaultPath, context.notePath, picked)
     if (!asset) throw new Error("The picture was not imported")
     updateImageNode(editor, pos, src, { src: asset.relPath, height: null })
   } catch {
-    reportImageFailure()
+    reportImageAddFailure(context.noteId)
   }
 }

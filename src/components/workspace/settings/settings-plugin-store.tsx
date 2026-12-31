@@ -92,7 +92,7 @@ export function PluginStoreBrowser({
   const selected = visible.find((item) => item.id === selectedId) ?? visible[0] ?? null
 
   return (
-    <div className="grid min-h-0 flex-1 grid-cols-[220px_minmax(0,1fr)]">
+    <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:grid-cols-[220px_minmax(0,1fr)]">
       <aside className="flex min-h-0 flex-col border-r border-line p-2">
         {header}
         <div className="space-y-2 border-b border-line px-1 pb-3">
@@ -288,7 +288,7 @@ function PluginStoreDetailsPane({
   }
 
   return (
-    <div className="space-y-5 px-6 py-5">
+    <div className="space-y-5 px-4 py-5 md:px-6">
       <div className="flex items-start gap-3">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-fg/5 text-fg-muted">
           {item.iconId ? (

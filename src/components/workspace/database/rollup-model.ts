@@ -90,11 +90,6 @@ export function isDraftComplete(draft: RollupDraft): boolean {
   return Boolean(draft.relationId && draft.targetId && draft.aggregation)
 }
 
-/** Whether the result is a share (shown with a percent sign). */
-export function isPercentAggregation(aggregation: string): boolean {
-  return aggregation === "percentChecked"
-}
-
 /** The relation, field and function a Rollup property is configured with. */
 export function rollupDraftOf(configJson: string): RollupDraft {
   try {

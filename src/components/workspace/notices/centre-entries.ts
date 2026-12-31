@@ -8,14 +8,14 @@ import type { AppNotice } from "./use-app-notices-store"
 // What the notification centre says now (docs/notices.md, section 5). "Needs a decision" and "Attention"
 // are not kept anywhere: this derives them from the live causes each time, so a record leaves with its cause.
 
-export type CentreConflict = VaultSyncStatus["conflicts"][number]
+type CentreConflict = VaultSyncStatus["conflicts"][number]
 export type CentreStop = NonNullable<VaultSyncStatus["stop"]>
 
 /** Where a button of a record leads. */
-export type CentreAction =
+type CentreAction =
   { kind: "compare"; conflictId: string } | { kind: "settings" } | { kind: "note"; id: string }
 
-export type CentreKind =
+type CentreKind =
   | "sync-conflict"
   | "sync-stop"
   | "note-card"
@@ -67,6 +67,7 @@ export interface CentreInput {
   tabbedDocIds: string[]
   externalConflicts: Record<string, unknown>
   saveFailed: Record<string, true>
+  layerConflicts: Record<string, unknown>
   /** Kept after the tab of the note is gone, so the record stays until it is closed or a change succeeds. */
   propertyFailed: Record<string, { path: string }>
   draftOffers: Record<string, unknown>
@@ -203,8 +204,9 @@ export function deriveCentre(input: CentreInput): Centre {
     if (doc.externallyArchived) copy(doc, "archived-elsewhere", "decision")
     else if (remoteDeleted) copy(doc, "remote-deleted", "decision")
     else if (doc.externallyDeleted) copy(doc, "external-deleted", "decision")
-    if (input.externalConflicts[doc.id] && !doc.externallyDeleted)
-      copy(doc, "external-change", "decision")
+    // The text or the canvas of the note: one line, the note has a card for each.
+    const conflicted = input.externalConflicts[doc.id] ?? input.layerConflicts[doc.id]
+    if (conflicted && !doc.externallyDeleted) copy(doc, "external-change", "decision")
     if (input.saveFailed[doc.id]) copy(doc, "save-failed", "danger")
     if (input.propertyFailed[doc.id]) copy(doc, "property-failed", "danger")
     if (input.draftOffers[doc.id]) copy(doc, "draft", "decision")

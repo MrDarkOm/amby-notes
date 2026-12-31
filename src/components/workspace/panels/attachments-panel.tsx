@@ -1,5 +1,7 @@
 "use client"
 
+import { isMobileShell } from "@/lib/platform"
+import { PanelEmpty } from "./panel-empty"
 import * as React from "react"
 import {
   ChevronLeft,
@@ -9,6 +11,7 @@ import {
   FileText,
   FileVideo,
   Image as ImageIcon,
+  Paperclip,
 } from "lucide-react"
 import { motion } from "motion/react"
 import { useTranslation } from "react-i18next"
@@ -134,7 +137,18 @@ export function AttachmentsPanel({
   }
 
   function renderItems(items: AttachmentItem[], emptyMessage: string, filesMode = false) {
-    if (!items.length) return renderEmpty(emptyMessage)
+    if (!items.length) {
+      // The phone says what the section is for; a search that found nothing keeps its own words.
+      if (isMobileShell() && !query.trim())
+        return (
+          <PanelEmpty
+            icon={Paperclip}
+            title={t("mobile.empty.attachmentsTitle")}
+            hint={t("mobile.empty.attachmentsHint")}
+          />
+        )
+      return renderEmpty(emptyMessage)
+    }
     return items.map((attachment) => {
       const isImage = filesMode && isImageAttachment(attachment)
       return (

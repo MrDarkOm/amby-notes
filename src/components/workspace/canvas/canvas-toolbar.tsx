@@ -1,5 +1,6 @@
 "use client"
 
+import { PointPanel } from "@/components/ui/fitted-panel"
 import { Button } from "@/components/ui/button"
 import { IconButton } from "@/components/ui/icon-button"
 import * as React from "react"
@@ -23,6 +24,7 @@ import {
   FolderPlus,
   Hand,
   Image as ImageIcon,
+  LayoutTemplate,
   Lock,
   Maximize2,
   Minus,
@@ -36,10 +38,10 @@ import {
   Settings2,
   Shapes,
   StickyNote,
-  Tag,
   Trash2,
   Undo2,
   Unlock,
+  Workflow,
   ZoomIn,
   ZoomOut,
 } from "lucide-react"
@@ -279,7 +281,6 @@ export function MenuItem({
 }
 
 import { ToolbarButton } from "../common/toolbar-button"
-export { ToolbarButton }
 
 export interface CanvasObjectsToolbarProps {
   mode: "select" | "hand"
@@ -293,7 +294,6 @@ export interface CanvasObjectsToolbarProps {
   onAddGroup: () => void
   onOpenTemplates?: (kind: "process" | "topic" | "project") => void
   onOpenMermaid?: () => void
-  onAutoLayout?: () => void
 }
 
 export function CanvasObjectsToolbar({
@@ -306,11 +306,13 @@ export function CanvasObjectsToolbar({
   onAddBrush,
   onAddImage,
   onAddGroup,
+  onOpenTemplates,
+  onOpenMermaid,
 }: CanvasObjectsToolbarProps) {
   const { t } = useTranslation()
 
   return (
-    <div className="absolute bottom-2 left-4 z-10 flex items-center gap-1 rounded-xl border border-line/80 bg-surface-raised/90 p-1 shadow-2 backdrop-blur-md">
+    <div className="absolute bottom-2 left-4 z-10 flex max-w-[calc(100%-18rem)] min-w-18 flex-wrap items-center gap-1 rounded-xl border border-line/80 bg-surface p-1 shadow-2 backdrop-blur-md">
       {/* Group 1: Cursor, Hand, Brush */}
       <ToolbarButton
         title={t("canvas.modeSelect")}
@@ -354,12 +356,44 @@ export function CanvasObjectsToolbar({
       <ToolbarButton title={t("canvas.group")} onClick={onAddGroup}>
         <FolderPlus className="size-3.5" />
       </ToolbarButton>
+
+      {onOpenTemplates || onOpenMermaid ? <div className="mx-1 h-4 w-px bg-line/80" /> : null}
+
+      {/* Group 3: Ready-made sets of objects */}
+      {onOpenTemplates ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <IconButton
+              variant="toolbar"
+              size="icon-compact"
+              type="button"
+              label={t("canvas.templates")}
+              className="rounded-lg text-fg select-none"
+            >
+              <LayoutTemplate className="size-3.5" />
+            </IconButton>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent side="top" align="start" sideOffset={8}>
+            <DropdownMenuItem onSelect={() => onOpenTemplates("process")}>
+              {t("canvas.templateProcess")}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => onOpenTemplates("topic")}>
+              {t("canvas.templateTopicMap")}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => onOpenTemplates("project")}>
+              {t("canvas.templateProject")}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : null}
+      {onOpenMermaid ? (
+        <ToolbarButton title={t("canvas.mermaidTitle")} onClick={onOpenMermaid}>
+          <Workflow className="size-3.5" />
+        </ToolbarButton>
+      ) : null}
     </div>
   )
 }
-
-export type CanvasToolbarProps = CanvasObjectsToolbarProps
-export const CanvasToolbar = CanvasObjectsToolbar
 
 export interface CanvasAreaControlsProps {
   canUndo: boolean
@@ -368,7 +402,6 @@ export interface CanvasAreaControlsProps {
   onRedo: () => void
   onZoomIn: () => void
   onZoomOut: () => void
-  onZoomReset?: () => void
   onFitView: () => void
   isLocked?: boolean
   onToggleLock?: () => void
@@ -378,7 +411,6 @@ export interface CanvasAreaControlsProps {
   onSnapGuidesChange?: (guides: boolean) => void
   bgVariant?: BackgroundVariant | "none"
   onBgVariantChange?: (variant: BackgroundVariant | "none") => void
-  onOpenHelp?: () => void
 }
 
 export function CanvasAreaControls({
@@ -403,7 +435,7 @@ export function CanvasAreaControls({
   return (
     <div className="absolute bottom-3 right-3 z-10 flex items-center select-none">
       {/* Consolidated Area Controls Block */}
-      <div className="flex items-center gap-0.5 rounded-xl border border-line/80 bg-surface-raised/90 p-1 shadow-2 backdrop-blur-md">
+      <div className="flex items-center gap-0.5 rounded-xl border border-line/80 bg-surface p-1 shadow-2 backdrop-blur-md">
         <ToolbarButton title={t("canvas.zoomOut")} onClick={onZoomOut}>
           <ZoomOut className="size-3.5" />
         </ToolbarButton>
@@ -602,9 +634,6 @@ export function CanvasAreaControls({
   )
 }
 
-export type CanvasBottomControlsProps = CanvasAreaControlsProps
-export const CanvasBottomControls = CanvasAreaControls
-
 export interface CanvasSelectionBarProps {
   anchor?: { x: number; y: number; popoverSide: "top" | "bottom" } | null
   selectedNodeCount: number
@@ -629,8 +658,6 @@ export interface CanvasSelectionBarProps {
   onSendToBack: () => void
   onDelete: () => void
   // For edge:
-  edgeId?: string
-  edgeLabel?: string
   edgeArrowMode?: "to" | "both" | "none"
   edgePathStyle?: CanvasEdgePathStyle
   edgeLineStyle?: CanvasEdgeLineStyle
@@ -638,7 +665,6 @@ export interface CanvasSelectionBarProps {
   onSetEdgePathStyle?: (style: CanvasEdgePathStyle) => void
   onSetEdgeLineStyle?: (style: CanvasEdgeLineStyle) => void
   onSetEdgeArrowStyle?: (style: CanvasEdgeArrowStyle) => void
-  onEditEdgeLabel?: () => void
   onCycleArrows?: (mode: "to" | "both" | "none") => void
 }
 
@@ -672,7 +698,6 @@ export function CanvasSelectionBar({
   onSetEdgePathStyle,
   onSetEdgeLineStyle,
   onSetEdgeArrowStyle,
-  onEditEdgeLabel,
   onCycleArrows,
 }: CanvasSelectionBarProps) {
   const { t } = useTranslation()
@@ -685,7 +710,7 @@ export function CanvasSelectionBar({
   return (
     <div
       className={cn(
-        "absolute z-20 flex items-center gap-1.5 rounded-xl border border-line/80 bg-surface-raised/95 p-1.5 shadow-4 backdrop-blur-md",
+        "absolute z-20 flex items-center gap-1.5 rounded-xl border border-line/80 bg-surface p-1.5 shadow-4 backdrop-blur-md",
         !anchor && "bottom-14 left-4",
       )}
       style={anchor ? { left: anchor.x, top: anchor.y, transform: "translateX(-50%)" } : undefined}
@@ -1104,12 +1129,6 @@ export function CanvasSelectionBar({
               </PopoverContent>
             </Popover>
           ) : null}
-
-          {onEditEdgeLabel ? (
-            <ToolbarButton title={t("canvas.editLabel")} onClick={onEditEdgeLabel}>
-              <Tag className="size-3.5" />
-            </ToolbarButton>
-          ) : null}
         </>
       ) : null}
 
@@ -1191,9 +1210,10 @@ export function CanvasContextMenu({
           onClose()
         }}
       />
-      <div
+      <PointPanel
+        x={menu.x}
+        y={menu.y}
         className="fixed z-30 min-w-[216px] overflow-hidden rounded-xl border border-line/80 bg-surface-overlay/95 p-1.5 shadow-4 backdrop-blur-md"
-        style={{ left: menu.x, top: menu.y }}
       >
         {menu.kind === "pane" ? (
           <>
@@ -1428,7 +1448,7 @@ export function CanvasContextMenu({
             </MenuItem>
           </>
         ) : null}
-      </div>
+      </PointPanel>
     </>
   )
 }

@@ -9,7 +9,8 @@ use serde::{Deserialize, Serialize};
 
 use super::discovery::discover_vault;
 use super::format::{parse_manifest, parse_template, PropertyDefinition, PropertyValue};
-use crate::frontmatter::{self, AtomicCreateError};
+use crate::database::mutations::write_new;
+use crate::frontmatter;
 use crate::self_write::{self, SelfWriteTracker};
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq, specta::Type)]
@@ -371,7 +372,7 @@ pub(crate) fn plan_database_row(
             // An empty value has no line, like a cleared cell.
             None | Some((_, None)) => {}
             Some((key, Some(value))) => {
-                match frontmatter::replace_yaml_binding_lossless_typed(&note_content, key, &value) {
+                match frontmatter::replace_yaml_binding_lossless(&note_content, key, &value) {
                     Ok(updated) => note_content = updated,
                     Err(error) if asked => {
                         return Err(Refusal::yaml_binding(
@@ -515,12 +516,12 @@ fn duplicate_database_row_in(
     let content = fs::read_to_string(&source.path)
         .map_err(|error| Refusal::io(error).context("Could not read the row"))?;
     let note_id = ulid::Ulid::generate().to_string();
-    let with_id = frontmatter::replace_yaml_binding_lossless_typed(
+    let with_id = frontmatter::replace_yaml_binding_lossless(
         &content,
         frontmatter::AMBY_ID_FIELD,
         &serde_yaml::Value::String(note_id.clone()),
     )?;
-    let note_content = frontmatter::replace_yaml_binding_lossless_typed(
+    let note_content = frontmatter::replace_yaml_binding_lossless(
         &with_id,
         frontmatter::AMBY_TITLE_FIELD,
         &serde_yaml::Value::String(title.to_owned()),
@@ -564,10 +565,12 @@ pub fn index_created_database_row(
     connection: &rusqlite::Connection,
     vault: &Path,
     created: &CreatedDatabaseRow,
-) -> Result<(), String> {
+) -> Result<(), Refusal> {
     let note_path = Path::new(&created.note_path);
-    let source = fs::read_to_string(note_path).map_err(|error| error.to_string())?;
-    crate::vault_index::index_update_note(connection, vault, note_path, &source)
+    let source = fs::read_to_string(note_path)?;
+    Ok(crate::vault_index::index_update_note(
+        connection, vault, note_path, &source,
+    )?)
 }
 
 fn load_default_template(
@@ -703,17 +706,6 @@ fn unique_row_path(container: &Path, stem: &str) -> Result<std::path::PathBuf, R
         FailureReason::Failed,
         "Could not find an available filename for the database row",
     ))
-}
-
-fn write_new(path: &Path, bytes: &[u8]) -> Result<(), Refusal> {
-    match frontmatter::atomic_write_bytes_new(path, bytes) {
-        Ok(()) => Ok(()),
-        Err(AtomicCreateError::AlreadyExists) => Err(Refusal::new(
-            FailureReason::NameTaken,
-            format!("File already exists: {}", path.display()),
-        )),
-        Err(AtomicCreateError::Other(error)) => Err(Refusal::storage(error)),
-    }
 }
 
 #[cfg(test)]

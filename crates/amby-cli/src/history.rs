@@ -106,6 +106,18 @@ fn restore(
     let shown_path = stdout_field(result["path"].as_str().unwrap_or(path));
     let changed = result["changed"].as_bool().unwrap_or(false);
     let text = match (options.dry_run, changed, ru) {
+        (true, true, false) if result["asCopy"] == true => {
+            format!("Would restore {id} as a separate copy beside {shown_path}\n")
+        }
+        (true, true, true) if result["asCopy"] == true => {
+            format!("Версия {id} будет восстановлена отдельной копией рядом с {shown_path}\n")
+        }
+        (false, true, false) if result["asCopy"] == true => {
+            format!("Restored {id} as a separate copy at {shown_path}\n")
+        }
+        (false, true, true) if result["asCopy"] == true => {
+            format!("Версия {id} восстановлена отдельной копией в {shown_path}\n")
+        }
         (true, true, false) => format!("Would restore {id} to {shown_path}\n"),
         (true, true, true) => format!("Будет восстановлена версия {id} в {shown_path}\n"),
         (_, false, false) => format!("Already matches {id}: {shown_path}\n"),

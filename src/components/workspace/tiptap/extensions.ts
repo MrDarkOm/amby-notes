@@ -7,6 +7,7 @@ import { TagsWikilinks, type TagsWikilinksCallbacks } from "./tags-wikilinks"
 import { SlashMenu } from "./slash-menu"
 import { InlineSuggest } from "./inline-suggest"
 import { FindInNote } from "./find-in-note"
+import { SectionFold } from "./section-fold"
 import { InlineMathView } from "./math-inline"
 import { FootnoteTyping } from "./footnote-nodes"
 import { IndentShortcut } from "./indent-shortcut"
@@ -50,6 +51,7 @@ export function buildExtensions({ placeholder, callbacks }: BuildExtensionsOptio
     SlashMenu,
     InlineSuggest,
     FindInNote,
+    SectionFold,
     IndentShortcut,
     LineAfterBlock,
     EmptyLineHint,

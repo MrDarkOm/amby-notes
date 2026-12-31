@@ -2,12 +2,29 @@ import type { NoteProperties } from "@/lib/storage"
 import { errorType, logger } from "@/lib/logger"
 import { roundTripCheck } from "../tiptap/markdown"
 
-export type MarkdownCompatibilityReason =
-  "round_trip_mismatch" | "mixed_line_endings" | "inspection_failed"
+type MarkdownCompatibilityReason =
+  "round_trip_mismatch" | "mixed_line_endings" | "inspection_failed" | "too_large_for_phone"
 
 export interface MarkdownCompatibility {
   ok: boolean
   reason?: MarkdownCompatibilityReason
+}
+
+/**
+ * The visual editor builds every paragraph of a note. About 65,000 lines (5 MB) took all the memory
+ * of a phone with 2.5 GB, and the note was opened again at every start; 28,000 lines (2 MB) opened
+ * in 5 s. Source draws only what is on the screen.
+ */
+const PHONE_MAX_CHARS = 1_500_000
+const PHONE_MAX_LINES = 40_000
+
+export function tooLargeForPhone(body: string): boolean {
+  if (body.length > PHONE_MAX_CHARS) return true
+  let lines = 0
+  for (let at = body.indexOf("\n"); at !== -1; at = body.indexOf("\n", at + 1)) {
+    if (++lines > PHONE_MAX_LINES) return true
+  }
+  return false
 }
 
 export function hasMixedLineEndings(source: string): boolean {
@@ -43,6 +60,11 @@ const recentInspections: Array<{
   result: MarkdownCompatibility
 }> = []
 
+/** Drops cached admission results so a vault switch releases previous-vault note text. */
+export function clearRecentInspections(): void {
+  recentInspections.length = 0
+}
+
 function inspect(body: string, source?: string): MarkdownCompatibility {
   if (hasMixedLineEndings(source ?? body) || hasMixedLineEndings(body)) {
     return { ok: false, reason: "mixed_line_endings" }
@@ -66,7 +88,9 @@ export function noteEditingPolicy(
   const sourceOnly = properties?.frontmatterStatus === "unterminated" || compatibility?.ok === false
   const warningKey = !properties?.parseError
     ? compatibility?.ok === false
-      ? "workspace.losslessSourceOnly"
+      ? compatibility.reason === "too_large_for_phone"
+        ? "workspace.tooLargeForPhone"
+        : "workspace.losslessSourceOnly"
       : null
     : readOnly
       ? "workspace.identityReadOnly"

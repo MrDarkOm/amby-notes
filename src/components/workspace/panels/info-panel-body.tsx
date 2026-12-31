@@ -1,4 +1,6 @@
 import { IconButton } from "@/components/ui/icon-button"
+import { MobilePropertiesMenu } from "../mobile/properties-menu"
+import { SectionToolsContext } from "../mobile/section-tools"
 import {
   type DatabaseSummary,
   createDatabaseProperty,
@@ -9,12 +11,15 @@ import {
 } from "@/lib/storage"
 import type { DocumentProperties } from "../panel-registry"
 import { NoticeLine } from "../notices/notice-line"
+import { RecoveryHoldNotice } from "../database/recovery-hold-notice"
+import type { RecoveryHold } from "../database/recovery-hold"
 import type { FrontmatterProperty } from "@/lib/storage/types"
 import { type PropertyMutation, cellKey } from "../database/use-property-mutation"
 import { PropertyRow } from "./info-note-property-rows"
 import { Skeleton } from "@/components/ui/primitives"
 import { FrontmatterPropertyRow } from "./info-frontmatter-rows"
 import * as React from "react"
+import { isMobileShell } from "@/lib/platform"
 import { ChevronDown, Eye, Plus } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Reorder } from "motion/react"
@@ -29,6 +34,7 @@ import { Button } from "@/components/ui/button"
 import { PanelHeader } from "./panel-header"
 import { errorType, logger } from "@/lib/logger"
 import { PropertyDormantList } from "./property-dormant-list"
+import { NoteOutline } from "../outline/note-outline"
 
 const DatabasePropertyRow = React.lazy(() =>
   import("./info-database-rows").then((m) => ({ default: m.DatabasePropertyRow })),
@@ -40,6 +46,8 @@ interface InfoPanelBodyProps {
   nonDatabaseFrontmatterProperties: FrontmatterProperty[]
   nonDuplicateCustomProperties: CustomProperty[]
   noteDatabaseContext: DatabaseNoteContext | null
+  /** Why the database of this page takes no changes, or `null`. */
+  recoveryHold: RecoveryHold | null
   propertyError: string | null | undefined
   hasNoteProperties: boolean
   orderedNoteDatabaseProperties: DatabasePropertySummary[]
@@ -108,6 +116,7 @@ export function InfoPanelBody({
   nonDatabaseFrontmatterProperties,
   nonDuplicateCustomProperties,
   noteDatabaseContext,
+  recoveryHold,
   propertyError,
   hasNoteProperties,
   orderedNoteDatabaseProperties,
@@ -156,6 +165,8 @@ export function InfoPanelBody({
   const { hiddenIds, hideProperty, showProperty } = usePanelHiddenProperties(
     noteDatabaseContext?.databaseId ?? null,
   )
+  // On the phone the values of a record can be edited, the columns of its database cannot.
+  const schemaLocked = isMobileShell() || Boolean(noteDatabaseContext?.locked ?? true)
   const noteDatabaseSummary = React.useMemo<DatabaseSummary | undefined>(() => {
     if (!noteDatabaseContext) return undefined
     const fromCatalog = databases.find(
@@ -204,7 +215,7 @@ export function InfoPanelBody({
     setMutationError: setNoteDbSchemaError,
     onCatalogChanged: refreshDatabaseCatalog,
     retry: refreshNoteDatabaseContext,
-    isDatabaseLocked: Boolean(noteDatabaseContext?.locked ?? true),
+    isDatabaseLocked: schemaLocked,
   })
   const visibleNoteDatabaseProperties = orderedNoteDatabaseProperties.filter(
     (property) => !hiddenIds.has(property.propertyId),
@@ -228,6 +239,11 @@ export function InfoPanelBody({
       openPropertyEditor()
     },
     [openPropertyEditor],
+  )
+  // Every key of the header, also one the panel does not show as a property (`id`).
+  const headerKeys = React.useMemo(
+    () => (properties.frontmatter.properties ?? []).map((property) => property.key),
+    [properties.frontmatter.properties],
   )
   // Where the properties are changed by name (З60), the editor sends only the fields the person
   // changed in the form, each as its own narrow command; the form is compared with the property as
@@ -259,6 +275,10 @@ export function InfoPanelBody({
       else await onSetPropertyValue?.(at, draft.value)
     }
   }
+  const phone = isMobileShell()
+  const tools = React.useContext(SectionToolsContext)
+  const [metadataShown, setMetadataShown] = React.useState(false)
+
   return (
     <div ref={panelRef} className="flex h-full min-h-0 flex-col">
       <PanelHeader
@@ -284,9 +304,11 @@ export function InfoPanelBody({
       />
       <ScrollArea className="flex-1">
         <div className="space-y-5 px-4 pb-4">
+          {recoveryHold && <RecoveryHoldNotice hold={recoveryHold} />}
           {(propertyError || noteDbSchemaError) && (
             <NoticeLine text={propertyError || noteDbSchemaError || ""} />
           )}
+          {isMobileShell() && <NoteOutline noteId={properties.id} />}
           <PropertyDormantList noteId={properties.id} />
           {hasNoteProperties ? (
             <section>
@@ -358,9 +380,7 @@ export function InfoPanelBody({
                               )
                             }
                             dragging={noteDatabaseOrder.draggingId === property.propertyId}
-                            disabled={
-                              noteDatabaseContext.locked || propertyOrderBusy || noteDbSchemaBusy
-                            }
+                            disabled={schemaLocked || propertyOrderBusy || noteDbSchemaBusy}
                             onDragStart={() => noteDatabaseOrder.startDrag(property.propertyId)}
                             onDragEnd={noteDatabaseOrder.endDrag}
                             onKeyDown={(event) => {
@@ -564,11 +584,12 @@ export function InfoPanelBody({
               size={null}
               type="button"
               className="h-auto min-w-0 shrink justify-start gap-2 rounded px-1.5 py-1 text-left text-xs font-normal whitespace-normal hover:bg-transparent active:bg-transparent disabled:cursor-not-allowed disabled:pointer-events-auto"
+              data-add-property=""
               title={t("infoPanel.addProperty")}
               onClick={() => openInsertDatabasePropertyEditor(undefined)}
             >
               <Plus className="size-3.5 shrink-0" />
-              {t(hasNoteProperties ? "infoPanel.addProperty" : "infoPanel.addFirstProperty")}
+              {t("infoPanel.addProperty")}
             </Button>
           )}
           {noteDatabaseContext && hiddenNoteDatabaseProperties.length > 0 && (
@@ -612,16 +633,31 @@ export function InfoPanelBody({
           )}
         </div>
       </ScrollArea>
-      {metadata}
+      {(!phone || metadataShown) && metadata}
+      {phone && tools.open && (
+        <MobilePropertiesMenu
+          hidden={hiddenNoteDatabaseProperties.map((p) => ({ id: p.propertyId, name: p.name }))}
+          metadataShown={metadataShown}
+          onToggleMetadata={() => setMetadataShown((shown) => !shown)}
+          onShow={(id) => showProperty(id)}
+          onAdd={
+            properties.frontmatter.parseError
+              ? undefined
+              : () => openInsertDatabasePropertyEditor(undefined)
+          }
+          onClose={tools.close}
+        />
+      )}
       <PropertyEditor
         property={editingProperty}
         open={propertyEditorOpen}
+        takenNames={headerKeys}
         onOpenChange={(open) => {
           setPropertyEditorOpen(open)
           if (!open) setInsertBeforePropertyId(undefined)
         }}
         databaseContext={
-          noteDatabaseContext && !noteDatabaseContext.locked
+          noteDatabaseContext && !schemaLocked
             ? {
                 databaseId: noteDatabaseContext.databaseId,
                 name: currentDatabaseName || noteDatabaseContext.databaseId,
@@ -629,7 +665,7 @@ export function InfoPanelBody({
             : null
         }
         onSave={async (property, options) => {
-          if (options?.addToDatabase && noteDatabaseContext && !noteDatabaseContext.locked) {
+          if (options?.addToDatabase && noteDatabaseContext && !schemaLocked) {
             const existsInDb = noteDatabaseContext.properties.some(
               (p) => p.name.trim().toLowerCase() === property.name.trim().toLowerCase(),
             )

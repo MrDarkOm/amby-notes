@@ -1,0 +1,97 @@
+# Creative workshop backend: how it works
+
+Where the files are: [the overview](../MAP.md).
+
+**Discovery.** Any `amby-workshop.json` outside hidden/service folders is a workshop. Peer
+databases (`stories`, `characters`, `locations`, `universes`, `arcs`, `anchors`, `notes`) live
+under the workshop folder; a story is a folder `<Workshop>/Истории/<Name>/` holding `<Name>.md` (card),
+`<Name>.json` (text manifest) and `amby-story.json`. Lost story file: [story_restore.rs](../story_restore.rs). Diagnostics: [format §9](../../../../../docs/creative-format.md).
+Section `path` is only a hint: the catalog matches a section to its database by `databaseId` through
+`db_databases` (`moved` still works, a gone one is `missing`).
+
+**Index.** The `project_*` tables in `../../index/schema.rs` are a cache rebuilt in one transaction by `rebuild_project_index` (activation,
+`refresh_projects`, every creation). The watcher emits `project:changed`, debounced by the renderer.
+
+**Names.** A story title, a section name and the labels of the base sections become folder and file
+names, so they go through `names::normalize_entry_name` (no reserved characters or names, no edge dots) before the journal exists; the other labels (property and option names) go through
+`normalize_title`. The story card (`create::story_card_bytes`) writes `amby-id`, `amby-title` and
+`amby-story-id` as JSON-escaped strings kept in the journal, so a resume writes the same bytes. A relation to
+a database the same operation creates (`PropertyBuilder::with_pending_databases`) is not looked up on disk;
+every other target must already exist. `init_workshop` accepts the keys of `presets::is_preset_label`
+(including `property:stories` and `property:universe`), `text_schema::is_schema_label` and `section:<role>`;
+the plugin's label set is mirrored in `tests/fixtures/interface-label-keys.json`, fed to every creation by
+`create_test::the_labels_the_interface_sends_...`.
+
+**One workshop per vault ([format §2.1](../../../../../docs/creative-format.md)).** `init_workshop` makes the folder named by
+`path`, its marker and all seven bases with every link in one journaled operation: every database ID is chosen before any
+base is planned, so a base can point at one made after it (`presets::plan` gets the whole `target_databases` and `pending`).
+A folder already there is taken only when empty and is never removed by a rollback; anything else is `folderNotEmpty`
+before the first write. `resolve_workshop_folder` turns a dialog's folder into that path. `cfg(test)` `create_test_support::create_workshop`
+(three bases) builds an earlier workshop to check what `complete.rs` adds:
+`create_workshop_section` for the absent Universes, Arcs, Anchors, Notes (in that order), then `add_story_links` and
+`ensure_plot_links`, each journaled; what cannot be done is `skipped`, a repeat writes nothing. The interface picks the workshop marker; discovery lists them all.
+The selector lives in `src/workshop-location.ts` (external Creative Workshop plugin repository).
+
+**Creation.** `init_workshop`, `create_story`, and `create_workshop_section` run one journaled operation:
+preflight without writes (generation, names, parent, case-insensitive collision, revision), then the journal
+(no-replace), the folder, each database through `database::mutations::create_database_with_ids` with IDs fixed
+in the journal, and the structure file last. Its reaching the planned bytes is the commit point; an error after it
+still reports success. Before it, `recovery::rollback` removes only what the operation made: a manifest byte-identical to the
+one recomputed from the journal, a folder only when empty. Anything else stays: `RecoveryRequired`, journal kept. Activation (`recover_pending_projects`) does the same for a crash
+and quarantines a journal it cannot clean or read (moved, never deleted; a repeat of its ID is `RecoveryRequired`); it never blocks opening the vault. The same `operationId` and request
+returns the recorded answer; a different request under that ID is `OperationIdReused`.
+A write into an existing database first goes through `journal::ensure_plan_writable`, so a database held
+read-only by a recovery journal refuses it (`RecoveryRequired` stays so via `journal::from_refusal`).
+A new section rewrites the file through a history snapshot and a raw-byte `expectedWorkshopRevision`; unknown
+fields and a BOM survive.
+
+**Links (`links.rs`).** A world section keeps a "Stories" relation (many, no other side) and the stories section a
+"Universe" relation (one, no other side); the workshop file names them on the section entry (`storiesPropertyId`,
+`universePropertyId`), so nothing finds them by name. `presets::plan` adds the first for every world role and returns its
+ID in `PresetPlan`; `init_workshop` plans "Universe" in the stories preset itself, `create_workshop_section` for
+`universes` of a workshop made without them plans it with `links::plan_link` into the stories manifest (`manifest_write`
+in the journal; rollback restores its bytes, the workshop file is the commit point). `add_story_links` links a section of
+a workshop made before and adopts a matching relation. `create_entity` (`create_workshop_entity`) writes a world page
+with its "Stories" value in the same write as the note; a repeated title gets `Title 2.md` and keeps `amby-title`.
+`init_workshop` and `create_workshop_section` keep the structure file's text and the planned IDs in the journal
+(`Plan.workshop_file_text`, `PlannedSection.stories_property_id`), so a resume writes what was planned. The contract with
+`contract_test.rs` compares its output with `tests/fixtures/real-workshop.fixture.json` (mirrored in the plugin's Vitest suite).
+
+**Plot links (`links.rs`, [format §6](../../../../../docs/creative-format.md)).** A story's text may hold "Anchors" and
+"Arcs" relations (`text.properties.anchors`/`arcs` in `amby-story.json`) and the anchors database "Arcs" and "Universe"
+(`arcsPropertyId`, `universePropertyId`), the arcs "Characters" (`charactersPropertyId`). `create_story` and the
+presets add them when the target database already exists; otherwise `ensure_plot_links` (journaled, `plan_links` adopts
+a matching relation) makes what is missing in one database and one structure file (`story` or `anchors` target), and
+writes nothing when nothing is missing. `create_entity` also takes a `universe_id` (an anchor born as an event of a universe, in the same
+write as the note; refused before any write unless the property and the universe note exist). Tests: `plot_links_test.rs`, `scene_links_test.rs` (`parts`).
+
+**Notebooks (`notebooks.rs`).** A notebook is a plain subfolder of the notes base ([format §8](../../../../../docs/creative-format.md));
+this module only reads: `list_notebooks_of` (bounded, no links followed) and `resolve_notebook_dir`, which checks the
+`notebook` of `create_entity` before any write.
+
+**Settings (`settings.rs`).** `update_workshop`, `remove_workshop_section` and `reorder_workshop_sections` rewrite
+`amby-workshop.json` with `expectedWorkshopRevision`, a history snapshot and an operation journal; the stories section
+cannot be removed. `update_text_levels` and `add_text_status` change the text manifest and `amby-story.json` in one
+journaled operation (the journal records `manifest_before`, rollback restores it). A level can only be renamed,
+reordered or added (`UnknownTextLevel` otherwise).
+
+**Tests.** `create_test.rs` writes real files in a temporary vault and fails or "crashes" the operation at every durable
+step (`Step` hooks) and at `inject_nth_atomic_write_failure`; `discovery_test.rs` covers diagnostics and rebuilds.
+Run `npm run rust:test -- project::`. After changing the commit order or the journal, break the cleanup and confirm the
+crash tests fail.
+
+**Text.** A story's text database is created with its five system properties in the same manifest (`text_schema.rs`,
+IDs fixed up front and journaled, so cleanup recomputes the manifest byte for byte; `status` is optional for older stories
+and added later by `add_text_status`). `text.levels[].id` and `text.formats[].id` are option IDs, never names; the catalog
+resolves them against `db_options` at read time and a deleted option is `dangling` with a diagnostic, the file untouched.
+`create_text_page` goes through `rows::create_database_row_with_values` (values and note in one write); `move_text_page`
+through `apply_value_batch` after a loop check on the projection's parent edges. **Levels.** `textLevels` (1 to 6 names) is
+checked by `text_schema::normalize_text_levels` before any write and joins the request revision. **Page rules.** A parent
+must sit on a shallower level than its page; a loop is refused first; a stale page is `RevisionConflict`.
+
+**Page numbers.** `list_text_stats` reads words and times per page from the note index (read-only).
+**Dossier layout** (`ambyDossier` of a template, format §14): [dossier_template.rs](../dossier_template.rs).
+
+**Presets.** `presets.rs` plans icons, properties, views and templates through `props.rs`.
+New templates are embedded in layout-v2 manifests. Journaled plans reproduce the same bytes;
+older journals retain v1 shard baselines. Recovery only removes unchanged operation-owned data.

@@ -8,7 +8,8 @@ import { TEST_TRUST_ANCHOR, signWithTestKey } from "../package-manager/test-sign
 import { ModuleHost } from "./module-host"
 import { QuarantineManager, SafeModeState } from "./safe-mode"
 import { SHARED_MODULES_GLOBAL_KEY } from "./shared-modules"
-import type { ModuleDefinition } from "./sdk"
+import type { Result } from "@/lib/storage/ipc-result"
+import type { ExtensionApi, ModuleDefinition } from "./sdk"
 
 const ENTRY_SOURCE = "export const CREATIVE_MODULE_DEFINITION = {};"
 const STYLE_SOURCE = ".amby-creative-test { color: inherit; }"
@@ -21,11 +22,16 @@ async function signedBundle(opts?: {
   minAppVersion?: string
   maxAppVersion?: string
   tamperEntry?: boolean
+  /** More files of the package; the loader is not given their text. */
+  parts?: Record<string, string>
 }) {
   const entrySource = opts?.entrySource ?? ENTRY_SOURCE
   const styleSource = opts?.styleSource ?? null
   const checksums: Record<string, string> = {
     "index.js": await sha256Hex(entrySource),
+  }
+  for (const [path, text] of Object.entries(opts?.parts ?? {})) {
+    checksums[path] = await sha256Hex(text)
   }
   if (styleSource !== null) {
     checksums["style.css"] = await sha256Hex(styleSource)
@@ -146,6 +152,87 @@ describe("trusted official blob loader in ModuleHost", () => {
 
     await host.disposeModule("amby.creative")
     expect(document.head.querySelector('style[data-amby-module-style="amby.creative"]')).toBeNull()
+  })
+
+  describe("parts of a package", () => {
+    const EDITOR = "export const editor = 1"
+
+    async function start(read: (path: string, version: string) => Result<string, string>) {
+      let api: ExtensionApi | undefined
+      const def = makeCreativeDef((given) => {
+        api = given
+      })
+      const texts: string[] = []
+      vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => {
+        void (blob as Blob).text().then((text) => texts.push(text))
+        return `blob:part-${texts.length}`
+      })
+      vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {})
+      const imports = vi.fn(async () =>
+        imports.mock.calls.length === 1 ? { default: def } : { editor: 1 },
+      )
+      const readModulePart = vi.fn(async (_id: string, version: string, path: string) =>
+        read(path, version),
+      )
+      const bundle = await signedBundle({ parts: { "editor.js": EDITOR, "notes.txt": "x" } })
+      const host = new ModuleHost({
+        quarantine: new QuarantineManager(),
+        safeMode: new SafeModeState(),
+        appVersion: "0.1.10",
+        trustAnchor: TEST_TRUST_ANCHOR,
+        readOfficialBundle: async () => ({ status: "ok", data: bundle }),
+        readModulePart,
+        importBlobModule: imports,
+      })
+      expect(await host.loadInstalledModule("amby.creative")).toBe(def)
+      host.registerModule({ ...def, manifest: { ...def.manifest, dependencies: undefined } })
+      expect(await host.activateModule("amby.creative", "/vault")).toBe(true)
+      return { api: api!, host, readModulePart, texts }
+    }
+
+    it("reads a part when it is asked for, once, and runs it from its checked text", async () => {
+      const { api, readModulePart, texts } = await start(() => ({ status: "ok", data: EDITOR }))
+      expect(api.supports("package")).toBe(true)
+      expect(readModulePart).not.toHaveBeenCalled()
+      const [first, second] = await Promise.all([
+        api.package.load("editor.js"),
+        api.package.load("editor.js"),
+      ])
+      expect(first).toEqual({ editor: 1 })
+      expect(second).toBe(first)
+      expect(readModulePart.mock.calls).toEqual([["amby.creative", "0.1.10", "editor.js"]])
+      expect(texts[texts.length - 1]).toBe(EDITOR)
+    })
+
+    it("refuses other files, changed text and an updated package, and tries again later", async () => {
+      let answer: Result<string, string> = { status: "ok", data: "evil()" }
+      const { api, readModulePart } = await start(() => answer)
+      for (const path of ["other.js", "../editor.js", "notes.txt", "toString"]) {
+        await expect(api.package.load(path)).rejects.toMatchObject({ code: "invalidArgument" })
+      }
+      expect(readModulePart).not.toHaveBeenCalled()
+      await expect(api.package.load("editor.js")).rejects.toMatchObject({ code: "failed" })
+      answer = { status: "error", error: "partVersionChanged" }
+      await expect(api.package.load("editor.js")).rejects.toMatchObject({ code: "unavailable" })
+      answer = { status: "ok", data: EDITOR }
+      await expect(api.package.load("editor.js")).resolves.toEqual({ editor: 1 })
+    })
+
+    it("stops with the plugin, and says when the plugin runs from no package", async () => {
+      const { api, host } = await start(() => ({ status: "ok", data: EDITOR }))
+      await host.deactivateModule("amby.creative")
+      await expect(api.package.load("editor.js")).rejects.toMatchObject({ code: "cancelled" })
+
+      const source = new ModuleHost({ safeMode: new SafeModeState() })
+      let own: ExtensionApi | undefined
+      const def = makeCreativeDef((given) => {
+        own = given
+      })
+      source.registerModule({ ...def, manifest: { ...def.manifest, dependencies: undefined } })
+      await source.activateModule("amby.creative", "/vault")
+      expect(own!.supports("package")).toBe(false)
+      await expect(own!.package.load("editor.js")).rejects.toMatchObject({ code: "unavailable" })
+    })
   })
 
   it("refuses a tampered bundle, marks plugin failed with one warning notice, and does not import", async () => {

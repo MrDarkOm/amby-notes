@@ -259,6 +259,9 @@
 .sync-vault-card > p[role="note"] {
   margin-block: 12px;
 }
+.sync-vault-card:where([data-sync-state]) > p {
+  margin-top: 12px;
+}
 .sync-account-strip {
   display: flex;
   align-items: center;
@@ -341,10 +344,6 @@
 @media (max-width: 520px) {
   .sync-vault-zone {
     padding: 16px;
-  }
-  .sync-vault-heading > button {
-    width: 100%;
-    margin-top: 4px;
   }
 }
 

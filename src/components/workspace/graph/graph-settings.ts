@@ -120,7 +120,7 @@ export interface GraphViewNode {
   path?: string
 }
 
-export interface GraphViewEdge {
+interface GraphViewEdge {
   source: string
   target: string
   unresolved?: boolean
@@ -238,7 +238,7 @@ export function parseGraphQuery(query: string): GraphQueryTerm[] | null {
   return terms.length ? terms : null
 }
 
-export function matchesGraphQuery(node: GraphViewNode, terms: GraphQueryTerm[]): boolean {
+function matchesGraphQuery(node: GraphViewNode, terms: GraphQueryTerm[]): boolean {
   return terms.every((term) => {
     if (term.field === "tag")
       return node.tags.some((tag) => tag === term.value || tag.startsWith(`${term.value}/`))

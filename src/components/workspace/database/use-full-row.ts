@@ -3,7 +3,7 @@ import { queryDatabase, type DatabaseRow } from "@/lib/storage"
 import { applyCellValue } from "./database-cell-value"
 import { useDatabaseStore } from "./database-store"
 
-export type FullRowStatus = "ready" | "loading" | "error"
+type FullRowStatus = "ready" | "loading" | "error"
 
 /**
  * The row with every value, safe to show and edit. A row of a projected query carries only

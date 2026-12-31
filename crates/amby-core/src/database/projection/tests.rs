@@ -315,6 +315,78 @@ fn broken_rebuild_preserves_existing_projection_and_marks_stale() {
     fs::remove_dir_all(vault).unwrap();
 }
 
+/// The person is told what is wrong with the database, not only that the refresh failed.
+#[test]
+fn a_refresh_that_meets_a_broken_or_missing_manifest_says_which() {
+    let vault = temp_vault("refresh-reason");
+    let database = vault.join("Database");
+    fs::create_dir_all(&database).unwrap();
+    let id = "01J00000000000000000000000";
+    let path = database.join("ambd.json");
+    fs::write(
+        &path,
+        serde_json::to_vec_pretty(&manifest(id, None)).unwrap(),
+    )
+    .unwrap();
+    let conn = open_connection(&vault).unwrap();
+    rebuild_database_projection(&conn, &vault).unwrap();
+    fs::write(&path, b"{broken").unwrap();
+    let broken = refresh_database_views(&conn, &vault, id).unwrap_err();
+    assert_eq!(broken.reason, FailureReason::InvalidValue);
+    fs::remove_file(&path).unwrap();
+    let missing = refresh_database_views(&conn, &vault, id).unwrap_err();
+    assert_eq!(missing.reason, FailureReason::Io);
+    drop(conn);
+    fs::remove_dir_all(vault).unwrap();
+}
+
+/// Its size and time are the same, so the index alone does not show that it cannot be read.
+#[cfg(unix)]
+#[test]
+fn an_unchanged_note_that_cannot_be_read_keeps_its_published_record() {
+    use std::os::unix::fs::PermissionsExt;
+    let vault = temp_vault("unreadable");
+    let database = vault.join("Database");
+    fs::create_dir_all(&database).unwrap();
+    fs::write(
+        database.join("ambd.json"),
+        serde_json::to_vec_pretty(&manifest("01J00000000000000000000000", None)).unwrap(),
+    )
+    .unwrap();
+    let note = database.join("Row.md");
+    fs::write(
+        &note,
+        "---\namby-id: 01J00000000000000000000001\n---\nText\n",
+    )
+    .unwrap();
+    let conn = open_connection(&vault).unwrap();
+    crate::index::sync_vault(&conn, &vault).unwrap();
+    let records = || -> i64 {
+        conn.query_row("SELECT COUNT(*) FROM db_record_revisions", [], |row| {
+            row.get(0)
+        })
+        .unwrap()
+    };
+    assert_eq!(
+        rebuild_after_index_sync(&conn, &vault).unwrap().state,
+        HEALTHY
+    );
+    assert_eq!(records(), 1);
+
+    fs::set_permissions(&note, fs::Permissions::from_mode(0o000)).unwrap();
+    let report = rebuild_after_index_sync(&conn, &vault).unwrap();
+    fs::set_permissions(&note, fs::Permissions::from_mode(0o644)).unwrap();
+
+    assert_eq!(report.state, STALE_READ_ONLY);
+    assert_eq!(records(), 1);
+    assert_eq!(
+        rebuild_after_index_sync(&conn, &vault).unwrap().state,
+        HEALTHY
+    );
+    drop(conn);
+    fs::remove_dir_all(vault).unwrap();
+}
+
 #[test]
 fn healthy_projection_can_be_reused_without_rereading_sources() {
     let vault = temp_vault("cache");
@@ -612,7 +684,7 @@ fn measure_rebuild_phases(root: &Path) -> Value {
     let ms = |start: std::time::Instant| start.elapsed().as_secs_f64() * 1000.0;
 
     let start = std::time::Instant::now();
-    let discovery = discover_vault(root).unwrap();
+    let discovery = crate::database::discovery::discover_vault(root).unwrap();
     let discover_vault_ms = ms(start);
 
     let start = std::time::Instant::now();
@@ -780,7 +852,9 @@ fn measure_compute_phases(
             )
             .unwrap();
             insert_record_values(&tx, input, record, &owner_by_note_id, &note_by_id).unwrap();
-            insert_yaml_conflicts(&tx, input, record, note).unwrap();
+            if input.shard_note_ids.contains(&record.value.note_id) {
+                insert_yaml_conflicts(&tx, input, record, note).unwrap();
+            }
         }
     }
     let inserts_ms = ms(inserts_start);
@@ -2309,7 +2383,10 @@ fn failed_full_rebuild_rolls_back_with_secondary_indexes_present() {
     .unwrap();
 
     let err = rebuild_database_projection(&conn, &vault).unwrap_err();
-    assert!(err.contains("injected db_values failure"), "got: {err}");
+    assert!(
+        err.message.contains("injected db_values failure"),
+        "got: {err}"
+    );
     assert_eq!(
         db_index_definitions(&conn),
         before_indexes,

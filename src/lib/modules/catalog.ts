@@ -130,13 +130,6 @@ export const MODULE_REGISTRY: ModuleDef[] = [
     panels: ["ai"],
   },
   {
-    id: "excalidraw",
-    labelKey: "settings.modules.excalidraw",
-    descriptionKey: "settings.modules.descriptions.excalidraw",
-    status: "ready",
-    manifest: { permissions: ["ui-panel", "read-notes", "write-notes"] },
-  },
-  {
     id: "canvas",
     labelKey: "settings.modules.canvas",
     descriptionKey: "settings.modules.descriptions.canvas",
@@ -186,6 +179,15 @@ export const MODULE_REGISTRY: ModuleDef[] = [
     },
     panels: ["creativeTree"],
     actions: ["creative"],
+  },
+  {
+    id: "excalidraw",
+    plugin: true,
+    labelKey: "settings.modules.excalidraw",
+    descriptionKey: "settings.modules.descriptions.excalidraw",
+    status: "ready",
+    optIn: true,
+    manifest: { permissions: ["ui-panel", "read-notes", "write-notes"] },
   },
 ]
 

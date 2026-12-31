@@ -5,10 +5,6 @@ import { animate, type AnimationPlaybackControls } from "motion/react"
 
 import { motionTransition, motionTransitions } from "@/lib/motion-config"
 
-export interface DnDState {
-  draggingId: string | null
-}
-
 export interface DropTarget {
   defId: string | "__end__"
   side: "left" | "right"
@@ -196,8 +192,13 @@ export function useActivityDnD({ onDrop, zoneForButton }: UseActivityDnDOptions)
         const targetButton =
           target.defId === "__end__"
             ? null
-            : Array.from(targetZone.querySelectorAll<HTMLElement>("[data-activity-button]")).find(
-                (button) => button.getAttribute("data-activity-button") === target.defId,
+            : Array.from(
+                targetZone.querySelectorAll<HTMLElement>(
+                  "[data-activity-button], [data-activity-more]",
+                ),
+              ).find(
+                (button) =>
+                  (button.dataset.activityButton ?? button.dataset.activityMore) === target.defId,
               )
         const targetWrapper = targetButton?.parentElement ?? null
         const isAlreadyAtTarget =
@@ -244,7 +245,9 @@ export function useActivityDnD({ onDrop, zoneForButton }: UseActivityDnDOptions)
             }
           }
         }
-        return { defId: "__end__", side, zone: movingZone }
+        // With sections under "More", the end is the place before the first of them.
+        const more = zone.querySelector<HTMLElement>("[data-activity-more]")?.dataset.activityMore
+        return { defId: more ?? "__end__", side, zone: movingZone }
       }
 
       function applyHighlight(target: DropTarget | null) {

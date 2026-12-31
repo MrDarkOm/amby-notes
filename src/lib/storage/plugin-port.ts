@@ -3,6 +3,9 @@ import { commands } from "../bindings"
 export type {
   CommunityInstallResult,
   CommunityPluginPreview,
+  PluginHttpError,
+  PluginHttpRequest,
+  PluginHttpResponse,
   PluginPackageError,
   VerifiedCommunityModuleBundle,
   VerifiedOfficialModuleBundle,
@@ -48,6 +51,8 @@ export const readCommunityModule = (...args: Parameters<typeof commands.readComm
 export const readVerifiedOfficialModule = (
   ...args: Parameters<typeof commands.readVerifiedOfficialModule>
 ) => commands.readVerifiedOfficialModule(...args)
+export const readModulePart = (...args: Parameters<typeof commands.readModulePart>) =>
+  commands.readModulePart(...args)
 export const rollbackModule = (...args: Parameters<typeof commands.rollbackModule>) =>
   commands.rollbackModule(...args)
 export const stageModulePackage = (...args: Parameters<typeof commands.stageModulePackage>) =>
@@ -55,3 +60,24 @@ export const stageModulePackage = (...args: Parameters<typeof commands.stageModu
 export const uninstallModulePackage = (
   ...args: Parameters<typeof commands.uninstallModulePackage>
 ) => commands.uninstallModulePackage(...args)
+export const pluginHttpRequest = (...args: Parameters<typeof commands.pluginHttpRequest>) =>
+  commands.pluginHttpRequest(...args)
+export const cancelPluginHttpRequest = (
+  ...args: Parameters<typeof commands.cancelPluginHttpRequest>
+) => commands.cancelPluginHttpRequest(...args)
+export const getPluginSecret = (...args: Parameters<typeof commands.getPluginSecret>) =>
+  commands.getPluginSecret(...args)
+export const setPluginSecret = (...args: Parameters<typeof commands.setPluginSecret>) =>
+  commands.setPluginSecret(...args)
+export const removePluginSecret = (...args: Parameters<typeof commands.removePluginSecret>) =>
+  commands.removePluginSecret(...args)
+export const pluginListNotes = (...args: Parameters<typeof commands.pluginListNotes>) =>
+  commands.pluginListNotes(...args)
+export const pluginReadNote = (...args: Parameters<typeof commands.pluginReadNote>) =>
+  commands.pluginReadNote(...args)
+export const pluginCreateNote = (...args: Parameters<typeof commands.pluginCreateNote>) =>
+  commands.pluginCreateNote(...args)
+export const pluginReadAttachment = (...args: Parameters<typeof commands.pluginReadAttachment>) =>
+  commands.pluginReadAttachment(...args)
+export const pluginAddAttachment = (...args: Parameters<typeof commands.pluginAddAttachment>) =>
+  commands.pluginAddAttachment(...args)

@@ -69,9 +69,15 @@ function NoteNoticesOf({
   const externalConflict = useDocStore((state) => state.externalConflicts[document.id])
   const openConflictDialog = useDocStore((state) => state.openConflictDialog)
   const saveFailed = useNoteNoticesStore((state) => Boolean(state.saveFailed[document.id]))
+  const layerConflict = useNoteNoticesStore((state) => state.layerConflicts[document.id])
   const propertyFailed = useNoteNoticesStore((state) => Boolean(state.propertyFailed[document.id]))
   const recoveryProblem = useNoteNoticesStore((state) => state.recoveryProblems[document.id])
   const draftOffer = useNoteNoticesStore((state) => state.draftOffers[document.id])
+  const revision = useDocStore((state) => state.openDocs[document.id]?.revision)
+  const deleteRefused = useNoteNoticesStore((state) => state.deleteRefused[document.id])
+  const moveRefused = useNoteNoticesStore((state) => state.moveRefused[document.id])
+  const layerRefused = useNoteNoticesStore((state) => state.layerRefused[document.id])
+  const mediaRefused = useNoteNoticesStore((state) => state.mediaRefused[document.id])
   const restored = useNoteNoticesStore((state) =>
     relative ? state.restored.includes(relative) : false,
   )
@@ -283,6 +289,25 @@ function NoteNoticesOf({
       ),
     })
   }
+  if (layerConflict && !document.externallyDeleted) {
+    notices.push({
+      id: "layer-change",
+      card: (
+        <Card
+          key="layer-change"
+          testId="note-notice-layer-change"
+          level="decision"
+          title={t("conflict.pausedAutosaveBannerTitle")}
+          lines={[t("conflict.pausedAutosaveBannerDescription")]}
+          actions={
+            <Button type="button" size="sm" variant="outline" onClick={layerConflict.ask}>
+              {t("conflict.resolveConflict")}
+            </Button>
+          }
+        />
+      ),
+    })
+  }
   if (saveFailed) {
     notices.push({
       id: "save-failed",
@@ -346,7 +371,12 @@ function NoteNoticesOf({
           testId={`note-notice-recovery-${recoveryProblem}-failed`}
           level="warning"
           title={t(`noteNotices.recovery.${recoveryProblem}FailedTitle`)}
-          lines={[t(`noteNotices.recovery.${recoveryProblem}FailedLine`)]}
+          lines={[
+            // "Saved as usual" would contradict the card that says the note could not be saved.
+            recoveryProblem === "write" && saveFailed
+              ? t("noteNotices.recovery.writeFailedUnsavedLine")
+              : t(`noteNotices.recovery.${recoveryProblem}FailedLine`),
+          ]}
         />
       ),
     })
@@ -382,6 +412,110 @@ function NoteNoticesOf({
       ),
     })
   }
+  if (deleteRefused) {
+    const close = () => useNoteNoticesStore.getState().setDeleteRefused(document.id, null)
+    const { retryArchive } = deleteRefused
+    notices.push({
+      id: "delete-refused",
+      card: (
+        <Card
+          key="delete-refused"
+          testId="note-notice-delete-refused"
+          level="warning"
+          title={t(
+            deleteRefused.archive
+              ? "noteNotices.archiveFailedTitle"
+              : "noteNotices.deleteFailedTitle",
+          )}
+          lines={[t(deleteRefused.lineKey)]}
+          actions={
+            <>
+              {retryArchive && (
+                <Button type="button" size="sm" onClick={() => void retryArchive()}>
+                  {t("workspace.archive")}
+                </Button>
+              )}
+              <Button type="button" size="sm" variant="outline" onClick={close}>
+                {t("common.close")}
+              </Button>
+            </>
+          }
+        />
+      ),
+    })
+  }
+  if (moveRefused) {
+    notices.push({
+      id: "move-refused",
+      card: (
+        <Card
+          key="move-refused"
+          testId="note-notice-move-refused"
+          level="warning"
+          title={t("noteNotices.moveFailedTitle")}
+          lines={[t(moveRefused.lineKey)]}
+          actions={
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => useNoteNoticesStore.getState().setMoveRefused(document.id, null)}
+            >
+              {t("common.close")}
+            </Button>
+          }
+        />
+      ),
+    })
+  }
+  if (layerRefused) {
+    notices.push({
+      id: "layer-refused",
+      card: (
+        <Card
+          key="layer-refused"
+          testId="note-notice-layer-refused"
+          level="warning"
+          title={t(layerRefused.titleKey, layerRefused.params)}
+          lines={[t(layerRefused.lineKey)]}
+          actions={
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => useNoteNoticesStore.getState().setLayerRefused(document.id, null)}
+            >
+              {t("common.close")}
+            </Button>
+          }
+        />
+      ),
+    })
+  }
+  if (mediaRefused) {
+    notices.push({
+      id: `media-refused:${mediaRefused.serial}`,
+      card: (
+        <Card
+          key="media-refused"
+          testId="note-notice-media-refused"
+          level="warning"
+          title={t(mediaRefused.titleKey)}
+          lines={[t(mediaRefused.lineKey)]}
+          actions={
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => useNoteNoticesStore.getState().setMediaRefused(document.id, null)}
+            >
+              {t("common.close")}
+            </Button>
+          }
+        />
+      ),
+    })
+  }
   if (draftOffer) {
     notices.push({
       id: "draft",
@@ -391,7 +525,14 @@ function NoteNoticesOf({
           testId="note-notice-draft"
           level="decision"
           title={t("noteNotices.draftTitle")}
-          lines={[t("noteNotices.draftDescription")]}
+          lines={[
+            // Claimed only when both revisions are known and differ.
+            t(
+              draftOffer.baseRevision && revision && draftOffer.baseRevision !== revision
+                ? "noteNotices.draftChangedDescription"
+                : "noteNotices.draftDescription",
+            ),
+          ]}
           actions={
             <>
               <Button type="button" size="sm" onClick={draftOffer.accept}>

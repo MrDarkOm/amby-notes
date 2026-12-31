@@ -3,6 +3,7 @@ import { act, cleanup, renderHook, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { useDatabaseQuery, _clearInFlightQueriesForTesting } from "./use-database-query"
 import { useDatabaseStore } from "./database-store"
+import i18n from "@/lib/i18n"
 import * as storage from "@/lib/storage"
 import { databaseFailure } from "@/lib/test-utils/errors"
 import { exportDatabaseCsv } from "../editor/layer-export"
@@ -98,6 +99,47 @@ describe("useDatabaseQuery", () => {
     await exportDatabaseCsv("db-1")
     expect(query.mock.calls[query.mock.calls.length - 1]?.[0].propertyIds).toBeUndefined()
     expect(save).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(["ru", "en"])(
+    "rebuilds the projection on retry of a missing database in %s",
+    async (language) => {
+      const previous = i18n.language
+      await i18n.changeLanguage(language)
+      try {
+        vi.spyOn(storage, "queryDatabase").mockRejectedValue(databaseFailure("not_found"))
+        const rebuild = vi
+          .spyOn(storage, "rebuildDatabaseProjection")
+          .mockResolvedValue({ enabled: true, vaultGeneration: 1, projection: null })
+        const { result } = renderHook(() =>
+          useDatabaseQuery({ databaseId: "db-1", vaultGeneration: 1, enabled: true }),
+        )
+        await waitFor(() => expect(result.current.host?.status).toBe("error"))
+        await act(() => result.current.retry())
+        expect(rebuild).toHaveBeenCalledTimes(1)
+        expect(storage.queryDatabase).toHaveBeenCalledTimes(2)
+      } finally {
+        await i18n.changeLanguage(previous)
+      }
+    },
+  )
+
+  it("only repeats the query on retry of another failure", async () => {
+    const query = vi
+      .spyOn(storage, "queryDatabase")
+      .mockRejectedValueOnce(databaseFailure("not_found"))
+      .mockRejectedValue(databaseFailure("locked"))
+    const rebuild = vi
+      .spyOn(storage, "rebuildDatabaseProjection")
+      .mockResolvedValue({ enabled: true, vaultGeneration: 1, projection: null })
+    const { result } = renderHook(() =>
+      useDatabaseQuery({ databaseId: "db-1", vaultGeneration: 1, enabled: true }),
+    )
+    await waitFor(() => expect(result.current.host?.status).toBe("error"))
+    await act(() => result.current.retry())
+    await act(() => result.current.retry())
+    expect(rebuild).toHaveBeenCalledTimes(1)
+    expect(query).toHaveBeenCalledTimes(3)
   })
 
   it("loads the first page of rows and transitions to ready", async () => {

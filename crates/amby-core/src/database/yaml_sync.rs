@@ -546,9 +546,11 @@ fn sync_note_with_resolution(
                                 &binding.key,
                                 &yaml,
                             )
+                            .map_err(String::from)
                         }),
                     None => {
                         crate::frontmatter::remove_yaml_binding_lossless(&next_note, &binding.key)
+                            .map_err(String::from)
                     }
                 };
                 match export_result {
@@ -696,14 +698,22 @@ fn sync_note_with_resolution(
                     },
                 )?;
             } else {
-                frontmatter::atomic_write_bytes(&record_path, &record_bytes)
-                    .map_err(Refusal::storage)?;
+                crate::atomic_fs::replace_bytes(
+                    vault,
+                    &record_path,
+                    &original_record_bytes,
+                    &record_bytes,
+                )?;
             }
             wrote_record = true;
         }
         if note_changed {
-            frontmatter::atomic_write_bytes(note_path, next_note.as_bytes())
-                .map_err(Refusal::storage)?;
+            crate::atomic_fs::replace_bytes(
+                vault,
+                note_path,
+                &original_note_bytes,
+                next_note.as_bytes(),
+            )?;
         }
         Ok::<(), Refusal>(())
     })();
@@ -712,7 +722,12 @@ fn sync_note_with_resolution(
             if record_was_new {
                 let _ = fs::remove_file(&record_path);
             } else {
-                let _ = frontmatter::atomic_write_bytes(&record_path, &original_record_bytes);
+                let _ = crate::atomic_fs::replace_bytes(
+                    vault,
+                    &record_path,
+                    &record_bytes,
+                    &original_record_bytes,
+                );
             }
         }
         watcher.cancel_prepared_write(&prepared);

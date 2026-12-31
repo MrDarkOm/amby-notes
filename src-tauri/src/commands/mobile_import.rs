@@ -223,7 +223,7 @@ pub fn publish(
         match result {
             Ok(_) => return Ok(build_imported_asset(vault, note, dest, pick.display)),
             Err(AtomicCreateError::AlreadyExists) => continue,
-            Err(AtomicCreateError::Other(error)) => return Err(error),
+            Err(AtomicCreateError::Other(error)) => return Err(error.into()),
         }
     }
     Err("Could not allocate a unique asset filename".into())

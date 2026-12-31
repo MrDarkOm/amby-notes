@@ -3,7 +3,13 @@ import { Plugin, PluginKey, Selection, type SelectionBookmark } from "@tiptap/pm
 import type { EditorView } from "@tiptap/pm/view"
 
 import { getAssetContext } from "./asset-resolver"
-import { reportPasteDropped, reportPastedPicturesLeftOut } from "./image-failure"
+import {
+  clearMediaFailure,
+  reportFileFailure,
+  reportImageAddFailure,
+  reportPasteDropped,
+  reportPastedPicturesLeftOut,
+} from "./image-failure"
 import { insertImageAtPoint, insertImageBlock } from "./image-placement"
 import { pastesAsMarkdown } from "./markdown-paste"
 import {
@@ -131,6 +137,21 @@ export function insertImportedAssets(
 export interface ImportCtx {
   vaultPath: string
   notePath: string
+  /** The note that says it when something could not be added. */
+  noteId?: string
+}
+
+/** Says on the note that some of the dropped or pasted files were not added. */
+function reportLeftOut(
+  ctx: ImportCtx,
+  asked: number,
+  added: number,
+  allPictures: boolean,
+  signal?: AbortSignal,
+): void {
+  if (signal?.aborted || added >= asked) return
+  if (allPictures) reportImageAddFailure(ctx.noteId, added > 0)
+  else reportFileFailure(ctx.noteId, added > 0)
 }
 
 type DroppedAssetImporter = (
@@ -210,7 +231,10 @@ export function getImportContextForView(view: EditorView): ImportCtx | null {
   return ctx
 }
 
-export async function importImageFromClipboard(ctx?: Partial<ImportCtx>): Promise<string | null> {
+export async function importImageFromClipboard(
+  ctx?: Partial<ImportCtx>,
+  noteId?: string,
+): Promise<string | null> {
   if (
     !ctx?.vaultPath ||
     !ctx.notePath ||
@@ -227,7 +251,15 @@ export async function importImageFromClipboard(ctx?: Partial<ImportCtx>): Promis
       if (!mime) continue
       const blob = await item.getType(mime)
       const bytes = new Uint8Array(await blob.arrayBuffer())
-      const result = await importAssetBytes(ctx.vaultPath, ctx.notePath, bytes, extFromMime(mime))
+      clearMediaFailure(noteId)
+      let result: ImportedAsset | null = null
+      try {
+        result = await importAssetBytes(ctx.vaultPath, ctx.notePath, bytes, extFromMime(mime))
+      } catch (error) {
+        logger.warn("media_drop.import_failed", { errorType: errorType(error) })
+        reportImageAddFailure(noteId)
+        return null
+      }
       if (result?.kind === "image") return result.relPath
     }
   } catch {
@@ -245,14 +277,19 @@ async function importFiles(
   const imported: ImportedAsset[] = []
   for (const file of files) {
     if (signal?.aborted) return []
-    const buf = new Uint8Array(await file.arrayBuffer())
-    if (signal?.aborted) return []
-    const ext = file.name.includes(".")
-      ? (file.name.split(".").pop() ?? "")
-      : extFromMime(file.type)
-    const result = await importAssetBytes(ctx.vaultPath, ctx.notePath, buf, ext)
-    if (signal?.aborted) return []
-    if (result) imported.push(result)
+    try {
+      const buf = new Uint8Array(await file.arrayBuffer())
+      if (signal?.aborted) return []
+      const ext = file.name.includes(".")
+        ? (file.name.split(".").pop() ?? "")
+        : extFromMime(file.type)
+      const result = await importAssetBytes(ctx.vaultPath, ctx.notePath, buf, ext)
+      if (signal?.aborted) return []
+      if (result) imported.push(result)
+    } catch (error) {
+      // As with a drop: one file that fails does not take the others with it.
+      logger.warn("media_drop.import_failed", { errorType: errorType(error) })
+    }
   }
   return imported
 }
@@ -266,7 +303,11 @@ async function handleFileList(
 ) {
   const ctx = getImportContextForView(view)
   if (!ctx || !isTauri()) return false
-  const imported = await importFiles(ctx, Array.from(files), signal)
+  const list = Array.from(files)
+  clearMediaFailure(ctx.noteId)
+  const imported = await importFiles(ctx, list, signal)
+  const pictures = list.every((file) => file.type.startsWith("image/"))
+  reportLeftOut(ctx, list.length, imported.length, pictures, signal)
   return insertImportedAssets(view, dropPos, imported, signal, point)
 }
 
@@ -301,6 +342,7 @@ async function pasteWithPictures(
   const pending: PendingPaste = { bookmark: view.state.selection.getBookmark() }
   const waiting = pendingPastesKey.getState(view.state)
   waiting?.add(pending)
+  clearMediaFailure(ctx?.noteId)
   const stillThere = () =>
     !signal.aborted && view.editable && getImportContextForView(view)?.notePath === ctx?.notePath
   let leftOut = false
@@ -324,7 +366,7 @@ async function pasteWithPictures(
       view.dispatch(view.state.tr.setSelection(selection))
       view.pasteHTML(body.innerHTML)
     }
-    if (leftOut) reportPastedPicturesLeftOut()
+    if (leftOut) reportPastedPicturesLeftOut(ctx?.noteId)
   } finally {
     waiting?.delete(pending)
   }
@@ -426,7 +468,9 @@ export const MediaDrop = Extension.create({
               event.preventDefault()
               const signal = sessionSignal(view)
               void (async () => {
+                clearMediaFailure(ctx.noteId)
                 const imported = await importFiles(ctx, files, signal)
+                reportLeftOut(ctx, files.length, imported.length, true, signal)
                 insertImportedAssets(view, view.state.selection.from, imported, signal)
               })().catch((error) =>
                 logger.warn("media_drop.import_failed", { errorType: errorType(error) }),
@@ -484,7 +528,11 @@ export async function bindTauriFileDrop(
       ? getDropPos(clientPosition!.x, clientPosition!.y)
       : view.state.selection.from
     if (pos == null) return
-    const imported = await importDroppedPaths(ctx, payload.paths, signal)
+    clearMediaFailure(ctx.noteId)
+    const { paths } = payload
+    const imported = await importDroppedPaths(ctx, paths, signal)
+    const pictures = paths.every((path) => IMAGE_EXT_RE.test(path))
+    reportLeftOut(ctx, paths.length, imported.length, pictures, signal)
     insertImportedAssets(view, pos, imported, signal, clientPosition ?? undefined)
   })
   return () => {

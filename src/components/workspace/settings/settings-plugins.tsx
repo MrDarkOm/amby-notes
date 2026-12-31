@@ -1,3 +1,4 @@
+import { HelpHint } from "@/components/ui/help-hint"
 import { PluginRoot } from "@/lib/modules/host/plugin-root"
 import {
   lazy,
@@ -11,16 +12,7 @@ import {
   type ComponentType,
 } from "react"
 import { useTranslation } from "react-i18next"
-import {
-  ArrowLeft,
-  Download,
-  ExternalLink,
-  Info,
-  RefreshCw,
-  Search,
-  Store,
-  Trash2,
-} from "lucide-react"
+import { ArrowLeft, Download, ExternalLink, RefreshCw, Search, Store, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge, Spinner } from "@/components/ui/primitives"
@@ -59,7 +51,11 @@ import {
 } from "@/lib/modules/types"
 import i18n from "@/lib/i18n"
 import { errorType, logger } from "@/lib/logger"
-import { moduleHost, useModuleSettingsComponent } from "@/lib/modules/host/module-host"
+import {
+  moduleHost,
+  useModuleSettingFields,
+  useModuleSettingsComponent,
+} from "@/lib/modules/host/module-host"
 import {
   DevelopmentPluginError,
   connectDevelopmentPlugin,
@@ -74,6 +70,8 @@ import {
   type DevelopmentPlugin,
 } from "@/lib/storage"
 import { loadWorkspaceConfig } from "../app-config"
+import { useVaultStore } from "../use-vault-store"
+import { DeclaredPluginSettings } from "./declared-plugin-settings"
 import { MODULE_REGISTRY, findModule, type ModuleDef } from "../modules"
 import { NoticeLine } from "../notices/notice-line"
 import { useSettingsStore } from "../use-settings-store"
@@ -190,6 +188,13 @@ export function PluginsTab({
     ? (communityEntries[selectedCanonicalId] ?? null)
     : null
   const registeredSettings = useModuleSettingsComponent(selectedCanonicalId)
+  const settingFields = useModuleSettingFields(selectedCanonicalId)
+  const hasVault = useVaultStore((state) => state.vault !== null)
+  const fieldsApi = useMemo(
+    () =>
+      selectedCanonicalId ? moduleHost.getScreenSettingsApi(selectedCanonicalId, hasVault) : null,
+    [selectedCanonicalId, hasVault],
+  )
   const selectedNeedsDownload = Boolean(
     selectedCanonicalId && needsDownload.has(selectedCanonicalId),
   )
@@ -1111,6 +1116,12 @@ export function PluginsTab({
         ) : (
           selected && (
             <div className="space-y-4">
+              {!selectedCommunity && selected.descriptionKey && (
+                <div className="space-y-1">
+                  <h3 className="text-sm font-medium text-fg">{t(selected.labelKey)}</h3>
+                  <p className="text-xs text-fg-muted">{t(selected.descriptionKey)}</p>
+                </div>
+              )}
               {selectedCommunity && (
                 <div className="space-y-1.5 rounded-lg border border-line p-3.5">
                   <div className="flex flex-wrap items-center gap-2">
@@ -1199,9 +1210,17 @@ export function PluginsTab({
                   </div>
                 </div>
               ) : selectedEnabled ? (
-                SelectedSettings && selectedCanonicalId ? (
+                (SelectedSettings || settingFields?.length) && selectedCanonicalId && fieldsApi ? (
                   <PluginRoot pluginId={selectedCanonicalId}>
-                    <SelectedSettings />
+                    {settingFields?.length ? (
+                      <DeclaredPluginSettings
+                        key={`${selectedCanonicalId}:${hasVault}`}
+                        namespace={selectedCanonicalId}
+                        api={fieldsApi}
+                        fields={settingFields}
+                      />
+                    ) : null}
+                    {SelectedSettings && <SelectedSettings />}
                   </PluginRoot>
                 ) : selectedCommunity ? (
                   <ModuleMessage
@@ -1278,17 +1297,10 @@ function SidebarSwitchRow({
   return (
     <div className="flex min-h-8 items-center justify-between gap-2 rounded-md px-2 py-1">
       <div className="flex min-w-0 items-center gap-1">
-        <span className="truncate text-xs text-fg">{label}</span>
+        <span className="min-w-0 break-words text-xs text-fg">{label}</span>
         {hint && (
           <>
-            <span
-              tabIndex={0}
-              aria-describedby={hintId}
-              data-amby-tooltip={hint}
-              className="inline-flex shrink-0 rounded-sm text-fg-muted outline-none hover:text-fg focus-visible:ring-1 focus-visible:ring-fg/30"
-            >
-              <Info className="size-3.5" />
-            </span>
+            <HelpHint text={hint} />
             <span id={hintId} hidden>
               {hint}
             </span>

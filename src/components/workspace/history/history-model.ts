@@ -9,6 +9,7 @@ export function historyReasonKey(reason: string): string {
     "note-rewrite": "beforeBlockRewrite",
     "cli-edit": "beforeCliEdit",
     "ai-edit": "beforeAiEdit",
+    "external-save": "externalSave",
     "sync-overwrite": "beforeSyncOverwrite",
     "id-assignment": "metadataUpdated",
     delete: "beforeDelete",

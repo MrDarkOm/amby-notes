@@ -168,7 +168,7 @@ fn late_missing_identity_rolls_back_before_retrying_with_writes() {
     fs::write(&last, "untouched\r\n").unwrap();
     let conn = open_connection(&vault.0).unwrap();
     let error = super::load_vault_read_only(&conn, &vault.0).unwrap_err();
-    assert_eq!(error, super::NEEDS_IDENTITY);
+    assert!(matches!(error, super::IndexError::NeedsIdentity));
     for table in ["notes", "tags", "links"] {
         assert!(rows(&conn, &format!("SELECT 1 FROM {table}"), 1).is_empty());
     }

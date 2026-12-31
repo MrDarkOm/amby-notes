@@ -8,7 +8,7 @@ import type {
   ProjectionVersion,
 } from "@/lib/storage"
 
-export type DatabaseCatalogStatus = "idle" | "loading" | "ready" | "disabled" | "error"
+type DatabaseCatalogStatus = "idle" | "loading" | "ready" | "disabled" | "error"
 export type DatabaseHostKind = "tab" | "layer" | "block"
 
 export interface DatabaseHostSession {
@@ -25,11 +25,13 @@ export interface DatabaseHostSession {
   projection: ProjectionVersion | null
   diagnostics: DatabaseDiagnostic[]
   error: string | null
+  /** The failure in `error` says that the database or view is gone. Read only with status "error". */
+  errorIsNotFound?: boolean
   nextCursor: string | null
   totalCount: number | null
 }
 
-export interface DatabaseViewRequest {
+interface DatabaseViewRequest {
   databaseId: string
   viewId: string
 }
@@ -57,6 +59,7 @@ export interface DatabaseStoreState {
   setCatalogDisabled: () => void
   invalidateHosts: () => void
   setHost: (session: DatabaseHostSession) => void
+  touchHost: (key: string) => void
 }
 
 export function databaseHostKey(
@@ -95,17 +98,23 @@ export function emptyDatabaseHost(
 
 const MAX_CACHED_HOSTS = 16
 
-export function pruneHosts(
+function pruneHosts(
   hosts: Record<string, DatabaseHostSession>,
   newSession: DatabaseHostSession,
   maxHosts = MAX_CACHED_HOSTS,
 ): Record<string, DatabaseHostSession> {
+  if (hosts[newSession.key]) {
+    const nextHosts = { ...hosts }
+    delete nextHosts[newSession.key]
+    nextHosts[newSession.key] = newSession
+    return nextHosts
+  }
   const keys = Object.keys(hosts)
-  if (keys.length < maxHosts || hosts[newSession.key]) {
+  if (keys.length < maxHosts) {
     return { ...hosts, [newSession.key]: newSession }
   }
 
-  // Find candidate keys to evict (prefer idle/error, then ready, avoid loading)
+  // Find candidate keys to evict (least recently used non-loading host first)
   const evictable = keys.filter((k) => hosts[k].status !== "loading")
   const toEvict = evictable.length > 0 ? evictable[0] : keys[0]
 
@@ -152,6 +161,15 @@ export const useDatabaseStore = create<DatabaseStoreState>((set) => ({
     set({ catalogStatus: "disabled", databases: [], diagnostics: [], error: null }),
   invalidateHosts: () => set((state) => ({ invalidationSeq: state.invalidationSeq + 1 })),
   setHost: (session) => set((state) => ({ hosts: pruneHosts(state.hosts, session) })),
+  touchHost: (key) =>
+    set((state) => {
+      const existing = state.hosts[key]
+      if (!existing) return state
+      const keys = Object.keys(state.hosts)
+      if (keys[keys.length - 1] === key) return state
+      const nextHosts = { ...state.hosts }
+      delete nextHosts[key]
+      nextHosts[key] = existing
+      return { hosts: nextHosts }
+    }),
 }))
-
-export const selectDatabaseHost = (key: string) => (state: DatabaseStoreState) => state.hosts[key]

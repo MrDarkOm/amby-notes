@@ -7,7 +7,7 @@ const NOTES = {
 }
 
 test.describe("mobile shell islands", () => {
-  test("renders header and one bottom island with six buttons and '+' fourth, inside the island at 390px and 360px", async ({
+  test("renders the header, the bottom pill and '+' beside it at 390px and 360px", async ({
     page,
   }) => {
     await seedVault(page, NOTES)
@@ -21,33 +21,20 @@ test.describe("mobile shell islands", () => {
 
     const island = page.locator("[data-mobile-unified-island]")
     await expect(island).toBeVisible()
-    const plusBtn = island.locator("[data-mobile-action='create']")
+    const plusBtn = page.locator("[data-mobile-bottom-islands] [data-mobile-action='create']")
     await expect(plusBtn).toBeVisible()
 
     const assertIslandLayout = async (viewportWidth: number) => {
-      // Prototype order: undo, redo, search, '+', tabs, menu.
       const actions = await island
         .locator("[data-mobile-action]")
         .evaluateAll((els) => els.map((el) => el.getAttribute("data-mobile-action")))
-      expect(actions).toEqual(["undo", "redo", "search", "create", "tabs", "menu"])
+      expect(actions).toEqual(["tabs", "search", "menu"])
+      // The pill sits at the left inset, the round "+" at the right one.
       const box = await island.boundingBox()
-      expect(box).not.toBeNull()
-      // The island itself is centred on the screen and fits it.
-      expect(Math.abs(box!.x + box!.width / 2 - viewportWidth / 2)).toBeLessThanOrEqual(1.5)
-      expect(box!.x).toBeGreaterThanOrEqual(0)
-      expect(box!.x + box!.width).toBeLessThanOrEqual(viewportWidth)
-      // Every button stays inside it, in strictly increasing order along x, '+' fourth.
-      const xs: number[] = []
-      for (const action of actions) {
-        const button = await island.locator(`[data-mobile-action='${action}']`).boundingBox()
-        expect(button).not.toBeNull()
-        expect(button!.x).toBeGreaterThanOrEqual(box!.x - 0.5)
-        expect(button!.x + button!.width).toBeLessThanOrEqual(box!.x + box!.width + 0.5)
-        xs.push(button!.x)
-      }
-      expect([...xs].sort((l, r) => l - r)).toEqual(xs)
       const plus = await plusBtn.boundingBox()
-      expect(plus!.x).toBe(xs[3])
+      expect(box!.x).toBeCloseTo(12, 0)
+      expect(plus!.x + plus!.width).toBeCloseTo(viewportWidth - 12, 0)
+      expect(box!.x + box!.width).toBeLessThan(plus!.x)
     }
 
     // 390x844 default phone viewport
@@ -74,7 +61,7 @@ test.describe("mobile shell islands", () => {
     await page.locator("[data-mobile-action='collapse-path']").tap()
     await expect(page.locator("[data-mobile-path-bar]")).toHaveCount(0)
 
-    // Narrow 360x800 phone viewport: same six buttons, island still centred and inside the screen
+    // Narrow 360x800 phone viewport: the same two islands, inside the screen
     await page.setViewportSize({ width: 360, height: 800 })
     await assertIslandLayout(360)
   })
@@ -93,18 +80,23 @@ test("the active touch editor owns undo and redo across tab switches", async ({ 
   await editor.tap()
   await page.keyboard.type("Ink")
   await expect(editor).toContainText("Ink")
-  const undo = page.locator("[data-mobile-action='undo']")
-  const redo = page.locator("[data-mobile-action='redo']")
+  // Undo and redo are on the keyboard toolbar: shrink the window as the IME does.
+  await page.setViewportSize({ width: 390, height: 480 })
+  const undo = page.locator('[data-keyboard-action="undo"]')
+  const redo = page.locator('[data-keyboard-action="redo"]')
   await expect(undo).toBeEnabled()
   await undo.tap()
   await expect(editor).not.toContainText("Ink")
   await expect(redo).toBeEnabled()
   await redo.tap()
   await expect(editor).toContainText("Ink")
+  await page.locator('[data-keyboard-action="hide"]').tap()
+  await page.setViewportSize({ width: 390, height: 844 })
   await create()
   await expect(editor).not.toContainText("Ink")
-  // Undo and redo stay in the island but are dimmed and disabled when the new editor has no history.
-  await expect(undo).toHaveCount(1)
+  // The new editor has no history of its own.
+  await editor.tap()
+  await page.setViewportSize({ width: 390, height: 480 })
   await expect(undo).toBeDisabled()
   await expect(redo).toBeDisabled()
 })
@@ -142,7 +134,7 @@ test("files panel opens from the menu, switches sections and closes on note sele
 }) => {
   await seedVault(page, NOTES)
   await page.locator('[data-mobile-action="menu"]').tap()
-  await page.locator('[data-open-side="left"]').tap()
+  await page.locator('[data-mobile-action="open-left"]').tap()
   const panel = page.locator('[data-mobile-panel="left"]')
   await panel.locator("[data-panel-switch]").tap()
   await panel.locator('[data-section="archive"]').tap()
@@ -238,11 +230,19 @@ test("the native workspace menu opens management above the drawer", async ({ pag
   await page.setViewportSize({ width: 320, height: 640 })
   await expect(page.locator("[data-mobile-cloud]")).toHaveCount(1)
   await page.locator('[data-mobile-action="menu"]').tap()
-  await page.locator('[data-open-side="left"]').tap()
-  // The vault trigger is a button that closes the drawer and opens the custom vaults sheet.
+  await page.locator('[data-mobile-action="open-left"]').tap()
+  // The vault button opens its card over the drawer.
   await page.locator("[data-mobile-vault]").tap()
-  await expect(page.locator("[data-mobile-panel]")).toHaveCount(0)
+  await expect(page.locator("[data-mobile-panel]")).toHaveCount(1)
+  const picker = page.locator('[data-mobile-action="pick-vault-folder"]')
+  await expect(picker).toContainText("Выбрать хранилище")
+  // The browser has no native tree provider. Refusal leaves this vault and the sheet intact.
+  await picker.tap()
+  await expect(page.getByTestId("notice-line")).toContainText("Android 11")
   await page.locator('[data-mobile-action="manage-vaults"]').tap()
+  await expect(
+    page.locator("[data-vault-manager]").locator('[data-mobile-action="pick-vault-folder"]'),
+  ).toBeVisible()
   await expect(page.locator('[data-slot="dialog-content"]')).toBeVisible()
   expect(
     await page
@@ -257,7 +257,7 @@ test("open tabs fit at 320px in the tab grid and its controls work", async ({ pa
   const long = "Long title ".repeat(9).trim()
   await seedVault(page, { [long]: "Hello" })
   await page.locator('[data-mobile-action="menu"]').tap()
-  await page.locator('[data-open-side="left"]').tap()
+  await page.locator('[data-mobile-action="open-left"]').tap()
   await page.locator(".amby-tree-row").filter({ hasText: "Long title" }).first().tap()
   await page.locator('[data-mobile-action="create"]').tap()
   await page.getByRole("dialog").getByRole("button", { name: "Новая заметка" }).tap()

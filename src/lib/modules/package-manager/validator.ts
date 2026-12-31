@@ -202,10 +202,23 @@ export function compareSemver(a: string, b: string): number {
 }
 
 /**
+ * Where this build of Amby stands against a version limit of a package. A beta or Dev build carries the
+ * code of the version it leads to, so against a final version it counts as that version, which is also
+ * what the native check compares. A limit that names a prerelease is compared exactly.
+ */
+export function compareAppVersion(appVersion: string, limit: string): number {
+  const app = parseStrictVersion(appVersion, "version")
+  const bound = parseStrictVersion(limit, "version")
+  if (semver.prerelease(bound)) return semver.compare(app, bound)
+  return semver.compare(`${semver.major(app)}.${semver.minor(app)}.${semver.patch(app)}`, bound)
+}
+
+/**
  * Validates API compatibility of the package against current app version.
  *
  * Packages declaring `apiVersion` must match `PLUGIN_API_VERSION` and satisfy
- * `minAppVersion <= currentAppVersion <= maxAppVersion` (with `maxAppVersion` optional).
+ * `minAppVersion <= currentAppVersion <= maxAppVersion` (with `maxAppVersion` optional),
+ * where a beta or Dev build counts as its final version (`compareAppVersion`).
  * Legacy packages without `apiVersion` are accepted only as exact pins (`min === max === current`).
  */
 export function validateApiCompatibility(
@@ -245,14 +258,14 @@ export function validateApiCompatibility(
     }
   }
 
-  if (semver.lt(current, min)) {
+  if (compareAppVersion(current, min) < 0) {
     return {
       compatible: false,
       reason: `Requires Amby ${manifest.minAppVersion} or higher (current: ${currentAppVersion})`,
     }
   }
 
-  if (max && semver.gt(current, max)) {
+  if (max && compareAppVersion(current, max) > 0) {
     return {
       compatible: false,
       reason: `Incompatible with Amby ${currentAppVersion} (maximum supported: ${manifest.maxAppVersion})`,

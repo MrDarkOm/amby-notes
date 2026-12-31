@@ -76,6 +76,19 @@ describe("findCovering", () => {
     row.style.position = "fixed"
     expect(findCovering(target)).toBe(row)
   })
+
+  it("hides the page while a modal overlay locks body pointer events, even if the menu sits beside it", () => {
+    const target = page()
+    box(document.body, [0, 0, 80, 100], "position: fixed; background-color: red")
+    expect(findCovering(target)).toBeNull()
+    document.body.style.pointerEvents = "none"
+    try {
+      expect(findCovering(target)).toBe(document.body)
+    } finally {
+      document.body.style.pointerEvents = ""
+    }
+    expect(findCovering(target)).toBeNull()
+  })
 })
 
 describe("watchPlacement", () => {

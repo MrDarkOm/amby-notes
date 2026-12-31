@@ -27,7 +27,7 @@ interface OptionEditMenuProps {
  * What can be done to one option, in one small menu: its name (typed on the spot), Delete, and the
  * colors by name with a tick on the current one (for a Status also the group it belongs to).
  */
-export function OptionEditMenu({ draft, status, onChange, onRemove, onDone }: OptionEditMenuProps) {
+function OptionEditMenu({ draft, status, onChange, onRemove, onDone }: OptionEditMenuProps) {
   const { t } = useTranslation()
   const [name, setName] = React.useState(draft.name)
   const [error, setError] = React.useState<string | null>(null)

@@ -29,7 +29,6 @@ export const STANDARD_MODULES: string[] = [
   "amby.links",
   "amby.graph",
   "amby.ai",
-  "amby.excalidraw",
   "amby.templates",
   "amby.supernotes",
 ]

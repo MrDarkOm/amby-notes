@@ -1,11 +1,14 @@
 mod ai;
+mod android_update;
 mod app_data;
+mod app_icon;
 mod cli_open;
 mod cli_path;
 mod cli_structural;
 mod commands;
 mod credentials;
 mod dictation;
+mod external_error;
 mod keychain_access;
 pub mod logging;
 mod mcp_clients;
@@ -13,6 +16,8 @@ mod package_manager;
 mod page_info;
 mod path_grants;
 pub mod plugin_development;
+mod plugin_network;
+mod plugin_secrets;
 mod plugin_zip;
 mod release_identity;
 #[cfg(any(target_os = "android", test))]
@@ -23,6 +28,7 @@ mod state;
 pub mod sync;
 mod system_open;
 mod terminate_gate;
+mod tls;
 mod updater;
 mod watcher;
 mod web_view;
@@ -52,6 +58,8 @@ mod tree_patch_tests;
 
 #[cfg(test)]
 mod note_modules_tests;
+#[cfg(test)]
+mod plugin_notes_tests;
 
 #[cfg(test)]
 mod database_row_undo_tests;
@@ -124,7 +132,10 @@ pub(crate) fn manage_profile_services(app: &tauri::App) -> Result<(), String> {
     use tauri::Manager;
 
     let (root, isolated) = app_data::app_root_with_isolation(app.handle())?;
+    #[cfg(target_os = "android")]
+    amby_core::paths::set_android_lock_home(root.join("vault-locks"));
     app.manage(credentials::AiCredentials::for_profile(isolated));
+    app.manage(plugin_secrets::PluginSecrets::for_profile(isolated));
 
     // Pre-sync copies of vaults live in app data, never beside a vault.
     sync::backup::set_home(root.join("backups"));
@@ -159,6 +170,13 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             cli_open::dev_updates_launch_enabled,
             updater::check_app_update,
             cli_open::take_cli_open,
+            android_update::commands::check_android_update,
+            android_update::commands::download_android_update,
+            android_update::commands::cancel_android_update,
+            android_update::commands::install_android_update,
+            android_update::commands::android_update_install_status,
+            android_update::commands::abandon_android_update_install,
+            android_update::commands::open_android_install_settings,
             commands::vault::load_vault,
             commands::vault::load_active_vault,
             commands::vault::refresh_vault_paths,
@@ -217,6 +235,7 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             ai::claude_code::launch::ai_claude_login,
             ai::claude_code::launch::ai_claude_login_cancel,
             ai::claude_code::launch::ai_claude_logout,
+            commands::notes::open_note,
             commands::notes::read_note,
             commands::notes::write_note,
             commands::notes::restore_deleted_note,
@@ -255,6 +274,7 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::mutations::ensure_bundle,
             commands::mutations::create_note,
             commands::note_templates::list_note_templates,
+            commands::note_templates::read_note_template,
             commands::note_templates::create_note_from_template,
             commands::note_templates::open_daily_note,
             commands::note_templates::create_note_template,
@@ -277,6 +297,8 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::undo::finish_merge,
             commands::notes::get_file_metadata,
             commands::vault::open_vault,
+            commands::android_vault::android_vault_access,
+            commands::android_vault::pick_android_vault,
             commands::vault::start_vault_watcher,
             commands::vault::stop_vault_watcher,
             commands::database::get_database_module_state,
@@ -360,6 +382,11 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::mcp_clients::mcp_client_connect,
             commands::mcp_clients::mcp_client_disconnect,
             commands::start_over::start_over,
+            commands::app_icon::get_app_icon_state,
+            commands::app_icon::set_app_icon,
+            commands::app_icon::sync_app_icon_theme,
+            commands::app_icon::set_custom_app_icon,
+            commands::app_icon::clear_custom_app_icon,
             commands::external::fetch_page_info,
             commands::assets::import_asset,
             commands::assets::import_asset_bytes,
@@ -432,6 +459,7 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::modules::list_installed_module_packages,
             commands::modules::get_module_entry_path,
             commands::modules::read_verified_official_module,
+            commands::modules::read_module_part,
             commands::modules::pick_plugin_package_file,
             commands::modules::inspect_community_plugin_file,
             commands::modules::install_community_plugin_file,
@@ -449,6 +477,16 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::modules::fetch_plugin_versions,
             commands::modules::fetch_plugin_store_details,
             commands::modules::fetch_plugin_readme_image,
+            commands::plugin_host::plugin_http_request,
+            commands::plugin_host::cancel_plugin_http_request,
+            commands::plugin_host::get_plugin_secret,
+            commands::plugin_host::set_plugin_secret,
+            commands::plugin_host::remove_plugin_secret,
+            commands::plugin_notes::plugin_list_notes,
+            commands::plugin_notes::plugin_read_note,
+            commands::plugin_notes::plugin_create_note,
+            commands::plugin_notes::plugin_read_attachment,
+            commands::plugin_notes::plugin_add_attachment,
             commands::modules::verify_module_signature,
             commands::debug::open_log_folder,
             commands::debug::toggle_devtools,
@@ -471,6 +509,8 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
 pub fn run() {
     init_logging();
     tracing::info!(event = "app_starting");
+    // Before the builder: sync resumes by itself and sends as soon as the app is set up.
+    tls::init();
     let builder = specta_builder();
     #[cfg(debug_assertions)]
     builder
@@ -485,6 +525,7 @@ pub fn run() {
     let result = result
         .plugin(tauri_plugin_fs::init())
         .plugin(commands::mobile_import::display_info_plugin())
+        .plugin(commands::android_vault::plugin())
         .on_window_event(|window, event| {
             use tauri::Manager;
             if window.label() == state::MAIN_WINDOW_LABEL
@@ -493,6 +534,8 @@ pub fn run() {
                 commands::vault::resume_vault(window.app_handle());
             }
         });
+    android_update::warn_if_test_build();
+    let result = android_update::commands::plugin_if_android(result);
     #[cfg(desktop)]
     let result = result
         .plugin(tauri_plugin_process::init())
@@ -514,6 +557,7 @@ pub fn run() {
         .manage(cli_open::PendingCliOpens::default())
         .manage(cli_open::DevUpdatesLaunch::default())
         .manage(ai::AiStreamState::default())
+        .manage(android_update::commands::AndroidUpdates::default())
         .manage(ai::proposals::ProposalStore::default())
         .manage(ai::codex::launch::LoginSlot::default())
         .manage(ai::claude_code::launch::ClaudeLoginSlot::default())
@@ -557,8 +601,7 @@ pub fn run() {
             #[cfg(desktop)]
             cli_structural::start(app.handle());
 
-            #[cfg(target_os = "macos")]
-            set_macos_application_icon();
+            app_icon::apply_saved_icon_on_startup(app.handle());
 
             if let Ok(modules_dir) = package_manager::modules_root(app.handle()) {
                 use tauri::Manager;

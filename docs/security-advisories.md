@@ -5,6 +5,20 @@ This command checks only the desktop lock. Run `cargo deny --manifest-path sync/
 Cargo audit reports informational warnings separately from vulnerabilities.
 Do not suppress whole categories of warnings.
 
+## Dependency remediation — 2026-12-28
+
+Found while preparing the first Dev build. RUSTSEC-2026-0724 (`zbus` before 5.19.1: a message with
+an unknown header field cuts a program off from D-Bus) named two versions in the desktop lock:
+
+- `zbus` 5.19.0, used on Linux by the single-instance plugin: updated to 5.19.1.
+- `zbus` 4.4.0, never built: it came with `secret-service` 4, the optional asynchronous half of
+  keyring 3. A patch in the root `Cargo.toml` replaces that crate with an empty one in
+  `vendor/unused-secret-service`, so the old D-Bus chain is no longer in `Cargo.lock`. Building the
+  asynchronous backend now fails to compile. Remove the patch together with keyring 3.
+
+No exception was added. The older `zbus_names`, `zvariant` and `zvariant_derive` versions mentioned
+below are gone too; the 5.x ones stay as warnings.
+
 ## Recheck on 2026-12-19
 
 On dev, RustSec `5b2b7853b76f` (1,662 advisories) returned the same eleven

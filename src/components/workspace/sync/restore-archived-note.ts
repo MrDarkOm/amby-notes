@@ -2,6 +2,7 @@ import { listArchive, readNote, restoreArchive } from "@/lib/storage"
 import { dispatchArchiveChanged } from "../use-archive-tree-refresh"
 import { mutationPaths } from "../workspace-mutations"
 import { relativeToVault } from "../editor/document-breadcrumbs-utils"
+import { flushNoteText } from "../tiptap/editor-serialization-lifecycle"
 import { useDocStore } from "../use-doc-store"
 import { useVaultStore } from "../use-vault-store"
 
@@ -40,6 +41,7 @@ export async function restoreArchivedNote(vaultPath: string, docId: string): Pro
   try {
     const note = await readNote(vaultPath, open.noteId ?? open.id)
     if (useVaultStore.getState().vault !== vaultPath) return
+    const written = flushNoteText(docId)
     const latest = useDocStore.getState().openDocs[docId]
     if (!latest) return
     const { patchDoc, markSaved, clearExternalConflict, setExternalConflict } =
@@ -47,7 +49,7 @@ export async function restoreArchivedNote(vaultPath: string, docId: string): Pro
     patchDoc(docId, { path: finalPath, externallyDeleted: false, externallyArchived: false })
     if (note.content === latest.content) {
       patchDoc(docId, { revision: note.revision, source: note.source })
-      markSaved(docId)
+      if (written) markSaved(docId)
       clearExternalConflict(docId)
     } else {
       setExternalConflict({

@@ -13,7 +13,7 @@ use super::database_values::{self, RowEdit};
 use super::{allowed, relative, Published};
 use crate::frontmatter;
 use crate::index::read_only::visible_note;
-use crate::property_groups::{self as groups, ActiveProperty, Design};
+use crate::property_groups::{self as groups, ActiveProperty, Design, FirstValue, PropertyError};
 use crate::self_write::SelfWriteTracker;
 
 /// The types a note property can have (the property editor offers the same list).
@@ -50,36 +50,27 @@ pub struct PropertyAppearance {
     pub settings: Option<Value>,
 }
 
-/// Maps a message of the property engine to a stable code.
-fn code(error: &str) -> &'static str {
-    let error = error.to_ascii_lowercase();
-    // These sentences quote a property name, which may contain the words tested below.
-    if error.starts_with("no such property: ") {
-        "propertyNotFound"
-    } else if error.starts_with("a property named ") {
-        "alreadyExists"
-    } else if error.contains("not migrated") {
-        "propertiesNotMigrated"
-    } else if error.contains("newer than this version") {
-        "propertiesFormatNewer"
-    } else if error.contains("exists already") {
-        "alreadyExists"
-    } else if error.contains("several keys") {
-        "ambiguousProperty"
-    } else if error.contains("no such property") {
-        "propertyNotFound"
-    } else if error.contains("no usable amby-id") || error.contains("identity is invalid") {
-        "noteWithoutId"
-    } else if error.contains("read only") {
-        "propertiesReadOnly"
-    } else if error.contains("malformed") || error.contains("without loss") {
-        "invalidFrontmatter"
-    } else if error.contains("name cannot be empty") || error.contains("cannot be used") {
-        "invalidArguments"
-    } else if error.contains("not found") {
-        "notFound"
-    } else {
-        "propertyRejected"
+/// The stable code of a refusal of the property engine.
+fn code(error: PropertyError) -> &'static str {
+    match error {
+        PropertyError::NotMigrated => "propertiesNotMigrated",
+        PropertyError::NewerFormat => "propertiesFormatNewer",
+        PropertyError::NoteNotFound(_) => "notFound",
+        PropertyError::NoIdentity(_) => "noteWithoutId",
+        PropertyError::Header(_) => "invalidFrontmatter",
+        PropertyError::ReadOnly => "propertiesReadOnly",
+        PropertyError::NotFound(_) => "propertyNotFound",
+        PropertyError::NameTaken(_) => "alreadyExists",
+        PropertyError::InvalidName(_) => "invalidArguments",
+        PropertyError::Sqlite(_)
+        | PropertyError::Io(_)
+        | PropertyError::File(_)
+        | PropertyError::History(_)
+        | PropertyError::Frontmatter(_)
+        | PropertyError::Damaged(_)
+        | PropertyError::Changed
+        | PropertyError::Helper(_)
+        | PropertyError::Refused(_) => "propertyRejected",
     }
 }
 
@@ -147,7 +138,7 @@ fn listing(conn: &Connection, root: &Path, file: &Path, text: &str) -> Result<Va
     let migrated = groups::in_groups(root);
     let (active, dormant, read_only) = match &id {
         Some(id) => {
-            let panel = groups::panel(conn, root, id).map_err(|error| code(&error))?;
+            let panel = groups::panel(conn, root, id).map_err(code)?;
             if panel.unreadable {
                 return Err("invalidFrontmatter");
             }
@@ -269,7 +260,7 @@ fn current(
     id: &str,
     name: &str,
 ) -> Result<Option<ActiveProperty>, &'static str> {
-    let panel = groups::panel(conn, root, id).map_err(|error| code(&error))?;
+    let panel = groups::panel(conn, root, id).map_err(code)?;
     if panel.unreadable {
         return Err("invalidFrontmatter");
     }
@@ -295,7 +286,12 @@ fn write_header(root: &Path, target: &Target, updated: &str) -> Result<(), &'sta
         frontmatter::text_bytes_for_write(&target.file, updated).map_err(|_| "unavailable")?;
     crate::history::snapshot_before_write(root, &target.file, &bytes, "cli-property")
         .map_err(|_| "historyFailed")?;
-    frontmatter::atomic_write_bytes(&target.file, &bytes).map_err(|_| "unavailable")
+    crate::atomic_fs::replace_bytes(root, &target.file, target.text.as_bytes(), &bytes).map_err(
+        |error| match error {
+            crate::atomic_fs::ReplaceError::Changed => "revisionConflict",
+            crate::atomic_fs::ReplaceError::Failed(_) => "unavailable",
+        },
+    )
 }
 
 /// The text with an empty header when it has none, keeping a BOM and the line ending.
@@ -349,7 +345,7 @@ fn set_without_id(root: &Path, target: &Target, request: &SetProperty) -> Result
             frontmatter::upsert_frontmatter_property(&text, "", key, &text_value, kind)
         }
     }
-    .map_err(|error| code(&error))?;
+    .map_err(|error| code(error.into()))?;
     write_header(root, target, &updated)
 }
 
@@ -387,33 +383,40 @@ pub fn set(
         return done(conn, root, &target);
     };
     let (value, inferred) = input(&request.value)?;
-    let engine = |error: String| code(&error);
-    let name = match current(conn, root, &id, &request.name)? {
-        Some(property) => {
-            if let Some(kind) = request.property_type.as_deref() {
-                if kind != property.property_type {
-                    groups::change_type(conn, root, &id, &property.name, kind).map_err(engine)?;
-                }
+    let engine = code;
+    let Some(property) = current(conn, root, &id, &request.name)? else {
+        // Created with its value in one write: a refusal leaves the note as it was.
+        let kind = request
+            .property_type
+            .clone()
+            .unwrap_or_else(|| inferred.into());
+        let single: Vec<String>;
+        let first = match &value {
+            Input::List(items) => FirstValue::List(items),
+            Input::Text(text) if kind == "list" => {
+                single = (!text.is_empty())
+                    .then(|| text.clone())
+                    .into_iter()
+                    .collect();
+                FirstValue::List(&single)
             }
-            property.name
-        }
-        None => groups::create_property(
-            conn,
-            root,
-            &id,
-            Design {
-                name: request.name.clone(),
-                icon: String::new(),
-                property_type: request
-                    .property_type
-                    .clone()
-                    .unwrap_or_else(|| inferred.into()),
-                settings: String::new(),
-            },
-            "",
-        )
-        .map_err(engine)?,
+            Input::Text(text) => FirstValue::Text(text),
+        };
+        let design = Design {
+            name: request.name.clone(),
+            icon: String::new(),
+            property_type: kind.clone(),
+            settings: String::new(),
+        };
+        groups::create_property_with_value(conn, root, &id, design, first).map_err(engine)?;
+        return done(conn, root, &target);
     };
+    if let Some(kind) = request.property_type.as_deref() {
+        if kind != property.property_type {
+            groups::change_type(conn, root, &id, &property.name, kind).map_err(engine)?;
+        }
+    }
+    let name = property.name;
     let kind = current(conn, root, &id, &name)?
         .map(|property| property.property_type)
         .unwrap_or_default();
@@ -451,7 +454,7 @@ pub fn appearance(
     let target = target(root, scope, &request.path)?;
     let id = target.id.clone().ok_or("noteWithoutId")?;
     let property = current(conn, root, &id, &request.name)?.ok_or("propertyNotFound")?;
-    let engine = |error: String| code(&error);
+    let engine = code;
     if let Some(kind) = request.property_type.as_deref() {
         if kind != property.property_type {
             groups::change_type(conn, root, &id, &property.name, kind).map_err(engine)?;
@@ -487,8 +490,7 @@ pub fn rename(
     if !same_name(name, new_name) && current(conn, root, &id, new_name)?.is_some() {
         return Err("alreadyExists");
     }
-    groups::rename_property(conn, root, &id, &property.name, new_name)
-        .map_err(|error| code(&error))?;
+    groups::rename_property(conn, root, &id, &property.name, new_name).map_err(code)?;
     done(conn, root, &target)
 }
 
@@ -517,12 +519,12 @@ pub fn delete(
             .find(|p| same_name(&p.name, name))
             .ok_or("propertyNotFound")?;
         let updated = frontmatter::remove_frontmatter_property(&target.text, &property.key)
-            .map_err(|error| code(&error))?;
+            .map_err(|error| code(error.into()))?;
         write_header(root, &target, &updated)?;
         return done(conn, root, &target);
     };
     let property = current(conn, root, &id, name)?.ok_or("propertyNotFound")?;
-    groups::delete_property(conn, root, &id, &property.name).map_err(|error| code(&error))?;
+    groups::delete_property(conn, root, &id, &property.name).map_err(code)?;
     done(conn, root, &target)
 }
 
@@ -541,7 +543,7 @@ pub fn reorder(
     }
     let target = target(root, scope, path)?;
     let id = target.id.clone().ok_or("noteWithoutId")?;
-    let panel = groups::panel(conn, root, &id).map_err(|error| code(&error))?;
+    let panel = groups::panel(conn, root, &id).map_err(code)?;
     let mut ordered = Vec::new();
     for name in names {
         let property = panel
@@ -554,31 +556,69 @@ pub fn reorder(
         }
         ordered.push(property.name.clone());
     }
-    groups::reorder(conn, root, &id, &ordered).map_err(|error| code(&error))?;
+    groups::reorder(conn, root, &id, &ordered).map_err(code)?;
     done(conn, root, &target)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::code;
+    use super::*;
+    use crate::atomic_fs::{clear_atomic_write_failure, inject_nth_atomic_write_failure};
+    use crate::property_groups::testkit::{fx, id};
+
+    /// Whatever write fails, a refused `prop set` of a new property leaves the note as it was.
+    #[test]
+    fn a_refused_set_of_a_new_property_does_not_change_the_note() {
+        for value in [
+            serde_json::json!("3"),
+            serde_json::json!("done"),
+            serde_json::json!(["a", "b"]),
+        ] {
+            let mut refused = 0;
+            for nth in 1..=10 {
+                let fx = fx();
+                let note = id(1);
+                fx.note(&note, "N.md", "title: N\n");
+                let before = fx.read("N.md");
+                let request = SetProperty {
+                    path: "N.md".into(),
+                    name: "pp".into(),
+                    value: value.clone(),
+                    property_type: None,
+                };
+                inject_nth_atomic_write_failure(nth, false);
+                let result = set(
+                    &fx.conn,
+                    &fx.vault,
+                    &fx.vault,
+                    &SelfWriteTracker::default(),
+                    &request,
+                );
+                clear_atomic_write_failure();
+                match result {
+                    Ok(_) => assert!(!fx.read("N.md").contains("pp: ''")),
+                    Err(error) => {
+                        refused += 1;
+                        assert_eq!(fx.read("N.md"), before, "write {nth}, {value}: {error}");
+                    }
+                }
+            }
+            assert!(refused > 0);
+        }
+    }
 
     #[test]
-    fn a_property_name_does_not_change_the_code() {
-        for name in [
-            "not migrated",
-            "several keys",
-            "read only",
-            "exists already",
-        ] {
-            assert_eq!(
-                code(&format!("No such property: {name}")),
-                "propertyNotFound"
-            );
-            assert_eq!(
-                code(&format!("A property named {name} exists already")),
-                "alreadyExists"
-            );
+    fn the_kind_of_a_refusal_decides_the_code_and_not_the_name_in_it() {
+        for name in ["not migrated", "read only", "exists already"] {
+            let missing = PropertyError::NotFound(format!("No such property: {name}"));
+            assert_eq!(code(missing), "propertyNotFound");
+            assert_eq!(code(PropertyError::NameTaken(name.into())), "alreadyExists");
         }
-        assert_eq!(code("This vault is not migrated"), "propertiesNotMigrated");
+        // A damaged file is not a mistake in the request.
+        let damaged = "The file of the group has a line that cannot be used";
+        assert_eq!(
+            code(PropertyError::Damaged(damaged.into())),
+            "propertyRejected"
+        );
     }
 }

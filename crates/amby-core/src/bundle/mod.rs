@@ -2,6 +2,7 @@
 //! `crate::bundle` while implementation ownership is split by responsibility.
 
 mod assets;
+mod error;
 mod execute;
 mod layers;
 mod notes;
@@ -14,6 +15,7 @@ pub use assets::{
     assets_dir_for, build_imported_asset, random_asset_name, sanitize_ext, sniff_image_format,
     IMAGE_EXTS, MAX_ATTACHMENT_FILE_SIZE, MAX_PASTED_BYTES,
 };
+pub use error::ItemError;
 pub(crate) use execute::render_manifest_name;
 pub use execute::{
     move_item_impl, move_item_recording_metadata, rename_item_impl, rename_item_recording_metadata,

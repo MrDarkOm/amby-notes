@@ -43,7 +43,7 @@ export function DebugSettings() {
 
   return (
     <>
-      <Row label={t("settings.debug.enabled")} hint={t("settings.debug.enabledHint")}>
+      <Row label={t("settings.debug.enabled")}>
         <Switch
           checked={prefs.debug.enabled}
           onCheckedChange={(enabled) =>
@@ -54,7 +54,7 @@ export function DebugSettings() {
         />
       </Row>
 
-      <Row label={t("settings.debug.viewLogs")} hint={t("settings.debug.openViewerHint")}>
+      <Row label={t("settings.debug.viewLogs")}>
         <Button
           type="button"
           variant="outline"
@@ -67,7 +67,7 @@ export function DebugSettings() {
         </Button>
       </Row>
 
-      <Row label={t("settings.debug.logLevel")} hint={t("settings.debug.logLevelHint")}>
+      <Row label={t("settings.debug.logLevel")}>
         <Select
           value={prefs.debug.logLevel}
           onValueChange={(value) =>
@@ -90,7 +90,7 @@ export function DebugSettings() {
 
       <Row
         label={t("settings.debug.logToFile")}
-        hint={t(isTauri() ? "settings.debug.logToFileHint" : "settings.debug.logToFileBrowserHint")}
+        hint={isTauri() ? undefined : t("settings.debug.logToFileBrowserHint")}
       >
         <div className="flex items-center gap-2">
           {isTauri() && (
@@ -117,10 +117,7 @@ export function DebugSettings() {
         </div>
       </Row>
 
-      <Row
-        label={t("settings.debug.systemContextMenu")}
-        hint={t("settings.debug.systemContextMenuHint")}
-      >
+      <Row label={t("settings.debug.systemContextMenu")}>
         <Switch
           checked={prefs.systemContextMenu}
           onCheckedChange={(systemContextMenu) =>
@@ -132,7 +129,7 @@ export function DebugSettings() {
       </Row>
 
       {isTauri() && (
-        <Row label={t("settings.debug.devtoolsTitle")} hint={t("settings.debug.openDevToolsHint")}>
+        <Row label={t("settings.debug.devtoolsTitle")}>
           <Button
             type="button"
             variant="outline"
@@ -147,10 +144,7 @@ export function DebugSettings() {
       )}
 
       {import.meta.env.DEV && (
-        <Row
-          label={t("settings.debug.designReference")}
-          hint={t("settings.debug.designReferenceHint")}
-        >
+        <Row label={t("settings.debug.designReference")}>
           <Button asChild variant="outline" size="sm" className="gap-1.5">
             <a
               href="?ambyView=design-reference"

@@ -14,6 +14,8 @@ import { confirm } from "@/lib/confirm"
 import { useTreeMessageStore } from "../tree/use-tree-message-store"
 import { useDatabaseStore } from "../database/database-store"
 import { usePropertyMoveRetryStore } from "./property-move-retry-store"
+import { mountUnwrittenEditor } from "../tiptap/unwritten-editor.test-support"
+import { useDocStore } from "../use-doc-store"
 import { useDocumentMutations } from "./use-document-mutations"
 import { applyIconOverrides } from "../workspace-tree-utils"
 
@@ -137,6 +139,17 @@ describe("handleMoveItem reports how the move ended", () => {
     expect(text).toContain("Идея")
     expect(text).not.toContain("exists")
     expect(text).not.toContain("/secret")
+  })
+
+  it("names a taken name as the reason", async () => {
+    moveItem.mockRejectedValue(new StorageOperationError("alreadyExists", "exists /secret/path"))
+    const { hook } = setup()
+    await act(async () => {
+      await hook.result.current.handleMoveItem(["n1"], "/v/B")
+    })
+    const message = useTreeMessageStore.getState().message
+    expect(message?.lineKey).toBe("notices.tree.moveNameTaken")
+    expect(JSON.stringify(message)).not.toContain("/secret")
   })
 
   it("says 'skipped' when nothing was done: an unknown target", async () => {
@@ -505,6 +518,64 @@ describe("a move that does not happen puts back the raw tree, not the displayed 
 })
 
 describe("handleMergeFile", () => {
+  it.each([
+    ["s", "start"],
+    ["t", "start"],
+    ["s", "snapshot"],
+    ["t", "snapshot"],
+    ["s", "save"],
+  ])("keeps note %s if serialization fails at %s (D14)", async (id, phase) => {
+    const tree: TreeItem[] = [
+      { id: "s", path: "/v/S.md", name: "S", type: "file" },
+      { id: "t", path: "/v/T.md", name: "T", type: "file" },
+    ]
+    readNote.mockReset().mockResolvedValue({ content: "disk", revision: "r" })
+    beginMerge.mockReset().mockResolvedValue("SNAP")
+    finishMerge.mockReset()
+    deleteItem.mockReset()
+    const autosave = { flush: vi.fn().mockResolvedValue(undefined), enqueueImmediate: vi.fn() }
+    let editor: ReturnType<typeof mountUnwrittenEditor> | undefined
+    function fail() {
+      editor = mountUnwrittenEditor(id, "typed")
+    }
+    if (phase === "start") fail()
+    if (phase === "snapshot")
+      beginMerge.mockImplementationOnce(async () => {
+        fail()
+        return "SNAP"
+      })
+    if (phase === "save") autosave.enqueueImmediate.mockImplementationOnce(fail)
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    try {
+      const hook = renderHook(() =>
+        useDocumentMutations({
+          vault: "/v",
+          treeItems: tree,
+          setTreeItems: vi.fn(),
+          refreshTree: vi.fn().mockResolvedValue(tree),
+          backendGeneration: 1,
+          autosave: autosave as never,
+          autosaveKey: (key: string) => key as never,
+          handleApplyMutation: vi.fn(),
+          handleContentChange: vi.fn(),
+          handleContentDirty: vi.fn(),
+          recoveryScope: {} as never,
+          releaseUnusedDocumentBuffers: vi.fn(),
+          handleSelect: vi.fn().mockResolvedValue(undefined),
+        }),
+      )
+      await act(() => hook.result.current.handleMergeFile("s", "t"))
+      expect(beginMerge).toHaveBeenCalledTimes(phase === "start" ? 0 : 1)
+      expect(autosave.enqueueImmediate).toHaveBeenCalledTimes(phase === "save" ? 1 : 0)
+      expect(finishMerge).not.toHaveBeenCalled()
+      expect(deleteItem).not.toHaveBeenCalled()
+    } finally {
+      editor?.dispose()
+      useDocStore.setState({ unsavedFileIds: new Set() })
+      vi.mocked(console.error).mockRestore()
+    }
+  })
+
   it("merges without a question: keeps the target's text first, archives the source, offers «Вернуть»", async () => {
     await i18n.changeLanguage("ru")
     const tree: TreeItem[] = [

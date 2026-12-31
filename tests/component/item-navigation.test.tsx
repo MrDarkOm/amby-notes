@@ -14,6 +14,15 @@ import { useNoteNoticesStore } from "@/components/workspace/note-notices/use-not
 vi.mock("@/lib/storage", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/storage")>()),
   readNote: vi.fn(),
+  openNote: async (vault: string, id: string) => {
+    const storage = await import("@/lib/storage")
+    const [note, metadata, properties] = await Promise.all([
+      storage.readNote(vault, id),
+      storage.getNoteMetadata(vault, id),
+      storage.getNoteProperties(vault, id),
+    ])
+    return { note, metadata, properties }
+  },
   getNoteMetadata: vi.fn(),
   getNoteProperties: vi.fn(),
 }))

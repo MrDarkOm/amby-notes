@@ -16,6 +16,7 @@ import {
   Star,
   Trash2,
 } from "lucide-react"
+import { useEditorSurfaceProfile } from "../editor/editor-surface-profile"
 import { useTranslation } from "react-i18next"
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
 import type { DatabaseRow, DatabaseSummary } from "@/lib/storage"
@@ -465,6 +466,7 @@ function RowHeader({
   onPickIcon: () => void
 }) {
   const { t } = useTranslation()
+  const readOnly = useEditorSurfaceProfile() === "touch"
   const [name, setName] = React.useState(row.title)
   // A rename done elsewhere (or this one, once saved) shows up without leaving the menu.
   React.useEffect(() => setName(row.title), [row.title])
@@ -496,6 +498,7 @@ function RowHeader({
         <IconButton
           variant="ghost"
           size="icon-sm"
+          disabled={readOnly}
           label={t("databaseCard.changeIcon")}
           className="cursor-pointer border border-line bg-surface-sunken/40 focus-visible:ring-focus"
           onClick={onPickIcon}
@@ -533,7 +536,6 @@ function RowHeader({
 
 /** The icon picker inside the menu itself; choosing one returns to the menu. */
 function IconPage({ noteId, done }: { noteId: string; done: () => void }) {
-  const { t } = useTranslation()
   const setIcon = useViewStateStore((state) => state.setIcon)
   return (
     <EmojiPickerPanel
@@ -545,7 +547,6 @@ function IconPage({ noteId, done }: { noteId: string; done: () => void }) {
         setIcon(noteId, "")
         done()
       }}
-      clearLabel={t("tree.resetIcon")}
       onClose={done}
     />
   )

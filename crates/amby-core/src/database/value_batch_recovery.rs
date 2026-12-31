@@ -21,7 +21,6 @@ use crate::frontmatter;
 /// One note the batch is about to write: path, new bytes, old bytes, note ID.
 pub(super) type PlannedValueWrite = (PathBuf, Vec<u8>, Vec<u8>, String);
 
-#[allow(dead_code)]
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct BatchRecoveryStep {
@@ -32,7 +31,6 @@ pub(super) struct BatchRecoveryStep {
     pub(super) status: String,
 }
 
-#[allow(dead_code)]
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct BatchRecoveryJournal {
@@ -50,10 +48,14 @@ pub(super) fn journal_bytes(journal: &BatchRecoveryJournal) -> Result<Vec<u8>, R
     json_bytes(&serde_json::to_value(journal)?)
 }
 
-pub(super) fn read_batch_journal(path: &Path) -> Result<BatchRecoveryJournal, String> {
+pub(super) fn read_batch_journal(path: &Path) -> Result<BatchRecoveryJournal, Refusal> {
     let journal: BatchRecoveryJournal =
-        serde_json::from_slice(&fs::read(path).map_err(|error| error.to_string())?)
-            .map_err(|error| format!("Invalid database recovery journal: {error}"))?;
+        serde_json::from_slice(&fs::read(path)?).map_err(|error| {
+            Refusal::new(
+                FailureReason::RecoveryRequired,
+                format!("Invalid database recovery journal: {error}"),
+            )
+        })?;
     if journal.format != "amby-database-recovery"
         || journal.format_version != 1
         || !valid_operation_id(&journal.operation_id)
@@ -62,7 +64,10 @@ pub(super) fn read_batch_journal(path: &Path) -> Result<BatchRecoveryJournal, St
             result.operation_id != journal.operation_id || result.database_id != journal.database_id
         })
     {
-        return Err("Invalid database recovery journal header".to_owned());
+        return Err(Refusal::new(
+            FailureReason::RecoveryRequired,
+            "Invalid database recovery journal header",
+        ));
     }
     Ok(journal)
 }
@@ -70,8 +75,8 @@ pub(super) fn read_batch_journal(path: &Path) -> Result<BatchRecoveryJournal, St
 pub(super) fn write_batch_journal(
     path: &Path,
     journal: &BatchRecoveryJournal,
-) -> Result<(), String> {
-    frontmatter::atomic_write_bytes(path, &journal_bytes(journal)?)
+) -> Result<(), Refusal> {
+    frontmatter::atomic_write_bytes(path, &journal_bytes(journal)?).map_err(Refusal::storage)
 }
 
 /// Rolls back every other unfinished journal for `target_database_id` that it can, each on its
@@ -92,6 +97,7 @@ fn recover_other_value_batches(
         .map(|entry| entry.path())
         .filter(|path| {
             path.extension().and_then(|extension| extension.to_str()) == Some("json")
+                && !crate::vault::scan::is_companion_file(path)
                 && path.file_stem().and_then(|stem| stem.to_str()) != Some(current_operation_id)
         })
         .collect();
@@ -145,7 +151,7 @@ fn prune_completed(path: &Path) {
 /// that is unreadable (corrupt, newer format) or cannot be rolled back (a note
 /// changed after the crash, missing backup) must neither disappear nor lock the
 /// user out of the vault, so it is quarantined and reported to the caller.
-pub fn recover_pending_batches(vault: &Path) -> Result<BatchRecoveryReport, String> {
+pub fn recover_pending_batches(vault: &Path) -> Result<BatchRecoveryReport, Refusal> {
     let recovery_root = vault
         .join(".amby")
         .join("recovery")
@@ -155,17 +161,26 @@ pub fn recover_pending_batches(vault: &Path) -> Result<BatchRecoveryReport, Stri
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
             return Ok(BatchRecoveryReport::default())
         }
-        Err(error) => return Err(format!("Cannot read database batch recovery: {error}")),
+        Err(error) => {
+            return Err(Refusal::new(
+                FailureReason::RecoveryRequired,
+                format!("Cannot read database batch recovery: {error}"),
+            ))
+        }
     };
     let mut paths = Vec::new();
     for entry in entries {
         let path = entry
-            .map_err(|error| format!("Cannot read database batch recovery: {error}"))?
+            .map_err(|error| {
+                Refusal::storage(format!("Cannot read database batch recovery: {error}"))
+            })?
             .path();
         // Match `pending_summary`: inspect every `*.json` entry, including symlinks
         // (valid or broken) and `*.json/` directories, so activation never leaves a
         // permanent all-databases lockout behind.
-        if path.extension().and_then(|extension| extension.to_str()) == Some("json") {
+        if path.extension().and_then(|extension| extension.to_str()) == Some("json")
+            && !crate::vault::scan::is_companion_file(&path)
+        {
             paths.push(path);
         }
     }
@@ -178,14 +193,14 @@ pub fn recover_pending_batches(vault: &Path) -> Result<BatchRecoveryReport, Stri
             .unwrap_or_default();
         let failure = match fs::symlink_metadata(&path) {
             Ok(metadata) if metadata.is_file() => match read_batch_journal(&path) {
-                Err(error) => Some(error),
+                Err(error) => Some(error.message),
                 Ok(journal) if journal.status == "planned" || journal.status == "inProgress" => {
                     match rollback_batch_journal(vault, &path, journal) {
                         Ok(()) => {
                             report.recovered += 1;
                             None
                         }
-                        Err(error) => Some(error),
+                        Err(error) => Some(error.message),
                     }
                 }
                 Ok(journal) => {
@@ -200,7 +215,7 @@ pub fn recover_pending_batches(vault: &Path) -> Result<BatchRecoveryReport, Stri
         };
         if let Some(error) = failure {
             quarantine_batch_journal(&recovery_root, &path).map_err(|move_error| {
-                format!("{name}: {error}; quarantine failed: {move_error}")
+                move_error.context(&format!("{name}: {error}; quarantine failed"))
             })?;
             report.quarantined.push(format!("{name}: {error}"));
         }
@@ -210,7 +225,7 @@ pub fn recover_pending_batches(vault: &Path) -> Result<BatchRecoveryReport, Stri
 
 /// Moves a stuck journal (and its backup directory, when present) under
 /// `quarantine/`. Nothing is deleted. A name collision gets a numeric suffix.
-pub(super) fn quarantine_batch_journal(root: &Path, journal: &Path) -> Result<(), String> {
+pub(super) fn quarantine_batch_journal(root: &Path, journal: &Path) -> Result<(), Refusal> {
     use crate::recovery_quarantine::{
         move_into_quarantine_with_style, QuarantineError, SuffixStyle,
     };
@@ -219,7 +234,7 @@ pub(super) fn quarantine_batch_journal(root: &Path, journal: &Path) -> Result<()
     let stem = journal
         .file_stem()
         .map(|stem| stem.to_string_lossy().into_owned())
-        .ok_or("Journal has no name")?;
+        .ok_or_else(|| Refusal::storage("Journal has no name"))?;
     let backups = root.join(&stem);
     // A journal literally named `quarantine` would own the quarantine folder
     // itself; never move that directory into itself.
@@ -231,9 +246,9 @@ pub(super) fn quarantine_batch_journal(root: &Path, journal: &Path) -> Result<()
     move_into_quarantine_with_style(&quarantine, &items, SuffixStyle::DotFromOne)
         .map(|_| ())
         .map_err(|error| match error {
-            QuarantineError::MissingName => "Journal has no name".to_owned(),
-            QuarantineError::CreateDir(error) | QuarantineError::Rename(error) => error.to_string(),
-            QuarantineError::ExhaustedNames => "No free name in the quarantine".to_owned(),
+            QuarantineError::MissingName => Refusal::storage("Journal has no name"),
+            QuarantineError::CreateDir(error) | QuarantineError::Rename(error) => error.into(),
+            QuarantineError::ExhaustedNames => Refusal::storage("No free name in the quarantine"),
         })
 }
 
@@ -244,7 +259,7 @@ pub(super) fn rollback_batch_journal(
     container: &Path,
     journal_path: &Path,
     journal: BatchRecoveryJournal,
-) -> Result<(), String> {
+) -> Result<(), Refusal> {
     let attempted = journal.steps.len();
     rollback_attempted_steps(container, journal_path, journal, attempted)
 }
@@ -256,7 +271,7 @@ fn rollback_attempted_steps(
     journal_path: &Path,
     mut journal: BatchRecoveryJournal,
     attempted: usize,
-) -> Result<(), String> {
+) -> Result<(), Refusal> {
     // Phase 1: read-only preflight.
     let mut restores: Vec<(usize, PathBuf, Vec<u8>)> = Vec::new();
     let mut already_original: Vec<usize> = Vec::new();
@@ -269,28 +284,31 @@ fn rollback_attempted_steps(
             recovery_step_paths(container, &journal.operation_id, step)?;
         // Deleted, or moved with the new bytes: restoring only the others would split the batch.
         if !record_path.is_file() {
-            return Err(format!(
-                "record is missing after the batch: {}",
-                record_path.display()
+            return Err(Refusal::new(
+                FailureReason::RecoveryRequired,
+                format!(
+                    "record is missing after the batch: {}",
+                    record_path.display()
+                ),
             ));
         }
-        let current = fs::read(&record_path).map_err(|error| error.to_string())?;
+        let current = fs::read(&record_path)?;
         let current_revision = raw_revision(&current);
         if current_revision == step.original_revision {
             already_original.push(index);
             continue;
         }
         if current_revision != step.target_revision {
-            return Err(format!(
-                "record changed after the batch: {}",
-                record_path.display()
+            return Err(Refusal::new(
+                FailureReason::RecoveryRequired,
+                format!("record changed after the batch: {}", record_path.display()),
             ));
         }
-        let backup = fs::read(&backup_path).map_err(|error| error.to_string())?;
+        let backup = fs::read(&backup_path)?;
         if raw_revision(&backup) != step.original_revision {
-            return Err(format!(
-                "recovery backup is corrupt: {}",
-                backup_path.display()
+            return Err(Refusal::new(
+                FailureReason::RecoveryRequired,
+                format!("recovery backup is corrupt: {}", backup_path.display()),
             ));
         }
         restores.push((index, record_path, backup));
@@ -300,7 +318,14 @@ fn rollback_attempted_steps(
         journal.steps[index].status = "rolledBack".to_owned();
     }
     for (index, record_path, backup) in restores {
-        frontmatter::atomic_write_bytes(&record_path, &backup)?;
+        let written = fs::read(&record_path)?;
+        if raw_revision(&written) != journal.steps[index].target_revision {
+            return Err(Refusal::new(
+                FailureReason::RecoveryRequired,
+                format!("record changed after the batch: {}", record_path.display()),
+            ));
+        }
+        crate::atomic_fs::replace_bytes(container, &record_path, &written, &backup)?;
         journal.steps[index].status = "rolledBack".to_owned();
     }
     journal.status = "rolledBack".to_owned();
@@ -316,7 +341,7 @@ fn rollback_attempted_steps(
 /// `windows_separators` is `true` (`cfg!(windows)`), so Unix filenames containing `\`
 /// are never confused with directory separators. Traversal, empty segments, `.`,
 /// absolute paths, and Windows drive prefixes are always rejected.
-fn validate_step_relative_path(raw: &str, windows_separators: bool) -> Result<String, String> {
+fn validate_step_relative_path(raw: &str, windows_separators: bool) -> Result<String, Refusal> {
     let normalized = if windows_separators {
         raw.replace('\\', "/")
     } else {
@@ -327,9 +352,13 @@ fn validate_step_relative_path(raw: &str, windows_separators: bool) -> Result<St
         && normalized.as_bytes()[0].is_ascii_alphabetic()
         && normalized.as_bytes()[1] == b':'
     {
-        return Err("Unsafe path in value batch recovery journal".to_owned());
+        return Err(Refusal::new(
+            FailureReason::RecoveryRequired,
+            "Unsafe path in value batch recovery journal",
+        ));
     }
-    crate::durable::relative_components(&normalized, "value batch recovery")?;
+    crate::durable::relative_components(&normalized, "value batch recovery")
+        .map_err(|sentence| Refusal::new(FailureReason::RecoveryRequired, sentence))?;
     Ok(normalized)
 }
 
@@ -337,11 +366,13 @@ pub(super) fn recovery_step_paths(
     container: &Path,
     _operation_id: &str,
     step: &BatchRecoveryStep,
-) -> Result<(PathBuf, PathBuf), String> {
+) -> Result<(PathBuf, PathBuf), Refusal> {
     let record_rel = validate_step_relative_path(&step.record_path, cfg!(windows))?;
     let backup_rel = validate_step_relative_path(&step.backup_path, cfg!(windows))?;
-    let record_path = crate::paths::confine(container, &container.join(&record_rel))?;
-    let backup_path = crate::paths::confine(container, &container.join(&backup_rel))?;
+    let record_path =
+        crate::paths::confine(container, &container.join(&record_rel)).map_err(Refusal::storage)?;
+    let backup_path =
+        crate::paths::confine(container, &container.join(&backup_rel)).map_err(Refusal::storage)?;
     Ok((record_path, backup_path))
 }
 
@@ -647,14 +678,12 @@ impl BatchRecovery {
                     path.display()
                 )));
             }
-            let record_path = confined_relative(&canonical_vault, path).map_err(|error| {
+            let record_path = confined_relative(&canonical_vault, path).inspect_err(|_| {
                 discard_partial(&backup_dir);
-                io(error)
             })?;
             let backup_path =
-                confined_relative(&canonical_vault, &backup_file).map_err(|error| {
+                confined_relative(&canonical_vault, &backup_file).inspect_err(|_| {
                     discard_partial(&backup_dir);
-                    io(error)
                 })?;
             steps.push(BatchRecoveryStep {
                 record_path,
@@ -710,12 +739,6 @@ impl BatchRecovery {
         })
     }
 
-    /// Restores the original bytes after a failed source write. The error
-    /// names the journal when the restore itself was incomplete.
-    pub(super) fn roll_back(self) -> Result<(), String> {
-        rollback_batch_journal(&self.vault, &self.journal_path, self.journal)
-    }
-
     /// Writes the planned notes in order, each only while it still holds the bytes that were
     /// backed up. On a failure the notes already written are restored and the refusal is
     /// returned; a note that someone else changed meanwhile is left as it is.
@@ -726,15 +749,17 @@ impl BatchRecovery {
     ) -> Result<Self, Refusal> {
         for (index, (path, bytes, pre_bytes, _)) in planned.iter().enumerate() {
             before_write(index);
-            let mut changed = false;
-            let written = crate::atomic_fs::atomic_write_bytes_checked(path, bytes, || {
-                if fs::read(path).is_ok_and(|current| current == *pre_bytes) {
-                    return Ok(());
+            let Err(error) = crate::atomic_fs::replace_bytes(&self.vault, path, pre_bytes, bytes)
+            else {
+                continue;
+            };
+            let changed = error == crate::atomic_fs::ReplaceError::Changed;
+            let error = match error {
+                crate::atomic_fs::ReplaceError::Changed => {
+                    format!("record changed meanwhile: {}", path.display())
                 }
-                changed = true;
-                Err(format!("record changed meanwhile: {}", path.display()))
-            });
-            let Err(error) = written else { continue };
+                crate::atomic_fs::ReplaceError::Failed(error) => error.message,
+            };
             // A write that reports an error may still have published its bytes.
             let attempted = if changed { index } else { index + 1 };
             let reason = if changed {
@@ -837,9 +862,10 @@ impl BatchRecovery {
 
 /// Confines `path` under `canonical_vault` and formats it with canonical `/` separators.
 /// Rejects paths outside the vault or non-UTF-8 paths instead of falling back to an absolute path.
-fn confined_relative(canonical_vault: &Path, path: &Path) -> Result<String, String> {
-    let confined = crate::paths::confine(canonical_vault, path)?;
+fn confined_relative(canonical_vault: &Path, path: &Path) -> Result<String, Refusal> {
+    let confined = crate::paths::confine(canonical_vault, path).map_err(Refusal::storage)?;
     crate::durable::relative_string(canonical_vault, &confined, "value batch recovery")
+        .map_err(Refusal::storage)
 }
 
 #[cfg(test)]

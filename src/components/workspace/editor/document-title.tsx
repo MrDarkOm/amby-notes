@@ -232,7 +232,6 @@ export function DocumentTitle({
               onFileIconChange?.("file")
               setEmojiPickerOpen(false)
             }}
-            clearLabel={t("tree.resetIcon")}
             onClose={() => setEmojiPickerOpen(false)}
           />
         </PopoverContent>

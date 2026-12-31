@@ -16,7 +16,6 @@ it("swaps the bottom islands for the keyboard toolbar while the keyboard is open
   const editor = new Editor({ extensions: [StarterKit], content: "<p>x</p>" })
   const { container } = render(
     <BottomIslandsOrKeyboard
-      isNoteScreen
       tabCount={1}
       hidden={false}
       onOpenSearch={noop}

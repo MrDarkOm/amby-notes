@@ -9,8 +9,8 @@ import type { DatabaseFieldRef, DatabaseFilterNode, DatabaseSortSpec } from "@/l
  */
 
 export const TITLE_KEY = "title"
-export const MIN_FIELD_WIDTH = 40
-export const MAX_FIELD_WIDTH = 2000
+const MIN_FIELD_WIDTH = 40
+const MAX_FIELD_WIDTH = 2000
 
 type Json = Record<string, unknown>
 

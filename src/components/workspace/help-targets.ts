@@ -11,7 +11,7 @@ export const HELP_GROUPS = [
   { id: "tools", side: "right", icon: "tools" },
 ] as const
 
-export type HelpGroupId = (typeof HELP_GROUPS)[number]["id"]
+type HelpGroupId = (typeof HELP_GROUPS)[number]["id"]
 export interface HelpTarget {
   id: string
   group: HelpGroupId

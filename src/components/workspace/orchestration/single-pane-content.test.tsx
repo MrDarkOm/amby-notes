@@ -36,7 +36,7 @@ vi.mock("../editor/module-required-fallback", () => ({
   ModuleRequiredFallback: ({ moduleId }: { moduleId: string }) => (
     <div data-testid="module-fallback" data-module={moduleId} />
   ),
-  CreativePluginRequiredFallback: ({ vault }: { vault: string }) => (
+  PluginRequiredFallback: ({ vault }: { vault: string }) => (
     <div data-testid="creative-fallback" data-vault={vault} />
   ),
 }))

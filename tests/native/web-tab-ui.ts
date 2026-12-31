@@ -6,6 +6,7 @@ import { readFile, writeFile } from "@/lib/storage"
 import { useVaultStore } from "@/components/workspace/use-vault-store"
 import { useTabsStore } from "@/components/workspace/use-tabs-store"
 import { useOverlaysStore } from "@/components/workspace/use-overlays-store"
+import { usePanelSectionsStore } from "@/components/workspace/panels/panel-sections-store"
 import { findCovering } from "@/components/workspace/web-tab/overlay-occlusion"
 import { installWebTabPrototype, openWebTab } from "@/components/workspace/web-tab/web-tab-tab"
 
@@ -234,19 +235,41 @@ async function scenario() {
   )
   check("frame tried", frame === "tried", frame)
 
-  const popup = await runAsync<string>(
+  // Test unprompted page scripts (inline <script> on load + setTimeout) rather than calling
+  // `window.open` directly inside `evaluateJavaScript`, because WebKit's `evaluateJavaScript:`
+  // hardcodes `forceUserGesture:YES` (`WKWebView.mm`) and treats synchronous eval calls as a click.
+  // `location.replace` keeps `history.length` unchanged for the Back check below.
+  await run(key, "location.replace('/auto-popup');0")
+  await until(
+    "auto-popup script ran",
+    async () =>
+      (await run<string>(key, "document.title + '|' + typeof window.__timerPopup")) ===
+      "Auto popup|string",
+  )
+  await sleep(400)
+  const autoPopup = await run<string>(key, "window.__autoPopup")
+  const timerPopup = await run<string>(key, "window.__timerPopup")
+  // Even with `evaluateJavaScript`'s forced user gesture, disallowed targets stay blocked.
+  const disallowedPopup = await runAsync<string>(
     key,
-    `const a = window.open("${origin}/second"); window.open("file:///etc/hosts"); window.open("http://localhost:${port}/secret"); await new Promise(r => setTimeout(r, 500)); return String(a)`,
+    `const a = window.open("file:///etc/hosts"); const b = window.open("http://localhost:${port}/secret"); await new Promise(r => setTimeout(r, 300)); return String(a) + "|" + String(b)`,
   )
   const afterPopup = await facts()
   const toBrowser = afterPopup.notes.filter((n) => n.startsWith("browser "))
   check(
-    "popup denied, only the allowed address goes to the browser",
-    popup === "null" &&
-      toBrowser.length === 1 &&
-      toBrowser[0] === `browser ${origin}/second` &&
+    "scripted popups without a click are denied and do not reach the browser",
+    autoPopup === "null" &&
+      timerPopup === "null" &&
+      disallowedPopup === "null|null" &&
+      toBrowser.length === 0 &&
       Object.keys(afterPopup.pages).length === 1,
-    { popup, toBrowser },
+    { autoPopup, timerPopup, disallowedPopup, toBrowser },
+  )
+  await run(key, "location.replace('/');0")
+  await until(
+    "returned to first page",
+    async () =>
+      (await run<string>(key, "document.title + document.readyState")) === "First pagecomplete",
   )
   await run(key, "document.getElementById('download').click();0")
   await sleep(1000)
@@ -293,9 +316,31 @@ async function scenario() {
     () => useOverlaysStore.setState({ quickOpenMode: "new" }),
     () => useOverlaysStore.setState({ quickOpenMode: null }),
   )
+  // Header "Create" is a Radix DropdownMenuTrigger (`NewItemMenu`), which opens on primary
+  // `pointerdown` (not a bare synthetic `.click()`).
   await overlay(
     "new-dialog",
-    () => (document.querySelector('[data-help-target="create"]') as HTMLElement).click(),
+    () => {
+      const trigger = document.querySelector<HTMLElement>('[data-help-target="create"]')!
+      trigger.dispatchEvent(
+        new PointerEvent("pointerdown", {
+          bubbles: true,
+          cancelable: true,
+          button: 0,
+          ctrlKey: false,
+          pointerType: "mouse",
+        }),
+      )
+      trigger.click()
+    },
+    async () => {
+      escape()
+    },
+  )
+  // Also verify the fallback centered `NewItemModal` dialog (`requestCreate("dialog")`).
+  await overlay(
+    "new-item-modal",
+    () => usePanelSectionsStore.getState().requestCreate("dialog"),
     async () => {
       escape()
     },

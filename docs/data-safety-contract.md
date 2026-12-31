@@ -25,7 +25,13 @@ alter a same-named nested key or block-scalar content.
 
 ## Revisions and editor state
 
-Check the original file revision again at the publication boundary. Watcher
+Check the original file revision again at the publication boundary. An existing user file is
+replaced through `atomic_fs::replace_bytes`, which holds `.amby/text-write.lock` and compares the
+bytes the change was made from with the current ones just before the rename. The mutation gate of
+the desktop does not stop the CLI, MCP or sync; this lock does. An operation over several files
+holds it from its last check to its last write (`paths::hold_text_write`). The order is mutation
+gate, database connection, text lock. A changed file is a conflict, or the edit is made again on
+the new text; a rollback also restores only bytes the operation itself wrote. Watcher
 fingerprints of new output bytes suppress self-events; they are not a check of
 the original file. A serialized application mutation queue does not exclude
 external programs, so history and explicit conflict handling remain necessary.
@@ -89,10 +95,14 @@ The same staging handle can complete an interrupted first install. After
 completion, the existing rollback operation selects the retained previous
 version. This journal does not yet coordinate the separate frontend registry.
 
-Community code must not be imported into the privileged renderer as a way to
-make installation work. A Worker alone is not proof of a security boundary.
-Verify the actual runtime under packaged CSP, including attempts to bypass
-permission-checked RPC. Do not expand scopes or disable CSP to pass tests.
+Community plugins follow the Obsidian model (owner decision, 2026-12-07). Their
+code runs in the main renderer with the same access as the app, and there is no
+sandbox. The protection is consent: a warning at installation and a global
+permission that is off by default and is checked in both Rust and TypeScript.
+Safe mode stops official and community plugins. Do not describe any of this as
+isolation. Community code must never run without that consent.
+Verify the actual runtime under packaged CSP. Do not expand Tauri scopes or
+disable CSP to pass tests.
 
 Use isolated synthetic fixtures and controlled failure injection for write,
 snapshot, publication, cache, rollback, and restart boundaries. Test-only
@@ -135,6 +145,8 @@ also preserved.
   configs (`mcp_clients.rs`: Claude Code, Codex, Cursor, Antigravity), and Amby's
   known preference keys in WebView `localStorage` (never `localStorage.clear()`,
   preserving module and unknown keys).
+- **Never removed:** keys saved by plugins (`com.ambynotes.plugins` OS keychain entries): they belong
+  to the plugins, which are the only ones that know their names.
 - **Optional (checkboxes):**
   - _Sync account on this device_ (default ON): local sign-out only—deletes
     `sync-connection.json` and `com.ambynotes.sync` OS keychain entries

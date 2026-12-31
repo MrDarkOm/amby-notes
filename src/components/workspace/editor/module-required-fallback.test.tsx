@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import i18n from "@/lib/i18n"
-import { CreativePluginRequiredFallback, ModuleRequiredFallback } from "./module-required-fallback"
+import { ModuleRequiredFallback, PluginRequiredFallback } from "./module-required-fallback"
 
 const mocks = vi.hoisted(() => ({
   loadGlobalModulesRegistry: vi.fn(),
@@ -134,7 +134,7 @@ describe("ModuleRequiredFallback", () => {
   })
 })
 
-describe("CreativePluginRequiredFallback", () => {
+describe("PluginRequiredFallback", () => {
   it("offers Install when Workshop needs download and runs install flow then enables", async () => {
     mocks.loadGlobalModulesRegistry.mockResolvedValue({
       schemaVersion: 1,
@@ -154,7 +154,14 @@ describe("CreativePluginRequiredFallback", () => {
     mocks.installPluginPackage.mockResolvedValue({ ok: true })
     const onEnable = vi.fn().mockResolvedValue(true)
 
-    render(<CreativePluginRequiredFallback vault="/vault" onEnableModule={onEnable} />)
+    render(
+      <PluginRequiredFallback
+        moduleId="amby.creative"
+        moduleName="Творческая мастерская"
+        vault="/vault"
+        onEnableModule={onEnable}
+      />,
+    )
 
     const button = await screen.findByRole("button", { name: "Установить" })
     expect(
@@ -185,7 +192,14 @@ describe("CreativePluginRequiredFallback", () => {
     })
     const onEnable = vi.fn().mockResolvedValue(true)
 
-    render(<CreativePluginRequiredFallback vault="/vault" onEnableModule={onEnable} />)
+    render(
+      <PluginRequiredFallback
+        moduleId="amby.creative"
+        moduleName="Творческая мастерская"
+        vault="/vault"
+        onEnableModule={onEnable}
+      />,
+    )
 
     const button = await screen.findByRole("button", { name: "Включить" })
     fireEvent.click(button)
@@ -216,12 +230,45 @@ describe("CreativePluginRequiredFallback", () => {
     })
     const onEnable = vi.fn().mockResolvedValue(true)
 
-    render(<CreativePluginRequiredFallback vault="/vault" onEnableModule={onEnable} />)
+    render(
+      <PluginRequiredFallback
+        moduleId="amby.creative"
+        moduleName="Творческая мастерская"
+        vault="/vault"
+        onEnableModule={onEnable}
+      />,
+    )
 
     const button = await screen.findByRole("button", { name: "Установить" })
     fireEvent.click(button)
 
     expect(await screen.findByText("Не удалось проверить подпись пакета.")).toBeTruthy()
     expect(onEnable).not.toHaveBeenCalled()
+  })
+
+  it("installs the plugin the page belongs to and shows the stored text", async () => {
+    mocks.loadGlobalModulesRegistry.mockResolvedValue({
+      schemaVersion: 1,
+      installed: {},
+      uninstalled: [],
+    })
+    mocks.installPluginPackage.mockResolvedValue({ ok: true })
+    const onEnable = vi.fn().mockResolvedValue(true)
+
+    render(
+      <PluginRequiredFallback
+        moduleId="amby.excalidraw"
+        moduleName="Набросок"
+        vault="/vault"
+        rawContent={'{"type":"excalidraw"}'}
+        onEnableModule={onEnable}
+      />,
+    )
+
+    fireEvent.click(await screen.findByRole("button", { name: "Установить" }))
+    await waitFor(() => expect(onEnable).toHaveBeenCalledTimes(1))
+    expect(mocks.installPluginPackage).toHaveBeenCalledWith("amby.excalidraw")
+    fireEvent.click(screen.getByRole("button", { name: "Исходный текст" }))
+    expect(screen.getByText('{"type":"excalidraw"}')).toBeTruthy()
   })
 })

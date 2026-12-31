@@ -47,15 +47,13 @@ describe("built-in modules and plugin registry state", () => {
           installedAt: 100,
         },
       },
-      uninstalled: ["amby.ai", "amby.excalidraw", "amby.creative"],
+      uninstalled: ["amby.ai", "amby.creative"],
     })
 
     const registry = await loadGlobalModulesRegistry()
     // Built-in modules are always installed; legacy uninstalled entries for them are ignored.
     expect(registry.installed["amby.ai"]?.source).toBe("builtin")
-    expect(registry.installed["amby.excalidraw"]?.source).toBe("builtin")
     expect(registry.uninstalled).not.toContain("amby.ai")
-    expect(registry.uninstalled).not.toContain("amby.excalidraw")
     // Plugins in uninstalled are still honoured.
     expect(registry.installed["amby.creative"]).toBeUndefined()
     expect(registry.uninstalled).toContain("amby.creative")

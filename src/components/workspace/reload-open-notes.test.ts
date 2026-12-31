@@ -3,6 +3,7 @@ import { logger } from "@/lib/logger"
 import { readNote } from "@/lib/storage"
 import { registerAutosaveLifecycle } from "./autosave/autosave-lifecycle"
 import { reloadOpenNotes } from "./reload-open-notes"
+import { mountUnwrittenEditor } from "./tiptap/unwritten-editor.test-support"
 import { useDocStore, type Document } from "./use-doc-store"
 import { useVaultStore } from "./use-vault-store"
 
@@ -96,6 +97,45 @@ describe("reloadOpenNotes (SAVE-06)", () => {
 
     expect(useDocStore.getState().openDocs.a?.content).toBe("a-typed")
     expect(useDocStore.getState().externalConflicts.a?.externalContent).toBe("a-disk")
+  })
+
+  it.each([
+    { broken: false, kept: "typed" },
+    { broken: true, kept: "a-old" },
+  ])(
+    "keeps text still waiting in the editor of a note a save called clean (unwritable: $broken) (D14)",
+    async ({ broken, kept }) => {
+      useDocStore.getState().setDoc("a", doc("a", "a-old"))
+      vi.mocked(readNote).mockResolvedValue(disk("a", "a-disk"))
+      const editor = mountUnwrittenEditor("a", "typed")
+      editor.broken = broken
+      try {
+        await reloadOpenNotes("/vault")
+        const state = useDocStore.getState()
+        expect(state.openDocs.a?.content).toBe(kept)
+        expect(state.externalConflicts.a).toMatchObject({
+          localContent: kept,
+          externalContent: "a-disk",
+        })
+        expect(state.unsavedFileIds.has("a")).toBe(true)
+      } finally {
+        editor.dispose()
+      }
+    },
+  )
+
+  it("does not publish text early when the file has not changed (D14)", async () => {
+    useDocStore.getState().setDoc("a", doc("a", "a-old", { revision: "a-rev2" }))
+    vi.mocked(readNote).mockResolvedValue(disk("a", "a-old"))
+    const editor = mountUnwrittenEditor("a", "typed")
+    editor.broken = false
+    try {
+      await reloadOpenNotes("/vault")
+      expect(useDocStore.getState().openDocs.a?.content).toBe("a-old")
+      expect(useDocStore.getState().externalConflicts).toEqual({})
+    } finally {
+      editor.dispose()
+    }
   })
 
   it("treats a queued autosave as unsaved even when the store flag is clean", async () => {

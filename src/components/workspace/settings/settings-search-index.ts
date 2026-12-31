@@ -38,6 +38,7 @@ export const SETTINGS_SEARCH_KEYS: ReadonlyArray<{
     section: "appearance",
     keys: [
       "settings.appearance.themeLibrary",
+      "settings.appearance.appIcon",
       "settings.appearance.theme",
       "settings.appearance.themeMode",
       "settings.appearance.themeEditor.rowLabel",
@@ -59,6 +60,7 @@ export const SETTINGS_SEARCH_KEYS: ReadonlyArray<{
       "settings.groups.interface",
       "settings.appearance.density",
       "settings.interface.rightPanel",
+      "settings.interface.pinWorkspace",
       "settings.interface.bottomBar",
       "settings.interface.noteWidth",
       "settings.interface.databaseWidth",
@@ -146,7 +148,7 @@ function texts(value: unknown): string[] {
  * The hint shown under a label, or "" when the label has none. A hint that changes with the
  * setting's value is a group of texts: all of them are searched.
  */
-export function settingHint(key: string, t: Translate, exists: (key: string) => boolean) {
+function settingHint(key: string, t: Translate, exists: (key: string) => boolean) {
   const candidates = [`${key}Hint`]
   if (key.endsWith(".label")) candidates.push(`${key.slice(0, -".label".length)}.hint`)
   const hintKey = candidates.find(exists)

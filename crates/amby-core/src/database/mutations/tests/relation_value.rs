@@ -767,3 +767,123 @@ fn vault_activation_blocks_only_the_databases_of_a_late_external_target() {
     }
     let _ = fs::remove_dir_all(fixture.vault);
 }
+
+fn relation_journal(fixture: &RelationFixture, operation_id: &str) -> PathBuf {
+    fixture
+        .vault
+        .join(".amby/recovery/database_relations")
+        .join(format!("{operation_id}.json"))
+}
+
+#[test]
+fn a_note_saved_right_before_its_replacement_is_kept_and_the_relation_rolls_back() {
+    for source in [true, false] {
+        let fixture = relation_fixture();
+        let request = relation_request(
+            &fixture,
+            raw_revision(&fixture.source_bytes),
+            vec![fixture.target_note_id.clone()],
+        );
+        let (path, other, other_bytes) = match source {
+            true => (
+                &fixture.source_note_path,
+                &fixture.target_note_path,
+                &fixture.target_bytes,
+            ),
+            false => (
+                &fixture.target_note_path,
+                &fixture.source_note_path,
+                &fixture.source_bytes,
+            ),
+        };
+        let mut foreign = fs::read(path).unwrap();
+        foreign.extend_from_slice(b"Saved in the last instant\n");
+        let (target, bytes) = (path.clone(), foreign.clone());
+        let hooked = path.canonicalize().unwrap();
+        crate::atomic_fs::before_replacing(&hooked, move || fs::write(&target, &bytes).unwrap());
+
+        let error =
+            update_database_relation_value(&fixture.vault, &fixture.watcher, &request, None)
+                .unwrap_err();
+        assert!(!error.message.contains("rollback incomplete"), "{error}");
+        assert_eq!(fs::read(path).unwrap(), foreign);
+        assert_eq!(&fs::read(other).unwrap(), other_bytes);
+        let journal: serde_json::Value = serde_json::from_slice(
+            &fs::read(relation_journal(&fixture, &request.operation_id)).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(journal["status"], "rolledBack");
+        let _ = fs::remove_dir_all(fixture.vault);
+    }
+}
+
+#[test]
+fn a_relation_that_cannot_take_the_text_lock_leaves_no_journal() {
+    let fixture = relation_fixture();
+    let request = relation_request(
+        &fixture,
+        raw_revision(&fixture.source_bytes),
+        vec![fixture.target_note_id.clone()],
+    );
+    let lock = fixture.vault.join(".amby/text-write.lock");
+    let _ = fs::remove_file(&lock);
+    fs::create_dir_all(&lock).unwrap();
+    assert!(
+        update_database_relation_value(&fixture.vault, &fixture.watcher, &request, None).is_err()
+    );
+    assert!(!relation_journal(&fixture, &request.operation_id).exists());
+    assert_eq!(
+        fs::read(&fixture.source_note_path).unwrap(),
+        fixture.source_bytes
+    );
+
+    fs::remove_dir(&lock).unwrap();
+    update_database_relation_value(&fixture.vault, &fixture.watcher, &request, None).unwrap();
+    let _ = fs::remove_dir_all(fixture.vault);
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn a_note_saved_at_the_instant_of_a_relation_write_is_not_lost() {
+    for which in ["source", "target"] {
+        let fixture = relation_fixture();
+        let (path, original) = match which {
+            "source" => (&fixture.source_note_path, fixture.source_bytes.clone()),
+            _ => (
+                &fixture.target_note_path,
+                fs::read(&fixture.target_note_path).unwrap(),
+            ),
+        };
+        let mut outside = original;
+        outside.extend_from_slice(b"Outside\n");
+        let (file, bytes) = (path.clone(), outside.clone());
+        crate::atomic_fs::before_swapping(&path.canonicalize().unwrap(), move || {
+            fs::write(file, bytes).unwrap()
+        });
+        let refusal = update_database_relation_value(
+            &fixture.vault,
+            &fixture.watcher,
+            &relation_request(
+                &fixture,
+                raw_revision(&fixture.source_bytes),
+                vec![fixture.target_note_id.clone()],
+            ),
+            None,
+        )
+        .unwrap_err();
+        assert_eq!(
+            refusal.reason,
+            crate::database::failure::FailureReason::RolledBack
+                .combine(crate::database::failure::FailureReason::RevisionConflict),
+            "{which}"
+        );
+        assert_eq!(fs::read(path).unwrap(), outside, "{which}");
+        if which == "target" {
+            assert_eq!(
+                fs::read(&fixture.source_note_path).unwrap(),
+                fixture.source_bytes
+            );
+        }
+        let _ = fs::remove_dir_all(&fixture.vault);
+    }
+}

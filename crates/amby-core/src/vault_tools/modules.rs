@@ -156,7 +156,6 @@ const STANDARD: &[&str] = &[
     "amby.links",
     "amby.graph",
     "amby.ai",
-    "amby.excalidraw",
     "amby.templates",
     "amby.supernotes",
 ];
@@ -490,11 +489,11 @@ fn publish(path: &Path, expected: &[u8], output: &[u8]) -> Result<(), &'static s
         if read_bytes(path).ok().flatten().as_deref() == Some(expected) {
             Ok(())
         } else {
-            Err(CONFLICT.into())
+            Err(crate::file_error::FileError::failed(CONFLICT))
         }
     })
     .map_err(|error| {
-        if error == CONFLICT {
+        if error.message == CONFLICT {
             CONFLICT
         } else {
             UNAVAILABLE
@@ -574,7 +573,7 @@ mod tests {
                 "presetMigrationVersion": 1,
                 "profile": { "id": "standard", "catalogRevision": "2026-11-21" },
                 "layout": { "activePresetId": "custom-3" },
-                "enabledModules": ["amby.tags", "amby.favorites", "amby.databases", "amby.history", "amby.links", "amby.graph", "amby.ai", "amby.excalidraw", "amby.templates", "amby.supernotes"]
+                "enabledModules": ["amby.tags", "amby.favorites", "amby.databases", "amby.history", "amby.links", "amby.graph", "amby.ai", "amby.templates", "amby.supernotes"]
             }"#,
         );
         let m = Modules::read(&standard.0).unwrap();

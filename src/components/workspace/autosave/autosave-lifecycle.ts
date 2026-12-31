@@ -131,6 +131,8 @@ export function registerAutosaveLifecycle(participant: AutosaveLifecycleParticip
 }
 
 interface SettledFlush {
+  /** Every mounted editor could write its text as Markdown. */
+  written: boolean
   flushed: boolean
   participants: number
   recoveryError?: unknown
@@ -140,7 +142,7 @@ interface SettledFlush {
 async function settleAutosaveGeneration(generation: number): Promise<SettledFlush> {
   // Publish the final debounced ProseMirror transaction before inspecting or
   // draining coordinator buffers. An untouched editor is a no-op participant.
-  flushEditorSerializations()
+  const written = flushEditorSerializations()
   const current = [...participants].filter((participant) => participant.generation === generation)
   const scopes = current
     .map((participant) => participant.recoveryScope)
@@ -157,7 +159,9 @@ async function settleAutosaveGeneration(generation: number): Promise<SettledFlus
     (result): result is PromiseRejectedResult => result.status === "rejected",
   )
   return {
-    flushed: !failedSave && current.every((participant) => !participant.hasDirtyBuffers()),
+    written,
+    flushed:
+      written && !failedSave && current.every((participant) => !participant.hasDirtyBuffers()),
     participants: current.length,
     recoveryError: recovery.status === "rejected" ? recovery.reason : undefined,
     saveError: failedSave?.reason,
@@ -185,7 +189,8 @@ export async function flushBeforeLeaving(generation: number): Promise<LeaveFlush
   return {
     flushed: settled.flushed,
     participants: settled.participants,
-    safe: settled.flushed || settled.recoveryError === undefined,
+    // Text an editor could not write has no recovery draft either.
+    safe: settled.written && (settled.flushed || settled.recoveryError === undefined),
   }
 }
 

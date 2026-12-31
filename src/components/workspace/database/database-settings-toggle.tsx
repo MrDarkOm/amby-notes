@@ -21,7 +21,9 @@ interface DatabaseSettingsToggleProps {
   toolbarHost: HTMLElement | null
   queryPanel: "filter" | "sort" | null
   setQueryPanel: React.Dispatch<React.SetStateAction<"filter" | "sort" | null>>
+  onQueryPanelCloseAutoFocus: (restoreFocus: boolean) => void
   actionsRef: React.RefObject<HTMLDivElement | null>
+  settingsButtonRef: React.RefObject<HTMLButtonElement | null>
   settingsOpen: boolean
   toggleSettings: () => void
   filterCount: number
@@ -38,7 +40,9 @@ export function DatabaseSettingsToggle({
   toolbarHost,
   queryPanel,
   setQueryPanel,
+  onQueryPanelCloseAutoFocus,
   actionsRef,
+  settingsButtonRef,
   settingsOpen,
   toggleSettings,
   filterCount,
@@ -51,6 +55,7 @@ export function DatabaseSettingsToggle({
   updateViewSettings,
 }: DatabaseSettingsToggleProps) {
   const { t } = useTranslation()
+  const escapedRef = React.useRef(false)
   return (
     toolbarHost &&
     createPortal(
@@ -63,6 +68,7 @@ export function DatabaseSettingsToggle({
         <PopoverAnchor asChild>
           <div ref={actionsRef} className="flex shrink-0 items-center">
             <Button
+              ref={settingsButtonRef}
               variant="ghost"
               size="icon-sm"
               className={cn(
@@ -85,6 +91,15 @@ export function DatabaseSettingsToggle({
           align="end"
           className="w-md max-w-[calc(100vw-2rem)] p-3"
           aria-label={queryPanel === "sort" ? t("databaseSort.title") : t("databaseFilter.title")}
+          onEscapeKeyDown={() => {
+            escapedRef.current = true
+          }}
+          onCloseAutoFocus={(event) => {
+            const restoreFocus = escapedRef.current
+            escapedRef.current = false
+            event.preventDefault()
+            onQueryPanelCloseAutoFocus(restoreFocus)
+          }}
         >
           {queryPanel === "filter" && (
             <ViewFilterEditor

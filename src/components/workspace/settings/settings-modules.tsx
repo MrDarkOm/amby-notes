@@ -2,8 +2,9 @@
 
 import { IconButton } from "@/components/ui/icon-button"
 import * as React from "react"
+import { errorType, logger } from "@/lib/logger"
 import { useTranslation } from "react-i18next"
-import { Pencil, Plus, Trash2 } from "lucide-react"
+import { Pencil, Plus, RotateCcw, Trash2 } from "lucide-react"
 import { Switch } from "@/components/ui/switch"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/primitives"
@@ -28,13 +29,14 @@ import {
   readExistingWorkspaceConfig,
   saveSettingsPatch,
   saveWorkspaceConfigPatch,
+  updateModuleSettings,
   type AiSettings,
 } from "../app-config"
-import { ModelsManager } from "../models-manager"
 import { ConnectionsManager } from "../ai/connections-manager"
 import { projectAiConnections, type AiConnectionsSettings } from "../ai/connections"
 import { isModuleAvailable, MODULE_REGISTRY, type ModuleDef } from "../modules"
 import { onWorkspaceConfigChanged } from "../workspace-config-events"
+import { useOverlaysStore } from "../use-overlays-store"
 import { useSettingsStore } from "../use-settings-store"
 import { DailyModuleSettings, TemplatesModuleSettings } from "../note-modules/note-modules-settings"
 import { Row } from "./settings-common"
@@ -57,7 +59,7 @@ import {
 const BUILTIN_MODULES = MODULE_REGISTRY.filter((module) => !module.plugin)
 const MODULE_SETTINGS_ENTRIES = BUILTIN_MODULES.filter((module) => module.id !== "graph")
 
-export function HistorySettings() {
+function HistorySettings() {
   const { t, i18n } = useTranslation()
   const [maxCopies, setMaxCopies] = React.useState(20)
   const [maxAgeDays, setMaxAgeDays] = React.useState(30)
@@ -105,21 +107,13 @@ export function HistorySettings() {
     autoPrune?: boolean
   }) => {
     try {
-      const cfg = await loadWorkspaceConfig()
-      const existingHistory = (cfg?.moduleSettings?.history as Record<string, unknown>) ?? {}
-      const updatedHistory = {
-        ...existingHistory,
+      await updateModuleSettings("history", (current) => ({
+        ...(current as Record<string, unknown> | undefined),
         enabled: next.enabled ?? enabled,
         maxCopies: next.maxCopies ?? maxCopies,
         maxAgeDays: next.maxAgeDays ?? maxAgeDays,
         autoPrune: next.autoPrune ?? autoPrune,
-      }
-      await saveWorkspaceConfigPatch({
-        moduleSettings: {
-          ...(cfg?.moduleSettings ?? {}),
-          history: updatedHistory,
-        },
-      })
+      }))
     } catch (err) {
       console.error("Failed to save history settings to workspace.json:", err)
     }
@@ -156,7 +150,7 @@ export function HistorySettings() {
   return (
     <div className="space-y-4">
       <div className="divide-y divide-line rounded-lg border border-line">
-        <Row label={t("settings.history.enabled")} hint={t("settings.history.enabledHint")}>
+        <Row label={t("settings.history.enabled")}>
           <Switch
             checked={enabled}
             onCheckedChange={(value) => {
@@ -167,7 +161,7 @@ export function HistorySettings() {
             }}
           />
         </Row>
-        <Row label={t("settings.history.autoPrune")} hint={t("settings.history.autoPruneHint")}>
+        <Row label={t("settings.history.autoPrune")} help={t("settings.history.autoPruneHint")}>
           <Switch
             checked={autoPrune}
             disabled={!enabled}
@@ -177,7 +171,7 @@ export function HistorySettings() {
             }}
           />
         </Row>
-        <Row label={t("settings.history.maxCopies")} hint={t("settings.history.maxCopiesHint")}>
+        <Row label={t("settings.history.maxCopies")} help={t("settings.history.maxCopiesHint")}>
           <input
             type="number"
             min={0}
@@ -193,7 +187,7 @@ export function HistorySettings() {
             className="amby-plain-number h-8 w-24 rounded-md border border-line bg-surface-raised px-2 text-right text-ui"
           />
         </Row>
-        <Row label={t("settings.history.maxAgeDays")} hint={t("settings.history.maxAgeDaysHint")}>
+        <Row label={t("settings.history.maxAgeDays")} help={t("settings.history.maxAgeDaysHint")}>
           <input
             type="number"
             min={0}
@@ -237,20 +231,20 @@ export function HistorySettings() {
   )
 }
 
-export function FavoritesSettings() {
+function FavoritesSettings() {
   const { t } = useTranslation()
   const inTree = useSettingsStore((s) => s.prefs.favoritesInTree)
   const panel = useSettingsStore((s) => s.prefs.favoritesPanel)
   const setPrefs = useSettingsStore((s) => s.setPrefs)
   return (
     <div className="divide-y divide-line rounded-lg border border-line">
-      <Row label={t("favoritesPlacement.inTree")} hint={t("favoritesPlacement.inTreeHint")}>
+      <Row label={t("favoritesPlacement.inTree")}>
         <Switch
           checked={inTree}
           onCheckedChange={(value) => void setPrefs({ favoritesInTree: value })}
         />
       </Row>
-      <Row label={t("favoritesPlacement.panel")} hint={t("favoritesPlacement.panelHint")}>
+      <Row label={t("favoritesPlacement.panel")}>
         <Switch
           checked={panel}
           onCheckedChange={(value) => void setPrefs({ favoritesPanel: value })}
@@ -260,7 +254,7 @@ export function FavoritesSettings() {
   )
 }
 
-export function AiTab() {
+function AiTab() {
   const { t } = useTranslation()
   const [loadError, setLoadError] = React.useState(false)
   const [ai, setAi] = React.useState<AiSettings | null>(null)
@@ -270,13 +264,6 @@ export function AiTab() {
       .then((s) => setAi(s.ai))
       .catch(() => setLoadError(true))
   }, [])
-
-  const update = (next: AiSettings) => {
-    setAi(next)
-    // The failed save is already reported by the settings window (emitSettingsSaveError); nothing
-    // more to do here.
-    void saveSettingsPatch({ ai: next }).catch(() => {})
-  }
 
   const commitConnections = async (
     next: AiConnectionsSettings,
@@ -300,14 +287,14 @@ export function AiTab() {
             return saved.connectionSettings ?? null
           }}
         />
-      ) : ai ? (
-        <ModelsManager ai={ai} onChange={update} />
       ) : null}
     </div>
   )
 }
 
 export interface ModulesTabProps {
+  /** Only the built-in switches (the phone). */
+  compact?: boolean
   activeModules: string[]
   onModuleEnabledChange: (id: string, enabled: boolean) => void
   /** Called once a chosen or edited preset is saved, so the app runs the same one. */
@@ -347,6 +334,7 @@ export function ModulesTab({
   onPresetChange,
   selectedId,
   onSelectedChange,
+  compact = false,
 }: ModulesTabProps) {
   const { t } = useTranslation()
   const experimental = useSettingsStore((state) => state.experimental)
@@ -440,6 +428,28 @@ export function ModulesTab({
       stopReload()
     }
   }, [])
+
+  // The reset dialog changes the running preset from outside this section: read it again, or the next
+  // switch here would save the old one back.
+  const resetOpen = useOverlaysStore((state) => state.presetResetOpen)
+  const resetWasOpen = React.useRef(false)
+  React.useEffect(() => {
+    const closed = resetWasOpen.current && !resetOpen
+    resetWasOpen.current = resetOpen
+    if (!closed) return
+    let mounted = true
+    loadWorkspaceConfig()
+      .then((cfg) => {
+        if (mounted) setCustomPresets((cfg?.customPresets ?? []).map(dropUnknownPresetModules))
+      })
+      // The list read before stays on screen; opening the section again reads it anew.
+      .catch((error: unknown) => {
+        logger.warn("settings.presets_reread_failed", { errorType: errorType(error) })
+      })
+    return () => {
+      mounted = false
+    }
+  }, [resetOpen])
 
   const applyPreset = async (presetId: string, list: Preset[] = customPresets) => {
     const custom = list.find((p) => p.id === presetId)
@@ -614,6 +624,31 @@ export function ModulesTab({
     setPresetToDelete(null)
   }
 
+  // The phone lists the built-in modules as switches; presets are managed on the computer.
+  if (compact) {
+    const enabled = new Set(activeModules.map(toShortModuleId))
+    return (
+      <div className="amby-mobile-card">
+        {MODULE_REGISTRY.filter((module) => !module.plugin).map((module) => (
+          <Row
+            key={module.id}
+            label={t(module.labelKey)}
+            help={t(`mobile.modules.${module.id}`, t(module.descriptionKey))}
+          >
+            <Switch
+              aria-label={t(module.labelKey)}
+              data-mobile-module={module.id}
+              checked={enabled.has(toShortModuleId(module.id))}
+              // The switch waits for the preset it is saved into.
+              disabled={!activePresetId}
+              onCheckedChange={(next) => handleAttemptToggle(module, next)}
+            />
+          </Row>
+        ))}
+      </div>
+    )
+  }
+
   if (!selected) return null
 
   const isSelectedEnabled = activeModules.some(
@@ -692,6 +727,15 @@ export function ModulesTab({
                     label={t("settings.modules.renamePreset")}
                   >
                     <Pencil className="size-3.5" />
+                  </IconButton>
+                  <IconButton
+                    size="icon-xs"
+                    type="button"
+                    onClick={() => useOverlaysStore.getState().setPresetResetOpen(true)}
+                    className="size-6.5 rounded"
+                    label={t("activityBar.presetResetTo")}
+                  >
+                    <RotateCcw className="size-3.5" />
                   </IconButton>
                   {customPresets.length > 1 && (
                     <IconButton
@@ -772,7 +816,7 @@ export function ModulesTab({
               />
             ) : selected.id === "links" && graphModule ? (
               <div className="divide-y divide-line rounded-lg border border-line">
-                <Row label={t(graphModule.labelKey)} hint={t(graphModule.descriptionKey)}>
+                <Row label={t(graphModule.labelKey)}>
                   <Switch
                     checked={activeModules.some((id) => toShortModuleId(id) === "graph")}
                     onCheckedChange={(next) => handleAttemptToggle(graphModule, next)}

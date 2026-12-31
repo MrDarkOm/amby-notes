@@ -6,7 +6,7 @@ export const PNG_BASE64 =
 
 export const PNG_URL = `data:image/png;base64,${PNG_BASE64}`
 
-export const wordParagraph = (inner: string) =>
+const wordParagraph = (inner: string) =>
   `<div class="OutlineElement Ltr"><p class="Paragraph">${inner}<span class="EOP"> </span></p></div>`
 
 export const wordText = (text: string) =>

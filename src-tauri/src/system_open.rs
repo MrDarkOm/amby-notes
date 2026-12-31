@@ -3,12 +3,10 @@
 //! copies. The caller has already decided that the thing may be opened; this module only knows
 //! how each system wants to be asked, never goes through a shell, and never waits for the program.
 
+use crate::external_error::ExternalErrorCode;
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-
-/// The code the webview turns into a message when the system could not be asked.
-pub const ERR_OPEN_FAILED: &str = "OpenFailed";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Platform {
@@ -88,7 +86,7 @@ pub fn reveal_command(platform: Platform, target: &Path, is_dir: bool) -> System
     }
 }
 
-fn run(spec: SystemCommand) -> Result<(), &'static str> {
+fn run(spec: SystemCommand) -> Result<(), ExternalErrorCode> {
     let mut command = Command::new(spec.program);
     command.args(&spec.args);
     #[cfg(target_os = "windows")]
@@ -105,7 +103,7 @@ fn run(spec: SystemCommand) -> Result<(), &'static str> {
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
-        .map_err(|_| ERR_OPEN_FAILED)?;
+        .map_err(|_| ExternalErrorCode::OpenFailed)?;
     // Reap the helper so it does not stay a zombie; its exit code says nothing useful
     // (`explorer` answers 1 when it worked).
     std::thread::spawn(move || {
@@ -115,7 +113,7 @@ fn run(spec: SystemCommand) -> Result<(), &'static str> {
 }
 
 /// Opens a file or a folder with the system's program.
-pub fn open_path(path: &Path) -> Result<(), &'static str> {
+pub fn open_path(path: &Path) -> Result<(), ExternalErrorCode> {
     run(open_command(
         Platform::current(),
         plain_path(path).as_os_str(),
@@ -123,12 +121,12 @@ pub fn open_path(path: &Path) -> Result<(), &'static str> {
 }
 
 /// Opens a web address in the system's browser. The caller has checked it; it is one argument.
-pub fn open_address(address: &str) -> Result<(), &'static str> {
+pub fn open_address(address: &str) -> Result<(), ExternalErrorCode> {
     run(open_command(Platform::current(), OsStr::new(address)))
 }
 
 /// Shows a file or a folder in the system's file manager.
-pub fn reveal_path(path: &Path) -> Result<(), &'static str> {
+pub fn reveal_path(path: &Path) -> Result<(), ExternalErrorCode> {
     run(reveal_command(Platform::current(), path, path.is_dir()))
 }
 
@@ -235,7 +233,7 @@ mod tests {
             args: Vec::new(),
             raw_tail: None,
         });
-        assert_eq!(result, Err(ERR_OPEN_FAILED));
+        assert_eq!(result, Err(ExternalErrorCode::OpenFailed));
     }
 
     #[cfg(unix)]

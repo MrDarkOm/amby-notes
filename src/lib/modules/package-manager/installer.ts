@@ -23,6 +23,11 @@ import {
   validateSignature,
 } from "./validator"
 
+/** What the backend refused: the code chooses the text, the detail is for the debug log. */
+function backendFailure(error: pluginPort.PluginPackageError) {
+  return { error: error.detail, errorCode: error.code as InstallErrorCode }
+}
+
 // Persistent registry of version history for rollback support
 export function loadVersionHistory(): Record<string, string[]> {
   try {
@@ -120,8 +125,7 @@ export async function stagePackage(
     if (res.status === "error") {
       return {
         staged: null,
-        error: res.error,
-        errorCode: "STAGING_FAILED",
+        ...backendFailure(res.error),
       }
     }
     stagingId = res.data.stagingId
@@ -187,8 +191,7 @@ export async function publishStagedPackage(
       return {
         success: false,
         moduleId: canonicalId,
-        error: res.error,
-        errorCode: "PUBLISH_FAILED",
+        ...backendFailure(res.error),
       }
     }
     installPath = res.data.installPath
@@ -289,8 +292,7 @@ export async function rollbackModule(moduleId: string): Promise<InstallResult> {
       return {
         success: false,
         moduleId: canonicalId,
-        error: res.error,
-        errorCode: "CATALOG_ERROR",
+        ...backendFailure(res.error),
       }
     }
     await updateGlobalModulesRegistry((current) => {
@@ -383,7 +385,7 @@ export async function uninstallModule(
   if (isTauri()) {
     const res = await pluginPort.uninstallModulePackage(canonicalId)
     if (res.status === "error") {
-      return { success: false, error: res.error, errorCode: "UNINSTALL_FAILED" }
+      return { success: false, ...backendFailure(res.error) }
     }
   }
 
@@ -503,8 +505,7 @@ export async function installFromRemoteUrl(
     return {
       success: false,
       moduleId: "unknown",
-      error: res.error,
-      errorCode: "STAGING_FAILED",
+      ...backendFailure(res.error),
     }
   }
 

@@ -88,7 +88,7 @@ export function placeCaretBesideImages(
 }
 
 /** Adds an empty line next to the image line the cursor is on and moves the cursor into it. */
-export function moveOffImageLine(state: EditorState): Transaction | null {
+function moveOffImageLine(state: EditorState): Transaction | null {
   const { selection, schema } = state
   if (!selection.empty) return null
   const { $from } = selection

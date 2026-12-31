@@ -10,7 +10,7 @@ import {
 } from "../autosave/source-rewrite"
 import { TiptapEditor } from "./TiptapEditor"
 import { markEditorUserIntent } from "./editor-user-intent"
-import { flushEditorSerializations } from "./editor-serialization-lifecycle"
+import { discardEditorText, flushEditorSerializations } from "./editor-serialization-lifecycle"
 import type { EditorHandle } from "./constants"
 import { REVEAL_ANCHOR_EVENT } from "../anchor-navigation"
 import { OPEN_FIND_EVENT } from "./find-in-note"
@@ -284,6 +284,19 @@ it("drops a pending edit when an external value replaces the text", async () => 
   expect(editor.getText()).toBe("Loaded from disk")
   flushEditorSerializations()
   expect(onChange).not.toHaveBeenCalled()
+})
+
+it("shows the loaded text again when the edit is discarded for the same text on disk (D14)", async () => {
+  const { edit, onChange, editor } = await mountEdited(vi.fn(), { noteId: "note" })
+  edit()
+  act(() => discardEditorText("note"))
+  expect(editor.getText()).toBe("Original text")
+  flushEditorSerializations()
+  expect(onChange).not.toHaveBeenCalled()
+  // The next edit is saved as usual.
+  edit("y")
+  flushEditorSerializations()
+  expect(onChange).toHaveBeenCalledExactlyOnceWith("Origyinal text")
 })
 
 it("stops flushing through the registry after unmount", async () => {

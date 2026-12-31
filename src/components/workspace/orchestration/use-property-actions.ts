@@ -241,14 +241,18 @@ export function usePropertyActions({
             errorType: errorType(error),
             failureCode: operationErrorCode(error),
           })
+          // A new property has a name the note has already: the form says it by the name.
+          const nameTaken = operationErrorCode(error) === "propertyExists"
           // The property the person edited is gone under its old name: another computer changed it.
           const changedElsewhere = isNotFoundError(error)
           // A plain failure is said once, by the card of the note and its copy in the centre
           // (docs/notices.md, section 4); only "changed on another computer" stays under the panel.
-          useNoteNoticesStore
-            .getState()
-            .setPropertyFailed(currentDoc.id, changedElsewhere ? null : { path: currentDoc.path })
-          if (!changedElsewhere) markSaidByNoteCard(error)
+          if (!nameTaken) {
+            useNoteNoticesStore
+              .getState()
+              .setPropertyFailed(currentDoc.id, changedElsewhere ? null : { path: currentDoc.path })
+            if (!changedElsewhere) markSaidByNoteCard(error)
+          }
           if (isCurrent()) {
             if (changedElsewhere) setFailure({ generation, noteId, changedElsewhere })
             // The edit failed and `failure` is already set; the original error is thrown right

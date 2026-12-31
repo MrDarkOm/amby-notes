@@ -16,10 +16,10 @@ import type { EditorView } from "@tiptap/pm/view"
  * browser's own selection stays as it was.
  */
 
-export const SELECTION_HIGHLIGHT_NAME = "amby-selection"
-export const SELECTION_ACTIVE_CLASS = "amby-custom-selection"
+const SELECTION_HIGHLIGHT_NAME = "amby-selection"
+const SELECTION_ACTIVE_CLASS = "amby-custom-selection"
 /** Set on the wrapper of a picture that lies inside the selected text. */
-export const SELECTED_IMAGE_ATTRIBUTE = "data-in-selection"
+const SELECTED_IMAGE_ATTRIBUTE = "data-in-selection"
 
 const views = new Set<EditorView>()
 let painted: EditorView | null = null
@@ -56,7 +56,7 @@ function ownerOf(range: Range): EditorView | null {
 }
 
 /** Draws the document's current selection range, or removes the drawing. */
-export function refreshSelectionHighlight() {
+function refreshSelectionHighlight() {
   if (!highlightSupported()) return
   const selection = document.getSelection()
   if (!selection || selection.rangeCount === 0 || selection.isCollapsed) {

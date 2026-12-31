@@ -6,7 +6,7 @@
 
 import { compareNames } from "@/lib/sort-names"
 import type { FsMutationResult, PathChange } from "@/lib/storage"
-import type { SessionFile } from "./app-config"
+import type { SessionFile, SessionTab } from "./app-config"
 import type { TreeItem } from "./sidebar-tree"
 import { sanitizeViewPositions, type ViewPosition } from "./editor/view-position"
 import type { Tab } from "./use-tabs-store"
@@ -202,7 +202,7 @@ export function applySessionRemap(
   lockedFileIds: string[]
   closedTreeIds: string[]
   viewPositions: Record<string, ViewPosition>
-  tabs: { fileId: string; title: string }[]
+  tabs: SessionTab[]
   activeFileId: string
 } {
   function remap(id: string): string {
@@ -257,7 +257,7 @@ export function applySessionRemap(
   const tabs = restoreSession
     ? session.tabs
         .map((e) => ({ ...e, fileId: remap(e.fileId) }))
-        .filter((e) => hasRestorableTabFile(e.fileId, allIds))
+        .filter((e) => hasRestorableTabFile(e.fileId, allIds, e.kind))
     : []
 
   // Active file id: remapped but not filtered (caller finds the tab from valid list).

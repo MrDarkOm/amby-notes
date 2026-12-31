@@ -143,7 +143,7 @@ export function tagIncludes(parent: string, candidate: string): boolean {
   )
 }
 
-export function extractFrontmatterTags(source: string): string[] {
+function extractFrontmatterTags(source: string): string[] {
   if (!source.startsWith("---\n") && !source.startsWith("---\r\n")) return []
   const newlineLength = source.startsWith("---\r\n") ? 2 : 1
   let cursor = 3 + newlineLength

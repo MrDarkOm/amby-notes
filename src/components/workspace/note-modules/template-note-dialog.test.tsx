@@ -51,4 +51,20 @@ describe("the template dialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Создать" }))
     await waitFor(() => expect(onCreate).toHaveBeenCalledWith("/v/Projects", "Планёрка", "День"))
   })
+
+  it("pre-selects the template passed when opened from the create submenu", async () => {
+    list.mockResolvedValue([
+      { name: "Встреча", path: "Templates/Встреча.md" },
+      { name: "День", path: "Templates/День.md" },
+    ])
+    useNoteModulesStore.setState({ open: true, parentPath: "/v/Projects", initialTemplate: "День" })
+    const onCreate = vi.fn(async () => {})
+    render(<TemplateNoteDialog onCreate={onCreate} onCreateTemplate={vi.fn()} />)
+    const chosen = await screen.findByRole("radio", { name: "День" })
+    expect(chosen.getAttribute("aria-checked")).toBe("true")
+    fireEvent.click(screen.getByRole("button", { name: "Создать" }))
+    await waitFor(() =>
+      expect(onCreate).toHaveBeenCalledWith("/v/Projects", "Без названия", "День"),
+    )
+  })
 })

@@ -1,5 +1,7 @@
 "use client"
 
+import { isMobileShell } from "@/lib/platform"
+import { PanelEmpty } from "./panel-empty"
 import { Spinner } from "@/components/ui/primitives"
 import * as React from "react"
 import { ChevronRight, Clock3, Cloud, History, RefreshCw, Trash2 } from "lucide-react"
@@ -186,6 +188,16 @@ function HistoryContents({
             <Spinner />
             {t("historyPanel.loading")}
           </p>
+        ) : !count &&
+          serverVersions.length === 0 &&
+          isMobileShell() &&
+          !search &&
+          currentDocPath ? (
+          <PanelEmpty
+            icon={History}
+            title={t("mobile.empty.historyTitle")}
+            hint={t("mobile.empty.historyHint")}
+          />
         ) : !count && serverVersions.length === 0 ? (
           <div className="flex flex-col items-center gap-3 px-3 py-10 text-center">
             <History className="size-8 text-fg-muted/50" />
@@ -299,15 +311,18 @@ function HistoryContents({
             </div>
           </section>
         )}
-        {history.server && !history.server.available && !history.loading && (
-          <p className="px-1 pt-4 text-2xs text-fg-muted">
-            {t(
-              history.server.reason === "syncOff"
-                ? "historyPanel.serverNeedsSync"
-                : "historyPanel.serverOffline",
-            )}
-          </p>
-        )}
+        {history.server &&
+          !history.server.available &&
+          !history.loading &&
+          !(isMobileShell() && !count) && (
+            <p className="px-1 pt-4 text-2xs text-fg-muted">
+              {t(
+                history.server.reason === "syncOff"
+                  ? "historyPanel.serverNeedsSync"
+                  : "historyPanel.serverOffline",
+              )}
+            </p>
+          )}
         {count > limit && (
           <Button
             variant="ghost"

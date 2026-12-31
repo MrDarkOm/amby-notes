@@ -2,10 +2,11 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 
 use super::journal::{self, Step};
+use super::rewrite_rule::RewriteRule;
 use super::{Operation, Outcome};
 use crate::index::read_only::ReadVault;
 use crate::model::{FsMutationResult, PathChange};
-use crate::{archive, bundle, durable, frontmatter, paths};
+use crate::{archive, bundle, durable, paths};
 
 pub(super) fn prepare(
     root: &Path,
@@ -68,6 +69,7 @@ fn relocate(
     // The existing preview walks a whole tree, so reject symlinks and non-files
     // before invoking it. The journal uses these same byte checks on recovery.
     let from_digest = journal::fingerprint(&from).map_err(|_| "accessDenied")?;
+    let from_identity = journal::identity_of(&from);
     let target_folder;
     let mut preview: FsMutationResult;
     if rename {
@@ -105,9 +107,15 @@ fn relocate(
     }
     let target = relative(root, &to)?;
     paths::confine_rel_no_symlinks(root, &target).map_err(|_| "accessDenied")?;
-    let mut steps =
-        journal::movement_with_digest(root, &from, &to, rename && to.exists(), from_digest)
-            .map_err(|_| "accessDenied")?;
+    let mut steps = journal::movement_with_digest(
+        root,
+        &from,
+        &to,
+        rename && to.exists(),
+        from_digest,
+        from_identity,
+    )
+    .map_err(|_| "accessDenied")?;
     if rename && from.is_dir() {
         // The bundle's files named for the directory follow the root. Folder
         // databases also keep their old named manifests when moving as a unit.
@@ -160,13 +168,13 @@ fn relocate(
                 let before = journal::read_text(&manifest)
                     .map_err(|_| "unavailable")?
                     .ok_or("mutationConflict")?;
-                if let Some(after) = bundle::render_manifest_name(before.as_bytes(), destination)
-                    .map_err(|_| "unavailable")?
-                {
+                let rule = RewriteRule::for_manifest(destination);
+                if let Some(after) = rule.render(&manifest, &before) {
                     steps.push(Step::Rewrite {
                         path: relative(root, Path::new(&change.new_path))?,
                         before,
                         after,
+                        rule: Some(rule),
                         snapshot: ulid::Ulid::generate().to_string(),
                     });
                 }
@@ -237,44 +245,32 @@ fn append_rewrites(
         let before = journal::read_text(&source)
             .map_err(|_| "unavailable")?
             .ok_or("mutationConflict")?;
-        let Some(after) = crate::index::refactor::render_rewrite(&rewrite, &before) else {
-            continue;
-        };
-        if before != after {
-            writes.insert(rewrite.source_path, (before, after));
-        }
+        let path = rewrite.source_path.clone();
+        writes.insert(path, (before, RewriteRule::for_links(rewrite)));
     }
     // Update the explicit Amby title of a renamed page without reserializing YAML.
     if let (Some(name), Some(old)) = (new_name, old_paths.get(primary)) {
         if crate::vault::scan::is_markdown(primary) {
-            let (before, after) = if let Some(pair) = writes.remove(primary) {
+            let (before, rule) = if let Some(pair) = writes.remove(primary) {
                 pair
             } else {
                 let text = journal::read_text(old)
                     .map_err(|_| "unavailable")?
                     .ok_or("mutationConflict")?;
-                (text.clone(), text)
+                (text, RewriteRule::default())
             };
-            let next = if frontmatter::parse_markdown(&after).display_title.is_some() {
-                frontmatter::replace_yaml_binding_lossless(
-                    &after,
-                    frontmatter::AMBY_TITLE_FIELD,
-                    &name.into(),
-                )
-                .unwrap_or(after)
-            } else {
-                after
-            };
-            if before != next {
-                writes.insert(primary.to_owned(), (before, next));
-            }
+            writes.insert(primary.to_owned(), (before, rule.with_title(name)));
         }
     }
-    for (path, (before, after)) in writes {
+    for (path, (before, rule)) in writes {
+        let Some(after) = rule.render(&path, &before) else {
+            continue;
+        };
         steps.push(Step::Rewrite {
             path: relative(root, &path)?,
             before,
             after,
+            rule: Some(rule),
             snapshot: ulid::Ulid::generate().to_string(),
         });
     }
@@ -354,16 +350,18 @@ fn restore(root: &Path, path: &str) -> Result<(Outcome, Vec<Step>), &'static str
     if !source.exists() {
         return Err("notFound");
     }
-    let target = if source.is_file() {
-        archive::restore_places(root, &id)
-            .map_err(|_| "mutationConflict")?
-            .1
-    } else {
-        let original = archive::original_path(root, &id);
-        let wanted =
-            durable::guarded_path(root, &original, "restore").map_err(|_| "accessDenied")?;
-        free_at(&wanted)?
-    };
+    let places = archive::free_places(root, &id);
+    if places.is_empty() {
+        return Err("mutationConflict");
+    }
+    // A folder that differs only in letter case on the disk is not a place the journal accepts.
+    let target = places
+        .into_iter()
+        .find(|place| {
+            relative(root, place)
+                .is_ok_and(|place| durable::guarded_path(root, &place, "restore").is_ok())
+        })
+        .ok_or("accessDenied")?;
     let mut steps =
         journal::movement(root, &source, &source, &target, false).map_err(|_| "accessDenied")?;
     paths::confine_rel_no_symlinks(root, ".amby/archive/.meta").map_err(|_| "accessDenied")?;

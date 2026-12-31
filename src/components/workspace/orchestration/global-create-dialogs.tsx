@@ -153,7 +153,7 @@ export function GlobalCreateDialogs({ props }: { props: PanelRenderProps }) {
         onCreateCanvas={() => onNewCanvas?.(null)}
         onCreateSketch={() => onNewSketch?.(null)}
         onCreateDatabase={handleOpenDatabaseDialog}
-        onCreateFromTemplate={templatesEnabled ? () => showTemplateDialog(null) : undefined}
+        onCreateFromTemplate={templatesEnabled ? (tpl) => showTemplateDialog(null, tpl) : undefined}
         onCreateDaily={openDaily ?? undefined}
         canCreateDatabase={canCreateDatabase}
         canvasEnabled={canvasEnabled}

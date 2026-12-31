@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import i18n from "@/lib/i18n"
 import { databaseFailure } from "@/lib/test-utils/errors"
@@ -18,7 +18,7 @@ const storage = vi.hoisted(() => ({
 const query = vi.hoisted(() => ({
   host: null as unknown,
   retry: vi.fn(async () => {}),
-  options: [] as Array<{ propertyIds?: string[] }>,
+  options: [] as Array<{ propertyIds?: string[]; search?: string }>,
 }))
 
 vi.mock("@/lib/storage", async (importOriginal) => ({
@@ -26,7 +26,7 @@ vi.mock("@/lib/storage", async (importOriginal) => ({
   ...storage,
 }))
 vi.mock("./use-database-query", () => ({
-  useDatabaseQuery: (options: { propertyIds?: string[] }) => ({
+  useDatabaseQuery: (options: { propertyIds?: string[]; search?: string }) => ({
     host: (query.options.push(options), query.host),
     loadNextPage: vi.fn(async () => {}),
     retry: query.retry,
@@ -35,6 +35,7 @@ vi.mock("./use-database-query", () => ({
 
 import { useDatabaseStore } from "./database-store"
 import { DatabaseWorkspace } from "./database-workspace"
+import { EditorSurfaceProfileContext } from "../editor/editor-surface-profile"
 
 const DB = "01J00000000000000000000010"
 const TABLE_VIEW = "01J00000000000000000000011"
@@ -139,6 +140,192 @@ describe("DatabaseWorkspace", () => {
       }),
     )
     await waitFor(() => expect(onRenameTitle).toHaveBeenCalledWith("Chores"))
+  })
+
+  it("closes view settings when opening filter or sort from it and returns focus on Escape", async () => {
+    renderWorkspace()
+    await screen.findByText("Write report")
+    const settingsToggle = screen.getAllByRole("button", {
+      name: i18n.t("databaseWorkspace.settings"),
+    })[0]!
+    fireEvent.click(settingsToggle)
+    const panel = await screen.findByRole("complementary", {
+      name: i18n.t("databaseSettings.title"),
+    })
+    fireEvent.click(within(panel).getByRole("button", { name: i18n.t("databaseWorkspace.filter") }))
+    const filterPopover = await screen.findByRole("dialog", {
+      name: i18n.t("databaseFilter.title"),
+    })
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("complementary", { name: i18n.t("databaseSettings.title") }),
+      ).toBeNull(),
+    )
+    expect(settingsToggle.getAttribute("aria-pressed")).toBe("false")
+    fireEvent.keyDown(filterPopover, { key: "Escape" })
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: i18n.t("databaseFilter.title") })).toBeNull(),
+    )
+    await waitFor(() => expect(document.activeElement).toBe(settingsToggle))
+
+    // Sort closes settings too, and clicking Settings while Sort is open closes Sort.
+    fireEvent.click(settingsToggle)
+    const sortPanel = await screen.findByRole("complementary", {
+      name: i18n.t("databaseSettings.title"),
+    })
+    fireEvent.click(
+      within(sortPanel).getByRole("button", { name: i18n.t("databaseWorkspace.sort") }),
+    )
+    await screen.findByRole("dialog", { name: i18n.t("databaseSort.title") })
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("complementary", { name: i18n.t("databaseSettings.title") }),
+      ).toBeNull(),
+    )
+    fireEvent.click(settingsToggle)
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: i18n.t("databaseSort.title") })).toBeNull(),
+    )
+    expect(
+      await screen.findByRole("complementary", { name: i18n.t("databaseSettings.title") }),
+    ).toBeTruthy()
+  })
+
+  it("closes view settings when opening filter from the desktop toolbar and restores focus to Filter on Escape", async () => {
+    // happy-dom has no layout. Give the toolbar room to render its direct actions.
+    const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1440)
+    try {
+      renderWorkspace()
+    } finally {
+      width.mockRestore()
+    }
+    await screen.findByText("Write report")
+    const filterToggle = screen.getByRole("button", { name: i18n.t("databaseWorkspace.filter") })
+    const settingsToggle = screen.getAllByRole("button", {
+      name: i18n.t("databaseWorkspace.settings"),
+    })[0]!
+    fireEvent.click(settingsToggle)
+    await screen.findByRole("complementary", { name: i18n.t("databaseSettings.title") })
+    fireEvent.click(filterToggle)
+    const filterPopover = await screen.findByRole("dialog", {
+      name: i18n.t("databaseFilter.title"),
+    })
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("complementary", { name: i18n.t("databaseSettings.title") }),
+      ).toBeNull(),
+    )
+    fireEvent.keyDown(filterPopover, { key: "Escape" })
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: i18n.t("databaseFilter.title") })).toBeNull(),
+    )
+    await waitFor(() => expect(document.activeElement).toBe(filterToggle))
+  })
+
+  it("closing the search shows every row again", async () => {
+    renderWorkspace()
+    await screen.findByText("Write report")
+    const search = i18n.t("databaseWorkspace.search")
+    const lastSearch = () => query.options[query.options.length - 1]?.search
+    const toggle = screen.getByRole("button", { name: search })
+    fireEvent.click(toggle)
+    fireEvent.change(screen.getByRole("textbox", { name: search }), { target: { value: "none" } })
+    expect(lastSearch()).toBe("none")
+
+    fireEvent.click(toggle)
+    expect(lastSearch()).toBe("")
+
+    fireEvent.click(toggle)
+    fireEvent.change(screen.getByRole("textbox", { name: search }), { target: { value: "none" } })
+    expect(screen.getByRole("button", { name: i18n.t("ai.attach.clearSearch") })).toBeTruthy()
+  })
+
+  it("toggles an open desktop filter popover closed on repeated pointer clicks and switches to sort", async () => {
+    const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1440)
+    try {
+      renderWorkspace()
+    } finally {
+      width.mockRestore()
+    }
+    await screen.findByText("Write report")
+    const filterToggle = screen.getByRole("button", { name: i18n.t("databaseWorkspace.filter") })
+    const sortToggle = screen.getByRole("button", { name: i18n.t("databaseWorkspace.sort") })
+    const searchToggle = screen.getByRole("button", { name: i18n.t("databaseWorkspace.search") })
+
+    expect(searchToggle.getAttribute("aria-pressed")).toBe("false")
+    fireEvent.click(searchToggle)
+    expect(searchToggle.getAttribute("aria-pressed")).toBe("true")
+    fireEvent.click(searchToggle)
+    expect(searchToggle.getAttribute("aria-pressed")).toBe("false")
+
+    fireEvent.pointerDown(filterToggle)
+    fireEvent.click(filterToggle)
+    await screen.findByRole("dialog", { name: i18n.t("databaseFilter.title") })
+
+    // Simulate a second real click (pointerdown before click) on the active Filter button.
+    fireEvent.pointerDown(filterToggle)
+    await Promise.resolve()
+    fireEvent.click(filterToggle)
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: i18n.t("databaseFilter.title") })).toBeNull(),
+    )
+
+    // Re-open Filter, then switch straight to Sort via pointerdown + click.
+    fireEvent.pointerDown(filterToggle)
+    fireEvent.click(filterToggle)
+    await screen.findByRole("dialog", { name: i18n.t("databaseFilter.title") })
+    fireEvent.pointerDown(sortToggle)
+    await Promise.resolve()
+    fireEvent.click(sortToggle)
+    await screen.findByRole("dialog", { name: i18n.t("databaseSort.title") })
+  })
+
+  it("falls back to the compact Settings button when Escape closes Filter after a narrow resize", async () => {
+    const callbacks = new Set<ResizeObserverCallback>()
+    const OriginalResizeObserver = globalThis.ResizeObserver
+    globalThis.ResizeObserver = class {
+      constructor(callback: ResizeObserverCallback) {
+        callbacks.add(callback)
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    } as typeof ResizeObserver
+    let currentWidth = 1440
+    const width = vi
+      .spyOn(HTMLElement.prototype, "clientWidth", "get")
+      .mockImplementation(() => currentWidth)
+    try {
+      renderWorkspace()
+      await screen.findByText("Write report")
+      const filterToggle = screen.getByRole("button", { name: i18n.t("databaseWorkspace.filter") })
+      fireEvent.click(filterToggle)
+      const filterPopover = await screen.findByRole("dialog", {
+        name: i18n.t("databaseFilter.title"),
+      })
+
+      currentWidth = 300
+      act(() => {
+        for (const callback of callbacks) callback([], {} as ResizeObserver)
+      })
+
+      await waitFor(() =>
+        expect(
+          screen.queryByRole("button", { name: i18n.t("databaseWorkspace.filter") }),
+        ).toBeNull(),
+      )
+      const compactSettings = screen.getAllByRole("button", {
+        name: i18n.t("databaseWorkspace.settings"),
+      })[0]!
+      fireEvent.keyDown(filterPopover, { key: "Escape" })
+      await waitFor(() =>
+        expect(screen.queryByRole("dialog", { name: i18n.t("databaseFilter.title") })).toBeNull(),
+      )
+      await waitFor(() => expect(document.activeElement).toBe(compactSettings))
+    } finally {
+      width.mockRestore()
+      globalThis.ResizeObserver = OriginalResizeObserver
+    }
   })
 
   it("opens and closes the view settings panel from the toolbar", async () => {
@@ -317,5 +504,69 @@ describe("DatabaseWorkspace", () => {
       expect(screen.queryByTestId("rename-hint")).toBeNull()
       expect((input as HTMLInputElement).value).toBe("Tasks")
     })
+  })
+})
+
+describe("DatabaseWorkspace on the phone", () => {
+  beforeEach(setup)
+  afterEach(() => {
+    cleanup()
+    useDatabaseStore.getState().reset(null)
+    vi.clearAllMocks()
+  })
+
+  it("opens a record as a page when its title is pressed", async () => {
+    const onOpenNote = vi.fn()
+    render(
+      <EditorSurfaceProfileContext.Provider value="touch">
+        <DatabaseWorkspace
+          databaseId={DB}
+          title="Tasks"
+          onOpenInNewTab={() => {}}
+          onOpenNote={onOpenNote}
+          onRenameRow={vi.fn()}
+        />
+      </EditorSurfaceProfileContext.Provider>,
+    )
+    fireEvent.click(await screen.findByRole("button", { name: "Write report" }))
+    expect(onOpenNote).toHaveBeenCalledWith("n1")
+    expect(screen.queryByRole("textbox", { name: "Write report" })).toBeNull()
+  })
+
+  // Owner decision 2026-12-16: databases on the phone are read-only lists and cards.
+  it("is read-only and offers no control that would only be refused", async () => {
+    render(
+      <EditorSurfaceProfileContext.Provider value="touch">
+        <DatabaseWorkspace
+          databaseId={DB}
+          title="Tasks"
+          onOpenInNewTab={() => {}}
+          onIconChange={() => {}}
+        />
+      </EditorSurfaceProfileContext.Provider>,
+    )
+    expect(await screen.findByText("Write report")).toBeTruthy()
+    const title = screen.getByRole("textbox", { name: i18n.t("databaseWorkspace.renameTitle") })
+    fireEvent.focus(title)
+    expect((title as HTMLInputElement).readOnly).toBe(true)
+    for (const key of [
+      "databaseWorkspace.changeIcon",
+      "databaseWorkspace.newPageButton",
+      "databaseWorkspace.settings",
+      "databaseWorkspace.addView",
+      "databaseWorkspace.addProperty",
+      "databaseWorkspace.propertyVisibility",
+      "docEditor.editMode",
+      "docEditor.viewMode",
+    ]) {
+      expect(screen.queryByRole("button", { name: i18n.t(key) })).toBeNull()
+    }
+    // The column headers are plain text: no menu, no resizing.
+    for (const header of screen.getAllByRole("columnheader")) {
+      expect(header.querySelector("button, [role=separator]")).toBeNull()
+    }
+    // Reading stays available: the other view and the search.
+    expect(screen.getAllByText("By status").length).toBeGreaterThan(0)
+    expect(screen.getByRole("button", { name: i18n.t("databaseWorkspace.search") })).toBeTruthy()
   })
 })

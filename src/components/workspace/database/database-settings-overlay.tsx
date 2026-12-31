@@ -28,7 +28,7 @@ interface DatabaseSettingsOverlayProps {
   activeHiddenPropertyIds: Set<string>
   filterCount: number
   viewSettings: ViewSettings
-  setQueryPanel: React.Dispatch<React.SetStateAction<"sort" | "filter" | null>>
+  onOpenQueryPanel: (panel: "filter" | "sort") => void
   openRowDialog: (template: DatabaseRowTemplate) => void
   setSearchOpen: React.Dispatch<React.SetStateAction<boolean>>
   setSettingsOpen: React.Dispatch<React.SetStateAction<boolean>>
@@ -80,7 +80,7 @@ export function DatabaseSettingsOverlay({
   activeHiddenPropertyIds,
   filterCount,
   viewSettings,
-  setQueryPanel,
+  onOpenQueryPanel,
   openRowDialog,
   setSearchOpen,
   setSettingsOpen,
@@ -124,8 +124,8 @@ export function DatabaseSettingsOverlay({
           activeHiddenPropertyIds={activeHiddenPropertyIds}
           filterCount={filterCount}
           sortCount={viewSettings.sorts.length}
-          onOpenFilter={() => setQueryPanel("filter")}
-          onOpenSort={() => setQueryPanel("sort")}
+          onOpenFilter={() => onOpenQueryPanel("filter")}
+          onOpenSort={() => onOpenQueryPanel("sort")}
           openRowDialog={openRowDialog}
           onToggleSearch={
             hideHeader

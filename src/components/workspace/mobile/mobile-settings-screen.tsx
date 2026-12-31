@@ -1,10 +1,16 @@
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { useTheme } from "next-themes"
+import { builtinThemeFamilyForId, themeById, type ThemeModePreference } from "@/lib/themes"
+import {
+  MOBILE_APP_ICON_APPEARANCE_KEY,
+  readMobileAppIconAppearance,
+  resolveAndroidAliasKey,
+  type AppIconAppearance,
+} from "@/lib/storage/app-icon-port"
 import { motion, useReducedMotion } from "motion/react"
 import {
   ArrowLeft,
-  Bold,
   BookOpen,
   Check,
   ChevronRight,
@@ -12,18 +18,14 @@ import {
   CloudCheck,
   CloudOff,
   CloudUpload,
+  Bug,
+  Command,
   ExternalLink,
   GripVertical,
-  HardDrive,
-  Heading2,
-  ImagePlus,
   Info,
   LayoutGrid,
   Link2,
-  List,
-  ListIndentIncrease,
-  ListTodo,
-  Plus,
+  Paperclip,
   Puzzle,
   Redo2,
   Search,
@@ -31,18 +33,35 @@ import {
   SquarePen,
   Sun,
   TableProperties,
+  TextSelect,
+  Type,
   Undo2,
   X,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { mobileTransition } from "@/lib/motion-config"
-import { SUPPORTED_LANGUAGES, setLanguage, type LanguageCode } from "@/lib/i18n"
+import { SUPPORTED_LANGUAGES, type LanguageCode } from "@/lib/i18n"
 import { FONT_SIZE } from "@/themes/preferences"
+import { isAndroidShell } from "@/lib/platform"
 import { SyncSettings } from "../sync/sync-settings"
+import { AboutSettings } from "../settings/settings-about"
+import { DebugSettings } from "../settings/settings-debug"
+import { ModulesTab } from "../settings/settings-modules"
+import { UpdateSettings } from "../settings/settings-updates"
+import { SettingsGroup } from "../settings/settings-common"
+import { openWhatsNew } from "../whats-new/whats-new-tab"
+import {
+  AppearanceSettings,
+  EditorSettings,
+  GeneralSettings,
+  InterfaceSettings,
+} from "./mobile-settings-sections"
+import { AndroidUpdateSettings } from "./android-update-settings"
 import type { RefreshSyncState } from "../sync/use-refresh-sync"
 import { useSettingsStore } from "../use-settings-store"
 import { useVaultStore } from "../use-vault-store"
 import { useKeyboardToolbarConfig, type KeyboardToolId } from "./keyboard-toolbar-config"
+import { NOTE_TEXT_SIZE, useNoteTextSize } from "./note-text-size"
 import { useMobileShellStore, type MobileSettingsSection } from "./use-mobile-shell-store"
 
 const MOBILE_DOCS_URL = "https://ambynotes.com/docs/mobile"
@@ -51,33 +70,30 @@ export interface MobileSettingsScreenProps {
   section: MobileSettingsSection
   syncState: RefreshSyncState
   vaultName: string | undefined
+  activeModules: string[]
+  onModuleEnabledChange: (id: string, enabled: boolean) => void
+  onPresetChange: (id: string) => void
   onClose: () => void
 }
 
 const TOOL_ICON: Record<KeyboardToolId, React.ElementType> = {
-  undo: Undo2,
-  bold: Bold,
-  "bullet-list": List,
-  "task-list": ListTodo,
+  attach: Paperclip,
+  commands: Command,
   link: Link2,
-  photo: ImagePlus,
-  heading: Heading2,
-  slash: Plus,
-  indent: ListIndentIncrease,
+  undo: Undo2,
   redo: Redo2,
+  format: Type,
+  gamepad: TextSelect,
 }
 
 const TOOL_LABEL_KEY: Record<KeyboardToolId, string> = {
-  undo: "mobile.navigation.undo",
-  bold: "mobile.keyboard.bold",
-  "bullet-list": "mobile.keyboard.bulletList",
-  "task-list": "mobile.keyboard.taskList",
+  attach: "mobile.keyboard.photo",
+  commands: "mobile.keyboard.insertBlock",
   link: "mobile.keyboard.link",
-  photo: "mobile.keyboard.photo",
-  heading: "mobile.keyboard.heading",
-  slash: "mobile.keyboard.insertBlock",
-  indent: "mobile.keyboard.indent",
+  undo: "mobile.navigation.undo",
   redo: "mobile.navigation.redo",
+  format: "mobile.keyboard.formatPanel",
+  gamepad: "mobile.keyboard.padPanel",
 }
 
 function KeyboardToolbarConfigurator() {
@@ -216,28 +232,50 @@ function KeyboardToolbarConfigurator() {
 
 const APP_ICON_STORAGE_KEY = "amby.mobile.appIcon"
 
-type AppIconId = "default" | "writer" | "minimal" | "reading"
+type AppIconId = "default" | "writer" | "legacy"
 
-const APP_ICONS: readonly { id: AppIconId; labelKey: string; src: string }[] = [
-  { id: "default", labelKey: "mobile.settings.iconDefault", src: "/app-icons/default.png" },
-  { id: "writer", labelKey: "mobile.settings.iconWriter", src: "/app-icons/writer.png" },
-  { id: "minimal", labelKey: "mobile.settings.iconMinimal", src: "/app-icons/minimal.png" },
-  { id: "reading", labelKey: "mobile.settings.iconReading", src: "/app-icons/reading.png" },
+const APP_ICONS: readonly {
+  id: AppIconId
+  labelKey: string
+  lightSrc: string
+  darkSrc: string
+}[] = [
+  {
+    id: "default",
+    labelKey: "mobile.settings.iconDefault",
+    lightSrc: "/app-icons/default-light.png",
+    darkSrc: "/app-icons/default.png",
+  },
+  {
+    id: "writer",
+    labelKey: "mobile.settings.iconWriter",
+    lightSrc: "/app-icons/writer.png",
+    darkSrc: "/app-icons/writer-dark.png",
+  },
+  {
+    id: "legacy",
+    labelKey: "mobile.settings.iconLegacy",
+    lightSrc: "/app-icons/legacy-light.png",
+    darkSrc: "/app-icons/legacy.png",
+  },
 ]
 
+function parseNativeStyle(native: string | undefined): AppIconId | null {
+  if (!native) return null
+  if (native === "default" || native === "default-light") return "default"
+  if (native === "writer" || native === "writer-dark") return "writer"
+  if (native === "legacy" || native === "legacy-light") return "legacy"
+  // The minimal icon was replaced by the default one.
+  if (native === "minimal" || native === "minimal-dark") return "default"
+  return null
+}
+
 function readStoredAppIcon(): AppIconId {
-  const native = window.AmbyAndroid?.appIcon?.()
-  if (native === "default" || native === "writer" || native === "minimal" || native === "reading") {
-    return native
-  }
+  const native = parseNativeStyle(window.AmbyAndroid?.appIcon?.())
+  if (native) return native
   try {
     const stored = localStorage.getItem(APP_ICON_STORAGE_KEY)
-    if (
-      stored === "default" ||
-      stored === "writer" ||
-      stored === "minimal" ||
-      stored === "reading"
-    ) {
+    if (stored === "default" || stored === "writer" || stored === "legacy") {
       return stored
     }
   } catch {
@@ -250,19 +288,45 @@ export function MobileSettingsScreen({
   section,
   syncState,
   vaultName,
+  activeModules,
+  onModuleEnabledChange,
+  onPresetChange,
   onClose,
 }: MobileSettingsScreenProps) {
   const { t, i18n } = useTranslation()
   const reducedMotion = useReducedMotion()
-  const { theme, setTheme } = useTheme()
+  const { resolvedTheme } = useTheme()
   const prefs = useSettingsStore((s) => s.prefs)
   const setPrefs = useSettingsStore((s) => s.setPrefs)
   const vault = useVaultStore((s) => s.vault)
   const openSettings = useMobileShellStore((s) => s.openSettings)
-  const openSheet = useMobileShellStore((s) => s.openSheet)
   const [query, setQuery] = React.useState("")
-  const [notePreviewPx, setNotePreviewPx] = React.useState(17)
+  const [searching, setSearching] = React.useState(false)
+  const noteTextSize = useNoteTextSize((s) => s.size) ?? NOTE_TEXT_SIZE.standard
+  const setNoteTextSize = useNoteTextSize((s) => s.setSize)
   const [appIcon, setAppIcon] = React.useState<AppIconId>(readStoredAppIcon)
+  const [appIconAppearance, setAppIconAppearance] = React.useState<AppIconAppearance>(
+    readMobileAppIconAppearance,
+  )
+
+  // The theme is a stored preference: changed anywhere else, the preference puts it back at once.
+  // The palette of the current family is kept; the phone chooses only light, dark or system.
+  const selectThemeMode = (mode: ThemeModePreference) => {
+    const variants = builtinThemeFamilyForId(prefs.theme)?.variants
+    void setPrefs({ theme: variants?.[mode] ?? mode })
+  }
+
+  const effectiveIconTone =
+    appIconAppearance === "auto"
+      ? resolvedTheme === "light"
+        ? "light"
+        : "dark"
+      : appIconAppearance
+
+  const applyMobileIcon = (id: AppIconId, appearance: AppIconAppearance) => {
+    const tone = appearance === "auto" ? (resolvedTheme === "light" ? "light" : "dark") : appearance
+    window.AmbyAndroid?.setAppIcon?.(resolveAndroidAliasKey(id, tone))
+  }
 
   const handleSelectAppIcon = (id: AppIconId) => {
     setAppIcon(id)
@@ -271,7 +335,17 @@ export function MobileSettingsScreen({
     } catch {
       // ignore storage errors
     }
-    window.AmbyAndroid?.setAppIcon?.(id)
+    applyMobileIcon(id, appIconAppearance)
+  }
+
+  const handleSelectAppIconAppearance = (appearance: AppIconAppearance) => {
+    setAppIconAppearance(appearance)
+    try {
+      localStorage.setItem(MOBILE_APP_ICON_APPEARANCE_KEY, appearance)
+    } catch {
+      // ignore storage errors
+    }
+    applyMobileIcon(appIcon, appearance)
   }
 
   const sectionTitle = React.useMemo(() => {
@@ -297,7 +371,8 @@ export function MobileSettingsScreen({
     }
   }, [section, t])
 
-  const themeMode = theme === "dark" ? "dark" : theme === "light" ? "light" : "system"
+  const themes = useSettingsStore((s) => s.themes)
+  const themeMode = themeById(prefs.theme, themes).mode
   const themeLabel =
     themeMode === "dark"
       ? t("mobile.settings.themeDark")
@@ -422,33 +497,51 @@ export function MobileSettingsScreen({
           <ArrowLeft className="size-5" />
         </Button>
         <h2 className="amby-mobile-settings-title">{sectionTitle}</h2>
-        <span className="size-11 shrink-0" aria-hidden="true" />
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="amby-mobile-touch-btn amby-mobile-round-btn"
+          data-mobile-action="settings-search"
+          aria-label={t("mobile.settings.searchPlaceholder")}
+          aria-expanded={searching}
+          onClick={() => {
+            if (section !== "root") openSettings("root")
+            setQuery("")
+            setSearching(section !== "root" || !searching)
+          }}
+        >
+          <Search className="size-5" />
+        </Button>
       </header>
 
       <div className="amby-mobile-settings-body">
         {section === "root" ? (
           <>
-            <div className="amby-mobile-settings-search">
-              <Search className="size-4 shrink-0 text-fg-muted" aria-hidden="true" />
-              <input
-                type="search"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder={t("mobile.settings.searchPlaceholder")}
-                aria-label={t("mobile.settings.searchPlaceholder")}
-              />
-              {query ? (
-                <Button
-                  variant="custom"
-                  type="button"
-                  className="amby-mobile-settings-search-clear"
-                  aria-label={t("search.clear")}
-                  onClick={() => setQuery("")}
-                >
-                  <X className="size-4" />
-                </Button>
-              ) : null}
-            </div>
+            {searching ? (
+              <div className="amby-mobile-settings-search">
+                <Search className="size-4 shrink-0 text-fg-muted" aria-hidden="true" />
+                <input
+                  type="search"
+                  autoFocus
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder={t("mobile.settings.searchPlaceholder")}
+                  aria-label={t("mobile.settings.searchPlaceholder")}
+                />
+                {query ? (
+                  <Button
+                    variant="custom"
+                    type="button"
+                    className="amby-mobile-settings-search-clear"
+                    aria-label={t("search.clear")}
+                    onClick={() => setQuery("")}
+                  >
+                    <X className="size-4" />
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
 
             {syncMatches ? (
               <Button
@@ -503,84 +596,7 @@ export function MobileSettingsScreen({
           </>
         ) : null}
 
-        {section === "general" ? (
-          <>
-            <section className="amby-mobile-settings-section">
-              <p className="amby-mobile-search-heading">{t("mobile.settings.languageTitle")}</p>
-              <div className="amby-mobile-card">
-                {SUPPORTED_LANGUAGES.map((lang) => {
-                  const active = lang.code === currentLang
-                  return (
-                    <Button
-                      variant="custom"
-                      key={lang.code}
-                      type="button"
-                      className="amby-mobile-vault-row"
-                      aria-pressed={active}
-                      onClick={() => {
-                        void setLanguage(lang.code)
-                        void setPrefs({ language: lang.code })
-                      }}
-                    >
-                      <span className="amby-mobile-row-main">
-                        <span className="amby-mobile-row-title">{lang.nativeName}</span>
-                      </span>
-                      {active ? (
-                        <Check className="size-4 shrink-0 text-accent-fg" aria-hidden="true" />
-                      ) : null}
-                    </Button>
-                  )
-                })}
-              </div>
-            </section>
-
-            <section className="amby-mobile-settings-section">
-              <p className="amby-mobile-search-heading">{t("mobile.settings.storageAndFiles")}</p>
-              <div className="amby-mobile-card">
-                <Button
-                  variant="custom"
-                  type="button"
-                  className="amby-mobile-vault-row"
-                  onClick={() => {
-                    onClose()
-                    openSheet("vaults")
-                  }}
-                >
-                  <span className="amby-mobile-row-icon" aria-hidden="true">
-                    <HardDrive className="size-4" />
-                  </span>
-                  <span className="amby-mobile-row-main">
-                    <span className="amby-mobile-row-title">
-                      {vaultName ?? t("workspace.name")}
-                    </span>
-                    <span className="amby-mobile-row-meta">{t("mobile.vaults.manageHint")}</span>
-                  </span>
-                  <ChevronRight className="size-4 shrink-0 text-fg-muted" aria-hidden="true" />
-                </Button>
-              </div>
-            </section>
-
-            <section className="amby-mobile-settings-section">
-              <p className="amby-mobile-search-heading">{t("mobile.settings.diagnostics")}</p>
-              <div className="amby-mobile-card">
-                <Button
-                  variant="custom"
-                  type="button"
-                  className="amby-mobile-vault-row"
-                  onClick={() => openSettings("sync")}
-                >
-                  <span className="amby-mobile-row-main">
-                    <span className="amby-mobile-row-title">{t("settings.tabs.sync")}</span>
-                    <span className="amby-mobile-row-meta">
-                      {t("mobile.settings.diagnosticsMeta")}
-                    </span>
-                  </span>
-                  <ChevronRight className="size-4 shrink-0 text-fg-muted" aria-hidden="true" />
-                </Button>
-              </div>
-            </section>
-          </>
-        ) : null}
+        {section === "general" ? <GeneralSettings vault={vault} /> : null}
 
         {section === "appearance" ? (
           <>
@@ -599,8 +615,9 @@ export function MobileSettingsScreen({
                     key={mode}
                     type="button"
                     className="amby-mobile-seg-btn"
+                    data-mobile-theme={mode}
                     aria-pressed={themeMode === mode}
-                    onClick={() => setTheme(mode)}
+                    onClick={() => selectThemeMode(mode)}
                   >
                     {t(labelKey)}
                   </Button>
@@ -608,42 +625,7 @@ export function MobileSettingsScreen({
               </div>
             </section>
 
-            <section className="amby-mobile-settings-section">
-              <p className="amby-mobile-search-heading">{t("mobile.settings.appIconHeading")}</p>
-              <div
-                className="amby-mobile-icon-grid"
-                role="group"
-                aria-label={t("mobile.settings.appIconHeading")}
-              >
-                {APP_ICONS.map((iconOption) => {
-                  const active = appIcon === iconOption.id
-                  return (
-                    <Button
-                      variant="custom"
-                      key={iconOption.id}
-                      type="button"
-                      className={`amby-mobile-icon-card${active ? " is-active" : ""}`}
-                      data-mobile-app-icon={iconOption.id}
-                      aria-pressed={active}
-                      onClick={() => handleSelectAppIcon(iconOption.id)}
-                    >
-                      <span className="amby-mobile-icon-frame">
-                        <img src={iconOption.src} alt="" className="amby-mobile-icon-img" />
-                        {active ? (
-                          <span className="amby-mobile-icon-check" aria-hidden="true">
-                            <Check className="size-3" />
-                          </span>
-                        ) : null}
-                      </span>
-                      <span className="amby-mobile-icon-label">{t(iconOption.labelKey)}</span>
-                    </Button>
-                  )
-                })}
-              </div>
-              <p className="amby-mobile-row-meta amby-mobile-wrap-text" style={{ marginTop: 6 }}>
-                {t("mobile.settings.appIconHint")}
-              </p>
-            </section>
+            <AppearanceSettings />
 
             <section className="amby-mobile-settings-section">
               <p className="amby-mobile-search-heading">{t("mobile.settings.uiScaleHeading")}</p>
@@ -669,22 +651,78 @@ export function MobileSettingsScreen({
                 </div>
               </div>
             </section>
+
+            <section className="amby-mobile-settings-section">
+              <p className="amby-mobile-search-heading">{t("mobile.settings.appIconHeading")}</p>
+              <div
+                className="amby-mobile-segment"
+                role="group"
+                aria-label={t("settings.appearance.appIconToneLabel")}
+                style={{ marginBottom: 8 }}
+              >
+                {(
+                  [
+                    ["auto", "settings.appearance.appIconToneAuto"],
+                    ["light", "settings.appearance.themeLight"],
+                    ["dark", "settings.appearance.themeDark"],
+                  ] as const
+                ).map(([mode, labelKey]) => (
+                  <Button
+                    variant="custom"
+                    key={mode}
+                    type="button"
+                    className="amby-mobile-seg-btn"
+                    aria-pressed={appIconAppearance === mode}
+                    onClick={() => handleSelectAppIconAppearance(mode)}
+                  >
+                    {t(labelKey)}
+                  </Button>
+                ))}
+              </div>
+              <div
+                className="amby-mobile-icon-grid"
+                role="group"
+                aria-label={t("mobile.settings.appIconHeading")}
+              >
+                {APP_ICONS.map((iconOption) => {
+                  const active = appIcon === iconOption.id
+                  const src =
+                    effectiveIconTone === "light" ? iconOption.lightSrc : iconOption.darkSrc
+                  return (
+                    <Button
+                      variant="custom"
+                      key={iconOption.id}
+                      type="button"
+                      className={`amby-mobile-icon-card${active ? " is-active" : ""}`}
+                      data-mobile-app-icon={iconOption.id}
+                      aria-pressed={active}
+                      onClick={() => handleSelectAppIcon(iconOption.id)}
+                    >
+                      <span className="amby-mobile-icon-frame">
+                        <img src={src} alt="" className="amby-mobile-icon-img" />
+                        {active ? (
+                          <span className="amby-mobile-icon-check" aria-hidden="true">
+                            <Check className="size-3" />
+                          </span>
+                        ) : null}
+                      </span>
+                      <span className="amby-mobile-icon-label">{t(iconOption.labelKey)}</span>
+                    </Button>
+                  )
+                })}
+              </div>
+              <p className="amby-mobile-row-meta amby-mobile-wrap-text" style={{ marginTop: 6 }}>
+                {t("mobile.settings.appIconHint")}
+              </p>
+            </section>
           </>
         ) : null}
 
-        {section === "interface" ? (
-          <section className="amby-mobile-settings-section">
-            <p className="amby-mobile-search-heading">{t("mobile.settings.interfaceMeta")}</p>
-            <div className="amby-mobile-card amby-mobile-card-pad">
-              <p className="amby-mobile-row-meta amby-mobile-wrap-text">
-                {t("mobile.settings.interfaceNote")}
-              </p>
-            </div>
-          </section>
-        ) : null}
+        {section === "interface" ? <InterfaceSettings /> : null}
 
         {section === "editor" ? (
           <>
+            <EditorSettings />
             <section className="amby-mobile-settings-section">
               <p className="amby-mobile-search-heading">{t("mobile.settings.textSizeHeading")}</p>
               <div className="amby-mobile-card amby-mobile-card-pad">
@@ -693,27 +731,27 @@ export function MobileSettingsScreen({
                     {t("mobile.settings.textSizeLabel")}
                   </span>
                   <span className="amby-mobile-slider-val">
-                    {t("mobile.settings.textSizeValue", { size: notePreviewPx })}
+                    {t("mobile.settings.textSizeValue", { size: noteTextSize })}
                   </span>
                 </div>
                 <input
                   type="range"
                   className="amby-mobile-range"
-                  min={13}
-                  max={24}
+                  min={NOTE_TEXT_SIZE.min}
+                  max={NOTE_TEXT_SIZE.max}
                   step={1}
-                  value={notePreviewPx}
+                  value={noteTextSize}
                   aria-label={t("mobile.settings.textSizeLabel")}
-                  onChange={(event) => setNotePreviewPx(Number(event.target.value))}
+                  onChange={(event) => setNoteTextSize(Number(event.target.value))}
                 />
                 <div className="amby-mobile-slider-ticks">
-                  <span>13</span>
-                  <span>17</span>
-                  <span>24</span>
+                  <span>{NOTE_TEXT_SIZE.min}</span>
+                  <span>{NOTE_TEXT_SIZE.standard}</span>
+                  <span>{NOTE_TEXT_SIZE.max}</span>
                 </div>
                 <p
                   className="amby-mobile-settings-preview"
-                  style={{ fontSize: `${notePreviewPx}px` }}
+                  style={{ fontSize: `${noteTextSize}px` }}
                 >
                   {t("mobile.settings.textPreview")}
                 </p>
@@ -725,14 +763,14 @@ export function MobileSettingsScreen({
         ) : null}
 
         {section === "modules" ? (
-          <section className="amby-mobile-settings-section">
-            <p className="amby-mobile-search-heading">{t("mobile.settings.modulesHeading")}</p>
-            <div className="amby-mobile-card amby-mobile-card-pad">
-              <p className="amby-mobile-row-meta amby-mobile-wrap-text">
-                {t("mobile.settings.modulesDesktopNote")}
-              </p>
-            </div>
-          </section>
+          <ModulesTab
+            compact
+            activeModules={activeModules}
+            onModuleEnabledChange={onModuleEnabledChange}
+            onPresetChange={onPresetChange}
+            selectedId=""
+            onSelectedChange={() => {}}
+          />
         ) : null}
 
         {section === "plugins" ? (
@@ -750,12 +788,27 @@ export function MobileSettingsScreen({
 
         {section === "about" ? (
           <>
-            <div className="amby-mobile-card amby-mobile-card-pad amby-mobile-about-card">
-              <div className="amby-mobile-about-name">{t("app.name")}</div>
-              <p className="amby-mobile-row-meta amby-mobile-wrap-text">
-                {t("mobile.help.versionFooter")}
-              </p>
-            </div>
+            <AboutSettings
+              updates={
+                isAndroidShell() ? (
+                  <AndroidUpdateSettings showVersion={false} />
+                ) : (
+                  <UpdateSettings />
+                )
+              }
+              onOpenWhatsNew={
+                vault
+                  ? () => {
+                      onClose()
+                      openWhatsNew()
+                    }
+                  : undefined
+              }
+            >
+              <SettingsGroup title={t("settings.debug.groupTitle")} icon={Bug}>
+                <DebugSettings />
+              </SettingsGroup>
+            </AboutSettings>
             <Button
               variant="custom"
               type="button"

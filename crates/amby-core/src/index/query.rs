@@ -1,3 +1,4 @@
+use super::error::IndexError;
 use rusqlite::{params, Connection};
 use serde::Serialize;
 use std::path::Path;
@@ -94,7 +95,7 @@ pub fn search_notes(
     conn: &Connection,
     vault: &Path,
     query: &str,
-) -> Result<Vec<SearchResult>, String> {
+) -> Result<Vec<SearchResult>, IndexError> {
     let query = query.trim();
     if query.is_empty() {
         return Ok(Vec::new());
@@ -116,29 +117,26 @@ pub fn search_notes(
             ORDER BY bm25(notes_fts), notes.path
             LIMIT ?2
             "#,
-        )
-        .map_err(|error| error.to_string())?;
-    let rows = statement
-        .query_map(
-            params![
-                query.expression,
-                SEARCH_LIMIT,
-                format!("title : ({})", query.expression)
-            ],
-            |row| {
-                let note = row_to_note(vault, row)?;
-                Ok((
-                    note,
-                    row.get::<_, String>(5)?,
-                    row.get::<_, f64>(6)?,
-                    row.get::<_, bool>(7)?,
-                ))
-            },
-        )
-        .map_err(|error| error.to_string())?;
+        )?;
+    let rows = statement.query_map(
+        params![
+            query.expression,
+            SEARCH_LIMIT,
+            format!("title : ({})", query.expression)
+        ],
+        |row| {
+            let note = row_to_note(vault, row)?;
+            Ok((
+                note,
+                row.get::<_, String>(5)?,
+                row.get::<_, f64>(6)?,
+                row.get::<_, bool>(7)?,
+            ))
+        },
+    )?;
     let mut results = Vec::new();
     for row in rows {
-        let (note, content, rank, title_match) = row.map_err(|error| error.to_string())?;
+        let (note, content, rank, title_match) = row?;
 
         results.push(SearchResult {
             score: (-rank * BM25_SCORE_SCALE).round() as i64
@@ -157,15 +155,18 @@ pub fn search_notes(
     Ok(results)
 }
 
-fn search_tags(conn: &Connection, vault: &Path, query: &str) -> Result<Vec<SearchResult>, String> {
+fn search_tags(
+    conn: &Connection,
+    vault: &Path,
+    query: &str,
+) -> Result<Vec<SearchResult>, IndexError> {
     if query.is_empty() {
         return Ok(Vec::new());
     }
     let normalized_query = query.to_lowercase();
     let pattern = format!("%{normalized_query}%");
-    let mut statement = conn
-        .prepare(
-            r#"
+    let mut statement = conn.prepare(
+        r#"
             SELECT notes.id, notes.path, notes.title, notes.mtime, notes.word_count,
                    GROUP_CONCAT('#' || tags.tag, '  ')
             FROM tags
@@ -175,15 +176,12 @@ fn search_tags(conn: &Connection, vault: &Path, query: &str) -> Result<Vec<Searc
             ORDER BY CASE WHEN tags.tag = ?2 THEN 0 ELSE 1 END, notes.title
             LIMIT ?3
             "#,
-        )
-        .map_err(|error| error.to_string())?;
-    let rows = statement
-        .query_map(params![pattern, normalized_query, SEARCH_LIMIT], |row| {
-            Ok((row_to_note(vault, row)?, row.get::<_, String>(5)?))
-        })
-        .map_err(|error| error.to_string())?;
+    )?;
+    let rows = statement.query_map(params![pattern, normalized_query, SEARCH_LIMIT], |row| {
+        Ok((row_to_note(vault, row)?, row.get::<_, String>(5)?))
+    })?;
     rows.map(|row| {
-        let (note, tags) = row.map_err(|error| error.to_string())?;
+        let (note, tags) = row?;
         Ok(SearchResult {
             note,
             match_type: "tag".to_string(),

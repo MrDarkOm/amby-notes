@@ -226,16 +226,16 @@ describe("MOD-04: Package Manager", () => {
   })
 
   it("refuses to uninstall built-in modules and keeps them installed", async () => {
-    const uninstallResult = await uninstallModule("amby.excalidraw")
+    const uninstallResult = await uninstallModule("amby.canvas")
     expect(uninstallResult.success).toBe(false)
     expect(uninstallResult.errorCode).toBe("UNINSTALL_FAILED")
 
     const reloaded = await loadGlobalModulesRegistry()
-    expect(reloaded.installed["amby.excalidraw"]?.source).toBe("builtin")
-    expect(reloaded.uninstalled).not.toContain("amby.excalidraw")
+    expect(reloaded.installed["amby.canvas"]?.source).toBe("builtin")
+    expect(reloaded.uninstalled).not.toContain("amby.canvas")
 
     const { isModuleInstalled } = await import("../global-registry")
-    expect(await isModuleInstalled("amby.excalidraw")).toBe(true)
+    expect(await isModuleInstalled("amby.canvas")).toBe(true)
   })
 
   it("refuses to stage a package whose id is a built-in module id", async () => {
@@ -250,8 +250,11 @@ describe("MOD-04: Package Manager", () => {
 
   it("loads official plugin catalog with plugins only (no built-in modules)", async () => {
     const catalog = await loadModuleCatalog()
-    expect(Object.keys(catalog.modules)).toEqual(["amby.creative"])
-    expect(Object.keys(OFFICIAL_PLUGIN_CATALOG.modules)).toEqual(["amby.creative"])
+    expect(Object.keys(catalog.modules)).toEqual(["amby.creative", "amby.excalidraw"])
+    expect(Object.keys(OFFICIAL_PLUGIN_CATALOG.modules)).toEqual([
+      "amby.creative",
+      "amby.excalidraw",
+    ])
     for (const builtinId of BUILTIN_MODULE_IDS) {
       expect(catalog.modules[builtinId]).toBeUndefined()
       expect(await getCatalogModule(builtinId)).toBeNull()
@@ -278,7 +281,7 @@ describe("MOD-04: Package Manager", () => {
     )
 
     const rewritten = await loadModuleCatalog()
-    expect(Object.keys(rewritten.modules)).toEqual(["amby.creative"])
+    expect(Object.keys(rewritten.modules)).toEqual(["amby.creative", "amby.excalidraw"])
 
     // Case 2: current revision that still contains stray built-in module entries
     await saveModuleCatalog({
@@ -286,16 +289,16 @@ describe("MOD-04: Package Manager", () => {
       lastUpdated: rewritten.lastUpdated,
       modules: {
         ...rewritten.modules,
-        "amby.excalidraw": {
+        "amby.canvas": {
           ...OFFICIAL_PLUGIN_CATALOG.modules["amby.creative"],
-          id: "amby.excalidraw",
-          name: "Excalidraw",
+          id: "amby.canvas",
+          name: "Canvas",
         },
       },
     })
 
     const filtered = await loadModuleCatalog()
-    expect(filtered.modules["amby.excalidraw"]).toBeUndefined()
+    expect(filtered.modules["amby.canvas"]).toBeUndefined()
     expect(filtered.modules["amby.creative"]).toBeDefined()
   })
 

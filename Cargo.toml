@@ -1,7 +1,11 @@
 [workspace]
 members = ["crates/amby-core", "crates/amby-cli", "src-tauri"]
-exclude = ["sync"]
+exclude = ["sync", "vendor"]
 resolver = "2"
+
+# Not built: keeps the unused half of keyring 3 out of Cargo.lock (the reason is in its manifest).
+[patch.crates-io]
+secret-service = { path = "vendor/unused-secret-service" }
 
 # The shipped build: whole-program optimisation and no symbol table (smaller, slightly faster
 # binary; slower release builds). Panics must keep unwinding: `lock_util` recovers a mutex left

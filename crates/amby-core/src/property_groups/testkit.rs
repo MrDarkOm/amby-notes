@@ -223,7 +223,7 @@ impl Fx {
         self.props(note_id).keys().cloned().collect()
     }
 
-    /// Every file under the vault (relative path → bytes).
+    /// Every file under the vault (relative path → bytes), without the empty lock of the writers.
     pub fn snapshot(&self) -> BTreeMap<String, Vec<u8>> {
         fn walk(root: &Path, dir: &Path, out: &mut BTreeMap<String, Vec<u8>>) {
             let Ok(entries) = fs::read_dir(dir) else {
@@ -233,7 +233,7 @@ impl Fx {
                 let path = entry.path();
                 if path.is_dir() {
                     walk(root, &path, out);
-                } else {
+                } else if !path.ends_with(".amby/text-write.lock") {
                     let rel = path
                         .strip_prefix(root)
                         .unwrap()
@@ -299,7 +299,7 @@ pub fn count_writes<T>(f: impl FnOnce() -> T) -> (T, u64) {
 }
 
 /// The paths whose bytes differ between two snapshots, without the history snapshots
-/// (`.amby/history/`, which depend on a setting).
+/// (`.amby/history/`, which depend on a setting) and the empty lock file of the writers.
 pub fn changed_paths(
     before: &BTreeMap<String, Vec<u8>>,
     after: &BTreeMap<String, Vec<u8>>,
@@ -308,6 +308,7 @@ pub fn changed_paths(
         .keys()
         .chain(after.keys())
         .filter(|path| !path.starts_with(".amby/history/"))
+        .filter(|path| *path != ".amby/text-write.lock")
         .filter(|path| before.get(*path) != after.get(*path))
         .cloned()
         .collect();

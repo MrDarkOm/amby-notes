@@ -51,9 +51,11 @@ use crate::lock_util::LockExt;
 use crate::vault_context::VaultContext;
 use crate::watcher::WatcherState;
 
-/// `.map_err(failed("code"))` for a backend outside the database module that reports a sentence.
-fn failed(code: &'static str) -> impl Fn(String) -> DatabaseError {
-    move |message| DatabaseError::failed(code, message)
+/// `.map_err(refused_file("code"))` for a path that was refused or a file that was not locked.
+pub(super) fn refused_file(
+    code: &'static str,
+) -> impl Fn(amby_core::file_error::FileError) -> DatabaseError {
+    move |error| DatabaseError::refused(code, error.into())
 }
 
 /// `.map_err(refused("code"))` for a refusal that carries its own reason.
@@ -119,8 +121,8 @@ pub async fn upgrade_database_layout(
                             Some(ProjectionVersion::from(&report)),
                         );
                     }
-                    Err(message) => {
-                        result = Err(DatabaseError::failed("projectionRebuildFailed", message))
+                    Err(refusal) => {
+                        result = Err(DatabaseError::refused("projectionRebuildFailed", refusal))
                     }
                 }
             }
@@ -147,8 +149,8 @@ pub async fn upgrade_database_layout(
     .map_err(|error| DatabaseError::failed("databaseLayoutFailed", error.to_string()))?
 }
 
-fn projection_error(message: String) -> DatabaseError {
-    DatabaseError::failed("projectionRefreshFailed", message)
+fn projection_error(refusal: Refusal) -> DatabaseError {
+    DatabaseError::refused("projectionRefreshFailed", refusal)
 }
 
 #[tauri::command]
@@ -185,13 +187,13 @@ pub fn set_database_module_enabled(
     runtime.set_enabled(actual_generation, true);
     if let Some(projection) =
         crate::database::projection::cached_projection_version(&active.connection, &active.root)
-            .map_err(|message| DatabaseError::failed("projectionReadFailed", message))?
+            .map_err(refused("projectionReadFailed"))?
     {
         return Ok(runtime.set_projection(actual_generation, Some(projection)));
     }
     let report =
         crate::database::projection::rebuild_database_projection(&active.connection, &active.root)
-            .map_err(failed("projectionRebuildFailed"))?;
+            .map_err(refused("projectionRebuildFailed"))?;
     Ok(runtime.set_projection(actual_generation, Some(ProjectionVersion::from(&report))))
 }
 
@@ -227,13 +229,13 @@ pub fn refresh_database_change(
         let active = scope.active;
         active
             .refresh_pending_index()
-            .map_err(failed("projectionRebuildFailed"))?;
+            .map_err(|error| DatabaseError::refused("projectionRebuildFailed", error.into()))?;
         if matches!(kind, DatabaseChangeKind::Note) {
             return Ok(state);
         }
         let database_id = || {
             summary::database_id_for_container(&active.connection, &change.container_path)
-                .map_err(|error| projection_error(error.to_string()))
+                .map_err(|error| projection_error(error.into()))
         };
         let rebuild = || {
             crate::database::projection::rebuild_database_projection(
@@ -287,7 +289,7 @@ pub fn rebuild_database_projection(
 ) -> Result<DatabaseModuleState, DatabaseError> {
     run_database_exclusive(&context, &runtime, None, |scope| {
         let report = crate::database::projection::rebuild_after_pending_index(scope.active)
-            .map_err(failed("projectionRebuildFailed"))?;
+            .map_err(refused("projectionRebuildFailed"))?;
         Ok(scope.set_projection(&report))
     })
 }
@@ -376,14 +378,14 @@ pub fn create_database(
                 .as_deref()
                 .map(|path| crate::paths::confine(root, std::path::Path::new(path)))
                 .transpose()
-                .map_err(failed("invalidParentPath"))?
+                .map_err(refused_file("invalidParentPath"))?
                 .map(|path| path.to_string_lossy().to_string());
             request.note_path = request
                 .note_path
                 .as_deref()
                 .map(|path| crate::paths::confine(root, std::path::Path::new(path)))
                 .transpose()
-                .map_err(failed("invalidNotePath"))?
+                .map_err(refused_file("invalidNotePath"))?
                 .map(|path| path.to_string_lossy().to_string());
             if request.mode == crate::database::mutations::DatabaseCreateMode::Attached {
                 use amby_core::vault_tools::modules::{Module, Modules};
@@ -421,7 +423,7 @@ pub fn create_database_of_kind(
         |scope| {
             let root = &scope.active.root;
             let parent = crate::paths::confine(root, std::path::Path::new(&request.parent_path))
-                .map_err(failed("invalidParentPath"))?;
+                .map_err(refused_file("invalidParentPath"))?;
             let create = CreateDatabaseRequest {
                 expected_generation: request.expected_generation,
                 mode: crate::database::mutations::DatabaseCreateMode::Standalone,
@@ -772,7 +774,7 @@ pub fn apply_database_value_batch(
             if let ProjectionOutcome::Failed(error) =
                 scope.refresh_values(&request.database_id, &note_ids)
             {
-                ProjectionWarning::IncrementalUpdate(error).push_into(&mut result.warnings);
+                ProjectionWarning::IncrementalUpdate(error.message).push_into(&mut result.warnings);
             }
             tracing::info!(
                 event = "apply_database_value_batch",
@@ -1159,20 +1161,26 @@ pub fn resolve_database_yaml_conflict(
 
 #[tauri::command]
 #[specta::specta]
-pub fn get_database_view(
-    context: tauri::State<'_, VaultContext>,
-    runtime: tauri::State<'_, DatabaseRuntimeState>,
+pub async fn get_database_view(
+    app: tauri::AppHandle,
     request: DatabaseViewRequest,
 ) -> Result<DatabaseViewDocument, DatabaseError> {
-    run_database_read(
-        &context,
-        &runtime,
-        Some(request.expected_generation),
-        |scope| {
-            crate::database::views::get_view(&scope.active.root, &request)
-                .map_err(refused("databaseViewReadFailed"))
-        },
-    )
+    tauri::async_runtime::spawn_blocking(move || {
+        use tauri::Manager;
+        let context = app.state::<VaultContext>();
+        let runtime = app.state::<DatabaseRuntimeState>();
+        run_database_read(
+            &context,
+            &runtime,
+            Some(request.expected_generation),
+            |scope| {
+                crate::database::views::get_view(&scope.active.root, &request)
+                    .map_err(refused("databaseViewReadFailed"))
+            },
+        )
+    })
+    .await
+    .map_err(|error| DatabaseError::failed("databaseViewReadFailed", error.to_string()))?
 }
 
 #[tauri::command]
@@ -1381,12 +1389,18 @@ pub async fn list_databases(app: tauri::AppHandle) -> Result<Vec<DatabaseSummary
 
 #[tauri::command]
 #[specta::specta]
-pub fn get_database_note_context(
-    context: tauri::State<'_, VaultContext>,
-    runtime: tauri::State<'_, DatabaseRuntimeState>,
+pub async fn get_database_note_context(
+    app: tauri::AppHandle,
     note_id: String,
 ) -> Result<Option<DatabaseNoteContext>, DatabaseError> {
-    database_note_context_inner(&context, &runtime, note_id)
+    tauri::async_runtime::spawn_blocking(move || {
+        use tauri::Manager;
+        let context = app.state::<VaultContext>();
+        let runtime = app.state::<DatabaseRuntimeState>();
+        database_note_context_inner(&context, &runtime, note_id)
+    })
+    .await
+    .map_err(|error| DatabaseError::failed("queryFailed", error.to_string()))?
 }
 
 /// The body of `get_database_note_context` without the Tauri state wrappers, so a test can ask it
@@ -1417,36 +1431,48 @@ pub(crate) fn database_note_context_inner(
 
 #[tauri::command]
 #[specta::specta]
-pub fn query_database(
-    context: tauri::State<'_, VaultContext>,
-    runtime: tauri::State<'_, DatabaseRuntimeState>,
+pub async fn query_database(
+    app: tauri::AppHandle,
     request: DatabaseQueryRequest,
 ) -> Result<DatabaseQueryResult, DatabaseError> {
-    run_database_read(
-        &context,
-        &runtime,
-        Some(request.expected_generation),
-        |scope| {
-            crate::database::query::query_database(&scope.active.connection, &request)
-                .map_err(Into::into)
-        },
-    )
+    tauri::async_runtime::spawn_blocking(move || {
+        use tauri::Manager;
+        let context = app.state::<VaultContext>();
+        let runtime = app.state::<DatabaseRuntimeState>();
+        run_database_read(
+            &context,
+            &runtime,
+            Some(request.expected_generation),
+            |scope| {
+                crate::database::query::query_database(&scope.active.connection, &request)
+                    .map_err(Into::into)
+            },
+        )
+    })
+    .await
+    .map_err(|error| DatabaseError::failed("queryFailed", error.to_string()))?
 }
 
 #[tauri::command]
 #[specta::specta]
-pub fn aggregate_database(
-    context: tauri::State<'_, VaultContext>,
-    runtime: tauri::State<'_, DatabaseRuntimeState>,
+pub async fn aggregate_database(
+    app: tauri::AppHandle,
     request: DatabaseAggregateRequest,
 ) -> Result<DatabaseAggregateResult, DatabaseError> {
-    run_database_read(
-        &context,
-        &runtime,
-        Some(request.expected_generation),
-        |scope| {
-            crate::database::query::aggregate_database(&scope.active.connection, &request)
-                .map_err(Into::into)
-        },
-    )
+    tauri::async_runtime::spawn_blocking(move || {
+        use tauri::Manager;
+        let context = app.state::<VaultContext>();
+        let runtime = app.state::<DatabaseRuntimeState>();
+        run_database_read(
+            &context,
+            &runtime,
+            Some(request.expected_generation),
+            |scope| {
+                crate::database::query::aggregate_database(&scope.active.connection, &request)
+                    .map_err(Into::into)
+            },
+        )
+    })
+    .await
+    .map_err(|error| DatabaseError::failed("aggregateFailed", error.to_string()))?
 }

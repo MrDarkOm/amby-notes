@@ -47,8 +47,8 @@ describe("installed module execution policy", () => {
     await expect(moduleHost.loadInstalledModule("example.community-plugin")).resolves.toBeNull()
   })
 
-  it("pins the trusted official allow-list to amby.creative in sync with Rust", () => {
-    expect(TRUSTED_OFFICIAL_RENDERER_MODULES).toEqual(["amby.creative"])
+  it("pins the trusted official allow-list in sync with Rust", () => {
+    expect(TRUSTED_OFFICIAL_RENDERER_MODULES).toEqual(["amby.creative", "amby.excalidraw"])
     expect(isTrustedOfficialRendererModule("amby.creative")).toBe(true)
     expect(isTrustedOfficialRendererModule("creative")).toBe(true)
     expect(isTrustedOfficialRendererModule("amby.tags")).toBe(false)
@@ -59,7 +59,7 @@ describe("installed module execution policy", () => {
       "utf8",
     )
     expect(rustSource).toMatch(
-      /pub const TRUSTED_OFFICIAL_RENDERER_MODULES: &\[&str\] = &\["amby\.creative"\];/,
+      /pub const TRUSTED_OFFICIAL_RENDERER_MODULES: &\[&str\] = &\["amby\.creative", "amby\.excalidraw"\];/,
     )
   })
 

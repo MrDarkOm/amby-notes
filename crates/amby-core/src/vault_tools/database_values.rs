@@ -25,7 +25,7 @@ use crate::self_write::SelfWriteTracker;
 /// The length of a row's short handle: the end of its ID, random and kept by a rename.
 pub const HANDLE_LENGTH: usize = 6;
 
-fn same(left: &str, right: &str) -> bool {
+pub(super) fn same(left: &str, right: &str) -> bool {
     left.trim().to_lowercase() == right.trim().to_lowercase()
 }
 

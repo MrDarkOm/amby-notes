@@ -2,6 +2,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use super::error::ItemError;
+
 static CASE_RENAME_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 /// The name a person typed for a new or renamed item, trimmed, or an
@@ -14,11 +16,13 @@ static CASE_RENAME_COUNTER: AtomicU64 = AtomicU64::new(0);
 /// dots, none of the service directories Amby and its neighbours own
 /// (`.git`, `.amby`, `.obsidian`, `.trash`), and at most [`MAX_ITEM_NAME_BYTES`]
 /// bytes so the extension and sidecar suffixes still fit in 255.
-pub fn validate_item_name<'a>(label: &str, name: &'a str) -> Result<&'a str, String> {
+pub fn validate_item_name<'a>(label: &str, name: &'a str) -> Result<&'a str, ItemError> {
     let trimmed = name.trim();
     let reason = item_name_problem(trimmed);
     match reason {
-        Some(reason) => Err(format!("Invalid {label} name: {reason}")),
+        Some(reason) => Err(ItemError::InvalidName(format!(
+            "Invalid {label} name: {reason}"
+        ))),
         None => Ok(trimmed),
     }
 }
@@ -65,33 +69,33 @@ pub fn path_string(path: &Path) -> String {
     path.to_string_lossy().to_string()
 }
 
-pub fn file_stem(path: &Path) -> Result<String, String> {
+pub fn file_stem(path: &Path) -> Result<String, ItemError> {
     path.file_stem()
         .map(|s| s.to_string_lossy().to_string())
         .filter(|s| !s.is_empty())
-        .ok_or_else(|| format!("Invalid note path: {}", path_string(path)))
+        .ok_or_else(|| ItemError::InvalidName(format!("Invalid note path: {}", path_string(path))))
 }
 
-pub(super) fn file_name(path: &Path) -> Result<String, String> {
+pub(super) fn file_name(path: &Path) -> Result<String, ItemError> {
     path.file_name()
         .map(|s| s.to_string_lossy().to_string())
         .filter(|s| !s.is_empty())
-        .ok_or_else(|| format!("Invalid path: {}", path_string(path)))
+        .ok_or_else(|| ItemError::InvalidName(format!("Invalid path: {}", path_string(path))))
 }
 
 /// True only when both spellings resolve to the same existing filesystem entry.
 /// On case-sensitive filesystems differently cased names can be distinct user
 /// files, so equality is determined by canonical paths (and Unix inode/device
 /// identity as a fallback), never by case-folding strings alone.
-pub(crate) fn same_filesystem_entry(source: &Path, target: &Path) -> Result<bool, String> {
+pub(crate) fn same_filesystem_entry(source: &Path, target: &Path) -> std::io::Result<bool> {
     if source == target {
         return Ok(true);
     }
-    let source_real = source.canonicalize().map_err(|error| error.to_string())?;
+    let source_real = source.canonicalize()?;
     let target_real = match target.canonicalize() {
         Ok(path) => path,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
-        Err(error) => return Err(error.to_string()),
+        Err(error) => return Err(error),
     };
     let same_path = source_real == target_real;
 
@@ -101,8 +105,8 @@ pub(crate) fn same_filesystem_entry(source: &Path, target: &Path) -> Result<bool
             return Ok(true);
         }
         use std::os::unix::fs::MetadataExt;
-        let source_metadata = fs::metadata(source).map_err(|error| error.to_string())?;
-        let target_metadata = fs::metadata(target).map_err(|error| error.to_string())?;
+        let source_metadata = fs::metadata(source)?;
+        let target_metadata = fs::metadata(target)?;
         Ok(source_metadata.dev() == target_metadata.dev()
             && source_metadata.ino() == target_metadata.ino())
     }
@@ -111,13 +115,13 @@ pub(crate) fn same_filesystem_entry(source: &Path, target: &Path) -> Result<bool
     Ok(same_path)
 }
 
-fn rename_temp_sibling(source: &Path) -> Result<PathBuf, String> {
-    let parent = source
-        .parent()
-        .ok_or_else(|| format!("Path has no parent: {}", path_string(source)))?;
+fn rename_temp_sibling(source: &Path) -> Result<PathBuf, ItemError> {
+    let parent = source.parent().ok_or_else(|| {
+        ItemError::Refused(format!("Path has no parent: {}", path_string(source)))
+    })?;
     let name = source
         .file_name()
-        .ok_or_else(|| format!("Path has no name: {}", path_string(source)))?
+        .ok_or_else(|| ItemError::Refused(format!("Path has no name: {}", path_string(source))))?
         .to_string_lossy();
     for _ in 0..128 {
         let counter = CASE_RENAME_COUNTER.fetch_add(1, Ordering::Relaxed);
@@ -129,16 +133,22 @@ fn rename_temp_sibling(source: &Path) -> Result<PathBuf, String> {
             return Ok(candidate);
         }
     }
-    Err(format!(
+    Err(ItemError::Refused(format!(
         "Could not reserve a temporary rename path beside {}",
         path_string(source)
-    ))
+    )))
 }
 
-pub(crate) fn ensure_rename_target_available(source: &Path, target: &Path) -> Result<bool, String> {
+pub(crate) fn ensure_rename_target_available(
+    source: &Path,
+    target: &Path,
+) -> Result<bool, ItemError> {
     let same_entry = same_filesystem_entry(source, target)?;
     if target.exists() && !same_entry {
-        return Err(format!("Target already exists: {}", path_string(target)));
+        return Err(ItemError::AlreadyExists(format!(
+            "Target already exists: {}",
+            path_string(target)
+        )));
     }
     Ok(same_entry)
 }
@@ -146,18 +156,18 @@ pub(crate) fn ensure_rename_target_available(source: &Path, target: &Path) -> Re
 /// Rename without overwriting a distinct target. Case-only renames go through
 /// a unique sibling so macOS and Windows do not collapse the operation into a
 /// no-op. A failed second rename restores the original spelling.
-pub(super) fn rename_path_case_safe(source: &Path, target: &Path) -> Result<(), String> {
+pub(super) fn rename_path_case_safe(source: &Path, target: &Path) -> Result<(), ItemError> {
     rename_path_case_safe_after_check(source, target, || {})
 }
 
 /// Plain rename that the kernel refuses when `target` exists, so a file that
 /// appears after the availability check is never replaced (CORE-12).
-fn rename_refusing_to_replace(source: &Path, target: &Path) -> Result<(), String> {
+fn rename_refusing_to_replace(source: &Path, target: &Path) -> Result<(), ItemError> {
     crate::atomic_fs::rename_no_replace(source, target).map_err(|error| {
         if error.kind() == std::io::ErrorKind::AlreadyExists {
-            format!("Target already exists: {}", path_string(target))
+            ItemError::AlreadyExists(format!("Target already exists: {}", path_string(target)))
         } else {
-            error.to_string()
+            error.into()
         }
     })
 }
@@ -169,7 +179,7 @@ pub(super) fn rename_path_case_safe_after_check(
     source: &Path,
     target: &Path,
     between_check_and_rename: impl FnOnce(),
-) -> Result<(), String> {
+) -> Result<(), ItemError> {
     let same_entry = ensure_rename_target_available(source, target)?;
     if source == target {
         return Ok(());
@@ -180,13 +190,13 @@ pub(super) fn rename_path_case_safe_after_check(
     }
 
     let temporary = rename_temp_sibling(source)?;
-    fs::rename(source, &temporary).map_err(|error| error.to_string())?;
+    fs::rename(source, &temporary)?;
     if let Err(error) = rename_refusing_to_replace(&temporary, target) {
         return match fs::rename(&temporary, source) {
             Ok(()) => Err(error),
-            Err(rollback_error) => Err(format!(
+            Err(rollback_error) => Err(ItemError::Unfinished(format!(
                 "Case-only rename failed: {error}; rollback failed: {rollback_error}"
-            )),
+            ))),
         };
     }
     Ok(())

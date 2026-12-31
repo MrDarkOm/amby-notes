@@ -14,12 +14,14 @@ const LAYOUT_STORAGE_KEY = "amby:files-panel-layout"
  * What the file panel shows: the tree of sections, the bookmarks alone, or a plugin-contributed
  * alternate view (e.g. `"workshop"`).
  */
-export type FilesPanelView = "tree" | "favorites" | (string & {})
+type FilesPanelView = "tree" | "favorites" | (string & {})
 
 interface StoredLayout {
   order: PanelSectionId[]
   hidden: PanelSectionId[]
   createButton: boolean
+  /** The workspace at the foot of a file panel docked on the right; unset until it is chosen. */
+  workspace?: boolean
   view: FilesPanelView
 }
 
@@ -40,7 +42,7 @@ function readLayout(): StoredLayout {
   const fallback: StoredLayout = {
     order: [...DEFAULT_SECTION_ORDER],
     hidden: [],
-    createButton: true,
+    createButton: false,
     view: "tree",
   }
   try {
@@ -50,7 +52,8 @@ function readLayout(): StoredLayout {
     return {
       order: normalizeSectionOrder(Array.isArray(parsed.order) ? parsed.order : []),
       hidden: Array.isArray(parsed.hidden) ? [...new Set(parsed.hidden.filter(isSectionId))] : [],
-      createButton: parsed.createButton !== false,
+      createButton: parsed.createButton === true,
+      workspace: typeof parsed.workspace === "boolean" ? parsed.workspace : undefined,
       view: typeof parsed.view === "string" && parsed.view.trim().length > 0 ? parsed.view : "tree",
     }
   } catch {
@@ -93,7 +96,7 @@ export function moveInList(
   return next
 }
 
-export type GlobalCreateKind =
+type GlobalCreateKind =
   "dialog" | "note" | "template" | "daily" | "folder" | "canvas" | "sketch" | "database"
 
 interface PanelSectionsState extends StoredLayout {
@@ -105,13 +108,13 @@ interface PanelSectionsState extends StoredLayout {
   resetOrder: () => void
   setHidden: (id: PanelSectionId, hidden: boolean) => void
   setCreateButton: (shown: boolean) => void
+  setWorkspace: (shown: boolean) => void
   /** Shows `view`, or the tree when `view` is the one shown now; leaves the settings. */
   toggleView: (view: Exclude<FilesPanelView, "tree">) => void
   /**
    * "Create" was pressed in the window's header (left-click opens the modal, right-click menu picks
    * a specific item kind); `GlobalCreateDialogs` consumes and clears it. Session state.
    */
-  createPending: boolean
   createRequest: GlobalCreateKind | null
   requestCreate: (kind?: GlobalCreateKind) => void
   takeCreateRequest: () => GlobalCreateKind | null
@@ -128,21 +131,20 @@ interface PanelSectionsState extends StoredLayout {
 
 export const usePanelSectionsStore = create<PanelSectionsState>((set, get) => {
   const persist = (patch: Partial<StoredLayout>) => {
-    const { order, hidden, createButton, view } = { ...get(), ...patch }
-    writeLayout({ order, hidden, createButton, view })
+    const { order, hidden, createButton, workspace, view } = { ...get(), ...patch }
+    writeLayout({ order, hidden, createButton, workspace, view })
     set(patch)
   }
   return {
     ...readLayout(),
     settingsOpen: false,
     setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
-    createPending: false,
     createRequest: null,
-    requestCreate: (kind = "dialog") => set({ createPending: true, createRequest: kind }),
+    requestCreate: (kind = "dialog") => set({ createRequest: kind }),
     takeCreateRequest: () => {
       const kind = get().createRequest
       if (!kind) return null
-      set({ createPending: false, createRequest: null })
+      set({ createRequest: null })
       return kind
     },
     filesPanelsMounted: 0,
@@ -158,6 +160,7 @@ export const usePanelSectionsStore = create<PanelSectionsState>((set, get) => {
       persist({ hidden: hidden ? [...current, id] : current.filter((entry) => entry !== id) })
     },
     setCreateButton: (createButton) => persist({ createButton }),
+    setWorkspace: (workspace) => persist({ workspace }),
     toggleView: (view) => {
       set({ settingsOpen: false })
       persist({ view: get().view === view ? "tree" : view })
@@ -181,7 +184,7 @@ export const usePanelSectionsStore = create<PanelSectionsState>((set, get) => {
 if (typeof window !== "undefined") {
   window.addEventListener("storage", (event) => {
     if (event.key !== LAYOUT_STORAGE_KEY) return
-    const { order, hidden, createButton, view } = readLayout()
-    usePanelSectionsStore.setState({ order, hidden, createButton, view })
+    const { order, hidden, createButton, workspace, view } = readLayout()
+    usePanelSectionsStore.setState({ order, hidden, createButton, workspace, view })
   })
 }

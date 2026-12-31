@@ -18,7 +18,7 @@ const STRENGTH_BAR = [
  * The strength of a password in one line: what is still missing, or that it is too simple or
  * known, or how good it is. The block keeps its height so that the form below does not move.
  */
-export function PasswordStrength({ check }: { check: PasswordCheck }) {
+function PasswordStrength({ check }: { check: PasswordCheck }) {
   const { t } = useTranslation()
   const label =
     check.missing.length > 0

@@ -7,6 +7,7 @@ use std::path::Path;
 
 use rusqlite::Connection;
 
+use super::error::PropertyError;
 use super::files::storage_mode;
 use super::panel::panel;
 use super::StorageMode;
@@ -35,7 +36,7 @@ pub fn custom_properties(
     conn: &Connection,
     vault: &Path,
     note_id: &str,
-) -> Result<Vec<CustomProperty>, String> {
+) -> Result<Vec<CustomProperty>, PropertyError> {
     let shown = panel(conn, vault, note_id)?;
     Ok(shown
         .active
@@ -50,7 +51,7 @@ pub fn custom_properties(
 
 /// Rebuilds the SQLite mirror of the properties from the right store: the groups when the vault
 /// is in the new format, `properties.json` (read only) otherwise (З23, З59).
-pub fn restore_cache_any(conn: &Connection, vault: &Path) -> Result<(), String> {
+pub fn restore_cache_any(conn: &Connection, vault: &Path) -> Result<(), PropertyError> {
     match storage_mode(vault)? {
         StorageMode::Groups => super::panel::rebuild_cache(conn, vault),
         StorageMode::Legacy => crate::property_store::restore_cache(conn, vault),

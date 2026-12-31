@@ -5,7 +5,7 @@ import { create } from "zustand"
 // section 9) is "held": the draft stays in the journal, the layer shows what is on the disk and cannot be edited
 // (an edit would write over the draft), and the question comes again when the layer is shown again.
 
-export interface HeldDraft {
+interface HeldDraft {
   /** Asks again; answers by itself: the buffer changes, the draft is dropped or the layer stays held. */
   resolve: () => Promise<void>
   /** True until the body of the document has seen it: the question was only just closed, so it is not asked at once. */

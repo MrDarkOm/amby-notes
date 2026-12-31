@@ -2,13 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import {
   clearLogEntries,
   configureLogger,
-  formatLogsForExport,
   getLogEntries,
-  getLoggerConfig,
   getLoggerStatus,
-  ingestLogLine,
   logger,
-  parseLogLine,
   subscribeToLogs,
   type LogEntry,
 } from "./logger"
@@ -70,19 +66,11 @@ describe("logger", () => {
     expect(getLoggerStatus().clearRevision).toBe(before + 1)
   })
 
-  it("formats only privacy-filtered fields for export", () => {
+  it("keeps only privacy-filtered fields", () => {
     logger.info("frontend_started", { user: "tester" })
-    const exported = formatLogsForExport()
+    const exported = JSON.stringify(getLogEntries())
     expect(exported).toContain('"event":"frontend_started"')
     expect(exported).not.toContain("tester")
-  })
-
-  it("updates logger configuration dynamically", () => {
-    configureLogger({ enabled: true, logLevel: "debug", logToFile: true })
-    const cfg = getLoggerConfig()
-    expect(cfg.enabled).toBe(true)
-    expect(cfg.logLevel).toBe("debug")
-    expect(cfg.logToFile).toBe(true)
   })
 
   it("applies the disabled-mode minimum threshold before buffering", () => {
@@ -126,66 +114,6 @@ describe("logger", () => {
     expect(entries).toHaveLength(1)
     expect(entries[0].source).toBe("backend")
     expect(entries[0].event).toBe("watcher.refresh_failed")
-  })
-
-  it("parses and ingests frontend and backend log lines", () => {
-    // Frontend line
-    const feLine =
-      '[2026-09-27T08:35:49.897Z] [INFO] [frontend] frontend_started {"runtime":"desktop"}'
-    const parsedFe = parseLogLine(feLine)
-    expect(parsedFe).not.toBeNull()
-    expect(parsedFe?.event).toBe("frontend_started")
-
-    const feEntry = ingestLogLine(feLine)
-    expect(feEntry).not.toBeNull()
-    expect(feEntry?.source).toBe("frontend")
-    expect(feEntry?.event).toBe("frontend_started")
-    expect(feEntry?.metadata?.runtime).toBe("desktop")
-
-    // Backend tracing line
-    const beLine =
-      '2026-09-27T08:35:49.123456Z  INFO amby_notes::commands::database: event="create_database_row" database_id="db1" title="New Row"'
-    const parsedBe = parseLogLine(beLine)
-    expect(parsedBe).not.toBeNull()
-    expect(parsedBe?.event).toBe("create_database_row")
-
-    const beEntry = ingestLogLine(beLine)
-    expect(beEntry).not.toBeNull()
-    expect(beEntry?.source).toBe("backend")
-    expect(beEntry?.event).toBe("create_database_row")
-    expect(beEntry?.metadata?.database_id).toMatch(/^id_/)
-    expect(beEntry?.metadata?.title).toBeUndefined()
-
-    // Deduplication check: ingesting the exact same line again returns null
-    const duplicate = ingestLogLine(beLine)
-    expect(duplicate).toBeNull()
-
-    const all = getLogEntries()
-    expect(all).toHaveLength(2)
-  })
-
-  it("strips ANSI escape codes from backend tracing lines", () => {
-    const ansiLine =
-      '\u001b[2m2026-09-27T08:44:45.425499Z\u001b[0m \u001b[32m INFO\u001b[0m \u001b[2mamby_notes_lib::commands::database\u001b[0m\u001b[2m:\u001b[0m \u001b[3mevent\u001b[0m\u001b[2m=\u001b[0m"apply_database_value_batch" \u001b[3mdatabase_id\u001b[0m\u001b[2m=\u001b[0m01M2NKE \u001b[3mupdates_count\u001b[0m\u001b[2m=\u001b[0m1'
-    const entry = ingestLogLine(ansiLine)
-    expect(entry).not.toBeNull()
-    expect(entry?.event).toBe("apply_database_value_batch")
-    expect(entry?.metadata?.database_id).toMatch(/^id_/)
-    expect(entry?.metadata?.updates_count).toBe(1)
-  })
-
-  it("handles multiline log chunks in ingestLogLine", () => {
-    const chunk = [
-      '[2026-09-27T08:00:00.000Z] [INFO] [frontend] frontend_started {"a":"1"}',
-      '[2026-09-27T08:00:01.000Z] [INFO] [frontend] watcher.event_received {"b":"2"}',
-    ].join("\n")
-
-    const last = ingestLogLine(chunk)
-    expect(last?.event).toBe("watcher.event_received")
-
-    const entries = getLogEntries()
-    expect(entries.some((e) => e.event === "frontend_started")).toBe(true)
-    expect(entries.some((e) => e.event === "watcher.event_received")).toBe(true)
   })
 
   it("keeps the memory buffer capped under sustained traffic", () => {

@@ -1,3 +1,4 @@
+import { motionValue, type MotionValue } from "motion/react"
 import * as React from "react"
 import type { DatabaseRow } from "@/lib/storage"
 
@@ -13,12 +14,9 @@ const INTERACTIVE =
 export interface BoardDrag {
   row: DatabaseRow
   sourceLane: string
-  /** Pointer position, for the card that follows it. */
-  x: number
-  y: number
-  /** Where inside the card the pointer took hold. */
-  offsetX: number
-  offsetY: number
+  /** Card position, independent of lane changes. */
+  x: MotionValue<number>
+  y: MotionValue<number>
   width: number
   /** The lane under the pointer, if any. */
   overLane: string | null
@@ -66,15 +64,23 @@ export function useBoardDrag({ scrollRef, onDrop }: UseBoardDragOptions) {
       let frame = 0
 
       const update = () => {
-        last = {
-          row,
-          sourceLane,
-          x: pointer.x,
-          y: pointer.y,
-          offsetX: start.x - rect.left,
-          offsetY: start.y - rect.top,
-          width: rect.width,
-          overLane: laneAt(pointer.x, pointer.y),
+        const x = pointer.x - start.x + rect.left
+        const y = pointer.y - start.y + rect.top
+        const overLane = laneAt(pointer.x, pointer.y)
+        if (last) {
+          last.x.set(x)
+          last.y.set(y)
+          if (last.overLane === overLane) return
+          last = { ...last, overLane }
+        } else {
+          last = {
+            row,
+            sourceLane,
+            x: motionValue(x),
+            y: motionValue(y),
+            width: rect.width,
+            overLane,
+          }
         }
         setDrag(last)
       }

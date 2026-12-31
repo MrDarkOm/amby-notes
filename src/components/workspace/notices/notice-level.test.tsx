@@ -80,7 +80,7 @@ describe("the frame of a level", () => {
 
 describe("the calm look of a card (docs/notices.md, section 11)", () => {
   it.each(LEVELS)(
-    "%s is an ordinary surface with a stripe of its colour, not a filled frame",
+    "%s is an ordinary surface with a neutral frame on every side, not a filled or striped one",
     (level) => {
       render(
         <NoticeShell level={level} variant="calm" data-testid="card">
@@ -93,8 +93,7 @@ describe("the calm look of a card (docs/notices.md, section 11)", () => {
       expect(classes).not.toMatch(/\bbg-(?:danger|decision|warning|info|success)-soft\b/u)
       expect(classes).not.toMatch(/\bborder-(?:danger|decision|warning|info|success)-line\b/u)
       expect(classes).toContain("bg-surface-raised")
-      // The stripe on the left is the colour of the level.
-      expect(classes).toContain(`border-l-${level}-fg`)
+      expect(classes).not.toMatch(/\bborder-l-/u)
       expect(card.getAttribute("data-level")).toBe(level)
     },
   )

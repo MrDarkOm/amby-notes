@@ -277,6 +277,12 @@ export interface NoteReadOutcome {
   source: string
 }
 
+export interface NoteOpenOutcome {
+  note: NoteReadOutcome
+  metadata: FileMetadata
+  properties: NoteProperties
+}
+
 /** A compare-and-swap rejected a stale renderer buffer. */
 export class NoteRevisionConflictError extends Error {
   constructor(public readonly actualRevision: string) {

@@ -2,6 +2,7 @@
 import { Editor } from "@tiptap/core"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import i18n from "@/lib/i18n"
+import { ExternalOpenError } from "@/lib/storage/external-error"
 import { useAppNoticesStore } from "../notices/use-app-notices-store"
 
 const calls = vi.hoisted(() => ({
@@ -83,7 +84,7 @@ describe("the buttons of a bookmark card", () => {
   })
 
   it("leaves the note alone and says why when the page is refused", async () => {
-    calls.fetchPageInfo.mockRejectedValue(new Error("PrivateAddress"))
+    calls.fetchPageInfo.mockRejectedValue(new ExternalOpenError("PrivateAddress"))
     useAppNoticesStore.setState(useAppNoticesStore.getInitialState())
     const { editor, buttons } = open()
     const before = docToMarkdown(editor.state.doc)

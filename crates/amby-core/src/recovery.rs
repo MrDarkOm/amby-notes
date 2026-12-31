@@ -1,7 +1,6 @@
-#![allow(dead_code)]
-
 use crate::frontmatter;
 use crate::lock_util::LockExt;
+use crate::recovery_error::RecoveryError;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -37,6 +36,10 @@ pub struct RecoveryEntry {
     pub saved_at_ms: u64,
     pub content: String,
     pub content_hash: String,
+    /// The revision of the file the draft was written over, when the writer knew it. Absent in
+    /// entries of earlier versions, which ignore it in entries of later ones.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base_revision: Option<String>,
 }
 
 fn recovery_root(vault: &Path) -> PathBuf {
@@ -97,22 +100,25 @@ fn now_ms() -> u64 {
         .unwrap_or(0)
 }
 
-fn validate_entry(entry: &RecoveryEntry) -> Result<(), String> {
+fn validate_entry(entry: &RecoveryEntry) -> Result<(), RecoveryError> {
     if entry.version != RECOVERY_VERSION {
-        return Err(format!("Unsupported recovery version: {}", entry.version));
+        return Err(RecoveryError::Damaged(format!(
+            "Unsupported recovery version: {}",
+            entry.version
+        )));
     }
     if content_hash(entry.content.as_bytes()) != entry.content_hash {
-        return Err(format!(
+        return Err(RecoveryError::Damaged(format!(
             "Recovery entry {} failed its integrity check",
             entry.id
-        ));
+        )));
     }
     Ok(())
 }
 
-fn read_entry_file(path: &Path) -> Result<RecoveryEntry, String> {
-    let raw = fs::read(path).map_err(|e| e.to_string())?;
-    let entry: RecoveryEntry = serde_json::from_slice(&raw).map_err(|e| e.to_string())?;
+fn read_entry_file(path: &Path) -> Result<RecoveryEntry, RecoveryError> {
+    let raw = fs::read(path)?;
+    let entry: RecoveryEntry = serde_json::from_slice(&raw)?;
     validate_entry(&entry)?;
     Ok(entry)
 }
@@ -124,10 +130,10 @@ fn read_all_entries(root: &Path) -> Vec<(PathBuf, RecoveryEntry)> {
     entries
         .flatten()
         .filter(|entry| {
-            entry
-                .path()
-                .extension()
+            let path = entry.path();
+            path.extension()
                 .is_some_and(|extension| extension == "json")
+                && !crate::vault::scan::is_companion_file(&path)
         })
         .filter_map(|entry| {
             let path = entry.path();
@@ -150,16 +156,38 @@ pub fn save_recovery(
     path_hint: &str,
     content: &str,
     replaces: Option<&str>,
-) -> Result<RecoveryEntry, String> {
+) -> Result<RecoveryEntry, RecoveryError> {
+    save_recovery_from(
+        vault,
+        generation,
+        id,
+        document_kind,
+        path_hint,
+        content,
+        replaces,
+        None,
+    )
+}
+
+/// [`save_recovery`] for a writer that knows the revision of the file its draft was written over.
+#[allow(clippy::too_many_arguments)]
+pub fn save_recovery_from(
+    vault: &Path,
+    generation: u64,
+    id: &str,
+    document_kind: &str,
+    path_hint: &str,
+    content: &str,
+    replaces: Option<&str>,
+    base_revision: Option<&str>,
+) -> Result<RecoveryEntry, RecoveryError> {
     let _lock = recovery_io_lock().lock_or_recover();
     if content.len() as u64 > MAX_ENTRY_SIZE_BYTES {
-        return Err(format!(
-            "Recovery draft exceeds maximum allowed size of {MAX_ENTRY_SIZE_BYTES} bytes"
-        ));
+        return Err(RecoveryError::TooLarge);
     }
 
     let root = recovery_root(vault);
-    fs::create_dir_all(&root).map_err(|e| e.to_string())?;
+    fs::create_dir_all(&root)?;
 
     let saved_at_ms = now_ms();
     let hash = content_hash(content.as_bytes());
@@ -172,9 +200,10 @@ pub fn save_recovery(
         saved_at_ms,
         content: content.to_string(),
         content_hash: hash,
+        base_revision: base_revision.map(str::to_string),
     };
 
-    let payload = serde_json::to_vec_pretty(&entry).map_err(|e| e.to_string())?;
+    let payload = serde_json::to_vec_pretty(&entry)?;
     let target = entry_file_path(&root, id);
     if let Ok(existing) = read_entry_file(&target) {
         let own = existing.id == id
@@ -184,8 +213,7 @@ pub fn save_recovery(
             fs::rename(
                 &target,
                 set_aside_path(&root, &existing.id, &existing.content_hash),
-            )
-            .map_err(|e| e.to_string())?;
+            )?;
         }
     }
     frontmatter::atomic_write_bytes(&target, &payload)?;
@@ -210,7 +238,7 @@ pub fn read_recovery(
     vault: &Path,
     id: &str,
     except: Option<&str>,
-) -> Result<Option<RecoveryEntry>, String> {
+) -> Result<Option<RecoveryEntry>, RecoveryError> {
     let _lock = recovery_io_lock().lock_or_recover();
     let root = recovery_root(vault);
     if !root.exists() {
@@ -227,8 +255,7 @@ pub fn read_recovery(
     // The files named after this id first: the current draft and the ones set aside.
     let name = sanitize_id_filename(id);
     let aside = format!("{}~", name.strip_suffix(".json").unwrap_or(&name));
-    let named = fs::read_dir(&root)
-        .map_err(|e| e.to_string())?
+    let named = fs::read_dir(&root)?
         .flatten()
         .filter(|file| {
             let file_name = file.file_name();
@@ -255,7 +282,7 @@ pub fn delete_recovery(
     vault: &Path,
     id: &str,
     expected_content_hash: Option<&str>,
-) -> Result<(), String> {
+) -> Result<(), RecoveryError> {
     let _lock = recovery_io_lock().lock_or_recover();
     let root = recovery_root(vault);
     if !root.exists() {
@@ -288,7 +315,7 @@ pub fn delete_recovery(
 }
 
 /// List all valid, non-expired recovery drafts sorted by saved timestamp descending.
-pub fn list_recovery(vault: &Path) -> Result<Vec<RecoveryEntry>, String> {
+pub fn list_recovery(vault: &Path) -> Result<Vec<RecoveryEntry>, RecoveryError> {
     let _lock = recovery_io_lock().lock_or_recover();
     let root = recovery_root(vault);
     if !root.exists() {
@@ -306,9 +333,24 @@ pub fn list_recovery(vault: &Path) -> Result<Vec<RecoveryEntry>, String> {
     Ok(entries)
 }
 
-/// Clean expired and corrupt entries and enforce storage limits.
-/// Returns the number of removed files.
-pub fn sweep_expired_recovery(vault: &Path) -> Result<usize, String> {
+/// Renames a draft that cannot be read, so it is not looked at again; never over another file.
+fn set_unreadable_aside(path: &Path) -> bool {
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    (0..100)
+        .map(|number| path.with_file_name(format!("{name}.unreadable-{number}")))
+        .find(|target| fs::symlink_metadata(target).is_err())
+        .is_some_and(|target| match fs::rename(path, &target) {
+            Ok(()) => true,
+            Err(error) => {
+                tracing::warn!(event = "recovery_draft_quarantine_failed", %error);
+                false
+            }
+        })
+}
+
+/// Clean expired entries, set unreadable ones aside and enforce storage limits.
+/// Returns the number of files that are no longer drafts.
+pub fn sweep_expired_recovery(vault: &Path) -> Result<usize, RecoveryError> {
     let _lock = recovery_io_lock().lock_or_recover();
     let root = recovery_root(vault);
     if !root.exists() {
@@ -322,7 +364,9 @@ pub fn sweep_expired_recovery(vault: &Path) -> Result<usize, String> {
     if let Ok(dir_entries) = fs::read_dir(&root) {
         for dir_entry in dir_entries.flatten() {
             let path = dir_entry.path();
-            if path.extension().is_some_and(|ext| ext == "json") {
+            if path.extension().is_some_and(|ext| ext == "json")
+                && !crate::vault::scan::is_companion_file(&path)
+            {
                 match read_entry_file(&path) {
                     Ok(entry) => {
                         if now.saturating_sub(entry.saved_at_ms) > RECOVERY_TTL_MS
@@ -332,8 +376,9 @@ pub fn sweep_expired_recovery(vault: &Path) -> Result<usize, String> {
                         }
                     }
                     Err(_) => {
-                        // Corrupted or invalid JSON.
-                        if fs::remove_file(&path).is_ok() {
+                        // Damaged, or written by a newer Amby. It may be the only copy of the text, so
+                        // it leaves the list of drafts and stays on the disk.
+                        if set_unreadable_aside(&path) {
                             removed += 1;
                         }
                     }
@@ -422,6 +467,43 @@ mod tests {
     }
 
     #[test]
+    fn a_draft_keeps_the_revision_it_was_written_over_and_old_entries_have_none() {
+        let vault = temp_vault();
+        let saved = save_recovery_from(
+            &vault,
+            1,
+            "note",
+            "markdown",
+            "n.md",
+            "text",
+            None,
+            Some("abc"),
+        )
+        .unwrap();
+        let read = read_recovery(&vault, "note", None).unwrap().unwrap();
+        assert_eq!(read.base_revision.as_deref(), Some("abc"));
+
+        // An entry of an earlier version of Amby has no such field, and none is written when unknown.
+        let plain = save_recovery(
+            &vault,
+            1,
+            "note",
+            "markdown",
+            "n.md",
+            "other",
+            Some(&saved.content_hash),
+        )
+        .unwrap();
+        assert_eq!(plain.base_revision, None);
+        let raw = fs::read_to_string(entry_file_path(&recovery_root(&vault), "note")).unwrap();
+        assert!(!raw.contains("baseRevision"), "{raw}");
+        let read = read_recovery(&vault, "note", None).unwrap().unwrap();
+        assert_eq!((read.content.as_str(), read.base_revision), ("other", None));
+
+        fs::remove_dir_all(vault).unwrap();
+    }
+
+    #[test]
     fn supports_lookup_by_path_hint_fallback() {
         let vault = temp_vault();
         let id = "01J1K2M3N4P5Q6R7S8T9V0WXYZ";
@@ -500,10 +582,19 @@ mod tests {
         // Reading directly returns None due to failed integrity validation
         assert!(read_recovery(&vault, id, None).unwrap().is_none());
 
-        // Sweep removes corrupted file
+        // The sweep takes it out of the drafts and keeps its bytes.
+        let damaged = fs::read(&file_path).unwrap();
         let swept = sweep_expired_recovery(&vault).unwrap();
         assert_eq!(swept, 1);
         assert!(!file_path.exists());
+        let aside = root.join(format!("{id}.json.unreadable-0"));
+        assert_eq!(fs::read(&aside).unwrap(), damaged);
+
+        // A second one of the same note does not replace the first.
+        fs::write(&file_path, b"{ torn").unwrap();
+        assert_eq!(sweep_expired_recovery(&vault).unwrap(), 1);
+        assert_eq!(fs::read(&aside).unwrap(), damaged);
+        assert_eq!(sweep_expired_recovery(&vault).unwrap(), 0);
 
         fs::remove_dir_all(vault).unwrap();
     }

@@ -42,7 +42,7 @@ export function AboutSettings({
           </span>
         </Row>
         {onOpenWhatsNew && (
-          <Row label={t("whatsNew.settingsLabel")} hint={t("whatsNew.settingsHint")}>
+          <Row label={t("whatsNew.settingsLabel")}>
             <Button type="button" size="sm" variant="outline" onClick={onOpenWhatsNew}>
               <Sparkles aria-hidden="true" className="size-3.5" />
               {t("whatsNew.tab")}
@@ -53,7 +53,7 @@ export function AboutSettings({
       </SettingsGroup>
       {children}
       <SettingsGroup title={t("settings.updates.licenses")} icon={Scale}>
-        <Row label={t("settings.updates.license")} hint={t("settings.updates.licenseHint")}>
+        <Row label={t("settings.updates.license")} help={t("settings.updates.licenseHint")}>
           <Button
             type="button"
             size="sm"

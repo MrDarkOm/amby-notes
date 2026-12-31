@@ -19,6 +19,7 @@ use super::validation::{validate_manifest, validate_record};
 use crate::frontmatter;
 use crate::index::KnownNote;
 use crate::paths;
+use crate::vault::scan::closed_folder;
 
 pub const DATABASE_MANIFEST: &str = "ambd.json";
 
@@ -113,6 +114,8 @@ pub enum DiagnosticCode {
     InvalidShardFilename,
     SymlinkEscape,
     NestedBoundary,
+    /// A folder that is there and cannot be entered; what is in it is unknown.
+    UnreadableFolder,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -192,10 +195,34 @@ struct NoteCandidate {
     title: String,
 }
 
+/// What a walk does at a folder it cannot enter.
+#[derive(Clone, Copy, PartialEq)]
+enum ClosedFolders {
+    /// Fail: a change must not be decided from a part of the vault.
+    Refuse,
+    /// Report [`DiagnosticCode::UnreadableFolder`] and go on: for reading only.
+    Report,
+}
+
 /// Scan a vault for database manifests, notes and diagnostics without writing
-/// either source files or rebuildable indexes.
+/// either source files or rebuildable indexes. Fails when a folder cannot be entered.
 pub fn discover_vault(vault: &Path) -> Result<DiscoveryResult, Refusal> {
-    discover(vault, &HashMap::new(), NoteScope::Vault)
+    discover(
+        vault,
+        &HashMap::new(),
+        NoteScope::Vault,
+        ClosedFolders::Refuse,
+    )
+}
+
+/// [`discover_vault`] for reading: a folder that cannot be entered is a diagnostic, not a failure.
+pub(crate) fn discover_readable_vault(vault: &Path) -> Result<DiscoveryResult, Refusal> {
+    discover(
+        vault,
+        &HashMap::new(),
+        NoteScope::Vault,
+        ClosedFolders::Report,
+    )
 }
 
 /// What the list of databases needs: the databases and every diagnostic filed under one of them,
@@ -204,8 +231,13 @@ pub fn discover_vault(vault: &Path) -> Result<DiscoveryResult, Refusal> {
 /// are incomplete: use it for that list only.
 pub fn discover_database_listing(vault: &Path) -> Result<DiscoveryResult, Refusal> {
     // A database folder that moves between the two walks fails the narrow one.
-    let mut found = discover(vault, &HashMap::new(), NoteScope::Databases)
-        .or_else(|_| discover_vault(vault))?;
+    let mut found = discover(
+        vault,
+        &HashMap::new(),
+        NoteScope::Databases,
+        ClosedFolders::Report,
+    )
+    .or_else(|_| discover_readable_vault(vault))?;
     found.notes = Vec::new();
     Ok(found)
 }
@@ -216,7 +248,7 @@ pub(crate) fn discover_indexed_vault(
     vault: &Path,
     indexed: &HashMap<String, KnownNote>,
 ) -> Result<DiscoveryResult, Refusal> {
-    discover(vault, indexed, NoteScope::Vault)
+    discover(vault, indexed, NoteScope::Vault, ClosedFolders::Report)
 }
 
 /// Which folders are searched for notes.
@@ -230,19 +262,27 @@ fn discover(
     vault: &Path,
     indexed: &HashMap<String, KnownNote>,
     scope: NoteScope,
+    closed: ClosedFolders,
 ) -> Result<DiscoveryResult, Refusal> {
     #[cfg(test)]
     test_seam::DISCOVER_VAULT_CALLS.with(|calls| calls.set(calls.get() + 1));
     let vault = canonical_vault(vault)?;
     let mut diagnostics = Vec::new();
-    let boundaries = sorted_boundaries(&vault, &mut diagnostics)?;
+    let boundaries = sorted_boundaries(&vault, &mut diagnostics, closed)?;
 
     let roots = match scope {
         NoteScope::Vault => vec![vault.as_path()],
         NoteScope::Databases => database_roots(&boundaries),
     };
-    let notes = discover_notes(&vault, &roots, &boundaries, indexed, &mut diagnostics)
-        .map_err(Refusal::storage)?;
+    let notes = discover_notes(
+        &vault,
+        &roots,
+        &boundaries,
+        indexed,
+        &mut diagnostics,
+        closed,
+    )
+    .map_err(Refusal::storage)?;
     diagnose_database_duplicates(&vault, &boundaries, &mut diagnostics);
     diagnose_note_duplicates(&notes, &mut diagnostics);
     diagnose_shards(&vault, &boundaries, &notes, &mut diagnostics);
@@ -255,10 +295,10 @@ fn discover(
 }
 
 /// The databases of [`discover_vault`] alone: walks the folders and reads the manifests, not the
-/// notes.
+/// notes. A folder that cannot be entered is left out.
 pub fn discover_databases(vault: &Path) -> Result<Vec<DiscoveredDatabase>, Refusal> {
     let vault = canonical_vault(vault)?;
-    let boundaries = sorted_boundaries(&vault, &mut Vec::new())?;
+    let boundaries = sorted_boundaries(&vault, &mut Vec::new(), ClosedFolders::Report)?;
     Ok(databases_of(&vault, &boundaries))
 }
 
@@ -278,8 +318,10 @@ fn canonical_vault(vault: &Path) -> Result<PathBuf, Refusal> {
 fn sorted_boundaries(
     vault: &Path,
     diagnostics: &mut Vec<DiscoveryDiagnostic>,
+    closed: ClosedFolders,
 ) -> Result<Vec<ContainerBoundary>, Refusal> {
-    let mut boundaries = discover_boundaries(vault, diagnostics).map_err(Refusal::storage)?;
+    let mut boundaries =
+        discover_boundaries(vault, diagnostics, closed).map_err(Refusal::storage)?;
     boundaries.sort_by(|left, right| {
         relative_path(vault, &left.root).cmp(&relative_path(vault, &right.root))
     });
@@ -314,14 +356,32 @@ fn databases_of(vault: &Path, boundaries: &[ContainerBoundary]) -> Vec<Discovere
 fn discover_boundaries(
     vault: &Path,
     diagnostics: &mut Vec<DiscoveryDiagnostic>,
-) -> Result<Vec<ContainerBoundary>, String> {
+    closed: ClosedFolders,
+) -> Result<Vec<ContainerBoundary>, Refusal> {
     let mut boundaries = Vec::new();
     for entry in WalkDir::new(vault)
         .follow_links(false)
         .into_iter()
         .filter_entry(should_visit)
     {
-        let entry = entry.map_err(|error| format!("Cannot scan vault: {error}"))?;
+        let entry = match entry {
+            Ok(entry) => entry,
+            Err(error) => {
+                let folder = closed_folder(&error).filter(|_| closed == ClosedFolders::Report);
+                let Some(folder) = folder else {
+                    return Err(Refusal::storage(format!("Cannot scan vault: {error}")));
+                };
+                push_diagnostic(
+                    diagnostics,
+                    DiagnosticCode::UnreadableFolder,
+                    DiagnosticSeverity::Error,
+                    vault,
+                    folder,
+                    "folder cannot be entered",
+                );
+                continue;
+            }
+        };
         let path = entry.path();
         if entry.file_type().is_symlink() {
             diagnose_symlink(vault, path, diagnostics);
@@ -336,7 +396,7 @@ fn discover_boundaries(
 
         let root = path
             .parent()
-            .ok_or_else(|| format!("Manifest has no parent: {}", path.display()))?
+            .ok_or_else(|| Refusal::storage(format!("Manifest has no parent: {}", path.display())))?
             .to_path_buf();
         if let Err(error) = paths::confine(vault, &root) {
             push_diagnostic(
@@ -532,7 +592,7 @@ fn read_candidates(
                     });
                     continue;
                 }
-                frontmatter::read_markdown(&path)
+                frontmatter::read_markdown(&path).map_err(|error| error.to_string())
             }
             Ok(_) => Err("Expected a regular Markdown file".to_owned()),
             Err(error) => Err(error.to_string()),
@@ -583,7 +643,7 @@ fn read_note_batch(
     indexed: &HashMap<String, KnownNote>,
     candidates: &mut Vec<NoteCandidate>,
     diagnostics: &mut Vec<DiscoveryDiagnostic>,
-) -> Result<(), String> {
+) -> Result<(), Refusal> {
     let chunk = paths.len().div_ceil(workers).max(256);
     if paths.len() <= chunk {
         let (notes, warnings) = read_candidates(vault, paths, indexed);
@@ -596,17 +656,19 @@ fn read_note_batch(
                 .map(|part| {
                     std::thread::Builder::new()
                         .spawn_scoped(scope, move || read_candidates(vault, part, indexed))
-                        .map_err(|error| format!("Cannot start note discovery: {error}"))
+                        .map_err(|error| {
+                            Refusal::storage(format!("Cannot start note discovery: {error}"))
+                        })
                 })
                 .collect::<Result<Vec<_>, _>>()?;
             for handle in handles {
                 let (notes, warnings) = handle
                     .join()
-                    .map_err(|_| "Note discovery worker failed".to_owned())?;
+                    .map_err(|_| Refusal::storage("Note discovery worker failed"))?;
                 candidates.extend(notes);
                 diagnostics.extend(warnings);
             }
-            Ok::<_, String>(())
+            Ok::<_, Refusal>(())
         })?;
     }
     paths.clear();
@@ -619,7 +681,8 @@ fn discover_notes(
     boundaries: &[ContainerBoundary],
     indexed: &HashMap<String, KnownNote>,
     diagnostics: &mut Vec<DiscoveryDiagnostic>,
-) -> Result<Vec<DiscoveredNote>, String> {
+    closed: ClosedFolders,
+) -> Result<Vec<DiscoveredNote>, Refusal> {
     let mut candidates = Vec::new();
     const BATCH_SIZE: usize = 4096;
     let workers = std::thread::available_parallelism().map_or(1, |count| count.get().min(4));
@@ -631,7 +694,14 @@ fn discover_notes(
             .filter_entry(should_visit)
     });
     for entry in entries {
-        let entry = entry.map_err(|error| format!("Cannot scan vault: {error}"))?;
+        let entry = match entry {
+            Ok(entry) => entry,
+            // The walk for the databases has reported the folder.
+            Err(error) if closed == ClosedFolders::Report && closed_folder(&error).is_some() => {
+                continue
+            }
+            Err(error) => return Err(Refusal::storage(format!("Cannot scan vault: {error}"))),
+        };
         let path = entry.path();
         if entry.file_type().is_symlink() {
             read_note_batch(
@@ -1017,6 +1087,7 @@ fn diagnose_shards(
                     continue;
                 }
                 if !file_type.is_file()
+                    || crate::vault::scan::is_companion_file(&shard_path)
                     || shard_path
                         .extension()
                         .and_then(|extension| extension.to_str())
@@ -1294,9 +1365,13 @@ fn diagnose_symlink(vault: &Path, path: &Path, diagnostics: &mut Vec<DiscoveryDi
     }
 }
 
-fn should_visit(entry: &DirEntry) -> bool {
-    if entry.depth() == 0 || !entry.file_type().is_dir() {
+/// Does a walk enter `entry`: every file, and every folder that is neither hidden nor a service one.
+pub(crate) fn should_visit(entry: &DirEntry) -> bool {
+    if entry.depth() == 0 {
         return true;
+    }
+    if !entry.file_type().is_dir() {
+        return !crate::vault::scan::is_companion_file(entry.path());
     }
     let name = entry.file_name().to_string_lossy();
     !name.starts_with('.') && !crate::vault::scan::is_service_directory(name.as_ref())

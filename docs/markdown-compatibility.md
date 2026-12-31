@@ -120,6 +120,37 @@ searchable and editable in Source mode, with a warning and no automatic repair.
 YAML properties are unavailable in both cases; see `vault-format.md` for identity,
 save, conflict, and restoration rules.
 
+## Folding and the note outline
+
+Folding is view state. It is drawn with editor decorations (Live, Read) or CodeMirror's
+fold state (Source) and kept in memory: it never changes the file, marks a note as edited,
+saves, or enters undo history, and it is forgotten when the editor closes, reloads its
+schema or changes mode. Notes open unfolded, whatever `<details open>` says.
+
+- **What folds.** A top-level heading hides everything up to the next heading of the same or
+  a higher level (in Live also inside one note page). A `<details>` block hides through its
+  `</details>`. Written with blank lines, it is raw-HTML source blocks around ordinary blocks;
+  written without them, it is one source block. Folded, Live shows the `<summary>` text in
+  place of the source; the HTML stays text and is never run. Headings inside quotes, lists,
+  callouts and columns do not fold. Foldable callouts (`> [!note]-`) are a separate, older
+  feature whose state is part of the file.
+- **Controls.** The arrow beside a heading or `<details>` under the pointer or the caret
+  (Live, Read) or in the margin (Source). `Cmd+Alt+[` / `]` on macOS and `Ctrl+Shift+[` / `]`
+  elsewhere fold and unfold at the caret in Live Preview and Source. Read has no caret, so
+  folding there is by pointer or touch.
+- **Nothing is edited out of sight.** A fold opens when the caret, a selection end or the
+  current search match lands in it, and when anything it hides changes. Backspace right after
+  a fold and Delete right before it only open it. In Source, so does any deletion from a caret
+  that would reach hidden text, such as Ctrl+K inside a folded heading; a triple click selects
+  the heading alone, and a caret in a section that is being folded moves to the heading. Deleting, moving or duplicating a folded
+  heading acts on that block alone and opens the section. A selection that runs across a fold
+  includes the hidden text, as it includes the text between its ends.
+- **Outline.** The info panel lists the note's headings, nested by level. An entry goes to
+  that very heading, so equal names are told apart, and opens whatever hides it. A
+  `[[Note#Heading]]` link goes to the first heading of that name, in Source as well as Live.
+- **Code.** `section-fold.ts` and `section-range.ts` in `src/components/workspace/tiptap/`,
+  `source-folding.ts` and `outline/` in `src/components/workspace/`.
+
 ## Test fixtures
 
 - `src/components/workspace/tiptap/fixtures/live-preview-safe.md` is the

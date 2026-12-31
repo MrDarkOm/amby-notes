@@ -9,10 +9,10 @@ import { validateThemeValue } from "./theme-values.ts"
 import { THEMABLE_TOKENS, THEME_EDITOR_COLOR_TOKENS, type TokenSpec } from "./tokens.ts"
 
 export type EditorCategoryId = "color" | "type" | "shape" | "elevation" | "plugins"
-export type EditorGroupId =
+type EditorGroupId =
   "surfaces" | "text" | "lines" | "accent" | "status" | "fonts" | "radii" | "shadows" | "plugin"
 
-export type EditorTokenKind = "color" | "length" | "shadow" | "font-family"
+type EditorTokenKind = "color" | "length" | "shadow" | "font-family"
 
 export interface EditorToken {
   name: string

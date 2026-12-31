@@ -511,7 +511,7 @@ fn property_keys_cannot_impersonate_reasons_on_refused_yaml_writes() {
         )
         .unwrap();
 
-        // 1. Row creation: a multiline text value is refused as UnsupportedValue.
+        // 1. Row creation: a multiline text value is written on one line.
         let mut initial = std::collections::BTreeMap::new();
         initial.insert(
             prop.property_id.clone(),
@@ -520,28 +520,24 @@ fn property_keys_cannot_impersonate_reasons_on_refused_yaml_writes() {
                 extra: Default::default(),
             }),
         );
-        let row_err = crate::database::rows::create_database_row_with_overrides(
+        let filled = crate::database::rows::create_database_row_with_overrides(
             &vault,
             &watcher,
             &crate::database::rows::CreateDatabaseRowRequest {
                 expected_generation: 1,
                 database_id: created.database_id.clone(),
-                title: "Bad Row".to_owned(),
+                title: "Lines".to_owned(),
                 template: crate::database::rows::DatabaseRowTemplate::Empty,
                 lane: None,
             },
             &initial,
             None,
         )
-        .unwrap_err();
-        assert_eq!(row_err.reason, FailureReason::InvalidValue, "row {key}");
-        assert_eq!(refusal_error(row_err.clone()), "invalidValue", "row {key}");
+        .unwrap();
+        let text = fs::read_to_string(&filled.note_path).unwrap();
         assert!(
-            row_err
-                .message
-                .starts_with(&format!("Value cannot be written under {key}: ")),
-            "row {key}: {}",
-            row_err.message
+            text.contains(&format!("{key}: \"line1\\nline2\"\n")),
+            "row {key}: {text}"
         );
 
         // 2. Value batch: updating a block scalar is refused as ComplexValue.

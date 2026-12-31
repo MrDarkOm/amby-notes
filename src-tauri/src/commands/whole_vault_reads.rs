@@ -13,6 +13,7 @@ use crate::database::summary;
 use crate::lock_util::LockExt;
 use crate::vault_context::{ActiveVault, VaultContext};
 use crate::vault_index;
+use crate::vault_index::IndexError;
 
 /// One listing at a time: an answer sent later then never holds older data than one sent before it.
 static LISTING: Mutex<()> = Mutex::new(());
@@ -71,11 +72,9 @@ pub(super) fn layout_status(
 }
 
 /// The links of the whole vault, from a connection of its own and from one state of the index.
-pub(super) fn graph_of(root: &Path) -> Result<vault_index::LinkGraph, String> {
+pub(super) fn graph_of(root: &Path) -> Result<vault_index::LinkGraph, IndexError> {
     let connection = vault_index::open_reading_connection(root)?;
-    let snapshot = connection
-        .unchecked_transaction()
-        .map_err(|error| error.to_string())?;
+    let snapshot = connection.unchecked_transaction()?;
     vault_index::link_graph(&snapshot, root)
 }
 

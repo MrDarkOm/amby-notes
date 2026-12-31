@@ -233,4 +233,45 @@ describe("useBoardLanes", () => {
     expect(result.current.lanes[0].rows).toEqual([])
     expect(result.current.lanes[0].hasMore).toBe(false)
   })
+
+  it("caps concurrent lane queries when there are many non-empty lanes", async () => {
+    const manyOptions = Array.from({ length: 16 }, (_, i) => ({
+      optionId: `opt${i}`,
+      name: `Option ${i}`,
+      color: "#94a3b8",
+    }))
+    vi.spyOn(storage, "aggregateDatabase").mockResolvedValue({
+      databaseId: "db",
+      groups: manyOptions.map((o) => ({ key: o.optionId, count: 1, label: o.name, value: null })),
+      totalCount: manyOptions.length,
+      warnings: [],
+    })
+    let active = 0
+    let maxActive = 0
+    vi.spyOn(storage, "queryDatabase").mockImplementation(async () => {
+      active += 1
+      maxActive = Math.max(maxActive, active)
+      await new Promise((resolve) => setTimeout(resolve, 10))
+      active -= 1
+      return {
+        database: {} as never,
+        projection: {} as never,
+        rows: [row("r")],
+        nextCursor: null,
+        diagnostics: [],
+        totalCount: 1,
+      }
+    })
+    const { result } = renderHook(() =>
+      useBoardLanes({
+        databaseId: "db",
+        groupPropertyId: "s",
+        options: manyOptions,
+        enabled: true,
+      }),
+    )
+    await waitFor(() => expect(result.current.status).toBe("ready"))
+    expect(maxActive).toBeLessThanOrEqual(6)
+    expect(maxActive).toBeGreaterThan(0)
+  })
 })

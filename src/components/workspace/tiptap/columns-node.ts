@@ -1,6 +1,6 @@
 import { Node, mergeAttributes } from "@tiptap/core"
 
-export function columnTemplate(widths: unknown): string | null {
+function columnTemplate(widths: unknown): string | null {
   if (typeof widths !== "string") return null
   const values = widths
     .split(",")

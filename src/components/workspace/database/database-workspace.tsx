@@ -50,6 +50,7 @@ import type { ContentWidth } from "../app-config"
 import { DatabaseViewDialog, DatabaseRowDialog, DatabasePropertyDialog } from "./database-dialogs"
 
 import { DatabaseFloatingToolbar } from "./database-floating-toolbar"
+import { useEditorSurfaceProfile } from "../editor/editor-surface-profile"
 import { useBoardStatusDefault } from "./use-board-status-default"
 
 import { ViewIcon } from "./view-icon"
@@ -57,6 +58,10 @@ import { ViewIcon } from "./view-icon"
 import { useSelectedView } from "./use-selected-view"
 import { useViewDisplayModes } from "./use-view-display-modes"
 import { useToolbarLayout } from "./use-toolbar-layout"
+import { operationErrorText } from "@/lib/operation-errors"
+import { archiveOfferOf } from "../file-actions/delete-refusal"
+import { useRecoveryHold } from "./recovery-hold"
+import { RecoveryHoldNotice } from "./recovery-hold-notice"
 import { useDatabaseHistory } from "./use-database-history"
 import { useDatabaseTitle } from "./use-database-title"
 import { useDatabaseViewActions } from "./use-database-view-actions"
@@ -101,7 +106,6 @@ interface DatabaseWorkspaceProps {
   onContentWidthChange?: (width: ContentWidth) => void
   titleColumnName?: string
   onTitleColumnNameChange?: (name: string) => void
-  onRenameProperty?: (propertyId: string, name: string) => Promise<void> | void
   onOpenNote?: (noteId: string) => void
   /** Favourites, windows, delete and move of the pages: what the row menu offers beyond the database. */
   rowActions?: DatabaseRowActions
@@ -109,13 +113,6 @@ interface DatabaseWorkspaceProps {
   hideHeader?: boolean
   /** Slot in the host's tab bar where the compact view-settings icon is placed when `hideHeader` is set. */
   toolbarHost?: HTMLElement | null
-  /**
-   * How the host wants a database shown the first time it shows it: a plain table becomes a
-   * gallery and a view that never chose how rows open opens them as whole pages. It is written
-   * to the first view once per database (remembered on this device) and never again, so what the
-   * author picks afterwards stays.
-   */
-  initialPresentation?: { layout: "gallery"; openMode: "fullPage" }
 }
 
 /**
@@ -148,12 +145,10 @@ export function DatabaseWorkspace({
   onContentWidthChange,
   titleColumnName,
   onTitleColumnNameChange,
-  onRenameProperty,
   onOpenNote,
   rowActions,
   hideHeader = false,
   toolbarHost = null,
-  initialPresentation,
 }: DatabaseWorkspaceProps) {
   const { t } = useTranslation()
   const handleOpenNote = React.useCallback(
@@ -198,6 +193,15 @@ export function DatabaseWorkspace({
   })
   const [mutationBusy, setMutationBusy] = React.useState(false)
   const [mutationError, setMutationError] = React.useState<string | null>(null)
+  // The archive offered for rows the trash refused; it goes with its own message only.
+  const [trashOffer, setTrashOffer] = React.useState<{
+    text: string
+    archive: () => Promise<void>
+  } | null>(null)
+  const sayRowError = React.useCallback((message: string, archive?: () => Promise<void>) => {
+    setMutationError(message)
+    setTrashOffer(archive ? { text: message, archive } : null)
+  }, [])
   // A remembered view that no longer exists (deleted elsewhere) falls back to the first one.
   const viewId =
     (selectedViewId && database?.views.some((view) => view.viewId === selectedViewId)
@@ -210,9 +214,14 @@ export function DatabaseWorkspace({
   const iconOverrides = useViewStateStore((state) => state.iconOverrides)
   const setIcon = useViewStateStore((state) => state.setIcon)
   const [isLockedStub, setIsLockedStub] = React.useState(false)
-  const isDatabaseLocked = Boolean(
-    propIsLocked !== undefined ? propIsLocked : database?.locked || isLockedStub,
-  )
+  // Phone databases are read-only lists and cards (docs/road/android-screen-inventory.md).
+  const phone = useEditorSurfaceProfile() === "touch"
+  // A database held by an unfinished recovery is read the same way, on any screen.
+  const recoveryHold = useRecoveryHold(database?.databaseId ?? databaseId)
+  const readOnly = phone || recoveryHold !== null
+  const isDatabaseLocked =
+    readOnly ||
+    Boolean(propIsLocked !== undefined ? propIsLocked : database?.locked || isLockedStub)
   const handleToggleLock = onToggleLock ?? (() => setIsLockedStub((current) => !current))
   // The view settings panel stays open while the layout changes; it is closed on purpose.
   const [settingsOpen, setSettingsOpen] = React.useState(false)
@@ -298,6 +307,10 @@ export function DatabaseWorkspace({
     ],
   )
   const [queryPanel, setQueryPanel] = React.useState<"filter" | "sort" | null>(null)
+  const settingsButtonRef = React.useRef<HTMLButtonElement>(null)
+  const filterButtonRef = React.useRef<HTMLButtonElement>(null)
+  const sortButtonRef = React.useRef<HTMLButtonElement>(null)
+  const queryPanelReturnTargetRef = React.useRef<"settings" | "filter" | "sort" | null>(null)
   const [requestedFilterField, setRequestedFilterField] = React.useState<string | null>(null)
   const queriesEnabled =
     Boolean(runtime?.enabled) && catalogStatus === "ready" && Boolean(database) && savedView.ready
@@ -383,6 +396,11 @@ export function DatabaseWorkspace({
     setSearchQuery("")
     setSearchOpen(false)
   }, [databaseId])
+  // A closed search must not go on hiding rows: nothing on the page would say why.
+  const toggleSearch = () => {
+    if (searchOpen) setSearchQuery("")
+    setSearchOpen(!searchOpen)
+  }
 
   // Search and sorting are backend query inputs. Never filter or reorder only
   // the currently loaded page: doing so makes page counts and distant rows
@@ -451,7 +469,6 @@ export function DatabaseWorkspace({
     databaseId,
     isDatabaseLocked,
     activeView,
-    initialPresentation,
   })
 
   const {
@@ -485,17 +502,61 @@ export function DatabaseWorkspace({
     (targetViewId: string, focusName: boolean) => {
       setSelectedViewId(targetViewId)
       setSelectedRowId(null)
+      queryPanelReturnTargetRef.current = null
+      setQueryPanel(null)
       setSettingsOpen(true)
       if (focusName) setSettingsFocusSignal((signal) => signal + 1)
     },
     [setSelectedViewId, setSelectedRowId],
   )
   const toggleSettings = React.useCallback(() => {
-    setSettingsOpen((open) => {
-      if (!open) setSelectedRowId(null)
-      return !open
-    })
-  }, [setSelectedRowId])
+    if (settingsOpen) {
+      setSettingsOpen(false)
+      return
+    }
+    setSelectedRowId(null)
+    queryPanelReturnTargetRef.current = null
+    setQueryPanel(null)
+    setSettingsOpen(true)
+  }, [setSelectedRowId, settingsOpen])
+  const openQueryPanelFromSettings = React.useCallback((panel: "filter" | "sort") => {
+    queryPanelReturnTargetRef.current = "settings"
+    setSettingsOpen(false)
+    setQueryPanel(panel)
+  }, [])
+  const openQueryPanelFromContent = React.useCallback((panel: "filter" | "sort") => {
+    queryPanelReturnTargetRef.current = "settings"
+    setSettingsOpen(false)
+    setQueryPanel(panel)
+  }, [])
+  const toggleQueryPanel = React.useCallback(
+    (panel: "filter" | "sort") => {
+      if (queryPanel === panel) {
+        queryPanelReturnTargetRef.current = null
+        setQueryPanel(null)
+        return
+      }
+      queryPanelReturnTargetRef.current = panel
+      setSettingsOpen(false)
+      setQueryPanel(panel)
+    },
+    [queryPanel],
+  )
+  const handleQueryPanelCloseAutoFocus = React.useCallback((restoreFocus: boolean) => {
+    const returnTarget = queryPanelReturnTargetRef.current
+    queryPanelReturnTargetRef.current = null
+    if (!restoreFocus || !returnTarget) return
+    const ref =
+      returnTarget === "filter"
+        ? filterButtonRef
+        : returnTarget === "sort"
+          ? sortButtonRef
+          : settingsButtonRef
+    const target = ref.current?.isConnected ? ref.current : settingsButtonRef.current
+    if (target?.isConnected) {
+      target.focus()
+    }
+  }, [])
   const {
     optionActions,
     persistPropertyName,
@@ -566,6 +627,19 @@ export function DatabaseWorkspace({
     },
   })
 
+  async function archiveRefused() {
+    const offer = trashOffer
+    if (!offer) return
+    setTrashOffer(null)
+    setMutationError(null)
+    try {
+      await offer.archive()
+    } catch (error) {
+      sayRowError(operationErrorText(error), archiveOfferOf(error))
+    }
+    await retry()
+  }
+
   const {
     cardEdit,
     rowMenu,
@@ -575,6 +649,7 @@ export function DatabaseWorkspace({
     sortPromptOpen,
     setSortPromptOpen,
   } = useRowEditing({
+    onRowError: sayRowError,
     isDatabaseLocked,
     commitCell,
     pendingCells,
@@ -591,7 +666,6 @@ export function DatabaseWorkspace({
     vaultGeneration,
     rowActions,
     openRow,
-    setMutationError,
     displayRows,
     updateViewSettings,
     rowsProjected: propertyIds !== undefined,
@@ -720,6 +794,7 @@ export function DatabaseWorkspace({
     <OptionActionsProvider value={optionActions}>
       <section
         ref={sectionRef}
+        data-database-workspace=""
         className="relative flex min-h-0 min-w-0 w-full flex-1 flex-col overflow-hidden text-fg"
       >
         {/* Hidden measuring container to determine unconstrained width of all view tabs */}
@@ -780,6 +855,7 @@ export function DatabaseWorkspace({
           >
             {!hideHeader && (
               <DatabaseTitleHeader
+                readOnly={readOnly}
                 iconTriggerRef={iconTriggerRef}
                 setIconPickerOpen={setIconPickerOpen}
                 displayedDatabaseIcon={displayedDatabaseIcon}
@@ -796,12 +872,14 @@ export function DatabaseWorkspace({
                 title={title}
               />
             )}
-            {hideHeader ? (
+            {hideHeader && recoveryHold ? null : hideHeader ? (
               <DatabaseSettingsToggle
                 toolbarHost={toolbarHost}
                 queryPanel={queryPanel}
                 setQueryPanel={setQueryPanel}
+                onQueryPanelCloseAutoFocus={handleQueryPanelCloseAutoFocus}
                 actionsRef={actionsRef}
+                settingsButtonRef={settingsButtonRef}
                 settingsOpen={settingsOpen}
                 toggleSettings={toggleSettings}
                 filterCount={filterCount}
@@ -819,6 +897,7 @@ export function DatabaseWorkspace({
                 className="flex min-h-10 shrink-0 min-w-0 items-center justify-between gap-2 sm:gap-4 px-0 py-1"
               >
                 <DatabaseViewTabs
+                  readOnly={readOnly}
                   database={database}
                   isCompactToolbar={isCompactToolbar}
                   viewId={viewId}
@@ -838,12 +917,18 @@ export function DatabaseWorkspace({
                   persistViewOrder={persistViewOrder}
                 />
                 <DatabaseToolbarActions
+                  readOnly={readOnly}
                   queryPanel={queryPanel}
                   setQueryPanel={setQueryPanel}
+                  onToggleQueryPanel={toggleQueryPanel}
+                  onQueryPanelCloseAutoFocus={handleQueryPanelCloseAutoFocus}
                   actionsRef={actionsRef}
+                  settingsButtonRef={settingsButtonRef}
+                  filterButtonRef={filterButtonRef}
+                  sortButtonRef={sortButtonRef}
                   isCompactToolbar={isCompactToolbar}
                   searchOpen={searchOpen}
-                  setSearchOpen={setSearchOpen}
+                  onToggleSearch={toggleSearch}
                   settingsOpen={settingsOpen}
                   toggleSettings={toggleSettings}
                   filterCount={filterCount}
@@ -881,7 +966,9 @@ export function DatabaseWorkspace({
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    aria-label={searchQuery ? undefined : t("databaseWorkspace.closeSearch")}
+                    aria-label={
+                      searchQuery ? t("ai.attach.clearSearch") : t("databaseWorkspace.closeSearch")
+                    }
                     onClick={() => {
                       if (searchQuery) {
                         setSearchQuery("")
@@ -896,6 +983,7 @@ export function DatabaseWorkspace({
               </div>
             )}
           </div>
+          {recoveryHold && <RecoveryHoldNotice hold={recoveryHold} />}
           {mutationError && !dialogOpen && (
             <NoticeShell
               level="warning"
@@ -904,7 +992,12 @@ export function DatabaseWorkspace({
               className="my-1 flex items-start gap-1.5 rounded-lg px-3 py-2 text-xs text-fg"
             >
               <NoticeLevelIcon level="warning" className="mt-px size-3.5 shrink-0" />
-              <span className="min-w-0">{mutationError}</span>
+              <span className="min-w-0 flex-1">{mutationError}</span>
+              {trashOffer?.text === mutationError && (
+                <Button size="sm" variant="outline" onClick={() => void archiveRefused()}>
+                  {t("workspace.archive")}
+                </Button>
+              )}
             </NoticeShell>
           )}
           <DatabaseViewContent
@@ -925,7 +1018,9 @@ export function DatabaseWorkspace({
             activeHost={activeHost}
             loadNextPage={loadNextPage}
             retry={retry}
-            openRow={handleRowSelect}
+            // On the phone a record opens as a page: the peek has no room and no way out,
+            // and Back returns to the database.
+            openRow={phone && onOpenNote ? (row) => onOpenNote(row.noteId) : handleRowSelect}
             rowMenu={rowMenu}
             rowReorder={rowReorder}
             isDatabaseLocked={isDatabaseLocked}
@@ -936,15 +1031,15 @@ export function DatabaseWorkspace({
             boardEnabled={boardEnabled}
             groupDisplay={groupDisplay}
             openRowDialogInLane={openRowDialogInLane}
-            moveRowToGroup={moveRowToGroup}
+            moveRowToGroup={readOnly ? undefined : moveRowToGroup}
+            readOnly={readOnly}
             groupField={groupField}
             updateViewSettings={updateViewSettings}
             databases={databases}
             handleOpenNote={handleOpenNote}
             handleCreateRelationRow={handleCreateRelationRow}
             titleColumnName={titleColumnName}
-            onTitleColumnNameChange={onTitleColumnNameChange}
-            onRenameProperty={onRenameProperty}
+            onTitleColumnNameChange={readOnly ? undefined : onTitleColumnNameChange}
             persistPropertyName={persistPropertyName}
             persistPropertyType={persistPropertyType}
             computedErrors={computedErrors}
@@ -952,7 +1047,7 @@ export function DatabaseWorkspace({
             onRenameRow={onRenameRow}
             filteredFieldKeys={filteredFieldKeys}
             setRequestedFilterField={setRequestedFilterField}
-            setQueryPanel={setQueryPanel}
+            onOpenQueryPanel={openQueryPanelFromContent}
             sortValue={sortValue}
             setSortValue={setSortValue}
             pendingCells={pendingCells}
@@ -1041,7 +1136,7 @@ export function DatabaseWorkspace({
           onCreate={() => void createProperty()}
         />
         <DatabaseSettingsOverlay
-          settingsOpen={settingsOpen}
+          settingsOpen={settingsOpen && !readOnly}
           settingsPanelTop={settingsPanelTop}
           settingsFocusSignal={settingsFocusSignal}
           hideHeader={hideHeader}
@@ -1056,7 +1151,7 @@ export function DatabaseWorkspace({
           activeHiddenPropertyIds={activeHiddenPropertyIds}
           filterCount={filterCount}
           viewSettings={viewSettings}
-          setQueryPanel={setQueryPanel}
+          onOpenQueryPanel={openQueryPanelFromSettings}
           openRowDialog={openRowDialog}
           setSearchOpen={setSearchOpen}
           setSettingsOpen={setSettingsOpen}
@@ -1083,18 +1178,22 @@ export function DatabaseWorkspace({
           mutateView={mutateView}
         />
 
-        <DatabaseFloatingToolbar
-          rowCount={activeHost?.totalCount ?? displayRows.length}
-          propertyCount={database?.properties.length ?? 0}
-          isDatabaseLocked={isDatabaseLocked}
-          canUndo={historyStatus.canUndo}
-          canRedo={historyStatus.canRedo}
-          onUndo={handleUndo}
-          onRedo={handleRedo}
-          onToggleLock={handleToggleLock}
-          contentWidth={contentWidth}
-          onContentWidthChange={onContentWidthChange}
-        />
+        {/* Nothing in it works read-only, and the phone islands cover it. */}
+        {phone ? null : (
+          <DatabaseFloatingToolbar
+            lockDisabled={recoveryHold !== null}
+            rowCount={activeHost?.totalCount ?? displayRows.length}
+            propertyCount={database?.properties.length ?? 0}
+            isDatabaseLocked={isDatabaseLocked}
+            canUndo={historyStatus.canUndo}
+            canRedo={historyStatus.canRedo}
+            onUndo={handleUndo}
+            onRedo={handleRedo}
+            onToggleLock={handleToggleLock}
+            contentWidth={contentWidth}
+            onContentWidthChange={onContentWidthChange}
+          />
+        )}
 
         {(() => {
           if (!renderedPeekRow) return null
@@ -1191,7 +1290,9 @@ export function DatabaseWorkspace({
                               onDeleteFile: base.onDeleteFile
                                 ? (mode) => {
                                     closePeekAnimated(true)
-                                    base.onDeleteFile?.(mode)
+                                    void Promise.resolve(base.onDeleteFile?.(mode)).catch((error) =>
+                                      sayRowError(operationErrorText(error), archiveOfferOf(error)),
+                                    )
                                   }
                                 : undefined,
                             }

@@ -4,7 +4,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window"
 import packageJson from "../../package.json"
 import { errorType, logger } from "@/lib/logger"
 import { useNoticeJournalStore } from "@/lib/notices/use-notice-journal-store"
-import { isMobileShell } from "@/lib/platform"
+import { isAndroidShell, isMobileShell } from "@/lib/platform"
 import { isTauri } from "@/lib/storage"
 import { flushEditingWindows } from "@/lib/flush-all-windows"
 
@@ -30,20 +30,28 @@ export type StartupUpdateResult = "ready" | "restarting"
 export type UpdateInstallProgress =
   | { phase: "downloading"; percent: number | null }
   | { phase: "installing" }
+  /** Android only: the system asks the person to confirm. */
+  | { phase: "confirming" }
   | { phase: "restarting" }
 
 export interface AvailableAppUpdate {
   currentVersion: string
   version: string
   notes: string | null
-  install: (onProgress?: (progress: UpdateInstallProgress) => void) => Promise<void>
+  /** `allowMobileData` is for Android; the desktop updater does not look at the network. */
+  install: (
+    onProgress?: (progress: UpdateInstallProgress) => void,
+    options?: { allowMobileData?: boolean },
+  ) => Promise<void>
+  /** Android only: stop the download or the pending installation. */
+  cancel?: () => Promise<void>
   close: () => Promise<void>
 }
 
 export function isAppUpdaterAvailable(): boolean {
   // Manual checks are useful in Tauri dev builds too. Automatic installation
   // remains disabled below while Vite is running in development mode.
-  return isTauri() && !isMobileShell()
+  return isTauri() && (!isMobileShell() || isAndroidShell())
 }
 
 export async function getCurrentAppVersion(): Promise<string> {
@@ -155,6 +163,10 @@ export async function checkForAppUpdate(
   timeoutMs = CHECK_TIMEOUT_MS,
 ): Promise<AvailableAppUpdate | null> {
   if (!isAppUpdaterAvailable()) return null
+  if (isAndroidShell()) {
+    const { checkAndroidUpdate } = await import("./android-updater")
+    return checkAndroidUpdate(channel, timeoutMs)
+  }
   const result = await updaterPort.checkAppUpdate(channel, timeoutMs)
   if (result.status === "error") throw new Error(result.error)
   if (!result.data) return null
@@ -174,16 +186,20 @@ let automaticUpdateTask: Promise<StartupUpdateResult> | null = null
  */
 export function runAutomaticAppUpdate(
   channel: UpdateChannelPref = "stable",
+  onProgress?: (progress: UpdateInstallProgress) => void,
 ): Promise<StartupUpdateResult> {
   // Mobile shells have no desktop updater (the plugin is desktop-only there): nothing to check or journal.
   if (import.meta.env.DEV || isMobileShell() || !isAppUpdaterAvailable()) {
     return Promise.resolve("ready")
   }
-  automaticUpdateTask ??= installStartupUpdate(channel)
+  automaticUpdateTask ??= installStartupUpdate(channel, onProgress)
   return automaticUpdateTask
 }
 
-async function installStartupUpdate(channel: UpdateChannelPref): Promise<StartupUpdateResult> {
+async function installStartupUpdate(
+  channel: UpdateChannelPref,
+  onProgress?: (progress: UpdateInstallProgress) => void,
+): Promise<StartupUpdateResult> {
   let update: AvailableAppUpdate | null = null
   // Set once a found update starts to install: the journal then names it and offers it for download.
   let installing: string | null = null
@@ -198,7 +214,7 @@ async function installStartupUpdate(channel: UpdateChannelPref): Promise<Startup
     if (!update) return "ready"
 
     installing = update.version
-    await update.install()
+    await update.install(onProgress)
     // Keep the old workspace unopened while the process is being replaced.
     return "restarting"
   } catch (error) {

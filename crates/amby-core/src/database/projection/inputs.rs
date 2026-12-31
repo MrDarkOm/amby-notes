@@ -4,18 +4,18 @@ pub(super) struct DatabaseInput {
     pub(super) database: DiscoveredDatabase,
     pub(super) manifest: ParsedJson<DatabaseManifest>,
     pub(super) records: Vec<ParsedJson<RecordShard>>,
+    /// Notes whose record includes a legacy shard file. Every other record is the note header
+    /// read once, so it has nothing to be in conflict with.
+    pub(super) shard_note_ids: HashSet<String>,
 }
 
 pub(super) fn read_manifests(
     discovery: &DiscoveryResult,
-) -> Result<Vec<ParsedJson<DatabaseManifest>>, String> {
+) -> Result<Vec<ParsedJson<DatabaseManifest>>, Refusal> {
     discovery
         .databases
         .iter()
-        .map(|database| {
-            let bytes = fs::read(&database.manifest_path).map_err(|error| error.to_string())?;
-            parse_manifest(&bytes).map_err(|error| error.to_string())
-        })
+        .map(|database| Ok(parse_manifest(&fs::read(&database.manifest_path)?)?))
         .collect()
 }
 
@@ -24,27 +24,40 @@ pub(super) fn load_inputs(
     discovery: &DiscoveryResult,
     manifests: Vec<ParsedJson<DatabaseManifest>>,
     kept: &HashSet<String>,
-) -> Result<Vec<DatabaseInput>, String> {
+) -> Result<Vec<DatabaseInput>, Refusal> {
     let mut inputs = Vec::new();
     for (database, manifest) in discovery.databases.iter().zip(manifests) {
         if kept.contains(&database.database_id) {
             continue;
         }
-        let records = load_records(database, &manifest.value, &discovery.notes)?;
+        let (records, shard_note_ids) =
+            load_records_with_shards(database, &manifest.value, &discovery.notes)?;
         inputs.push(DatabaseInput {
             database: database.clone(),
             manifest,
             records,
+            shard_note_ids,
         });
     }
     Ok(inputs)
 }
 
+#[cfg(test)]
 pub(super) fn load_records(
     database: &DiscoveredDatabase,
     manifest: &DatabaseManifest,
     notes: &[DiscoveredNote],
-) -> Result<Vec<ParsedJson<RecordShard>>, String> {
+) -> Result<Vec<ParsedJson<RecordShard>>, Refusal> {
+    Ok(load_records_with_shards(database, manifest, notes)?.0)
+}
+
+type LoadedRecords = (Vec<ParsedJson<RecordShard>>, HashSet<String>);
+
+pub(super) fn load_records_with_shards(
+    database: &DiscoveredDatabase,
+    manifest: &DatabaseManifest,
+    notes: &[DiscoveredNote],
+) -> Result<LoadedRecords, Refusal> {
     load_records_with_parallelism(database, manifest, notes, true)
 }
 
@@ -53,15 +66,15 @@ pub(super) fn load_records_sequential(
     database: &DiscoveredDatabase,
     manifest: &DatabaseManifest,
     notes: &[DiscoveredNote],
-) -> Result<Vec<ParsedJson<RecordShard>>, String> {
-    load_records_with_parallelism(database, manifest, notes, false)
+) -> Result<Vec<ParsedJson<RecordShard>>, Refusal> {
+    Ok(load_records_with_parallelism(database, manifest, notes, false)?.0)
 }
 
 fn load_note_record(
     database: &DiscoveredDatabase,
     manifest: &DatabaseManifest,
     note: &DiscoveredNote,
-) -> Option<ParsedJson<RecordShard>> {
+) -> Option<(ParsedJson<RecordShard>, bool)> {
     let note_id = note.note_id.as_deref()?;
     let bytes = fs::read(&note.path).ok()?;
     let revision = raw_revision(&bytes);
@@ -88,6 +101,7 @@ fn load_note_record(
     }
 
     let mut yaml_sync_bases = BTreeMap::new();
+    let mut from_shard = false;
     if manifest.format_version < 2 {
         let legacy_record_path = database
             .container_path
@@ -99,6 +113,7 @@ fn load_note_record(
                     if parsed_shard.value.database_id == manifest.database_id
                         && parsed_shard.value.note_id == note_id
                     {
+                        from_shard = true;
                         if !parsed_shard.value.yaml_sync_bases.is_empty() {
                             yaml_sync_bases = parsed_shard.value.yaml_sync_bases;
                             for (k, v) in parsed_shard.value.values {
@@ -134,19 +149,20 @@ fn load_note_record(
         return None;
     }
 
-    Some(ParsedJson {
+    let record = ParsedJson {
         value: record_shard,
         raw: content.into_bytes(),
         revision,
         read_only: None,
-    })
+    };
+    Some((record, from_shard))
 }
 
 fn load_note_records_slice(
     database: &DiscoveredDatabase,
     manifest: &DatabaseManifest,
     notes: &[&DiscoveredNote],
-) -> Vec<ParsedJson<RecordShard>> {
+) -> Vec<(ParsedJson<RecordShard>, bool)> {
     notes
         .iter()
         .filter_map(|note| load_note_record(database, manifest, note))
@@ -158,7 +174,7 @@ fn load_records_with_parallelism(
     manifest: &DatabaseManifest,
     notes: &[DiscoveredNote],
     allow_parallel: bool,
-) -> Result<Vec<ParsedJson<RecordShard>>, String> {
+) -> Result<LoadedRecords, Refusal> {
     const PARALLEL_THRESHOLD: usize = 64;
 
     let db_notes: Vec<&DiscoveredNote> = notes
@@ -172,7 +188,7 @@ fn load_records_with_parallelism(
         1
     };
 
-    let mut records = if workers <= 1 {
+    let loaded = if workers <= 1 {
         load_note_records_slice(database, manifest, &db_notes)
     } else {
         let chunk = db_notes.len().div_ceil(workers);
@@ -184,22 +200,36 @@ fn load_records_with_parallelism(
                         .spawn_scoped(scope, move || {
                             load_note_records_slice(database, manifest, part)
                         })
-                        .map_err(|error| format!("Cannot start record loading: {error}"))
+                        .map_err(|error| {
+                            Refusal::new(
+                                FailureReason::Failed,
+                                format!("Cannot start record loading: {error}"),
+                            )
+                        })
                 })
                 .collect::<Result<Vec<_>, _>>()?;
             let mut combined = Vec::with_capacity(db_notes.len());
             for handle in handles {
-                let part_records = handle
-                    .join()
-                    .map_err(|_| "Record loading worker failed".to_owned())?;
+                let part_records = handle.join().map_err(|_| {
+                    Refusal::new(FailureReason::Failed, "Record loading worker failed")
+                })?;
                 combined.extend(part_records);
             }
-            Ok::<_, String>(combined)
+            Ok::<_, Refusal>(combined)
         })?
     };
 
+    let mut shard_note_ids = HashSet::new();
+    let mut records = Vec::with_capacity(loaded.len());
+    for (record, from_shard) in loaded {
+        if from_shard {
+            shard_note_ids.insert(record.value.note_id.clone());
+        }
+        records.push(record);
+    }
+
     if manifest.format_version >= 2 {
-        return Ok(records);
+        return Ok((records, shard_note_ids));
     }
 
     let seen_note_ids: HashSet<&str> = db_notes
@@ -214,6 +244,7 @@ fn load_records_with_parallelism(
                 let file_type = entry.file_type().ok()?;
                 let path = entry.path();
                 (file_type.is_file()
+                    && !crate::vault::scan::is_companion_file(&path)
                     && path.extension().and_then(|extension| extension.to_str()) == Some("json"))
                 .then_some(path)
             })
@@ -244,9 +275,10 @@ fn load_records_with_parallelism(
             {
                 continue;
             }
+            shard_note_ids.insert(parsed.value.note_id.clone());
             records.push(parsed);
         }
     }
 
-    Ok(records)
+    Ok((records, shard_note_ids))
 }

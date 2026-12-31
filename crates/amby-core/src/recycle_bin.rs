@@ -9,6 +9,10 @@ use ulid::Ulid;
 
 const TRASH_DIR: &str = "trash";
 
+#[path = "recycle_bin_error.rs"]
+mod error;
+pub use error::TrashError;
+
 #[path = "recycle_bin_preview.rs"]
 mod preview;
 pub(crate) use preview::preview_payload;
@@ -70,7 +74,7 @@ pub fn markdown_like(path: &Path) -> bool {
         .is_some_and(|extension| matches!(extension.to_str(), Some("md" | "canvas" | "excalidraw")))
 }
 
-fn collect_markdown_paths(path: &Path) -> Result<Vec<PathBuf>, String> {
+fn collect_markdown_paths(path: &Path) -> Result<Vec<PathBuf>, TrashError> {
     if path.is_file() {
         return Ok(
             // Notes, and the sketch and canvas files the renderer holds open buffers of.
@@ -87,10 +91,8 @@ fn collect_markdown_paths(path: &Path) -> Result<Vec<PathBuf>, String> {
         return Ok(Vec::new());
     }
     let mut paths = Vec::new();
-    for entry in fs::read_dir(path).map_err(|error| error.to_string())? {
-        paths.extend(collect_markdown_paths(
-            &entry.map_err(|error| error.to_string())?.path(),
-        )?);
+    for entry in fs::read_dir(path)? {
+        paths.extend(collect_markdown_paths(&entry?.path())?);
     }
     Ok(paths)
 }
@@ -101,7 +103,7 @@ pub enum TrashScope {
     ExactFile,
 }
 
-pub fn preview_move_to_trash(vault: &Path, path: &Path) -> Result<TrashMovePreview, String> {
+pub fn preview_move_to_trash(vault: &Path, path: &Path) -> Result<TrashMovePreview, TrashError> {
     preview_move_to_trash_scoped(vault, path, TrashScope::Item)
 }
 
@@ -109,33 +111,32 @@ pub fn preview_move_to_trash_scoped(
     vault: &Path,
     path: &Path,
     scope: TrashScope,
-) -> Result<TrashMovePreview, String> {
-    let requested_path = path.canonicalize().map_err(|error| error.to_string())?;
-    let vault_path = vault.canonicalize().map_err(|error| error.to_string())?;
+) -> Result<TrashMovePreview, TrashError> {
+    let requested_path = path.canonicalize()?;
+    let vault_path = vault.canonicalize()?;
     if scope == TrashScope::ExactFile && !requested_path.is_file() {
-        return Err("Exact deletion requires a file".to_string());
+        return Err(TrashError::NotAFile);
     }
     let original_path = match scope {
         TrashScope::Item => resolve_item_root(&vault_path, &requested_path),
         TrashScope::ExactFile => requested_path,
     }
-    .canonicalize()
-    .map_err(|error| error.to_string())?;
+    .canonicalize()?;
     if !original_path.starts_with(&vault_path) {
-        return Err("Cannot trash a path outside the vault".to_string());
+        return Err(TrashError::OutsideVault);
     }
     // Every delete mode (system trash, archive, permanent) starts here, so the vault itself and
     // Amby's own service files are refused for all of them, as the archive always did (CORE-01).
     let relative = original_path
         .strip_prefix(&vault_path)
-        .map_err(|_| "Cannot trash a path outside the vault".to_string())?
+        .map_err(|_| TrashError::OutsideVault)?
         .to_string_lossy()
         .replace('\\', "/");
     if relative.is_empty() {
-        return Err("The vault itself cannot be deleted".to_string());
+        return Err(TrashError::VaultItself);
     }
     if amby_sync_core::engine::history::is_service_path(&relative) {
-        return Err("Service files cannot be deleted".to_string());
+        return Err(TrashError::ServiceFiles);
     }
     Ok(TrashMovePreview {
         deleted_paths: collect_markdown_paths(&original_path)?,
@@ -146,13 +147,9 @@ pub fn preview_move_to_trash_scoped(
 /// A permanent delete must never resolve a symlink to its target and remove
 /// that instead. Path guarding canonicalizes, so callers check the raw path the
 /// user selected before it is resolved.
-pub fn reject_symlink_for_permanent_delete(requested: &Path) -> Result<(), String> {
+pub fn reject_symlink_for_permanent_delete(requested: &Path) -> Result<(), TrashError> {
     match fs::symlink_metadata(requested) {
-        Ok(metadata) if metadata.file_type().is_symlink() => Err(
-            "Refusing to permanently delete a symbolic link: it would remove its target. \
-             Delete the link itself in the file manager."
-                .to_owned(),
-        ),
+        Ok(metadata) if metadata.file_type().is_symlink() => Err(TrashError::SymbolicLink),
         _ => Ok(()),
     }
 }
@@ -160,7 +157,7 @@ pub fn reject_symlink_for_permanent_delete(requested: &Path) -> Result<(), Strin
 /// Removes an item without keeping any copy. Bundles and their Markdown index
 /// entries are resolved exactly like a trash move so callers can report the
 /// same `deleted_paths`.
-pub fn delete_permanently(vault: &Path, path: &Path) -> Result<FsMutationResult, String> {
+pub fn delete_permanently(vault: &Path, path: &Path) -> Result<FsMutationResult, TrashError> {
     delete_permanently_scoped(vault, path, TrashScope::Item)
 }
 
@@ -168,7 +165,7 @@ pub fn delete_permanently_scoped(
     vault: &Path,
     path: &Path,
     scope: TrashScope,
-) -> Result<FsMutationResult, String> {
+) -> Result<FsMutationResult, TrashError> {
     let preview = preview_move_to_trash_scoped(vault, path, scope)?;
     let deleted_paths = preview
         .deleted_paths
@@ -177,12 +174,11 @@ pub fn delete_permanently_scoped(
         .collect();
     // `symlink_metadata` keeps a symlinked item from being followed: only the
     // link itself is removed, never its target.
-    let metadata =
-        fs::symlink_metadata(&preview.original_path).map_err(|error| error.to_string())?;
+    let metadata = fs::symlink_metadata(&preview.original_path)?;
     if metadata.is_dir() {
-        fs::remove_dir_all(&preview.original_path).map_err(|error| error.to_string())?;
+        fs::remove_dir_all(&preview.original_path)?;
     } else {
-        fs::remove_file(&preview.original_path).map_err(|error| error.to_string())?;
+        fs::remove_file(&preview.original_path)?;
     }
     Ok(FsMutationResult {
         tree_patch: None,
@@ -248,13 +244,13 @@ pub fn move_exact_to_trash(vault: &Path, path: &Path) -> std::io::Result<()> {
 }
 
 #[cfg(any(test, feature = "test-support"))]
-pub fn move_to_trash(vault: &Path, path: &Path) -> Result<FsMutationResult, String> {
+pub fn move_to_trash(vault: &Path, path: &Path) -> Result<FsMutationResult, TrashError> {
     let preview = preview_move_to_trash(vault, path)?;
     let original_path = preview.original_path;
-    let vault_path = vault.canonicalize().map_err(|error| error.to_string())?;
+    let vault_path = vault.canonicalize()?;
     let original_relative = original_path
         .strip_prefix(&vault_path)
-        .map_err(|_| "Cannot determine the vault-relative trash path".to_string())?
+        .map_err(|_| TrashError::NoRelativePath)?
         .to_string_lossy()
         .replace('\\', "/");
     let deleted_paths = preview
@@ -265,30 +261,27 @@ pub fn move_to_trash(vault: &Path, path: &Path) -> Result<FsMutationResult, Stri
     let id = Ulid::generate().to_string();
     let trash_root = root(vault);
     let container = trash_root.join(&id);
-    fs::create_dir_all(&container).map_err(|error| error.to_string())?;
+    fs::create_dir_all(&container)?;
     let name = original_path
         .file_name()
-        .ok_or("Trash target has no name")?
+        .ok_or(TrashError::NoName)?
         .to_string_lossy()
         .to_string();
     let payload = container.join(&name);
-    fs::rename(&original_path, &payload).map_err(|error| error.to_string())?;
+    fs::rename(&original_path, &payload)?;
     let entry = TrashEntry {
         id: id.clone(),
         original_path: original_relative,
-        deleted_at_ms: SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_err(|error| error.to_string())?
-            .as_millis() as u64,
+        deleted_at_ms: SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis() as u64,
         name,
     };
     if let Err(error) = frontmatter::atomic_write_bytes(
         &manifest_path(&trash_root, &id),
-        &serde_json::to_vec_pretty(&entry).map_err(|error| error.to_string())?,
+        &serde_json::to_vec_pretty(&entry)?,
     ) {
         let _ = fs::rename(&payload, &original_path);
         let _ = fs::remove_dir(&container);
-        return Err(error);
+        return Err(error.into());
     }
     Ok(FsMutationResult {
         tree_patch: None,
@@ -302,23 +295,17 @@ pub fn move_to_trash(vault: &Path, path: &Path) -> Result<FsMutationResult, Stri
     })
 }
 
-pub fn preview_restore(vault: &Path, id: &str) -> Result<TrashRestorePreview, String> {
-    id.parse::<Ulid>()
-        .map_err(|_| "Invalid trash identifier".to_string())?;
+pub fn preview_restore(vault: &Path, id: &str) -> Result<TrashRestorePreview, TrashError> {
+    id.parse::<Ulid>().map_err(|_| TrashError::InvalidId)?;
     let trash_root = root(vault);
     let manifest = manifest_path(&trash_root, id);
-    let entry: TrashEntry =
-        serde_json::from_slice(&fs::read(&manifest).map_err(|error| error.to_string())?)
-            .map_err(|error| error.to_string())?;
+    let entry: TrashEntry = serde_json::from_slice(&fs::read(&manifest)?)?;
     if entry.id != id {
-        return Err("Invalid trash manifest".to_string());
+        return Err(TrashError::InvalidManifest);
     }
     let destination = crate::paths::confine_rel(vault, &entry.original_path)?;
     if destination.exists() {
-        return Err(format!(
-            "Cannot restore because the original path is occupied: {}",
-            destination.display()
-        ));
+        return Err(TrashError::Occupied(destination));
     }
     // The manifest is plain JSON in the vault: its `name` must be one plain file name inside this
     // entry of the trash, never an absolute path or `..`, and nothing on the way may be a link
@@ -331,7 +318,7 @@ pub fn preview_restore(vault: &Path, id: &str) -> Result<TrashRestorePreview, St
         )
         && Path::new(&entry.name).components().count() == 1;
     if !name_is_plain {
-        return Err("Invalid trash manifest".to_string());
+        return Err(TrashError::InvalidManifest);
     }
     let payload =
         crate::paths::confine_rel_no_symlinks(vault, &format!(".amby/trash/{id}/{}", entry.name))?;
@@ -408,22 +395,31 @@ pub fn list(vault: &Path) -> Vec<TrashEntry> {
     entries
 }
 
-pub fn restore(vault: &Path, id: &str) -> Result<FsMutationResult, String> {
+pub fn restore(vault: &Path, id: &str) -> Result<FsMutationResult, TrashError> {
     if let Some(done) = finish_interrupted_restore(vault, id)? {
         return Ok(done);
     }
     let preview = preview_restore(vault, id)?;
+    move_back(vault, id, preview)
+}
+
+/// Moves a checked trash payload back to where it was.
+fn move_back(
+    vault: &Path,
+    id: &str,
+    preview: TrashRestorePreview,
+) -> Result<FsMutationResult, TrashError> {
     let trash_root = root(vault);
     let payload_root = preview.payload.clone();
     let destination_root = preview.destination.clone();
-    fs::create_dir_all(
-        preview
-            .destination
-            .parent()
-            .ok_or("Restore target has no parent")?,
-    )
-    .map_err(|error| error.to_string())?;
-    fs::rename(&preview.payload, &preview.destination).map_err(|error| error.to_string())?;
+    fs::create_dir_all(preview.destination.parent().ok_or(TrashError::NoParent)?)?;
+    // The name may have been taken since the check: the trash entry then stays as it is.
+    match crate::atomic_fs::rename_no_replace(&preview.payload, &preview.destination) {
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+            return Err(TrashError::Occupied(preview.destination));
+        }
+        renamed => renamed?,
+    }
     let primary_path = if preview.destination.is_dir() {
         preview
             .destination
@@ -449,8 +445,8 @@ pub fn restore(vault: &Path, id: &str) -> Result<FsMutationResult, String> {
             })
         })
         .collect();
-    fs::remove_file(preview.manifest).map_err(|error| error.to_string())?;
-    fs::remove_dir(trash_root.join(id)).map_err(|error| error.to_string())?;
+    fs::remove_file(preview.manifest)?;
+    fs::remove_dir(trash_root.join(id))?;
     Ok(FsMutationResult {
         tree_patch: None,
         also_touched: Vec::new(),
@@ -467,9 +463,11 @@ pub fn restore(vault: &Path, id: &str) -> Result<FsMutationResult, String> {
 /// manifest leaves a record whose payload is gone while the destination exists.
 /// Repeating the restore completes that cleanup instead of failing forever. It
 /// only drops the stale record, never any file.
-fn finish_interrupted_restore(vault: &Path, id: &str) -> Result<Option<FsMutationResult>, String> {
-    id.parse::<Ulid>()
-        .map_err(|_| "Invalid trash identifier".to_string())?;
+fn finish_interrupted_restore(
+    vault: &Path,
+    id: &str,
+) -> Result<Option<FsMutationResult>, TrashError> {
+    id.parse::<Ulid>().map_err(|_| TrashError::InvalidId)?;
     let trash_root = root(vault);
     let manifest = manifest_path(&trash_root, id);
     let Ok(bytes) = fs::read(&manifest) else {
@@ -494,9 +492,8 @@ fn finish_interrupted_restore(vault: &Path, id: &str) -> Result<Option<FsMutatio
     // be the restored one or a later, different file. Keep the record as
     // evidence under `restored/` instead of deleting it.
     let evidence_dir = trash_root.join("restored");
-    fs::create_dir_all(&evidence_dir).map_err(|error| error.to_string())?;
-    fs::rename(&manifest, evidence_dir.join(format!("{id}.json")))
-        .map_err(|error| error.to_string())?;
+    fs::create_dir_all(&evidence_dir)?;
+    fs::rename(&manifest, evidence_dir.join(format!("{id}.json")))?;
     let _ = fs::remove_dir(&payload_dir);
     Ok(Some(FsMutationResult {
         tree_patch: None,
@@ -510,21 +507,24 @@ fn finish_interrupted_restore(vault: &Path, id: &str) -> Result<Option<FsMutatio
     }))
 }
 
-pub fn purge(vault: &Path, id: &str) -> Result<(), String> {
-    id.parse::<Ulid>()
-        .map_err(|_| "Invalid trash identifier".to_string())?;
+pub fn purge(vault: &Path, id: &str) -> Result<(), TrashError> {
+    id.parse::<Ulid>().map_err(|_| TrashError::InvalidId)?;
     let trash_root = root(vault);
     let manifest = manifest_path(&trash_root, id);
     if !manifest.is_file() {
-        return Err("Trash entry not found".to_string());
+        return Err(TrashError::NotFound);
     }
-    fs::remove_file(manifest).map_err(|error| error.to_string())?;
+    fs::remove_file(manifest)?;
     let payload = trash_root.join(id);
     if payload.exists() {
-        fs::remove_dir_all(payload).map_err(|error| error.to_string())?;
+        fs::remove_dir_all(payload)?;
     }
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "recycle_bin_error_tests.rs"]
+mod error_tests;
 
 #[cfg(test)]
 mod tests {
@@ -779,6 +779,45 @@ mod tests {
             "original bytes"
         );
         assert_eq!(list(&vault).len(), 1);
+        fs::remove_dir_all(vault).unwrap();
+    }
+
+    /// A vault with one file in the trash, the check of its restore already passed.
+    fn checked_restore() -> (PathBuf, String, TrashRestorePreview) {
+        let vault = std::env::temp_dir().join(format!("amby-restore-taken-{}", Ulid::generate()));
+        fs::create_dir_all(&vault).unwrap();
+        let vault = vault.canonicalize().unwrap();
+        let id = Ulid::generate().to_string();
+        let container = root(&vault).join(&id);
+        fs::create_dir_all(&container).unwrap();
+        fs::write(container.join("Note.md"), "trashed").unwrap();
+        let entry = TrashEntry {
+            id: id.clone(),
+            original_path: "Note.md".to_owned(),
+            deleted_at_ms: 1,
+            name: "Note.md".to_owned(),
+        };
+        fs::write(
+            manifest_path(&root(&vault), &id),
+            serde_json::to_vec(&entry).unwrap(),
+        )
+        .unwrap();
+        let preview = preview_restore(&vault, &id).unwrap();
+        (vault, id, preview)
+    }
+
+    #[test]
+    fn a_name_taken_after_the_check_is_not_replaced_and_the_entry_stays() {
+        let (vault, id, preview) = checked_restore();
+        let note = vault.join("Note.md");
+        fs::write(&note, "new").unwrap();
+        let result = move_back(&vault, &id, preview);
+        assert_eq!(fs::read_to_string(&note).unwrap(), "new");
+        assert!(matches!(result, Err(TrashError::Occupied(_))));
+        assert_eq!(list(&vault).len(), 1);
+        fs::remove_file(&note).unwrap();
+        restore(&vault, &id).unwrap();
+        assert_eq!(fs::read_to_string(&note).unwrap(), "trashed");
         fs::remove_dir_all(vault).unwrap();
     }
 }

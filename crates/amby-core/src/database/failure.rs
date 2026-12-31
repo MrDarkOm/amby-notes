@@ -349,7 +349,9 @@ impl From<&crate::frontmatter::YamlBindingError> for FailureReason {
         use crate::frontmatter::YamlBindingErrorKind::*;
         match error.kind {
             UnsafeKey | ValueSerialize | MissingEnvelope | InconsistentBoundary
-            | NonMappingRoot | DuplicateKey | UnexpectedChange => FailureReason::Failed,
+            | NonMappingRoot | DuplicateKey | UnexpectedChange | KeyTaken | Identity | NotUtf8 => {
+                FailureReason::Failed
+            }
             UnsupportedValue | InvalidYaml | InvalidResultEnvelope | InvalidResultYaml => {
                 FailureReason::InvalidValue
             }
@@ -370,6 +372,25 @@ impl From<crate::frontmatter::YamlBindingError> for Refusal {
 impl From<std::io::Error> for Refusal {
     fn from(error: std::io::Error) -> Self {
         Self::io(error)
+    }
+}
+
+/// The path guards and the file helpers. Whatever they refuse is storage for a database operation.
+impl From<crate::file_error::FileError> for Refusal {
+    fn from(error: crate::file_error::FileError) -> Self {
+        Self::storage(error)
+    }
+}
+
+/// A file somebody else changed is a conflict; the rest is storage.
+impl From<crate::atomic_fs::ReplaceError> for Refusal {
+    fn from(error: crate::atomic_fs::ReplaceError) -> Self {
+        match error {
+            crate::atomic_fs::ReplaceError::Changed => {
+                Self::new(FailureReason::RevisionConflict, error.to_string())
+            }
+            crate::atomic_fs::ReplaceError::Failed(message) => Self::storage(message),
+        }
     }
 }
 
@@ -400,6 +421,21 @@ impl From<rusqlite::Error> for Refusal {
     }
 }
 
+/// The note index, or the opening of the vault, failed under a database operation.
+impl From<crate::index::IndexError> for Refusal {
+    fn from(error: crate::index::IndexError) -> Self {
+        use crate::index::IndexError::*;
+        match error {
+            Sqlite(error) => error.into(),
+            Io(error) => error.into(),
+            File(error) => error.into(),
+            NoteNotFound(_) => Self::new(FailureReason::NotFound, error.to_string()),
+            NoteChanged(sentence) => Self::new(FailureReason::RevisionConflict, sentence),
+            _ => StorageError::from(error).into(),
+        }
+    }
+}
+
 /// A sentence of a backend outside the database module (the index, a deletion). Only the code of
 /// the operating system and Amby's own fixed heads count, never a path or a name inside it.
 impl From<StorageError> for Refusal {
@@ -407,6 +443,7 @@ impl From<StorageError> for Refusal {
         let reason = match error.code {
             StorageErrorCode::RecoveryRequired => FailureReason::RecoveryRequired,
             StorageErrorCode::AlreadyExists => FailureReason::NameTaken,
+            StorageErrorCode::RevisionConflict => FailureReason::RevisionConflict,
             StorageErrorCode::NotFound
             | StorageErrorCode::PermissionDenied
             | StorageErrorCode::InvalidPath => FailureReason::Io,

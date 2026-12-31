@@ -56,6 +56,52 @@ fn request(filter: Option<DatabaseFilterNode>, page: DatabasePageRequest) -> Dat
 }
 
 #[test]
+fn aggregate_min_and_max_compare_numbers_numerically() {
+    let conn = connection();
+    property(
+        &conn,
+        "number",
+        &[
+            Some(serde_json::json!({ "type": "number", "decimal": "2" })),
+            Some(serde_json::json!({ "type": "number", "decimal": "10" })),
+            Some(serde_json::json!({ "type": "number", "decimal": "-5" })),
+        ],
+    );
+    let agg = |op: &str| {
+        aggregate_database(
+            &conn,
+            &DatabaseAggregateRequest {
+                expected_generation: 1,
+                database_id: "01J00000000000000000000000".to_owned(),
+                source: DatabaseQuerySource::Inline {
+                    spec: DatabaseQuerySpec {
+                        filter: None,
+                        sorts: Vec::new(),
+                    },
+                },
+                category: None,
+                measure: Some(DatabaseFieldRef::Property {
+                    property_id: "number".to_owned(),
+                }),
+                aggregation: op.to_owned(),
+                search: None,
+                limit: 10,
+                context_page_id: None,
+            },
+        )
+        .unwrap()
+        .groups[0]
+            .value
+            .clone()
+            .unwrap()
+    };
+    let min_val: f64 = agg("min").parse().unwrap();
+    let max_val: f64 = agg("max").parse().unwrap();
+    assert_eq!(min_val, -5.0, "min was {}", agg("min"));
+    assert_eq!(max_val, 10.0, "max was {}", agg("max"));
+}
+
+#[test]
 fn aggregate_count_is_calculated_before_pagination() {
     let conn = connection();
     let result = aggregate_database(

@@ -14,7 +14,5 @@ export const menuLabelClassName = "px-2 py-1.5 text-sm font-medium data-inset:pl
 
 export const menuSeparatorClassName = "bg-line -mx-1 my-1 h-px"
 
-export const menuShortcutClassName = "text-fg-muted ml-auto text-xs tracking-widest"
-
 export const menuSubTriggerClassName =
   "focus:bg-surface-hover focus:text-fg data-[state=open]:bg-surface-hover data-[state=open]:text-fg [&_svg:not([class*='text-'])]:text-fg-muted flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden select-none data-inset:pl-8 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"

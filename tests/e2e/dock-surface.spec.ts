@@ -4,11 +4,11 @@ import { openInLive, seedVault, test } from "./support"
 
 // The dock's open section and its panel are one surface with one outline, in every dock view.
 
-async function start(page: Page, theme: string) {
+async function start(page: Page, theme: string, prefs: Record<string, string> = {}) {
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.addInitScript(
     (prefs) => localStorage.setItem("amby:g:settings.json", JSON.stringify({ prefs })),
-    { theme, language: "en" },
+    { theme, language: "en", ...prefs },
   )
   await seedVault(page, VISUAL_BASELINE_NOTES)
   await openInLive(page, "Field notes")
@@ -55,6 +55,36 @@ const borderColour = (page: Page, selector: string, pseudo?: string) =>
     .first()
     .evaluate((element, pseudo) => getComputedStyle(element, pseudo).borderTopColor, pseudo ?? null)
 
+/** The widths of the lines around the left panel; the side by the strip has none. */
+const panelOutline = (page: Page) =>
+  panel(page)
+    .locator(".amby-panel-host")
+    .evaluate((element) => {
+      const style = getComputedStyle(element)
+      return [style.borderTopWidth, style.borderBottomWidth, style.borderLeftWidth]
+    })
+
+test("compact: a floating panel and a panel beside split notes have the strip's outline", async ({
+  page,
+}) => {
+  await start(page, "light", { density: "compact" })
+  await expect(page.locator("html")).toHaveAttribute("data-density", "compact")
+  await page.setViewportSize({ width: 800, height: 753 })
+  await expect(strip(page)).not.toHaveAttribute("data-dock-strip-joined")
+  await page.locator("[data-activity-button='files']").first().click()
+  await expect(strip(page)).toHaveAttribute("data-dock-strip-joined", "true")
+  expect(await panelOutline(page)).toEqual(["1px", "1px", "1px"])
+  await expectOneColour(page)
+
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.evaluate(() =>
+    document.querySelector(".amby-workspace-frame")!.setAttribute("data-split", "true"),
+  )
+  await expect(strip(page)).toHaveAttribute("data-dock-strip-joined", "true")
+  await expect.poll(() => panelOutline(page)).toEqual(["1px", "1px", "1px"])
+  await expectOneColour(page)
+})
+
 for (const theme of ["light", "dark"]) {
   test(`side panels and the joined strip take the note outline: ${theme}`, async ({ page }) => {
     await start(page, theme)
@@ -84,6 +114,42 @@ for (const theme of ["light", "dark"]) {
     // Over the panel: a floating panel stays while the pointer is on it.
     await page.mouse.move(150, 500)
     await expectOneColour(page)
+  })
+
+  test(`under native glass a floating panel does not show the page through: ${theme}`, async ({
+    page,
+  }) => {
+    await start(page, theme, { glassEffects: "true" })
+    // Set by the desktop window; the browser build has no window material.
+    await page.evaluate(() => {
+      document.documentElement.dataset.nativeGlass = "true"
+      document.documentElement.dataset.glassEffects = "true"
+    })
+    await page.setViewportSize({ width: 800, height: 753 })
+    for (const side of ["left", "right"]) {
+      const view = side === "left" ? "files" : "history"
+      await page.locator(`[data-activity-button='${view}']`).first().click()
+      const surface = page.locator(`.amby-panel-shell[data-panel-side='${side}'] .amby-panel-host`)
+      const style = await surface.first().evaluate((element) => {
+        const computed = getComputedStyle(element)
+        return {
+          background: computed.backgroundColor,
+          panel: computed.getPropertyValue("--color-panel-bg"),
+          filter:
+            computed.getPropertyValue("backdrop-filter") ||
+            computed.getPropertyValue("-webkit-backdrop-filter"),
+        }
+      })
+      expect(Number(/\/\s*([\d.]+)\)$/.exec(style.background)?.[1] ?? 1)).toBeGreaterThan(0.9)
+      expect(style.filter).toContain("blur")
+      const rail = page.locator(`[data-dock-strip='${side}']`).first()
+      await expect(rail).toHaveAttribute("data-dock-strip-joined", "true")
+      expect(
+        await rail.evaluate((element) =>
+          getComputedStyle(element).getPropertyValue("--color-panel-bg"),
+        ),
+      ).toBe(style.panel)
+    }
   })
 
   test(`the slide-out sheet is one surface with its strip: ${theme}`, async ({ page }) => {

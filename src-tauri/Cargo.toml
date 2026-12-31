@@ -23,10 +23,12 @@ tauri-build = { version = "2", features = [] }
 [features]
 # Explicit opt-in harness; no bridge or test startup in normal release builds.
 native-contract = []
+# Reads Android updates from AMBY_ANDROID_TEST_FEED (docs/update-system.md). Never in a published build.
+android-test-feed = []
 
 [dependencies]
 amby-core = { path = "../crates/amby-core" }
-tauri = { version = "2", features = ["macos-private-api", "protocol-asset", "devtools"] }
+tauri = { version = "2", features = ["macos-private-api", "protocol-asset", "devtools", "image-png"] }
 tauri-plugin-dialog = "2"
 tauri-plugin-updater = { version = "2", default-features = false, features = ["rustls-tls", "system-proxy"] }
 tauri-plugin-process = "2"
@@ -80,6 +82,12 @@ keyring = { version = "3", features = ["apple-native", "windows-native", "sync-s
 # instead (sync/secrets_android.rs, credentials.rs).
 [target.'cfg(target_os = "android")'.dependencies]
 android-native-keyring-store = "2.0.0"
+# Same versions as inside the store crate: only to remove a half-lost store it cannot see.
+jni = "0.21"
+ndk-context = "0.1"
+# reqwest's certificate verifier, set up in tls.rs; its Kotlin half is our copy under gen/android,
+# reviewed against the locked version (gen/android/app/rustls-platform-verifier/README.md).
+rustls-platform-verifier = "0.6"
 tauri-plugin-fs = "2"
 tempfile = "3"
 percent-encoding = "2"
@@ -88,11 +96,23 @@ keyring-core = "1"
 [target.'cfg(target_os = "macos")'.dependencies]
 security-framework = "3.7"
 objc2 = "0.6"
-objc2-app-kit = { version = "0.3", default-features = false, features = ["NSApplication", "NSImage"] }
-objc2-foundation = { version = "0.3", default-features = false, features = ["NSData", "NSError", "NSFileManager", "NSString", "NSURL"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["NSApplication", "NSImage", "NSWorkspace"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["NSBundle", "NSData", "NSError", "NSFileManager", "NSString", "NSURL"] }
+objc2-web-kit = { version = "0.3", default-features = false, features = ["WKPreferences", "WKWebViewConfiguration", "WKWebsiteDataStore"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 webview2-com = "0.39"
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_System_LibraryLoader",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
 windows-core = "0.62"
 
 [dev-dependencies]

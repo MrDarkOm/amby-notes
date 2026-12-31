@@ -15,12 +15,6 @@ import { useRecordReferences } from "./use-record-references"
 import { useRelationCandidates } from "./use-relation-candidates"
 import { isEnterKey } from "@/lib/keyboard"
 
-export interface RelationItem {
-  noteId: string
-  title: string
-  icon?: string | null
-}
-
 interface RelationPickerPopoverProps {
   open: boolean
   onOpenChange: (open: boolean) => void

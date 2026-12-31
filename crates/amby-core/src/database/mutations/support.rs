@@ -19,7 +19,7 @@ pub(crate) fn json_bytes(value: &serde_json::Value) -> Result<Vec<u8>, Refusal> 
     Ok(bytes)
 }
 
-pub(super) fn write_new(path: &Path, bytes: &[u8]) -> Result<(), Refusal> {
+pub(crate) fn write_new(path: &Path, bytes: &[u8]) -> Result<(), Refusal> {
     match frontmatter::atomic_write_bytes_new(path, bytes) {
         Ok(()) => Ok(()),
         Err(AtomicCreateError::AlreadyExists) => Err(Refusal::new(
@@ -201,7 +201,7 @@ pub(crate) fn resolve_note_path_for_id_optional_hinted(
                     }
                 }
                 Err(error) => {
-                    unreadable_entry.get_or_insert(error);
+                    unreadable_entry.get_or_insert(error.to_string());
                 }
             }
         }

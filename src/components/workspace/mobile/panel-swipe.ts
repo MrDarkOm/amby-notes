@@ -8,6 +8,18 @@ export function swipeSide(dx: number, dy: number): Side | null {
   return dx > 0 ? "left" : "right"
 }
 
+/**
+ * Selected text keeps the gesture: its handles are dragged sideways. A selected picture or block has no
+ * handles, and a photo stays selected after it is added, so it must not take the panels away.
+ */
+function textIsSelected(): boolean {
+  const selection = window.getSelection()
+  if (!selection || selection.isCollapsed) return false
+  const block = document.querySelector(".ProseMirror-selectednode")
+  if (block && selection.containsNode(block, true)) return false
+  return selection.toString() !== ""
+}
+
 // Velocity is signed towards the open position, in CSS pixels per millisecond.
 export function settleOpen(progress: number, velocity: number, wasOpen: boolean) {
   if (Math.abs(velocity) >= 0.45) return velocity > 0
@@ -66,7 +78,7 @@ export function usePanelSwipe(available: (side: Side) => boolean, onStart: () =>
     // Source wraps lines. Only reserve the gesture when CodeMirror really can pan.
     const source = event.target instanceof Element ? event.target.closest(".cm-scroller") : null
     if (source && source.scrollWidth > source.clientWidth + 1) return
-    if (!side && window.getSelection()?.isCollapsed === false) return
+    if (!side && textIsSelected()) return
     drag.current = {
       id: t.identifier,
       x: t.clientX,
@@ -94,7 +106,7 @@ export function usePanelSwipe(available: (side: Side) => boolean, onStart: () =>
       if (
         !direction ||
         direction === d.side ||
-        (!d.side && (!available(direction) || window.getSelection()?.isCollapsed === false))
+        (!d.side && (!available(direction) || textIsSelected()))
       )
         return cancel()
       progress.stop()

@@ -1,4 +1,5 @@
 use crate::lock_util::LockExt;
+use crate::storage_error::StorageError;
 use std::fs;
 use std::path::Path;
 
@@ -15,7 +16,7 @@ use tauri::Manager;
 pub async fn pick_asset_file(
     app: tauri::AppHandle,
     images_only: bool,
-) -> Result<Option<String>, String> {
+) -> Result<Option<String>, StorageError> {
     use tauri_plugin_dialog::DialogExt;
     use tokio::sync::oneshot;
 
@@ -32,9 +33,9 @@ pub async fn pick_asset_file(
     let result = rx.await.map_err(|e| e.to_string())?;
     #[cfg(target_os = "android")]
     if let Some(tauri_plugin_dialog::FilePath::Url(uri)) = &result {
-        return super::mobile_import::asset(app, uri.clone(), images_only, generation)
-            .await
-            .map(Some);
+        return Ok(Some(
+            super::mobile_import::asset(app, uri.clone(), images_only, generation).await?,
+        ));
     }
     // IPC-03: only a file the dialog gave out can be imported later.
     if let Some(Ok(real)) = result.clone().map(|p| p.into_path()) {
@@ -52,22 +53,27 @@ pub fn import_asset(
     grants: tauri::State<'_, crate::path_grants::PathGrants>,
     note_path: String,
     source_path: String,
-) -> Result<ImportedAsset, String> {
+) -> Result<ImportedAsset, StorageError> {
     let _mutation_guard = context.mutation_gate.lock_or_recover();
     let note = paths::guard(&context, &note_path)?;
     let vault = context.root()?;
     #[cfg(target_os = "android")]
     if source_path.starts_with(super::mobile_import::PREFIX) {
         let pick = grants.mobile.take(&source_path, context.generation()?)?;
-        return super::mobile_import::publish(pick, &vault, &note, &watcher_state);
+        return Ok(super::mobile_import::publish(
+            pick,
+            &vault,
+            &note,
+            &watcher_state,
+        )?);
     }
     let source = Path::new(&source_path);
     // IPC-03: the webview names the file, but only a file picked or dropped by the person is copied.
     if !grants.source_granted(source) {
-        return Err(crate::path_grants::ERR_PATH_NOT_GRANTED.to_string());
+        return Err(crate::path_grants::ERR_PATH_NOT_GRANTED.into());
     }
     if !source.is_file() {
-        return Err(format!("Source is not a file: {source_path}"));
+        return Err(format!("Source is not a file: {source_path}").into());
     }
     let meta = source
         .metadata()
@@ -77,12 +83,13 @@ pub fn import_asset(
             "Imported file ({} MB) exceeds maximum allowed limit ({} MB)",
             meta.len() / (1024 * 1024),
             MAX_ATTACHMENT_FILE_SIZE / (1024 * 1024)
-        ));
+        )
+        .into());
     }
 
     let dir = assets_dir_for(&vault, &note);
     let dir = paths::confine(&vault, &dir)?;
-    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    fs::create_dir_all(&dir).map_err(|error| StorageError::from_io(&error))?;
 
     let original_name = source
         .file_name()
@@ -116,11 +123,11 @@ pub fn import_asset(
             }
             Err(frontmatter::AtomicCreateError::Other(error)) => {
                 watcher_state.self_writes.cancel_prepared_write(&prepared);
-                return Err(error);
+                return Err(error.into());
             }
         }
     }
-    Err("Could not allocate a unique asset filename".to_string())
+    Err("Could not allocate a unique asset filename".into())
 }
 
 #[tauri::command]
@@ -131,26 +138,49 @@ pub fn import_asset_bytes(
     note_path: String,
     bytes: Vec<u8>,
     suggested_ext: String,
-) -> Result<ImportedAsset, String> {
+) -> Result<ImportedAsset, StorageError> {
+    import_asset_bytes_inner(&context, &watcher_state, &note_path, &bytes, &suggested_ext)
+}
+
+/// The body of `import_asset_bytes` without the Tauri state wrappers.
+pub(crate) fn import_asset_bytes_inner(
+    context: &VaultContext,
+    watcher_state: &WatcherState,
+    note_path: &str,
+    bytes: &[u8],
+    suggested_ext: &str,
+) -> Result<ImportedAsset, StorageError> {
     let _mutation_guard = context.mutation_gate.lock_or_recover();
+    import_asset_bytes_locked(context, watcher_state, note_path, bytes, suggested_ext)
+}
+
+/// Caller holds the vault mutation gate.
+pub(crate) fn import_asset_bytes_locked(
+    context: &VaultContext,
+    watcher_state: &WatcherState,
+    note_path: &str,
+    bytes: &[u8],
+    suggested_ext: &str,
+) -> Result<ImportedAsset, StorageError> {
     if bytes.len() > MAX_PASTED_BYTES {
         return Err(format!(
             "Pasted payload ({} MB) exceeds maximum allowed limit ({} MB)",
             bytes.len() / (1024 * 1024),
             MAX_PASTED_BYTES / (1024 * 1024)
-        ));
+        )
+        .into());
     }
-    let note = paths::guard(&context, &note_path)?;
+    let note = paths::guard(context, note_path)?;
     let vault = context.root()?;
     let dir = assets_dir_for(&vault, &note);
     let dir = paths::confine(&vault, &dir)?;
-    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    fs::create_dir_all(&dir).map_err(|error| StorageError::from_io(&error))?;
 
-    let sniffed = sniff_image_format(&bytes);
+    let sniffed = sniff_image_format(bytes);
     let raw_ext = if let Some(fmt) = sniffed {
         fmt
     } else {
-        &suggested_ext
+        suggested_ext
     };
     let ext = sanitize_ext(raw_ext);
     for _ in 0..1_000 {
@@ -159,8 +189,8 @@ pub fn import_asset_bytes(
         let dest = paths::confine(&vault, &dest)?;
         let prepared = watcher_state
             .self_writes
-            .prepare_write([(&dest, watcher::fingerprint_for_bytes(&bytes))]);
-        match frontmatter::atomic_write_bytes_new(&dest, &bytes) {
+            .prepare_write([(&dest, watcher::fingerprint_for_bytes(bytes))]);
+        match frontmatter::atomic_write_bytes_new(&dest, bytes) {
             Ok(()) => {
                 watcher_state.self_writes.confirm_prepared_write(&prepared);
                 return Ok(build_imported_asset(&vault, &note, dest, name));
@@ -171,11 +201,11 @@ pub fn import_asset_bytes(
             }
             Err(frontmatter::AtomicCreateError::Other(error)) => {
                 watcher_state.self_writes.cancel_prepared_write(&prepared);
-                return Err(error);
+                return Err(error.into());
             }
         }
     }
-    Err("Could not allocate a unique asset filename".to_string())
+    Err("Could not allocate a unique asset filename".into())
 }
 
 #[tauri::command]
@@ -183,9 +213,9 @@ pub fn import_asset_bytes(
 pub fn open_in_explorer(
     scope: tauri::State<paths::VaultScope>,
     path: String,
-) -> Result<(), String> {
+) -> Result<(), crate::external_error::ExternalError> {
     let path = paths::guard(&scope, &path)?;
-    crate::system_open::reveal_path(&path).map_err(|code| code.to_string())
+    Ok(crate::system_open::reveal_path(&path)?)
 }
 
 #[tauri::command]
@@ -194,7 +224,7 @@ pub async fn export_text_file(
     app: tauri::AppHandle,
     contents: String,
     default_name: String,
-) -> Result<Option<String>, String> {
+) -> Result<Option<String>, StorageError> {
     use tauri_plugin_dialog::DialogExt;
     use tokio::sync::oneshot;
 
@@ -215,7 +245,7 @@ pub async fn export_text_file(
 
 #[tauri::command]
 #[specta::specta]
-pub async fn import_text_file(app: tauri::AppHandle) -> Result<Option<String>, String> {
+pub async fn import_text_file(app: tauri::AppHandle) -> Result<Option<String>, StorageError> {
     use tauri_plugin_dialog::DialogExt;
     use tokio::sync::oneshot;
 
@@ -231,8 +261,9 @@ pub async fn import_text_file(app: tauri::AppHandle) -> Result<Option<String>, S
     };
     #[cfg(target_os = "android")]
     if let tauri_plugin_dialog::FilePath::Url(uri) = path {
-        return super::mobile_import::text(app, uri).await.map(Some);
+        return Ok(Some(super::mobile_import::text(app, uri).await?));
     }
-    let contents = fs::read_to_string(path.to_string()).map_err(|e| e.to_string())?;
+    let contents =
+        fs::read_to_string(path.to_string()).map_err(|error| StorageError::from_io(&error))?;
     Ok(Some(contents))
 }

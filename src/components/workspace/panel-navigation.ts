@@ -5,7 +5,7 @@ import type { PanelId } from "./panel-registry"
 /** A part of the interface that has no access to the layout opens a dock panel with this event. */
 export const OPEN_PANEL_REQUEST_EVENT = "amby:open-panel-request"
 
-export interface OpenPanelRequest {
+interface OpenPanelRequest {
   panelId: PanelId
 }
 

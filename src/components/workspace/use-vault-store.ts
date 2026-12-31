@@ -48,3 +48,8 @@ export const useVaultStore = create<VaultStore>((set) => ({
   setBackendGeneration: (backendGeneration) => set({ backendGeneration }),
   setVaults: (updater) => set((s) => ({ vaults: resolve(updater, s.vaults) })),
 }))
+
+/** True while the vault that is open is being left for another one: nothing in it can be edited. */
+export function isLeavingVault(state: { switching: boolean; vault: string | null }): boolean {
+  return state.switching && state.vault !== null
+}

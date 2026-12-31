@@ -1,3 +1,4 @@
+import { AnchoredPanel } from "@/components/ui/fitted-panel"
 import { IconButton } from "@/components/ui/icon-button"
 import { Button } from "@/components/ui/button"
 import type { RenameOutcome } from "../file-actions/rename-outcome"
@@ -198,7 +199,7 @@ export function PropertyHeaderMenu({
               <IconValue value={iconValue} fallback={PropertyTypeIcon} className="size-4" />
             </IconButton>
             {iconPickerOpen && onIconChange && (
-              <div className="absolute left-0 top-full z-dropdown mt-1">
+              <AnchoredPanel className="absolute z-dropdown">
                 <EmojiPickerPanel
                   triggerRef={iconTriggerRef}
                   onSelect={(next) => {
@@ -209,10 +210,9 @@ export function PropertyHeaderMenu({
                     void onIconChange("")
                     setIconPickerOpen(false)
                   }}
-                  clearLabel={t("tree.resetIcon")}
                   onClose={() => setIconPickerOpen(false)}
                 />
-              </div>
+              </AnchoredPanel>
             )}
           </div>
           <div className="flex h-9 min-w-0 flex-1 items-center rounded-lg border border-line bg-surface px-2.5 focus-within:ring-1 focus-within:ring-focus">

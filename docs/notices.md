@@ -63,6 +63,8 @@ Choosing the place, in order, the first that fits:
 2. A response to an action, and the person is still where they acted → **under the element**. If the action is long and
    finished after the person left, → the result goes to the **center log** (success) or to **"Требует решения"** (Needs a decision) (failure).
 3. It concerns an open note → **note card**; for `danger` and `decision` also a copy in the center.
+   This includes the answer to an action in the note: a refused deletion or move, or a picture or file that could
+   not be added. The folded card says its title for 6 seconds. The next attempt removes the old answer.
 4. Everything else → **notification center**.
 5. The person has nothing to do, and the data is not affected → not a notice, only `logger` with a code.
 
@@ -85,6 +87,7 @@ Choosing the place, in order, the first that fits:
   - "Внимание" (Attention) — `warning`;
   - "Ранее" (Earlier) — the log: `info` and `success` events, newest on top, in compact rows with a time and a link to the object; the last three are visible, "Показать все" (Show all) expands the rest in the same stack; "Очистить" (Clear) is there too.
   - Order from top to bottom: "Требует решения" (by severity), "Внимание", "Ранее". Section headings are small and quiet; an empty section is not shown.
+- **An available Android update** is one `warning` card in "Attention" with an "Open" button to the update settings; it is never a dialog or a toast, and nothing is downloaded without the person ([update system](update-system.md#android)).
 - **The counter** on the bell — the number of entries in "Требует решения" and "Внимание". The color is by the most
   severe level among them. The log does not change the counter: otherwise in a week it says "37", and people
   stop opening the bell.
@@ -245,7 +248,7 @@ confirmLabel, destructive })` from [confirm.ts](../src/lib/confirm.ts) returns `
   comes with a triangle.
 - One shared component draws the level (color, icon, role) for the card, the centre entry, the toast, and the line
   under an element.
-- **A calm look** for stack cards, toasts, and journal rows: a plain surface, a thin neutral border, a colored strip on the left, and a colored level icon. No color fill and no colored borders (note cards still keep a colored border for now). One primary button per card.
+- **A calm look** for stack cards, toasts, and journal rows: a plain surface, a thin neutral border, and a colored level icon. No color fill, no colored borders and no colored strip on a side (owner's decision, 2026-12-28) (note cards still keep a colored border for now). One primary button per card.
 - **A note name next to a verb** with gender or number goes with the word "note": «Заметка «Дневник» не сохранилась» (The note "Дневник" was not saved), not ««Дневник» не сохранилась»; a test enforces this.
 - For screen readers: `danger` — `role="alert"`, everything else — `role="status"`.
 - Only the confirmation window takes focus. Animations respect `prefers-reduced-motion`.

@@ -10,9 +10,16 @@ export const GraphTabView = React.lazy(() =>
 )
 // The rich-text/source editor pulls in Tiptap, CodeMirror, and emoji-mart.
 
+const loadDatabaseWorkspace = () => import("../database/database-workspace")
+
 export const DatabaseWorkspace = React.lazy(() =>
-  import("../database/database-workspace").then((m) => ({ default: m.DatabaseWorkspace })),
+  loadDatabaseWorkspace().then((m) => ({ default: m.DatabaseWorkspace })),
 )
+
+// eslint-disable-next-line react-refresh/only-export-components -- shares the loader of the lazy surface
+export const preloadDatabaseWorkspace = async (): Promise<void> => {
+  await loadDatabaseWorkspace()
+}
 
 export const WorkspaceMobileLayout = React.lazy(() =>
   import("../mobile/mobile-layout").then((m) => ({ default: m.WorkspaceMobileLayout })),

@@ -165,7 +165,7 @@ function suggestion(editor: Editor, kind: InlineSuggestKind) {
 }
 
 /** Writes the chosen note or tag over the typed trigger; the cursor ends up after it. */
-export function insertSuggestion(editor: Editor, range: Range, text: string) {
+function insertSuggestion(editor: Editor, range: Range, text: string) {
   const tr = editor.state.tr.insertText(text, range.from, range.to)
   editor.view.dispatch(tr.setMeta("uiEvent", "suggest").scrollIntoView())
   editor.view.focus()

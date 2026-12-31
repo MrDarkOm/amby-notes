@@ -6,6 +6,8 @@ import { NodeSelection, type Selection, TextSelection } from "@tiptap/pm/state"
 import * as React from "react"
 import { createPortal } from "react-dom"
 import { Link2Off } from "lucide-react"
+import { COMPOSITION_SETTLE_MS, endCompositionOnBlur } from "@/lib/composition"
+import { setFocusSuccessor } from "@/lib/focus-successor"
 import i18n from "@/lib/i18n"
 import { EditorContent, useEditor, type Editor } from "@tiptap/react"
 import type { AnyExtension, JSONContent } from "@tiptap/core"
@@ -18,6 +20,8 @@ import { moduleHost, useEditorExtensionsVersion } from "@/lib/modules/host"
 import { useNoteProviderOutlet } from "@/lib/modules/host/plugin-contributions"
 import { NotePageControls, type NotePagesSource } from "./note-page-controls"
 import { appendMissingHeadings, revealNotePageAt } from "./note-pages"
+import { editorTargets } from "@/lib/modules/host/editor-targets"
+import { captureTiptapTarget } from "./insert-target"
 import { buildExtensions } from "./extensions"
 import {
   applyRuntimePluginExtensions,
@@ -27,7 +31,7 @@ import {
   sameExtensionList,
   type AppliedRuntimeExtension,
 } from "./plugin-extensions"
-import { markdownToDoc } from "./markdown"
+import { getOrParseMarkdownDoc } from "./parsed-doc-cache"
 import { keptSource, sameDocument } from "./markdown-block-source"
 import { useEditorSerialization, useEditorSerializationLifecycle } from "./use-editor-serialization"
 import { clamp, type EditorHandle } from "./constants"
@@ -140,6 +144,7 @@ interface InlineUnlinkState {
 }
 
 interface SchemaRebuildRestore {
+  root: HTMLElement
   anchor: number
   head: number
   docSize: number
@@ -389,7 +394,7 @@ export function TiptapEditor({
   }>(() => ({
     revision: 0,
     extensions: classifiedPluginExtensions.schemaExtensions,
-    content: markdownToDoc(value),
+    content: getOrParseMarkdownDoc({ vaultPath, noteId, revision: null, markdown: value }),
   }))
 
   const extensions = React.useMemo(
@@ -579,6 +584,18 @@ export function TiptapEditor({
     [schemaState.revision],
   )
 
+  // Plugins put text at the cursor of the note editor used last (`api.editor`).
+  React.useEffect(() => {
+    if (!editor || !noteId) return
+    const port = editorTargets.register({ capture: () => captureTiptapTarget(editor, noteId) })
+    if (editor.isFocused) port.used()
+    editor.on("focus", port.used)
+    return () => {
+      editor.off("focus", port.used)
+      port.unregister()
+    }
+  }, [editor, noteId])
+
   const composingRef = React.useRef(false)
   const pendingSchemaExtensionsRef = React.useRef<AnyExtension[] | null>(null)
   const pendingRuntimeExtensionsRef = React.useRef<AnyExtension[] | null>(null)
@@ -593,7 +610,12 @@ export function TiptapEditor({
         setSchemaState((prev) => ({
           revision: prev.revision + 1,
           extensions: nextSchemaExtensions,
-          content: markdownToDoc(serialization.currentValue()),
+          content: getOrParseMarkdownDoc({
+            vaultPath,
+            noteId,
+            revision: null,
+            markdown: serialization.currentValue(),
+          }),
         }))
         return
       }
@@ -603,13 +625,15 @@ export function TiptapEditor({
       }
       pendingSchemaExtensionsRef.current = null
       // Flush pending debounced edits before rebuilding so unedited blocks stay byte-exact
-      // and no dirty text is lost across the new ProseMirror schema.
-      serialization.flush(editor)
+      // and no dirty text is lost across the new ProseMirror schema. Text that cannot be written
+      // would be lost by the rebuild: this editor then stays as it is.
+      if (!serialization.flush(editor)) return
       const latestMarkdown = serialization.currentValue()
       const scrollContainer = findEditorScrollContainer(editor.view.dom)
       const selection = editor.state.selection
       const isNodeSelection = selection instanceof NodeSelection
       pendingSchemaRestoreRef.current = {
+        root: editor.view.dom,
         anchor: selection.anchor,
         head: selection.head,
         docSize: editor.state.doc.content.size,
@@ -629,10 +653,15 @@ export function TiptapEditor({
       setSchemaState((prev) => ({
         revision: prev.revision + 1,
         extensions: nextSchemaExtensions,
-        content: markdownToDoc(latestMarkdown),
+        content: getOrParseMarkdownDoc({
+          vaultPath,
+          noteId,
+          revision: null,
+          markdown: latestMarkdown,
+        }),
       }))
     },
-    [editor, serialization],
+    [editor, serialization, vaultPath, noteId],
   )
 
   React.useEffect(() => {
@@ -702,11 +731,13 @@ export function TiptapEditor({
             nextRuntime,
           )
         }
-      }, 0)
+      }, COMPOSITION_SETTLE_MS)
     }
     dom.addEventListener("compositionstart", onCompositionStart)
     dom.addEventListener("compositionend", onCompositionEnd)
+    const stopBlurWatch = endCompositionOnBlur(dom)
     return () => {
+      stopBlurWatch()
       dom.removeEventListener("compositionstart", onCompositionStart)
       dom.removeEventListener("compositionend", onCompositionEnd)
       if (compositionFlushTimerRef.current !== null) {
@@ -722,6 +753,8 @@ export function TiptapEditor({
     const saved = pendingSchemaRestoreRef.current
     if (!saved || !editor || editor.isDestroyed) return
     pendingSchemaRestoreRef.current = null
+    // Settings, where plugins are switched, return the focus to the note they were opened from.
+    setFocusSuccessor(saved.root, editor.view.dom)
     const { doc } = editor.state
     let restored: Selection | null = null
     if (saved.isNodeSelection && saved.anchor < doc.content.size) {
@@ -963,12 +996,23 @@ export function TiptapEditor({
   // (history navigation, cross-pane edits) or a parent-driven content reset arrives.
   // Replace only the changed top-level blocks outside undo history so another pane's
   // edit never clobbers this pane's undo stack or cursor in untouched blocks.
+  const showText = React.useCallback(
+    (markdown: string) => {
+      if (!editor || editor.isDestroyed) return
+      setInlineUnlink(null)
+      applyExternalDoc(
+        editor,
+        editor.schema.nodeFromJSON(
+          getOrParseMarkdownDoc({ vaultPath, noteId, revision: null, markdown }),
+        ),
+      )
+    },
+    [editor, vaultPath, noteId],
+  )
   React.useEffect(() => {
     if (!editor || editor.isDestroyed) return
-    if (!serialization.acceptExternalValue(value)) return
-    setInlineUnlink(null)
-    applyExternalDoc(editor, editor.schema.nodeFromJSON(markdownToDoc(value)))
-  }, [value, editor, serialization])
+    if (serialization.acceptExternalValue(value)) showText(value)
+  }, [value, editor, serialization, showText])
 
   // A Source <-> Live transition remounts the editor. Restore the source
   // offset once, after parsing, without feeding a selection transaction back
@@ -1002,14 +1046,14 @@ export function TiptapEditor({
     editor.commands.setTextSelection(mapped)
   }, [editor, savedView, selection, value, viewSession])
 
-  useEditorSerializationLifecycle(editor, serialization)
+  useEditorSerializationLifecycle(editor, serialization, showText)
 
   React.useEffect(() => {
     if (!viewSession || !editor || editor.isDestroyed) return
     const mounted: NonNullable<EditorViewSession["mounted"]> = {
       flush: () => {
         if (editor.isDestroyed || editor.view.composing) return false
-        serialization.flush(editor)
+        if (!serialization.flush(editor)) return false
         // Legacy database blocks have their own debounced write in their NodeView.
         // That write has no workspace lifecycle participant.
         let legacyDatabase = false
@@ -1411,6 +1455,7 @@ export function TiptapEditor({
         <BubbleToolbar
           key={menu.linkRequest ?? 0}
           editor={editor}
+          noteId={noteId}
           left={menu.left}
           right={menu.right}
           top={menu.top}

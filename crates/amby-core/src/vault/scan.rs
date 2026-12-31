@@ -40,6 +40,13 @@ pub fn is_markdown(path: &Path) -> bool {
     path.extension().is_some_and(|ext| ext == "md")
 }
 
+/// `._<name>`, where macOS keeps the attributes of `<name>` on a disk that has none (exFAT, FAT,
+/// many network folders). It belongs to the system: never a note, a journal or a database file.
+pub fn is_companion_file(path: &Path) -> bool {
+    path.file_name()
+        .is_some_and(|name| name.to_string_lossy().starts_with("._"))
+}
+
 pub fn is_canvas(path: &Path) -> bool {
     path.extension().is_some_and(|ext| ext == "canvas")
 }
@@ -110,6 +117,26 @@ pub fn should_descend(entry: &DirEntry) -> bool {
     !is_reserved_directory(name.as_ref())
 }
 
+/// Whether a failed look at a path says that nothing is there. Any other failure (no access, a disk
+/// that does not answer) says nothing about the file: it must not be treated as deleted.
+pub fn says_gone(error: &std::io::Error) -> bool {
+    use std::io::ErrorKind::{NotADirectory, NotFound};
+    matches!(error.kind(), NotFound | NotADirectory)
+}
+
+/// Nobody can tell whether there is something at `path`.
+pub fn is_out_of_reach(path: &Path) -> bool {
+    fs::symlink_metadata(path).is_err_and(|error| !says_gone(&error))
+}
+
+/// The folder below the root of a walk that the walk could not enter, though it is there.
+pub fn closed_folder(error: &walkdir::Error) -> Option<&Path> {
+    let reason = error.io_error()?;
+    (error.depth() > 0 && !says_gone(reason))
+        .then(|| error.path())
+        .flatten()
+}
+
 pub struct FileStamp {
     /// Unix seconds retained for UI date compatibility.
     pub mtime: i64,
@@ -118,10 +145,8 @@ pub struct FileStamp {
     pub size: i64,
 }
 
-pub fn metadata_stamp(path: &Path) -> Result<FileStamp, String> {
-    fs::metadata(path)
-        .map(|meta| stamp_of(&meta))
-        .map_err(|e| e.to_string())
+pub fn metadata_stamp(path: &Path) -> std::io::Result<FileStamp> {
+    fs::metadata(path).map(|meta| stamp_of(&meta))
 }
 
 pub fn stamp_of(meta: &fs::Metadata) -> FileStamp {

@@ -175,3 +175,164 @@ fn the_layout_check_does_not_read_the_notes_of_the_vault() {
     assert_eq!(scan(&fixture.0).unwrap().pending_databases, 1);
     test_seam::DISCOVER_VAULT_CALLS.with(|calls| assert_eq!(calls.get(), 0));
 }
+
+/// The fixture of the database benchmarks (`scripts/generate-database-fixture.mjs`) must be what
+/// the app writes today: nothing for the layout conversion, and every value read from its note.
+/// A few rows are enough, so the script's writer is called directly (its CLI starts at 10,000).
+#[test]
+fn the_benchmark_fixture_has_the_current_layout_and_its_values_are_read() {
+    use crate::database::discovery::discover_databases;
+    use crate::database::projection::rebuild_database_projection;
+
+    let script =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts/generate-database-fixture.mjs");
+    // Rows 1 to 3; only the first one fills the nine "Text" properties.
+    for (properties, expected_values) in [(20, 20 + 11 + 11), (60, 60 + 51 + 51)] {
+        let root = std::env::temp_dir().join(format!("amby-db-fixture-{}", ulid::Ulid::generate()));
+        let output = std::process::Command::new("node")
+            .args(["--input-type=module", "-e"])
+            .arg(
+                "const [script, output, count] = process.argv.slice(1);\
+                 const { pathToFileURL } = await import('node:url');\
+                 const { writeDatabaseFixture } = await import(pathToFileURL(script));\
+                 await writeDatabaseFixture({ output, size: 3, propertyCount: Number(count) });",
+            )
+            .arg(&script)
+            .arg(&root)
+            .arg(properties.to_string())
+            .output()
+            .expect("node runs the fixture script");
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let root = Fixture(root.canonicalize().unwrap());
+
+        assert_eq!(scan(&root.0).unwrap().pending_databases, 0);
+        assert_eq!(discover_databases(&root.0).unwrap().len(), 1);
+        let manifest =
+            parse_manifest(&fs::read(root.0.join("Characters/Characters.json")).unwrap())
+                .unwrap()
+                .value;
+        assert_eq!(manifest.views.len(), 4);
+        assert!(!root.0.join("Characters/.ambd").exists());
+
+        let connection = crate::index::open_connection(&root.0).unwrap();
+        crate::index::sync_vault(&connection, &root.0).unwrap();
+        rebuild_database_projection(&connection, &root.0).unwrap();
+        let values: i64 = connection
+            .query_row("SELECT COUNT(*) FROM db_values", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(values, expected_values, "{properties} properties");
+    }
+}
+
+#[test]
+fn a_manifest_changed_at_the_write_is_kept_and_the_upgrade_can_run_again() {
+    let fixture = Fixture::new();
+    let vault = fixture.0.clone();
+    let path = vault.join("Db/Db.json");
+    let mut changed: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    changed["name"] = json!("Renamed meanwhile");
+    let changed = serde_json::to_vec(&changed).unwrap();
+    let (target, bytes) = (path.clone(), changed.clone());
+    crate::atomic_fs::before_replacing(&path, move || fs::write(target, bytes).unwrap());
+    let result = upgrade(&vault);
+    assert_eq!(fs::read(&path).unwrap(), changed);
+    assert!(result.is_err());
+    assert!(!vault
+        .join("Db/assets/01J00000000000000000000002/a.png")
+        .exists());
+    assert_eq!(upgrade(&vault).unwrap().pending_databases, 0);
+    let manifest = parse_manifest(&fs::read(&path).unwrap()).unwrap().value;
+    assert_eq!(manifest.name, "Renamed meanwhile");
+}
+
+#[test]
+fn the_manifest_is_written_under_the_text_lock() {
+    let fixture = Fixture::new();
+    let path = fixture.0.join("Db/Db.json");
+    let free = std::rc::Rc::new(std::cell::Cell::new(None));
+    let (seen, vault) = (free.clone(), fixture.0.clone());
+    crate::atomic_fs::before_replacing(&path, move || {
+        seen.set(Some(
+            crate::paths::try_lock_text_write(&vault).unwrap().is_some(),
+        ));
+    });
+    upgrade(&fixture.0).unwrap();
+    assert_eq!(free.get(), Some(false));
+}
+
+/// A conversion that published the new manifest and stopped: its journal is still in progress.
+fn interrupted(fixture: &Fixture) -> (Plan, PathBuf) {
+    let plan = plan(&fixture.0, &fixture.0.join("Db")).unwrap();
+    let directory = fixture.0.join(JOURNALS).join("test");
+    fs::create_dir_all(&directory).unwrap();
+    for (index, bytes) in plan.originals.iter().enumerate() {
+        let source = bytes.clone().unwrap_or_else(|| {
+            fs::read(fixture.0.join(&plan.journal.files[index].source)).unwrap()
+        });
+        fs::write(directory.join(format!("{index}.backup")), source).unwrap();
+    }
+    save_journal(&directory, &plan.journal).unwrap();
+    fs::write(fixture.0.join("Db/Db.json"), &plan.updated).unwrap();
+    (plan, directory)
+}
+
+type Seen = std::rc::Rc<std::cell::Cell<Option<bool>>>;
+
+/// Records in `seen` whether the text lock was free when `path` was about to be replaced.
+fn watch_lock(vault: PathBuf, path: &Path, seen: Seen) {
+    crate::atomic_fs::before_replacing(path, move || {
+        seen.set(Some(
+            crate::paths::try_lock_text_write(&vault).unwrap().is_some(),
+        ));
+    });
+}
+
+#[test]
+fn an_interrupted_conversion_is_rolled_back_under_the_text_lock() {
+    let fixture = Fixture::new();
+    interrupted(&fixture);
+    let seen = Seen::default();
+    watch_lock(
+        fixture.0.clone(),
+        &fixture.0.join("Db/Db.json"),
+        seen.clone(),
+    );
+    upgrade(&fixture.0).unwrap();
+    assert_eq!(seen.get(), Some(false));
+}
+
+#[test]
+fn a_failed_conversion_is_rolled_back_under_the_text_lock() {
+    let fixture = Fixture::new();
+    let path = fixture.0.join("Db/Db.json");
+    let original = fs::read(&path).unwrap();
+    let template = fixture
+        .0
+        .join("Db/.ambd/templates/01J00000000000000000000001.json");
+    let seen = Seen::default();
+    let (vault, target, rearmed) = (fixture.0.clone(), path.clone(), seen.clone());
+    crate::atomic_fs::before_replacing(&path, move || {
+        // The conversion fails after the manifest, and its rollback writes the manifest again.
+        fs::remove_file(template).unwrap();
+        watch_lock(vault, &target, rearmed);
+    });
+    assert!(upgrade(&fixture.0).is_err());
+    assert_eq!(seen.get(), Some(false));
+    assert_eq!(fs::read(&path).unwrap(), original);
+}
+
+#[test]
+fn a_manifest_changed_during_a_rollback_is_kept() {
+    let fixture = Fixture::new();
+    let (mut plan, directory) = interrupted(&fixture);
+    let path = fixture.0.join("Db/Db.json");
+    let target = path.clone();
+    crate::atomic_fs::before_replacing(&path, move || fs::write(target, b"outside").unwrap());
+    let result = rollback(&fixture.0, &directory, &mut plan.journal);
+    assert_eq!(fs::read(&path).unwrap(), b"outside");
+    assert!(result.is_err());
+}

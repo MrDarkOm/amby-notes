@@ -241,13 +241,20 @@ impl Edit {
             history::snapshot_before_write(root, &self.path, self.after.as_bytes(), reason)
                 .map_err(|_| "historyFailed")?
                 .ok_or("revisionConflict")?;
-        atomic_fs::atomic_write_bytes_checked(&self.path, self.after.as_bytes(), || {
-            unchanged().map_err(str::to_owned)
-        })
-        .map_err(|error| match error.as_str() {
-            "revisionConflict" => "revisionConflict",
-            "accessDenied" => "accessDenied",
-            _ => "unavailable",
+        atomic_fs::replace_checked(
+            Some(root),
+            &self.path,
+            Some(before.as_bytes()),
+            self.after.as_bytes(),
+            || check_path().map_err(crate::file_error::FileError::failed),
+        )
+        .map_err(|error| match error {
+            atomic_fs::ReplaceError::Changed => "revisionConflict",
+            atomic_fs::ReplaceError::Failed(error) => match error.message.as_str() {
+                "revisionConflict" => "revisionConflict",
+                "accessDenied" => "accessDenied",
+                _ => "unavailable",
+            },
         })?;
         Ok(Some(snapshot))
     }
@@ -276,7 +283,7 @@ fn edit_path(root: &Path, relative: &str, scope: Option<&Path>) -> Result<PathBu
         if name.starts_with('.')
             || is_service_directory(&name.to_ascii_lowercase())
             || name.eq_ignore_ascii_case("metadata.md")
-            || crate::bundle::validate_item_name("note", name) != Ok(name)
+            || crate::bundle::validate_item_name("note", name).ok() != Some(name)
         {
             return Err("accessDenied");
         }

@@ -30,6 +30,13 @@ describe("mobile chrome clearance", () => {
     }
   })
 
+  it("keeps system bar clearance when the header is hidden and below search", () => {
+    expect(rules('.amby-mobile-content[data-keyboard="compact"]').join("")).toContain(
+      "--amby-mobile-chrome-top: var(--amby-safe-top)",
+    )
+    expect(rules(".amby-mobile-search").join("")).toContain("var(--amby-safe-bottom)")
+  })
+
   it("defines the clearance as variables on the container", () => {
     const all = rules(".amby-mobile-content").join("\n")
     expect(all).toContain("--amby-mobile-chrome-top:")

@@ -260,7 +260,7 @@ fn undo_paths(
     watcher_state
         .self_writes
         .mark_write(prepared.iter().map(|restore| restore.path.clone()));
-    if let Err(error) = core_undo::write_previous(&prepared) {
+    if let Err(error) = core_undo::write_previous(vault, &prepared) {
         watcher_state
             .self_writes
             .cancel_prepared_write(&prepared_moves);
@@ -277,7 +277,7 @@ fn undo_paths(
             watcher_state
                 .self_writes
                 .cancel_prepared_write(&prepared_moves);
-            core_undo::write_current(&prepared);
+            core_undo::write_current(vault, &prepared);
             return Err(StorageError::from(format!("Undo failed: {error}")));
         }
     };
@@ -287,7 +287,7 @@ fn undo_paths(
         .iter()
         .map(|restore| core_undo::path_after_undo(&moved, &restore.path))
         .collect::<Vec<PathBuf>>();
-    Ok(finish_path_mutation(
+    finish_path_mutation(
         db,
         runtime,
         watcher_state,
@@ -296,7 +296,7 @@ fn undo_paths(
         result,
         restored,
         "undo",
-    )?)
+    )
 }
 
 fn undo_merge(
@@ -333,7 +333,7 @@ fn undo_merge(
         )
     }));
     let prepared_writes = watcher_state.self_writes.prepare_write(writes);
-    if let Err(error) = core_undo::write_previous(&prepared) {
+    if let Err(error) = core_undo::write_previous(vault, &prepared) {
         watcher_state
             .self_writes
             .cancel_prepared_write(&prepared_writes);
@@ -343,7 +343,7 @@ fn undo_merge(
         watcher_state
             .self_writes
             .cancel_prepared_write(&prepared_writes);
-        core_undo::write_current(&prepared);
+        core_undo::write_current(vault, &prepared);
         return Err(StorageError::from(format!("Undo failed: {error}")));
     }
     watcher_state
@@ -453,7 +453,7 @@ fn undo_archive(
         watcher_state
             .self_writes
             .cancel_prepared_write(&prepared_writes);
-        return Err(StorageError::from(error));
+        return Err(StorageError::from(error.to_string()));
     }
     watcher_state
         .self_writes

@@ -32,6 +32,8 @@ pub const WORKSPACES_FILE: &str = "workspaces.json";
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Kind {
     Folder,
+    #[cfg(any(test, target_os = "android"))]
+    EmptyFolder,
     Source,
 }
 
@@ -46,6 +48,8 @@ impl Grant {
     fn expired(&self, now: Instant) -> bool {
         let ttl = match self.kind {
             Kind::Folder => FOLDER_TTL,
+            #[cfg(any(test, target_os = "android"))]
+            Kind::EmptyFolder => FOLDER_TTL,
             Kind::Source => SOURCE_TTL,
         };
         now.saturating_duration_since(self.issued) > ttl
@@ -92,13 +96,26 @@ impl PathGrants {
         self.grant(Kind::Folder, [path], Instant::now());
     }
 
+    /// Android may wait for a save confirmation between selection and activation.
+    #[cfg(any(test, target_os = "android"))]
+    pub fn grant_empty_folder(&self, path: &Path) {
+        self.grant(Kind::EmptyFolder, [path], Instant::now());
+    }
+
     /// Files or folders the system dialog returned or the person dropped on a window.
     pub fn grant_sources<P: AsRef<Path>>(&self, paths: impl IntoIterator<Item = P>) {
         self.grant(Kind::Source, paths, Instant::now());
     }
 
     pub fn folder_granted(&self, path: &Path) -> bool {
-        self.trusts_everything() || self.granted(Kind::Folder, path, Instant::now())
+        let now = Instant::now();
+        #[cfg(any(test, target_os = "android"))]
+        if self.granted(Kind::EmptyFolder, path, now) {
+            return path
+                .read_dir()
+                .is_ok_and(|mut entries| entries.next().is_none());
+        }
+        self.trusts_everything() || self.granted(Kind::Folder, path, now)
     }
 
     pub fn source_granted(&self, path: &Path) -> bool {

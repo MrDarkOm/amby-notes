@@ -45,25 +45,19 @@ async function record(page: Page, selector: string) {
 const spread = (values: number[]) => Math.max(...values) - Math.min(...values)
 
 test.describe("mobile motion", () => {
-  test("the create sheet slides up on open and away on close", async ({ page }) => {
+  test("the create pills rise on open and sink away on close", async ({ page }) => {
     await seedVault(page, NOTES)
-    const stop = await record(page, ".amby-mobile-sheet")
+    const stop = await record(page, ".amby-mobile-float")
     await page.locator("[data-mobile-action='create']").tap()
     await expect(page.getByRole("dialog")).toBeVisible()
     await page.waitForTimeout(500)
-    // The sheet has no close button: tapping the backdrop above it dismisses it.
-    await page.locator(".amby-mobile-sheet-backdrop").tap({ position: { x: 20, y: 20 } })
+    await page.locator(".amby-mobile-float").tap({ position: { x: 20, y: 200 } })
     await expect(page.getByRole("dialog")).toHaveCount(0)
     const frames = await stop()
 
+    // They start a little below their place and leave the same way.
     const present = frames.filter((f) => f.present)
-    const settled = present[Math.floor(present.length / 2)]?.top ?? 0
-    // On the way in the sheet starts well below its resting place, and several frames are between.
-    expect(Math.max(...present.map((f) => f.top)) - settled).toBeGreaterThan(40)
-    const between = present.filter((f) => f.top > settled + 4 && f.top < settled + 200)
-    expect(between.length).toBeGreaterThan(0)
-    // It is still in the document, moving, after the close until the exit has finished.
-    expect(spread(present.map((f) => f.top))).toBeGreaterThan(100)
+    expect(spread(present.map((f) => f.top))).toBeGreaterThan(8)
   })
 
   test("the search screen fades in and out", async ({ page }) => {

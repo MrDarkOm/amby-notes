@@ -64,7 +64,7 @@ test("scroll and caret survive a tab switch, a panel and a relaunch", async ({ p
 
   // A side panel opened and closed again changes nothing.
   await page.locator('[data-mobile-action="menu"]').tap()
-  await page.locator('[data-open-side="left"]').tap()
+  await page.locator('[data-mobile-action="open-left"]').tap()
   await expect(page.locator('[data-mobile-panel="left"]')).toBeVisible()
   await page.keyboard.press("Escape")
   await expect(page.locator('[data-mobile-panel="left"]')).toHaveCount(0)
@@ -89,7 +89,7 @@ test("scroll and caret survive a tab switch, a panel and a relaunch", async ({ p
   const islands = page.locator("[data-mobile-bottom-islands]")
   await expect(islands).toHaveAttribute("data-hidden", "false")
   await page.locator('[data-mobile-action="menu"]').tap()
-  await expect(page.locator('[data-open-side="left"]')).toBeVisible()
+  await expect(page.locator('[data-mobile-action="open-left"]')).toBeVisible()
 })
 
 test("rotating the phone keeps the same share of the note in view", async ({ page }) => {

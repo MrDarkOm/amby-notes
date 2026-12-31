@@ -304,7 +304,37 @@ fn sv_d55_a_failing_listing_is_not_a_missing_vault_while_the_folder_is_there(_b:
     );
 }
 
+fn a_renamed_file_with_access_denied_does_not_delete_the_old_path(_b: EngineBuilder) {
+    let w = pair_with_a(Engine::boxed);
+    w.save(0, "Old/secret.md", "keep me");
+    w.pass(0);
+    assert!(w.server_files().contains_key("Old/secret.md"));
+    w.dev(0).fs.user_rename("Old/secret.md", "New/secret.md");
+    w.dev(0).fs.set_access_denied("New/secret.md", true);
+    w.pass(0);
+    assert!(
+        w.server_files().contains_key("Old/secret.md"),
+        "a renamed file that cannot be read must not delete the old path on the server"
+    );
+}
+
+fn a_renamed_file_exceeding_max_file_bytes_does_not_delete_the_old_path(_b: EngineBuilder) {
+    let w = pair_with_a(Engine::boxed);
+    w.save(0, "Old/big.md", &text_of(2_000));
+    w.pass(0);
+    assert!(w.server_files().contains_key("Old/big.md"));
+    *w.dev(0).config_tweak.borrow_mut() = Some(Box::new(|c| c.max_file_bytes = 1_000));
+    w.dev(0).fs.user_rename("Old/big.md", "New/big.md");
+    w.pass(0);
+    assert!(
+        w.server_files().contains_key("Old/big.md"),
+        "a renamed file exceeding max_file_bytes must not delete the old path on the server"
+    );
+}
+
 real_only!(
+    a_renamed_file_with_access_denied_does_not_delete_the_old_path,
+    a_renamed_file_exceeding_max_file_bytes_does_not_delete_the_old_path,
     sv_d55_a_failing_listing_is_not_a_missing_vault_while_the_folder_is_there,
     sv_d13_a_folder_of_equal_files_moves_as_a_folder_whatever_else_is_in_the_vault,
     sv_d13_a_folder_with_a_file_that_stays_is_not_a_moved_folder,

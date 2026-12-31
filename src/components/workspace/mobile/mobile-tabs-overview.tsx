@@ -1,7 +1,7 @@
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
-import { ChevronDown, Copy, FileText, Plus, X } from "lucide-react"
+import { Check, ChevronDown, Copy, FileText, Plus, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { mobileTransition } from "@/lib/motion-config"
 import { isEnterKey } from "@/lib/keyboard"
@@ -117,39 +117,42 @@ export function MobileTabsOverview({
         )}
       </div>
 
-      <div className="amby-mobile-tgrid-bar">
+      <div className="amby-mobile-bottom-wrap">
+        <nav className="amby-mobile-unified-island" aria-label={t("tabs.tabList")}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="amby-mobile-unified-btn"
+            data-mobile-action="tgrid-done"
+            aria-label={t("common.done")}
+            onClick={onDone}
+          >
+            <Check className="size-5" />
+          </Button>
+          <span className="amby-mobile-island-divider" aria-hidden="true" />
+          <Button
+            variant="custom"
+            type="button"
+            className="amby-mobile-tgrid-count-btn"
+            data-mobile-action="tgrid-menu"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((prev) => !prev)}
+          >
+            <span>{countLabel}</span>
+            <ChevronDown className="size-4" aria-hidden="true" />
+          </Button>
+        </nav>
         <Button
           type="button"
           variant="ghost"
           size="icon"
-          className="amby-mobile-touch-btn amby-mobile-round-btn"
+          className="amby-mobile-create-btn"
           data-mobile-action="tgrid-new-tab"
           aria-label={t("tabs.newTab")}
           onClick={onNewTab}
         >
-          <Plus className="size-5" />
-        </Button>
-
-        <Button
-          variant="custom"
-          type="button"
-          className="amby-mobile-tgrid-count-btn"
-          data-mobile-action="tgrid-menu"
-          aria-expanded={menuOpen}
-          onClick={() => setMenuOpen((prev) => !prev)}
-        >
-          <span>{countLabel}</span>
-          <ChevronDown className="size-4" aria-hidden="true" />
-        </Button>
-
-        <Button
-          variant="custom"
-          type="button"
-          className="amby-mobile-tgrid-done-btn"
-          data-mobile-action="tgrid-done"
-          onClick={onDone}
-        >
-          {t("common.done")}
+          <Plus className="size-6" />
         </Button>
       </div>
 

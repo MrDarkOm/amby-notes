@@ -1,0 +1,64 @@
+--- a/CertificateVerifier.kt
++++ b/CertificateVerifier.kt
+@@ -1,3 +1,14 @@
++// Copy of the Android component 0.2.0 of rustls-platform-verifier: tag v/0.7.1, commit
++// 252e25161a91af476cbea620e29d277592d27ec7,
++// android/rustls-platform-verifier/src/main/java/org/rustls/platformverifier/CertificateVerifier.kt.
++// Copyright (c) 2022 1Password. MIT OR Apache-2.0, texts in app/rustls-platform-verifier/.
++//
++// Our change (rustls/rustls-platform-verifier#221), marked "Amby:" below: the revocation options,
++// the waiting for the revocation lookup and the meaning of a failed check come from Revocation.kt.
++// Upstream closed the issue with 0.2.0, which still refuses a valid certificate whose CRL cannot be
++// fetched. Drop this copy when upstream fixes that and bounds the lookup. Every difference is
++// recorded in app/rustls-platform-verifier/upstream.patch.
++
+ package org.rustls.platformverifier
+ 
+ import android.annotation.SuppressLint
+@@ -12,7 +23,6 @@
+ import java.security.MessageDigest
+ import java.security.PublicKey
+ import java.security.cert.CertPathValidator
+-import java.security.cert.CertPathValidatorException
+ import java.security.cert.CertificateException
+ import java.security.cert.CertificateExpiredException
+ import java.security.cert.CertificateFactory
+@@ -22,7 +32,6 @@
+ import java.security.cert.PKIXRevocationChecker
+ import java.security.cert.X509Certificate
+ import java.util.Date
+-import java.util.EnumSet
+ import javax.net.ssl.TrustManagerFactory
+ import javax.net.ssl.X509TrustManager
+ import javax.security.auth.x500.X500Principal
+@@ -328,10 +337,8 @@
+             val validator = CertPathValidator.getInstance("PKIX")
+             val revocationChecker = validator.revocationChecker as PKIXRevocationChecker
+ 
+-            revocationChecker.options = EnumSet.of(
+-                PKIXRevocationChecker.Option.SOFT_FAIL,
+-                PKIXRevocationChecker.Option.ONLY_END_ENTITY,
+-            )
++            // Amby: CRL alone for a certificate without an OCSP address (Revocation.kt).
++            revocationChecker.options = Revocation.options(endEntity, ocspResponse)
+ 
+             // Use the OCSP data `rustls` provided, if present.
+             // Its expected that the server only sends revocation data for its own leaf certificate.
+@@ -354,10 +361,13 @@
+             parameters.isRevocationEnabled = false
+ 
+             // Validate the revocation status of the end entity certificate.
+-            try {
+-                validator.validate(certFactory.generateCertPath(validChain), parameters)
+-            } catch (e: CertPathValidatorException) {
+-                return VerificationResult(StatusCode.Revoked, e.toString())
++            // Amby: the lookup is bounded, and only a known revocation is Revoked; any other failure
++            // still refuses (Revocation.kt).
++            val path = certFactory.generateCertPath(validChain)
++            val failure = Revocation.validate(path, parameters, ocspResponse)
++            if (failure != null) {
++                val status = if (Revocation.isRevoked(failure)) StatusCode.Revoked else StatusCode.UnknownCert
++                return VerificationResult(status, failure.toString())
+             }
+         } else {
+             // This is allowed to be skipped since revocation checking is best-effort.

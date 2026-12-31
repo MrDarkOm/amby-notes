@@ -9,12 +9,19 @@
 // Elsewhere the commands only refuse, so much of what they describe is never used.
 #![cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
 
+use std::net::IpAddr;
 use std::time::{Duration, Instant};
 
 use tauri::Url;
+use url::Host;
 
-use crate::commands::external::{parse_web_address, ERR_ADDRESS_NOT_ALLOWED};
 use crate::page_info::{is_local_name, is_public_ip};
+
+pub const ERR_ADDRESS_NOT_ALLOWED: &str = "AddressNotAllowed";
+
+/// Real web pages (OAuth/SSO redirects, search queries) routinely exceed 2048 bytes, so web-tab
+/// navigation uses a wider ceiling than bookmark/external-open links while still bounding memory.
+const MAX_ADDRESS_LEN: usize = 65_536;
 
 /// The prototype exists in development builds on macOS and Windows only.
 pub const ENABLED: bool = cfg!(all(
@@ -46,17 +53,30 @@ fn test_allowance(_url: &Url) -> bool {
 /// A name that only resolves to a private address is not caught here (the engine resolves names on
 /// its own); such a page still has no bridge into the application.
 pub fn allowed_address(address: &str) -> Result<String, &'static str> {
-    let normalized = parse_web_address(address)?;
-    let url = Url::parse(&normalized).map_err(|_| ERR_ADDRESS_NOT_ALLOWED)?;
+    let address = address.trim();
+    if address.is_empty()
+        || address.len() > MAX_ADDRESS_LEN
+        || address.chars().any(|c| c.is_control() || c.is_whitespace())
+    {
+        return Err(ERR_ADDRESS_NOT_ALLOWED);
+    }
+    let url = Url::parse(address).map_err(|_| ERR_ADDRESS_NOT_ALLOWED)?;
+    if !matches!(url.scheme(), "http" | "https")
+        || !url.username().is_empty()
+        || url.password().is_some()
+    {
+        return Err(ERR_ADDRESS_NOT_ALLOWED);
+    }
+    let normalized: String = url.clone().into();
     if test_allowance(&url) {
         return Ok(normalized);
     }
-    let host = url.host_str().ok_or(ERR_ADDRESS_NOT_ALLOWED)?;
-    let literal = host.trim_start_matches('[').trim_end_matches(']');
-    let public = match literal.parse() {
-        Ok(ip) => is_public_ip(ip),
+    let public = match url.host() {
+        Some(Host::Ipv4(ip)) => is_public_ip(IpAddr::V4(ip)),
+        Some(Host::Ipv6(ip)) => is_public_ip(IpAddr::V6(ip)),
         // Covers `localhost`, `*.localhost` (Tauri's own origins on Windows) and LAN names.
-        Err(_) => !is_local_name(host),
+        Some(Host::Domain(host)) if !host.is_empty() => !is_local_name(host),
+        _ => false,
     };
     if public {
         Ok(normalized)
@@ -70,8 +90,8 @@ pub fn allowed_navigation(address: &str) -> bool {
     matches!(address, "about:blank" | "about:srcdoc") || allowed_address(address).is_ok()
 }
 
-/// Popups a page asks for go to the system browser, at most one per `POPUP_GAP`: a page can call
-/// `window.open` without a click.
+/// Popups a page asks for go to the system browser only while the page is visible and the user
+/// triggered the request, at most once per `POPUP_GAP` so one click cannot open a flood of tabs.
 const POPUP_GAP: Duration = Duration::from_secs(1);
 
 #[derive(Default)]
@@ -80,7 +100,16 @@ pub struct PopupGate(Option<Instant>);
 impl PopupGate {
     /// The address to hand to the system browser, or `None` when the request is dropped. No popup
     /// ever opens inside the application.
-    pub fn external_address(&mut self, address: &str, now: Instant) -> Option<String> {
+    pub fn external_address(
+        &mut self,
+        address: &str,
+        visible: bool,
+        user_initiated: bool,
+        now: Instant,
+    ) -> Option<String> {
+        if !visible || !user_initiated {
+            return None;
+        }
         let address = allowed_address(address).ok()?;
         if self
             .0
@@ -98,12 +127,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn public_web_pages_are_allowed() {
+    fn public_web_pages_and_long_urls_are_allowed() {
+        let long_query = format!("https://example.com/auth?state={}", "a".repeat(3000));
         for address in [
             "https://example.com/",
             "http://example.com/a?b=c#d",
             "https://93.184.216.34/",
             "https://[2606:2800:220:1:248:1893:25c8:1946]/",
+            long_query.as_str(),
         ] {
             assert!(allowed_navigation(address), "{address}");
         }
@@ -112,7 +143,7 @@ mod tests {
 
     #[test]
     fn other_schemes_local_hosts_and_credentials_are_refused() {
-        let long = format!("https://example.com/{}", "a".repeat(3000));
+        let huge = format!("https://example.com/{}", "a".repeat(70_000));
         for address in [
             "file:///etc/passwd",
             "data:text/html,hello",
@@ -138,16 +169,25 @@ mod tests {
             "http://172.16.0.1/",
             "http://169.254.169.254/",
             "http://[::1]/",
+            "http://[0:0:0:0:0:0:0:1]/",
+            "http://[::127.0.0.1]/",
             "http://[fe80::1]/",
             "http://[fd00::1]/",
             "http://[::ffff:127.0.0.1]/",
+            "http://[::ffff:7f00:1]/",
+            "http://[::ffff:0:127.0.0.1]/",
+            "http://[64:ff9b::127.0.0.1]/",
+            "http://[64:ff9b:1::127.0.0.1]/",
+            "http://[2002:7f00:1::]/",
+            "http://[100::1]/",
+            "http://[3fff::1]/",
             "http://router/",
             "http://printer.local/",
             "https://user@example.com/",
             "https://user:secret@example.com/",
             "https://exa mple.com/",
             "",
-            long.as_str(),
+            huge.as_str(),
         ] {
             assert!(!allowed_navigation(address), "{address}");
         }
@@ -162,17 +202,40 @@ mod tests {
     }
 
     #[test]
-    fn popups_only_reach_the_browser_for_allowed_addresses_and_not_in_bursts() {
+    fn popups_require_a_visible_page_a_user_gesture_and_stay_rate_limited() {
         let mut gate = PopupGate::default();
         let start = Instant::now();
-        assert_eq!(gate.external_address("file:///etc/passwd", start), None);
-        assert_eq!(gate.external_address("http://localhost:1420/", start), None);
+        // Hidden pages and unprompted scripts can never open tabs in the system browser.
+        assert_eq!(
+            gate.external_address("https://example.com/", false, true, start),
+            None
+        );
+        assert_eq!(
+            gate.external_address("https://example.com/", true, false, start),
+            None
+        );
+        assert_eq!(
+            gate.external_address("https://example.com/", false, false, start + POPUP_GAP),
+            None
+        );
+        // Rejected popups do not consume the rate limit for a real click right after.
+        assert_eq!(
+            gate.external_address("file:///etc/passwd", true, true, start),
+            None
+        );
+        assert_eq!(
+            gate.external_address("http://localhost:1420/", true, true, start),
+            None
+        );
         assert!(gate
-            .external_address("https://example.com/", start)
+            .external_address("https://example.com/", true, true, start)
             .is_some());
-        assert_eq!(gate.external_address("https://example.com/", start), None);
+        assert_eq!(
+            gate.external_address("https://example.com/", true, true, start),
+            None
+        );
         assert!(gate
-            .external_address("https://example.com/", start + POPUP_GAP)
+            .external_address("https://example.com/", true, true, start + POPUP_GAP)
             .is_some());
     }
 }

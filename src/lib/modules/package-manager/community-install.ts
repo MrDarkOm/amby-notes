@@ -71,7 +71,7 @@ export async function pickPluginPackageFile(): Promise<string | null> {
   if (!isTauri()) return null
   const res = await pluginPort.pickPluginPackageFile()
   if (res.status === "error") {
-    throw new Error(res.error)
+    throw new Error(res.error.detail)
   }
   return res.data
 }

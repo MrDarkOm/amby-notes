@@ -42,9 +42,13 @@ test("a picture that cannot be stored is said, and the text around it is pasted"
   await expect(liveEditor(page)).toContainText("Before")
   await expect(liveEditor(page)).toContainText("After")
   await expect(liveEditor(page).locator("img[src^='data:']")).toHaveCount(0)
-  await page.locator('[data-activity-button="notices"]').click()
-  await expect(page.getByTestId("notices-centre")).toContainText(
-    ru.editorToolbar.pastedPicturesFailed,
+  // Said in the note itself; the person does not have to open the notification centre.
+  const strip = page.getByTestId("note-notices-strip")
+  await expect(strip).toContainText(ru.editorToolbar.pastedPicturesFailed)
+  await expect(strip.getByText(ru.editorToolbar.pastedPicturesFailed)).toBeVisible()
+  await strip.click()
+  await expect(page.getByTestId("note-notice-media-refused")).toContainText(
+    ru.notices.app.pastedPicturesLine,
   )
   await waitForAutosaveWindow(page)
   const markdown = await storedMarkdown(page, "Paste")

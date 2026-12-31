@@ -1,3 +1,4 @@
+import type { MotionValue } from "motion/react"
 import type * as React from "react"
 import type { TreeItem } from "@/lib/storage"
 import type { TreeReorderPosition } from "../tree-sort"
@@ -6,7 +7,7 @@ import type { RenameOutcome } from "../file-actions/rename-outcome"
 export type { TreeItem }
 
 import type { AttachableLayer, NodeLayers } from "@/lib/modules/host/panel-types"
-export type { AttachableLayer, NodeLayers } from "@/lib/modules/host/panel-types"
+export type { AttachableLayer } from "@/lib/modules/host/panel-types"
 
 export const KNOWN_ICONS = new Set([
   "folder",
@@ -31,10 +32,8 @@ export interface PtrDrag {
   sourceIds: string[]
   sourceName: string
   sourcePath: string
-  startX: number
-  startY: number
-  ghostX: number
-  ghostY: number
+  ghostX: MotionValue<number>
+  ghostY: MotionValue<number>
   active: boolean
   targetId: string | null
   /** Reorder preview: before/after a sibling or append at the root. */
@@ -104,7 +103,6 @@ export interface SidebarTreeProps {
   onAttachSketch?: (id: string) => void
   onOpenInNewTab?: (id: string) => void
   onOpenSplitRight?: (id: string) => void
-  onOpenSplitDown?: (id: string) => void
   onOpenInNewWindow?: (id: string) => void
   onCloneFile?: (id: string) => void
   onConvertFolderToNote?: (id: string) => void
@@ -191,7 +189,6 @@ export interface TreeNodeProps {
   renameHint?: { name: string; text: string } | null
   onStartEdit: (id: string) => void
   onFinishEdit: (id: string, newName: string | null) => void
-  selectedIds: ReadonlySet<string>
   isKeyboardFocused: boolean
   onKeyboardFocus: (id: string) => void
   onSelect: (id: string, event?: React.MouseEvent<HTMLElement>) => void
@@ -205,7 +202,6 @@ export interface TreeNodeProps {
   onAttachSketch?: (id: string) => void
   onOpenInNewTab?: (id: string) => void
   onOpenSplitRight?: (id: string) => void
-  onOpenSplitDown?: (id: string) => void
   onOpenInNewWindow?: (id: string) => void
   onCloneFile?: (id: string) => void
   onConvertFolderToNote?: (id: string) => void

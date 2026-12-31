@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { PanelSectionHeading } from "./panel-section"
 import { PanelSectionFrameContext, useStackDrag } from "./panel-section-frame"
+import { PanelSideContext } from "./files-workspace-row"
 import { PanelSettingsView } from "./panel-settings-view"
 import {
   DEFAULT_SECTION_ORDER,
@@ -15,6 +16,11 @@ import {
   withVisibleOrder,
   type PanelSectionId,
 } from "./panel-sections-store"
+
+vi.mock("react-i18next", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("react-i18next")>()),
+  useTranslation: () => ({ t: (key: string) => key }),
+}))
 
 describe("PanelSectionHeading", () => {
   it("is a plain heading without a toggle", () => {
@@ -60,6 +66,7 @@ describe("the arrangement of the file panel's sections", () => {
       order: [...DEFAULT_SECTION_ORDER],
       hidden: [],
       createButton: true,
+      workspace: undefined,
       settingsOpen: false,
       view: "tree",
     })
@@ -189,5 +196,21 @@ describe("the arrangement of the file panel's sections", () => {
     expect(getByRole("switch", { name: "Files" }).hasAttribute("disabled")).toBe(true)
     fireEvent.click(getByRole("switch", { name: "filesPanel.createButtonShown" }))
     expect(usePanelSectionsStore.getState().createButton).toBe(false)
+  })
+
+  it("offers the workspace only to a file panel docked on the right", () => {
+    const { queryByRole, unmount } = renderSettings()
+    expect(queryByRole("switch", { name: "filesPanel.workspaceShown" })).toBeNull()
+    unmount()
+    const { getByRole } = render(
+      <PanelSideContext.Provider value="right">
+        <PanelSettingsView available={["favorites", "files"]} titles={titles} onClose={vi.fn()} />
+      </PanelSideContext.Provider>,
+    )
+    const shown = getByRole("switch", { name: "filesPanel.workspaceShown" })
+    expect(shown.getAttribute("aria-checked")).toBe("true")
+    fireEvent.click(shown)
+    expect(shown.getAttribute("aria-checked")).toBe("false")
+    expect(JSON.parse(localStorage.getItem("amby:files-panel-layout")!).workspace).toBe(false)
   })
 })

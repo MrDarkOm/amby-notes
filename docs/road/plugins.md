@@ -92,7 +92,7 @@ Rust staging/verification/atomic publish (`package_manager.rs`), install flow
      the preset picker / active preset banner and the missing-modules install dialog, and run the
      install flow before applying the preset.
    - Opening Workshop pages while the plugin is missing, needs download, disabled, or failed shows
-     `ModuleRequiredFallback` / `CreativePluginRequiredFallback` with Install or Enable, keeps the
+     `ModuleRequiredFallback` / `PluginRequiredFallback` with Install or Enable, keeps the
      raw-source toggle and file-preserved guarantee, and leaves vault files as ordinary files and
      folders.
 5. **Contribution-point separation — done.**
@@ -192,11 +192,14 @@ in the app.
 10. **Community plugins ("Add your own plugin") + plugin styles — done.**
     - **Plugin styles (official + community):** optional `styles.css` is checksummed in all package formats and signed via `canonicalManifestBytes` (`style` field) for official packages; `ModuleHost` injects `<style data-amby-module-style="<id>">` on activation and removes it on deactivation/disposal/uninstall. Dev mode (`dev-creative-source.ts` + `vite.config.ts`) mirrors the same lifecycle via `virtual:amby-dev-creative-style`. The Workshop package and dev path compile its Tailwind utilities with the [plugin API preset](../../packages/plugin-api/README.md#3-plugin-styles-stylescss), with Preflight disabled and generated rules in a per-plugin cascade layer. Community packages provide their finished stylesheet.
     - **Workshop CSS extraction:** moved all Workshop-only CSS rules (`.amby-creative-gallery-*`, `.amby-desk-packed`, `.ProseMirror .amby-entity-name`, and `[data-dossier-frame]`/`[data-dossier-sections]` rules) out of `src/themes/app.css` into `src/styles.css` in `AmbyNotes-CreativeWorkshop`; the plugin keeps version `0.1.10` while it is still being finished, and its release tag is moved instead of bumped.
-    - **Obsidian trust model & global switch:** community plugins are unsigned and run in the main renderer on `@amby/plugin-api` after an explicit warning confirmation (`confirmations.installCommunityPlugin`), gated by a global **Third-party plugins** switch (`prefs.thirdPartyPluginsEnabled`, default off, enforced in both Rust `read_community_module` and TS `evaluateCommunityPluginExecution` / `ModuleHost`). Turning the switch off immediately deactivates and disposes all community plugins (removing their styles and contributions) without uninstalling them; installing the first community plugin prompts to turn it on. **2026-12-10 (owner):** the switch is no longer shown in Settings. It is a one-time consent ("Allow third-party plugins?") asked when a third-party plugin is installed or first switched on. The visible control is **Safe mode** (`prefs.pluginSafeMode`, default off), which stops every plugin — official and third-party — without uninstalling it (`ModuleHost.reconcileWorkspace`). CSP remains unchanged (`connect-src 'self'`).
+    - **Community plugin consent.** Unsigned community plugins run in the main renderer on `@amby/plugin-api` after an explicit warning (`confirmations.installCommunityPlugin`). Consent defaults to off (`prefs.thirdPartyPluginsEnabled`) and is enforced by Rust `read_community_module` and TS `evaluateCommunityPluginExecution` / `ModuleHost`. Since the owner decision on 2026-12-10, Amby asks once at install or first activation. **Safe mode** (`prefs.pluginSafeMode`, default off) stops official and third-party plugins without uninstalling them (`ModuleHost.reconcileWorkspace`). The window policy has allowed [plugin network access](plugin-api.md) since 2026-12-24 (stage 6).
     - **Rust install & load boundary (`src-tauri/src/plugin_zip.rs`, `package_manager.rs`, `commands/modules.rs`):** strict bounded ZIP reader (size/uncompressed zip-bomb/entry-count caps, CRC-32, UTF-8, no traversal/symlinks/extra files; `manifest.json` + `main.js` + optional `styles.css` at root or single top folder), GitHub release asset allow-list (`https://github.com/<owner>/<repo>/releases/download/<version>/{manifest.json,main.js,styles.css}`), `.amby-pkg` support (signature optional for community; validly officially signed allow-listed packages treated as official), IPC-03 file-picker grants (`pick_plugin_package_file`), manifest validation (`apiVersion: 1` required — missing `apiVersion` refused with `NOT_FOR_AMBY`; built-in IDs and `amby.` prefix refused with `RESERVED_ID`), local SHA-256 checksums, atomic publish recording `trust` and `source` (`zip` / `amby-pkg` / `github:owner/name`), and `read_community_module` refusing when the global switch is off.
-    - **Settings UI & developer docs:** **Add your own plugin** button next to **Plugin Store** (ZIP/package picker + GitHub link tab with Stage-7 version selection reuse), **Third-party** badge, global **Third-party plugins** switch, GitHub **Update** flow, and **Remove** flow preserving vault files; documented community plugin authoring & CSS scoping in `packages/plugin-api/README.md` with a minimal working example under `packages/plugin-api/example/`.
+    - **Settings UI & developer docs:** **Add your own plugin** button next to **Plugin Store** (ZIP/package picker + GitHub link tab with Stage-7 version selection reuse), **Third-party** badge, a one-time global permission for third-party plugins (asked at install or first activation), GitHub **Update** flow, and **Remove** flow preserving vault files; documented community plugin authoring & CSS scoping in `packages/plugin-api/README.md` with a minimal working example under `packages/plugin-api/example/`.
 
 ## Plugin contribution API (`ExtensionApi`)
+
+The next capabilities (commands and hotkeys, speech, own tabs, network, formats) are designed in
+[plugin-api.md](plugin-api.md).
 
 Plugins integrate with the host exclusively through registries in `src/lib/modules/host/registries.ts`
 (exposed on `ExtensionApi` in `src/lib/modules/host/sdk.ts`, consumed via React hooks in
@@ -210,7 +213,7 @@ existed:
   and notes.
 - **Panel contributions (`api.panels`)**: dock panels (`register` with optional `legacyIds`,
   `isDockVisible`, `subscribeVisibility`), `registerFilesView` (deprecated: the file panel no longer
-  shows contributed views or a header button for them; use a dock panel), global "New item" dialog sections (`registerCreateSection`),
+  shows contributed views or a header button for them; use a dock panel), sections of the Create menu (`registerCreateSection`),
   and empty-tab action sections (`registerEmptyTabSection`). Default without plugin: no extra buttons,
   views, or create sections.
 - **Tab kinds & navigation (`api.tabKinds.register`)**: virtual or custom tab kinds with renderer
@@ -222,6 +225,20 @@ existed:
   `Compartment`), note-level React providers (`NoteProvider`), editor frames (`EditorFrame`), header
   breadcrumb trails (`NoteTrail`), and hidden database property filters (`getHiddenDatabasePropertyIds`).
   Default without plugin: plain text with no mention extension or dossier chrome.
+- **Document editors (`api.documentEditors.register`)**: the lazily loaded editor of the canvas or
+  sketch layer, accepted only from the module that owns the format. Both built-in board editors use
+  it. The host keeps loading, autosave, recovery and conflicts. Default without the module:
+  `ModuleRequiredFallback`.
+- **Commands (`api.commands.registerCommand`)**: found in search and Settings → Shortcuts, with a
+  shortcut people can change; `api.commands.register` adds dock buttons.
+- **Settings (`api.settings`)**: the plugin's own object, per vault or per device.
+- **Editor (`api.editor`)**: text at the cursor of the open note, in Live Preview and Source.
+- **Own screens (`api.panels.registerPanel`, `api.tabs`, `api.menus`, `api.events`)**: panels with a
+  dock button, tabs, items in the note and selection menus, and news of opened, saved and changed files.
+- **Network and secrets (`api.network`, `api.secrets`)**: web requests made by Rust, keys in the
+  system key store.
+- **AI and dictation (`api.ai`, `api.dictation`)**: chat with the person's own models without
+  exposing keys or endpoints, refused while the AI module is off; the system's dictation on macOS.
 - **Commands, tasks & workspace events (`api.commands`, `api.tasks`, `api.workspaceEvents`)**: dock
   commands with generic `activatePanel`/`openTab`, managed background tasks stopped on deactivate,
   and vault path-move notifications (`onPathsMoved`).

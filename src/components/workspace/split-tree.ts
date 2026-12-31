@@ -8,7 +8,7 @@ export interface PaneLeafNode {
   activeTabKey: string
 }
 
-export interface PaneSplitNode {
+interface PaneSplitNode {
   type: "split"
   id: string
   direction: SplitDirection
@@ -20,7 +20,7 @@ export interface PaneSplitNode {
 
 export type PaneNode = PaneLeafNode | PaneSplitNode
 
-export interface PaneRect {
+interface PaneRect {
   /** Percentage 0..100 */
   x: number
   /** Percentage 0..100 */
@@ -57,8 +57,8 @@ export interface LayoutSplitDivider {
   parentRect: PaneRect
 }
 
-export const MIN_SPLIT_RATIO = 0.15
-export const MAX_SPLIT_RATIO = 0.85
+const MIN_SPLIT_RATIO = 0.15
+const MAX_SPLIT_RATIO = 0.85
 export const DEFAULT_PANE_ID = "pane-root"
 
 let nextPaneCounter = 1
@@ -68,7 +68,7 @@ export function newPaneId(prefix = "pane"): string {
   return `${prefix}-${Date.now().toString(36)}-${nextPaneCounter.toString(36)}`
 }
 
-export function clampSplitRatio(ratio: number): number {
+function clampSplitRatio(ratio: number): number {
   if (!Number.isFinite(ratio)) return 0.5
   return Math.min(MAX_SPLIT_RATIO, Math.max(MIN_SPLIT_RATIO, ratio))
 }

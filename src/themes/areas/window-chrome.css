@@ -101,6 +101,38 @@ html[data-native-glass="true"] #root [class*="backdrop-blur"][class*="bg-surface
   backdrop-filter: var(--glass-filter);
 }
 
+/* The bars floating over a page are drawn in the colour of the window frame, as dense as the cards. */
+html[data-native-glass="true"] #root [class*="backdrop-blur"][class~="bg-surface"] {
+  background-color: color-mix(
+    in oklch,
+    var(--glass-surface-base) var(--glass-overlay-mix),
+    transparent
+  );
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+}
+
+/* In a narrow window the pinned panel floats over the page, not over the window material: the
+   panel share would leave the page text showing through its list. The panel and its rail take one
+   nearly opaque coat, readable where no blur renders over the material. */
+html[data-native-glass="true"]
+  #root
+  :is(
+    .amby-sidebar-overlay--compact-left,
+    .amby-sidebar-overlay--compact-right,
+    [data-dock-rail][data-raised]
+  ) {
+  --color-panel-bg: color-mix(in oklch, var(--glass-panel-base) 94%, transparent);
+}
+
+html[data-native-glass="true"]
+  #root
+  :is(.amby-sidebar-overlay--compact-left, .amby-sidebar-overlay--compact-right)
+  .amby-panel-host {
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+}
+
 /* A switch thumb is a solid knob, never a tonal step of the glass. */
 html[data-native-glass="true"] #root [data-slot="switch-thumb"] {
   --color-surface: var(--glass-surface-base);
@@ -150,8 +182,47 @@ html[data-native-glass="true"] #root [data-slot="switch-thumb"] {
   display: none;
 }
 
+/* Tabs hidden past an edge show as a fade there. */
+[data-pane-tab-bar] > [role="tablist"]:is([data-fade-start], [data-fade-end]) {
+  --amby-tabs-fade-start: 0px;
+  --amby-tabs-fade-end: 0px;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    var(--palette-black) var(--amby-tabs-fade-start),
+    var(--palette-black) calc(100% - var(--amby-tabs-fade-end)),
+    transparent
+  );
+}
+
+[data-pane-tab-bar] > [role="tablist"][data-fade-start] {
+  --amby-tabs-fade-start: 1.25rem;
+}
+
+[data-pane-tab-bar] > [role="tablist"][data-fade-end] {
+  --amby-tabs-fade-end: 1.25rem;
+}
+
 [data-pane-tab-bar] {
   z-index: 2;
+}
+
+/* The outline of the panels, the note surface, its active tab and the joined dock strip: one opaque
+   colour, so the pieces that overlap at the corners do not add up. In a dark theme the ordinary line
+   is as dark as the window frame around the panels and would not show. */
+:root {
+  --amby-panel-edge: color-mix(in srgb, var(--color-line) 80%, var(--color-editor-bg));
+}
+
+.dark {
+  --amby-panel-edge: color-mix(in oklch, var(--color-line-strong) 60%, var(--color-editor-bg));
+  --color-panel-line: var(--amby-panel-edge);
+}
+
+.amby-workspace-surface,
+.settings-section-panel,
+.amby-active-tab-surface {
+  border-color: var(--amby-panel-edge);
 }
 
 /* In split panes the first selected tab shares the pane's top-left border. */
@@ -203,19 +274,25 @@ html[data-keyboard-nav="true"] .amby-tab-item:focus-visible {
   background: radial-gradient(
     circle at 0 0,
     transparent calc(0.5rem - 0.75px),
-    color-mix(in srgb, var(--color-line) 80%, transparent) 0.5rem,
+    var(--amby-panel-edge) 0.5rem,
     var(--color-editor-bg) calc(0.5rem + 0.75px)
   );
 }
 
-header [data-pane-edge-aligned] [data-tab-item-key]:first-child .amby-active-tab-surface::before {
+/* Only the first tab of the row reaches the edge: not the first one after the pinned tabs. */
+header
+  [data-pane-edge-aligned]
+  > :not([data-after-pinned])
+  > [data-tab-item-key]:first-child
+  .amby-active-tab-surface::before {
   opacity: calc(1 - var(--amby-edge-join, 1));
   transform: scaleX(calc(1 - var(--amby-edge-join, 1)));
 }
 
 [data-pane-id]
   [data-pane-edge-aligned]
-  [data-tab-item-key]:first-child
+  > :not([data-after-pinned])
+  > [data-tab-item-key]:first-child
   .amby-active-tab-surface::before {
   opacity: 0;
 }
@@ -225,7 +302,7 @@ header [data-pane-edge-aligned] [data-tab-item-key]:first-child .amby-active-tab
   background: radial-gradient(
     circle at 100% 0,
     transparent calc(0.5rem - 0.75px),
-    color-mix(in srgb, var(--color-line) 80%, transparent) 0.5rem,
+    var(--amby-panel-edge) 0.5rem,
     var(--color-editor-bg) calc(0.5rem + 0.75px)
   );
 }
@@ -286,7 +363,7 @@ html[data-native-glass="true"] .amby-active-tab-surface::after {
   --amby-dock-strip-notch: 0.6rem;
   /* The panel outline, carried around the joined strip. Opaque, so the corner under the strip can
      paint over the edges it replaces. */
-  --amby-dock-line: color-mix(in srgb, var(--color-line) 80%, var(--color-panel-bg));
+  --amby-dock-line: var(--amby-panel-edge);
   position: relative;
   align-self: stretch;
   /* The first section button lines up with the panel's header row. */
@@ -437,11 +514,31 @@ html[data-density="compact"]
   border-top-right-radius: 0;
 }
 
-/* The floating panel covers the frame's top and bottom edges, so it draws them itself. */
+/* The floating panel covers the frame's edges, and beside split notes the frame has none, so the
+   panel draws the outline itself. The strip covers its part of the side line. */
 html[data-density="compact"]:not([data-native-glass="true"])
-  :is(.amby-sidebar-overlay--compact-left, .amby-sidebar-overlay--compact-right)
-  .amby-panel-host {
-  border-block: 1px solid var(--color-panel-line);
+  :is(
+    .amby-sidebar-overlay--compact-left,
+    .amby-sidebar-overlay--compact-right,
+    .amby-workspace-frame[data-split]
+  )
+  .amby-panel-shell[data-panel-side]
+  > .amby-panel-host {
+  border: 1px solid var(--color-panel-line);
+}
+
+html[data-density="compact"]:not([data-native-glass="true"])
+  :is(.amby-sidebar-overlay--compact-left, .amby-workspace-frame[data-split])
+  .amby-panel-shell[data-panel-side="left"]
+  > .amby-panel-host {
+  border-bottom-left-radius: 0.9rem;
+}
+
+html[data-density="compact"]:not([data-native-glass="true"])
+  :is(.amby-sidebar-overlay--compact-right, .amby-workspace-frame[data-split])
+  .amby-panel-shell[data-panel-side="right"]
+  > .amby-panel-host {
+  border-bottom-right-radius: 0.9rem;
 }
 
 /* In a narrow window the pinned panel floats above the note. Its rail stays above it, as in the
@@ -569,14 +666,6 @@ html[data-density="compact"] {
   will-change: transform;
 }
 
-.amby-activity-button.bg-accent.text-white {
-  background: var(--color-accent);
-  color: var(--color-fg-on-accent);
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--color-accent) 30%, transparent),
-    0 4px 12px color-mix(in srgb, var(--color-accent) 22%, transparent);
-}
-
 .amby-panel-shell {
   box-shadow: none;
 }
@@ -584,7 +673,7 @@ html[data-density="compact"] {
 .amby-panel-host {
   background: var(--color-panel-bg);
   /* The same outline as the note surface; the joined dock strip carries it on. */
-  border-color: color-mix(in srgb, var(--color-line) 80%, transparent);
+  border-color: var(--amby-panel-edge);
   box-shadow: var(--shadow-panel);
   /* Match the clipping radius to the surface so a shadow never reads as a
      square corner against the workspace background. */

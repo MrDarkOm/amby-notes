@@ -306,3 +306,55 @@ describe("the task board template's checklist", () => {
     expect(tasks).toBe(0)
   })
 })
+
+// Enter after the last task leaves an empty one. Reopened, it used to turn every task into a bullet.
+describe("a task list with an empty item", () => {
+  const read = (source: string) => {
+    const tasks: Array<[string, boolean]> = []
+    let bullets = 0
+    parse(source).descendants((node) => {
+      if (node.type.name === "taskItem") tasks.push([node.textContent, node.attrs.checked])
+      if (node.type.name === "listItem") bullets += 1
+    })
+    return { tasks, bullets }
+  }
+
+  it.each([
+    [
+      "last",
+      "- [x] Milk\n- [ ] \n",
+      [
+        ["Milk", true],
+        ["", false],
+      ],
+    ],
+    [
+      "last, without the space",
+      "- [ ] Milk\n- [ ]\n",
+      [
+        ["Milk", false],
+        ["", false],
+      ],
+    ],
+    [
+      "first",
+      "- [x] \n- [ ] Milk\n",
+      [
+        ["", true],
+        ["Milk", false],
+      ],
+    ],
+  ] as const)("%s keeps the checkboxes of the others", (_where, source, tasks) => {
+    expect(read(source)).toEqual({ tasks, bullets: 0 })
+  })
+
+  it("is written back as it was read", () => {
+    for (const source of ["- [x] Milk\n- [ ] \n", "- [ ] Milk\n- [ ]\n- [x] Bread\n"]) {
+      expect(roundTripCheck(source)).toEqual({ ok: true, result: source })
+    }
+  })
+
+  it("does not make tasks of a list that also has plain items", () => {
+    expect(read("- [ ] Milk\n- [ ]\n- plain\n").tasks).toEqual([])
+  })
+})

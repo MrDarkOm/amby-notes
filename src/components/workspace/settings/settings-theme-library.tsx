@@ -71,11 +71,14 @@ export function ThemeLibrary({
   themes,
   onSelect,
   onThemesChange,
+  showModeChoice = true,
 }: {
   selectedThemeId: string
   themes: ThemeDefinition[]
   onSelect: (id: string) => void
   onThemesChange: (themes: ThemeDefinition[]) => void | Promise<void>
+  /** The phone chooses light, dark or system above the library. */
+  showModeChoice?: boolean
 }) {
   const { t } = useTranslation()
   const { systemTheme } = useTheme()
@@ -221,7 +224,7 @@ export function ThemeLibrary({
 
   return (
     <>
-      <Row label={t("settings.appearance.theme")} hint={t("settings.appearance.themeLibraryHint")}>
+      <Row label={t("settings.appearance.theme")}>
         <div className="flex items-center gap-1.5">
           <Select
             value={
@@ -299,25 +302,25 @@ export function ThemeLibrary({
         </div>
       </Row>
 
-      {selectedFamily && selectedMode && Object.keys(selectedFamily.variants).length > 1 && (
-        <Row
-          label={t("settings.appearance.themeMode")}
-          hint={t("settings.appearance.themeModeHint")}
-        >
-          <Select value={selectedMode} onValueChange={selectThemeMode}>
-            <SelectTrigger className={selectTrigger}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {(Object.keys(selectedFamily.variants) as ThemeModePreference[]).map((mode) => (
-                <SelectItem key={mode} value={mode}>
-                  {t(`settings.appearance.theme${mode[0].toUpperCase()}${mode.slice(1)}`)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Row>
-      )}
+      {showModeChoice &&
+        selectedFamily &&
+        selectedMode &&
+        Object.keys(selectedFamily.variants).length > 1 && (
+          <Row label={t("settings.appearance.themeMode")}>
+            <Select value={selectedMode} onValueChange={selectThemeMode}>
+              <SelectTrigger className={selectTrigger}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {(Object.keys(selectedFamily.variants) as ThemeModePreference[]).map((mode) => (
+                  <SelectItem key={mode} value={mode}>
+                    {t(`settings.appearance.theme${mode[0].toUpperCase()}${mode.slice(1)}`)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Row>
+        )}
 
       <div className="flex min-h-14 items-center justify-between gap-4 px-4 py-3">
         <span className="text-ui text-fg">{t("settings.appearance.importedThemes")}</span>
@@ -363,10 +366,7 @@ export function ThemeLibrary({
         </NoticeShell>
       )}
       {importNotice && <NoticeLine text={importNotice} className="px-4 py-2" />}
-      <Row
-        label={t("settings.appearance.themeEditor.rowLabel")}
-        hint={t("settings.appearance.themeEditor.rowHint")}
-      >
+      <Row label={t("settings.appearance.themeEditor.rowLabel")}>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <Button
             type="button"

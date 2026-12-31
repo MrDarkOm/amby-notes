@@ -1898,3 +1898,45 @@ fn i10v_restoring_the_row_brings_all_its_files_back_each_without_replacing() {
         "the next free name"
     );
 }
+
+#[test]
+fn i6_a_save_made_during_the_write_of_a_version_is_not_overwritten() {
+    let current: &[u8] = b"current text\n";
+    let vault = TempVault::new();
+    let note = vault.write("Notes/a.md", current);
+    let other = note.clone();
+    amby_core::atomic_fs::before_replacing(&note, move || {
+        std::fs::write(other, b"saved outside\n").unwrap();
+    });
+    let written =
+        super::server_history::plain_restore_write(vault.path(), &note, b"old", &hash_hex(current))
+            .unwrap();
+    assert_eq!(std::fs::read(&note).unwrap(), b"saved outside\n");
+    assert!(written.is_none());
+}
+
+#[test]
+fn a_server_version_is_not_restored_while_a_structural_operation_is_unfinished() {
+    let current: &[u8] = b"current text\n";
+    let vault = TempVault::new();
+    let note = vault.write("Notes/a.md", current);
+    vault.write(".amby/recovery/cli/structural.json", b"{}");
+    let server = Server::default();
+    server.add_live(1, 1, "Notes/a.md", b"old\n", OTHER_DEVICE);
+    let connect = server.connector();
+    let access = access(
+        &connect,
+        state_of(vec![record(1, "Notes/a.md", false, Some(current))]),
+    );
+    let error = restore_server_version(
+        vault.path(),
+        &note,
+        Some(&access),
+        &item_hex(1),
+        1,
+        &hash_hex(current),
+    )
+    .unwrap_err();
+    assert_eq!(error.code, "recovery_required");
+    assert_eq!(vault.read("Notes/a.md").unwrap(), current);
+}

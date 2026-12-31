@@ -31,7 +31,10 @@ import {
 } from "lucide-react"
 
 import type { TreeItem } from "../sidebar-tree"
+import { usePluginNoteMenu } from "../plugins/plugin-menus"
 import { useSettingsStore } from "../use-settings-store"
+import { useVaultStore } from "../use-vault-store"
+import { toRelativeVaultPath } from "../workspace-tree-utils"
 import type { ContentWidth } from "../app-config"
 import {
   bottomBarMenuItem,
@@ -51,6 +54,7 @@ export interface DocumentMenuArgs {
   onLayerChange?: (layer: EditorLayer) => void
   onUnlinkLayer?: (layer: LayerKind) => void
   onDeleteLayer?: (layer: LayerKind) => void
+  docId?: string
   docPath?: string
   primaryLayer?: EditorLayer
   onSetPrimaryLayer?: (layer: EditorLayer) => void
@@ -88,7 +92,23 @@ export interface DocumentMenuArgs {
   onShowInExplorer?: () => void
   onRequestRename?: () => void
   onDeleteFile?: (mode?: "archive") => void
+  /** An unfinished recovery holds the page: what the core would only refuse is left out. */
+  recoveryHeld?: boolean
 }
+
+/**
+ * Moving, merging (the source is archived), renaming, removing and changing layers: the core refuses
+ * all of these.
+ */
+const REFUSED_WHILE_HELD = new Set([
+  "move",
+  "merge",
+  "rename",
+  "archive",
+  "delete",
+  "add-layer",
+  "remove-layer",
+])
 
 /**
  * The note's "⋯" menu as groups of rows for the shared page header: the view modes and width, the
@@ -100,6 +120,7 @@ export function useDocumentMenuGroups({
   onLayerChange,
   onUnlinkLayer,
   onDeleteLayer,
+  docId,
   docPath,
   primaryLayer,
   onSetPrimaryLayer,
@@ -136,8 +157,15 @@ export function useDocumentMenuGroups({
   onShowInExplorer,
   onRequestRename,
   onDeleteFile,
+  recoveryHeld = false,
 }: DocumentMenuArgs): PageMenuGroup[] {
   const { t } = useTranslation()
+  const vault = useVaultStore((s) => s.vault)
+  const pluginItems = usePluginNoteMenu(
+    hasDocument && docId && docPath?.toLowerCase().endsWith(".md")
+      ? { noteId: docId, path: toRelativeVaultPath(docPath, vault) }
+      : null,
+  )
   const showAreaControls = useSettingsStore((s) => s.prefs.editor.showAreaControls ?? true)
   const notePagesMode = useSettingsStore((s) => s.prefs.editor.notePages)
   const notePagesDossier = React.useContext(NotePagesDossierContext)
@@ -550,5 +578,19 @@ export function useDocumentMenuGroups({
     },
   ]
 
-  return [viewGroup, nestedGroup, layerGroup, tabGroup, fileGroup, removeGroup]
+  const pluginGroup: PageMenuItem[] = pluginItems.map(({ key, title, icon: Icon, run }) => ({
+    id: `plugin-${key}`,
+    label: title,
+    icon: (
+      <span aria-hidden className="size-3.5 shrink-0">
+        {icon(Icon)}
+      </span>
+    ),
+    onSelect: run,
+  }))
+
+  const groups = [viewGroup, nestedGroup, layerGroup, tabGroup, fileGroup, pluginGroup, removeGroup]
+  return recoveryHeld
+    ? groups.map((group) => group.filter((item) => !REFUSED_WHILE_HELD.has(item.id)))
+    : groups
 }

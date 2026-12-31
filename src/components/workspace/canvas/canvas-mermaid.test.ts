@@ -53,6 +53,58 @@ flowchart TD
     expect(parsed.edges[1].label).toBe("No")
   })
 
+  it("reads arrows and quotes that macOS has replaced while typing", () => {
+    const code =
+      "flowchart LR\nA[\u201cOne, two\u201d] \u2014> B \u2014> C[Done]\nC \u2014- D \u2013> E"
+    const parsed = parseMermaidFlowchart(code)
+    expect(parsed.isValid).toBe(true)
+    expect([...parsed.nodes.values()].map((node) => node.label)).toEqual([
+      "One, two",
+      "B",
+      "Done",
+      "D",
+      "E",
+    ])
+    expect(parsed.edges.map((edge) => edge.arrow)).toEqual(["arrow", "arrow", "none", "arrow"])
+  })
+
+  it("keeps a dash that belongs to a label", () => {
+    const parsed = parseMermaidFlowchart(
+      "flowchart TD\nA[One \u2014 two] -->|yes \u2014 no| B(x \u2013 y)",
+    )
+    expect(parsed.isValid).toBe(true)
+    expect(parsed.nodes.get("A")?.label).toBe("One \u2014 two")
+    expect(parsed.nodes.get("B")?.label).toBe("x \u2013 y")
+    expect(parsed.edges[0].label).toBe("yes \u2014 no")
+  })
+
+  it("reads statements divided by semicolons on one line", () => {
+    const result = parseMermaidFlowchart('graph LR; A["One; two"] --> B[Two]; B --> C;')
+    expect(result.isValid).toBe(true)
+    expect(result.direction).toBe("LR")
+    expect(result.edges).toHaveLength(2)
+    expect(result.nodes.get("A")?.label).toBe("One; two")
+  })
+
+  it("keeps a semicolon in a comment or a link and names the line of a bad statement", () => {
+    const text = 'graph TD;\n%% one; two!\nclick A "https://example.com/a;b"\nA --> B; B ~> C'
+    expect(parseMermaidFlowchart(text).diagnostics).toEqual([
+      { kind: "skipped", line: 3, construct: "click", severity: "warning" },
+      { kind: "badLine", line: 4, severity: "error" },
+    ])
+  })
+
+  it("does not take two nodes with an unknown arrow for one node", () => {
+    for (const line of ["A[One] ~> C[Done]", "A(One) ~> C(Done)", "A((One)) ~> C((Done))"]) {
+      const parsed = parseMermaidFlowchart(`flowchart LR\n${line}`)
+      expect(parsed.isValid, line).toBe(false)
+      expect(parsed.diagnostics).toEqual([{ kind: "badLine", line: 2, severity: "error" }])
+    }
+    expect(parseMermaidFlowchart('flowchart LR\nA["[x] and [y]"]').nodes.get("A")?.label).toBe(
+      "[x] and [y]",
+    )
+  })
+
   it("handles unsupported constructs with warnings without failing valid parts", () => {
     const code = `
 flowchart TD
@@ -82,5 +134,56 @@ flowchart LR
     const sourceNode = canvasGraph.nodes.find((n) => (n.data as TextNodeData).text === "Source")!
     const targetNode = canvasGraph.nodes.find((n) => (n.data as TextNodeData).text === "Target")!
     expect(sourceNode.position.x).toBeLessThan(targetNode.position.x)
+  })
+
+  it("keeps every step of a chain and the labels of its arrows", () => {
+    const parsed = parseMermaidFlowchart(
+      "flowchart TD\n  A[One] --> B -->|yes| C -- no --> D ==> E;",
+    )
+    expect(parsed.diagnostics).toEqual([])
+    expect([...parsed.nodes.keys()]).toEqual(["A", "B", "C", "D", "E"])
+    expect(parsed.edges.map((e) => [e.source, e.target, e.label])).toEqual([
+      ["A", "B", undefined],
+      ["B", "C", "yes"],
+      ["C", "D", "no"],
+      ["D", "E", undefined],
+    ])
+  })
+
+  it("accepts a header without a direction and quoted labels", () => {
+    const parsed = parseMermaidFlowchart('graph\n  A["Start (here)"] --- B')
+    expect(parsed.isValid).toBe(true)
+    expect([...parsed.nodes.values()].map((n) => n.label)).toEqual(["Start (here)", "B"])
+    expect(parsed.edges[0].arrow).toBe("none")
+  })
+
+  it.each(["pie", "hello", "sequenceDiagram\n  Alice->>Bob: Hi"])(
+    "refuses text that is not a flowchart: %s",
+    (code) => {
+      const parsed = parseMermaidFlowchart(code)
+      expect(parsed.isValid).toBe(false)
+      expect(parsed.diagnostics).toEqual([{ kind: "notFlowchart", line: 1, severity: "error" }])
+    },
+  )
+
+  it("puts the diagram around the given centre", () => {
+    const parsed = parseMermaidFlowchart("flowchart LR\n  A --> B\n  A --> C")
+    const { nodes } = convertMermaidToCanvas(parsed, { x: 100, y: 50 })
+    const left = Math.min(...nodes.map((n) => n.position.x))
+    const right = Math.max(...nodes.map((n) => n.position.x + n.width!))
+    const top = Math.min(...nodes.map((n) => n.position.y))
+    const bottom = Math.max(...nodes.map((n) => n.position.y + n.height!))
+    expect(Math.abs((left + right) / 2 - 100)).toBeLessThanOrEqual(1)
+    expect(Math.abs((top + bottom) / 2 - 50)).toBeLessThanOrEqual(1)
+  })
+
+  it("does not take a node named like a keyword for one", () => {
+    const parsed = parseMermaidFlowchart(
+      "flowchart TD\n  class-1 --> Style\n  Style --> B\n  style B fill:#fff",
+    )
+    expect(parsed.edges).toHaveLength(2)
+    expect(parsed.diagnostics).toEqual([
+      { kind: "skipped", line: 4, construct: "style", severity: "warning" },
+    ])
   })
 })

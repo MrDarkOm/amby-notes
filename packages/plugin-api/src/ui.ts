@@ -1,6 +1,6 @@
 import type * as React from "react"
 import type { PageCrumb, PageFocusTabs, PageMenuGroup } from "./extension"
-import type { DatabasePropertySummary } from "./storage"
+import type { DatabasePropertySummary, TreeItem } from "./storage"
 
 // ── UI kit contracts ───────────────────────────────────────────────────────────
 
@@ -127,6 +127,48 @@ export interface AmbySelectProps {
   listWidth?: number
   renderValue?: (active: AmbySelectOption | undefined) => React.ReactNode
   action?: AmbySelectAction
+}
+
+export interface PopoverProps {
+  open?: boolean
+  defaultOpen?: boolean
+  onOpenChange?: (open: boolean) => void
+  modal?: boolean
+  children?: React.ReactNode
+}
+
+export interface PopoverTriggerProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  asChild?: boolean
+}
+
+export interface PopoverContentProps extends Omit<React.HTMLAttributes<HTMLDivElement>, "color"> {
+  side?: "top" | "right" | "bottom" | "left"
+  sideOffset?: number
+  align?: "start" | "center" | "end"
+  alignOffset?: number
+}
+
+/** A small icon button for a bar over a page; `title` is its tooltip and its name. */
+export interface ToolbarButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  title: string
+  active?: boolean
+  children: React.ReactNode
+}
+
+export interface TreeIconProps {
+  /** The stored icon of a note, such as `useViewStateStore`'s `iconOverrides` holds. */
+  icon?: string
+  className?: string
+}
+
+export interface NotePickerProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  /** The notes to choose from; editors and panels get them as `treeItems`. */
+  treeItems?: TreeItem[]
+  vault?: string | null
+  /** Gets the path of the note from the root of the vault. */
+  onSelectNote: (notePath: string) => void
 }
 
 export interface DialogProps {

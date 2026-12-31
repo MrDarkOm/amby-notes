@@ -18,7 +18,7 @@ export interface AmbySelectOption {
 }
 
 /** A last item that runs an action instead of choosing a value ("New story"). */
-export interface AmbySelectAction {
+interface AmbySelectAction {
   label: string
   icon?: React.ReactNode
   onSelect: () => void

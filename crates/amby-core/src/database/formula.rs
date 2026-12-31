@@ -4,6 +4,7 @@
 //! JavaScript or SQLite. The evaluator has bounded input and recursion, exact
 //! decimal arithmetic, and no access to files, the network, or the clock.
 
+use crate::database::failure::{FailureReason, Refusal};
 use crate::database::format;
 use rusqlite::{params, OptionalExtension, Transaction};
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
@@ -928,7 +929,7 @@ pub fn compute_formulas_for_notes(
     database_id: &str,
     note_ids: &[String],
     manifest: &format::DatabaseManifest,
-) -> Result<(), String> {
+) -> Result<(), Refusal> {
     compute_note_values(
         tx,
         database_id,
@@ -944,7 +945,7 @@ pub fn compute_rollups_for_notes(
     database_id: &str,
     note_ids: &[String],
     manifest: &format::DatabaseManifest,
-) -> Result<(), String> {
+) -> Result<(), Refusal> {
     compute_note_values(
         tx,
         database_id,
@@ -964,9 +965,9 @@ fn compute_note_values<P>(
     database_id: &str,
     note_ids: &[String],
     kind: &str,
-    prepare: impl FnOnce() -> Result<Option<P>, String>,
-    compute: impl Fn(&P, &str) -> Result<(), String>,
-) -> Result<(), String> {
+    prepare: impl FnOnce() -> Result<Option<P>, Refusal>,
+    compute: impl Fn(&P, &str) -> Result<(), Refusal>,
+) -> Result<(), Refusal> {
     let prepared = if note_ids.is_empty() {
         Ok(None)
     } else {
@@ -975,31 +976,25 @@ fn compute_note_values<P>(
     for note_id in note_ids {
         let diagnostic_id = format!("computed:{kind}:{database_id}:{note_id}");
         tx.prepare_cached("DELETE FROM db_diagnostics WHERE diagnostic_id = ?1")
-            .and_then(|mut stmt| stmt.execute([&diagnostic_id]))
-            .map_err(|error| error.to_string())?;
+            .and_then(|mut stmt| stmt.execute([&diagnostic_id]))?;
         tx.prepare_cached(
             "DELETE FROM db_values WHERE database_id = ?1 AND note_id = ?2 AND value_type = ?3",
         )
-        .and_then(|mut stmt| stmt.execute(params![database_id, note_id, kind]))
-        .map_err(|error| error.to_string())?;
+        .and_then(|mut stmt| stmt.execute(params![database_id, note_id, kind]))?;
         let prepared = match &prepared {
             Ok(Some(prepared)) => prepared,
             Ok(None) => continue,
-            Err(message) => {
-                record_computed_failure(tx, kind, database_id, note_id, message)?;
+            Err(refusal) => {
+                record_computed_failure(tx, kind, database_id, note_id, &refusal.message)?;
                 continue;
             }
         };
-        tx.execute_batch("SAVEPOINT amby_computed_note")
-            .map_err(|error| error.to_string())?;
+        tx.execute_batch("SAVEPOINT amby_computed_note")?;
         match compute(prepared, note_id) {
-            Ok(()) => tx
-                .execute_batch("RELEASE amby_computed_note")
-                .map_err(|error| error.to_string())?,
-            Err(message) => {
-                tx.execute_batch("ROLLBACK TO amby_computed_note; RELEASE amby_computed_note")
-                    .map_err(|error| error.to_string())?;
-                record_computed_failure(tx, kind, database_id, note_id, &message)?;
+            Ok(()) => tx.execute_batch("RELEASE amby_computed_note")?,
+            Err(refusal) => {
+                tx.execute_batch("ROLLBACK TO amby_computed_note; RELEASE amby_computed_note")?;
+                record_computed_failure(tx, kind, database_id, note_id, &refusal.message)?;
             }
         }
     }
@@ -1015,18 +1010,16 @@ fn record_computed_failure(
     database_id: &str,
     note_id: &str,
     message: &str,
-) -> Result<(), String> {
+) -> Result<(), Refusal> {
     let diagnostic_id = format!("computed:{kind}:{database_id}:{note_id}");
     tx.execute(
         "DELETE FROM db_values WHERE database_id = ?1 AND note_id = ?2 AND value_type = ?3",
         params![database_id, note_id, kind],
-    )
-    .map_err(|error| error.to_string())?;
+    )?;
     tx.execute(
         "INSERT OR REPLACE INTO db_diagnostics (diagnostic_id, scope_kind, scope_key, code, severity, details_json, first_seen_at, last_seen_at) VALUES (?1, 'database', ?2, ?3, 'error', ?4, strftime('%s','now'), strftime('%s','now'))",
         params![diagnostic_id, database_id, format!("{kind}Error"), serde_json::json!({"path": database_id, "noteId": note_id, "message": message}).to_string()],
-    )
-    .map_err(|error| error.to_string())?;
+    )?;
     Ok(())
 }
 
@@ -1041,7 +1034,7 @@ struct PreparedFormulas<'a> {
 
 fn prepare_formulas(
     manifest: &format::DatabaseManifest,
-) -> Result<Option<PreparedFormulas<'_>>, String> {
+) -> Result<Option<PreparedFormulas<'_>>, Refusal> {
     let mut formulas = Vec::new();
     for prop in &manifest.properties {
         if let format::PropertyDefinition::Formula(fields) = prop {
@@ -1070,7 +1063,12 @@ fn prepare_formulas(
 
     let order = match topological_formula_order(&formulas, Some(&references)) {
         Ok(order) => order,
-        Err(err) => return Err(format!("{}: {}", err.code, err.message)),
+        Err(err) => {
+            return Err(Refusal::new(
+                FailureReason::FormulaInvalid,
+                format!("{}: {}", err.code, err.message),
+            ))
+        }
     };
 
     let formula_map: HashMap<&str, &str> = formulas.into_iter().collect();
@@ -1129,7 +1127,7 @@ fn compute_formula_note(
     database_id: &str,
     prepared: &PreparedFormulas<'_>,
     note_id: &str,
-) -> Result<(), String> {
+) -> Result<(), Refusal> {
     // The note's values are read once. Each computed formula is written back
     // into this map the way it reads from the table, so later formulas see it.
     let mut prop_values: BTreeMap<String, FormulaValue> = BTreeMap::new();
@@ -1137,21 +1135,13 @@ fn compute_formula_note(
         let mut stmt = tx
             .prepare_cached(
                 "SELECT property_id, value_type, text_value, decimal_value, bool_value, date_start FROM db_values WHERE database_id = ?1 AND note_id = ?2",
-            )
-            .map_err(|e| e.to_string())?;
-        let mut rows = stmt
-            .query(params![database_id, note_id])
-            .map_err(|e| e.to_string())?;
-        while let Some(row) = rows.next().map_err(|e| e.to_string())? {
-            let pid: String = row.get(0).map_err(|e| e.to_string())?;
-            let vtype: String = row.get(1).map_err(|e| e.to_string())?;
-            let fval = formula_value_from_row(
-                &vtype,
-                row.get(2).map_err(|e| e.to_string())?,
-                row.get(3).map_err(|e| e.to_string())?,
-                row.get(4).map_err(|e| e.to_string())?,
-                row.get(5).map_err(|e| e.to_string())?,
-            );
+            )?;
+        let mut rows = stmt.query(params![database_id, note_id])?;
+        while let Some(row) = rows.next()? {
+            let pid: String = row.get(0)?;
+            let vtype: String = row.get(1)?;
+            let fval =
+                formula_value_from_row(&vtype, row.get(2)?, row.get(3)?, row.get(4)?, row.get(5)?);
             prop_values.insert(pid, fval);
         }
     }
@@ -1169,9 +1159,12 @@ fn compute_formula_note(
                 .map_err(Clone::clone)
                 .and_then(|ast| evaluate_expr(ast, &prop_values, 0))
                 .map_err(|error| {
-                    format!(
-                        "formula {formula_id} for note {note_id}: {}: {}",
-                        error.code, error.message
+                    Refusal::new(
+                        FailureReason::FormulaInvalid,
+                        format!(
+                            "formula {formula_id} for note {note_id}: {}: {}",
+                            error.code, error.message
+                        ),
                     )
                 })?;
             let (
@@ -1283,8 +1276,7 @@ fn compute_formula_note(
                     d_start,
                     d_start_key,
                 ])
-            })
-            .map_err(|e| e.to_string())?;
+            })?;
             for &(name, id) in &prepared.aliases {
                 if id == formula_id {
                     prop_values.insert(name.to_owned(), stored.clone());
@@ -1302,16 +1294,13 @@ fn done_status_options(
     tx: &Transaction<'_>,
     database_id: &str,
     property_id: &str,
-) -> Result<HashSet<String>, String> {
-    let config: String = tx
-        .query_row(
-            "SELECT config_json FROM db_properties WHERE database_id = ?1 AND property_id = ?2",
-            params![database_id, property_id],
-            |row| row.get(0),
-        )
-        .map_err(|error| error.to_string())?;
-    let config: serde_json::Value =
-        serde_json::from_str(&config).map_err(|error| error.to_string())?;
+) -> Result<HashSet<String>, Refusal> {
+    let config: String = tx.query_row(
+        "SELECT config_json FROM db_properties WHERE database_id = ?1 AND property_id = ?2",
+        params![database_id, property_id],
+        |row| row.get(0),
+    )?;
+    let config: serde_json::Value = serde_json::from_str(&config)?;
     Ok(config
         .get("options")
         .and_then(serde_json::Value::as_array)
@@ -1337,13 +1326,13 @@ struct PreparedRollup<'a> {
     aggregation: &'a str,
     // A resolution failure is raised only when a note reaches this rollup, so
     // earlier rollups of the note keep their order of failure.
-    resolved: Result<ResolvedRollup<'a>, String>,
+    resolved: Result<ResolvedRollup<'a>, Refusal>,
 }
 
 fn prepare_rollups<'a>(
     tx: &Transaction<'_>,
     manifest: &'a format::DatabaseManifest,
-) -> Result<Option<Vec<PreparedRollup<'a>>>, String> {
+) -> Result<Option<Vec<PreparedRollup<'a>>>, Refusal> {
     let mut prepared = Vec::new();
     for prop in &manifest.properties {
         if let format::PropertyDefinition::Rollup(fields) = prop {
@@ -1360,11 +1349,16 @@ fn prepare_rollups<'a>(
                         }
                         _ => None,
                     })
-                    .ok_or_else(|| format!("rollup {rollup_id}: missingRelation: {rel_id}"))?;
+                    .ok_or_else(|| {
+                        Refusal::new(
+                            FailureReason::RelationInvalid,
+                            format!("rollup {rollup_id}: missingRelation: {rel_id}"),
+                        )
+                    })?;
                 let target_kind: String = tx.query_row(
                     "SELECT property_type FROM db_properties WHERE database_id = ?1 AND property_id = ?2",
                     params![target_database_id, target_prop_id], |row| row.get(0),
-                ).map_err(|error| format!("rollup {rollup_id}: missingTargetProperty: {error}"))?;
+                ).map_err(|error| Refusal::new(FailureReason::NotFound, format!("rollup {rollup_id}: missingTargetProperty: {error}")))?;
                 let done_options = if target_kind == "status" {
                     done_status_options(tx, target_database_id, target_prop_id)?
                 } else {
@@ -1393,7 +1387,7 @@ fn compute_rollup_note(
     database_id: &str,
     rollups: &[PreparedRollup<'_>],
     note_id: &str,
-) -> Result<(), String> {
+) -> Result<(), Refusal> {
     for rollup in rollups {
         let PreparedRollup {
             rollup_id,
@@ -1413,13 +1407,10 @@ fn compute_rollup_note(
                 let mut stmt = tx
                     .prepare_cached(
                         "SELECT target_note_id FROM db_relation_edges WHERE source_database_id = ?1 AND source_note_id = ?2 AND property_id = ?3 ORDER BY position",
-                    )
-                    .map_err(|e| e.to_string())?;
-                let mut rows = stmt
-                    .query(params![database_id, note_id, rel_id])
-                    .map_err(|e| e.to_string())?;
-                while let Some(row) = rows.next().map_err(|e| e.to_string())? {
-                    let tid: String = row.get(0).map_err(|e| e.to_string())?;
+                    )?;
+                let mut rows = stmt.query(params![database_id, note_id, rel_id])?;
+                while let Some(row) = rows.next()? {
+                    let tid: String = row.get(0)?;
                     target_note_ids.push(tid);
                 }
             }
@@ -1435,29 +1426,25 @@ fn compute_rollup_note(
                             [format!("computed:{target_kind}:{target_database_id}:{tid}")],
                             |row| row.get::<_, bool>(0),
                         )
-                    })
-                    .map_err(|error| error.to_string())?
+                    })?
                 } else {
                     false
                 };
                 if failed {
-                    return Err(format!("rollup {rollup_id} for note {note_id}: dependencyError: target note {tid} has failed computed values"));
+                    return Err(Refusal::new(FailureReason::Failed, format!("rollup {rollup_id} for note {note_id}: dependencyError: target note {tid} has failed computed values")));
                 }
                 let mut stmt = tx
                     .prepare_cached(
                         "SELECT text_value, decimal_value, bool_value, date_start, option_id FROM db_values WHERE note_id = ?1 AND property_id = ?2 AND database_id = ?3",
-                    )
-                    .map_err(|e| e.to_string())?;
-                let mut rows = stmt
-                    .query(params![tid, target_prop_id, target_database_id])
-                    .map_err(|e| e.to_string())?;
-                target_values.push(match rows.next().map_err(|e| e.to_string())? {
+                    )?;
+                let mut rows = stmt.query(params![tid, target_prop_id, target_database_id])?;
+                target_values.push(match rows.next()? {
                     Some(row) => Some(super::rollup::TargetValue {
-                        text: row.get(0).map_err(|e| e.to_string())?,
-                        decimal: row.get(1).map_err(|e| e.to_string())?,
-                        boolean: row.get(2).map_err(|e| e.to_string())?,
-                        date: row.get(3).map_err(|e| e.to_string())?,
-                        option_id: row.get(4).map_err(|e| e.to_string())?,
+                        text: row.get(0)?,
+                        decimal: row.get(1)?,
+                        boolean: row.get(2)?,
+                        date: row.get(3)?,
+                        option_id: row.get(4)?,
                     }),
                     None => None,
                 });
@@ -1465,9 +1452,12 @@ fn compute_rollup_note(
 
             let outcome = super::rollup::aggregate(aggregation, &target_values, done_options)
                 .map_err(|error| {
-                    format!(
-                        "rollup {rollup_id} for note {note_id}: {}: {}",
-                        error.code, error.message
+                    Refusal::new(
+                        FailureReason::Failed,
+                        format!(
+                            "rollup {rollup_id} for note {note_id}: {}: {}",
+                            error.code, error.message
+                        ),
                     )
                 })?;
             let (
@@ -1548,8 +1538,7 @@ fn compute_rollup_note(
                     d_start,
                     d_start_key,
                 ])
-            })
-            .map_err(|e| e.to_string())?;
+            })?;
         }
     }
 
@@ -1560,19 +1549,18 @@ pub fn refresh_dependent_rollups(
     tx: &Transaction<'_>,
     vault: &Path,
     target_note_ids: &[String],
-) -> Result<(), String> {
+) -> Result<(), Refusal> {
     let mut sources_by_db: HashMap<String, HashSet<String>> = HashMap::new();
     let mut stmt = tx
         .prepare_cached(
             "SELECT DISTINCT source_database_id, source_note_id FROM db_relation_edges WHERE target_note_id = ?1",
-        )
-        .map_err(|e| e.to_string())?;
+        )?;
 
     for tid in target_note_ids {
-        let mut rows = stmt.query(params![tid]).map_err(|e| e.to_string())?;
-        while let Some(row) = rows.next().map_err(|e| e.to_string())? {
-            let s_db: String = row.get(0).map_err(|e| e.to_string())?;
-            let s_note: String = row.get(1).map_err(|e| e.to_string())?;
+        let mut rows = stmt.query(params![tid])?;
+        while let Some(row) = rows.next()? {
+            let s_db: String = row.get(0)?;
+            let s_note: String = row.get(1)?;
             sources_by_db.entry(s_db).or_default().insert(s_note);
         }
     }
@@ -1590,20 +1578,19 @@ pub fn refresh_dependent_rollups(
                 [&s_db],
                 |row| row.get(0),
             )
-            .optional()
-            .map_err(|e| e.to_string())?;
+            .optional()?;
         // Edges of a database that is no longer registered have nothing to refresh.
         let Some(container_path) = container_path else {
             continue;
         };
         match load_source_manifest(vault, &s_db, &container_path) {
             Ok(manifest) => compute_rollups_for_notes(tx, &s_db, &note_vec, &manifest)?,
-            Err(message) => {
+            Err(refusal) => {
                 // The source manifest is unusable, so its rollups cannot be
                 // recomputed. Clear them and publish a diagnostic instead of
                 // keeping values that no longer match the targets.
                 for note_id in &note_vec {
-                    record_computed_failure(tx, "rollup", &s_db, note_id, &message)?;
+                    record_computed_failure(tx, "rollup", &s_db, note_id, &refusal.message)?;
                 }
             }
         }
@@ -1616,16 +1603,19 @@ fn load_source_manifest(
     vault: &Path,
     database_id: &str,
     container_path: &str,
-) -> Result<format::DatabaseManifest, String> {
+) -> Result<format::DatabaseManifest, Refusal> {
     let container = crate::paths::confine(vault, &vault.join(container_path))
-        .map_err(|e| format!("sourceManifestUnavailable: {e}"))?;
+        .map_err(|e| Refusal::storage(format!("sourceManifestUnavailable: {e}")))?;
     let manifest_path = super::discovery::manifest_path_for_container(&container);
-    let bytes =
-        std::fs::read(&manifest_path).map_err(|e| format!("sourceManifestUnavailable: {e}"))?;
+    let bytes = std::fs::read(&manifest_path)
+        .map_err(|e| Refusal::storage(format!("sourceManifestUnavailable: {e}")))?;
     let parsed = crate::database::format::parse_manifest(&bytes)
-        .map_err(|e| format!("sourceManifestInvalid: {e}"))?;
+        .map_err(|e| Refusal::from(e).context("sourceManifestInvalid"))?;
     if parsed.value.database_id != database_id {
-        return Err("sourceManifestInvalid: database identity mismatch".to_owned());
+        return Err(Refusal::new(
+            FailureReason::InvalidValue,
+            "sourceManifestInvalid: database identity mismatch",
+        ));
     }
     Ok(parsed.value)
 }

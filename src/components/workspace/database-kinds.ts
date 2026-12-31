@@ -57,7 +57,7 @@ export function kindLabels(kind: DatabaseKind, t: TFunction): Record<string, str
 }
 
 /** The name a new database of `kind` is offered under. */
-export function defaultDatabaseName(kind: DatabaseKind, t: TFunction): string {
+function defaultDatabaseName(kind: DatabaseKind, t: TFunction): string {
   const key = DATABASE_KINDS.find((entry) => entry.kind === kind)?.defaultNameKey
   return t(key ?? "defaults.untitled")
 }

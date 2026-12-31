@@ -58,7 +58,8 @@ export function LayerButton({
     </MotionIconButton>
   )
 
-  if (layer === "note") return button
+  // With nothing to offer there is no menu: the note's own button, and every button of a held page.
+  if (layer === "note" || (!onUnlink && !onDelete)) return button
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>{button}</ContextMenuTrigger>

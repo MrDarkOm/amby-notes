@@ -20,8 +20,16 @@ fn home() -> CodexHome {
     prepare_home(&scratch()).unwrap()
 }
 
+/// The program is written by another process. A test beside this one may start its own child while this
+/// process still has the file open for writing; Linux then refuses to run it ("Text file busy").
 fn install(path: &Path, script: &str) {
-    std::fs::write(path, script).unwrap();
+    let source = path.with_extension("source");
+    std::fs::write(&source, script).unwrap();
+    let copied = std::process::Command::new("cp")
+        .args([&source, path])
+        .status()
+        .unwrap();
+    assert!(copied.success());
     std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
 }
 

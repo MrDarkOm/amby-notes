@@ -329,7 +329,7 @@ fn apply_value_batch_inner(
                     if !crate::database::validation::is_valid_assignment(&prop_val, prop_def) {
                         return Err(invalid_value(&cell.property_id).into());
                     }
-                    let next = frontmatter::replace_yaml_binding_lossless_typed(
+                    let next = frontmatter::replace_yaml_binding_lossless(
                         &updated_content,
                         prop_name,
                         &yaml_val,
@@ -339,18 +339,15 @@ fn apply_value_batch_inner(
                         updated_content = next;
                     }
                 } else {
-                    let next = frontmatter::remove_yaml_binding_lossless_typed(
-                        &updated_content,
-                        prop_name,
-                    )?;
+                    let next =
+                        frontmatter::remove_yaml_binding_lossless(&updated_content, prop_name)?;
                     if next != updated_content {
                         all_already_matched = false;
                         updated_content = next;
                     }
                 }
             } else {
-                let next =
-                    frontmatter::remove_yaml_binding_lossless_typed(&updated_content, prop_name)?;
+                let next = frontmatter::remove_yaml_binding_lossless(&updated_content, prop_name)?;
                 if next != updated_content {
                     all_already_matched = false;
                     updated_content = next;
@@ -397,6 +394,10 @@ fn apply_value_batch_inner(
         });
     }
 
+    // From here to the last note no save of the CLI, MCP or sync can come in between: it waits and
+    // then sees the text the batch wrote.
+    let _text_write = crate::paths::hold_text_write(vault).map_err(Refusal::storage)?;
+
     // Heal stale journals of this database only after read-only preflight succeeds, so a
     // failing or no-op batch never rolls back an unfinalized batch anywhere.
     if scoped_revision.is_none() {
@@ -409,18 +410,18 @@ fn apply_value_batch_inner(
             vault,
             &[request.database_id.as_str()],
         )?;
-        // Revalidate every planned preimage after same-database recovery so a rolled-back
-        // note (or concurrent edit) never causes a stale write or backup of wrong bytes.
-        for (path, _, pre_bytes, note_id) in &planned_writes {
-            let current_bytes = fs::read(path).map_err(Refusal::io)?;
-            let actual_revision = raw_revision(&current_bytes);
-            if actual_revision != raw_revision(pre_bytes) {
-                return Err(ValueBatchError::RevisionConflict {
-                    note_id: note_id.clone(),
-                    actual_revision,
-                    path: path.clone(),
-                });
-            }
+    }
+    // Look at every planned preimage again under the lock and after same-database recovery, so a
+    // rolled-back note (or a concurrent edit) never causes a stale write or a backup of wrong bytes.
+    for (path, _, pre_bytes, note_id) in &planned_writes {
+        let current_bytes = fs::read(path).map_err(Refusal::io)?;
+        let actual_revision = raw_revision(&current_bytes);
+        if actual_revision != raw_revision(pre_bytes) {
+            return Err(ValueBatchError::RevisionConflict {
+                note_id: note_id.clone(),
+                actual_revision,
+                path: path.clone(),
+            });
         }
     }
 
@@ -440,31 +441,13 @@ fn apply_value_batch_inner(
             .map(|(path, bytes, _, _)| (path.as_path(), self_write::fingerprint_for_bytes(bytes))),
     );
 
-    let mut write_error = None;
-    for (path, bytes, _, _) in &planned_writes {
-        if let Err(error) = frontmatter::atomic_write_bytes(path, bytes) {
-            write_error = Some(error);
-            break;
+    let recovery = match recovery.write_notes(&planned_writes, &mut |_| {}) {
+        Ok(recovery) => recovery,
+        Err(refusal) => {
+            watcher.cancel_prepared_write(&prepared_writes);
+            return Err(refusal.into());
         }
-    }
-
-    if let Some(error) = write_error {
-        watcher.cancel_prepared_write(&prepared_writes);
-        let refusal = match recovery.roll_back() {
-            Ok(()) => Refusal::new(
-                FailureReason::RolledBack,
-                format!("Batch write failed; rolled back written notes: {error}"),
-            ),
-            Err(rollback_error) => Refusal::new(
-                FailureReason::RecoveryRequired,
-                format!(
-                    "Batch write failed ({error}) and the rollback is incomplete; the recovery \
-                 journal and backups were kept: {rollback_error}"
-                ),
-            ),
-        };
-        return Err(refusal.into());
-    }
+    };
     watcher.confirm_prepared_write(&prepared_writes);
 
     if let Some(history) = history {

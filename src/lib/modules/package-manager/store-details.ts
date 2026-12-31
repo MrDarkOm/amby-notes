@@ -17,7 +17,7 @@ const EMPTY: PluginStoreDetails = { readmeHtml: null, updatedAt: null, packageSi
 
 async function fetchFromDesktop(repo: string): Promise<PluginStoreDetails> {
   const res = await pluginPort.fetchPluginStoreDetails(repo)
-  if (res.status !== "ok") throw new Error(res.error)
+  if (res.status !== "ok") throw new Error(res.error.code)
   return {
     readmeHtml: res.data.readmeHtml,
     updatedAt: res.data.updatedAt,

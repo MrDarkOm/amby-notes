@@ -2,7 +2,6 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::database::failure::{FailureReason, Refusal};
-use crate::frontmatter::{self};
 
 use super::*;
 
@@ -87,7 +86,8 @@ pub(in crate::database) fn rollback_relation_writes(
             if current != planned.post_bytes {
                 return Err("file changed externally; rollback refused".to_owned());
             }
-            frontmatter::atomic_write_bytes(&planned.path, &planned.pre_bytes)
+            crate::atomic_fs::replace_bytes(vault, &planned.path, &current, &planned.pre_bytes)
+                .map_err(String::from)
         })();
         if let Err(error) = result {
             errors.push(format!("{}: {error}", planned.affected_note.note_id));

@@ -1,6 +1,7 @@
 //! Vault-wide icons and favorites. Disk keys are portable, while the workspace
 //! continues to use absolute folder keys for its tree and open tabs.
 
+mod error;
 mod images;
 mod migration;
 
@@ -13,6 +14,9 @@ use amby_sync_core::engine::icons_favorites::{is_portable_id, Kind};
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 
+pub use error::IconsError;
+
+use crate::file_error::FileError;
 use crate::{atomic_fs, paths};
 
 const KINDS: [Kind; 2] = [Kind::Icons, Kind::Favorites];
@@ -30,7 +34,7 @@ pub fn is_watched_path(relative: &Path) -> bool {
         || relative.starts_with(".amby/icon-images")
 }
 
-pub fn load(root: &Path) -> Result<IconsFavorites, String> {
+pub fn load(root: &Path) -> Result<IconsFavorites, IconsError> {
     let _lock = paths::lock_text_write(root)?;
     migration::run(root)?;
     let icons = Records::read(root, Kind::Icons)?;
@@ -56,7 +60,7 @@ pub fn load(root: &Path) -> Result<IconsFavorites, String> {
     Ok(result)
 }
 
-pub fn set_icon(root: &Path, id: &str, icon: &str) -> Result<(), String> {
+pub fn set_icon(root: &Path, id: &str, icon: &str) -> Result<(), IconsError> {
     let id = disk_key(root, id)?;
     let _lock = paths::lock_text_write(root)?;
     migration::run(root)?;
@@ -66,7 +70,7 @@ pub fn set_icon(root: &Path, id: &str, icon: &str) -> Result<(), String> {
     records.publish()
 }
 
-pub fn set_favorite(root: &Path, id: &str, favorited: bool) -> Result<(), String> {
+pub fn set_favorite(root: &Path, id: &str, favorited: bool) -> Result<(), IconsError> {
     let id = disk_key(root, id)?;
     let _lock = paths::lock_text_write(root)?;
     migration::run(root)?;
@@ -80,7 +84,7 @@ pub fn set_favorite(root: &Path, id: &str, favorited: bool) -> Result<(), String
 }
 
 /// Preserve session fields owned by other builds when saving local view state.
-pub fn write_session(root: &Path, contents: &str) -> Result<(), String> {
+pub fn write_session(root: &Path, contents: &str) -> Result<(), IconsError> {
     let _lock = paths::lock_text_write(root)?;
     migrate_under_lock(root)?;
     migration::write_session(root, contents)
@@ -98,7 +102,7 @@ fn workspace_key(root: &Path, id: &str) -> String {
     )
 }
 
-fn disk_key(root: &Path, id: &str) -> Result<String, String> {
+fn disk_key(root: &Path, id: &str) -> Result<String, IconsError> {
     let key = if let Some(folder) = id.strip_prefix(FOLDER) {
         let path = Path::new(folder);
         if path.is_absolute() {
@@ -111,24 +115,24 @@ fn disk_key(root: &Path, id: &str) -> Result<String, String> {
         id.to_owned()
     };
     if !is_portable_id(&key) {
-        return Err("Invalid workspace item key".into());
+        return Err(IconsError::refused("Invalid workspace item key"));
     }
     Ok(key)
 }
 
-fn folder_key(root: &Path, path: &Path) -> Result<String, String> {
+fn folder_key(root: &Path, path: &Path) -> Result<String, IconsError> {
     let relative = crate::durable::relative_string(root, path, "folder icon")?;
     let key = format!("{FOLDER}{relative}");
     is_portable_id(&key)
         .then_some(key)
-        .ok_or_else(|| "Invalid folder key".into())
+        .ok_or_else(|| IconsError::refused("Invalid folder key"))
 }
 
-pub(crate) fn read_optional(path: &Path) -> Result<Option<Vec<u8>>, String> {
+pub(crate) fn read_optional(path: &Path) -> Result<Option<Vec<u8>>, FileError> {
     match fs::read(path) {
         Ok(bytes) => Ok(Some(bytes)),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(format!("{}: {error}", path.display())),
+        Err(error) => Err(FileError::from(error).context(path.display())),
     }
 }
 
@@ -180,12 +184,13 @@ impl Row {
         }
     }
 
-    fn token_range(&self, field: Kind) -> Result<Range<usize>, String> {
-        let tokens: Tokens<'_> =
-            serde_json::from_str(&self.raw).map_err(|error| error.to_string())?;
+    fn token_range(&self, field: Kind) -> Result<Range<usize>, IconsError> {
+        let tokens: Tokens<'_> = serde_json::from_str(&self.raw)?;
         let token = match field {
             Kind::Favorites => tokens.id,
-            Kind::Icons => tokens.icon.ok_or("Missing icon token")?,
+            Kind::Icons => tokens
+                .icon
+                .ok_or_else(|| IconsError::damaged("Missing icon token"))?,
         }
         .get();
         // RawValue borrows the exact JSON value directly from this line.
@@ -193,9 +198,9 @@ impl Row {
         Ok(start..start + token.len())
     }
 
-    fn replace(&mut self, field: Kind, value: &str) -> Result<(), String> {
+    fn replace(&mut self, field: Kind, value: &str) -> Result<(), IconsError> {
         let range = self.token_range(field)?;
-        let encoded = serde_json::to_string(value).map_err(|error| error.to_string())?;
+        let encoded = serde_json::to_string(value)?;
         self.raw.replace_range(range, &encoded);
         match field {
             Kind::Icons => self.icon = Some(value.into()),
@@ -214,7 +219,7 @@ struct Records {
 }
 
 impl Records {
-    fn read(root: &Path, kind: Kind) -> Result<Self, String> {
+    fn read(root: &Path, kind: Kind) -> Result<Self, IconsError> {
         let path = paths::confine_rel_no_symlinks(root, &format!(".amby/{}", kind.file()))?;
         let before = read_optional(&path)?;
         let mut rows = Vec::new();
@@ -251,7 +256,7 @@ impl Records {
         })
     }
 
-    fn set_icon(&mut self, id: &str, icon: &str) -> Result<(), String> {
+    fn set_icon(&mut self, id: &str, icon: &str) -> Result<(), IconsError> {
         let mut found = false;
         for row in self.rows.iter_mut().filter(|row| row.id == id) {
             if row.icon.as_deref() != Some(icon) {
@@ -288,12 +293,12 @@ impl Records {
         bytes
     }
 
-    fn publish(mut self) -> Result<(), String> {
+    fn publish(mut self) -> Result<(), IconsError> {
         let bytes = self.render();
         if self.before.as_deref() == Some(&bytes) {
             return Ok(());
         }
-        replace_checked(&self.path, self.before.as_deref(), &bytes)
+        Ok(replace_checked(&self.path, self.before.as_deref(), &bytes)?)
     }
 }
 
@@ -301,12 +306,14 @@ pub(crate) fn replace_checked(
     path: &Path,
     before: Option<&[u8]>,
     after: &[u8],
-) -> Result<(), String> {
+) -> Result<(), FileError> {
     atomic_fs::atomic_write_bytes_checked(path, after, || {
         if read_optional(path)?.as_deref() == before {
             Ok(())
         } else {
-            Err("Workspace metadata changed before publication".into())
+            Err(FileError::failed(
+                "Workspace metadata changed before publication",
+            ))
         }
     })
 }
@@ -329,7 +336,7 @@ impl MovedFolderMetadata {
 
 /// A checked pair of sidecar updates prepared before moving a folder.
 pub(crate) struct FolderRemap {
-    _lock: Option<fs::File>,
+    _lock: Option<paths::TextWriteLock>,
     changes: Vec<SidecarChange>,
 }
 
@@ -342,7 +349,7 @@ pub(crate) struct SidecarChange {
 }
 
 impl FolderRemap {
-    pub fn prepare(root: &Path, from: &Path, to: &Path) -> Result<Self, String> {
+    pub fn prepare(root: &Path, from: &Path, to: &Path) -> Result<Self, IconsError> {
         Self::prepare_selected(root, from, to, None)
     }
 
@@ -351,7 +358,7 @@ impl FolderRemap {
         from: &Path,
         to: &Path,
         selection: Option<&MovedFolderMetadata>,
-    ) -> Result<Self, String> {
+    ) -> Result<Self, IconsError> {
         // Direct bundle callers can operate before a directory has been
         // initialized as a vault. There is no metadata to move in that case.
         if fs::symlink_metadata(root.join(".amby"))
@@ -370,14 +377,14 @@ impl FolderRemap {
         })
     }
 
-    pub fn publish(&self, root: &Path) -> Result<MovedFolderMetadata, String> {
+    pub fn publish(&self, root: &Path) -> Result<MovedFolderMetadata, IconsError> {
         let mut moved = MovedFolderMetadata::default();
         for (index, change) in self.changes.iter().enumerate() {
             let path = root.join(&change.relative);
             if let Err(error) = replace_checked(&path, Some(&change.before), &change.after) {
                 // Publication can return an error after its atomic rename.
                 Self::restore(root, &self.changes[..=index]);
-                return Err(error);
+                return Err(error.into());
             }
             match change.kind {
                 Kind::Icons => moved.icons.clone_from(&change.moved),
@@ -388,11 +395,11 @@ impl FolderRemap {
     }
 
     /// Undo stages the inverse sidecar changes before moving the folder back.
-    pub fn reverse_with(
+    pub fn reverse_with<E: From<IconsError>>(
         &self,
         root: &Path,
-        relocate: impl FnOnce() -> Result<(), String>,
-    ) -> Result<(), String> {
+        relocate: impl FnOnce() -> Result<(), E>,
+    ) -> Result<(), E> {
         self.publish(root)?;
         if let Err(error) = relocate() {
             Self::restore(root, &self.changes);
@@ -418,7 +425,7 @@ pub(crate) fn plan_remap(
     root: &Path,
     from: &Path,
     to: &Path,
-) -> Result<Vec<SidecarChange>, String> {
+) -> Result<Vec<SidecarChange>, IconsError> {
     plan_remap_selected(root, from, to, None)
 }
 
@@ -427,7 +434,7 @@ fn plan_remap_selected(
     from: &Path,
     to: &Path,
     selection: Option<&MovedFolderMetadata>,
-) -> Result<Vec<SidecarChange>, String> {
+) -> Result<Vec<SidecarChange>, IconsError> {
     if from == to {
         return Ok(Vec::new());
     }
@@ -453,9 +460,7 @@ fn plan_remap_selected(
             };
             let id = format!("{to}{suffix}");
             if ids.contains(&id) {
-                return Err(
-                    "The destination already has workspace metadata for a moved folder".into(),
-                );
+                return Err(IconsError::Taken);
             }
             row.replace(Kind::Favorites, &id)?;
             moved.insert(id);
@@ -473,7 +478,7 @@ fn plan_remap_selected(
     Ok(changes)
 }
 
-pub(crate) fn migrate_under_lock(root: &Path) -> Result<(), String> {
+pub(crate) fn migrate_under_lock(root: &Path) -> Result<(), IconsError> {
     let session = paths::confine_rel_no_symlinks(root, ".amby/session.json")?;
     if session.exists() {
         migration::run(root)?;

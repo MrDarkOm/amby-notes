@@ -1,4 +1,6 @@
 //! Durable, vault-local AI conversations. Unknown formats are never rewritten.
+use super::store_error::AiStoreError;
+use crate::frontmatter::AtomicCreateError;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::fs;
@@ -81,51 +83,49 @@ fn revision(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
 }
 
-fn relative(id: &str) -> Result<String, String> {
+fn relative(id: &str) -> Result<String, AiStoreError> {
     if !valid_id(id) {
-        return Err("Invalid chat identifier".into());
+        return Err(AiStoreError::InvalidId);
     }
     Ok(format!(".amby/ai/chats/{id}.json"))
 }
 
-fn path(root: &Path, id: &str) -> Result<PathBuf, String> {
-    crate::paths::confine_rel_no_symlinks(root, &relative(id)?)
+fn path(root: &Path, id: &str) -> Result<PathBuf, AiStoreError> {
+    Ok(crate::paths::confine_rel_no_symlinks(root, &relative(id)?)?)
 }
 
-pub(super) fn ensure_dir(root: &Path, relative: &str) -> Result<PathBuf, String> {
+pub(super) fn ensure_dir(root: &Path, relative: &str) -> Result<PathBuf, AiStoreError> {
     let mut current = root.to_path_buf();
     for component in Path::new(relative).components() {
         let std::path::Component::Normal(name) = component else {
-            return Err("Invalid directory".into());
+            return Err(AiStoreError::UnsafeDirectory);
         };
         current.push(name);
         match fs::create_dir(&current) {
             Ok(()) => (),
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => (),
-            Err(error) => return Err(error.to_string()),
+            Err(error) => return Err(error.into()),
         }
-        let metadata = fs::symlink_metadata(&current).map_err(|error| error.to_string())?;
+        let metadata = fs::symlink_metadata(&current)?;
         if !metadata.is_dir() || metadata.file_type().is_symlink() {
-            return Err("Unsafe AI storage directory".into());
+            return Err(AiStoreError::UnsafeDirectory);
         }
     }
     Ok(current)
 }
 
-fn read_bytes(root: &Path, id: &str) -> Result<Vec<u8>, String> {
+fn read_bytes(root: &Path, id: &str) -> Result<Vec<u8>, AiStoreError> {
     let file = path(root, id)?;
-    let metadata = fs::symlink_metadata(&file).map_err(|error| error.to_string())?;
+    let metadata = fs::symlink_metadata(&file)?;
     if !metadata.is_file() || metadata.len() > MAX_CHAT_BYTES as u64 {
-        return Err("Chat file unavailable".into());
+        return Err(AiStoreError::Unavailable);
     }
     let mut bytes = Vec::new();
-    fs::File::open(file)
-        .map_err(|error| error.to_string())?
+    fs::File::open(file)?
         .take((MAX_CHAT_BYTES + 1) as u64)
-        .read_to_end(&mut bytes)
-        .map_err(|error| error.to_string())?;
+        .read_to_end(&mut bytes)?;
     if bytes.len() > MAX_CHAT_BYTES {
-        return Err("Chat file unavailable".into());
+        return Err(AiStoreError::Unavailable);
     }
     Ok(bytes)
 }
@@ -181,20 +181,20 @@ fn classify(id: &str, bytes: &[u8]) -> LoadedChat {
     }
 }
 
-pub fn load(root: &Path, id: &str) -> Result<LoadedChat, String> {
+pub fn load(root: &Path, id: &str) -> Result<LoadedChat, AiStoreError> {
     Ok(classify(id, &read_bytes(root, id)?))
 }
 
-pub fn list(root: &Path) -> Result<Vec<ChatEntry>, String> {
+pub fn list(root: &Path) -> Result<Vec<ChatEntry>, AiStoreError> {
     let directory = crate::paths::confine_rel_no_symlinks(root, ".amby/ai/chats")?;
     let entries = match fs::read_dir(directory) {
         Ok(entries) => entries,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(error) => return Err(error.to_string()),
+        Err(error) => return Err(error.into()),
     };
     let mut result = Vec::new();
     for entry in entries {
-        let entry = entry.map_err(|error| error.to_string())?;
+        let entry = entry?;
         let name = entry.file_name().to_string_lossy().into_owned();
         let Some(id) = name.strip_suffix(".json").filter(|id| valid_id(id)) else {
             continue;
@@ -245,26 +245,32 @@ pub fn list(root: &Path) -> Result<Vec<ChatEntry>, String> {
     Ok(result)
 }
 
-pub fn save(root: &Path, chat: &Chat, expected: Option<&str>) -> Result<String, String> {
+pub fn save(root: &Path, chat: &Chat, expected: Option<&str>) -> Result<String, AiStoreError> {
     if chat.version != 1 {
-        return Err("Unsupported chat version".into());
+        return Err(AiStoreError::UnsupportedVersion);
     }
     let file = path(root, &chat.id)?;
-    let bytes = serde_json::to_vec(chat).map_err(|error| error.to_string())?;
+    let bytes = serde_json::to_vec(chat)?;
     if bytes.len() > MAX_CHAT_BYTES {
-        return Err("Chat exceeds size limit".into());
+        return Err(AiStoreError::TooLarge);
     }
     ensure_dir(root, ".amby/ai/chats")?;
     match expected {
-        None => crate::frontmatter::atomic_write_bytes_new(&file, &bytes)
-            .map_err(|error| format!("{error:?}"))?,
+        None => {
+            crate::frontmatter::atomic_write_bytes_new(&file, &bytes).map_err(
+                |error| match error {
+                    AtomicCreateError::AlreadyExists => AiStoreError::AlreadyExists,
+                    AtomicCreateError::Other(sentence) => sentence.into(),
+                },
+            )?
+        }
         Some(expected) => {
             let old = read_bytes(root, &chat.id)?;
             if revision(&old) != expected {
-                return Err("Chat changed externally".into());
+                return Err(AiStoreError::ChangedExternally);
             }
             if classify(&chat.id, &old).chat.is_none() {
-                return Err("Chat is read-only".into());
+                return Err(AiStoreError::ReadOnly);
             }
             crate::frontmatter::atomic_write_bytes(&file, &bytes)?;
         }
@@ -272,14 +278,16 @@ pub fn save(root: &Path, chat: &Chat, expected: Option<&str>) -> Result<String, 
     Ok(revision(&bytes))
 }
 
-pub fn trash(root: &Path, id: &str, expected: &str) -> Result<(), String> {
+pub fn trash(root: &Path, id: &str, expected: &str) -> Result<(), AiStoreError> {
     let bytes = read_bytes(root, id)?;
     if revision(&bytes) != expected {
-        return Err("Chat changed externally".into());
+        return Err(AiStoreError::ChangedExternally);
     }
     ensure_dir(root, ".amby/trash")?;
-    crate::recycle_bin::move_exact_to_trash(root, &path(root, id)?)
-        .map_err(|error| error.to_string())
+    Ok(crate::recycle_bin::move_exact_to_trash(
+        root,
+        &path(root, id)?,
+    )?)
 }
 
 #[cfg(test)]
@@ -315,11 +323,20 @@ mod tests {
         assert!(list(&root).unwrap().is_empty());
         let first = save(&root, &chat, None).unwrap();
         assert_eq!(load(&root, &chat.id).unwrap().chat.unwrap().title, "Hello");
-        assert!(save(&root, &chat, None).is_err());
+        assert!(matches!(
+            save(&root, &chat, None),
+            Err(AiStoreError::AlreadyExists)
+        ));
         chat.title = "Changed".into();
-        assert!(save(&root, &chat, Some("stale")).is_err());
+        assert!(matches!(
+            save(&root, &chat, Some("stale")),
+            Err(AiStoreError::ChangedExternally)
+        ));
         let second = save(&root, &chat, Some(&first)).unwrap();
-        assert!(trash(&root, &chat.id, &first).is_err());
+        assert!(matches!(
+            trash(&root, &chat.id, &first),
+            Err(AiStoreError::ChangedExternally)
+        ));
         trash(&root, &chat.id, &second).unwrap();
         assert!(list(&root).unwrap().is_empty());
         let entries = crate::recycle_bin::list(&root);
@@ -345,7 +362,10 @@ mod tests {
             fs::write(&file, bytes).unwrap();
             let loaded = load(&root, &chat.id).unwrap();
             assert_ne!(loaded.status, "ready");
-            assert!(save(&root, &chat, Some(&loaded.revision)).is_err());
+            assert!(matches!(
+                save(&root, &chat, Some(&loaded.revision)),
+                Err(AiStoreError::ReadOnly)
+            ));
             assert_eq!(fs::read(&file).unwrap(), bytes);
             assert_eq!(list(&root).unwrap().len(), 1);
         }
@@ -364,7 +384,10 @@ mod tests {
         let loaded = load(&root, &chat.id).unwrap();
         assert_eq!(loaded.status, "readOnly");
         assert_eq!(loaded.raw, Some(value));
-        assert!(save(&root, &chat, Some(&loaded.revision)).is_err());
+        assert!(matches!(
+            save(&root, &chat, Some(&loaded.revision)),
+            Err(AiStoreError::ReadOnly)
+        ));
         assert_eq!(fs::read(file).unwrap(), bytes);
         fs::remove_dir_all(root).unwrap();
     }
@@ -381,5 +404,30 @@ mod tests {
         assert_eq!(fs::read_dir(&outside).unwrap().count(), 0);
         fs::remove_dir_all(root).unwrap();
         fs::remove_dir_all(outside).unwrap();
+    }
+
+    #[test]
+    fn the_interface_gets_a_category_and_not_a_sentence() {
+        use crate::storage_error::{StorageError, StorageErrorCode};
+        let (root, chat) = fixture();
+        let code = |error: AiStoreError| StorageError::from(error).code;
+        assert_eq!(
+            code(load(&root, "../../note").unwrap_err()),
+            StorageErrorCode::InvalidPath
+        );
+        assert_eq!(
+            code(load(&root, &chat.id).unwrap_err()),
+            StorageErrorCode::NotFound
+        );
+        save(&root, &chat, None).unwrap();
+        assert_eq!(
+            code(save(&root, &chat, None).unwrap_err()),
+            StorageErrorCode::AlreadyExists
+        );
+        assert_eq!(
+            code(save(&root, &chat, Some("stale")).unwrap_err()),
+            StorageErrorCode::Failed
+        );
+        fs::remove_dir_all(root).unwrap();
     }
 }

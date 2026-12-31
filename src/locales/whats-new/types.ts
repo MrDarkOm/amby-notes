@@ -3,7 +3,7 @@
 
 export type WhatsNewVersion = "0.1.10" | "0.1.9" | "0.1.8"
 
-export interface WhatsNewGroup {
+interface WhatsNewGroup {
   title: string
   /** A part between backquotes is shown as code. */
   items: readonly string[]

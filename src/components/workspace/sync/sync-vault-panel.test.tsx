@@ -954,7 +954,7 @@ describe("sync of the open vault: texts", () => {
     const stop = await screen.findByTestId("sync-stop")
     expect(stop.textContent).toMatch(/reset/i)
     expect(screen.getByTestId("sync-conflicts").textContent).toMatch(/Conflicts \(1\)/)
-    expect(screen.getByTestId("sync-unsynced").textContent).toMatch(/Not synchronised \(1\)/)
+    expect(screen.getByTestId("sync-unsynced").textContent).toMatch(/Not synchronized \(1\)/)
     expect(document.body.textContent).not.toMatch(/sync\.vault\./)
     await i18n.changeLanguage("ru")
     cleanup()

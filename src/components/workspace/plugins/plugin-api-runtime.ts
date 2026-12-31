@@ -67,7 +67,15 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Fold } from "@/components/ui/fold"
 import { Input } from "@/components/ui/input"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Switch } from "@/components/ui/switch"
+import { useTheme } from "next-themes"
+
+import { renderCardHtml, resolveVaultFilePath } from "@/components/workspace/common/card-markdown"
+import { NotePickerModal } from "@/components/workspace/common/note-picker-modal"
+import { ToolbarButton } from "@/components/workspace/common/toolbar-button"
+import { formatShortcut } from "@/components/workspace/keyboard-shortcuts"
+import { TreeIcon } from "@/components/workspace/tree/tree-icons"
 
 import { loadWorkspaceConfig, saveWorkspaceConfigPatch } from "@/components/workspace/app-config"
 import { DatabaseCell } from "@/components/workspace/database/database-cell"
@@ -103,12 +111,13 @@ import { Row as SettingsRow } from "@/components/workspace/settings/settings-com
 import { fileManagerPlace } from "@/components/workspace/show-in-file-manager"
 import { assetUrlForAbsolutePath } from "@/components/workspace/tiptap/asset-resolver"
 import { getMarkdownParser } from "@/components/workspace/tiptap/markdown-parser"
+import { registerEditorSerialization } from "@/components/workspace/tiptap/editor-serialization-lifecycle"
 import { missingHeadingNodes } from "@/components/workspace/tiptap/missing-headings"
 import { useDocStore } from "@/components/workspace/use-doc-store"
 import { useSettingsStore } from "@/components/workspace/use-settings-store"
 import { useViewStateStore } from "@/components/workspace/use-view-state-store"
 import { remapPath } from "@/components/workspace/workspace-mutations"
-import { formatModified } from "@/components/workspace/workspace-tree-utils"
+import { formatModified, toRelativeVaultPath } from "@/components/workspace/workspace-tree-utils"
 
 import { adoptAsyncDisposer } from "@/lib/async-disposable"
 import i18n from "@/lib/i18n"
@@ -171,6 +180,13 @@ import {
   workshopImport,
   writeNote,
 } from "@/lib/storage"
+import {
+  displayBackground,
+  parseSketch,
+  serializeSketch,
+  serializeSketchWithTemplate,
+  sketchTemplateOf,
+} from "@/lib/sketch-format"
 import { EDITOR_CONTENT_WIDTH } from "@/lib/themes"
 import { cn } from "@/lib/utils"
 import { ARC_COLORS } from "@/themes/palettes"
@@ -275,6 +291,10 @@ export {
   Switch,
   Fold,
   AmbySelect,
+  Popover,
+  PopoverTrigger,
+  PopoverContent,
+  ToolbarButton,
   Dialog,
   DialogContent,
   DialogHeader,
@@ -317,6 +337,18 @@ export {
   contentWidthMenuItem,
   bottomBarMenuItem,
   makeIconValue,
+  TreeIcon,
+  NotePickerModal as NotePicker,
+  renderCardHtml as renderNoteCardHtml,
+  formatShortcut,
+  toRelativeVaultPath,
+  resolveVaultFilePath as resolveVaultPath,
+  // The `.excalidraw` format; the app keeps the only implementation
+  parseSketch,
+  serializeSketch,
+  serializeSketchWithTemplate,
+  sketchTemplateOf,
+  displayBackground as sketchDisplayBackground,
   fileManagerPlace,
   remapPath,
   formatModified,
@@ -336,6 +368,7 @@ export {
   assetUrlForAbsolutePath,
   getMarkdownParser,
   missingHeadingNodes,
+  registerEditorSerialization,
   // Host workspace stores & config
   useDatabaseStore,
   useDocStore,
@@ -386,6 +419,12 @@ export function onLanguageChange(listener: (lang: string) => void): () => void {
   }
 }
 
+/** Whether the app is dark now; the component is drawn again when that changes. */
+export function useIsDarkTheme(): boolean {
+  const { resolvedTheme, theme } = useTheme()
+  return resolvedTheme === "dark" || theme === "dark"
+}
+
 // ── Narrowed host logger & event bridge ────────────────────────────────────────
 
 export const logger: PluginLogger = {
@@ -406,5 +445,7 @@ export function emitEvent(event: string, payload?: unknown): Promise<void> {
   return tauriEmit(event, payload)
 }
 
+export { PluginAiError } from "@/lib/modules/host/plugin-ai"
+export { PluginApiError } from "@/lib/modules/host/plugin-error"
 export { PluginRoot } from "@/lib/modules/host/plugin-root"
 export { usePluginPortalContainer } from "@/lib/modules/host/plugin-portals"

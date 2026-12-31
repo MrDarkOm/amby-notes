@@ -4,7 +4,7 @@ import { useScopedPortalTarget } from "@/lib/modules/host/plugin-portals"
 
 import * as React from "react"
 import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu"
-import { CheckIcon, ChevronRightIcon, CircleIcon } from "lucide-react"
+import { CheckIcon, ChevronRightIcon } from "lucide-react"
 import { motion } from "motion/react"
 
 import { cn } from "@/lib/utils"
@@ -15,9 +15,9 @@ import {
   menuIndicatorItemClassName,
   menuLabelClassName,
   menuSeparatorClassName,
-  menuShortcutClassName,
   menuSubTriggerClassName,
 } from "./menu-styles"
+import { useSubmenuRest } from "./use-submenu-rest"
 import {
   floatingSurfaceAnimate,
   floatingSurfaceInitial,
@@ -28,8 +28,6 @@ import {
 // Items are drawn by Motion so that a press gives way a little (`menuItemPress`).
 const MotionItem = motion.create(DropdownMenuPrimitive.Item)
 const MotionCheckboxItem = motion.create(DropdownMenuPrimitive.CheckboxItem)
-const MotionRadioItem = motion.create(DropdownMenuPrimitive.RadioItem)
-
 function DropdownMenu({ ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
   return <DropdownMenuPrimitive.Root data-slot="dropdown-menu" {...props} />
 }
@@ -57,6 +55,7 @@ function DropdownMenuContent({
   children,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Content>) {
+  const rest = useSubmenuRest<HTMLDivElement>(props)
   return (
     <DropdownMenuPortal>
       <DropdownMenuPrimitive.Content
@@ -68,6 +67,7 @@ function DropdownMenuContent({
           className,
         )}
         {...props}
+        {...rest}
       >
         <motion.div
           initial={floatingSurfaceInitial}
@@ -79,10 +79,6 @@ function DropdownMenuContent({
       </DropdownMenuPrimitive.Content>
     </DropdownMenuPortal>
   )
-}
-
-function DropdownMenuGroup({ ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Group>) {
-  return <DropdownMenuPrimitive.Group data-slot="dropdown-menu-group" {...props} />
 }
 
 function DropdownMenuItem({
@@ -110,51 +106,35 @@ function DropdownMenuCheckboxItem({
   className,
   children,
   checked,
+  indicatorPosition = "left",
   ...props
-}: React.ComponentProps<typeof DropdownMenuPrimitive.CheckboxItem>) {
+}: React.ComponentProps<typeof DropdownMenuPrimitive.CheckboxItem> & {
+  indicatorPosition?: "left" | "right"
+}) {
   return (
     <MotionCheckboxItem
       {...menuItemPress}
       data-slot="dropdown-menu-checkbox-item"
-      className={cn(menuIndicatorItemClassName, "pr-2 pl-8", className)}
+      className={cn(
+        menuIndicatorItemClassName,
+        indicatorPosition === "left" ? "pr-2 pl-8" : "pr-8 pl-2",
+        className,
+      )}
       checked={checked}
       {...(props as React.ComponentProps<typeof MotionCheckboxItem>)}
     >
-      <span className="pointer-events-none absolute left-2 flex size-3.5 items-center justify-center">
+      <span
+        className={cn(
+          "pointer-events-none absolute flex size-3.5 items-center justify-center",
+          indicatorPosition === "left" ? "left-2" : "right-2",
+        )}
+      >
         <DropdownMenuPrimitive.ItemIndicator>
           <CheckIcon className="size-4" />
         </DropdownMenuPrimitive.ItemIndicator>
       </span>
       {children}
     </MotionCheckboxItem>
-  )
-}
-
-function DropdownMenuRadioGroup({
-  ...props
-}: React.ComponentProps<typeof DropdownMenuPrimitive.RadioGroup>) {
-  return <DropdownMenuPrimitive.RadioGroup data-slot="dropdown-menu-radio-group" {...props} />
-}
-
-function DropdownMenuRadioItem({
-  className,
-  children,
-  ...props
-}: React.ComponentProps<typeof DropdownMenuPrimitive.RadioItem>) {
-  return (
-    <MotionRadioItem
-      {...menuItemPress}
-      data-slot="dropdown-menu-radio-item"
-      className={cn(menuIndicatorItemClassName, "pr-2 pl-8", className)}
-      {...(props as React.ComponentProps<typeof MotionRadioItem>)}
-    >
-      <span className="pointer-events-none absolute left-2 flex size-3.5 items-center justify-center">
-        <DropdownMenuPrimitive.ItemIndicator>
-          <CircleIcon className="size-2 fill-current" />
-        </DropdownMenuPrimitive.ItemIndicator>
-      </span>
-      {children}
-    </MotionRadioItem>
   )
 }
 
@@ -183,16 +163,6 @@ function DropdownMenuSeparator({
     <DropdownMenuPrimitive.Separator
       data-slot="dropdown-menu-separator"
       className={cn(menuSeparatorClassName, className)}
-      {...props}
-    />
-  )
-}
-
-function DropdownMenuShortcut({ className, ...props }: React.ComponentProps<"span">) {
-  return (
-    <span
-      data-slot="dropdown-menu-shortcut"
-      className={cn(menuShortcutClassName, className)}
       {...props}
     />
   )
@@ -228,6 +198,7 @@ function DropdownMenuSubContent({
   children,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.SubContent>) {
+  const rest = useSubmenuRest<HTMLDivElement>(props)
   // Portalled like the root menu: inside it, a glass menu (backdrop-filter) becomes the
   // containing block of the fixed submenu and its overflow clipping hides the submenu.
   return (
@@ -240,6 +211,7 @@ function DropdownMenuSubContent({
           className,
         )}
         {...props}
+        {...rest}
       >
         <motion.div
           initial={floatingSurfaceInitial}
@@ -255,17 +227,12 @@ function DropdownMenuSubContent({
 
 export {
   DropdownMenu,
-  DropdownMenuPortal,
   DropdownMenuTrigger,
   DropdownMenuContent,
-  DropdownMenuGroup,
   DropdownMenuLabel,
   DropdownMenuItem,
   DropdownMenuCheckboxItem,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
   DropdownMenuSeparator,
-  DropdownMenuShortcut,
   DropdownMenuSub,
   DropdownMenuSubTrigger,
   DropdownMenuSubContent,

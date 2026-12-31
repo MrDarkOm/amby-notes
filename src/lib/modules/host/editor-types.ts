@@ -22,6 +22,8 @@ export interface HeaderTab {
   icon?: string
   /** A vector icon shown instead of `icon`; set when the tab has no emoji of its own. */
   Icon?: React.ComponentType<{ className?: string }>
+  /** Shown first in the strip, as an icon only. */
+  pinned?: boolean
 }
 /** One step of a page's breadcrumb. The last crumb is the page itself and is never a link. */
 export interface PageCrumb {

@@ -6,7 +6,7 @@ import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { Check, FolderOpen, Settings2 } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 
 export interface VaultRecord {
   id: string
@@ -40,6 +40,16 @@ export function WorkspacePicker({
 }: WorkspacePickerProps) {
   const { t } = useTranslation()
   const [open, setOpen] = React.useState(false)
+  // Opens at the pointer, as the context menus do; from the keyboard, beside the button.
+  const anchor = React.useRef<{ getBoundingClientRect: () => DOMRect } | null>(null)
+  const placeMenu = (event: React.MouseEvent<HTMLElement>) => {
+    if (open) return
+    const { clientX, clientY, detail, currentTarget } = event
+    anchor.current =
+      detail === 0
+        ? currentTarget
+        : { getBoundingClientRect: () => new DOMRect(clientX, clientY, 0, 0) }
+  }
   if (IS_SITE_DEMO) {
     return React.cloneElement(
       children as React.ReactElement<React.ButtonHTMLAttributes<HTMLButtonElement>>,
@@ -50,12 +60,15 @@ export function WorkspacePicker({
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild data-help-target="workspace">
+      <PopoverAnchor virtualRef={anchor as React.RefObject<HTMLElement>} />
+      <PopoverTrigger asChild data-help-target="workspace" onClick={placeMenu}>
         {children}
       </PopoverTrigger>
       <PopoverContent
+        side="right"
         align="start"
-        sideOffset={4}
+        sideOffset={2}
+        collisionPadding={8}
         className="w-56 border-line bg-surface-overlay p-1 shadow-4"
         onMouseDown={(e) => e.stopPropagation()}
       >

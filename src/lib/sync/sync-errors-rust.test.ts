@@ -50,6 +50,7 @@ const BACKUP_PANEL = [
 const WITHOUT_TEXT = [
   // The version history words its own failures.
   "invalid_item",
+  "recovery_required",
   // "Reset secure storage" is offered on Android only; elsewhere it cannot be called.
   "unsupported",
   // Answers of the server to a request the app built wrongly or handles itself. The general

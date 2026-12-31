@@ -67,6 +67,29 @@ afterEach(() => {
 })
 
 describe("DocumentEditor touch profile", () => {
+  it("opens a note the phone cannot draw as source and refuses the visual editor for it", () => {
+    const changeMode = vi.fn()
+    const last = () => rendered.bodies[rendered.bodies.length - 1]!
+    const large = { ...note(), content: "строка\n".repeat(40_001) }
+    const mountLarge = (profile: EditorSurfaceProfile) =>
+      render(
+        <EditorSurfaceProfileContext.Provider value={profile}>
+          <DocumentEditor document={large} viewMode="live" onViewModeChange={changeMode} />
+        </EditorSurfaceProfileContext.Provider>,
+      )
+    mountLarge("touch")
+    expect(rendered.bodies.every((body) => body.viewMode === "source")).toBe(true)
+    expect(last().isLocked).toBe(false)
+    expect(screen.getByText(i18n.t("workspace.tooLargeForPhone"))).toBeTruthy()
+    act(() => last().onViewModeChange("live"))
+    expect(changeMode).not.toHaveBeenCalled()
+
+    cleanup()
+    rendered.bodies.length = 0
+    mountLarge("desktop")
+    expect(last().viewMode).toBe("live")
+  })
+
   it("renders no header and publishes title, menu, notices and undo/redo", () => {
     mount("touch")
     expect(screen.queryByTestId("header")).toBeNull()

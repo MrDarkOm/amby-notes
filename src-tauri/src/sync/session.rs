@@ -33,8 +33,8 @@ use crate::sync::hints::RenameHints;
 
 use crate::sync::clock::SystemClock;
 use crate::sync::conflict_store::{
-    copy_name_id, ConflictEntry, ConflictError, ConflictSource, ConflictStore, FileConflictStore,
-    NotePick, Resolution,
+    copy_name_id, modified_ms, ConflictEntry, ConflictError, ConflictSource, ConflictStore,
+    FileConflictStore, NotePick, Resolution,
 };
 use crate::sync::remote::HttpRemote;
 use crate::sync::state_db::{
@@ -748,17 +748,6 @@ fn conflict_error_code(error: &ConflictError) -> &'static str {
     }
 }
 
-/// When a file was last written, in milliseconds since the epoch (0 when unknown; display only).
-fn modified_ms(path: &Path) -> i64 {
-    fs::metadata(path)
-        .and_then(|meta| meta.modified())
-        .ok()
-        .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
-        .map_or(0, |since| {
-            i64::try_from(since.as_millis()).unwrap_or(i64::MAX)
-        })
-}
-
 fn conflict_view(conflict: &ConflictEntry) -> ConflictView {
     ConflictView {
         id: conflict.id.clone(),
@@ -1008,6 +997,70 @@ fn run_pass(shared: &Arc<Shared>, request: &CycleRequest) -> Outcome {
     outcome
 }
 
+#[cfg(test)]
+pub(super) fn settle_item_error_for_test(
+    vault: PathBuf,
+    client: SyncClient,
+    failures: &mut u32,
+    schedule: &Schedule,
+) -> Option<Duration> {
+    use amby_sync_core::crypto::keys::ItemId;
+    use amby_sync_core::engine::{ItemError, ItemErrorKind, PassLimits};
+    let config = SessionConfig {
+        vault,
+        client,
+        token: DeviceToken::new("00".repeat(32)),
+        account_key: AccountKey::from_bytes([0; 32]),
+        space_id: [0; 16],
+        space_name: None,
+        vk: SpaceKey::from_bytes([0; 32], 1),
+        device_id: "00".repeat(16),
+        schedule: *schedule,
+        hooks: Arc::new(NoHooks),
+        handle: tokio::runtime::Runtime::new().unwrap().handle().clone(),
+        hints: Arc::new(RenameHints::new()),
+    };
+    let now = Instant::now();
+    let shared = Arc::new(Shared {
+        control: Mutex::new(Control {
+            due: None,
+            next_poll: now + schedule.poll,
+            hold: false,
+            requested: 0,
+            done: 0,
+            approvals: Approvals::default(),
+            shutdown: false,
+        }),
+        changed: Condvar::new(),
+        status: Mutex::new(VaultSyncStatus::off()),
+        work: Mutex::new(()),
+        shutdown_listener: tokio::sync::Notify::new(),
+        config,
+    });
+    let outcome = Outcome::Report(Box::new(CycleReport {
+        outcome: CycleOutcome::Done,
+        downloaded: 0,
+        uploaded: 0,
+        renamed: 0,
+        trashed: 0,
+        trashed_paths: Vec::new(),
+        restored_paths: Vec::new(),
+        merged_paths: Vec::new(),
+        conflicts: Vec::new(),
+        unsynced: Vec::new(),
+        read_only: Vec::new(),
+        needs_update: false,
+        errors: vec![ItemError {
+            item_id: ItemId::from_bytes([1; 16]),
+            kind: ItemErrorKind::Inconsistent,
+        }],
+        outgoing_paused: false,
+        full_reconcile: false,
+        limits: PassLimits::unknown(),
+    }));
+    settle(&shared, outcome, failures, schedule).retry_in
+}
+
 /// The machine code of a failure of the server.
 fn remote_code(error: &RemoteError) -> String {
     match error {
@@ -1076,7 +1129,6 @@ fn settle(shared: &Arc<Shared>, outcome: Outcome, failures: &mut u32, schedule: 
             };
             match &report.outcome {
                 CycleOutcome::Done => {
-                    *failures = 0;
                     if shared.snapshot().last_sync_ms.is_none() {
                         // The first successful pass starts the 14 days of the pre-sync copy.
                         let _ = crate::sync::backup::record_first_sync(
@@ -1119,6 +1171,7 @@ fn settle(shared: &Arc<Shared>, outcome: Outcome, failures: &mut u32, schedule: 
                             poll: schedule.poll,
                         }
                     } else {
+                        *failures = 0;
                         Next {
                             hold: false,
                             retry_in: None,
