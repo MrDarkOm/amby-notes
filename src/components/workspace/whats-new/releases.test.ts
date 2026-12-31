@@ -28,11 +28,25 @@ describe("the page opens once after an update", () => {
     const prefs = normalizeAppPreferences({ language: "en" }).whatsNew
     expect(prefs.seenVersion).toBe(LAST_RELEASE_WITHOUT_PAGE)
     const first = decideWhatsNew("0.1.11", prefs, notes("0.1.11", "0.1.10"))
-    expect(first).toEqual({ open: true, prefs: seen("0.1.11", "0.1.10") })
+    expect(first).toEqual({ open: true, prefs: seen("0.1.11", "0.0.0") })
     expect(decideWhatsNew("0.1.11", first.prefs!, notes("0.1.11", "0.1.10"))).toEqual({
       open: false,
       prefs: null,
     })
+  })
+
+  it("unfolds every earlier release when no build had recorded what was installed", () => {
+    // Settings without the marker may come from 0.1.9 or older, not only from 0.1.10.
+    const releases = ["0.1.11", "0.1.10", "0.1.9"].map((version) => ({
+      version: version as never,
+      date: "2026-12-31",
+      features: [],
+    }))
+    const prefs = normalizeAppPreferences({ language: "en" }).whatsNew
+    const { previousVersion } = decideWhatsNew("0.1.11", prefs, releases).prefs!
+    expect(
+      pageReleases("0.1.11", previousVersion, releases).older.map(({ skipped }) => skipped),
+    ).toEqual([true, true])
   })
 
   it("counts the beta, dev and final builds of one release as one", () => {

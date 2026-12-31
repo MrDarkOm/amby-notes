@@ -28,4 +28,31 @@ describe("the saved session", () => {
       }),
     )
   })
+
+  it("keeps the last note when a page that is not restored is the active one", async () => {
+    useTabsStore.setState({
+      tabs: [tab("1", "a", "A"), tab("2", "b", "B")],
+      activeTabKey: "2",
+    })
+    useTabsStore.setState({
+      tabs: [
+        tab("1", "a", "A"),
+        tab("2", "b", "B"),
+        { ...tab("3", "__whats_new__", "New"), kind: "whatsNew" },
+      ],
+      activeTabKey: "3",
+    })
+    await saveOpenSession(() => false)
+    expect(saveSession).toHaveBeenCalledWith(expect.objectContaining({ activeFileId: "b" }))
+  })
+
+  it("falls back to the first tab when that note was closed meanwhile", async () => {
+    useTabsStore.setState({ tabs: [tab("2", "b", "B")], activeTabKey: "2" })
+    useTabsStore.setState({
+      tabs: [tab("1", "a", "A"), { ...tab("3", "__graph__", "Graph"), kind: "graph" }],
+      activeTabKey: "3",
+    })
+    await saveOpenSession(() => false)
+    expect(saveSession).toHaveBeenCalledWith(expect.objectContaining({ activeFileId: "a" }))
+  })
 })

@@ -87,6 +87,7 @@ import { SettingsWindowFrame } from "./settings/settings-window-frame"
 import { SmoothSlider } from "./settings/smooth-slider"
 import { FONT_SIZE, fontScaleOf } from "@/themes/preferences"
 import { SyncSettings } from "./sync/sync-settings"
+import { WhatsNewDialog } from "./whats-new/whats-new-dialog"
 import { openWhatsNew } from "./whats-new/whats-new-tab"
 
 const PluginsTab = React.lazy(() =>
@@ -144,6 +145,8 @@ export function SettingsDialog({
     navigationTarget?.moduleId ?? MODULE_REGISTRY[0]?.id ?? "",
   )
   const [query, setQuery] = React.useState("")
+  const [whatsNewShown, setWhatsNewShown] = React.useState(false)
+  const closeWhatsNew = React.useCallback(() => setWhatsNewShown(false), [])
   const sectionPanelRef = React.useRef<HTMLDivElement>(null)
   // A new object each time, so that opening the same result again marks it again.
   const [found, setFound] = React.useState<{ label: string } | null>(null)
@@ -655,14 +658,12 @@ export function SettingsDialog({
               <TabsContent value="about" className="space-y-6">
                 <AboutSettings
                   updates={<UpdateSettings />}
-                  onOpenWhatsNew={
-                    vault
-                      ? () => {
-                          onOpenChange(false)
-                          openWhatsNew()
-                        }
-                      : undefined
-                  }
+                  onOpenWhatsNew={() => {
+                    // The page is a tab of a vault; without one it is shown over Settings.
+                    if (!vault) return setWhatsNewShown(true)
+                    onOpenChange(false)
+                    openWhatsNew()
+                  }}
                 >
                   <SettingsGroup title={t("settings.debug.groupTitle")} icon={Bug}>
                     <DebugSettings />
@@ -701,6 +702,7 @@ export function SettingsDialog({
           )}
         </div>
       </Tabs>
+      {whatsNewShown && <WhatsNewDialog onClose={closeWhatsNew} />}
     </SettingsWindowFrame>
   )
 }

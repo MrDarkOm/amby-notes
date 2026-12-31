@@ -3,7 +3,7 @@ import { BookOpen, ChevronRight, ExternalLink, FileArchive, GitBranch, Info } fr
 import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/primitives"
-import { RELEASES_URL } from "@/lib/app-release-page"
+import { CHANGELOG_URL } from "@/lib/app-release-page"
 import { getCurrentAppVersion } from "@/lib/app-updater"
 import { SUPPORTED_LANGUAGES } from "@/locales/resources"
 import { loadWhatsNewTexts } from "@/locales/whats-new"
@@ -259,7 +259,7 @@ export function WhatsNewPage() {
           <Button
             type="button"
             variant="outline"
-            onClick={() => void openWebAddressInBrowser(RELEASES_URL)}
+            onClick={() => void openWebAddressInBrowser(CHANGELOG_URL)}
           >
             {t("whatsNew.allChanges")}
             <ExternalLink aria-hidden="true" className="size-4" />

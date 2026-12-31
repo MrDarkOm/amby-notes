@@ -44,6 +44,9 @@ export interface WhatsNewPrefs {
 /** The last release without this page: what settings saved without the field were written by, at most. */
 export const LAST_RELEASE_WITHOUT_PAGE = "0.1.10"
 
+/** Older than every release: what was installed is not known, so none was shown. */
+const NOTHING_SHOWN = "0.0.0"
+
 export function normalizeWhatsNewPrefs(raw: unknown): WhatsNewPrefs {
   if (typeof raw !== "object" || raw === null)
     return { seenVersion: LAST_RELEASE_WITHOUT_PAGE, previousVersion: null }
@@ -75,7 +78,15 @@ export function decideWhatsNew(
     ({ version }) => semver.gt(version, seenVersion) && semver.lte(version, base),
   )
   return news
-    ? { open: true, prefs: { seenVersion: base, previousVersion: seenVersion } }
+    ? {
+        open: true,
+        prefs: {
+          seenVersion: base,
+          // Settings without the marker are read as the last release without the page, but any
+          // older build may have written them.
+          previousVersion: seenVersion === LAST_RELEASE_WITHOUT_PAGE ? NOTHING_SHOWN : seenVersion,
+        },
+      }
     : { open: false, prefs: null }
 }
 

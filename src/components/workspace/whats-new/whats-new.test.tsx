@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { readFileSync } from "node:fs"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import {
   act,
@@ -10,12 +11,15 @@ import {
   waitFor,
 } from "@testing-library/react"
 import i18n from "@/lib/i18n"
-import { RELEASES_URL } from "@/lib/app-release-page"
+import { CHANGELOG_URL } from "@/lib/app-release-page"
 import { SUPPORTED_LANGUAGES } from "@/locales/resources"
 import { moduleHost } from "@/lib/modules/host/module-host"
 
 const env = vi.hoisted(() => ({ version: "0.1.10", openWeb: vi.fn() }))
-vi.mock("@/lib/app-updater", () => ({ getCurrentAppVersion: async () => env.version }))
+vi.mock("@/lib/app-updater", async (original) => ({
+  ...(await original<typeof import("@/lib/app-updater")>()),
+  getCurrentAppVersion: async () => env.version,
+}))
 vi.mock("../tiptap/external-open", () => ({ openWebAddressInBrowser: env.openWeb }))
 vi.mock("@/lib/storage", async (original) => ({
   ...(await original<typeof import("@/lib/storage")>()),
@@ -24,6 +28,7 @@ vi.mock("@/lib/storage", async (original) => ({
 
 import { DEFAULT_PREFS } from "../app-config"
 import { AboutSettings } from "../settings/settings-about"
+import { SettingsDialog } from "../settings-dialog"
 import { OPEN_SETTINGS_REQUEST_EVENT } from "../settings-navigation"
 import { useSettingsStore } from "../use-settings-store"
 import { useTabsStore } from "../use-tabs-store"
@@ -135,7 +140,9 @@ describe("the page", () => {
     fireEvent.click(screen.getByRole("button", { name: "Открыть плагины" }))
     expect((asked.mock.calls[0][0] as CustomEvent).detail).toEqual({ section: "plugins" })
     fireEvent.click(screen.getByRole("button", { name: "Все изменения на GitHub" }))
-    expect(env.openWeb).toHaveBeenCalledWith(RELEASES_URL)
+    // The same place as the "what's new" link of the site.
+    expect(env.openWeb).toHaveBeenCalledWith(CHANGELOG_URL)
+    expect(readFileSync("site/index.html", "utf8")).toContain(`href="${CHANGELOG_URL}"`)
     window.removeEventListener(OPEN_SETTINGS_REQUEST_EVENT, asked)
   })
 
@@ -149,11 +156,33 @@ describe("the page", () => {
   })
 })
 
-it("Settings → About has the button only when there is a vault to show the page in", () => {
+it("Settings → About has the button when it is given what to do", () => {
   const open = vi.fn()
   const { rerender } = render(<AboutSettings />)
   expect(screen.queryByRole("button", { name: "Что нового" })).toBeNull()
   rerender(<AboutSettings onOpenWhatsNew={open} />)
   fireEvent.click(screen.getByRole("button", { name: "Что нового" }))
   expect(open).toHaveBeenCalledTimes(1)
+})
+
+it("opens the page from Settings while no vault is open", async () => {
+  useVaultStore.setState({ vault: null, switching: false })
+  useTabsStore.getState().setTabs([])
+  render(
+    <SettingsDialog
+      open
+      onOpenChange={() => {}}
+      vault={null}
+      navigationTarget={{ section: "about" }}
+      activeModules={[]}
+      onModuleEnabledChange={() => {}}
+      onPresetChange={() => {}}
+    />,
+  )
+  fireEvent.click(await screen.findByRole("button", { name: "Что нового" }))
+  await screen.findByRole("article", { name: "Что нового в Amby" })
+  expect(kinds()).toEqual([])
+  // The page's own link to plugins leaves it for Settings underneath.
+  fireEvent.click(screen.getByRole("button", { name: "Открыть плагины" }))
+  await waitFor(() => expect(screen.queryByRole("article")).toBeNull())
 })

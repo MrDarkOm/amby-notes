@@ -22,6 +22,18 @@ export function useEmptyRestoreGuard() {
   return { emptyRestoreGuardRef, sessionWriteBlocked }
 }
 
+function comesBack({ kind }: Tab): boolean {
+  return kind === "document" || kind === "canvas" || kind === "sketch" || kind === "database"
+}
+
+// The last active tab that a restart brings back: the one to select when the app is closed on a
+// page that is not saved, such as "What's new" or the graph.
+let lastActiveFileId = ""
+useTabsStore.subscribe(({ tabs, activeTabKey }) => {
+  const active = tabs.find((tab) => tab.key === activeTabKey)
+  if (active && comesBack(active)) lastActiveFileId = active.fileId
+})
+
 /**
  * The tabs that come back after a restart: pages of vault files, not the graph or plugin pages.
  * Panes are not saved, so a file shown in two panes is named once and does not return as two tabs.
@@ -31,19 +43,20 @@ function sessionTabs(tabs: readonly Tab[], activeTabKey: string) {
   const entries: SessionTab[] = []
   const named = new Set<string>()
   let activeFileId = ""
-  for (const { key, kind, fileId, title, pinned } of tabs) {
-    if (kind !== "document" && kind !== "canvas" && kind !== "sketch" && kind !== "database")
-      continue
+  for (const tab of tabs) {
+    if (!comesBack(tab)) continue
+    const { key, kind, fileId, title, pinned } = tab
     if (!named.has(fileId))
       entries.push({
         fileId,
         title,
-        ...(kind === "document" ? {} : { kind }),
+        ...(kind === "document" ? {} : { kind: kind as SessionTab["kind"] }),
         ...(pinned ? { pinned } : {}),
       })
     named.add(fileId)
     if (key === activeTabKey) activeFileId = fileId
   }
+  if (!activeFileId && named.has(lastActiveFileId)) activeFileId = lastActiveFileId
   return { tabs: entries, activeFileId: activeFileId || (entries[0]?.fileId ?? "") }
 }
 
