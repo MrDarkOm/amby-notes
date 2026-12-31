@@ -177,6 +177,23 @@ impl StartOverDeps for LiveStartOverDeps<'_> {
         debug.0.clear().map_err(|_| ())
     }
 
+    fn clear_web_data(&self) -> Result<bool, ()> {
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
+        {
+            let window = self
+                .app
+                .get_webview_window(crate::state::MAIN_WINDOW_LABEL)
+                .ok_or(())?;
+            self.handle
+                .block_on(super::web_view::close_and_clear_all(&window))
+                .map_err(|_| ())
+        }
+        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+        {
+            Ok(false)
+        }
+    }
+
     fn remove_cli_path(&self) -> Result<bool, ()> {
         #[cfg(unix)]
         {

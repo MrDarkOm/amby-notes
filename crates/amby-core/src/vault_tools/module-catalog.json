@@ -132,6 +132,18 @@
     }
   },
   {
+    "id": "amby.browser",
+    "requires": [],
+    "ru": {
+      "name": "Браузер",
+      "description": "Открывает веб-страницы во вкладках внутри Amby. Страницы изолированы от хранилища; куки и кеш сохраняются на этом устройстве."
+    },
+    "en": {
+      "name": "Browser",
+      "description": "Opens web pages in tabs inside Amby. Pages are isolated from your vault; cookies and cache are kept on this device."
+    }
+  },
+  {
     "id": "amby.creative",
     "requires": ["amby.databases"],
     "ru": {

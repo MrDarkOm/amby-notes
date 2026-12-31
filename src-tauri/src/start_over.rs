@@ -50,6 +50,8 @@ pub enum StartOverItemKind {
     Workspaces,
     NoticeJournal,
     CliConfig,
+    BrowserHistory,
+    BrowserData,
     Logs,
     SyncConnection,
     SyncKeychain,
@@ -96,6 +98,8 @@ pub trait StartOverDeps {
     fn delete_ai_credential(&self, credential_id: &str) -> Result<(), ()>;
     fn logout_ai_providers(&self, app_root: &Path) -> Result<(), ()>;
     fn clear_debug_runtime(&self) -> Result<(), ()>;
+    /// Cookies, site data and cache of web tabs; never the application's webview.
+    fn clear_web_data(&self) -> Result<bool, ()>;
     fn remove_cli_path(&self) -> Result<bool, ()>;
     fn disconnect_mcp_client(&self, client: McpClient) -> Result<bool, ()>;
 }
@@ -710,7 +714,7 @@ pub fn execute_in_roots(
         BTreeSet::new()
     };
 
-    let mut items = Vec::with_capacity(17);
+    let mut items = Vec::with_capacity(19);
     let mut push = |item: StartOverItemKind, status: StartOverItemStatus| {
         items.push(StartOverItemResult { item, status });
     };
@@ -735,6 +739,19 @@ pub fn execute_in_roots(
             Ok(false) => StartOverItemStatus::NotFound,
             Err(()) => StartOverItemStatus::Failed,
         },
+    );
+    push(
+        StartOverItemKind::BrowserHistory,
+        remove_file_and_corrupt_backups(
+            app_root,
+            crate::web_view::history::HISTORY_FILE,
+            &known_vaults,
+        ),
+    );
+    // The web tabs' store belongs to this app data folder, so a test profile clears its own.
+    push(
+        StartOverItemKind::BrowserData,
+        removal_status(deps.clear_web_data()),
     );
     // Clearing the debug runtime also removes its configured log files. Check the directory
     // before invoking it so an isolated profile cannot clear logs reached through a symlink.

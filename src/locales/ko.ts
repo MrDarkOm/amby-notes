@@ -337,6 +337,8 @@ export const ko = {
           workspaces: "작업 공간 목록",
           noticeJournal: "알림 기록",
           cliConfig: "CLI 보관함 선택",
+          browserHistory: "방문 기록",
+          browserData: "웹 탭 쿠키 및 캐시",
           logs: "디버그 로그",
           syncConnection: "동기화 연결",
           syncKeychain: "OS 키체인의 동기화 키",
@@ -555,7 +557,10 @@ export const ko = {
       templates: "템플릿",
       supernotes: "묶음 노트",
       daily: "데일리 노트",
+      browser: "브라우저",
       descriptions: {
+        browser:
+          "Amby에서 웹 페이지를 엽니다. 페이지는 보관소와 분리되며 쿠키와 캐시는 이 기기에 저장됩니다.",
         supernotes:
           "텍스트, 하위 노트, 캔버스, 스케치, 데이터베이스를 하나의 묶음으로 모읍니다. 폴더를 묶음 노트로 변환할 수 있습니다. 모듈을 끄면 묶음 노트가 폴더로 표시됩니다. 연결된 파일은 각각 삭제하거나, 폴더를 사용해 그룹의 이름을 바꾸거나 이동하세요.",
         tags: "노트의 태그를 모아 사이드바에 태그 탐색을 추가합니다.",
@@ -914,6 +919,22 @@ export const ko = {
     },
   },
   confirmations: {
+    clearWebSiteData: {
+      title: "쿠키 및 사이트 데이터를 지울까요?",
+      description:
+        "웹 탭이 사이트에서 로그아웃되고 저장한 내용을 잊습니다. 노트는 변경되지 않습니다.",
+      confirm: "쿠키 및 데이터 지우기",
+    },
+    clearWebCache: {
+      title: "웹 캐시를 지울까요?",
+      description: "페이지를 네트워크에서 다시 불러옵니다. 로그인은 유지됩니다.",
+      confirm: "캐시 지우기",
+    },
+    clearWebHistory: {
+      title: "방문 기록을 지울까요?",
+      description: "방문한 페이지 목록이 이 컴퓨터에서 삭제됩니다.",
+      confirm: "방문 기록 지우기",
+    },
     removePlugin: {
       title: "‘{{name}}’ 플러그인을 제거할까요?",
       description:
@@ -972,7 +993,7 @@ export const ko = {
       title: "처음부터 시작할까요?",
       description: "Amby가 보관함 밖의 로컬 데이터를 삭제한 후 새로 설치한 상태로 다시 시작합니다.",
       alwaysSettings:
-        "설정 및 환경설정, 작업 공간 목록, 창 상태, 알림 기록, 로그, CLI 보관함 선택 항목입니다.",
+        "설정 및 환경설정, 작업 공간 목록, 창 상태, 알림 기록, 로그, CLI 보관함 선택 항목, 방문 기록, 웹 탭의 쿠키와 캐시입니다.",
       alwaysIntegrations:
         "PATH의 amby 명령과 MCP 클라이언트(Claude Code, Codex, Cursor, Antigravity)의 Amby 항목입니다.",
       syncLabel: "이 기기의 동기화 계정",
@@ -4889,6 +4910,37 @@ export const ko = {
       pluginsDesktopNote:
         "설치된 플러그인은 보관함과 동기화됩니다. 모바일에는 터치 호환 화면만 표시됩니다.",
     },
+  },
+  webTab: {
+    settings: {
+      searchEngine: "검색 엔진",
+      searchEngineHint: "검색 창의 ‘브라우저에서 검색’에 사용됩니다.",
+      siteData: "쿠키 및 사이트 데이터",
+      siteDataHint: "로그인 정보 등 웹 탭을 위해 사이트가 이 컴퓨터에 저장하는 모든 것입니다.",
+      clearSiteData: "쿠키 및 사이트 데이터 지우기",
+      cache: "캐시",
+      cacheHint: "사이트를 더 빨리 불러오기 위해 보관하는 페이지와 이미지 사본입니다.",
+      clearCache: "캐시 지우기",
+      cleared: "지웠습니다",
+      clearFailed: "지우지 못했습니다. 다시 시도하세요.",
+      recordHistory: "방문 기록 저장",
+      recordHistoryHint: "이 컴퓨터에만 보관됩니다. 보관함에 저장되거나 동기화되지 않습니다.",
+      history: "방문 기록",
+      historyEmpty: "아직 방문한 페이지가 없습니다.",
+      clearHistory: "방문 기록 지우기",
+      removeEntry: "방문 기록에서 ‘{{title}}’ 제거",
+      historyFailed: "방문 기록을 읽지 못했습니다. 지우면 새 기록이 시작됩니다.",
+      saveFailed: "변경 사항이 저장되지 않았습니다. 다시 시도하세요.",
+    },
+    tab: "웹 페이지",
+    address: "주소",
+    addressPlaceholder: "웹 주소 입력",
+    back: "뒤로",
+    reload: "새로 고침",
+    openInBrowser: "브라우저에서 열기",
+    searchInBrowser: "브라우저에서 검색",
+    invalidAddress: "http 또는 https로 시작하는 웹 주소를 입력하세요.",
+    loadFailed: "페이지를 불러오지 못했습니다. 연결을 확인한 후 새로 고치세요.",
   },
   whatsNew: {
     tab: "새로운 기능",

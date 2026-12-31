@@ -1,7 +1,15 @@
 import type { PluginScopedId } from "./plugin-ids"
 
 export type BuiltinTabKind =
-  "document" | "folder" | "graph" | "canvas" | "database" | "sketch" | "creative" | "whatsNew"
+  | "document"
+  | "folder"
+  | "graph"
+  | "canvas"
+  | "database"
+  | "sketch"
+  | "creative"
+  | "whatsNew"
+  | "web"
 
 /** A kind the app knows, or one a plugin registered. */
 export type TabKind = BuiltinTabKind | PluginScopedId

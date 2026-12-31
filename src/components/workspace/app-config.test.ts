@@ -507,6 +507,12 @@ describe("app-config & settings storage resilience (WP-19)", () => {
     })
   })
 
+  it("keeps a known web search engine and falls back to Google", () => {
+    expect(normalizeAppPreferences({}).webSearchEngine).toBe("google")
+    expect(normalizeAppPreferences({ webSearchEngine: "bing" }).webSearchEngine).toBe("bing")
+    expect(normalizeAppPreferences({ webSearchEngine: "nope" }).webSearchEngine).toBe("google")
+  })
+
   it.each(["beta", "dev"])("preserves a valid %s update channel", (channel) => {
     expect(normalizeAppPreferences({ updates: { autoUpdate: false, channel } }).updates).toEqual({
       autoUpdate: false,

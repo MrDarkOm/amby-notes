@@ -69,6 +69,11 @@ percent-encoding = "2"
 tauri-plugin-single-instance = "2"
 rfd = { version = "0.17", default-features = false, features = ["gtk3"] }
 
+# The built-in browser makes its native view with wry itself (card 36). Keep the version in
+# step with the one Tauri locks: Cargo.lock must hold a single copy.
+[target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
+wry = { version = "0.57", default-features = false, features = ["os-webview"] }
+
 # keyring 3 has no default backend; without these features it silently uses mock storage. It is
 # desktop-only: Android has no keyring v3 backend, so it must not even compile there.
 [target.'cfg(not(target_os = "android"))'.dependencies]
@@ -91,13 +96,25 @@ keyring-core = "1"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 security-framework = "3.7"
+block2 = "0.6"
 objc2 = "0.6"
 objc2-app-kit = { version = "0.3", default-features = false, features = ["NSApplication", "NSImage", "NSWorkspace"] }
-objc2-foundation = { version = "0.3", default-features = false, features = ["NSBundle", "NSData", "NSError", "NSFileManager", "NSString", "NSURL", "NSValue"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["NSBundle", "NSData", "NSDate", "NSEnumerator", "NSError", "NSFileManager", "NSSet", "NSString", "NSURL", "NSUUID", "NSValue"] }
+objc2-web-kit = { version = "0.3", default-features = false, features = ["block2", "WKPreferences", "WKWebViewConfiguration", "WKWebsiteDataStore"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 webview2-com = "0.39"
-windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_System_LibraryLoader",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
 windows-core = "0.62"
 
 [target.'cfg(any(target_os = "linux", target_os = "dragonfly", target_os = "freebsd", target_os = "netbsd", target_os = "openbsd"))'.dependencies]

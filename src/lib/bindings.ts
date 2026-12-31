@@ -553,6 +553,19 @@ export const commands = {
 	getDebugHistory: (options?: InvokeOptions) => typedError<DebugEvent[], string>(__TAURI_INVOKE("get_debug_history", undefined, options)),
 	clearDebugLogs: (options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("clear_debug_logs", undefined, options)),
 	flushDebugLogs: (options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("flush_debug_logs", undefined, options)),
+	webViewOpen: (tabId: string, address: string, bounds: WebViewBounds, visible: boolean, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("web_view_open", { tabId, address, bounds, visible }, options)),
+	/**  Moves the page to `bounds`; without bounds it is hidden. */
+	webViewPlace: (tabId: string, bounds: WebViewBounds | null, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("web_view_place", { tabId, bounds }, options)),
+	webViewNavigate: (tabId: string, navigation: WebViewNavigation, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("web_view_navigate", { tabId, navigation }, options)),
+	webViewStatus: (tabId: string, options?: InvokeOptions) => typedError<WebViewStatus | null, string>(__TAURI_INVOKE("web_view_status", { tabId }, options)),
+	/**  Destroys the page of one tab, or every page (vault switch, reload of the application). */
+	webViewClose: (tabId: string | null, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("web_view_close", { tabId }, options)),
+	/**  Clears what web tabs keep in their own store. No tab has to be open. */
+	webDataClear: (what: WebData, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("web_data_clear", { what }, options)),
+	webHistoryList: (options?: InvokeOptions) => typedError<WebHistory, string>(__TAURI_INVOKE("web_history_list", undefined, options)),
+	webHistorySetRecording: (record: boolean, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("web_history_set_recording", { record }, options)),
+	/**  Removes one entry of the history, or all of it. */
+	webHistoryRemove: (entryId: string | null, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("web_history_remove", { entryId }, options)),
 };
 
 /* Types */
@@ -3311,7 +3324,7 @@ export type StagingRecoveryEntry = {
 	preview: string | null,
 };
 
-export type StartOverItemKind = "settings" | "workspaces" | "noticeJournal" | "cliConfig" | "logs" | "syncConnection" | "syncKeychain" | "aiConnections" | "aiKeychain" | "aiProviderConfig" | "aiProviderHistory" | "preSyncBackups" | "cliPath" | "mcpClaudeCode" | "mcpCodex" | "mcpCursor" | "mcpAntigravity";
+export type StartOverItemKind = "settings" | "workspaces" | "noticeJournal" | "cliConfig" | "browserHistory" | "browserData" | "logs" | "syncConnection" | "syncKeychain" | "aiConnections" | "aiKeychain" | "aiProviderConfig" | "aiProviderHistory" | "preSyncBackups" | "cliPath" | "mcpClaudeCode" | "mcpCodex" | "mcpCursor" | "mcpAntigravity";
 
 export type StartOverItemResult = {
 	item: StartOverItemKind,
@@ -3982,6 +3995,42 @@ export type VersionDevice =
 "thisDevice" | 
 /**  Made on another device. */
 "otherDevice";
+
+/**  What of the web tabs' own store is cleared. The application's store is never touched. */
+export type WebData = 
+/**  Cookies and everything a site keeps. */
+"siteData" | "cache" | "all";
+
+export type WebHistory = {
+	record: boolean,
+	/**  Newest first. */
+	entries: WebHistoryEntry[],
+};
+
+export type WebHistoryEntry = {
+	id: string,
+	address: string,
+	title: string,
+	/**  Milliseconds since the Unix epoch. */
+	visitedAt: number | null,
+};
+
+/**  The rectangle of the page in the main window, in CSS pixels of the application. */
+export type WebViewBounds = {
+	x: number | null,
+	y: number | null,
+	width: number | null,
+	height: number | null,
+};
+
+export type WebViewNavigation = { action: "load"; address: string } | { action: "back" } | { action: "reload" };
+
+export type WebViewStatus = {
+	address: string | null,
+	loading: boolean,
+	failed: boolean,
+	canGoBack: boolean,
+};
 
 export type WorkshopImportRequest = {
 	expectedGeneration: number,

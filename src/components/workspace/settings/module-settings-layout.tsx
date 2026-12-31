@@ -12,6 +12,7 @@ import {
   Feather,
   Files,
   GitBranch,
+  Globe,
   Layout,
   PenTool,
   Star,
@@ -39,6 +40,7 @@ const MODULE_ICONS: Record<string, ComponentType<{ className?: string }>> = {
   creative: Feather,
   templates: Files,
   daily: Calendar,
+  browser: Globe,
 }
 
 export function ModuleSettingsIcon({ id, className }: { id: string; className?: string }) {

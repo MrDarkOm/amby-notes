@@ -114,6 +114,7 @@ dependencies = [
  "amby-sync-proto",
  "android-native-keyring-store",
  "base64 0.22.1",
+ "block2",
  "crc32fast",
  "flate2",
  "futures-util",
@@ -126,6 +127,7 @@ dependencies = [
  "objc2",
  "objc2-app-kit",
  "objc2-foundation",
+ "objc2-web-kit",
  "percent-encoding",
  "regex",
  "reqwest",
@@ -161,6 +163,7 @@ dependencies = [
  "webview2-com",
  "windows",
  "windows-core",
+ "wry",
  "zeroize",
  "zxcvbn",
 ]

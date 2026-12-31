@@ -476,6 +476,13 @@ watcher.start
 watcher.start_failed
 watcher.stop
 watcher.stop_failed
+web_history_write_failed
+web_tab.call_failed
+web_view_call_failed
+web_view_clear_failed
+web_view_create_failed
+web_view_focus_return_failed
+web_view_popup_open_failed
 webview_access_failed
 webview_devtools_access_failed
 webview_devtools_close_failed

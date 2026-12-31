@@ -337,6 +337,8 @@ export const en = {
           workspaces: "workspace list",
           noticeJournal: "notice journal",
           cliConfig: "CLI vault choice",
+          browserHistory: "browsing history",
+          browserData: "web tab cookies and cache",
           logs: "debug logs",
           syncConnection: "sync connection",
           syncKeychain: "sync keys in OS keychain",
@@ -558,7 +560,10 @@ export const en = {
       templates: "Templates",
       supernotes: "Bundles",
       daily: "Daily notes",
+      browser: "Browser",
       descriptions: {
+        browser:
+          "Opens web pages in tabs inside Amby. Pages are isolated from your vault; cookies and cache are kept on this device.",
         supernotes:
           "Group text, nested notes, a canvas, a sketch, and a database in one bundle. Convert folders into bundles. When the module is off, bundles appear as folders. Delete linked files individually, or use the folder to rename or move the group.",
         tags: "Collects tags from notes and adds tag navigation to the sidebar.",
@@ -920,6 +925,22 @@ export const en = {
     },
   },
   confirmations: {
+    clearWebSiteData: {
+      title: "Clear cookies and site data?",
+      description:
+        "Web tabs sign out of sites and forget what they stored. Your notes are not touched.",
+      confirm: "Clear cookies and data",
+    },
+    clearWebCache: {
+      title: "Clear the web cache?",
+      description: "Pages load from the network again. You stay signed in.",
+      confirm: "Clear cache",
+    },
+    clearWebHistory: {
+      title: "Clear browsing history?",
+      description: "The list of visited pages is deleted from this computer.",
+      confirm: "Clear history",
+    },
     removePlugin: {
       title: "Remove the “{{name}}” plugin?",
       description:
@@ -980,7 +1001,7 @@ export const en = {
       description:
         "Amby will remove its local data outside your vaults and restart like a fresh install:",
       alwaysSettings:
-        "Settings and preferences, workspace list, window state, notice journal, logs, and CLI vault selection.",
+        "Settings and preferences, workspace list, window state, notice journal, logs, and CLI vault selection; browsing history, cookies and cache of web tabs.",
       alwaysIntegrations:
         "The amby command on PATH and Amby’s entries in MCP clients (Claude Code, Codex, Cursor, Antigravity).",
       syncLabel: "Sync account on this device",
@@ -4813,6 +4834,37 @@ export const en = {
       pluginsDesktopNote:
         "Installed plugins sync with your vault. Mobile shows only touch-compatible screens.",
     },
+  },
+  webTab: {
+    settings: {
+      searchEngine: "Search engine",
+      searchEngineHint: "Used by “Search in browser” in the search window.",
+      siteData: "Cookies and site data",
+      siteDataHint: "Sign-ins and whatever sites keep on this computer for web tabs.",
+      clearSiteData: "Clear cookies and site data",
+      cache: "Cache",
+      cacheHint: "Copies of pages and pictures kept to load sites faster.",
+      clearCache: "Clear cache",
+      cleared: "Cleared",
+      clearFailed: "Could not clear. Try again.",
+      recordHistory: "Save browsing history",
+      recordHistoryHint: "Kept on this computer only: never in your vault, never synced.",
+      history: "History",
+      historyEmpty: "No visited pages yet.",
+      clearHistory: "Clear history",
+      removeEntry: "Remove “{{title}}” from history",
+      historyFailed: "The history could not be read. Clearing it starts a new one.",
+      saveFailed: "The change was not saved. Try again.",
+    },
+    tab: "Web page",
+    address: "Address",
+    addressPlaceholder: "Enter a web address",
+    back: "Back",
+    reload: "Reload",
+    openInBrowser: "Open in browser",
+    searchInBrowser: "Search in browser",
+    invalidAddress: "Enter a web address that starts with http or https.",
+    loadFailed: "The page could not be loaded. Check the connection and reload.",
   },
   whatsNew: {
     tab: "What's new",

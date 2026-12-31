@@ -135,7 +135,7 @@ function rememberClosedTabs(state: TabsStore, closingKeys: ReadonlySet<string>):
       const key = pane.tabKeys[index]
       if (!closingKeys.has(key)) continue
       const tab = tabsByKey.get(key)
-      if (!tab) continue
+      if (!tab || tab.kind === "web") continue
       const { kind, fileId, title, history, historyIndex, pinned } = tab
       stack.push({
         tab: {

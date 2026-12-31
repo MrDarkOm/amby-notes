@@ -28,6 +28,7 @@ for (const [place, button] of [
   }) => {
     await button(page).click()
     await expect(menu(page)).toBeVisible()
+    await expect(menu(page).locator('[data-new-item="web"]')).toHaveCount(0)
     await expect(page.getByRole("dialog")).toHaveCount(0)
     if (SHOTS)
       await page.screenshot({ path: `${SHOTS}/create-${place}.png`, animations: "disabled" })

@@ -82,16 +82,10 @@ fn is_public_v6(ip: Ipv6Addr) -> bool {
         return is_public_v4(v4);
     }
     let s = ip.segments();
-    // IPv4-compatible (::a.b.c.d), NAT64 (64:ff9b::/96) and 6to4 (2002::/16) carry an
-    // IPv4 address that is judged the same way.
-    if s[..6] == [0, 0, 0, 0, 0, 0] && !ip.is_unspecified() && !ip.is_loopback() {
-        return is_public_v4(Ipv4Addr::new(
-            (s[6] >> 8) as u8,
-            s[6] as u8,
-            (s[7] >> 8) as u8,
-            s[7] as u8,
-        ));
-    }
+    // NAT64 well-known prefix (64:ff9b::/96) and 6to4 (2002::/16) carry an IPv4 address
+    // that is judged the same way. Deprecated IPv4-compatible (::/96), IPv4-translated
+    // (::ffff:0:0:0/96, RFC 2765) and NAT64 local-use (64:ff9b:1::/48, RFC 8215) fall
+    // outside Global Unicast (2000::/3) and are refused below.
     if s[0] == 0x0064 && s[1] == 0xff9b && s[2..6] == [0, 0, 0, 0] {
         return is_public_v4(Ipv4Addr::new(
             (s[6] >> 8) as u8,
@@ -108,15 +102,23 @@ fn is_public_v6(ip: Ipv6Addr) -> bool {
             s[2] as u8,
         ));
     }
-    !(ip.is_unspecified()
-        || ip.is_loopback()
-        || ip.is_multicast()
-        // unique local fc00::/7, link-local fe80::/10, site-local fec0::/10
-        || (s[0] & 0xfe00) == 0xfc00
-        || (s[0] & 0xffc0) == 0xfe80
-        || (s[0] & 0xffc0) == 0xfec0
-        // documentation 2001:db8::/32, Teredo 2001::/32, benchmarking 2001:2::/48
-        || (s[0] == 0x2001 && (s[1] == 0x0db8 || s[1] == 0 || s[1] == 2)))
+    // Only IANA Global Unicast (2000::/3) is routable on the public internet; this also
+    // refuses ::, ::1, ULA (fc00::/7), link-local (fe80::/10), site-local (fec0::/10),
+    // multicast (ff00::/8), discard-only (100::/64) and non-global transition prefixes.
+    if (s[0] & 0xe000) != 0x2000 {
+        return false;
+    }
+    !(
+        // Documentation 2001:db8::/32, Teredo 2001::/32, benchmarking 2001:2::/48,
+        // ORCHID 2001:10::/28 and ORCHIDv2 2001:20::/28
+        (s[0] == 0x2001
+            && (s[1] == 0x0db8
+                || s[1] == 0
+                || s[1] == 2
+                || (0x0010..=0x002f).contains(&s[1])))
+            // Documentation 3fff::/20 (RFC 9637)
+            || (s[0] == 0x3fff && s[1] < 0x1000)
+    )
 }
 
 pub(crate) fn is_public_ip(ip: IpAddr) -> bool {
@@ -127,7 +129,7 @@ pub(crate) fn is_public_ip(ip: IpAddr) -> bool {
 }
 
 /// Names that mean "this computer" or "the network I am in", whatever they resolve to.
-fn is_local_name(host: &str) -> bool {
+pub(crate) fn is_local_name(host: &str) -> bool {
     let host = host.trim_end_matches('.').to_ascii_lowercase();
     host == "localhost"
         || !host.contains('.')
@@ -675,8 +677,12 @@ mod tests {
             "http://[fd00::1]/",
             "http://[::ffff:127.0.0.1]/",
             "http://[::ffff:192.168.0.1]/",
+            "http://[::ffff:0:127.0.0.1]/",
             "http://[64:ff9b::7f00:1]/",
+            "http://[64:ff9b:1::7f00:1]/",
             "http://[2002:7f00:1::]/",
+            "http://[100::1]/",
+            "http://[3fff::1]/",
             // a name that resolves to a local address, alone or among public ones
             "http://sneaky.example/",
             "http://mixed.example/",

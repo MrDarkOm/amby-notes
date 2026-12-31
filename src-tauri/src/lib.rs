@@ -34,6 +34,7 @@ mod terminate_gate;
 mod tls;
 mod updater;
 mod watcher;
+mod web_view;
 
 #[cfg(feature = "native-contract")]
 mod native_contract;
@@ -105,6 +106,18 @@ fn remember_window_dropped_paths<R: tauri::Runtime>(
         window
             .state::<path_grants::PathGrants>()
             .grant_sources(paths);
+    }
+}
+
+/// The pages of web tabs live only as long as the main window they are drawn over.
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+fn close_web_views_with_main_window<R: tauri::Runtime>(
+    window: &tauri::Window<R>,
+    event: &tauri::WindowEvent,
+) {
+    if window.label() == state::MAIN_WINDOW_LABEL && matches!(event, tauri::WindowEvent::Destroyed)
+    {
+        web_view::host::close(None);
     }
 }
 
@@ -500,6 +513,15 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::debug::get_debug_history,
             commands::debug::clear_debug_logs,
             commands::debug::flush_debug_logs,
+            commands::web_view::web_view_open,
+            commands::web_view::web_view_place,
+            commands::web_view::web_view_navigate,
+            commands::web_view::web_view_status,
+            commands::web_view::web_view_close,
+            commands::web_view::web_data_clear,
+            commands::web_view::web_history_list,
+            commands::web_view::web_history_set_recording,
+            commands::web_view::web_history_remove,
         ])
 }
 
@@ -566,6 +588,8 @@ pub fn run() {
         .invoke_handler(builder.invoke_handler());
     #[cfg(desktop)]
     let result = result.on_menu_event(handle_menu_event);
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    let result = result.on_window_event(close_web_views_with_main_window);
     let result = result
         .on_window_event(remember_window_dropped_paths)
         .on_webview_event(remember_dropped_paths)

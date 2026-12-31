@@ -3,6 +3,8 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
+import i18n from "@/lib/i18n"
+import { useSettingsStore } from "./use-settings-store"
 import { SidebarSearch } from "./sidebar-search"
 import type { TreeItem } from "./sidebar-tree"
 
@@ -101,5 +103,114 @@ describe("SidebarSearch", () => {
     expect(option.textContent).toContain("Roadmap.md")
     expect(option.textContent).toContain("Projects")
     expect(option.textContent).toContain("Q4 milestone")
+  })
+})
+
+describe("SidebarSearch with the built-in browser", () => {
+  it("offers to open a typed address, and Enter opens it when no file matches", () => {
+    const onOpenAddress = vi.fn()
+    render(
+      <SidebarSearch
+        items={TREE}
+        vault="/vault"
+        onSelect={vi.fn()}
+        onCreateNote={vi.fn()}
+        onOpenAddress={onOpenAddress}
+      />,
+    )
+    const input = screen.getByRole("combobox")
+    fireEvent.change(input, { target: { value: "road" } })
+    expect(screen.queryByText("https://road/")).toBeNull()
+    fireEvent.change(input, { target: { value: "example.com" } })
+    expect(screen.getByText("https://example.com/")).toBeTruthy()
+    fireEvent.keyDown(input, { key: "Enter" })
+    expect(onOpenAddress).toHaveBeenCalledWith("https://example.com/")
+  })
+})
+
+describe("SidebarSearch address row among text matches", () => {
+  it("stands above matches found inside notes, and Enter opens the address", async () => {
+    const onOpenAddress = vi.fn()
+    const searchNotes = vi.fn().mockResolvedValue([
+      {
+        note: { id: "root-note", path: "/vault/road-summary.md", title: "road-summary" },
+        matchType: "content",
+        snippet: "see example.com",
+      },
+    ])
+    render(
+      <SidebarSearch
+        items={TREE}
+        vault="/vault"
+        onSelect={vi.fn()}
+        onCreateNote={vi.fn()}
+        searchNotes={searchNotes}
+        onOpenAddress={onOpenAddress}
+      />,
+    )
+    const input = screen.getByRole("combobox")
+    fireEvent.change(input, { target: { value: "example.com" } })
+    await screen.findByText("road-summary.md")
+    expect(screen.getAllByRole("option")[0].textContent).toContain("https://example.com/")
+    fireEvent.keyDown(input, { key: "Enter" })
+    expect(onOpenAddress).toHaveBeenCalledWith("https://example.com/")
+  })
+})
+
+describe("SidebarSearch web search row", () => {
+  const show = (onOpenAddress: (address: string) => void, onSelect = vi.fn()) =>
+    render(
+      <SidebarSearch
+        items={TREE}
+        vault="/vault"
+        onSelect={onSelect}
+        onCreateNote={vi.fn()}
+        onOpenAddress={onOpenAddress}
+      />,
+    )
+  const searched = (text: string) => `https://www.google.com/search?q=${encodeURIComponent(text)}`
+
+  it.each([
+    ["duckduckgo", "https://duckduckgo.com/?q=a%20%26%20b"],
+    ["bing", "https://www.bing.com/search?q=a%20%26%20b"],
+  ] as const)("searches with the chosen engine, %s", (webSearchEngine, address) => {
+    const before = useSettingsStore.getState().prefs
+    useSettingsStore.setState({ prefs: { ...before, webSearchEngine } })
+    const onOpenAddress = vi.fn()
+    show(onOpenAddress)
+    const input = screen.getByRole("combobox")
+    fireEvent.change(input, { target: { value: "a & b" } })
+    fireEvent.keyDown(input, { key: "Enter" })
+    expect(onOpenAddress).toHaveBeenCalledWith(address)
+    useSettingsStore.setState({ prefs: before })
+  })
+
+  it("offers to search the web for any query, and Enter does so when nothing is found", () => {
+    const onOpenAddress = vi.fn()
+    show(onOpenAddress)
+    const input = screen.getByRole("combobox")
+    fireEvent.change(input, { target: { value: "Пщщпду ком" } })
+    expect(screen.getByText(i18n.t("webTab.searchInBrowser"))).toBeTruthy()
+    fireEvent.keyDown(input, { key: "Enter" })
+    expect(onOpenAddress).toHaveBeenCalledWith(searched("Пщщпду ком"))
+  })
+
+  it("leaves Enter to the matching file", () => {
+    const onOpenAddress = vi.fn()
+    const onSelect = vi.fn()
+    show(onOpenAddress, onSelect)
+    const input = screen.getByRole("combobox")
+    fireEvent.change(input, { target: { value: "road" } })
+    fireEvent.keyDown(input, { key: "Enter" })
+    expect(onSelect).toHaveBeenCalledWith("root-note")
+    expect(onOpenAddress).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByText(i18n.t("webTab.searchInBrowser")))
+    expect(onOpenAddress).toHaveBeenCalledWith(searched("road"))
+  })
+
+  it("offers nothing without the browser", () => {
+    render(<SidebarSearch items={TREE} vault="/vault" onSelect={vi.fn()} />)
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "road" } })
+    expect(screen.queryByText(i18n.t("webTab.searchInBrowser"))).toBeNull()
   })
 })

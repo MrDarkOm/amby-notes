@@ -1,4 +1,16 @@
+import { getCurrentWindow } from "@tauri-apps/api/window"
+import { isWebTabPlatformSupported } from "@/lib/platform"
+import { isTauri } from "@/lib/storage"
 import type { PanelId } from "./host/panel-types"
+
+function isWebTabHostSupported(): boolean {
+  if (!isTauri() || !isWebTabPlatformSupported()) return false
+  try {
+    return getCurrentWindow().label === "main"
+  } catch {
+    return false
+  }
+}
 
 /** Core workspace tools are always present and therefore are not modules. */
 export const BASE_DEF_IDS = new Set([
@@ -44,6 +56,8 @@ export interface ModuleDef {
   status: "ready" | "beta" | "preview"
   /** Ready, but left out of the Standard preset: the user turns it on in Settings → Modules. */
   optIn?: boolean
+  /** Optional host support check (e.g. desktop OS / main window). Hidden in Settings when false. */
+  isSupported?: () => boolean
   /** A bundled feature that must be installed before it can be enabled. */
   plugin?: true
   manifest: ModuleManifest
@@ -160,6 +174,15 @@ export const MODULE_REGISTRY: ModuleDef[] = [
     actions: ["daily"],
   },
   {
+    id: "browser",
+    labelKey: "settings.modules.browser",
+    descriptionKey: "settings.modules.descriptions.browser",
+    status: "ready",
+    optIn: true,
+    isSupported: isWebTabHostSupported,
+    manifest: { permissions: ["network"] },
+  },
+  {
     id: "creative",
     plugin: true,
     labelKey: "settings.modules.creative",
@@ -203,6 +226,12 @@ export const READY_MODULE_IDS: string[] = MODULE_REGISTRY.filter(
 export function findModule(id: string): ModuleDef | undefined {
   const short = id.startsWith("amby.") ? id.slice(5) : id
   return MODULE_REGISTRY.find((m) => m.id === id || m.id === short || `amby.${m.id}` === id)
+}
+
+export function isModuleSupported(id: string): boolean {
+  const module = findModule(id)
+  if (!module) return false
+  return module.isSupported ? module.isSupported() : true
 }
 
 /**

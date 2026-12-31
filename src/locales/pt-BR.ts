@@ -348,6 +348,8 @@ export const ptBR = {
           workspaces: "lista de espaços de trabalho",
           noticeJournal: "registro de avisos",
           cliConfig: "cofre escolhido para a CLI",
+          browserHistory: "histórico de navegação",
+          browserData: "cookies e cache das abas da web",
           logs: "logs de depuração",
           syncConnection: "conexão de sincronização",
           syncKeychain: "chaves de sincronização no chaveiro do sistema",
@@ -571,7 +573,10 @@ export const ptBR = {
       templates: "Modelos",
       supernotes: "Multinotas",
       daily: "Notas diárias",
+      browser: "Navegador",
       descriptions: {
+        browser:
+          "Abre páginas da web no Amby. Elas ficam isoladas do seu cofre; cookies e cache são mantidos neste dispositivo.",
         supernotes:
           "Reúna texto, notas aninhadas, uma tela, um esboço e um banco de dados em uma multinota. Converta pastas em multinotas. Com o módulo desativado, as multinotas aparecem como pastas. Exclua os arquivos vinculados individualmente ou use a pasta para renomear ou mover o grupo.",
         tags: "Reúne as tags das notas e adiciona a navegação por tags à barra lateral.",
@@ -938,6 +943,22 @@ export const ptBR = {
     },
   },
   confirmations: {
+    clearWebSiteData: {
+      title: "Limpar cookies e dados de sites?",
+      description:
+        "As abas da web sairão dos sites e esquecerão o que guardaram. Suas notas não mudam.",
+      confirm: "Limpar cookies e dados",
+    },
+    clearWebCache: {
+      title: "Limpar o cache da web?",
+      description: "As páginas serão carregadas da rede novamente. Você continua conectado.",
+      confirm: "Limpar cache",
+    },
+    clearWebHistory: {
+      title: "Limpar o histórico de navegação?",
+      description: "A lista de páginas visitadas é apagada deste computador.",
+      confirm: "Limpar histórico",
+    },
     removePlugin: {
       title: "Remover o plugin “{{name}}”?",
       description: "Seus arquivos ficam no cofre e voltam a aparecer no plugin ao reinstalá-lo.",
@@ -997,7 +1018,7 @@ export const ptBR = {
       description:
         "O Amby apagará os dados locais que estão fora dos seus cofres e reiniciará como em uma nova instalação:",
       alwaysSettings:
-        "Configurações e preferências, lista de espaços de trabalho, estado das janelas, registro de avisos, logs e seleção de cofre para a CLI.",
+        "Configurações e preferências, lista de espaços de trabalho, estado das janelas, registro de avisos, logs e seleção de cofre para a CLI; histórico de navegação, cookies e cache das abas da web.",
       alwaysIntegrations:
         "O comando amby no PATH e as entradas do Amby em clientes MCP (Claude Code, Codex, Cursor, Antigravity).",
       syncLabel: "Conta de sincronização neste dispositivo",
@@ -5018,6 +5039,37 @@ export const ptBR = {
       pluginsDesktopNote:
         "Os plugins instalados são sincronizados com seu cofre. O celular mostra apenas telas compatíveis com toque.",
     },
+  },
+  webTab: {
+    settings: {
+      searchEngine: "Mecanismo de busca",
+      searchEngineHint: "Usado por “Pesquisar no navegador” na janela de busca.",
+      siteData: "Cookies e dados de sites",
+      siteDataHint: "Logins e tudo o que os sites guardam neste computador para as abas da web.",
+      clearSiteData: "Limpar cookies e dados de sites",
+      cache: "Cache",
+      cacheHint: "Cópias de páginas e imagens para os sites carregarem mais rápido.",
+      clearCache: "Limpar cache",
+      cleared: "Limpo",
+      clearFailed: "Não foi possível limpar. Tente novamente.",
+      recordHistory: "Salvar o histórico de navegação",
+      recordHistoryHint: "Fica somente neste computador: nunca no seu cofre, nunca sincronizado.",
+      history: "Histórico",
+      historyEmpty: "Nenhuma página visitada ainda.",
+      clearHistory: "Limpar histórico",
+      removeEntry: "Remover “{{title}}” do histórico",
+      historyFailed: "Não foi possível ler o histórico. Ao limpar, começa um novo.",
+      saveFailed: "A alteração não foi salva. Tente novamente.",
+    },
+    tab: "Página da web",
+    address: "Endereço",
+    addressPlaceholder: "Digite um endereço da web",
+    back: "Voltar",
+    reload: "Recarregar",
+    openInBrowser: "Abrir no navegador",
+    searchInBrowser: "Pesquisar no navegador",
+    invalidAddress: "Digite um endereço da web que comece com http ou https.",
+    loadFailed: "Não foi possível carregar a página. Verifique a conexão e recarregue.",
   },
   whatsNew: {
     tab: "Novidades",

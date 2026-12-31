@@ -14,6 +14,7 @@ part works is in the map beside its code. Notes, index, databases, bundles, hist
 | [package_manager/](package_manager/) | Installing, verifying, updating plugins | [Plugins](package_manager/MAP.md) |
 | [updater/](updater/), [shadow_check/](shadow_check/) | Tests of the files of the same name | |
 | [android_update/](android_update/) | [Commands](android_update/commands.rs), [Android boundary](android_update/device.rs), tests | [updates](../../docs/update-system.md#android) |
+| [web_view/](web_view/) | Native `wry` views for web page tabs | [web tab](../../src/components/workspace/web-tab/MAP.md) |
 
 ## Files by area
 
@@ -34,6 +35,7 @@ part works is in the map beside its code. Notes, index, databases, bundles, hist
 | Opening outside | [system_open.rs](system_open.rs) | Starts the system program for a file, folder or address | [details](commands/MAP.md) |
 |  | [external_error.rs](external_error.rs) | Why something outside was not opened, with its codes | [details](commands/MAP.md) |
 |  | [page_info.rs](page_info.rs) | Title of a web page for a bookmark | [details](commands/MAP.md) |
+|  | [web_view.rs](web_view.rs) | Browser module address rules and popup gate | [web tab](../../src/components/workspace/web-tab/MAP.md) |
 | CLI and AI clients | [cli_structural.rs](cli_structural.rs) | Requests of the `amby` CLI and MCP to the open app | [details](commands/MAP.md) |
 |  | [cli_path.rs](cli_path.rs) | `amby` on the PATH | [details](commands/MAP.md) |
 |  | [mcp_clients.rs](mcp_clients.rs) | Connecting Claude Code, Codex, Cursor and Antigravity | [details](commands/MAP.md) |
@@ -54,6 +56,7 @@ part works is in the map beside its code. Notes, index, databases, bundles, hist
 |  | [logging.rs](logging.rs) | Diagnostics log | [details](commands/MAP.md) |
 | Test harness | [native_contract.rs](native_contract.rs) | Real window and IPC harness | [tests](../../tests/MAP.md) |
 |  | [native_contract_ai.rs](native_contract_ai.rs) | Local AI provider for the harness | [tests](../../tests/MAP.md) |
+|  | [native_contract_web.rs](native_contract_web.rs) | Web tab probe for the native harness | [web tab](../../src/components/workspace/web-tab/MAP.md) |
 
 Shared models are in [amby-core](../../crates/amby-core/src/model.rs).
 

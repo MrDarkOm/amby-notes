@@ -9,6 +9,7 @@ import { searchScopesFor, topLevelSearchScopes } from "./search-scope"
 import { spotlightOriginFrom, spotlightTransition } from "./spotlight-motion"
 import { usePluginCommands } from "./plugins/plugin-commands"
 import type { TreeItem } from "./sidebar-tree"
+import { useWebTabStore } from "./web-tab/web-tab-store"
 import type { SearchResult } from "@/lib/storage"
 
 interface SearchModalProps {
@@ -97,6 +98,14 @@ export function SearchModal({
     [createActions, onClose],
   )
 
+  const openWebPage = useWebTabStore((state) => state.openWebPage)
+  const handleOpenAddress = openWebPage
+    ? (address: string) => {
+        onClose()
+        openWebPage(address)
+      }
+    : undefined
+
   const closingCommands = usePluginCommands()
     .filter((command) => command.enabled)
     .map((command) => ({
@@ -135,6 +144,7 @@ export function SearchModal({
           onCreateNote={onCreateNote ? handleCreateNote : undefined}
           createActions={closingCreateActions}
           commands={closingCommands}
+          onOpenAddress={handleOpenAddress}
         />
       </DialogContent>
     </Dialog>

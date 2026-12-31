@@ -1,6 +1,7 @@
 import type { TFunction } from "i18next"
 import { isMobileShell } from "@/lib/platform"
 import { isTauri } from "@/lib/storage"
+import { isModuleSupported } from "@/lib/modules/catalog"
 import type { SettingsSectionId } from "../settings-navigation"
 import type { SearchResultItem } from "./settings-search"
 
@@ -95,6 +96,17 @@ export const SETTINGS_SEARCH_KEYS: ReadonlyArray<{
     keys: ["favoritesPlacement.inTree", "favoritesPlacement.panel"],
   },
   {
+    section: "modules",
+    targetId: "browser",
+    keys: [
+      "webTab.settings.searchEngine",
+      "webTab.settings.siteData",
+      "webTab.settings.cache",
+      "webTab.settings.recordHistory",
+      "webTab.settings.history",
+    ],
+  },
+  {
     section: "plugins",
     keys: [
       "settings.plugins.safeMode",
@@ -162,7 +174,11 @@ export function buildSettingsSearchEntries(
   exists: (key: string) => boolean,
 ): SearchResultItem[] {
   const nativeDesktop = isTauri() && !isMobileShell()
-  return SETTINGS_SEARCH_KEYS.flatMap(({ section, keys, targetId }) =>
+  // Where there is no built-in browser there are no settings of it to find.
+  const shown = SETTINGS_SEARCH_KEYS.filter(
+    ({ targetId }) => targetId !== "browser" || isModuleSupported("browser"),
+  )
+  return shown.flatMap(({ section, keys, targetId }) =>
     keys
       .filter((key) => nativeDesktop || key !== "settings.debug.devtoolsTitle")
       .map((key) => ({

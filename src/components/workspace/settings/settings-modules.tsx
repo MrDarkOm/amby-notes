@@ -34,11 +34,12 @@ import {
 } from "../app-config"
 import { ConnectionsManager } from "../ai/connections-manager"
 import { projectAiConnections, type AiConnectionsSettings } from "../ai/connections"
-import { isModuleAvailable, MODULE_REGISTRY, type ModuleDef } from "../modules"
+import { isModuleAvailable, isModuleSupported, MODULE_REGISTRY, type ModuleDef } from "../modules"
 import { onWorkspaceConfigChanged } from "../workspace-config-events"
 import { useOverlaysStore } from "../use-overlays-store"
 import { useSettingsStore } from "../use-settings-store"
 import { DailyModuleSettings, TemplatesModuleSettings } from "../note-modules/note-modules-settings"
+import { BrowserModuleSettings } from "../web-tab/web-tab-settings"
 import { Row } from "./settings-common"
 import { AmbySelect } from "@/components/ui/amby-select"
 import type { Preset } from "../presets"
@@ -321,7 +322,7 @@ function countCataloguePresetModules(
 ): number {
   const shown = new Set(
     ids
-      .filter((id) => isModuleAvailable(id, experimental))
+      .filter((id) => isModuleAvailable(id, experimental) && isModuleSupported(id))
       .map(toShortModuleId)
       .filter((id) => MODULE_SETTINGS_ENTRIES.some((module) => module.id === id)),
   )
@@ -340,7 +341,9 @@ export function ModulesTab({
   const experimental = useSettingsStore((state) => state.experimental)
   const selected =
     BUILTIN_MODULES.find(
-      (module) => module.id === (selectedId === "graph" ? "links" : selectedId),
+      (module) =>
+        module.id === (selectedId === "graph" ? "links" : selectedId) &&
+        isModuleSupported(module.id),
     ) ?? BUILTIN_MODULES[0]
   const graphModule = MODULE_REGISTRY.find((module) => module.id === "graph")
 
@@ -629,7 +632,7 @@ export function ModulesTab({
     const enabled = new Set(activeModules.map(toShortModuleId))
     return (
       <div className="amby-mobile-card">
-        {MODULE_REGISTRY.filter((module) => !module.plugin).map((module) => (
+        {BUILTIN_MODULES.filter((module) => isModuleSupported(module.id)).map((module) => (
           <Row
             key={module.id}
             label={t(module.labelKey)}
@@ -789,7 +792,7 @@ export function ModulesTab({
         }
         list={
           <ModuleSettingsList
-            entries={MODULE_SETTINGS_ENTRIES}
+            entries={MODULE_SETTINGS_ENTRIES.filter((module) => isModuleSupported(module.id))}
             activeModules={activeModules}
             selectedId={selected.id}
             onSelectedChange={onSelectedChange}
@@ -839,6 +842,8 @@ export function ModulesTab({
               <TemplatesModuleSettings />
             ) : selected.id === "daily" ? (
               <DailyModuleSettings />
+            ) : selected.id === "browser" ? (
+              <BrowserModuleSettings />
             ) : (
               <ModuleMessage
                 title={t("settings.modules.readyTitle")}

@@ -15,6 +15,7 @@ checks it after `src/`. `scripts/*.mjs` are plain JavaScript and are not type-ch
 - **Vault identity / source preservation** — [compatibility-vault/](fixtures/compatibility-vault/), [Rust compatibility tests](../crates/amby-core/src/index/compatibility_fixtures_test.rs)
 - **Package version agreement** — [package-versions.json](fixtures/package-versions.json), frontend validator and Rust package-manager tests
 - **Native persistence contract** — [native/storage-contract.ts](native/storage-contract.ts), [native/note-contract.ts](native/note-contract.ts), [native_contract.rs](../src-tauri/src/native_contract.rs)
+- **Native Browser module** — [web-tab-ui.ts](native/web-tab-ui.ts) uses [run-native-web-tab.mjs](../scripts/run-native-web-tab.mjs) to check module switching, tab creation, isolation and native view lifecycle.
 - **Native AI contract (proposals, modes)** — [native/ai-contract.ts](native/ai-contract.ts), [native_contract_ai.rs](../src-tauri/src/native_contract_ai.rs)
 - **Native debug contract** — [native/debug-contract.ts](native/debug-contract.ts)
 - **Editor behaviour in a real browser** — [e2e/](e2e/) with [playwright.config.ts](../playwright.config.ts): Playwright + WebKit against the built browser bundle

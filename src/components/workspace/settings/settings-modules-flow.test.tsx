@@ -14,6 +14,16 @@ const mocks = vi.hoisted(() => ({
   installPlugin: vi.fn(),
   save: vi.fn(),
   config: vi.fn(),
+  isTauri: vi.fn(() => false),
+  windowLabel: "main",
+}))
+
+vi.mock("@/lib/storage", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/storage")>()),
+  isTauri: () => mocks.isTauri(),
+}))
+vi.mock("@tauri-apps/api/window", () => ({
+  getCurrentWindow: () => ({ label: mocks.windowLabel }),
 }))
 
 vi.mock("../app-config", async (importOriginal) => ({
@@ -57,6 +67,8 @@ async function ready() {
 
 beforeEach(async () => {
   await i18n.changeLanguage("en")
+  mocks.isTauri.mockReset().mockReturnValue(false)
+  mocks.windowLabel = "main"
   mocks.catalog.mockReset().mockResolvedValue(null)
   mocks.install.mockReset().mockResolvedValue({ success: true, moduleId: "x" })
   mocks.installPlugin.mockReset().mockResolvedValue(true)
@@ -79,6 +91,7 @@ beforeEach(async () => {
 })
 afterEach(() => {
   cleanup()
+  vi.unstubAllEnvs()
   vi.restoreAllMocks()
 })
 
@@ -258,5 +271,50 @@ describe("MOD-06: built-in modules and preset plugin install dialogs", () => {
     )
     expect(mocks.installPlugin).toHaveBeenCalledWith("amby.creative")
     expect(onModuleEnabledChange).toHaveBeenCalledWith("creative", true)
+  })
+
+  it("shows the Browser module on macOS and Windows desktop main window and hides it on Linux and phones", async () => {
+    mocks.isTauri.mockReturnValue(true)
+    vi.stubEnv("AMBY_SHELL_PLATFORM", "darwin")
+    const { onModuleEnabledChange } = renderTab()
+    await ready()
+    const macSwitch = screen.getByRole("switch", { name: "Browser" })
+    fireEvent.click(macSwitch)
+    await waitFor(() => expect(onModuleEnabledChange).toHaveBeenCalledWith("browser", true))
+
+    cleanup()
+    vi.stubEnv("AMBY_SHELL_PLATFORM", "windows")
+    renderTab({ activeModules: ["amby.browser"] })
+    await ready()
+    expect(screen.getByRole("switch", { name: "Browser" }).getAttribute("aria-checked")).toBe(
+      "true",
+    )
+
+    cleanup()
+    mocks.windowLabel = "note-1"
+    renderTab()
+    await ready()
+    expect(screen.queryByRole("switch", { name: "Browser" })).toBeNull()
+    mocks.windowLabel = "main"
+
+    cleanup()
+    vi.stubEnv("AMBY_SHELL_PLATFORM", "linux")
+    renderTab()
+    await ready()
+    expect(screen.queryByRole("switch", { name: "Browser" })).toBeNull()
+
+    cleanup()
+    vi.stubEnv("AMBY_SHELL_PLATFORM", "android")
+    render(
+      <ModulesTab
+        compact
+        activeModules={[]}
+        onModuleEnabledChange={vi.fn()}
+        selectedId="tags"
+        onSelectedChange={vi.fn()}
+      />,
+    )
+    await waitFor(() => expect(screen.getByRole("switch", { name: "Tags" })).toBeTruthy())
+    expect(screen.queryByRole("switch", { name: "Browser" })).toBeNull()
   })
 })

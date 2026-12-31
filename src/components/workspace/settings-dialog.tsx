@@ -46,7 +46,7 @@ import type {
   SettingsNavigationTarget,
   SettingsSectionId,
 } from "./settings-navigation"
-import { MODULE_REGISTRY } from "./modules"
+import { isModuleSupported, MODULE_REGISTRY } from "./modules"
 import {
   ACCENTS,
   GLASS_STYLES,
@@ -195,7 +195,7 @@ export function SettingsDialog({
         label: t("settings.tabs.shortcuts"),
         description: SHORTCUT_DEFINITIONS.map(({ labelKey }) => t(labelKey)).join(" · "),
       },
-      ...MODULE_REGISTRY.map((module) => ({
+      ...MODULE_REGISTRY.filter((module) => isModuleSupported(module.id)).map((module) => ({
         section: module.plugin ? ("plugins" as const) : ("modules" as const),
         label: t(module.labelKey),
         description: t(module.descriptionKey),

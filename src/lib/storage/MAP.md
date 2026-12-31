@@ -10,6 +10,7 @@ Where things are. How they work, the rules and the traps: [details](details/MAP.
 - **Browser implementation** — [web-adapter.ts](web-adapter.ts), [web-adapter-core.ts](web-adapter-core.ts), [item-name.ts](item-name.ts) (`validate_item_name` rules), [metadata-names.ts](metadata-names.ts) (names Rust accepts). `webCreateDrawing` matches native collision suffixes.
 - **Browser format/search/tree helpers** — [web-frontmatter.ts](web-frontmatter.ts), [web-search.ts](web-search.ts), [web-tree.ts](web-tree.ts), [web-metadata.ts](web-metadata.ts), [web-history.ts](web-history.ts)
 - **Database boundary** — [database-port.ts](database-port.ts), [database-types.ts](database-types.ts) — `propertyIds` omitted = all, [] = metadata. Browser lacks `supportsDatabaseKinds` and `supportsAgentGuide`.
+- **Native web tabs** — [web-view.ts](web-view.ts) uses the desktop [Browser module commands](../../../src-tauri/src/commands/web_view.rs).
 - **Templates and daily notes boundary** — [note-modules-port.ts](note-modules-port.ts) (Rust `src-tauri/src/commands/note_templates.rs`; the browser adapter refuses)
 - **Exact undo of rename / move / merge** — [undo-port.ts](undo-port.ts) (Rust `src-tauri/src/commands/undo.rs`; the browser adapter keeps no versions and offers no undo)
 - **Note opening** — [note-open-port.ts](note-open-port.ts): text, metadata and properties in one command.
