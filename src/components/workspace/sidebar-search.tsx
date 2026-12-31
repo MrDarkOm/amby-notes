@@ -244,7 +244,21 @@ export function SidebarSearch({
     kind === "all" && !activeScope && nameQuery
       ? commands.filter(({ title }) => caseInsensitiveRange(title, nameQuery))
       : []
-  const rowCount = results.length + extraRows + shownCommands.length
+  const listCount = results.length + extraRows + shownCommands.length
+  // Any other query can be searched on the web; its row is pinned under the list.
+  const searchCommand: SpotlightCommand | null =
+    onOpenAddress && !address && kind === "all" && nameQuery
+      ? {
+          key: "search-web",
+          title: t("webTab.searchInBrowser"),
+          pluginName: typed,
+          icon: Globe,
+          shortcut: null,
+          run: () => onOpenAddress(`https://www.google.com/search?q=${encodeURIComponent(typed)}`),
+        }
+      : null
+  const searchIndex = searchCommand ? listCount : -1
+  const rowCount = listCount + (searchCommand ? 1 : 0)
   const createIndex = browsing ? rowCount : -1
   const lastIndex = browsing ? rowCount : rowCount - 1
 
@@ -308,6 +322,7 @@ export function SidebarSearch({
   function activate(index: number) {
     if (index === createIndex) onCreateNote?.()
     else if (index === addressIndex) addressCommand?.run()
+    else if (index === searchIndex) searchCommand?.run()
     else {
       const at = addressCommand && index > addressIndex ? index - 1 : index
       if (results[at]) onSelect(results[at].item.id)
@@ -324,7 +339,7 @@ export function SidebarSearch({
       setSelectedIndex((i) => Math.max(i - 1, 0))
     } else if (isEnterKey(e)) {
       e.preventDefault()
-      if (rowCount === 0 && searching) openFirstWhenReadyRef.current = true
+      if (listCount === 0 && searching) openFirstWhenReadyRef.current = true
       else activate(selectedIndex)
     } else if (e.key === "Tab") {
       // Tab steps through the kinds instead of leaving the field.
@@ -613,7 +628,7 @@ export function SidebarSearch({
                       <span className="text-accent">#{t("search.exampleTag")}</span>
                     </span>
                   </div>
-                ) : rowCount === 0 ? (
+                ) : listCount === 0 ? (
                   <div className="flex items-center gap-3 px-4 py-3 text-xs/[inherit] text-fg-muted">
                     <span className="min-w-0 truncate">
                       {searching
@@ -662,6 +677,12 @@ export function SidebarSearch({
                   </div>
                 )}
               </div>
+
+              {searchCommand && (
+                <div className="border-t border-line p-1.5">
+                  {renderCommand(searchCommand, searchIndex)}
+                </div>
+              )}
 
               {browsing && (
                 // Pinned under the list: it does not scroll away with the files.

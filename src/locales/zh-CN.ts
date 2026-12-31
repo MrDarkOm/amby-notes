@@ -4692,6 +4692,7 @@ export const zhCN = {
     back: "后退",
     reload: "重新加载",
     openInBrowser: "在浏览器中打开",
+    searchInBrowser: "在浏览器中搜索",
     invalidAddress: "请输入以 http 或 https 开头的网址。",
     loadFailed: "无法加载页面。请检查网络连接后重新加载。",
   },

@@ -4899,6 +4899,7 @@ export const ko = {
     back: "뒤로",
     reload: "새로 고침",
     openInBrowser: "브라우저에서 열기",
+    searchInBrowser: "브라우저에서 검색",
     invalidAddress: "http 또는 https로 시작하는 웹 주소를 입력하세요.",
     loadFailed: "페이지를 불러오지 못했습니다. 연결을 확인한 후 새로 고치세요.",
   },

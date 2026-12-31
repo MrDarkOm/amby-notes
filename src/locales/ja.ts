@@ -4983,6 +4983,7 @@ export const ja = {
     back: "戻る",
     reload: "再読み込み",
     openInBrowser: "ブラウザで開く",
+    searchInBrowser: "ブラウザで検索",
     invalidAddress: "http または https で始まるウェブアドレスを入力してください。",
     loadFailed: "ページを読み込めませんでした。接続を確認して再読み込みしてください。",
   },

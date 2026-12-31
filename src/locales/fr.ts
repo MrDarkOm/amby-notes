@@ -5088,6 +5088,7 @@ export const fr = {
     back: "Retour",
     reload: "Actualiser",
     openInBrowser: "Ouvrir dans le navigateur",
+    searchInBrowser: "Rechercher dans le navigateur",
     invalidAddress: "Saisissez une adresse web commençant par http ou https.",
     loadFailed: "Impossible de charger la page. Vérifiez la connexion, puis actualisez.",
   },

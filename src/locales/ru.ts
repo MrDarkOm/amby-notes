@@ -4873,6 +4873,7 @@ export const ru = {
     back: "Назад",
     reload: "Обновить",
     openInBrowser: "Открыть в браузере",
+    searchInBrowser: "Искать в браузере",
     invalidAddress: "Введите веб-адрес, который начинается с http или https.",
     loadFailed: "Не удалось загрузить страницу. Проверьте подключение и обновите.",
   },

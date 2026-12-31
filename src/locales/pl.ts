@@ -5005,6 +5005,7 @@ export const pl = {
     back: "Wstecz",
     reload: "Odśwież",
     openInBrowser: "Otwórz w przeglądarce",
+    searchInBrowser: "Szukaj w przeglądarce",
     invalidAddress: "Wpisz adres internetowy zaczynający się od http lub https.",
     loadFailed: "Nie udało się wczytać strony. Sprawdź połączenie i odśwież.",
   },

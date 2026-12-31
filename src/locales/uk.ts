@@ -4989,6 +4989,7 @@ export const uk = {
     back: "Назад",
     reload: "Оновити",
     openInBrowser: "Відкрити в браузері",
+    searchInBrowser: "Шукати в браузері",
     invalidAddress: "Введіть вебадресу, що починається з http або https.",
     loadFailed: "Не вдалося завантажити сторінку. Перевірте з’єднання й оновіть.",
   },

@@ -5028,6 +5028,7 @@ export const ptBR = {
     back: "Voltar",
     reload: "Recarregar",
     openInBrowser: "Abrir no navegador",
+    searchInBrowser: "Pesquisar no navegador",
     invalidAddress: "Digite um endereço da web que comece com http ou https.",
     loadFailed: "Não foi possível carregar a página. Verifique a conexão e recarregue.",
   },

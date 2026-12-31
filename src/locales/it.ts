@@ -5053,6 +5053,7 @@ export const it = {
     back: "Indietro",
     reload: "Ricarica",
     openInBrowser: "Apri nel browser",
+    searchInBrowser: "Cerca nel browser",
     invalidAddress: "Inserisci un indirizzo web che inizia con http o https.",
     loadFailed: "Impossibile caricare la pagina. Controlla la connessione e ricarica.",
   },

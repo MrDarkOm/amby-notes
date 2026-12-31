@@ -5116,6 +5116,7 @@ export const de = {
     back: "Zurück",
     reload: "Neu laden",
     openInBrowser: "Im Browser öffnen",
+    searchInBrowser: "Im Browser suchen",
     invalidAddress: "Gib eine Webadresse ein, die mit http oder https beginnt.",
     loadFailed: "Die Seite konnte nicht geladen werden. Prüfe die Verbindung und lade neu.",
   },

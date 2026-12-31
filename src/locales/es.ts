@@ -5050,6 +5050,7 @@ export const es = {
     back: "Atrás",
     reload: "Recargar",
     openInBrowser: "Abrir en el navegador",
+    searchInBrowser: "Buscar en el navegador",
     invalidAddress: "Escribe una dirección web que empiece por http o https.",
     loadFailed: "No se pudo cargar la página. Comprueba la conexión y vuelve a cargar.",
   },

@@ -4931,6 +4931,7 @@ export const tr = {
     back: "Geri",
     reload: "Yeniden yükle",
     openInBrowser: "Tarayıcıda aç",
+    searchInBrowser: "Tarayıcıda ara",
     invalidAddress: "http veya https ile başlayan bir web adresi girin.",
     loadFailed: "Sayfa yüklenemedi. Bağlantıyı kontrol edip yeniden yükleyin.",
   },
