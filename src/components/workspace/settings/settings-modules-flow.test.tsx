@@ -275,7 +275,7 @@ describe("MOD-06: built-in modules and preset plugin install dialogs", () => {
 
   it("shows the Browser module on macOS and Windows desktop main window and hides it on Linux and phones", async () => {
     mocks.isTauri.mockReturnValue(true)
-    vi.stubEnv("AMBY_SHELL_PLATFORM", "macos")
+    vi.stubEnv("AMBY_SHELL_PLATFORM", "darwin")
     const { onModuleEnabledChange } = renderTab()
     await ready()
     const macSwitch = screen.getByRole("switch", { name: "Browser" })

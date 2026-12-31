@@ -2,7 +2,7 @@
 export function isMobileShell(): boolean {
   const platform = import.meta.env.AMBY_SHELL_PLATFORM
   if (platform === "android" || platform === "ios") return true
-  if (platform === "macos" || platform === "windows" || platform === "linux") return false
+  if (platform === "darwin" || platform === "windows" || platform === "linux") return false
   const userAgent = typeof navigator === "undefined" ? "" : (navigator.userAgent ?? "")
   return /Android|iPhone|iPad|iPod/u.test(userAgent)
 }
@@ -24,7 +24,7 @@ export function isMacHost(): boolean {
 /** Native browser support on desktop operating systems. */
 export function isWebTabPlatformSupported(): boolean {
   const target = import.meta.env.AMBY_SHELL_PLATFORM
-  if (target) return target === "macos" || target === "windows"
+  if (target) return target === "darwin" || target === "windows"
   return (
     typeof navigator !== "undefined" &&
     !isMobileShell() &&

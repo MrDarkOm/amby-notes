@@ -36,7 +36,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   mocks.isTauri.mockReturnValue(true)
   mocks.windowLabel = "main"
-  vi.stubEnv("AMBY_SHELL_PLATFORM", "macos")
+  vi.stubEnv("AMBY_SHELL_PLATFORM", "darwin")
   useWebTabStore.setState({ openWebPage: null })
   useTabsStore.setState({ tabs: [], activeTabKey: "", recentlyClosed: [] })
 })
