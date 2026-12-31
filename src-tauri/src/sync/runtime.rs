@@ -920,9 +920,50 @@ impl SyncRuntime {
     /// The person renamed or moved something through Amby (Д70): remembered for the next pass.
     /// Nothing is kept when no session runs, so the queue cannot grow unused.
     pub fn note_renames(&self, vault: &Path, changes: &[crate::model::PathChange]) {
-        let running = self.inner().session.is_some();
+        // Never wait here: the caller holds the vault connection lock, and the holder of the
+        // runtime lock can be waiting for a pass that needs it. A busy runtime has something to
+        // tell the next pass, so the hint is kept.
+        let running = match self.inner.try_lock() {
+            Ok(inner) => inner.session.is_some(),
+            Err(std::sync::TryLockError::Poisoned(inner)) => inner.into_inner().session.is_some(),
+            Err(std::sync::TryLockError::WouldBlock) => true,
+        };
         if running {
             self.hints.record(vault, changes);
         }
+    }
+}
+
+#[cfg(test)]
+mod lock_order_tests {
+    use std::sync::{mpsc, Arc};
+    use std::time::Duration;
+
+    use super::*;
+    use crate::sync::test_support::{Env, MemoryConnection, MemorySecrets, Recorder};
+
+    /// `note_renames` runs under the vault connection lock. A conflict answer holds the runtime
+    /// lock while it waits for a pass, and a pass ends by taking the connection lock.
+    #[test]
+    fn note_renames_never_waits_for_the_runtime_lock() {
+        let env = Env::new();
+        let runtime = Arc::new(SyncRuntime::new(
+            Arc::new(MemorySecrets::default()),
+            Arc::new(MemoryConnection::default()),
+            env.runtime.handle().clone(),
+            Schedule::fast(),
+            Arc::new(Recorder::default()),
+        ));
+        let held = runtime.inner();
+        let (done, finished) = mpsc::channel();
+        let other = runtime.clone();
+        let call = std::thread::spawn(move || {
+            other.note_renames(Path::new("/vault"), &[]);
+            let _ = done.send(());
+        });
+        let result = finished.recv_timeout(Duration::from_secs(5));
+        drop(held);
+        call.join().unwrap();
+        assert!(result.is_ok(), "note_renames waited for the runtime lock");
     }
 }
