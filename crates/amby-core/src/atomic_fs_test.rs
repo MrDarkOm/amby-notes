@@ -812,6 +812,50 @@ fn a_locked_source_is_copied_and_leaves_no_temp() {
     fs::remove_dir_all(dir).unwrap();
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux", target_os = "android"))]
 #[path = "atomic_swap_test.rs"]
-mod macos_checked_replace;
+mod unix_checked_replace;
+
+/// Readers take no lock: the CLI looks a note up before it writes, and other programs know
+/// nothing of Amby. A save must never leave a moment without the file.
+///
+/// Windows: a replacement by two renames (`ReplaceFileW`) fails this every time, but under heavy
+/// load the plain rename can also hide the file from a reader for an instant, so the suite cannot
+/// require it there. Run it alone with `--ignored` before changing how Windows publishes.
+#[test]
+#[cfg_attr(
+    windows,
+    ignore = "the plain rename hides the file now and then under load"
+)]
+fn a_reader_never_finds_the_note_missing_during_saves() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let vault = rename_test_dir("reader-during-saves");
+    let note = vault.join("Note.md");
+    fs::write(&note, b"0").unwrap();
+    let done = AtomicBool::new(false);
+    let missing = std::thread::scope(|scope| {
+        let reader = scope.spawn(|| {
+            let mut missing = 0u32;
+            while !done.load(Ordering::Relaxed) {
+                if fs::metadata(&note)
+                    .is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound)
+                {
+                    missing += 1;
+                }
+            }
+            missing
+        });
+        let mut current = b"0".to_vec();
+        for turn in 1..500u32 {
+            let next = turn.to_string().into_bytes();
+            // A reader's handle may make one save fail on Windows; that is not what is measured.
+            if replace_bytes(&vault, &note, &current, &next).is_ok() {
+                current = next;
+            }
+        }
+        done.store(true, Ordering::Relaxed);
+        reader.join().unwrap()
+    });
+    assert_eq!(missing, 0, "the note was missing to a reader");
+    fs::remove_dir_all(vault).unwrap();
+}

@@ -290,26 +290,39 @@ pub fn before_replacing(path: &Path, hook: impl FnOnce() + 'static) {
 }
 
 /// Like [`before_replacing`], but after the last check, right before the exchange itself.
-#[cfg(all(test, target_os = "macos"))]
+#[cfg(all(
+    test,
+    any(target_os = "macos", target_os = "linux", target_os = "android")
+))]
 pub(crate) fn before_swapping(path: &Path, hook: impl FnOnce() + 'static) {
     BEFORE_SWAP.with(|slot| *slot.borrow_mut() = Some((path.to_path_buf(), Box::new(hook))));
 }
 
-#[cfg(all(test, target_os = "macos"))]
+#[cfg(all(
+    test,
+    any(target_os = "macos", target_os = "linux", target_os = "android")
+))]
 thread_local! {
     static BEFORE_SWAP: std::cell::RefCell<Option<BeforeReplaceHook>> = const { std::cell::RefCell::new(None) };
     static BEFORE_ROLLBACK_SWAP: std::cell::RefCell<Option<BeforeReplaceHook>> = const { std::cell::RefCell::new(None) };
+    static FORCE_SWAP_UNSUPPORTED: std::cell::Cell<Option<libc::c_int>> = const { std::cell::Cell::new(None) };
+    static FORCE_ROLLBACK_SWAP_ERROR: std::cell::Cell<Option<libc::c_int>> = const { std::cell::Cell::new(None) };
+}
+
+#[cfg(all(test, target_os = "macos"))]
+thread_local! {
     static BEFORE_PLAIN_OPEN: std::cell::RefCell<Option<BeforeReplaceHook>> = const { std::cell::RefCell::new(None) };
     static BEFORE_PLAIN_RENAME: std::cell::RefCell<Option<BeforeReplaceHook>> = const { std::cell::RefCell::new(None) };
     static AFTER_PLAIN_RENAME: std::cell::RefCell<Option<BeforeReplaceHook>> = const { std::cell::RefCell::new(None) };
     static BEFORE_HELD_CLOSE: std::cell::RefCell<Option<BeforeReplaceHook>> = const { std::cell::RefCell::new(None) };
     static BEFORE_PLAIN_ROLLBACK: std::cell::RefCell<Option<BeforeReplaceHook>> = const { std::cell::RefCell::new(None) };
-    static FORCE_SWAP_UNSUPPORTED: std::cell::Cell<Option<libc::c_int>> = const { std::cell::Cell::new(None) };
     static FORCE_NO_EXCHANGE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-    static FORCE_ROLLBACK_SWAP_ERROR: std::cell::Cell<Option<libc::c_int>> = const { std::cell::Cell::new(None) };
 }
 
-#[cfg(all(test, target_os = "macos"))]
+#[cfg(all(
+    test,
+    any(target_os = "macos", target_os = "linux", target_os = "android")
+))]
 fn run_before_swap_hook(path: &Path) {
     let hook = BEFORE_SWAP.with(|slot| slot.borrow_mut().take_if(|(target, _)| target == path));
     if let Some((_, hook)) = hook {
@@ -317,7 +330,10 @@ fn run_before_swap_hook(path: &Path) {
     }
 }
 
-#[cfg(all(test, target_os = "macos"))]
+#[cfg(all(
+    test,
+    any(target_os = "macos", target_os = "linux", target_os = "android")
+))]
 fn run_before_rollback_swap_hook(path: &Path) {
     let hook =
         BEFORE_ROLLBACK_SWAP.with(|slot| slot.borrow_mut().take_if(|(target, _)| target == path));
@@ -1018,6 +1034,33 @@ fn rename_no_replace_os(from: &Path, to: &Path) -> std::io::Result<()> {
     }
 }
 
+#[cfg(any(target_os = "linux", target_os = "android"))]
+fn renameat2_exchange_os(from: &Path, to: &Path) -> std::io::Result<()> {
+    if !kernel_rename_allowed() {
+        return Err(std::io::Error::from_raw_os_error(libc::ENOSYS));
+    }
+    // `RENAME_EXCHANGE` is `1 << 1` (`2`) across Linux/Android UAPI (`linux/fs.h`).
+    // Defining it directly avoids missing constant issues on older bionic `libc` targets.
+    const RENAME_EXCHANGE: libc::c_uint = 2;
+    let (from, to) = (c_path(from)?, c_path(to)?);
+    // SAFETY: both pointers are valid NUL-terminated strings for the whole call.
+    let result = unsafe {
+        libc::syscall(
+            libc::SYS_renameat2,
+            libc::AT_FDCWD,
+            from.as_ptr(),
+            libc::AT_FDCWD,
+            to.as_ptr(),
+            RENAME_EXCHANGE,
+        )
+    };
+    if result == 0 {
+        Ok(())
+    } else {
+        Err(std::io::Error::last_os_error())
+    }
+}
+
 #[cfg(target_os = "macos")]
 fn renamex_np_os(from: &Path, to: &Path, flags: libc::c_uint) -> std::io::Result<()> {
     extern "C" {
@@ -1042,7 +1085,7 @@ fn rename_no_replace_os(from: &Path, to: &Path) -> std::io::Result<()> {
     renamex_np_os(from, to, libc::RENAME_EXCL)
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux", target_os = "android"))]
 #[path = "atomic_swap.rs"]
 mod atomic_swap;
 #[cfg(target_os = "macos")]
@@ -1299,8 +1342,8 @@ fn replace_expected<'a>(
     changed: &mut bool,
     keep_tmp: &mut bool,
 ) -> Result<(), FileError> {
-    #[cfg(target_os = "macos")]
-    return atomic_swap::replace_expected_macos(
+    #[cfg(any(target_os = "macos", target_os = "linux", target_os = "android"))]
+    return atomic_swap::replace_expected_unix(
         vault,
         tmp,
         path,
@@ -1309,7 +1352,7 @@ fn replace_expected<'a>(
         changed,
         keep_tmp,
     );
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "android")))]
     {
         let _ = (vault, content, keep_tmp);
         if fs::read(path).is_ok_and(|current| current == expected) {

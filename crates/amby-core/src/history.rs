@@ -607,7 +607,7 @@ const EXTERNAL_SAVE_REASON: &str = "external-save";
 
 /// Use the actual displaced bytes, even if the vault has ordinary history disabled.
 /// The path may already hold a third version by the time the exchange is inspected.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux", target_os = "android"))]
 pub(crate) fn keep_displaced(vault: &Path, path: &Path, bytes: &[u8]) -> Result<(), HistoryError> {
     keep_version(
         vault,

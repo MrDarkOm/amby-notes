@@ -1,8 +1,10 @@
-//! Checked publication on macOS filesystems that can exchange two directory entries.
+//! Checked publication that preserves displaced bytes where two directory entries can be
+//! exchanged in one step: `renamex_np(RENAME_SWAP)` on macOS, `renameat2(RENAME_EXCHANGE)`
+//! on Linux and Android. macOS exFAT/FAT32 keeps its held-descriptor fallback.
 use super::*;
 
 fn swap_flag_is_unsupported(error: &std::io::Error) -> bool {
-    // On macOS ENOTSUP and EOPNOTSUPP are distinct errno values.
+    // On macOS ENOTSUP and EOPNOTSUPP are distinct errno values; on Linux they alias.
     matches!(
         error.raw_os_error(),
         Some(code)
@@ -18,7 +20,10 @@ fn rename_swap_os(from: &Path, to: &Path) -> std::io::Result<()> {
     if let Some(code) = FORCE_SWAP_UNSUPPORTED.with(|slot| slot.get()) {
         return Err(std::io::Error::from_raw_os_error(code));
     }
-    renamex_np_os(from, to, libc::RENAME_SWAP)
+    #[cfg(target_os = "macos")]
+    return renamex_np_os(from, to, libc::RENAME_SWAP);
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    renameat2_exchange_os(from, to)
 }
 
 fn rename_rollback_swap_os(from: &Path, to: &Path) -> std::io::Result<()> {
@@ -26,9 +31,13 @@ fn rename_rollback_swap_os(from: &Path, to: &Path) -> std::io::Result<()> {
     if let Some(code) = FORCE_ROLLBACK_SWAP_ERROR.with(|slot| slot.get()) {
         return Err(std::io::Error::from_raw_os_error(code));
     }
-    renamex_np_os(from, to, libc::RENAME_SWAP)
+    #[cfg(target_os = "macos")]
+    return renamex_np_os(from, to, libc::RENAME_SWAP);
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    renameat2_exchange_os(from, to)
 }
 
+#[cfg(target_os = "macos")]
 /// Whether `path` sits on a macOS filesystem known to refuse `RENAME_SWAP`
 /// (`exfat` and `msdos`), so we skip the wasted syscall.
 pub(crate) fn path_lacks_exchange(path: &Path) -> bool {
@@ -54,6 +63,7 @@ pub(crate) fn path_lacks_exchange(path: &Path) -> bool {
     )
 }
 
+#[cfg(target_os = "macos")]
 fn rename_rollback_plain_os(from: &Path, to: &Path) -> std::io::Result<()> {
     #[cfg(test)]
     if let Some(code) = FORCE_ROLLBACK_SWAP_ERROR.with(|slot| slot.get()) {
@@ -261,6 +271,7 @@ fn replace_checked_plain(
     Err(changed_error())
 }
 
+#[cfg(target_os = "macos")]
 fn write_displaced_sibling(path: &Path, bytes: &[u8]) -> Result<std::path::PathBuf, FileError> {
     let parent = path.parent().ok_or_else(|| {
         FileError::failed(format!("Path has no parent: {}", path.to_string_lossy()))
@@ -296,12 +307,14 @@ fn keep_displaced_history(vault: Option<&Path>, path: &Path, bytes: &[u8]) -> Re
     crate::history::keep_displaced(vault, path, bytes).map_err(|error| error.to_string())
 }
 
+#[cfg(target_os = "macos")]
 fn sync_parent_best_effort(path: &Path) {
     if let Some(parent) = path.parent() {
         let _ = sync_parent_directory(parent);
     }
 }
 
+#[cfg(target_os = "macos")]
 /// A program that empties a file and then writes it is caught in the middle. Its descriptor now
 /// points at the replaced file, so nothing it writes later reaches the path: wait until the text
 /// stops changing. Every text seen is durable in a sibling before the wait goes on.
@@ -336,6 +349,7 @@ fn settle_displaced(
     (sibling, bytes)
 }
 
+#[cfg(target_os = "macos")]
 /// Fallback for macOS filesystems without `RENAME_SWAP` (exFAT/FAT32):
 /// never moves the live file away. Holds an open descriptor on the live inode
 /// across a plain rename-over, reads it afterwards (and rereads once before
@@ -629,13 +643,13 @@ fn replace_via_held_fd(
     }
 }
 
-/// On macOS, replace `path` using `renamex_np(RENAME_SWAP)` so an external write
-/// that lands between the check and the rename is never unlinked silently. If the
-/// displaced entry does not match `expected`, swap it back immediately; preserve
-/// `tmp` on any rollback failure, double race, non-regular entry, or failed
-/// history write so unknown bytes are never deleted. Filesystems without
-/// exchange (exFAT/FAT32) use the held-descriptor fallback instead.
-pub(super) fn replace_expected_macos(
+/// Replace `path` by an atomic exchange, so an external write that lands between the check
+/// and the rename is never unlinked silently. If the displaced entry does not match
+/// `expected`, swap it back immediately; preserve `tmp` on any rollback failure, double
+/// race, non-regular entry, or failed history write so unknown bytes are never deleted.
+/// macOS filesystems without exchange (exFAT/FAT32) use the held-descriptor fallback;
+/// other volumes without it keep the comparison followed by a plain rename.
+pub(super) fn replace_expected_unix(
     vault: Option<&Path>,
     tmp: &Path,
     path: &Path,
@@ -670,6 +684,7 @@ pub(super) fn replace_expected_macos(
     let staged = fs::symlink_metadata(tmp)?;
     let want_history = vault.is_some_and(|vault| is_visible_markdown(vault, path));
 
+    #[cfg(target_os = "macos")]
     if path_lacks_exchange(path) {
         return replace_via_held_fd(
             vault,
@@ -694,8 +709,8 @@ pub(super) fn replace_expected_macos(
             *keep_tmp = true;
         }
         Err(error) if swap_flag_is_unsupported(&error) => {
-            // Another volume, usually a network one: it may refuse reads of a replaced file, which
-            // would report a good save as failed.
+            // Another volume, usually a network one (also Linux exFAT/FAT, Android below 30):
+            // it may refuse reads of a replaced file, which would report a good save as failed.
             return replace_checked_plain(tmp, path, expected, changed);
         }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {

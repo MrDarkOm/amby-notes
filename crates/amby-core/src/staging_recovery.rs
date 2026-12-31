@@ -328,7 +328,6 @@ pub(crate) fn recover_stale_staging_at(
         }
         // An exchange can put an old file at a brand-new staging path.
         // Never race a checked writer or wait for it from a sync cycle.
-        #[cfg(target_os = "macos")]
         let Ok(Some(_write)) = crate::paths::try_lock_text_write(root) else {
             continue;
         };

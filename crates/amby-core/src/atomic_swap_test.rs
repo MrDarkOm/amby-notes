@@ -19,33 +19,41 @@ fn make_vault(label: &str, history_enabled: bool) -> std::path::PathBuf {
 fn clear_hooks() {
     BEFORE_SWAP.with(|slot| *slot.borrow_mut() = None);
     BEFORE_ROLLBACK_SWAP.with(|slot| *slot.borrow_mut() = None);
-    BEFORE_PLAIN_OPEN.with(|slot| *slot.borrow_mut() = None);
-    BEFORE_PLAIN_RENAME.with(|slot| *slot.borrow_mut() = None);
-    AFTER_PLAIN_RENAME.with(|slot| *slot.borrow_mut() = None);
-    BEFORE_HELD_CLOSE.with(|slot| *slot.borrow_mut() = None);
-    BEFORE_PLAIN_ROLLBACK.with(|slot| *slot.borrow_mut() = None);
     FORCE_SWAP_UNSUPPORTED.with(|slot| slot.set(None));
-    FORCE_NO_EXCHANGE.with(|slot| slot.set(false));
     FORCE_ROLLBACK_SWAP_ERROR.with(|slot| slot.set(None));
+    #[cfg(target_os = "macos")]
+    {
+        BEFORE_PLAIN_OPEN.with(|slot| *slot.borrow_mut() = None);
+        BEFORE_PLAIN_RENAME.with(|slot| *slot.borrow_mut() = None);
+        AFTER_PLAIN_RENAME.with(|slot| *slot.borrow_mut() = None);
+        BEFORE_HELD_CLOSE.with(|slot| *slot.borrow_mut() = None);
+        BEFORE_PLAIN_ROLLBACK.with(|slot| *slot.borrow_mut() = None);
+        FORCE_NO_EXCHANGE.with(|slot| slot.set(false));
+    }
 }
 
+#[cfg(target_os = "macos")]
 fn set_before_plain_open(path: &Path, hook: impl FnOnce() + 'static) {
     BEFORE_PLAIN_OPEN.with(|slot| *slot.borrow_mut() = Some((path.to_path_buf(), Box::new(hook))));
 }
 
+#[cfg(target_os = "macos")]
 fn set_before_plain_rename(path: &Path, hook: impl FnOnce() + 'static) {
     BEFORE_PLAIN_RENAME
         .with(|slot| *slot.borrow_mut() = Some((path.to_path_buf(), Box::new(hook))));
 }
 
+#[cfg(target_os = "macos")]
 fn set_after_plain_rename(path: &Path, hook: impl FnOnce() + 'static) {
     AFTER_PLAIN_RENAME.with(|slot| *slot.borrow_mut() = Some((path.to_path_buf(), Box::new(hook))));
 }
 
+#[cfg(target_os = "macos")]
 fn set_before_held_close(path: &Path, hook: impl FnOnce() + 'static) {
     BEFORE_HELD_CLOSE.with(|slot| *slot.borrow_mut() = Some((path.to_path_buf(), Box::new(hook))));
 }
 
+#[cfg(target_os = "macos")]
 fn set_before_plain_rollback(path: &Path, hook: impl FnOnce() + 'static) {
     BEFORE_PLAIN_ROLLBACK
         .with(|slot| *slot.borrow_mut() = Some((path.to_path_buf(), Box::new(hook))));
@@ -576,6 +584,7 @@ fn recovery_does_not_move_an_old_external_file_during_rollback() {
     fs::remove_dir_all(vault).unwrap();
 }
 
+#[cfg(target_os = "macos")]
 #[test]
 fn fallback_preserves_external_rename_before_open_and_records_history() {
     let vault = make_vault("fb-rename-before-open", false);
@@ -598,6 +607,7 @@ fn fallback_preserves_external_rename_before_open_and_records_history() {
     fs::remove_dir_all(vault).unwrap();
 }
 
+#[cfg(target_os = "macos")]
 #[test]
 fn fallback_catches_in_place_write_before_rename_and_restores_it() {
     let vault = make_vault("fb-inplace-before-rename", false);
@@ -622,6 +632,7 @@ fn fallback_catches_in_place_write_before_rename_and_restores_it() {
     fs::remove_dir_all(vault).unwrap();
 }
 
+#[cfg(target_os = "macos")]
 #[test]
 fn fallback_catches_in_place_write_after_rename_on_held_fd() {
     let vault = make_vault("fb-inplace-after-rename", false);
@@ -654,6 +665,7 @@ fn fallback_catches_in_place_write_after_rename_on_held_fd() {
     fs::remove_dir_all(vault).unwrap();
 }
 
+#[cfg(target_os = "macos")]
 #[test]
 fn fallback_rereads_held_fd_before_close_to_catch_late_in_place_write() {
     let vault = make_vault("fb-inplace-late", false);
@@ -686,6 +698,7 @@ fn fallback_rereads_held_fd_before_close_to_catch_late_in_place_write() {
     fs::remove_dir_all(vault).unwrap();
 }
 
+#[cfg(target_os = "macos")]
 #[test]
 fn fallback_late_in_place_write_after_initial_mismatch_is_preserved() {
     let vault = make_vault("fb-inplace-double", false);
@@ -727,6 +740,7 @@ fn fallback_late_in_place_write_after_initial_mismatch_is_preserved() {
     fs::remove_dir_all(vault).unwrap();
 }
 
+#[cfg(target_os = "macos")]
 #[test]
 fn fallback_non_markdown_and_service_files_skip_history_and_restore() {
     let vault = make_vault("fb-non-md", true);
@@ -753,6 +767,7 @@ fn fallback_non_markdown_and_service_files_skip_history_and_restore() {
     fs::remove_dir_all(vault).unwrap();
 }
 
+#[cfg(target_os = "macos")]
 #[test]
 fn fallback_second_race_before_putback_keeps_both_without_overwriting() {
     let vault = make_vault("fb-second-race-before", false);
@@ -774,6 +789,7 @@ fn fallback_second_race_before_putback_keeps_both_without_overwriting() {
     fs::remove_dir_all(vault).unwrap();
 }
 
+#[cfg(target_os = "macos")]
 #[test]
 fn fallback_second_race_same_content_different_inode_is_not_overwritten() {
     let vault = make_vault("fb-second-race-same-bytes", false);
@@ -795,6 +811,7 @@ fn fallback_second_race_same_content_different_inode_is_not_overwritten() {
     fs::remove_dir_all(vault).unwrap();
 }
 
+#[cfg(target_os = "macos")]
 #[test]
 fn fallback_putback_error_preserves_displaced_staging_and_history() {
     let vault = make_vault("fb-putback-err", false);
@@ -816,6 +833,7 @@ fn fallback_putback_error_preserves_displaced_staging_and_history() {
     fs::remove_dir_all(vault).unwrap();
 }
 
+#[cfg(target_os = "macos")]
 #[test]
 fn fallback_history_failure_still_restores_single_race_and_keeps_unrestored_temp() {
     let vault = make_vault("fb-history-fail", true);
@@ -851,6 +869,7 @@ fn fallback_history_failure_still_restores_single_race_and_keeps_unrestored_temp
     fs::remove_dir_all(vault).unwrap();
 }
 
+#[cfg(target_os = "macos")]
 #[test]
 fn fallback_refuses_symlink_dir_and_fifo_races_before_open() {
     let vault = make_vault("fb-special-races", true);
@@ -916,6 +935,7 @@ fn fallback_refuses_symlink_dir_and_fifo_races_before_open() {
     fs::remove_dir_all(vault).unwrap();
 }
 
+#[cfg(target_os = "macos")]
 #[test]
 fn other_volumes_without_exchange_never_read_the_replaced_file() {
     // A network volume may refuse reads of a replaced file, so a good save would look failed.
@@ -935,6 +955,7 @@ fn other_volumes_without_exchange_never_read_the_replaced_file() {
     fs::remove_dir_all(vault).unwrap();
 }
 
+#[cfg(target_os = "macos")]
 #[test]
 fn fallback_waits_for_an_outside_writer_that_has_only_emptied_the_file() {
     let vault = make_vault("fb-slow-writer", false);
@@ -979,8 +1000,13 @@ fn publish_with_outside_save(label: &str, no_exchange: bool) {
     let target = note.clone();
     let save = move || fs::write(target, b"external").unwrap();
     if no_exchange {
-        FORCE_NO_EXCHANGE.with(|slot| slot.set(true));
-        set_before_plain_rename(&note, save);
+        #[cfg(target_os = "macos")]
+        {
+            FORCE_NO_EXCHANGE.with(|slot| slot.set(true));
+            set_before_plain_rename(&note, save);
+        }
+        #[cfg(not(target_os = "macos"))]
+        let _ = save;
     } else {
         before_swapping(&note, save);
     }
@@ -1002,9 +1028,28 @@ fn a_prepared_file_never_replaces_a_save_made_at_the_exchange() {
     publish_with_outside_save("prepared-swap", false);
 }
 
+#[cfg(target_os = "macos")]
 #[test]
 fn a_prepared_file_never_replaces_a_save_without_exchange() {
     publish_with_outside_save("prepared-plain", true);
+}
+
+#[cfg(any(target_os = "linux", target_os = "android"))]
+#[test]
+fn renameat2_exchange_respects_android_api_gate_and_falls_back_cleanly() {
+    let vault = make_vault("api-gate", true);
+    let note = vault.join("Note.md");
+    fs::write(&note, b"expected").unwrap();
+
+    FORCE_API_LEVEL.with(|slot| slot.set(Some(29)));
+    replace_bytes(&vault, &note, b"expected", b"updated").unwrap();
+    let mismatch = replace_bytes(&vault, &note, b"expected", b"stale");
+    FORCE_API_LEVEL.with(|slot| slot.set(None));
+
+    assert_eq!(mismatch, Err(ReplaceError::Changed));
+    assert_eq!(fs::read(&note).unwrap(), b"updated");
+    assert!(temp_entries(&vault).is_empty());
+    fs::remove_dir_all(vault).unwrap();
 }
 
 #[test]
