@@ -5,7 +5,17 @@ import { Kbd } from "@/components/ui/primitives"
 import { IconButton } from "@/components/ui/icon-button"
 import { Button } from "@/components/ui/button"
 import * as React from "react"
-import { Check, ChevronDown, Folder, Hash, Plus, Search, SquareTerminal, X } from "lucide-react"
+import {
+  Globe,
+  Check,
+  ChevronDown,
+  Folder,
+  Hash,
+  Plus,
+  Search,
+  SquareTerminal,
+  X,
+} from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { motion } from "motion/react"
@@ -25,6 +35,7 @@ import { TreeItemIcon } from "./tree/tree-icons"
 import { formatShortcut } from "./keyboard-shortcuts"
 import { caseInsensitiveRange } from "./search-text"
 import { isInSearchScope, type SearchScope } from "./search-scope"
+import { searchedAddress } from "./web-tab/web-tab"
 import { rankQuickOpenFiles } from "./quick-open-utils"
 import { spotlightResizeTransition } from "./spotlight-motion"
 import { isEnterKey } from "@/lib/keyboard"
@@ -78,6 +89,8 @@ interface SidebarSearchProps {
   createActions?: SpotlightCreateAction[]
   /** Commands of plugins, listed under the files when their name matches what is typed. */
   commands?: SpotlightCommand[]
+  /** Offered for a query that is an address, while the built-in browser is on. */
+  onOpenAddress?: (address: string) => void
 }
 
 /** Names matched in the tree, shown first and without waiting for the index. */
@@ -126,6 +139,7 @@ export function SidebarSearch({
   onCreateNote,
   createActions = [],
   commands = [],
+  onOpenAddress,
 }: SidebarSearchProps) {
   const { t } = useTranslation()
   const browsing = Boolean(onCreateNote)
@@ -212,10 +226,24 @@ export function SidebarSearch({
     }
   }, [nameResults, indexResults, indexWanted])
   const results = React.useMemo(() => [...nameGroup, ...textGroup], [nameGroup, textGroup])
-  const shownCommands =
-    kind === "all" && !activeScope && nameQuery
+  const address = onOpenAddress && kind === "all" ? searchedAddress(typed) : null
+  const shownCommands: SpotlightCommand[] = [
+    ...(address
+      ? [
+          {
+            key: "open-address",
+            title: t("webTab.openInBrowser"),
+            pluginName: address,
+            icon: Globe,
+            shortcut: null,
+            run: () => onOpenAddress?.(address),
+          },
+        ]
+      : []),
+    ...(kind === "all" && !activeScope && nameQuery
       ? commands.filter(({ title }) => caseInsensitiveRange(title, nameQuery))
-      : []
+      : []),
+  ]
   const rowCount = results.length + shownCommands.length
   const createIndex = browsing ? rowCount : -1
   const lastIndex = browsing ? rowCount : rowCount - 1

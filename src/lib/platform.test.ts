@@ -28,11 +28,14 @@ describe("isMobileShell", () => {
     expect(isMobileShell()).toBe(true)
   })
 
-  it.each(["windows", "linux", "macos"])("honours a %s build with a phone user agent", (target) => {
-    vi.stubEnv("AMBY_SHELL_PLATFORM", target)
-    withUserAgent(ANDROID_WEBVIEW)
-    expect(isMobileShell()).toBe(false)
-  })
+  it.each(["windows", "linux", "darwin"])(
+    "honours a %s build with a phone user agent",
+    (target) => {
+      vi.stubEnv("AMBY_SHELL_PLATFORM", target)
+      withUserAgent(ANDROID_WEBVIEW)
+      expect(isMobileShell()).toBe(false)
+    },
+  )
 
   it("is true in an Android WebView", () => {
     withUserAgent(ANDROID_WEBVIEW)

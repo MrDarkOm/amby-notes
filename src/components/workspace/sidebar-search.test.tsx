@@ -103,3 +103,25 @@ describe("SidebarSearch", () => {
     expect(option.textContent).toContain("Q4 milestone")
   })
 })
+
+describe("SidebarSearch with the built-in browser", () => {
+  it("offers to open a typed address, and Enter opens it when no file matches", () => {
+    const onOpenAddress = vi.fn()
+    render(
+      <SidebarSearch
+        items={TREE}
+        vault="/vault"
+        onSelect={vi.fn()}
+        onCreateNote={vi.fn()}
+        onOpenAddress={onOpenAddress}
+      />,
+    )
+    const input = screen.getByRole("combobox")
+    fireEvent.change(input, { target: { value: "road" } })
+    expect(screen.queryByText("https://road/")).toBeNull()
+    fireEvent.change(input, { target: { value: "example.com" } })
+    expect(screen.getByText("https://example.com/")).toBeTruthy()
+    fireEvent.keyDown(input, { key: "Enter" })
+    expect(onOpenAddress).toHaveBeenCalledWith("https://example.com/")
+  })
+})

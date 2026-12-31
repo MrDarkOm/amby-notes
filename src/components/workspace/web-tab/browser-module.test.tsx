@@ -61,18 +61,18 @@ describe("built-in browser module lifecycle", () => {
 
     // Open a note tab, an empty web tab, and a pinned web tab.
     useTabsStore.getState().openItem({ kind: "document", fileId: "/vault/a.md", title: "a" }, true)
-    useWebTabStore.getState().openWebPage?.()
+    useWebTabStore.getState().openWebPage?.("")
     const emptyKey = useTabsStore.getState().activeTabKey
     const emptyTab = useTabsStore.getState().tabs.find((t) => t.key === emptyKey)
     expect(emptyTab?.kind).toBe("web")
     expect(emptyTab?.fileId).toBe(WEB_TAB_PREFIX)
 
-    useWebTabStore.getState().openWebPage?.()
+    useWebTabStore.getState().openWebPage?.("")
     const pinnedKey = useTabsStore.getState().activeTabKey
     useTabsStore.getState().setTabPinned(pinnedKey, true)
 
     // Closing a web tab must immediately forget its address.
-    useWebTabStore.getState().openWebPage?.()
+    useWebTabStore.getState().openWebPage?.("")
     const closedKey = useTabsStore.getState().activeTabKey
     useTabsStore.getState().closeTab(closedKey)
     expect(useTabsStore.getState().recentlyClosed.some((entry) => entry.tab.kind === "web")).toBe(
@@ -106,10 +106,10 @@ describe("built-in browser module lifecycle", () => {
     useTabsStore.getState().openItem(note, true)
     const noteKey = useTabsStore.getState().activeTabKey
     // A web tab that navigated on to a note keeps the web page in its history.
-    useWebTabStore.getState().openWebPage?.()
+    useWebTabStore.getState().openWebPage?.("")
     const movedKey = useTabsStore.getState().activeTabKey
     useTabsStore.getState().openItem({ ...note, fileId: "/vault/b.md", title: "b" })
-    useWebTabStore.getState().openWebPage?.()
+    useWebTabStore.getState().openWebPage?.("")
 
     await host.syncWithWorkspace([], "/vault")
 

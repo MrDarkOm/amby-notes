@@ -1,6 +1,5 @@
 // @vitest-environment happy-dom
-import * as React from "react"
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { BookMarked, Feather, FileText, FlaskConical, Shapes, Sparkles } from "lucide-react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import i18n from "@/lib/i18n"
@@ -13,7 +12,6 @@ import {
 import { listNoteTemplates } from "@/lib/storage"
 import { NewItemMenu, NewItemModal } from "./new-item-modal"
 import { usePluginActionContextStore } from "./plugin-action-context"
-import { useWebTabStore } from "./web-tab/web-tab-store"
 
 vi.mock("@/lib/storage", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/storage")>()),
@@ -88,7 +86,6 @@ beforeEach(async () => {
   mockCreateSections.mockReturnValue([])
   vi.mocked(useEmptyTabSections).mockReturnValue([])
   usePluginActionContextStore.setState({ context: null })
-  useWebTabStore.setState({ openWebPage: null })
 })
 
 afterEach(cleanup)
@@ -124,38 +121,6 @@ describe("NewItemMenu", () => {
 
     fireEvent.click(menu.querySelector('[data-new-item="database"]')!)
     expect(onCreateDatabase).toHaveBeenCalledTimes(1)
-  })
-
-  it("shows Web page next to notes only when the Browser module exposes its action", async () => {
-    const openWebPage = vi.fn()
-    render(
-      <NewItemMenu
-        onCreateNote={vi.fn()}
-        onCreateFolder={vi.fn()}
-        onCreateCanvas={vi.fn()}
-        onCreateSketch={vi.fn()}
-      >
-        <button type="button">Создать</button>
-      </NewItemMenu>,
-    )
-
-    openDropdown(screen.getByRole("button", { name: "Создать" }))
-    let menu = await screen.findByRole("menu", { name: "Создать" })
-    expect(menu.querySelector('[data-new-item="web"]')).toBeNull()
-    fireEvent.keyDown(menu, { key: "Escape" })
-
-    act(() => useWebTabStore.setState({ openWebPage }))
-
-    openDropdown(screen.getByRole("button", { name: "Создать" }))
-    menu = await screen.findByRole("menu", { name: "Создать" })
-    const items = Array.from(menu.querySelectorAll<HTMLElement>("[data-new-item]")).map(
-      (el) => el.dataset.newItem,
-    )
-    expect(items.indexOf("web")).toBeGreaterThan(items.indexOf("note"))
-    expect(items.indexOf("web")).toBeLessThan(items.indexOf("folder"))
-
-    fireEvent.click(menu.querySelector('[data-new-item="web"]')!)
-    await waitFor(() => expect(openWebPage).toHaveBeenCalledTimes(1))
   })
 
   it("blocks opening when onBeforeOpen returns false", () => {
@@ -365,54 +330,5 @@ describe("NewItemModal", () => {
     fireEvent.click(dialog.querySelector('[data-new-item="note"]')!)
     expect(onClose).toHaveBeenCalledTimes(1)
     expect(onCreateNote).toHaveBeenCalledTimes(1)
-  })
-
-  it("offers Web page in NewItemModal only when the Browser module exposes its action", async () => {
-    const openWebPage = vi.fn()
-    const onClose = vi.fn()
-    render(
-      <NewItemModal
-        open
-        onClose={onClose}
-        onCreateNote={vi.fn()}
-        onCreateFolder={vi.fn()}
-        onCreateCanvas={vi.fn()}
-        onCreateSketch={vi.fn()}
-      />,
-    )
-    const dialog = await screen.findByRole("dialog", { name: "Создать новый элемент" })
-    expect(dialog.querySelector('[data-new-item="web"]')).toBeNull()
-
-    act(() => useWebTabStore.setState({ openWebPage }))
-    fireEvent.click(dialog.querySelector('[data-new-item="web"]')!)
-    expect(onClose).toHaveBeenCalledTimes(1)
-  })
-
-  it("leaves the focus on the web page that it opened, not on what was focused before", async () => {
-    const field = document.createElement("input")
-    const before = document.createElement("button")
-    document.body.append(before, field)
-    useWebTabStore.setState({ openWebPage: () => field.focus() })
-    before.focus()
-    const props = {
-      onCreateNote: vi.fn(),
-      onCreateFolder: vi.fn(),
-      onCreateCanvas: vi.fn(),
-      onCreateSketch: vi.fn(),
-    }
-    function Harness() {
-      const [open, setOpen] = React.useState(true)
-      return <NewItemModal {...props} open={open} onClose={() => setOpen(false)} />
-    }
-    render(<Harness />)
-    const dialog = await screen.findByRole("dialog", { name: "Создать новый элемент" })
-
-    fireEvent.click(dialog.querySelector('[data-new-item="web"]')!)
-
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
-    await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
-    expect(document.activeElement).toBe(field)
-    before.remove()
-    field.remove()
   })
 })

@@ -7,6 +7,7 @@ import { readFile, writeFile } from "@/lib/storage"
 import { openWebView } from "@/lib/storage/web-view"
 import { useVaultStore } from "@/components/workspace/use-vault-store"
 import { useTabsStore } from "@/components/workspace/use-tabs-store"
+import { useWebTabStore } from "../../src/components/workspace/web-tab/web-tab-store"
 import { useOverlaysStore } from "@/components/workspace/use-overlays-store"
 import { usePanelSectionsStore } from "@/components/workspace/panels/panel-sections-store"
 import { findCovering } from "@/components/workspace/web-tab/overlay-occlusion"
@@ -160,20 +161,23 @@ function openCreateMenu() {
   trigger.click()
 }
 
-const createWebPage = () => document.querySelector<HTMLElement>('[data-new-item="web"]')
+const newTabButton = () => document.querySelector<HTMLElement>('[data-spotlight-origin="new-tab"]')
 
 async function openWebTab(address: string) {
   const previousKey = tabKey()
-  openCreateMenu()
-  const item = await waitFor("Web page menu item", createWebPage)
-  item.click()
-  const field = await waitFor("empty web tab address field", () =>
-    tabKey() !== previousKey ? input() : null,
+  newTabButton()!.click()
+  const search = await waitFor("search field", () =>
+    document.querySelector<HTMLInputElement>('[role="dialog"] input[role="combobox"]'),
   )
-  await waitFor("address focus", () => document.activeElement === field)
-  check("create menu opens an empty, focused web tab", field.value === "")
-  type(address)
-  enter()
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(search, address)
+  search.dispatchEvent(new Event("input", { bubbles: true }))
+  const row = await waitFor("Open in browser row", () =>
+    Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"] [role="option"]')).find(
+      (option) => option.textContent?.includes(i18n.t("webTab.openInBrowser")),
+    ),
+  )
+  row.click()
+  await waitFor("the new web tab", () => (tabKey() !== previousKey ? input() : null))
 }
 
 async function setBrowserEnabled(enabled: boolean) {
@@ -221,13 +225,7 @@ async function disabledBrowserCheck(address: string) {
     (error: unknown) => (error instanceof Error ? error.message : String(error)),
   )
   check("disabled browser refuses native view creation", result === "moduleDisabled", result)
-  openCreateMenu()
-  const menu = await waitFor("create menu", () =>
-    document.querySelector<HTMLElement>('[role="menu"] [data-new-item="note"]'),
-  )
-  check("disabled browser has no create action", !createWebPage())
-  await escape()
-  await waitFor("create menu to close", () => !menu.isConnected)
+  check("disabled browser has no web page action", !useWebTabStore.getState().openWebPage)
 }
 
 async function scenario() {
@@ -688,22 +686,6 @@ async function scenario() {
     await until("none", async () => Object.keys((await facts()).pages).length === 0),
   )
   await mark("memory-closed")
-
-  // ── The centered create dialog leaves the focus in the address bar too ───────
-  const fromDialog = tabKey()
-  usePanelSectionsStore.getState().requestCreate("dialog")
-  const item = await waitFor("Web page in the create dialog", () =>
-    document.querySelector<HTMLElement>('[role="dialog"] [data-new-item="web"]'),
-  )
-  item.click()
-  await waitFor("the dialog to close", () => !item.isConnected)
-  await sleep(500)
-  check(
-    "create dialog opens an empty, focused web tab",
-    tabKey() !== fromDialog && document.activeElement === input() && input().value === "",
-    document.activeElement?.outerHTML.slice(0, 200),
-  )
-  useTabsStore.getState().closeTab(tabKey())
 
   // ── Disabling the browser closes its open and pinned tabs ────────────────────
   await openWebTab(`${origin}/`)

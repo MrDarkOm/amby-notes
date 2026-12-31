@@ -1,9 +1,9 @@
 import { create } from "zustand"
 
 interface WebTabStoreState {
-  /** Opens a new empty web tab when the built-in browser module is active in this window. */
-  openWebPage: (() => void) | null
-  setOpenWebPage: (openWebPage: (() => void) | null) => void
+  /** Opens a web tab at `address` while the built-in browser module is active in this window. */
+  openWebPage: ((address: string) => void) | null
+  setOpenWebPage: (openWebPage: ((address: string) => void) | null) => void
 }
 
 export const useWebTabStore = create<WebTabStoreState>((set) => ({

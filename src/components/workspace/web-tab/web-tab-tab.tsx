@@ -14,9 +14,9 @@ const target = (address: string) => ({
   title: webTabTitle(address, i18n.t("webTab.tab")),
 })
 
-function openWebTab(): void {
+function openWebTab(address: string): void {
   flushEditorSerializations()
-  useTabsStore.getState().openItem(target(""), true)
+  useTabsStore.getState().openItem(target(address), true)
 }
 
 /** Drops web pages from a tab's history: Back could not pass an entry whose tab kind is gone. */

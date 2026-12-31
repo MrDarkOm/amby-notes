@@ -9,7 +9,6 @@ import {
   FileText,
   Files,
   FolderPlus,
-  Globe,
   LayoutGrid,
   PenLine,
   Plus,
@@ -40,7 +39,6 @@ import {
 import { operationErrorCode } from "@/lib/operation-errors"
 import { listNoteTemplates, type NoteTemplate } from "@/lib/storage"
 import { usePluginActionContextStore } from "./plugin-action-context"
-import { useWebTabStore } from "./web-tab/web-tab-store"
 
 export interface NewItemActionsProps {
   onCreateNote: () => void
@@ -315,8 +313,6 @@ export function NewItemMenu({
 }: NewItemMenuProps) {
   const { t } = useTranslation()
   const [open, setOpen] = React.useState(false)
-  const openWebPage = useWebTabStore((state) => state.openWebPage)
-  const webPageSelected = React.useRef(false)
   const templates = useMenuTemplates(open, Boolean(onCreateFromTemplate))
   const coreItems = useCoreItems({
     onCreateFolder,
@@ -358,14 +354,6 @@ export function NewItemMenu({
         align={align}
         sideOffset={sideOffset}
         collisionPadding={8}
-        onCloseAutoFocus={(event) => {
-          if (!webPageSelected.current) return
-          webPageSelected.current = false
-          const createWebPage = useWebTabStore.getState().openWebPage
-          if (!createWebPage) return
-          event.preventDefault()
-          createWebPage()
-        }}
         className="w-(--radix-dropdown-menu-trigger-width) max-w-72 min-w-60 border-line bg-surface-overlay text-fg"
       >
         <DropdownMenuItem
@@ -376,18 +364,6 @@ export function NewItemMenu({
           <FileText className="size-4 shrink-0" />
           <span className="truncate">{t("newItem.note")}</span>
         </DropdownMenuItem>
-
-        {openWebPage && (
-          <DropdownMenuItem
-            data-new-item="web"
-            onSelect={() => {
-              webPageSelected.current = true
-            }}
-          >
-            <Globe className="size-4 shrink-0" />
-            <span className="truncate">{t("webTab.tab")}</span>
-          </DropdownMenuItem>
-        )}
 
         {onCreateDaily && (
           <DropdownMenuItem data-new-item="daily" onSelect={() => onCreateDaily()}>
@@ -504,8 +480,6 @@ export function NewItemModal({
   sketchEnabled = true,
 }: NewItemModalProps) {
   const { t } = useTranslation()
-  const openWebPage = useWebTabStore((state) => state.openWebPage)
-  const webPageSelected = React.useRef(false)
   const templates = useMenuTemplates(open, Boolean(onCreateFromTemplate))
   const coreItems = useCoreItems({
     onCreateFolder,
@@ -536,14 +510,6 @@ export function NewItemModal({
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
       <DialogContent
         showCloseButton={false}
-        // As in the menu: the page is opened once the dialog is gone, so that neither its focus
-        // trap nor its focus return takes the focus away from the address bar.
-        onCloseAutoFocus={(event) => {
-          if (!webPageSelected.current) return
-          webPageSelected.current = false
-          event.preventDefault()
-          useWebTabStore.getState().openWebPage?.()
-        }}
         className="w-[calc(100vw-2rem)] max-w-xs gap-0 border-line bg-surface-overlay p-1.5 text-fg shadow-3"
       >
         <DialogHeader className="sr-only">
@@ -562,23 +528,6 @@ export function NewItemModal({
             <FileText className="size-4 shrink-0 text-fg-muted" />
             <span className="truncate">{t("newItem.note")}</span>
           </Button>
-
-          {openWebPage && (
-            <Button
-              variant={null}
-              size={null}
-              type="button"
-              data-new-item="web"
-              onClick={() => {
-                webPageSelected.current = true
-                onClose()
-              }}
-              className={MODAL_ROW_CLASS}
-            >
-              <Globe className="size-4 shrink-0 text-fg-muted" />
-              <span className="truncate">{t("webTab.tab")}</span>
-            </Button>
-          )}
 
           {onCreateDaily && (
             <Button

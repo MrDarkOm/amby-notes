@@ -26,3 +26,13 @@ export function typedAddress(text: string): string | null {
     return null
   }
 }
+
+/** A search query that is plainly an address: a scheme, a dotted domain or localhost. */
+export function searchedAddress(text: string): string | null {
+  const value = text.trim()
+  const address = typedAddress(value)
+  if (!address) return null
+  const plain =
+    /^https?:\/\//iu.test(value) || /^(localhost|[^/?#:]+\.\p{L}{2,})([:/?#]|$)/iu.test(value)
+  return plain ? address : null
+}

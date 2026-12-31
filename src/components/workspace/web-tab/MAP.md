@@ -1,13 +1,13 @@
 # Web tabs
 
-On macOS and Windows, turn on Browser in Settings → Modules in the main window, then choose
-“Web page” from a shared Create menu. The module is off in starter presets. Custom presets
+On macOS and Windows, turn on Browser in Settings → Modules in the main window; then
+type an address into the search window (“+” of a tab strip) and choose “Open in browser”. The module is off in starter presets. Custom presets
 remember the switch. An empty tab focuses the address bar and creates its native view after a
 valid address is submitted and the page has room to appear.
 
 - [browser-module.ts](browser-module.ts) lazy-loads [web-tab-tab.tsx](web-tab-tab.tsx) on activation.
-  The tab kind is virtual. The [create action store](web-tab-store.ts) makes the action available
-  to the [shared Create menus](../new-item-modal.tsx) while the module is active.
+  The tab kind is virtual. The [create action store](web-tab-store.ts) gives the
+  [search window](../search-modal.tsx) its “Open in browser” row while the module is active.
 - [web-tab-page.tsx](web-tab-page.tsx) owns the toolbar and the rectangle under the native view.
   [overlay-occlusion.ts](overlay-occlusion.ts) checks geometric overlap and modal pointer locks.
 - [web-view-sessions.ts](web-view-sessions.ts) keeps one view per loaded tab. It hides the view while

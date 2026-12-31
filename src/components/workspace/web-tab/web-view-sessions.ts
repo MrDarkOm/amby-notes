@@ -86,7 +86,7 @@ export function commandWebView(tabKey: string, navigation: WebViewNavigation): P
   return run(session, () => navigateWebView(tabKey, navigation))
 }
 
-export function destroyWebView(tabKey: string): Promise<void> {
+function destroyWebView(tabKey: string): Promise<void> {
   const session = sessions.get(tabKey)
   if (!session) return Promise.resolve()
   sessions.delete(tabKey)
