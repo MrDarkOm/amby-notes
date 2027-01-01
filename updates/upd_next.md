@@ -105,6 +105,8 @@
 
 ## Fixes
 
+- **Web pages that cannot be loaded (Windows)** — A page that never arrives now shows Amby's own notice instead of the browser engine's error page, and its address is no longer added to the history.
+
 - **Opening a note that another program is saving** — A change that lands while Amby is still opening a note is read again, so the editor no longer shows the older text.
 
 - **Sync server: disconnected devices** — A part uploaded by a device that was disconnected during the upload no longer replaces the file on the server.

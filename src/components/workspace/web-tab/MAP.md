@@ -32,7 +32,8 @@ window (quit would not save) and gives the page Tauri's protocols. On Windows ea
 its own Win32 child container HWND (so `wry`'s `Drop` cannot remove Tauri's main-window subclass),
 uses its own `WebContext` data directory with SmartScreen enabled, and registers WebView2's
 `FrameNavigationStarting` and `NewWindowRequested` (`IsUserInitiated`) handlers before the first
-load. On macOS `WKWebViewConfiguration` disables `javaScriptCanOpenWindowsAutomatically` and sets a
+load. Its `NavigationCompleted` handler takes back `committed` when nothing arrived from a server,
+so the application's notice replaces WebView2's error page and the address stays out of the history. On macOS `WKWebViewConfiguration` disables `javaScriptCanOpenWindowsAutomatically` and sets a
 website data store (named per app data folder on macOS 14+, else non-persistent) before `WKWebView` initialization, and a custom `WKUIDelegate`
 replaces `wry`'s popup handler (checking user-gesture status without touching `window.screen()`)
 before the first load.

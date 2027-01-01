@@ -648,14 +648,17 @@ mod platform {
     use std::rc::Rc;
 
     use webview2_com::Microsoft::Web::WebView2::Win32::{
-        ICoreWebView2, ICoreWebView2Profile2, ICoreWebView2_13, COREWEBVIEW2_BROWSING_DATA_KINDS,
+        ICoreWebView2, ICoreWebView2NavigationCompletedEventArgs2, ICoreWebView2Profile2,
+        ICoreWebView2_13, COREWEBVIEW2_BROWSING_DATA_KINDS,
         COREWEBVIEW2_BROWSING_DATA_KINDS_ALL_PROFILE, COREWEBVIEW2_BROWSING_DATA_KINDS_ALL_SITE,
         COREWEBVIEW2_BROWSING_DATA_KINDS_CACHE_STORAGE,
-        COREWEBVIEW2_BROWSING_DATA_KINDS_DISK_CACHE,
+        COREWEBVIEW2_BROWSING_DATA_KINDS_DISK_CACHE, COREWEBVIEW2_WEB_ERROR_STATUS,
+        COREWEBVIEW2_WEB_ERROR_STATUS_CONNECTION_ABORTED,
+        COREWEBVIEW2_WEB_ERROR_STATUS_OPERATION_CANCELED,
     };
     use webview2_com::{
-        ClearBrowsingDataCompletedHandler, NavigationStartingEventHandler,
-        NewWindowRequestedEventHandler,
+        ClearBrowsingDataCompletedHandler, NavigationCompletedEventHandler,
+        NavigationStartingEventHandler, NewWindowRequestedEventHandler,
     };
     use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, WPARAM};
     use windows::Win32::Graphics::Gdi::HBRUSH;
@@ -857,13 +860,54 @@ mod platform {
         unsafe { view.controller().CoreWebView2() }
     }
 
+    /// Whether a finished navigation brought nothing from a server: WebView2 then shows its own
+    /// error page, where macOS commits nothing. A refused or superseded navigation is cancelled,
+    /// a refused download ends as an aborted connection and leaves the page where it was, and an
+    /// error page a server sent has an HTTP status; none of these counts.
+    pub(super) fn never_arrived(
+        success: bool,
+        status: COREWEBVIEW2_WEB_ERROR_STATUS,
+        http_status: i32,
+    ) -> bool {
+        !success
+            && http_status == 0
+            && status != COREWEBVIEW2_WEB_ERROR_STATUS_OPERATION_CANCELED
+            && status != COREWEBVIEW2_WEB_ERROR_STATUS_CONNECTION_ABORTED
+    }
+
     /// Installs subframe navigation checks (wry only checks main-frame `NavigationStarting`) and
     /// user-gesture-gated popup handling (`IsUserInitiated` + visibility).
     fn attach_security_handlers(
         view: &WebView,
         page_visible: Rc<Cell<bool>>,
+        committed: Rc<Cell<bool>>,
     ) -> windows_core::Result<()> {
         let core = core(view)?;
+        let mut completed_token = 0i64;
+        // SAFETY: as below. Registered after wry's own handler, which has already ended the load.
+        unsafe {
+            core.add_NavigationCompleted(
+                &NavigationCompletedEventHandler::create(Box::new(move |_, args| {
+                    let Some(args) = args else {
+                        return Ok(());
+                    };
+                    let mut success = BOOL::default();
+                    args.IsSuccess(&mut success)?;
+                    let mut status = COREWEBVIEW2_WEB_ERROR_STATUS::default();
+                    args.WebErrorStatus(&mut status)?;
+                    let mut http_status = 0;
+                    args.cast::<ICoreWebView2NavigationCompletedEventArgs2>()?
+                        .HttpStatusCode(&mut http_status)?;
+                    // The application's notice takes the place of the engine's page, and the
+                    // address stays out of the history.
+                    if never_arrived(success.as_bool(), status, http_status) {
+                        committed.set(false);
+                    }
+                    Ok(())
+                })),
+                &mut completed_token,
+            )?;
+        }
         let mut frame_token = 0i64;
         // SAFETY: registers a WebView2 COM callback on the main thread; the view owns it until
         // controller close.
@@ -1025,8 +1069,8 @@ mod platform {
         committed: Rc<Cell<bool>>,
         loading: Rc<Cell<bool>>,
     ) -> Result<(WebView, Host), &'static str> {
-        let (view, container) = build(window, bounds, visible, committed, loading)?;
-        if let Err(error) = attach_security_handlers(&view, page_visible) {
+        let (view, container) = build(window, bounds, visible, committed.clone(), loading)?;
+        if let Err(error) = attach_security_handlers(&view, page_visible, committed) {
             tracing::warn!(event = "web_view_create_failed", error = %error);
             drop(view);
             drop(container);
@@ -1227,6 +1271,22 @@ mod tests {
         assert_eq!(real, profile_id(std::path::Path::new("/data/amby")));
         assert_ne!(real, profile_id(std::path::Path::new("/tmp/test-profile")));
         assert_ne!(real, [0; 16]);
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn only_a_load_that_got_nothing_from_a_server_counts_as_never_arrived() {
+        use webview2_com::Microsoft::Web::WebView2::Win32::{
+            COREWEBVIEW2_WEB_ERROR_STATUS_CONNECTION_ABORTED as ABORTED,
+            COREWEBVIEW2_WEB_ERROR_STATUS_HOST_NAME_NOT_RESOLVED as UNRESOLVED,
+            COREWEBVIEW2_WEB_ERROR_STATUS_OPERATION_CANCELED as CANCELLED,
+            COREWEBVIEW2_WEB_ERROR_STATUS_UNKNOWN as UNKNOWN,
+        };
+        assert!(platform::never_arrived(false, UNRESOLVED, 0));
+        assert!(!platform::never_arrived(true, UNKNOWN, 200));
+        assert!(!platform::never_arrived(false, CANCELLED, 0));
+        assert!(!platform::never_arrived(false, ABORTED, 0));
+        assert!(!platform::never_arrived(false, UNKNOWN, 404));
     }
 
     #[cfg(target_os = "macos")]
