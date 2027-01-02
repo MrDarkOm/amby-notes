@@ -1085,6 +1085,9 @@ fn rename_no_replace_os(from: &Path, to: &Path) -> std::io::Result<()> {
     renamex_np_os(from, to, libc::RENAME_EXCL)
 }
 
+#[cfg(windows)]
+#[path = "atomic_hold.rs"]
+mod atomic_hold;
 #[cfg(any(target_os = "macos", target_os = "linux", target_os = "android"))]
 #[path = "atomic_swap.rs"]
 mod atomic_swap;
@@ -1352,7 +1355,17 @@ fn replace_expected<'a>(
         changed,
         keep_tmp,
     );
-    #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "android")))]
+    #[cfg(windows)]
+    {
+        let _ = (vault, content, keep_tmp);
+        atomic_hold::replace_expected_windows(tmp, path, expected, changed)
+    }
+    #[cfg(not(any(
+        target_os = "macos",
+        target_os = "linux",
+        target_os = "android",
+        windows
+    )))]
     {
         let _ = (vault, content, keep_tmp);
         if fs::read(path).is_ok_and(|current| current == expected) {
