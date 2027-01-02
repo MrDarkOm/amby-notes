@@ -172,3 +172,29 @@ describe("moving a tab within its pane", () => {
     expect(useTabsStore.getState().tabs).toBe(before)
   })
 })
+
+describe("closing a tab", () => {
+  beforeEach(() => useTabsStore.setState({ tabs: [], activeTabKey: "" }))
+
+  const openFour = () => {
+    const { openItem } = useTabsStore.getState()
+    for (const target of targets) openItem(target, true)
+    return useTabsStore.getState().tabs.map((tab) => tab.key)
+  }
+  const closeActive = (key: string) => {
+    const store = useTabsStore.getState()
+    store.setActiveTabKey(key)
+    store.closeTab(key)
+    return useTabsStore.getState().activeTabKey
+  }
+
+  it("selects the next tab, so the strip does not jump to its end", () => {
+    const [, second, third] = openFour()
+    expect(closeActive(second)).toBe(third)
+  })
+
+  it("selects the previous tab when the last one is closed", () => {
+    const [, , third, fourth] = openFour()
+    expect(closeActive(fourth)).toBe(third)
+  })
+})

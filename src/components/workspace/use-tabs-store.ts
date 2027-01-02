@@ -667,9 +667,11 @@ const createTabs = (set: SetTabs, change: ChangeTabs): TabsStore => ({
       const tabs = state.tabs.filter((tab) => tab.key !== tabKey)
       const pane = findPaneLeafByTabKey(state.rootPane, tabKey)
       const remainingInPane = pane?.tabKeys.filter((key) => key !== tabKey) ?? []
+      // The neighbour takes over: the next tab, or the previous one after the last.
+      const at = pane?.tabKeys.indexOf(tabKey) ?? -1
       const preferredKey =
         state.activeTabKey === tabKey
-          ? (remainingInPane[remainingInPane.length - 1] ?? tabs[tabs.length - 1]?.key)
+          ? (remainingInPane[at] ?? remainingInPane[at - 1] ?? tabs[tabs.length - 1]?.key)
           : state.activeTabKey
       return {
         tabs,

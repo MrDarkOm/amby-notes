@@ -575,3 +575,5 @@
 - **Web page tab prototype (development builds).** Merged with `dev` and hardened native web views: Windows tabs now host WebView2 inside a dedicated child container window (so closing a tab does not remove Tauri's main-window resize/focus subclass), use an isolated `WebContext` directory with SmartScreen left enabled, and attach subframe navigation and user-gesture popup handlers before the first load; macOS tabs configure `WKWebViewConfiguration` (`javaScriptCanOpenWindowsAutomatically = false` and a non-persistent `WKWebsiteDataStore`) before `WKWebView` creation and replace `wry`'s popup delegate (inspecting user-gesture state without touching `window.screen()`) before the first load; modal overlay occlusion now also hides the native view whenever a modal dialog or menu locks body `pointer-events`; non-global IPv6 transition prefixes (`::ffff:0:0:0/96`, `64:ff9b:1::/48`) are refused, and web-tab URLs up to 64 KiB are allowed.
 
 - Dependency: the yanked `field-offset` 0.3.6 is replaced by 0.3.8 in the lockfile.
+
+- **Closing a tab** — The neighbouring tab is selected instead of the last one, so a long tab strip no longer jumps to its end.
